@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); LK-31 automatic update check switch slice implemented (website build); CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); LK-31 automatic update check switch slice implemented (website build) and Health Connect screen switch slice implemented; CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose

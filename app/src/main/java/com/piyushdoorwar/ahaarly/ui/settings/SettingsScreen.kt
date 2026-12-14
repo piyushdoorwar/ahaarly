@@ -317,7 +317,7 @@ internal fun SettingsScreen(
 
 
 @Composable
-private fun PreferenceFeedbackRow(state: PreferenceWriteFeedback, key: SettingsPreference, retry: (SettingsPreference) -> Unit) {
+internal fun PreferenceFeedbackRow(state: PreferenceWriteFeedback, key: PreferenceKey, retry: (PreferenceKey) -> Unit) {
     val colors = LocalAhaarlyColors.current
     if (state.active == key) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

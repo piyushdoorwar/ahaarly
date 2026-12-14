@@ -1036,6 +1036,16 @@ function addUsage(feature, photos = false) {
   const model = photos ? "Claude Sonnet 5.5" : "Claude Haiku 5.5";
   state.calls.unshift({ id: nextId(), feature, input: 832, output: 247, write: 120, read: state.calls.length ? 512 : 0, date: V.today, time: "14:" + String(20 + state.calls.length % 35), model });
 }
+// LK-31: a Health Connect switch saves before it moves; offline keeps the saved value with an error.
+function saveHealthSwitch(key, wanted) {
+  if (ui.busy) return;
+  ui.healthSwitchErrors = { ...ui.healthSwitchErrors };
+  delete ui.healthSwitchErrors[key];
+  simulate("healthSwitch", online => {
+    if (online) state.settings[key] = wanted;
+    else ui.healthSwitchErrors[key] = V.healthSwitchError(key);
+  }, { key });
+}
 function simulate(operation, complete, scope = null) {
   if (ui.busy) return;
   ui.busy = { operation, scope };
@@ -2175,10 +2185,20 @@ function dispatch(action) {
           else ui.updatesAutoError = "Couldn't save automatic checks. Try again.";
         });
       }
+      else if (V.healthSwitches[a]) {
+        // LK-31: turning on asks for the permission first; either way the value changes only once saved.
+        if (ui.busy) break;
+        if (!state.settings[a]) open("permission", { key: a });
+        else saveHealthSwitch(a, false);
+      }
       else if (!state.settings[a]) open("permission", { key: a });
       else state.settings[a] = !state.settings[a];
       break;
-    case "allowPermission": state.settings[a] = true; close(); notify("Permission granted"); break;
+    case "allowPermission":
+      close(); notify("Permission granted");
+      if (V.healthSwitches[a] && ui.page === "health") saveHealthSwitch(a, true);
+      else state.settings[a] = true;
+      break;
     case "denyPermission": close(); notify("Permission declined"); break;
     case "managePermission": state.settings[a] = !state.settings[a]; break;
     case "clearUsage": state.calls = []; close(); notify("Usage cleared"); break;

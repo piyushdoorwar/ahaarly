@@ -37,7 +37,6 @@ const Ahaarly = (() => {
   const modal = (title, children, kind = "alert", opts = {}) => screen(title, children, { kind, ...opts });
   const go = (page, data) => ["go", page, data];
   const open = (page, data, replace = false) => ["open", page, data, replace];
-  const S = (key, label, sx) => toggle(label, !!sx[key], ["toggle", key]);
   const totalsStrip = (rows, target) => {
     const macros = [["Protein", "p", "series1", 4], ["Carbs", "c", "series2", 4], ["Fat", "f", "series3", 9]];
     const energy = macros.map(([, key, color, factor]) => [sum(rows, key) * factor, color]).filter(([amount]) => amount > 0);
@@ -761,10 +760,10 @@ const Ahaarly = (() => {
       case "health": return screen("Health Connect", [
         section("Nutrition permissions", t(sx.nutrition ? "Ahaarly can save and read nutrition records." : "Nutrition read and write access is off.", "bodyMedium", "muted"),
           !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", go("healthPermissions"))),
-        section("Dashboard data", S("otherNutrition", "Nutrition from other apps", sx), S("otherDrinks", "Drinks from other apps", sx), S("steps", "Steps", sx)),
-        section("Drink sync", S("syncDrinks", "Sync logged drinks", sx)),
+        section("Dashboard data", healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
+        section("Drink sync", healthSwitch("syncDrinks", sx, ui)),
         section("Claude access", t("Let Claude read these when a question needs them, such as planning meals around your activity.", "bodyMedium", "muted"),
-          [["weight", "Weight"], ["height", "Height"], ["bodyFat", "Body fat"], ["shareSteps", "Steps"], ["activeCalories", "Active calories"], ["exercise", "Exercise"], ["history", "Older history"]].map(([key, label]) => S(key, label, sx)))
+          ["weight", "height", "bodyFat", "shareSteps", "activeCalories", "exercise", "history"].map(key => healthSwitch(key, sx, ui)))
       ], opts);
       case "healthPermissions": return screen("Health Connect permissions",
         Object.entries(healthLabels).map(([key, label]) => toggle(label, !!sx[key], ["managePermission", key])), opts);
@@ -1222,6 +1221,22 @@ const Ahaarly = (() => {
   }
   // LK-31: the switch shows the last saved value. While a save runs it is locked with a
   // pending line; a failed save keeps the saved value and says so beside the switch.
+  // LK-31: the Health Connect switches; label, then the lower-case name used in "Couldn't save ...".
+  const healthSwitches = {
+    otherNutrition: ["Nutrition from other apps", "nutrition from other apps"], otherDrinks: ["Drinks from other apps", "drinks from other apps"],
+    steps: ["Steps", "dashboard steps"], syncDrinks: ["Sync logged drinks", "drink sync"],
+    weight: ["Weight", "weight sharing"], height: ["Height", "height sharing"], bodyFat: ["Body fat", "body fat sharing"],
+    shareSteps: ["Steps", "steps sharing"], activeCalories: ["Active calories", "active calories sharing"],
+    exercise: ["Exercise", "exercise sharing"], history: ["Older history", "older history sharing"],
+  };
+  const healthSwitchError = key => "Couldn't save " + healthSwitches[key][1] + ". Try again.";
+  // The switch shows the saved value, locks every switch while one saves, and keeps the value on failure.
+  function healthSwitch(key, sx, ui) {
+    const saving = ui.busy?.operation === "healthSwitch" && ui.busy.scope?.key === key;
+    const error = ui.healthSwitchErrors?.[key] || "";
+    return node("switch", { label: healthSwitches[key][0], checked: !!sx[key], action: ui.busy ? null : ["toggle", key],
+      pending: saving, detail: saving ? "Saving\u2026" : error, warning: !saving && Boolean(error) });
+  }
   function autoUpdateSwitch(sx, ui) {
     const saving = ui.busy?.operation === "updatesAuto";
     return node("switch", { label: "Check for updates automatically", checked: !!sx.updates,
@@ -1240,7 +1255,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, healthSwitch, healthSwitchError, healthSwitches };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
