@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
@@ -132,7 +133,7 @@ internal fun DrinkLogScreen(
 
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("Drinks", back)
-        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(20.dp),
+        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(AhaarlySpacing.l),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 DashboardCard(date.format(dashboardDate), AppIcons.drink, headerActions = {

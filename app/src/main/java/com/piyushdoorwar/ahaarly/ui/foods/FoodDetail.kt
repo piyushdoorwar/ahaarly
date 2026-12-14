@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
@@ -95,7 +96,7 @@ internal fun FoodDetailPage(
         }
         Column(
             Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = AhaarlySpacing.l, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             FoodIdentity(food, onRecheck)
@@ -106,7 +107,7 @@ internal fun FoodDetailPage(
             NutritionFactsLabel(food)
         }
         PrimaryButton({ modalFocus.capture(updateOpener, editOpener); onUpdate() },
-            Modifier.focusRequester(updateOpener).widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Modifier.focusRequester(updateOpener).widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = 12.dp)) {
             Text("Update with AI")
         }
     }

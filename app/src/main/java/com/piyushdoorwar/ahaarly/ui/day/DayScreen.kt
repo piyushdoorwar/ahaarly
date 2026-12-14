@@ -99,6 +99,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -406,14 +407,14 @@ fun DayScreen(
             }, onFoods = openFoods, onFoodLog = openFoodLog,
                 onBackToFoodLog = onBackToFoodLog)
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
-                modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             UpdateBanner(
                 state = updateState,
                 onUpdate = updates::update,
                 onLater = updates::later,
                 onOpenPermission = { openIntent(updates.permissionSettingsIntent()) },
-                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp),
+                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l),
             )
             chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
             val list = key(chat.id) { rememberLazyListState() }
@@ -492,7 +493,7 @@ fun DayScreen(
             LazyColumn(
                 modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().nestedScroll(historyScroll),
                 state = list,
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                contentPadding = PaddingValues(horizontal = AhaarlySpacing.l, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 if (messages.isEmpty() && pendingSend == null) item {
@@ -780,7 +781,7 @@ fun DayScreen(
             }
             ChatComposer(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
-                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
+                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = 8.dp),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
                 focusRequester = composerFocus, canStopReply = action.canStopReply, needsApiKey = needsApiKey,
@@ -943,7 +944,7 @@ private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit
 ) {
     val colors = LocalAhaarlyColors.current
     Row(
-        Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBackToFoodLog != null) HeaderIcon(AppIcons.back, "Back to Food log", onClick = onBackToFoodLog)
