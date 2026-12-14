@@ -49,7 +49,7 @@ data class LearningSummary(
     }
 
     companion object {
-        val skills = setOf("unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice", "my_food_draft", "my_food_reply", "my_food_choice")
+        val skills = setOf("unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice", "my_food_draft", "my_food_reply", "my_food_choice", "my_food_editor")
         val outcomes = setOf("proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure", "confirmed", "user_edited", "discarded", "review_blocked")
         val models = setOf("", "unknown", "mixed", "claude-haiku-5-5", "claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929", "claude-sonnet-4-6", "claude-sonnet-5", "claude-sonnet-5-5")
         fun model(value: String?): String = value?.takeIf { it in models && it !in setOf("", "mixed", "unknown") } ?: "unknown"
