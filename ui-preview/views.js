@@ -725,12 +725,8 @@ const Ahaarly = (() => {
           link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
         ]),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), setting: true }),
-        section("Packaged foods", toggle("Show label insights", sx.showLabelInsights ?? true, ["toggle", "showLabelInsights"],
-          "Show experimental nutrient labels for packaged foods. Changes only what you see.")),
-        section("Privacy", toggle("Share new products with Ahaarly", sx.shareCatalogProducts ?? true, ["toggle", "shareCatalogProducts"],
-          "Send product details you confirm from a label for catalog review."),
-          toggle("Diagnostics and usage", sx.diagnosticsEnabled ?? true, ["toggle", "diagnosticsEnabled"],
-          "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys.")),
+        section("Packaged foods", preferenceSwitch("showLabelInsights", sx, ui)),
+        section("Privacy", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui)),
         section("About",
           node("version", {
             label: s.installed ? "Version 0.5.0" : "Version 0.4.0",
@@ -1237,6 +1233,31 @@ const Ahaarly = (() => {
     return node("switch", { label: healthSwitches[key][0], checked: !!sx[key], action: ui.busy ? null : ["toggle", key],
       pending: saving, detail: saving ? "Saving\u2026" : error, warning: !saving && Boolean(error) });
   }
+  // LK-31 / ST-21: Settings switches show the saved value. A sharing opt-out that saved but whose
+  // cleanup failed stays off and locked until Retry finishes the cleanup.
+  const preferenceSwitches = {
+    showLabelInsights: { label: "Show label insights", name: "label insights",
+      detail: "Show experimental nutrient labels for packaged foods. Changes only what you see." },
+    shareCatalogProducts: { label: "Share new products with Ahaarly", name: "catalog sharing", cleanup: true,
+      detail: "Send product details you confirm from a label for catalog review." },
+    diagnosticsEnabled: { label: "Diagnostics and usage", name: "diagnostics", cleanup: true,
+      detail: "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys." },
+  };
+  const preferenceFailure = (key, cleanup) => cleanup
+    ? "Turned off, but cleanup couldn't finish. Retry before turning it on again."
+    : "Couldn't save " + preferenceSwitches[key].name + ". Try again.";
+  function preferenceSwitch(key, sx, ui) {
+    const p = preferenceSwitches[key];
+    const saving = ui.busy?.operation === "preference" && ui.busy.scope?.key === key;
+    const failure = !saving && ui.preferenceErrors?.[key];
+    return [
+      node("switch", { label: p.label, checked: sx[key] ?? true, detail: p.detail,
+        action: ui.busy || failure?.cleanupPending ? null : ["toggle", key] }),
+      saving && statusLine("Saving\u2026", "running"),
+      failure && node("status", { text: failure.message, state: "failed", live: true }),
+      failure && button("Retry", ui.busy ? null : ["retryPreference", key], "text"),
+    ];
+  }
   function autoUpdateSwitch(sx, ui) {
     const saving = ui.busy?.operation === "updatesAuto";
     return node("switch", { label: "Check for updates automatically", checked: !!sx.updates,
@@ -1255,7 +1276,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, healthSwitch, healthSwitchError, healthSwitches };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

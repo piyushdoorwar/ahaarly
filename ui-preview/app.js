@@ -283,6 +283,7 @@ function block(d) {
         status.classList.add("is-busy");
         status.setAttribute("role", "status");
       }
+      else if (d.live) status.setAttribute("aria-live", "polite");
       return status;
     }
     case "tableHeading": return add(el("div", "row table-heading"), [
@@ -1035,6 +1036,21 @@ function addUsage(feature, photos = false) {
   // MR-03: photo turns use the deep tier, everything else the fast tier.
   const model = photos ? "Claude Sonnet 5.5" : "Claude Haiku 5.5";
   state.calls.unshift({ id: nextId(), feature, input: 832, output: 247, write: 120, read: state.calls.length ? 512 : 0, date: V.today, time: "14:" + String(20 + state.calls.length % 35), model });
+}
+// LK-31 / ST-21: a Settings switch saves before it moves. Offline, a sharing opt-out is fixtured as
+// saved with its cleanup unfinished, so the switch stays off and locked until Retry.
+function savePreference(key, wanted) {
+  if (ui.busy) return;
+  const errors = { ...ui.preferenceErrors };
+  if (wanted && errors[key]?.cleanupPending) return;
+  delete errors[key];
+  ui.preferenceErrors = errors;
+  simulate("preference", online => {
+    if (online) { state.settings[key] = wanted; return; }
+    const cleanup = !wanted && Boolean(V.preferenceSwitches[key].cleanup);
+    if (cleanup) state.settings[key] = false;
+    ui.preferenceErrors[key] = { wanted, cleanupPending: cleanup, message: V.preferenceFailure(key, cleanup) };
+  }, { key });
 }
 // LK-31: a Health Connect switch saves before it moves; offline keeps the saved value with an error.
 function saveHealthSwitch(key, wanted) {
@@ -2174,7 +2190,7 @@ function dispatch(action) {
       break;
     case "removeKey": state.settings.key = false; close(); notify("Key removed"); break;
     case "toggle":
-      if (a === "diagnosticsEnabled" || a === "shareCatalogProducts" || a === "showLabelInsights") state.settings[a] = !(state.settings[a] ?? true);
+      if (V.preferenceSwitches[a]) savePreference(a, !(state.settings[a] ?? true));
       else if (a === "updates") {
         // LK-31: the saved value changes only after the write; a failure keeps it and says so.
         if (ui.busy) break;
@@ -2194,6 +2210,7 @@ function dispatch(action) {
       else if (!state.settings[a]) open("permission", { key: a });
       else state.settings[a] = !state.settings[a];
       break;
+    case "retryPreference": if (ui.preferenceErrors?.[a]) savePreference(a, ui.preferenceErrors[a].wanted); break;
     case "allowPermission":
       close(); notify("Permission granted");
       if (V.healthSwitches[a] && ui.page === "health") saveHealthSwitch(a, true);
