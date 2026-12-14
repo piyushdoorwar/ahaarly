@@ -42,6 +42,17 @@ const PreviewInsights = (() => {
     return {ruleset:definition.ruleset,basis,labels,notChecked,inconsistent:[...inconsistent]};
   }
   // LI-26: sample approved catalog data only; no category guesses or draft claims.
+  function compareDecimalProducts(left,right) {
+    const product=values=>values.reduce(([coefficient,exponent],value)=>{
+      const [mantissa,power="0"]=String(value).toLowerCase().split("e");
+      const dot=mantissa.indexOf(".");
+      return [coefficient*BigInt(mantissa.replace(".","")),exponent+Number(power)-(dot<0?0:mantissa.length-dot-1)];
+    },[1n,0]);
+    let [a,ae]=product(left),[b,be]=product(right);
+    if(ae>be)a*=10n**BigInt(ae-be);
+    if(be>ae)b*=10n**BigInt(be-ae);
+    return a<b?-1:a>b?1:0;
+  }
   function evaluateV2(food,origin,printedServing=null) {
     if(!food||origin!=="catalog"||["ai_estimate","claude","estimate"].includes(food.source))return null;
     const classification=food.nutritionClassificationEvidence?.trim()?food.nutritionClassification:"unknown";
@@ -65,9 +76,11 @@ const PreviewInsights = (() => {
       const threshold=drink?r.drink:r.food,portionLimit=drink?r.drinkPortion:r.foodPortion;
       const portion=printed==null?null:raw*printed/100;
       if(r.energyMaxPercent!=null&&!(values.kcal>0)){check("not_checked","kcal");continue;}
-      const per100=(r.comparison==="gte"?raw>=threshold:r.comparison==="lte"?raw<=threshold:raw>threshold)&&
-        (r.energyMaxPercent==null||raw*r.factor*100<=r.energyMaxPercent*values.kcal);
-      const byPortion=portionLimit!=null&&Number.isFinite(portion)&&portion>portionLimit;
+      const original=Number(food[keys[r.key]||r.key]),basisAmount=Number(food.amount);
+      const comparison=compareDecimalProducts([original,100],[threshold,basisAmount]);
+      const per100=(r.comparison==="gte"?comparison>=0:r.comparison==="lte"?comparison<=0:comparison>0)&&
+        (r.energyMaxPercent==null||compareDecimalProducts([original,r.factor,100],[r.energyMaxPercent,Number(food.kcal)])<=0);
+      const byPortion=printed!=null&&portionLimit!=null&&Number.isFinite(portion)&&compareDecimalProducts([original,printed],[portionLimit,basisAmount])>0;
       if(!per100&&!byPortion){check("does_not_apply");continue;}
       const scale=r.scale??1,percent=values.kcal>=20&&r.factor!=null?raw*r.factor/values.kcal*100:null;
       const label={id:r.id,label:r.label,kind:r.kind,rule:per100?"per_100":"portion",value:(per100?raw:portion)*scale,limit:(per100?threshold:portionLimit)*scale,unit:r.unit,per100:raw*scale,serving:per100?null:printed,energyPercent:percent!=null&&percent>=0&&percent<=100?Math.floor(percent+.5):null,source:r.source};
