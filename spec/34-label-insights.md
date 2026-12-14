@@ -1,6 +1,6 @@
 # 34 Label insights
 
-Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; LI-10..14 Android badges, details/methodology sheet, display preference and cross-screen integration implemented for debug builds; physical-device and TalkBack acceptance pending; LI-22 Terms page implemented, operator approval and live publication pending; release display disabled); LI-L1..LI-L2 remain Draft). Replaces the "Label insight, later"
+Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; LI-10..14 Android badges, details/methodology sheet, display preference and cross-screen integration implemented for debug builds; physical-device and TalkBack acceptance pending; LI-22 Terms page implemented, operator approval and live publication pending; release display disabled); LI-L1..LI-L2 remain Draft; LI-23..28 expansion approved 2026-12-14, planned; candidate thresholds and category rules gated by LI-Q6..08). Replaces the "Label insight, later"
 idea in [27 Shared food catalog](27-shared-food-catalog.md) (SC-L1..SC-L4) and answers
 SC-Q4 (now LI-Q1).
 
@@ -228,3 +228,156 @@ Checked 2026-12-13 against the primary documents:
   TalkBack reads each badge as its full label.
 
 LI-10..14 browser preview parity: shared LI-2026-1 threshold data, synthetic eligible products only, wrapping badges, distinct compact info targets, experimental details and nested methodology sheet matching the Android component, display preference, live capture editor feedback and explicit saved-food links in fixture food logs. No insights in final nutrition review, provider context or Health Connect; no release enablement or Terms change. CI and visual/device acceptance pending.
+
+## Nutrition Insights expansion (Approved 2026-12-14; planned, not built)
+
+The operator approved extending label insights into **Nutrition Insights**: red
+nutrients of concern, green nutritional strengths and neutral dietary/ingredient
+information. This section extends LI-01..22; the implemented LI-2026-1 behavior
+remains the baseline until a separately versioned replacement is implemented and
+accepted. It does not authorize production enablement or imitation of statutory
+front-of-pack symbols.
+
+### LI-23 — Taxonomy and semantics
+- Warnings (red): high total sugar, high saturated fat, high salt, high total fat
+  (supplementary), and the existing contains-trans-fat rule. Highly sweetened
+  beverage is a later category-specific candidate, not a synonym for high sugar.
+- Strengths (green): high protein, high fibre, source of protein/fibre, low sugar,
+  low sodium, low saturated fat; later low fat, low energy, sugar-free and high
+  calcium, iron, vitamin D, B12 and omega-3, subject to the complete applicable
+  claim conditions. A strength describes only that nutrient, not overall health.
+- Information (neutral): no added sugar, lactose-free, gluten-free, vegetarian,
+  vegan, caffeine, sweeteners, probiotics and future LI-L1 ingredient flags.
+  Never infer these from absence of a nutrient or ingredient keyword. No added
+  sugar is not sugar-free. Dietary information is not allergy clearance.
+- Show only the strongest qualifying claim within a nutrient/claim hierarchy
+  (high before source; free before low); retain all independent concerns and
+  strengths. A green claim never offsets, suppresses or downgrades a red one.
+  No overall score, rankings or healthy/unhealthy verdict. *(test)*
+
+### LI-24 — Rule sources and activation
+Retain the UK voluntary front-of-pack LI-05/06 warning rules and existing
+LI-07 thresholds until the next ruleset passes shared tests. Use FSSAI Schedule I
+for nutrient-content strengths, not as an assertion that the pack legally
+qualifies. The following per-100 routes are candidate entries for the next
+ruleset; the complete claim conditions, category scope and units must be checked
+against the current official schedule before activation.
+
+| Candidate | Food / 100 g | Drink / 100 ml |
+|---|---:|---:|
+| Source of protein | >= 10% of reference RDA | >= 5% of reference RDA |
+| Source of fibre | >= 3 g | >= 1.5 g |
+| Low sugar | <= 5 g | <= 2.5 g |
+| Low sodium | <= 120 mg | <= 120 mg |
+| Low saturated fat | verify full Schedule I conditions | verify full Schedule I conditions |
+| Sugar-free (later) | <= 0.5 g | <= 0.5 g |
+| Low fat (later) | <= 3 g | <= 1.5 g |
+| Low energy (later) | <= 40 kcal | <= 20 kcal |
+| High vitamins/minerals (later) | >= 30% of applicable RDA | >= 15% of applicable RDA |
+
+Existing high protein/fibre routes remain as in LI-07. The 50 g protein reference
+is provisional (LI-Q2); verify a fixed, cited reference before adding new
+RDA-dependent rules. A user's personalized protein goal must never change a
+product's badge. Evaluate alternative per-energy/serving routes explicitly:
+do not silently enable them or imply full equivalence with the statutory claim.
+Compound rules (e.g. saturated-fat quantity plus energy share where applicable)
+must satisfy every required predicate; missing predicates mean not checked.
+Exclude supplements/special-purpose food claims until their separate standards
+are reviewed.
+
+References reviewed 2026-12-14:
+- [FSSAI Advertising and Claims amendments](https://fssai.gov.in/food-law/regulations/amendments/advertising-claims)
+  and [2022 Gazette amendment, Schedule I](https://www.fssai.gov.in/upload/notifications/2022/12/63998e33c2ad6Gazette_Notification_Amendment_14_12_2022.pdf).
+- [UK voluntary front-of-pack guidance](https://www.gov.uk/government/publications/front-of-pack-nutrition-labelling-guidance).
+- [WHO South-East Asia Nutrient Profile Model, 2026-11-25](https://www.who.int/publications/i/item/9789292800352):
+  16 categories, policy-oriented classification. Evaluate its full tables,
+  applicability and category mapping before adopting any thresholds. Publication
+  existence/scope verified; full tables and complete FSSAI amendment PDF not
+  accessible in this review. Do not invent missing cut-offs.
+
+LI-Q6..08 record unresolved source and category decisions. The expansion is
+approved as product direction; unverified new rules remain disabled. LI-20
+requires a new ruleset ID for changed labels/thresholds, with cited source version
+and golden vectors. *(test)*
+
+### LI-25 — Provenance, applicability and recalculation
+Extend the shared deterministic Kotlin/.NET runners, not a new AI classifier.
+Each versioned rule identifies the nutrient, comparator, threshold, unit, basis,
+optional serving/compound conditions, applicable categories, evidence requirements,
+source/version, semantic kind and enabled state. Keep existing stable IDs where
+meaning is unchanged. Support explicit outcomes: applies, does not apply, not
+checked (missing/unverified/inconsistent), not applicable, and disabled.
+Only reliable declared pack values or verified catalog values produce definitive
+badges. Fresh unverified capture may preview provisional results, explicitly
+marked for review; it must not become an approved catalog claim by doing so.
+Missing optional values are never zero; negative/nonfinite/incompatible-unit
+values are invalid. Use LI-02/03/04/06; no conversion between mass and volume
+without verified basis, no inferred serving size, no rounding before comparison.
+Category handling must distinguish single-ingredient oils, ghee, nuts, honey,
+sugar, salt and other inherently nutrient-dense foods from formulated products.
+Until a sourced exception matrix is approved, retain v1 warnings with context;
+do not silently exempt foods or describe a proposed Indian exemption as law.
+Unknown category cannot trigger a category-specific rule. Neutral facts require
+explicit pack/credible evidence, provenance and applicable regulatory conditions;
+ingredient-derived guesses and absence of an ingredient are not sufficient.
+For catalog revisions, calculate from the current row version and ruleset version;
+invalidate stale caches on either change. Keep local offline evaluation and server
+read parity (LI-15..17); no manual badge assignment, no mandatory catalog rewrite,
+no historical food log mutation. *(test)*
+
+### LI-26 — UI and explanations
+Use existing LK-11 rounded pills, not official-looking octagons/hexagons, logos
+or seals. Red concern, green strength and muted neutral informational tone must
+have legible text and a distinct icon, meet contrast in both themes and be
+announced by TalkBack. Distinguish red nutrition concern from amber data
+uncertainty and destructive actions. Wrap rather than clip, use existing
+48dp touch targets and spacing; warnings first, then strengths, then information.
+On product details, barcode preview and capture, show all applicable labels
+under the product name, grouped in the sheet as Nutrients of concern, Nutritional
+strengths, Dietary information. Tap a badge or its accessible info action to see
+actual value, threshold, basis, serving rule where relevant, source/version,
+calculation rationale and missing/inapplicable checks (LI-12). Neutral facts
+show evidence rather than a fabricated numeric threshold. Preserve experimental
+disclosure and the LI-14 display preference. A compact list may show a bounded
+number of badges plus a clearly labelled more/info action; never hide a
+warning behind a positive badge. No badge does not mean low or safe. Preview
+the one canonical design before native implementation. *(test)*
+
+### LI-27 — Discovery and admin
+Catalog search may filter by one or more calculated labels (AND within selected
+filters), using the same active ruleset and eligibility as product details.
+Unknown is not a low-nutrient match. Clear filters and distinguish no matches
+from incomplete data. If the existing search architecture cannot evaluate
+filters efficiently, measure before choosing an index/cache; any derived index
+must invalidate by row and ruleset version. Saved foods and food log preserve
+LI-11 compact info and eligibility; show food composition, never imply that the
+amount consumed meets a badge threshold. Admin product editor and review queue
+preview labels from proposed values, mark draft results and compare with approved
+row when available. Recalculate when corrected, show missing inputs, never auto-
+approve drafts or change moderation decisions. Catalog API/MCP read integration
+returns versioned results with backward compatibility. Product comparison and
+meal-planner usage are later scope and require separate approval (LI-18 remains).
+*(test)*
+
+### LI-28 — Delivery and acceptance
+Work in five ordered spec-first slices:
+1. Finalize and cite rule matrix, source/RDA/category applicability and vectors;
+   keep unresolved rules disabled.
+2. Extend shared ruleset, Kotlin/.NET evaluation and API parity; prove boundary,
+   missing/zero, invalid units, compound rule, provenance and cache tests.
+3. Prototype one design, then implement red/green/neutral badges and explanation
+   sheet in product detail, barcode/capture and eligible saved food screens.
+4. Add compact search/list presentation and label filters, including empty,
+   incomplete and offline states and query performance validation.
+5. Add admin draft/approved preview, recalculation, end-to-end tests, light/dark
+   and TalkBack/device checks; verify the Terms and existing release guard.
+No production enablement in these slices without LI-21/22 and explicit release
+approval. CI passing, preview approval and actual device evidence are tracked
+independently; do not mark Built merely because code exists.
+
+New golden cases supplement existing vectors: exactly at/just beyond each
+threshold; source vs high and free vs low exclusivity; high protein plus high
+sugar; low sodium vs missing sodium; missing energy on compound rule; verified
+zero vs absent, invalid units and inconsistent totals; unverified draft versus
+approved product; unknown category and single-ingredient contextual warning;
+new row/ruleset invalidates cache and both runners agree. *(test)*
