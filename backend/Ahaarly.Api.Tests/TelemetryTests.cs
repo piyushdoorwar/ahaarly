@@ -185,6 +185,8 @@ public sealed class TelemetryTests
         applied.Applied = 2;
         db.AiChecks.Add(applied);
         db.AiChecks.Add(Check(day.AddHours(5), "failed", null, 0, null));
+        db.AiChecks.Add(new AdminAiCheck { Barcode = "00000096385074", Operator = "operator@example.invalid",
+            CheckedAt = day.AddHours(6), Model = "synthetic-model", Outcome = "pending" });
         var older = Check(day.AddDays(-1), "ok", result, 0, 1m);
         older.AppliedAt = day.AddHours(1);
         older.Applied = 1;
@@ -192,7 +194,7 @@ public sealed class TelemetryTests
         db.AiChecks.Add(Check(day.AddDays(1), "ok", result, 0, 1m));
         await db.SaveChangesAsync();
         var totals = await TelemetryReporter.ReadAiCheckTotalsAsync(db, day, CancellationToken.None);
-        Assert.Equal(new AiCheckTotalsPayload(2, 1, 2, 3, 1, 2000, 400, 12346), totals);
+        Assert.Equal(new AiCheckTotalsPayload(3, 1, 2, 3, 1, 2000, 400, 12346), totals);
         var json = JsonSerializer.Serialize(totals, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.DoesNotContain("00000096385074", json);
         Assert.DoesNotContain("example.invalid", json);
