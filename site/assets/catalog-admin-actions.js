@@ -81,6 +81,83 @@ if (receipt) {
   window.addEventListener("pageshow", event => { if (event.persisted) receipt.remove(); });
 }
 
+// WS-08: bounded tab-local continuity for the explicit queue -> review -> queue
+// journey. No mutation, form values, credentials, or raw search text in storage.
+const queueStateKey = "ahaarlyReviewQueuePosition";
+const queueFilters = document.querySelector("[data-review-queue]");
+const queueMain = document.querySelector("main");
+function clearQueueState() {
+  try { sessionStorage.removeItem(queueStateKey); } catch { /* optional enhancement */ }
+}
+function queueRows() { return [...document.querySelectorAll("tr[data-review-row]")]; }
+function scrollContainer() {
+  return queueMain && getComputedStyle(queueMain).overflowY !== "visible" ? queueMain : document.scrollingElement;
+}
+function rememberQueue(row) {
+  if (!queueFilters || !row) return;
+  const rows = queueRows();
+  const i = rows.indexOf(row);
+  if (i < 0) return;
+  const ordered = [row, ...rows.slice(i + 1), ...rows.slice(0, i).reverse()].slice(0, 50);
+  const viewport = scrollContainer();
+  const state = {
+    key: queueFilters.dataset.reviewQueue,
+    rows: ordered.map(item => item.dataset.reviewRow),
+    top: row.getBoundingClientRect().top,
+    scroll: viewport?.scrollTop || 0,
+    horizontal: document.querySelector("form[data-review-bulk] .scroll")?.scrollLeft || 0,
+    at: Date.now(),
+  };
+  try { sessionStorage.setItem(queueStateKey, JSON.stringify(state)); } catch { /* native navigation still works */ }
+}
+function restoreQueue() {
+  if (!queueFilters) return;
+  let state;
+  try { state = JSON.parse(sessionStorage.getItem(queueStateKey) || "null"); } catch { /* ignore */ }
+  clearQueueState();
+  if (!state || state.key !== queueFilters.dataset.reviewQueue || !Array.isArray(state.rows) ||
+      state.rows.length > 50 || !state.rows.every(id => typeof id === "string" && /^\d{8,14}$/.test(id)) ||
+      !Number.isFinite(state.at) || Date.now() - state.at > 30 * 60 * 1000) return;
+  let referrer;
+  try { referrer = new URL(document.referrer); } catch { return; }
+  if (referrer.origin !== location.origin || !/^\/admin\/review(?:\/|$)/.test(referrer.pathname)) return;
+  const rows = queueRows();
+  const target = state.rows.map(id => rows.find(row => row.dataset.reviewRow === id)).find(Boolean);
+  const link = target?.querySelector(".review-product [data-review-open]");
+  const viewport = scrollContainer();
+  if (link && viewport) {
+    if (Number.isFinite(state.scroll)) viewport.scrollTop = Math.max(0, state.scroll);
+    const table = document.querySelector("form[data-review-bulk] .scroll");
+    if (table && Number.isFinite(state.horizontal)) table.scrollLeft = Math.max(0, state.horizontal);
+    link.focus({preventScroll: true});
+    if (Number.isFinite(state.top)) viewport.scrollTop += target.getBoundingClientRect().top - state.top;
+    // Respect changed viewport geometry. Don't leave the focused row under a sticky receipt.
+    const bounds = link.getBoundingClientRect();
+    const outer = viewport === document.scrollingElement ? {top: 0, bottom: innerHeight} : viewport.getBoundingClientRect();
+    const top = Math.max(outer.top, receipt?.getBoundingClientRect().bottom || 0);
+    if (bounds.top < top) viewport.scrollTop -= top - bounds.top + 8;
+    else if (bounds.bottom > outer.bottom) viewport.scrollTop += bounds.bottom - outer.bottom + 8;
+    // Make the restored focus visible horizontally on narrow tables.
+    if (table && (link.getBoundingClientRect().left < table.getBoundingClientRect().left ||
+        link.getBoundingClientRect().right > table.getBoundingClientRect().right))
+      table.scrollLeft += link.getBoundingClientRect().left - table.getBoundingClientRect().left - 8;
+  } else {
+    queueFilters.querySelector('input[type="search"]')?.focus();
+  }
+}
+if (queueFilters) {
+  queueFilters.addEventListener("submit", clearQueueState);
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a");
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (link.matches("[data-review-open]")) rememberQueue(link.closest("tr"));
+    else clearQueueState();
+  });
+  restoreQueue();
+  // Native history back already restores the original DOM/scroll/focus.
+  window.addEventListener("pageshow", event => { if (event.persisted) clearQueueState(); });
+}
+
 const forms = document.querySelectorAll("main form");
 for (const form of forms) {
   const status = document.createElement("p");
@@ -122,7 +199,14 @@ for (const form of forms) {
     const controls = [...form.elements].filter(control =>
       (control.type === "submit" || control.type === "image") && !control.disabled);
     active = { form, status, controls: controls.map(control => [control, control.getAttribute("aria-disabled")]), method };
-    if (method === "post") markPostPending(true);
+    if (method === "post") {
+      markPostPending(true);
+      if (form.matches("[data-review-bulk]")) {
+        const selected = [...form.querySelectorAll('[name="draft"]')].find(control =>
+          control.type === "checkbox" ? control.checked : !!control.value);
+        rememberQueue(selected?.closest("tr") || queueRows()[0]);
+      }
+    }
     const attempt = active;
     attempt.timer = setTimeout(() => {
       if (active !== attempt) return;

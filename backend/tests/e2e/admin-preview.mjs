@@ -232,6 +232,7 @@ try {
   assert.equal(await page.getByRole("searchbox").inputValue(), "01234567890128");
   assert.equal(await page.locator('select[name="source"]').inputValue(), "via_mcp");
   assert.equal(await page.locator('select[name="action"]').inputValue(), "update");
+  await page.waitForFunction(() => document.activeElement.matches(".review-product [data-review-open]"));
   await page.getByRole("link", { name: "01234567890128" }).click();
   await page.getByText("MCP proposal", { exact: false }).waitFor();
   await page.getByRole("heading", { name: "Approved version 1 · LI-2026-2" }).waitFor();
@@ -244,6 +245,7 @@ try {
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page.getByText("No drafts match these filters.").waitFor();
   await page.getByRole("status").filter({ hasText: "Draft approved." }).waitFor();
+  await page.waitForFunction(() => document.activeElement.matches('input[type="search"]'));
   assert.equal(new URL(page.url()).searchParams.has("receipt"), false);
   assert.equal(await page.getByRole("searchbox").inputValue(), "01234567890128");
   await page.reload();
@@ -360,6 +362,41 @@ try {
     await draft.locator("html").evaluate(el=>{el.dataset.reviewSurface="admin";});
     await draft.screenshot({path:join(output,"admin-draft-catalog-phone-dark.png"),fullPage:true});
   } finally {await draftContext.close();}
+
+  // WS-08: populated queue, desktop scroll container, surviving next-row focus.
+  // All rows are disposable synthetic drafts created through the native endpoint.
+  for (let i = 0; i < 14; i++) {
+    const prefix = "890900000" + String(i).padStart(3, "0");
+    const checkDigit = (10 - [...prefix].reduce((sum, digit, j) => sum + Number(digit) * (j % 2 ? 3 : 1), 0) % 10) % 10;
+    const added = await context.request.post("/admin/review/new", {
+      headers: { Origin: new URL(baseURL).origin }, maxRedirects: 0,
+      form: { barcode: prefix + checkDigit, name: "Continuity fixture " + i, basis: "g",
+        kcal: "350", protein_g: "4", carbs_g: "61", fat_g: "10", source: "label_photo" },
+    });
+    assert.equal(added.status(), 302, await added.text());
+  }
+  await page.setViewportSize({ width: 1320, height: 640 });
+  await page.goto("/admin/review?q=Continuity%20fixture&source=admin&action=add");
+  const rows = page.locator("tr[data-review-row]");
+  assert.equal(await rows.count(), 14);
+  const row = rows.nth(10);
+  const selectedId = await row.getAttribute("data-review-row");
+  const nextId = await rows.nth(11).getAttribute("data-review-row");
+  const rowLink = row.locator(".review-product a");
+  await rowLink.scrollIntoViewIfNeeded();
+  assert(await page.locator("main").evaluate(el => el.scrollTop) > 0);
+  await rowLink.click();
+  await page.getByRole("link", { name: "Back to review queue" }).click();
+  await page.waitForFunction(id => document.activeElement.closest("tr")?.dataset.reviewRow === id, selectedId);
+  assert(await page.locator("main").evaluate(el => el.scrollTop) > 0);
+  await page.locator('tr[data-review-row="' + selectedId + '"] .review-product a').click();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Draft approved." }).waitFor();
+  await page.waitForFunction(id => document.activeElement.closest("tr")?.dataset.reviewRow === id, nextId);
+  assert.equal(await rows.count(), 13);
+  assert(await page.locator("main").evaluate(el => el.scrollTop) > 0);
+  await page.reload();
+  assert.equal(await page.getByRole("status").filter({ hasText: "Draft approved." }).count(), 0);
 
   // Native search is fully functional without JavaScript.
   const native = await browser.newContext({ baseURL, javaScriptEnabled: false,

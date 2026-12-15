@@ -96,3 +96,5 @@ RSI-22 (Spec 33) isolated synthetic retrieval foundation: typed provider boundar
 PB-11a (Spec 18) capacity harness slice: isolated mixed HTTP workload, configurable target checks, optional backup overlap and JSON resource/latency reports; CI smoke wired. Actual production-size VM capacity evidence and release gate remain pending.
 
 WS-08/10 follow-up (Spec 29): one-time server-confirmed admin receipts implemented; no mutation or consent change. CI/live acceptance pending.
+
+WS-08 queue scroll/focus continuity follow-up: bounded tab-local context, surviving row fallback and sticky committed receipt added; CI and live acceptance pending.

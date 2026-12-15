@@ -202,3 +202,6 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 .nutrition-uncertain{color:var(--warning);}
 [data-nutrition-status]{min-height:1.5em;}
 [data-nutrition-preview-result][hidden],[data-nutrition-recalculate][hidden]{display:none;}
+
+/* WS-08: the committed status stays visible when returning to a scrolled review queue. */
+main:has([data-review-queue]) [data-action-receipt] { position: sticky; top: 0; z-index: 2; }

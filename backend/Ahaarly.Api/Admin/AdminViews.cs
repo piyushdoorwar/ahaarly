@@ -266,6 +266,10 @@ internal static partial class AdminViews
     {
         filter ??= new();
         var queue = new ReviewQueueContext(filter, page);
+        // Browser continuity stores a hash of the canonical filter context,
+        // visible catalog row identifiers and geometry, not search text or form contents.
+        var contextKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(queue.Link("/admin/review"))));
         string Link(string path) => H(queue.Link(path));
         string Option(string value, string label, string selected) =>
             $"""<option value="{H(value)}" {(value == selected ? "selected" : "")}>{H(label)}</option>""";
@@ -288,10 +292,10 @@ internal static partial class AdminViews
                     """,
             };
             var origin = group.Channel switch { "android" => "Android app", "via_mcp" => "MCP", "admin" => "Admin", _ => "Unknown" };
-            return $"""<tr><td>{check}</td><td class="review-product"><a href="{Link($"/admin/review/{group.Barcode}")}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a href="{Link($"/admin/review/{group.Barcode}")}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
+            return $"""<tr data-review-row="{H(group.Barcode)}"><td>{check}</td><td class="review-product"><a data-review-open href="{Link($"/admin/review/{group.Barcode}")}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a data-review-open href="{Link($"/admin/review/{group.Barcode}")}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
         });
         var items = groups.Length == 0 ? Notice(filter.Active ? "No drafts match these filters." : "No drafts waiting for review.", "empty") : $"""
-            <form method="post" action="{Link("/admin/review/bulk")}">
+            <form method="post" data-review-bulk action="{Link("/admin/review/bulk")}">
                 <div class="scroll"><table><thead><tr><th>Bulk approval</th><th>Product / brand</th><th>Barcode</th><th>Source</th><th>Drafts</th>
                     <th>Latest submission</th></tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
                 <div class="actions"><button class="primary">Approve selected drafts</button></div>
@@ -299,7 +303,7 @@ internal static partial class AdminViews
             """;
         return Page("Review queue", $"""
             <div class="heading"><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p><a class="button primary" href="{Link("/admin/review/new")}">{Icon("add")}Add draft</a></div>
-            <form class="filters" method="get" action="/admin/review">
+            <form class="filters" data-review-queue="{contextKey}" method="get" action="/admin/review">
                 <label class="search">Search by barcode, name or brand<span class="search-field">{Icon("search")}<input type="search" name="q" value="{H(filter.Query)}" maxlength="200"></span></label>
                 <label>Source<select name="source">{source}</select></label>
                 <label>Action<select name="action">{action}</select></label>
