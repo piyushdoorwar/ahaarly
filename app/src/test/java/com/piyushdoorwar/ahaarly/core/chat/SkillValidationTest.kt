@@ -94,6 +94,26 @@ class SkillValidationTest {
         assertEquals(listOf("one", "two"), results.map { it.jsonObject.getValue("tool_use_id").jsonPrimitive.content })
     }
 
+    @Test fun `RSI-06 engineering fixture rejects wrong surface tool and malformed editor input`() {
+        val cases = listOf(
+            """{"type":"tool_use","id":"fixture","name":"propose_food_entries","input":{}}""" to
+                ("unknown_tool" to "tool_use[0].name"),
+            """{"type":"tool_use","id":"fixture","name":"draft_my_food","input":[]}""" to
+                ("invalid_input" to "tool_use[0].input")
+        )
+        for ((payload, expected) in cases) {
+            val call = Json.decodeFromString<JsonObject>(payload)
+            try {
+                ChatPayload.editorReply(listOf(call))
+                fail("Expected typed contract rejection")
+            } catch (e: SkillRejected) {
+                val issue = e.issues.single()
+                assertEquals(expected.first, issue.code)
+                assertEquals(expected.second, issue.path)
+            }
+        }
+    }
+
     @Test fun `RSI-04 typed recovery uses stable codes and never infers a defect from free text`() {
         assertEquals(RecoveryCategory.MISSING_INPUT, recoveryCategory("missing_volume"))
         assertEquals(RecoveryCategory.AMBIGUITY, recoveryCategory("ambiguous_target"))
