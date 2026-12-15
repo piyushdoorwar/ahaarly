@@ -69,3 +69,20 @@ test("OB-L3 counts distinct observed install IDs instead of retry rows", () => {
     assert.ok(reference.targets[0].query.includes("'" + name + "'"));
   }
 });
+
+test("OB-L4 cohort retention uses exact markers, distinct installs, coverage and mature windows", () => {
+  const panel = dashboard.panels.find(p => p.id === 70);
+  const q = panel.targets[0].query;
+  assert.match(q, /COUNT\(DISTINCT index1\) AS observed_installs/);
+  assert.match(q, /day_zero_observed/);
+  assert.match(q, /INTERVAL '90' DAY/);
+  assert.match(q, /INTERVAL '56' DAY/);
+  assert.ok(!q.includes("$timeFilter"));
+  for (const [day, lag] of [[1,8],[7,14],[30,37]]) {
+    assert.ok(q.includes("blob17 = '" + day + "'"));
+    assert.ok(q.includes("INTERVAL '" + lag + "' DAY"));
+    assert.ok(q.includes("NULLIF(COUNT(DISTINCT index1), 0), NULL) AS d" + day + "_pct"));
+  }
+  const buckets = dashboard.panels.find(p => p.id === 71).targets[0].query;
+  assert.ok(buckets.includes("('0','1','2-6','7-13','14-29','30+')"));
+});

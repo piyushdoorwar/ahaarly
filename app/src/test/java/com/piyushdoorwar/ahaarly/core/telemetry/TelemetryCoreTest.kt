@@ -191,4 +191,29 @@ class TelemetryCoreTest {
         assertNull(TelemetryScrubber.sanitizeEvent(TelemetryEvent("onboarding", "private@example.com")))
         assertNull(TelemetryScrubber.sanitizeEvent(TelemetryEvent("onboarding", "signed_in", count = 2)))
     }
+    @Test fun `OB-L4 exact markers do not conflate broad age windows`() {
+        val first = java.time.LocalDate.of(2026, 12, 15).toEpochDay()
+        val expected = mapOf(0L to ("0" to ""), 1L to ("1" to "1"), 2L to ("2-6" to ""),
+            6L to ("2-6" to ""), 7L to ("7-13" to "7"), 8L to ("7-13" to ""),
+            13L to ("7-13" to ""), 14L to ("14-29" to ""), 29L to ("14-29" to ""),
+            30L to ("30+" to "30"), 31L to ("30+" to ""))
+        expected.forEach { (age, pair) ->
+            val value = checkNotNull(RetentionAge.from(first, first + age))
+            assertEquals(pair.first, value.bucket)
+            assertEquals(pair.second, value.exactDay)
+            assertEquals("2026-12-14", value.week)
+            assertTrue(RetentionAge.valid(value.bucket, value.week, value.exactDay))
+        }
+        assertNull(RetentionAge.from(first, first - 1))
+        assertFalse(RetentionAge.valid("7-13", "2026-12-15", "7"))
+        assertFalse(RetentionAge.valid("7-13", "2026-12-14", "30"))
+        val event = TelemetryEvent("lifecycle", "app_open", installAgeBucket = "7-13",
+            installCohortWeek = "2026-12-14", returnDay = "7")
+        assertEquals(event, TelemetryScrubber.decodeEvent(TelemetryScrubber.encodeEvent(event)))
+        assertNull(TelemetryScrubber.sanitizeEvent(event.copy(returnDay = "30")))
+        val unrelated = event.copy(category = "feature", name = "dashboard_opened")
+        assertEquals(TelemetryEvent("feature", "dashboard_opened"), TelemetryScrubber.sanitizeEvent(unrelated))
+        val legacy = TelemetryEvent("lifecycle", "app_open")
+        assertEquals(legacy, TelemetryScrubber.sanitizeEvent(legacy))
+    }
 }

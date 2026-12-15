@@ -314,8 +314,8 @@ class SettingsStore(private val context: Context) {
                     existing!!
                 } else {
                     prefs.remove(onboardingMilestones)
-                prefs.remove(retentionFirstDay)
-                prefs.remove(retentionLastDay)
+                    prefs.remove(retentionFirstDay)
+                    prefs.remove(retentionLastDay)
                     UUID.randomUUID().toString().also { prefs[telemetryInstallId] = it }
                 }
                 resolved = valid
@@ -402,8 +402,8 @@ class SettingsStore(private val context: Context) {
         context.settingsStore.edit { prefs ->
             prefs[diagnosticsAndUsage] = enabled
             prefs.remove(onboardingMilestones)
-                prefs.remove(retentionFirstDay)
-                prefs.remove(retentionLastDay)
+            prefs.remove(retentionFirstDay)
+            prefs.remove(retentionLastDay)
             if (enabled) {
                 val fresh = UUID.randomUUID().toString()
                 prefs[telemetryInstallId] = fresh

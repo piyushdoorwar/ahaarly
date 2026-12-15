@@ -66,4 +66,28 @@ class LearningOptOutTest {
             assertFalse(settings.claimOnboarding("signed_in"))
         } finally { settings.setDiagnosticsEnabled(false) }
     }
+    @Test fun `OB-L4 daily claims survive restart reject rollback and reset with consent`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val settings = SettingsStore(context)
+        val day = java.time.LocalDate.of(2026, 12, 15).toEpochDay()
+        try {
+            settings.setDiagnosticsEnabled(true)
+            val claims = kotlinx.coroutines.coroutineScope {
+                List(12) { async { SettingsStore(context).claimAppOpen(day) } }.map { it.await() }
+            }
+            assertEquals("0", claims.filterNotNull().single().bucket)
+            assertNull(SettingsStore(context).claimAppOpen(day))
+            assertEquals("1", settings.claimAppOpen(day + 1)?.exactDay)
+            assertNull(settings.claimAppOpen(day))
+            assertEquals("7", settings.claimAppOpen(day + 7)?.exactDay)
+            assertEquals("", settings.claimAppOpen(day + 8)?.exactDay)
+            assertEquals("30", settings.claimAppOpen(day + 30)?.exactDay)
+            settings.setDiagnosticsEnabled(false)
+            assertNull(settings.claimAppOpen(day + 31))
+            settings.setDiagnosticsEnabled(true)
+            val fresh = settings.claimAppOpen(day + 31)
+            assertEquals("0", fresh?.bucket)
+            assertNotEquals(claims.filterNotNull().single().week, fresh?.week)
+        } finally { settings.setDiagnosticsEnabled(false) }
+    }
 }

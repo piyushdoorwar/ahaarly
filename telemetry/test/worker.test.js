@@ -49,6 +49,30 @@ function jsonRequest(path, body, headers = {}) {
 }
 
 describe("Cloudflare telemetry Worker", () => {
+  it("OB-L4 validates coarse week and exact-day checkpoints while accepting legacy app opens", async () => {
+    const ctx = createTestEnv();
+    const installId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    const send = events => worker.fetch(jsonRequest("/telemetry/v1/android", { installId, appVersion: "0.4.0", sdkInt: 35, events }), ctx.env);
+    const legacy = { category: "lifecycle", name: "app_open" };
+    assert.equal((await send([legacy])).status, 202);
+    assert.equal(ctx.androidPoints[0].blobs.length, 14);
+    for (const [age, day] of [["0",""],["1","1"],["2-6",""],["7-13","7"],["7-13",""],["14-29",""],["30+","30"],["30+",""]]) {
+      const e = { ...legacy, installAgeBucket: age, installCohortWeek: "2026-12-14", returnDay: day };
+      assert.equal((await send([e])).status, 202);
+      assert.deepEqual(ctx.androidPoints.at(-1).blobs.slice(14), [age, "2026-12-14", day]);
+    }
+    const valid = { ...legacy, installAgeBucket: "7-13", installCohortWeek: "2026-12-14", returnDay: "7" };
+    for (const invalid of [{ returnDay: "30" }, { installCohortWeek: "2026-12-15" },
+      { installCohortWeek: "2026-02-30" }, { installCohortWeek: "private@example.com" },
+      { installAgeBucket: "8" }, { count: 2 }]) {
+      assert.equal((await send([{ ...valid, ...invalid }])).status, 400);
+    }
+    const before = ctx.androidPoints.length;
+    assert.equal((await send([{ ...valid, category: "feature", name: "dashboard_opened" }])).status, 202);
+    assert.equal(ctx.androidPoints.length, before + 1);
+    assert.equal(ctx.androidPoints.at(-1).blobs.length, 14);
+  });
+
   it("OB-L3 accepts only fixed milestone names and one-count payloads, never private fields", async () => {
     const ctx = createTestEnv();
     const installId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
