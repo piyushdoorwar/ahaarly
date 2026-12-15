@@ -30,6 +30,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
     internal DbSet<CatalogRevision> Revisions => Set<CatalogRevision>();
     internal DbSet<CatalogDraft> Drafts => Set<CatalogDraft>();
     internal DbSet<CatalogAudit> Audit => Set<CatalogAudit>();
+    internal DbSet<CatalogDemandCounter> DemandCounters => Set<CatalogDemandCounter>();
     internal DbSet<UserAccount> Users => Set<UserAccount>();
     internal DbSet<UserSession> Sessions => Set<UserSession>();
     internal DbSet<AiReplyReport> Reports => Set<AiReplyReport>();
@@ -116,6 +117,12 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         audit.HasIndex(row => new { row.Barcode, row.CreatedAt });
         audit.Property(row => row.Before).HasColumnType("jsonb");
         audit.Property(row => row.After).HasColumnType("jsonb");
+
+        // OB-L5: aggregate counts only; deliberately no per-request audit metadata.
+        var demand = model.Entity<CatalogDemandCounter>();
+        demand.ToTable("demand_counters", CatalogSchema);
+        demand.HasKey(row => row.Barcode);
+        demand.Property(row => row.Barcode).HasMaxLength(14).ValueGeneratedNever();
 
         var quota = model.Entity<CatalogDraftQuota>();
         quota.ToTable("draft_quotas", CatalogSchema);

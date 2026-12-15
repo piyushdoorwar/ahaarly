@@ -107,6 +107,23 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.ToTable("audit_entries", "catalog");
                 });
 
+            modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogDemandCounter", b =>
+                {
+                    b.Property<string>("Barcode")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)");
+
+                    b.Property<long>("Requests")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("WindowDay")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Barcode");
+
+                    b.ToTable("demand_counters", "catalog");
+                });
+
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogDraft", b =>
                 {
                     b.Property<Guid>("Id")

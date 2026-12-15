@@ -146,9 +146,9 @@ internal static class AdminEndpoints
             snapshots.Read());
     }
 
-    private static async Task<IResult> CatalogDemand(CatalogDb db, LookupSnapshot snapshots, CancellationToken ct)
+    private static async Task<IResult> CatalogDemand(CatalogDb db, CatalogDemandStore demand, CancellationToken ct)
     {
-        var ranking = snapshots.MissingBarcodes();
+        var ranking = await demand.ReadAsync(db, ct);
         var codes = ranking.Rows.Select(row => row.Barcode).ToArray();
         var active = new HashSet<string>(StringComparer.Ordinal);
         var retired = new HashSet<string>(StringComparer.Ordinal);

@@ -959,10 +959,12 @@ public sealed class CatalogAdminTests
         {
             var tables = design.Model.GetEntityTypes().Select(entity => $"{entity.GetSchema()}.{entity.GetTableName()}")
                 .Order().ToArray();
-            Assert.Equal(["catalog.audit_entries", "catalog.draft_quotas", "catalog.drafts", "catalog.products",
+            Assert.Equal(["catalog.audit_entries", "catalog.demand_counters", "catalog.draft_quotas", "catalog.drafts", "catalog.products",
                 "catalog.revisions", "identity.account_deletions", "identity.ai_reply_reports", "identity.sessions", "identity.users"], tables);
-            Assert.All(design.Model.GetEntityTypes().Where(entity => entity.ClrType != typeof(AccountDeletion)), entity =>
+            Assert.All(design.Model.GetEntityTypes().Where(entity => entity.ClrType != typeof(AccountDeletion) && entity.ClrType != typeof(CatalogDemandCounter)), entity =>
                 Assert.True(typeof(TrackedRow).IsAssignableFrom(entity.ClrType), entity.ClrType.Name));
+            var demand = design.Model.FindEntityType(typeof(CatalogDemandCounter))!;
+            Assert.Equal(new[] { "Barcode", "Requests", "WindowDay" }, demand.GetProperties().Select(property => property.Name).Order().ToArray());
             var deletion = design.Model.FindEntityType(typeof(AccountDeletion))!;
             Assert.Equal(new[] { "DeletedAt", "Id", "RequestedAt", "ReviewedAt", "SubjectHash", "UserId" },
                 deletion.GetProperties().Select(property => property.Name).Order().ToArray());

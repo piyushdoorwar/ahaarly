@@ -28,6 +28,8 @@ builder.Services.AddDbContext<CatalogDb>((provider, options) =>
 builder.Services.AddScoped<ProductCatalog>();
 builder.Services.AddScoped<RowActor>();
 builder.Services.AddSingleton<LookupSnapshot>();
+builder.Services.AddSingleton(provider => new CatalogDemandStore(provider.GetRequiredService<TimeProvider>()));
+builder.Services.AddHostedService<CatalogDemandRetention>();
 builder.Services.AddSingleton<HttpTelemetryBuffer>();
 builder.Services.AddSingleton<DownloadTelemetryBuffer>();
 builder.Services.AddSingleton<TelemetryReporter>();

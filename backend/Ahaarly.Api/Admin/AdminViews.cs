@@ -91,7 +91,7 @@ internal static partial class AdminViews
             $"""<div class="scroll"><table><thead><tr><th>Barcode</th><th>Miss requests</th><th>Current status</th><th>Action</th></tr></thead><tbody>{rows}</tbody></table></div>""";
         return Page("Catalog demand", $"""
             <section class="panel"><p>Most requested missing barcodes, up to 100 of {unresolved.Length:N0} tracked unresolved products.</p>
-            <p>Process-local aggregate window started {H(ranking.WindowStart.ToString("u"))}; resets after seven days or origin restart. Counts are requests, including repeats and rechecks, not people. No account or scan history is retained.</p>
+            <p>Durable seven-day UTC aggregate window started {H(ranking.WindowStart.ToString("u"))}; survives origin restarts. Counts are successfully recorded miss requests, including repeats and rechecks, not people. No account or individual scan history is retained. Failed observations are not included.</p>
             <p>Untracked miss requests due to capacity: {ranking.Dropped:N0}. Already approved active products are excluded. Verify label evidence before submitting a draft.</p></section>
             {table}
             """);

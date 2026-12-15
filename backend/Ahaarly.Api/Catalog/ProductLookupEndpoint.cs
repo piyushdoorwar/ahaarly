@@ -23,8 +23,8 @@ internal static class ProductLookupEndpoint
             .AddEndpointFilter<SessionAuthFilter>();
 
         app.MapGet("/api/v1/catalog/products/{barcode}", async (
-            string barcode, ProductCatalog catalog, LookupSnapshot metrics,
-            HttpContext http, CancellationToken cancellation) =>
+            string barcode, ProductCatalog catalog, LookupSnapshot metrics, CatalogDemandStore demand,
+            IServiceScopeFactory scopes, ILogger<CatalogDemandStore> log, HttpContext http, CancellationToken cancellation) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (new ProductLookupRequest(barcode).CanonicalBarcode() is not { } canonical)
@@ -43,7 +43,21 @@ internal static class ProductLookupEndpoint
             }
 
             metrics.Record(result is null ? LookupOutcome.Missing : LookupOutcome.Catalog,
-                Stopwatch.GetElapsedTime(start), canonical);
+                Stopwatch.GetElapsedTime(start));
+            if (result is null)
+            {
+                // Demand is best-effort and must not turn a known catalog miss into an outage.
+                // Dedicated scope and short budget isolate the write from the lookup context.
+                using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+                budget.CancelAfter(TimeSpan.FromMilliseconds(300));
+                try
+                {
+                    using var scope = scopes.CreateScope();
+                    await demand.RecordAsync(scope.ServiceProvider.GetRequiredService<CatalogDb>(), canonical, budget.Token);
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
+                catch (Exception) { log.LogWarning("Catalog demand observation could not be stored."); }
+            }
             return result is null
                 ? Results.NotFound(new { error = "product_not_found" })
                 : Results.Ok(new

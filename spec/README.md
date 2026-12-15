@@ -122,3 +122,5 @@ RSI-04/06 PK-04 sequential product-photo evidence retention: spec refinement and
 OB-L8: Android telemetry capacity dashboard reports estimated point consumption, threshold and seven completed UTC dates plus today; CI/live provider comparison pending. No sampling or plan changes.
 
 OB-L2 My Foods logical reply and latest AI draft save/discard attribution implemented with shared bounded retry receipts; full outcome coverage and CI/live acceptance pending.
+
+OB-L5: durable bounded anonymous catalog-demand aggregate and operator ranking implemented; CI, PostgreSQL contention/capacity and live migration acceptance pending.
