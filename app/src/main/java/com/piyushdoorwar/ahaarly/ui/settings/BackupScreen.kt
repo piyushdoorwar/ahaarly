@@ -71,6 +71,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
 import java.time.ZoneId
@@ -206,15 +207,16 @@ fun BackupScreen(
         // BK-24: the file export and import sit one tap away.
         item {
             SettingsSection("Backup files", separated = false) {
-                if (connected) SettingsRow("Restore from Drive", onClick = {
+                // Same rows as the preview: an icon and a one-line detail on each file action.
+                if (connected) AppNavigationRow("Restore from Drive", onClick = {
                     modalFocus.capture(restoreOpener, exportOpener)
                     vm.listDriveBackups(account)
-                }, detail = "Replace this phone's data with a Drive backup",
+                }, detail = "Replace this phone's data with a Drive backup", icon = AppIcons.backup,
                     enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(restoreOpener))
-                SettingsRow("Export backup file", onClick = { export.launch("ahaarly-backup-${LocalDate.now()}.json") },
-                    enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(exportOpener))
-                SettingsRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
-                    enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
+                AppNavigationRow("Export backup file", onClick = { export.launch("ahaarly-backup-${LocalDate.now()}.json") },
+                    detail = "Save a copy of your data", icon = AppIcons.backup, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(exportOpener))
+                AppNavigationRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    detail = "Restore from a file", icon = AppIcons.backup, enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
                 if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 SettingsInfoNote("Your API key stays on this device. Ahaarly adds no encryption to backups.")
             }
