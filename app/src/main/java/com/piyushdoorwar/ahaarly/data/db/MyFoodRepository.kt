@@ -47,6 +47,17 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
         database.withTransaction { reviewedState(review) }
 
     internal suspend fun saveReviewed(review: ReviewedFoodSave): ReviewedFoodSaveResult = database.withTransaction {
+        if (review.targetedEdit) {
+            val original = review.original ?: return@withTransaction ReviewedFoodSaveResult.CONFLICT
+            if (review.ownerId == null || review.sourceAction != null || review.sessionId != null ||
+                review.catalogDraft != null || review.turnOffSharing || review.aiReviewEditBucket != null)
+                return@withTransaction ReviewedFoodSaveResult.CONFLICT
+            return@withTransaction when (editExisting(FoodReference(review.recordId, original), review.food)) {
+                SavedFoodEditResult.COMMITTED -> ReviewedFoodSaveResult.COMMITTED
+                SavedFoodEditResult.ALREADY_MATCHES -> ReviewedFoodSaveResult.RECONCILED
+                SavedFoodEditResult.CONFLICT -> ReviewedFoodSaveResult.CONFLICT
+            }
+        }
         require(review.food.issues().isEmpty())
         when (reviewedState(review)) {
             ReviewedFoodSaveState.SAVED -> ReviewedFoodSaveResult.RECONCILED

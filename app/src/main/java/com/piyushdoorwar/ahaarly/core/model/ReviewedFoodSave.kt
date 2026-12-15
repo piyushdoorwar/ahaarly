@@ -16,6 +16,7 @@ internal data class ReviewedFoodSave(
     val catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null,
     // OB-L2: null = no observed review edit; empty = changed, but kcal comparison unavailable.
     val aiReviewEditBucket: String? = null,
+    val targetedEdit: Boolean = false,
 )
 
 internal enum class ReviewedFoodSaveState { READY, SAVED, CONFLICT }

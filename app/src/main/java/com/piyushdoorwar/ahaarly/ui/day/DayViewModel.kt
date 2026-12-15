@@ -174,6 +174,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     val selected = _selected.asStateFlow()
     val conversations = dao.conversations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val foodRepository = MyFoodRepository(container.database)
+    private val targetedEdits = com.piyushdoorwar.ahaarly.data.db.TargetedFoodEditRecovery(
+        foodRepository, FoodSessionStore(app.filesDir)) { container.settings.values.first().account?.id }
     private val chatActions = ChatActions(dao)
     val foods = foodRepository.foods
     val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
@@ -1240,7 +1242,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     internal fun saveCardFood(ref: FoodReference, food: MyFood, onSaved: () -> Unit) = runAction(status = "Saving on this device…") {
-        when (container.telemetry.observeSavedFoodEdit { foodRepository.editFromCard(ref, food) }) {
+        when (container.telemetry.observeSavedFoodEdit { targetedEdits.card(ref, food) }) {
             com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED -> {
                 container.savedFoodFeedback.committed(edit = true)
                 onSaved()
@@ -1255,7 +1257,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     internal fun saveEquivalent(ref: FoodReference, food: MyFood, measure: ServingMeasure, onSaved: () -> Unit) = runAction(status = "Saving on this device…") {
-        when (container.telemetry.observeSavedFoodEdit { foodRepository.saveEquivalent(ref, food, measure) }) {
+        when (container.telemetry.observeSavedFoodEdit { targetedEdits.equivalent(ref, food, measure) }) {
             com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED -> {
                 container.savedFoodFeedback.committed(edit = true)
                 onSaved()

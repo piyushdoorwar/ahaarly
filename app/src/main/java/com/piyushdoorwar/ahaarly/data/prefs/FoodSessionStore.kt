@@ -5,6 +5,10 @@ import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSave
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -55,6 +59,13 @@ data class SavedFoodSession(
 }
 
 class FoodSessionStore(directory: File) {
+    companion object {
+        // One slot per installation, shared by the Day Chat and My Foods view models.
+        // Callers hold this mutex across read, checkpoint, Room transaction and cleanup.
+        internal val reviewedSaveMutex = Mutex()
+        private val _reviewedSaveChanges = MutableStateFlow(0L)
+        internal val reviewedSaveChanges = _reviewedSaveChanges.asStateFlow()
+    }
     private val file = File(directory, "my-food-session.json")
     private val reviewedSaveFile = File(directory, "my-food-reviewed-save.json")
     private val json = Json { ignoreUnknownKeys = true }
@@ -85,6 +96,7 @@ class FoodSessionStore(directory: File) {
         if (review == null) {
             if (reviewedSaveFile.exists() && !reviewedSaveFile.delete())
                 throw IOException("Couldn't clear the reviewed save")
+            _reviewedSaveChanges.update { it + 1 }
             return
         }
         val temp = File(reviewedSaveFile.parentFile, reviewedSaveFile.name + ".tmp")
@@ -97,6 +109,7 @@ class FoodSessionStore(directory: File) {
             temp.delete()
             throw IOException("Couldn't persist the reviewed save")
         }
+        _reviewedSaveChanges.update { it + 1 }
     }
 
     @Synchronized

@@ -83,6 +83,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -151,6 +155,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
     private val repository = MyFoodRepository(container.database)
+    private val targetedEdits = com.piyushdoorwar.ahaarly.data.db.TargetedFoodEditRecovery(
+        repository, FoodSessionStore(app.filesDir)) { container.settings.values.first().account?.id }
     val foods = repository.foods
     internal val catalogReceipts = kotlinx.coroutines.flow.combine(
         container.database.myFoodCatalog().observe(), container.settings.values
@@ -196,7 +202,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun attachSavedBarcode(ref: FoodReference, code: String, done: (Boolean) -> Unit) {
         viewModelScope.launch {
             try {
-                val result = container.telemetry.observeSavedFoodEdit { repository.attachBarcode(ref, code) }
+                val result = container.telemetry.observeSavedFoodEdit { targetedEdits.barcode(ref, code) }
                 when (result) {
                     com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED ->
                         container.savedFoodFeedback.committed(edit = true)
@@ -286,14 +292,32 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     init {
         viewModelScope.launch(sessionWrites) {
             if (_session.value.turns.isEmpty()) _pending.value = sessionStore.load()
-            try {
-                val review = sessionStore.loadReviewedSave()
-                if (review != null) {
-                    if (review.ownerId == container.settings.values.first().account?.id) _saveRecovery.value = review
-                    else _saveRecoveryError.value = "An interrupted review belongs to a different account. Discard the review before starting another save."
+        }
+        viewModelScope.launch {
+            combine(FoodSessionStore.reviewedSaveChanges,
+                container.settings.values.map { it.account?.id }.distinctUntilChanged()) { _, owner -> owner }
+                .collect {
+                    FoodSessionStore.reviewedSaveMutex.withLock {
+                        try {
+                            val review = withContext(sessionWrites) { sessionStore.loadReviewedSave() }
+                            val owner = container.settings.values.first().account?.id
+                            if (review == null) {
+                                _saveRecovery.value = null
+                                _saveRecoveryError.value = null
+                            } else if (review.ownerId == owner) {
+                                if (_saveRecovery.value != review) _saveRecoveryError.value = null
+                                _saveRecovery.value = review
+                            } else {
+                                _saveRecovery.value = null
+                                _saveRecoveryError.value = "An interrupted review belongs to a different account. Discard the review before starting another save."
+                            }
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) {
+                            _saveRecovery.value = null
+                            _saveRecoveryError.value = "An interrupted save could not be read. Discard its review before starting another save."
+                        }
+                    }
                 }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { _saveRecoveryError.value = "An interrupted save could not be read. Discard its review before starting another save." }
         }
     }
 
@@ -626,13 +650,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         viewModelScope.launch {
             var savedLocally = false
             try {
+                FoodSessionStore.reviewedSaveMutex.withLock {
                 val owner = container.settings.values.first().account?.id
                 val previous = withContext(sessionWrites) { sessionStore.loadReviewedSave() }
                 val requested = ReviewedFoodSave(operationId, id ?: operationId, food, original,
                     sourceAction, sessionId, owner, turnOffSharing, catalogDraft, editBucket)
                 val review = if (previous == null) requested else {
                     // The original target and operation identity remain fixed across corrections.
-                    if (previous.ownerId != owner || previous.operationId != requested.operationId ||
+                    if (previous.targetedEdit || previous.ownerId != owner || previous.operationId != requested.operationId ||
                         previous.recordId != requested.recordId || previous.sourceAction != sourceAction ||
                         previous.sessionId != sessionId) {
                         _saveRecoveryError.value = "Check or discard the interrupted save in My Foods first."
@@ -679,6 +704,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     // SC-12b: the product-only receipt was committed with the food.
                     // AppContainer schedules independently of this editor's lifetime.
                 }
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 if (savedLocally) {
@@ -705,7 +731,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             container.settings.markCatalogSharingNoticeSeen()
             review
         } else review.copy(catalogDraft = null)
-        val audit = container.telemetry.startWriteAttemptAudit("my_food_save")
+        val audit = container.telemetry.startWriteAttemptAudit(if (review.targetedEdit) "my_food_edit" else "my_food_save")
         val result = try {
             repository.saveReviewed(safeReview)
         } catch (e: Exception) {
@@ -714,7 +740,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
         audit(when (result) {
             ReviewedFoodSaveResult.COMMITTED -> "acknowledged"
-            ReviewedFoodSaveResult.RECONCILED -> "reconciled"
+            ReviewedFoodSaveResult.RECONCILED -> if (review.targetedEdit) "already_matches" else "reconciled"
             ReviewedFoodSaveResult.CONFLICT -> "receipt_conflict"
         })
         if (result != ReviewedFoodSaveResult.CONFLICT) {
@@ -751,6 +777,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (!_storing.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
+                FoodSessionStore.reviewedSaveMutex.withLock {
+                // A stale visible card cannot retry an operation that has since been replaced.
+                if (withContext(sessionWrites) { sessionStore.loadReviewedSave() } != review) {
+                    _saveRecoveryError.value = "The interrupted review changed. Reopen My Foods to check it."
+                    return@launch
+                }
                 val result = completeReviewedSave(review)
                 when (result) {
                     ReviewedFoodSaveResult.COMMITTED -> container.savedFoodFeedback.committed(edit = review.original != null)
@@ -761,6 +793,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 if (result != ReviewedFoodSaveResult.CONFLICT && review.sessionId != null &&
                     _session.value.id == review.sessionId) end()
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { _saveRecoveryError.value = "Couldn't finish checking the save. Try again." }
             finally { _storing.value = false }
@@ -768,12 +801,25 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     internal fun discardReviewedSave() {
+        val displayed = _saveRecovery.value
         if (!_storing.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
-                withContext(sessionWrites) { sessionStore.saveReviewedSave(null) }
-                _saveRecovery.value = null
-                _saveRecoveryError.value = null
+                FoodSessionStore.reviewedSaveMutex.withLock {
+                    val latest = try { withContext(sessionWrites) { sessionStore.loadReviewedSave() } }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { null }
+                    // A null visible snapshot can represent a corrupt or foreign review,
+                    // but must not erase a newer same-account review.
+                    if (latest != displayed && (displayed != null ||
+                        latest?.ownerId == container.settings.values.first().account?.id)) {
+                        _saveRecoveryError.value = "The interrupted review changed. Check it again."
+                        return@launch
+                    }
+                    withContext(sessionWrites) { sessionStore.saveReviewedSave(null) }
+                    _saveRecovery.value = null
+                    _saveRecoveryError.value = null
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { _saveRecoveryError.value = "Couldn't discard the review. Try again." }
             finally { _storing.value = false }

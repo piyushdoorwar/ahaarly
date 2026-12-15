@@ -518,6 +518,65 @@ class RepositoryReliabilityTest {
         assertEquals("Updated snack", repo.snapshot().single().food.name)
     }
 
+    @Test fun `RSI-05 MF-17 durable targeted review reconciles after reopen without catalog replay`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        val original = libraryFood().copy(barcode = null, portion = 1.0, unit = "serving")
+        repo.save(original, "target")
+        val dir = java.nio.file.Files.createTempDirectory("targeted-review").toFile()
+        try {
+            fun store() = com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore(dir)
+            val desired = original.copy(barcode = requireNotNull(libraryFood().barcode))
+            val review = ReviewedFoodSave("targeted-op", "target", desired, original,
+                ownerId = "owner", targetedEdit = true)
+            store().saveReviewedSave(review)
+            assertEquals(review, store().loadReviewedSave())
+            assertEquals(ReviewedFoodSaveResult.COMMITTED, repo.saveReviewed(review))
+            val row = dao.foods().single()
+            val recovery = TargetedFoodEditRecovery(MyFoodRepository(db), store()) { "owner" }
+            assertEquals(SavedFoodEditResult.ALREADY_MATCHES,
+                recovery.barcode(com.piyushdoorwar.ahaarly.core.model.FoodReference("target", original), requireNotNull(desired.barcode)))
+            assertEquals(row, dao.foods().single())
+            assertNull(store().loadReviewedSave())
+            assertNull(db.myFoodCatalog().get("target"))
+            store().saveReviewedSave(review)
+            assertEquals(SavedFoodEditResult.CONFLICT, TargetedFoodEditRecovery(repo, store()) { "other" }
+                .card(com.piyushdoorwar.ahaarly.core.model.FoodReference("target", original), desired))
+            assertEquals(review, store().loadReviewedSave())
+            repo.save(desired.copy(name = "Newer"), "target")
+            assertEquals(ReviewedFoodSaveResult.CONFLICT, repo.saveReviewed(review))
+            repo.delete("target")
+            assertEquals(ReviewedFoodSaveResult.CONFLICT, repo.saveReviewed(review))
+            assertTrue(repo.snapshot().isEmpty())
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun `RSI-05 targeted recovery preserves other reviews and rejects duplicate barcode`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        val original = libraryFood().copy(barcode = null, portion = 1.0, unit = "serving")
+        repo.save(original, "target")
+        repo.save(libraryFood(), "other")
+        val ref = com.piyushdoorwar.ahaarly.core.model.FoodReference("target", original)
+        val dir = java.nio.file.Files.createTempDirectory("targeted-conflict").toFile()
+        try {
+            val store = com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore(dir)
+            val other = ReviewedFoodSave("other-op", "new", original, ownerId = "owner")
+            store.saveReviewedSave(other)
+            val recovery = TargetedFoodEditRecovery(repo, store) { "owner" }
+            assertEquals(SavedFoodEditResult.CONFLICT, recovery.card(ref, original.copy(name = "Edited")))
+            assertEquals(other, store.loadReviewedSave())
+            store.saveReviewedSave(null)
+            assertEquals(SavedFoodEditResult.CONFLICT, recovery.barcode(ref, requireNotNull(libraryFood().barcode)))
+            assertEquals(original, repo.snapshot().single { it.id == "target" }.food)
+            assertNotNull(store.loadReviewedSave())
+            store.saveReviewedSave(null)
+            val measure = com.piyushdoorwar.ahaarly.core.model.ServingMeasure.WEIGHT
+            val revised = original.copy(equivalent_amount = 25.0, equivalent_unit = "g")
+            assertEquals(SavedFoodEditResult.COMMITTED, recovery.equivalent(ref, revised, measure))
+            assertEquals(revised, repo.snapshot().single { it.id == "target" }.food)
+            assertNull(store.loadReviewedSave())
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun `RSI-05 targeted saved food edits converge without replay or overwriting stale state`() = runBlocking {
         val repo = MyFoodRepository(db)
         val food = libraryFood().copy(barcode = null, portion = 1.0, unit = "serving")
