@@ -265,6 +265,10 @@ internal static class AdminAiEndpoints
         {
             return AdminViews.AiCheckProblem(conflict.Message, 409, back);
         }
+        catch (Exception error) when (error is DbUpdateException or NpgsqlException or TimeoutException)
+        {
+            return AdminViews.AiCheckProblem("The application outcome could not be confirmed. Reload the draft and check its current revision before retrying.", 503, back);
+        }
         return AdminViews.RedirectNotice(back, "ai-applied");
     }
 
