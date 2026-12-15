@@ -118,3 +118,5 @@ OB-L10/11 daily aggregate business and queue gauges implemented in existing hear
 RSI-03/05 DH-16 hydration write audit and duplicate guard implemented in existing retry path; aggregate dashboard and tests added, CI/device/live acceptance pending.
 
 RSI-04/06 PK-04 sequential product-photo evidence retention: spec refinement and browser/native implementation retain unselected photos in local drafts, restore on explicit action, and promote to an empty-text composer after a committed independent turn. Tests added; CI/device acceptance pending. Native multi-proposal single-turn and within-image product association remain open.
+
+OB-L8: Android telemetry capacity dashboard reports estimated point consumption, threshold and seven completed UTC dates plus today; CI/live provider comparison pending. No sampling or plan changes.

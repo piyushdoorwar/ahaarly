@@ -1113,6 +1113,53 @@
           "query": "SELECT blob3 AS app_version, SUM(_sample_interval * double1) AS sync_observations, SUM(_sample_interval * double2) AS checked_targets, SUM(_sample_interval * double3) AS observed_duplicate_targets, SUM(_sample_interval * double4) AS unobserved_targets, SUM(_sample_interval * double5) AS receipt_conflicts, SUM(_sample_interval * double6) AS reconciled_receipts, SUM(_sample_interval * double3) / NULLIF(SUM(_sample_interval * double2), 0) AS observed_duplicate_fraction, SUM(_sample_interval * double2) / NULLIF(SUM(_sample_interval * (double2 + double4)), 0) AS observation_coverage FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'write_audit' AND blob6 = 'hydration_sync' AND $timeFilter GROUP BY app_version ORDER BY sync_observations DESC LIMIT 50"
         }
       ]
+    },
+    {
+      "id": 76,
+      "type": "table",
+      "title": "Telemetry capacity · estimated Android points by UTC day",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 167
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT formatDateTime(timestamp, '%Y-%m-%d') AS day_utc, if(day_utc = formatDateTime(NOW(), '%Y-%m-%d'), 'partial today', 'completed day') AS day_state, SUM(_sample_interval) AS estimated_points, COUNT(*) AS observed_rows, 100.0 * SUM(_sample_interval) / 100000 AS estimated_free_budget_pct, if(SUM(_sample_interval) >= 70000, 'review', 'below') AS threshold_state FROM ahaarly_android WHERE timestamp > NOW() - INTERVAL '8' DAY AND formatDateTime(timestamp, '%Y-%m-%d') >= formatDateTime(NOW() - INTERVAL '7' DAY, '%Y-%m-%d') AND formatDateTime(timestamp, '%Y-%m-%d') <= formatDateTime(NOW(), '%Y-%m-%d') GROUP BY day_utc ORDER BY day_utc DESC LIMIT 8"
+        }
+      ],
+      "description": "OB-L8: today (partial) plus the previous seven completed UTC days, independent of the dashboard time selector. Each Analytics Engine write counts as one point, estimated with SUM(_sample_interval), not event payload counts. Compare seven consecutive completed days with the configured 70,000-point review threshold (70% of the specified 100,000 daily reference budget). Missing days are unknown, not zero; do not infer seven-day coverage from fewer than seven completed rows. This estimates Android dataset writes only, not the account-wide billable quota or rejected writes. Verify provider usage before changing the plan or considering feature-event sampling; never sample error, crash or ai_turn events.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "estimated_free_budget_pct"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "links": [
