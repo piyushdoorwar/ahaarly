@@ -222,10 +222,22 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
 
     internal async Task<Guid> ReviseDraftAsync(string barcode, Guid id, ProductData product,
         string reason, string actor, string channel, CancellationToken cancellation,
-        IReadOnlyDictionary<string, FieldSource>? applied = null)
+        IReadOnlyDictionary<string, FieldSource>? applied = null, Guid? aiCheckId = null)
     {
         await using var transaction = await LockAsync([barcode], cancellation);
         var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
+        if (aiCheckId is { } checkId)
+        {
+            var check = await database.AiChecks.SingleOrDefaultAsync(row => row.Id == checkId &&
+                row.DraftId == id && row.Barcode == barcode, cancellation);
+            var latest = await database.AiChecks.AsNoTracking().Where(row => row.DraftId == id && row.Barcode == barcode)
+                .OrderByDescending(row => row.CheckedAt).ThenByDescending(row => row.Id)
+                .Select(row => row.Id).FirstOrDefaultAsync(cancellation);
+            if (check is null || check.Outcome != "ok" || check.AppliedAt != null || latest != checkId || applied is not { Count: > 0 })
+                throw new CatalogConflict("This AI check is stale or already applied. Reload the draft before continuing.");
+            check.AppliedAt = time.GetUtcNow();
+            check.Applied = applied.Count;
+        }
         if (draft.Action == "retire")
             throw new CatalogConflict("Retirement drafts have no editable product fields.");
         var previous = ProductRules.Read(draft.Document);
