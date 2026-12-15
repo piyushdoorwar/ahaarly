@@ -211,6 +211,7 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
             else await jobs.FinishAsync(owned, LearningJobOutcome.RetryableFailure, mode(), budget, cancellation);
             return null;
         }
+        if (deadline.IsCancellationRequested || timer.ElapsedMilliseconds >= timeMs) return null;
         var now = db.Now();
         var evidence = new EvaluationEvidence(candidate.Fingerprint, evaluator.BaseVersion, policy.FixtureVersion,
             evaluator.ModelVersion, now, cases.AsReadOnly(), 0, maxLatency);
@@ -224,16 +225,19 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
             await jobs.KillKeyAsync(key, cancellation);
             return null;
         }
-        if (!checkpoint.Finish(owned, LearningJobOutcome.Succeeded, budget, db.Now())) return null;
+        if (deadline.IsCancellationRequested || timer.ElapsedMilliseconds >= timeMs ||
+            !checkpoint.Finish(owned, LearningJobOutcome.Succeeded, budget, db.Now())) return null;
         var row = new LearningEvaluationRow(storedDraft.Id, key, revision, evidence, eligibility, policy);
         db.Evaluations.Add(row);
         try
         {
             // Atomic checkpoint completion and append-only evidence. A stale lease
             // cannot publish a result even if its evaluation itself was successful.
-            await db.SaveChangesAsync(cancellation);
+            await db.SaveChangesAsync(deadline.Token);
             return new(row.Id, eligibility);
         }
         catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); return null; }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested && deadline.IsCancellationRequested)
+        { db.ChangeTracker.Clear(); return null; }
     }
 }

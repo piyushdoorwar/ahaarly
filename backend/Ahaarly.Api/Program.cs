@@ -4,6 +4,7 @@ using Ahaarly.Api.Catalog;
 using Ahaarly.Api.Admin;
 using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
+using Ahaarly.Api.Learning;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
@@ -48,6 +49,7 @@ builder.Services.AddHostedService<DeletionRetention>();
 builder.Services.AddSingleton<AccountRateLimit>();
 builder.Services.AddSingleton<AccountAdmission>();
 builder.Services.AddHostedService<AccountAdmissionReconciliation>();
+LearningWorkerRegistration.Register(builder.Services, builder.Configuration, builder.Environment.EnvironmentName);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
         System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
