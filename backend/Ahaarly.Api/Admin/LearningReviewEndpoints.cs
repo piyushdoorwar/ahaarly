@@ -15,7 +15,7 @@ internal static class LearningReviewEndpoints
         admin.MapGet("/learning", async (HttpContext http, CancellationToken ct) =>
         {
             var db = http.RequestServices.GetService<LearningDraftDb>();
-            if (db is null) return AdminViews.LearningUnavailable();
+            if (db is null || !await LearningReviewerConnection.CanReviewAsync(db, ct)) return AdminViews.LearningUnavailable();
             var page = Page(http);
             var monitoring = new LearningMonitoringStore(db);
             return AdminViews.LearningQueue(await new LearningReviewStore(db).QueueAsync(page, ct), page,
@@ -24,7 +24,7 @@ internal static class LearningReviewEndpoints
         admin.MapGet("/learning/{id:guid}", async (Guid id, HttpContext http, CancellationToken ct) =>
         {
             var db = http.RequestServices.GetService<LearningDraftDb>();
-            if (db is null) return AdminViews.LearningUnavailable();
+            if (db is null || !await LearningReviewerConnection.CanReviewAsync(db, ct)) return AdminViews.LearningUnavailable();
             var store = new LearningReviewStore(db);
             var item = await store.DetailAsync(id, ct);
             var page = Page(http);
@@ -34,7 +34,8 @@ internal static class LearningReviewEndpoints
         admin.MapPost("/learning/{id:guid}", async (Guid id, HttpContext http, CancellationToken ct) =>
         {
             var db = http.RequestServices.GetService<LearningDraftDb>();
-            if (db is null) return AdminViews.Problem("Learning storage is not enabled.", 503);
+            if (db is null || !await LearningReviewerConnection.CanReviewAsync(db, ct))
+                return AdminViews.Problem("Learning storage is not enabled or reviewer privileges are unsuitable.", 503);
             if (!http.Request.HasFormContentType) return AdminViews.Problem("Use the review form.", 400);
             var form = await AdminForm.Read(http, ct);
             // Explicitly reject approval even if an offline evaluation passed.
@@ -213,7 +214,7 @@ internal static partial class AdminViews
             {(item.PredecessorId is { } predecessor ? $"""<p><a href="/admin/learning/{predecessor}">Previous draft</a></p>""" : "")}
             {(item.SuccessorId is { } successor ? $"""<p><a href="/admin/learning/{successor}">Replacement draft</a></p>""" : "")}
             {(draft.DefectCode is { } code && Enum.IsDefined(code) ? $"""<p>Error code: {H(code.ToString())} · Reproduction scenario: {H(EngineeringDefectIntake.FixtureFor(code).ToString())}</p>""" : "")}
-            {(engineering ? $"""<h3>Executed reproduction</h3><p>{H(probeText)}{(probe?.RecordedAt is { } at ? $" · {Date(at)}" : "")}</p><p>Aggregate counts and reviewed fixture keys are triage evidence, not executed reproduction. The bounded probe checks the current backend response constructors only, not an installed client or historical deployment. No result authorizes a runtime lesson.</p>""" : "")}
+            {(engineering ? $"""<h3>Executed reproduction</h3><p>{H(probeText)}{(probe?.RecordedAt is { } at ? $" · {Date(at)}" : "")}</p><p>Aggregate counts and reviewed fixture keys are triage evidence, not executed reproduction. The bounded probe executes current backend error response serialization, not an installed client or historical deployment. No result authorizes a runtime lesson.</p>""" : "")}
             <h3>{(engineering ? "Engineering action (not runtime guidance)" : "Additive instruction (not deployed)")}</h3><p>{H(draft.Instruction)}</p>
             <h3>Rationale</h3><p>{H(draft.Rationale)}</p><h3>Original evidence snapshot (not added to the ledger)</h3><p>{H(evidence)}</p>
             <h3>Consolidated evidence · completed UTC days, last 90 days</h3>
