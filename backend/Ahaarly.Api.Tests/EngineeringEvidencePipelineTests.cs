@@ -138,11 +138,11 @@ public sealed class EngineeringEvidencePipelineTests
             (await store.RunAsync(candidate.CandidateId, item.Candidate.Fingerprint)).Status);
         var rows = await db.EngineeringReproductions.AsNoTracking().ToListAsync();
         Assert.Equal(2, rows.Count);
-        var legacy = Assert.Single(rows.Where(row => row.FixtureVersion == 1));
+        var legacy = Assert.Single(rows, row => row.FixtureVersion == 1);
         Assert.Equal(before.Id, legacy.Id);
         Assert.Equal(before.Result, legacy.Result);
         Assert.Equal(before.CreatedAt, legacy.CreatedAt);
-        Assert.Single(rows.Where(row => row.FixtureVersion == 2));
+        Assert.Single(rows, row => row.FixtureVersion == 2);
         Assert.Equal(3, await db.Audit.CountAsync());
     }
 
