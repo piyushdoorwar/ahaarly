@@ -92,6 +92,8 @@ class SettingsStore(private val context: Context) {
     private val dismissedBarcodeNudges = stringSetPreferencesKey("dismissed_barcode_nudges")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
     private val onboardingMilestones = stringSetPreferencesKey("telemetry_onboarding_milestones")
+    private val retentionFirstDay = longPreferencesKey("telemetry_retention_first_day")
+    private val retentionLastDay = longPreferencesKey("telemetry_retention_last_day")
     private val quickNoticeAccounts = stringSetPreferencesKey("quick_notice_accounts")
     private val aiSetupAccounts = stringSetPreferencesKey("ai_setup_accounts")
 
@@ -303,6 +305,8 @@ class SettingsStore(private val context: Context) {
             if (!enabled) {
                 prefs.remove(telemetryInstallId)
                 prefs.remove(onboardingMilestones)
+                prefs.remove(retentionFirstDay)
+                prefs.remove(retentionLastDay)
                 resolved = null
             } else {
                 val existing = prefs[telemetryInstallId]
@@ -310,12 +314,38 @@ class SettingsStore(private val context: Context) {
                     existing!!
                 } else {
                     prefs.remove(onboardingMilestones)
+                prefs.remove(retentionFirstDay)
+                prefs.remove(retentionLastDay)
                     UUID.randomUUID().toString().also { prefs[telemetryInstallId] = it }
                 }
                 resolved = valid
             }
         }
         return resolved
+    }
+
+    // OB-L4: claim once per UTC day, across restarts and concurrent callers.
+    // All epoch state stays in the existing private settings store.
+    internal suspend fun claimAppOpen(day: Long): com.piyushdoorwar.ahaarly.core.telemetry.RetentionAge? {
+        if (day < 0 || day > LocalDate.of(9999, 12, 31).toEpochDay()) return null
+        var claimed: com.piyushdoorwar.ahaarly.core.telemetry.RetentionAge? = null
+        context.settingsStore.edit { prefs ->
+            if (prefs[diagnosticsAndUsage] == false) return@edit
+            if (!com.piyushdoorwar.ahaarly.core.telemetry.TelemetryScrubber.isValidInstallId(prefs[telemetryInstallId])) {
+                prefs[telemetryInstallId] = UUID.randomUUID().toString()
+                prefs.remove(onboardingMilestones)
+                prefs.remove(retentionFirstDay)
+                prefs.remove(retentionLastDay)
+            }
+            val first = prefs[retentionFirstDay] ?: day
+            val last = prefs[retentionLastDay]
+            if (day < first || (last != null && day <= last)) return@edit
+            val age = com.piyushdoorwar.ahaarly.core.telemetry.RetentionAge.from(first, day) ?: return@edit
+            prefs[retentionFirstDay] = first
+            prefs[retentionLastDay] = day
+            claimed = age
+        }
+        return claimed
     }
 
     // OB-L3: one durable claim per consent/install epoch. Claim before enqueue:
@@ -329,6 +359,8 @@ class SettingsStore(private val context: Context) {
             if (!com.piyushdoorwar.ahaarly.core.telemetry.TelemetryScrubber.isValidInstallId(prefs[telemetryInstallId])) {
                 prefs[telemetryInstallId] = UUID.randomUUID().toString()
                 prefs.remove(onboardingMilestones)
+                prefs.remove(retentionFirstDay)
+                prefs.remove(retentionLastDay)
             }
             val seen = prefs[onboardingMilestones].orEmpty()
             if (name !in seen) {
@@ -370,6 +402,8 @@ class SettingsStore(private val context: Context) {
         context.settingsStore.edit { prefs ->
             prefs[diagnosticsAndUsage] = enabled
             prefs.remove(onboardingMilestones)
+                prefs.remove(retentionFirstDay)
+                prefs.remove(retentionLastDay)
             if (enabled) {
                 val fresh = UUID.randomUUID().toString()
                 prefs[telemetryInstallId] = fresh

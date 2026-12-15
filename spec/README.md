@@ -100,3 +100,5 @@ WS-08/10 follow-up (Spec 29): one-time server-confirmed admin receipts implement
 WS-08 queue scroll/focus continuity follow-up: bounded tab-local context, surviving row fallback and sticky committed receipt added; CI and live acceptance pending.
 
 OB-L3 (Spec 21): Android consent-scoped durable onboarding milestone claims, Worker allowlist and Grafana observed stage counts added; privacy disclosures updated; CI/live acceptance pending.
+
+OB-L4 (Spec 21): consent-epoch daily foreground open, coarse age and cohort metadata, exact checkpoint return rates and coverage, Worker/Android/privacy/dashboard implementation; CI/live query acceptance pending.

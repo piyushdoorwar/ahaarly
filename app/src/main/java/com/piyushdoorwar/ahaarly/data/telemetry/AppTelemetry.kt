@@ -55,7 +55,6 @@ class AppTelemetry(
     private val learningReceipts = com.piyushdoorwar.ahaarly.core.telemetry.LearningReceiptStore(
         persistence = LearningReceiptFile(File(context.noBackupFilesDir, "telemetry-learning-receipts")))
     private val crashHandlerInstalled = AtomicBoolean(false)
-    private var appOpenRecorded = false
     private var nextUploadAttemptMs = 0L
     private var lastUploadAttemptMs: Long? = null
     private var errorPending = false
@@ -159,21 +158,28 @@ class AppTelemetry(
                     if (enabled && !disabledMarker.exists() && settings.values.first().diagnosticsEnabled) {
                         historicalExits.readOnce().forEach { enqueueInternal(it) }
                         historicalExits.publishScreen(activeScreen)
+                        // OB-L4: same foreground loop, no background wakeups.
+                        try {
+                            val day = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toEpochDay()
+                            settings.claimAppOpen(day)?.let { age ->
+                                val config = appResources.configuration
+                                enqueueInternal(TelemetryEvent(
+                                    category = "lifecycle",
+                                    name = "app_open",
+                                    screen = activeScreen,
+                                    manufacturer = Build.MANUFACTURER.orEmpty(),
+                                    model = Build.MODEL.orEmpty(),
+                                    language = if (config.locales.isEmpty) "" else config.locales[0].language,
+                                    formFactor = TelemetryScrubber.deviceFormFactor(config.smallestScreenWidthDp),
+                                    installAgeBucket = age.bucket,
+                                    installCohortWeek = age.week,
+                                    returnDay = age.exactDay,
+                                ))
+                            }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) { /* diagnostics must not affect app use */ }
                     }
-                }
-                if (!appOpenRecorded) {
-                    // OB-L15: only read device metadata in the enabled app-open path.
-                    val config = appResources.configuration
-                    enqueueInternal(TelemetryEvent(
-                        category = "lifecycle",
-                        name = "app_open",
-                        screen = activeScreen,
-                        manufacturer = Build.MANUFACTURER.orEmpty(),
-                        model = Build.MODEL.orEmpty(),
-                        language = if (config.locales.isEmpty) "" else config.locales[0].language,
-                        formFactor = TelemetryScrubber.deviceFormFactor(config.smallestScreenWidthDp),
-                    ))
-                    appOpenRecorded = true
                 }
                 val now = SystemClock.elapsedRealtime()
                 // OB-06b: a queued error or crash pulls the next upload forward to within a minute.

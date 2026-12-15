@@ -301,11 +301,30 @@ async function handleAndroidTelemetry(request, env) {
     const formFactor = isAppOpen && ["phone", "tablet"].includes(rawEvent.formFactor)
       ? rawEvent.formFactor : "";
 
+    // OB-L4: optional only on app_open; preserve legacy point shape.
+    const age = rawEvent.installAgeBucket ?? "";
+    const week = rawEvent.installCohortWeek ?? "";
+    const day = rawEvent.returnDay ?? "";
+    const retention = [];
+    if (isAppOpen && (age !== "" || week !== "" || day !== "")) {
+      const weekDate = typeof week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(week)
+        ? new Date(week + "T00:00:00Z") : new Date(NaN);
+      const validWeek = Number.isFinite(weekDate.getTime()) && weekDate.getUTCFullYear() >= 1969 &&
+        weekDate.toISOString().slice(0, 10) === week && weekDate.getUTCDay() === 1;
+      const validMarker = (["0", "2-6", "14-29"].includes(age) && day === "") ||
+        (age === "1" && day === "1") ||
+        (age === "7-13" && ["", "7"].includes(day)) ||
+        (age === "30+" && ["", "30"].includes(day));
+      if (!validWeek || !validMarker || (rawEvent.count ?? 1) !== 1)
+        return Response.json({ error: "invalid_retention_age" }, { status: 400 });
+      retention.push(age, week, day);
+    }
+
     prepared.push({
       dataPoint: {
         indexes: [installId],
         blobs: [category, name, appVersion, String(sdkInt), screen, detail, topFrame, reason, tier, country,
-          manufacturer, model, language, formFactor],
+          manufacturer, model, language, formFactor, ...retention],
         doubles: [count, durationMs, secondary],
       },
       errorLog,

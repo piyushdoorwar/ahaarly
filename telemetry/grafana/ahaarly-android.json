@@ -894,6 +894,121 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 70,
+      "type": "table",
+      "title": "Retention · observed consent-epoch cohorts",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 120
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob16 AS cohort_week_utc, COUNT(DISTINCT index1) AS observed_installs, COUNT(DISTINCT if(blob15 = '0', index1, NULL)) AS day_zero_observed, COUNT(DISTINCT if(blob17 = '1', index1, NULL)) AS d1_observed, COUNT(DISTINCT if(blob17 = '7', index1, NULL)) AS d7_observed, COUNT(DISTINCT if(blob17 = '30', index1, NULL)) AS d30_observed, if(blob16 <= formatDateTime(NOW() - INTERVAL '8' DAY, '%Y-%m-%d'), 100.0 * COUNT(DISTINCT if(blob17 = '1', index1, NULL)) / NULLIF(COUNT(DISTINCT index1), 0), NULL) AS d1_pct, if(blob16 <= formatDateTime(NOW() - INTERVAL '14' DAY, '%Y-%m-%d'), 100.0 * COUNT(DISTINCT if(blob17 = '7', index1, NULL)) / NULLIF(COUNT(DISTINCT index1), 0), NULL) AS d7_pct, if(blob16 <= formatDateTime(NOW() - INTERVAL '37' DAY, '%Y-%m-%d'), 100.0 * COUNT(DISTINCT if(blob17 = '30', index1, NULL)) / NULLIF(COUNT(DISTINCT index1), 0), NULL) AS d30_pct FROM ahaarly_android WHERE blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob16 != '' AND timestamp > NOW() - INTERVAL '90' DAY AND blob16 >= formatDateTime(NOW() - INTERVAL '56' DAY, '%Y-%m-%d') AND blob16 <= formatDateTime(NOW(), '%Y-%m-%d') GROUP BY cohort_week_utc ORDER BY cohort_week_utc DESC"
+        }
+      ],
+      "description": "Fixed last 90 ingestion days, cohort weeks starting within 56 days. Denominator is distinct observed consent epochs in each week (not only returners); day-zero count discloses baseline coverage. D1/D7/D30 are exact UTC day markers; each rate is blank until every day in the cohort has matured. Sampled/missing/offline events and diagnostics reset can bias rates. Not exact OS-install retention. Ignores dashboard time selector for consistent denominator.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d1_pct"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d7_pct"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d30_pct"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 71,
+      "type": "table",
+      "title": "App-open age buckets · distinct observed installs",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 130
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob15 AS age_bucket, COUNT(DISTINCT index1) AS observed_installs FROM ahaarly_android WHERE blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob15 IN ('0','1','2-6','7-13','14-29','30+') AND $timeFilter GROUP BY age_bucket ORDER BY age_bucket"
+        }
+      ],
+      "description": "Six coarse age buckets since first observed enabled foreground open; same install can appear in multiple buckets. Legacy points without age are excluded; no exact dates or new identifiers.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      }
     }
   ],
   "links": [

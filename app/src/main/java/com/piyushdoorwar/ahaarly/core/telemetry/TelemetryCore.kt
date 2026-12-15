@@ -82,6 +82,10 @@ data class TelemetryEvent(
     val writeAudit: WriteAuditSummary? = null,
     /** OB-L7: version of the exited process, never the version uploading its history. */
     val exitVersion: String = "",
+    /** OB-L4: coarse UTC consent-epoch age and week, exact checkpoint only. */
+    val installAgeBucket: String = "",
+    val installCohortWeek: String = "",
+    val returnDay: String = "",
 )
 
 @Serializable
@@ -334,6 +338,9 @@ object TelemetryScrubber {
         } else {
             if (event.detail !in allowedFeatureDetails) return null
             val isAppOpen = event.category == "lifecycle" && event.name == "app_open"
+            val hasAge = event.installAgeBucket.isNotEmpty() || event.installCohortWeek.isNotEmpty() || event.returnDay.isNotEmpty()
+            val keepAge = isAppOpen && hasAge
+            if (keepAge && !RetentionAge.valid(event.installAgeBucket, event.installCohortWeek, event.returnDay)) return null
             TelemetryEvent(
                 category = event.category,
                 name = event.name,
@@ -346,6 +353,9 @@ object TelemetryScrubber {
                 model = if (isAppOpen) sanitizeDeviceLabel(event.model) else "",
                 language = if (isAppOpen) sanitizeDeviceLanguage(event.language) else "",
                 formFactor = event.formFactor.takeIf { isAppOpen && it in setOf("phone", "tablet") }.orEmpty(),
+                installAgeBucket = event.installAgeBucket.takeIf { keepAge }.orEmpty(),
+                installCohortWeek = event.installCohortWeek.takeIf { keepAge }.orEmpty(),
+                returnDay = event.returnDay.takeIf { keepAge }.orEmpty(),
             )
         }
     }
