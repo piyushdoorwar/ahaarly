@@ -185,7 +185,7 @@ internal fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                         Column(Modifier.weight(1f)) {
                             Text("Meal plan suggestion", style = MaterialTheme.typography.labelLarge)
-                            Text("Suggest a meal plan in today's chat. Manual planning is always available.",
+                            Text("Show a planning shortcut in today's chat + menu. Manual planning is always available.",
                                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         }
                         Switch(checked = value.mealPlanSuggestion, onCheckedChange = vm::setMealPlanSuggestion,
