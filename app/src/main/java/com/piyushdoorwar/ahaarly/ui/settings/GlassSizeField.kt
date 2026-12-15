@@ -1,10 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -36,14 +38,18 @@ internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit, enabled: Bo
     var custom by remember { mutableStateOf(false) }
     var text by remember(value) { mutableStateOf(value.toString()) }
     val colors = LocalAhaarlyColors.current
-    Text("Glass size: ${displayAmount(value, "mL")} mL", style = MaterialTheme.typography.bodyLarge)
-    Text("Used for entries like 1 glass water.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-        listOf(200.0, 250.0, 300.0).forEach { size ->
-            TextButton(onClick = { onSave(size) }, enabled = enabled) { Text("${size.toInt()} mL") }
+    // ST-20: chips show which size is in use, like the preview; Custom is selected for any other size.
+    val standard = listOf(200.0, 250.0, 300.0)
+    Text("For quick drink entries.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        standard.forEach { size ->
+            FilterChip(selected = value == size, onClick = { onSave(size) }, enabled = enabled,
+                label = { ChipLabel("${size.toInt()} mL") })
         }
-        TextButton(onClick = { text = value.toString(); custom = true }, enabled = enabled) { Text("Custom") }
+        FilterChip(selected = value !in standard, onClick = { text = value.toString(); custom = true }, enabled = enabled,
+            label = { ChipLabel("Custom") })
     }
+    Text("Saved size: ${displayAmount(value, "mL")} mL", color = colors.muted, style = MaterialTheme.typography.labelMedium)
     if (custom) {
         val parsed = glassSizeInput(text)
         val issue = glassSizeIssue(parsed)

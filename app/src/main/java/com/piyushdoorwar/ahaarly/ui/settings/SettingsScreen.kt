@@ -173,10 +173,29 @@ internal fun SettingsScreen(
                 }
             }
             item {
-                SettingsControlCard("Quick logging") {
+                SettingsControlCard("Glass size") {
                     GlassSizeField(value.dashboard.quickGlassMl, vm::setGlassSize,
                         enabled = preferences.canEdit(SettingsPreference.GLASS_SIZE))
                     PreferenceFeedbackRow(preferences, SettingsPreference.GLASS_SIZE, vm::retryPreference)
+                }
+            }
+            item {
+                SettingsControlCard("Meal planning") {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Meal plan suggestion", style = MaterialTheme.typography.labelLarge)
+                            Text("Suggest a meal plan in today's chat. Manual planning is always available.",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        }
+                        Switch(checked = value.mealPlanSuggestion, onCheckedChange = vm::setMealPlanSuggestion,
+                            enabled = preferences.canEdit(SettingsPreference.MEAL_SUGGESTION))
+                    }
+                    PreferenceFeedbackRow(preferences, SettingsPreference.MEAL_SUGGESTION, vm::retryPreference)
+                }
+            }
+            item {
+                SettingsControlCard("Packaged foods") {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                         Column(Modifier.weight(1f)) {
@@ -201,21 +220,6 @@ internal fun SettingsScreen(
                     }
                     PreferenceFeedbackRow(preferences, SettingsPreference.LABEL_INSIGHTS, vm::retryPreference)
                     }
-                }
-            }
-            item {
-                SettingsControlCard("Meal planning") {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Meal plan suggestion", style = MaterialTheme.typography.labelLarge)
-                            Text("Suggest a meal plan in today's chat. Manual planning is always available.",
-                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                        }
-                        Switch(checked = value.mealPlanSuggestion, onCheckedChange = vm::setMealPlanSuggestion,
-                            enabled = preferences.canEdit(SettingsPreference.MEAL_SUGGESTION))
-                    }
-                    PreferenceFeedbackRow(preferences, SettingsPreference.MEAL_SUGGESTION, vm::retryPreference)
                 }
             }
             item {
