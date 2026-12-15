@@ -124,3 +124,5 @@ OB-L8: Android telemetry capacity dashboard reports estimated point consumption,
 OB-L2 My Foods logical reply and latest AI draft save/discard attribution implemented with shared bounded retry receipts; full outcome coverage and CI/live acceptance pending.
 
 OB-L5: durable bounded anonymous catalog-demand aggregate and operator ranking implemented; CI, PostgreSQL contention/capacity and live migration acceptance pending.
+
+RSI-03/05 reviewed My Foods save and catalog delivery attempt integrity observation implemented with bounded fixed categories; Worker-first rollout and CI/live acceptance pending; independent remote duplicate verification remains open.

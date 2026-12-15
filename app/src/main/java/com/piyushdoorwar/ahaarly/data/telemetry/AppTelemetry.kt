@@ -209,6 +209,16 @@ class AppTelemetry(
         }
     }
 
+    /** RSI-03/05: capture consent before any mutation/remote attempt, without extra reads. */
+    internal fun startWriteAttemptAudit(source: String): (String) -> Unit {
+        val emit = startNutritionWriteAudit()
+        return { outcome ->
+            try {
+                com.piyushdoorwar.ahaarly.core.telemetry.writeAttemptAudit(source, outcome)?.let(emit)
+            } catch (_: Exception) { /* diagnostics cannot change a write outcome */ }
+        }
+    }
+
     internal suspend fun recordExecution(event: TelemetryEvent, turnId: String, proposalId: String?, generation: Long) =
         withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             preferenceMutex.withLock {

@@ -308,13 +308,24 @@ export function executionQuality(summary) {
 // RSI-03: actual persisted identity observations, not blocked attempts.
 export function sanitizeWriteAudit(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const {checked, duplicates, unobserved, source = "nutrition_sync", conflicts = 0, reconciled = 0} = raw;
+  const {checked, duplicates, unobserved, source = "nutrition_sync", conflicts = 0, reconciled = 0, outcome = ""} = raw;
   if ([checked, duplicates, unobserved, conflicts, reconciled].some(n=>!Number.isInteger(n)||n<0||n>10000) ||
       duplicates>checked || checked+unobserved<1 || checked+unobserved>10000 ||
-      !["nutrition_sync","hydration_sync"].includes(source) || conflicts+reconciled>checked+unobserved ||
+      !["nutrition_sync","hydration_sync","my_food_save","catalog_delivery"].includes(source) || conflicts+reconciled>checked+unobserved ||
       (source==="nutrition_sync" && (conflicts!==0 || reconciled!==0)) ||
       (source==="hydration_sync" && duplicates>conflicts)) return null;
-  return {checked, duplicates, unobserved, source, conflicts, reconciled};
+  if (source === "nutrition_sync" || source === "hydration_sync") {
+    if (outcome !== "") return null;
+  } else {
+    const allowed = source === "my_food_save"
+      ? ["acknowledged","reconciled","receipt_conflict","uncertain"]
+      : ["acknowledged","already_listed","blocked","retry_pending","receipt_conflict","uncertain"];
+    if (!allowed.includes(outcome)) return null;
+    const matched = outcome === "reconciled" ? 1 : 0;
+    if (checked !== matched || duplicates !== 0 || unobserved !== 1-matched ||
+        conflicts !== (outcome === "receipt_conflict" ? 1 : 0) || reconciled !== matched) return null;
+  }
+  return {checked, duplicates, unobserved, source, conflicts, reconciled, outcome};
 }
 
 // RSI-21: independent wire layout within the existing anonymous learning pipeline.

@@ -52,16 +52,35 @@ data class TelemetryStackFrame(
 data class WriteAuditSummary(
     val checked: Int, val duplicates: Int, val unobserved: Int,
     val source: String = "nutrition_sync", val conflicts: Int = 0, val reconciled: Int = 0,
+    val outcome: String = "",
 ) {
     fun sanitized(): WriteAuditSummary? = takeIf {
         checked in 0..10_000 && duplicates in 0..checked && unobserved in 0..10_000 &&
             checked + unobserved in 1..10_000 &&
-            source in setOf("nutrition_sync", "hydration_sync") &&
+            source in setOf("nutrition_sync", "hydration_sync", "my_food_save", "catalog_delivery") &&
             conflicts in 0..10_000 && reconciled in 0..10_000 &&
             conflicts + reconciled <= checked + unobserved &&
             (source != "nutrition_sync" || conflicts == 0 && reconciled == 0) &&
-            (source != "hydration_sync" || duplicates <= conflicts)
+            (source != "hydration_sync" || duplicates <= conflicts) &&
+            if (source in setOf("nutrition_sync", "hydration_sync")) outcome.isEmpty()
+            else this == writeAttemptAudit(source, outcome)
     }
+}
+
+/** Local/remote operation decisions are not independent duplicate checks. Only an
+ * exact matching persisted local receipt is checked; all other targets are unobserved. */
+internal fun writeAttemptAudit(source: String, outcome: String): WriteAuditSummary? {
+    val allowed = when (source) {
+        "my_food_save" -> setOf("acknowledged", "reconciled", "receipt_conflict", "uncertain")
+        "catalog_delivery" -> setOf("acknowledged", "already_listed", "blocked", "retry_pending", "receipt_conflict", "uncertain")
+        else -> return null
+    }
+    if (outcome !in allowed) return null
+    val matched = outcome == "reconciled"
+    return WriteAuditSummary(checked = if (matched) 1 else 0, duplicates = 0,
+        unobserved = if (matched) 0 else 1, source = source,
+        conflicts = if (outcome == "receipt_conflict") 1 else 0,
+        reconciled = if (matched) 1 else 0, outcome = outcome)
 }
 
 @Serializable
@@ -316,7 +335,8 @@ object TelemetryScrubber {
         if (event.category == "learning") {
             if (event.name == "write_audit") {
                 val audit = event.writeAudit?.sanitized() ?: return null
-                return TelemetryEvent("learning", "write_audit", screen = "day_chat", writeAudit = audit)
+                return TelemetryEvent("learning", "write_audit",
+                    screen = if (audit.source == "my_food_save" || audit.source == "catalog_delivery") "my_foods" else "day_chat", writeAudit = audit)
             }
             if (event.name == "harness_execution") {
                 val harness = event.harness?.sanitized() ?: return null

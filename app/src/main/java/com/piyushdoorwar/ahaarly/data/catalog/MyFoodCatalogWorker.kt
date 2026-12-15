@@ -28,9 +28,20 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
         val operation = inputData.getString("operation") ?: return Result.success()
         val row = dao.get(foodId)?.takeIf { it.operationId == operation && it.state == "pending" }
             ?: return Result.success()
+        val audit = app.telemetry.startWriteAttemptAudit("catalog_delivery")
         suspend fun finish(state: String): Result {
-            dao.finish(foodId, operation, state)
+            val changed = try { dao.finish(foodId, operation, state) }
+                catch (e: Exception) { audit("uncertain"); throw e }
+            audit(if (changed != 1) "receipt_conflict" else when (state) {
+                "submitted" -> "acknowledged"
+                "already_listed" -> "already_listed"
+                else -> "blocked"
+            })
             return Result.success()
+        }
+        fun retry(): Result {
+            audit("retry_pending")
+            return Result.retry()
         }
         if (catalogDraftExpired(row.createdAt)) return finish("expired")
         val submission = row.draft() ?: return finish("invalid")
@@ -44,7 +55,7 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
             return submission.matchesSavedFood(food)
         }
         if (!allowed()) return finish("not_shared")
-        val session = app.sessions.useSaved() ?: return Result.retry()
+        val session = app.sessions.useSaved() ?: return retry()
         return try {
             try {
                 app.authClient.lookupBarcode(submission.barcode, session)
@@ -58,12 +69,13 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
         } catch (e: BackendAuthClient.AuthHttpException) {
             when {
                 e.statusCode == 409 && e.errorCode == "catalog_product_exists" -> finish("already_listed")
-                shouldRetryCatalogDraft(e.statusCode, e.errorCode) || e.statusCode == 401 -> Result.retry()
+                shouldRetryCatalogDraft(e.statusCode, e.errorCode) || e.statusCode == 401 -> retry()
                 e.statusCode == 429 -> finish("quota")
                 e.statusCode == 400 -> finish("invalid")
                 else -> finish("failed")
             }
-        } catch (_: IOException) { Result.retry() }
+        } catch (_: IOException) { retry() }
+        catch (e: kotlinx.coroutines.CancellationException) { audit("uncertain"); throw e }
     }
 
     companion object {

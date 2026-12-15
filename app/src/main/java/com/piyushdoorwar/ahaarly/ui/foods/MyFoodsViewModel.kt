@@ -538,7 +538,21 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 } catch (error: BackendAuthClient.AuthHttpException) {
                     if (!CatalogCapturePolicy.confirmedMiss(error.statusCode, error.errorCode)) throw error
                 }
-                container.authClient.submitCatalogDraft(Json.encodeToString(draft), token, seeding = true)
+                val audit = container.telemetry.startWriteAttemptAudit("catalog_delivery")
+                try {
+                    container.authClient.submitCatalogDraft(Json.encodeToString(draft), token, seeding = true)
+                    audit("acknowledged")
+                } catch (e: BackendAuthClient.AuthHttpException) {
+                    audit(when {
+                        e.statusCode == 409 && e.errorCode == "catalog_product_exists" -> "already_listed"
+                        e.statusCode in 400..499 && e.statusCode !in setOf(408, 429) -> "blocked"
+                        else -> "uncertain"
+                    })
+                    throw e
+                } catch (e: Exception) {
+                    audit("uncertain")
+                    throw e
+                }
                 // The server accepted the draft. A preference failure must not invite resubmission.
                 if (!settings.catalogSharingNoticeSeen) viewModelScope.launch {
                     try { container.settings.markCatalogSharingNoticeSeen() }
@@ -681,7 +695,18 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             container.settings.markCatalogSharingNoticeSeen()
             review
         } else review.copy(catalogDraft = null)
-        val result = repository.saveReviewed(safeReview)
+        val audit = container.telemetry.startWriteAttemptAudit("my_food_save")
+        val result = try {
+            repository.saveReviewed(safeReview)
+        } catch (e: Exception) {
+            audit("uncertain")
+            throw e
+        }
+        audit(when (result) {
+            ReviewedFoodSaveResult.COMMITTED -> "acknowledged"
+            ReviewedFoodSaveResult.RECONCILED -> "reconciled"
+            ReviewedFoodSaveResult.CONFLICT -> "receipt_conflict"
+        })
         if (result != ReviewedFoodSaveResult.CONFLICT) {
             // A reconciled operation may already have reported success before a restart.
             // Consume without reporting rather than claim a second confirmation.

@@ -197,9 +197,10 @@ async function handleAndroidTelemetry(request, env) {
         if (!audit) return Response.json({ error: "invalid_write_audit" }, { status: 400 });
         prepared.push({dataPoint: {
           indexes: ["learning"],
-          blobs: ["learning", name, appVersion, "", "day_chat", audit.source],
+          blobs: ["learning", name, appVersion, "", audit.outcome ? "my_foods" : "day_chat", audit.source,
+            ...(audit.outcome ? [audit.outcome] : [])],
           doubles: [1, audit.checked, audit.duplicates, audit.unobserved,
-            ...(audit.source === "hydration_sync" ? [audit.conflicts, audit.reconciled] : [])],
+            ...(audit.source !== "nutrition_sync" ? [audit.conflicts, audit.reconciled] : [])],
         }});
         continue;
       }

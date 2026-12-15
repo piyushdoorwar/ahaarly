@@ -47,8 +47,20 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
             val pending = marker.packagedShare() ?: return false
             return marker.state in setOf("ready", "queued") && pending.owner == owner && pending.draft == submission
         }
-        return when (val outcome = runCatalogDraftAttempt(submission, draft, ::allowed,
-            { app.sessions.useSaved() }, app.authClient)) {
+        val audit = app.telemetry.startWriteAttemptAudit("catalog_delivery")
+        val outcome = try {
+            runCatalogDraftAttempt(submission, draft, ::allowed, { app.sessions.useSaved() }, app.authClient)
+        } catch (e: Exception) {
+            audit("uncertain")
+            throw e
+        }
+        audit(when (outcome) {
+            CatalogDraftAttempt.RETRY -> "retry_pending"
+            CatalogDraftAttempt.NOT_SHARED -> "blocked"
+            CatalogDraftAttempt.ALREADY_LISTED -> "already_listed"
+            CatalogDraftAttempt.SHARED -> "acknowledged"
+        })
+        return when (outcome) {
             CatalogDraftAttempt.RETRY -> Result.retry()
             else -> finish(checkNotNull(outcome.markerState))
         }
