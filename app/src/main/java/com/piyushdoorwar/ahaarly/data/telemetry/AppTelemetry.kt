@@ -240,10 +240,32 @@ class AppTelemetry(
             preferenceMutex.withLock {
                 if (enabled && !disabledMarker.exists() && learningReceipts.isCurrent(generation) &&
                     runCatching { settings.values.first().diagnosticsEnabled }.getOrDefault(false)) {
-                    val completed = event.learning?.let { learningReceipts.recordTurn(turnId, proposalId, it, generation) }
-                    recordLearning(event, generation)
-                    if (completed != null) recordLearning(TelemetryEvent("learning", "message_outcome",
-                        durationMs = completed.activeMs?.toDouble() ?: 0.0, learning = completed), generation)
+                    val observed = event.learning?.let { learningReceipts.recordTurnObserved(turnId, proposalId, it, generation) }
+                    if (observed?.accepted == true) {
+                        recordLearning(event, generation)
+                        observed.completed?.let { completed ->
+                            recordLearning(TelemetryEvent("learning", "message_outcome",
+                                durationMs = completed.activeMs?.toDouble() ?: 0.0, learning = completed), generation)
+                        }
+                        observed.superseded?.let { review ->
+                            recordLearning(TelemetryEvent("learning", "proposal_review", screen = "my_foods",
+                                durationMs = review.activeMs?.toDouble() ?: 0.0, learning = review), generation)
+                        }
+                    }
+                }
+            }
+        }
+
+    /** Separate, zero-cost observation of an actually acknowledged AI-origin action. */
+    internal suspend fun recordExecutedAction(actionId: String, generation: Long) =
+        withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+            preferenceMutex.withLock {
+                if (enabled && !disabledMarker.exists() && learningReceipts.isCurrent(generation) &&
+                    runCatching { settings.values.first().diagnosticsEnabled }.getOrDefault(false) &&
+                    learningReceipts.claimAction(actionId, generation)) {
+                    recordLearning(TelemetryEvent("learning", "proposal_review", screen = "day_chat",
+                        learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningSummary(
+                            skill = "app_action", outcome = "action_executed")), generation)
                 }
             }
         }
@@ -288,7 +310,7 @@ class AppTelemetry(
                     val generation = learningGeneration()
                     val receipt = learningReceipts.take(
                         com.piyushdoorwar.ahaarly.core.telemetry.myFoodLearningKey(sessionId))
-                    if (receipt != null && outcome in setOf("confirmed", "discarded")) {
+                    if (receipt != null && outcome in setOf("confirmed", "discarded", "superseded")) {
                         val review = com.piyushdoorwar.ahaarly.core.telemetry.learningReviewSummary(
                             requireNotNull(outcome), null, null, false, receipt)
                         recordLearning(TelemetryEvent("learning", "proposal_review", screen = "my_foods",

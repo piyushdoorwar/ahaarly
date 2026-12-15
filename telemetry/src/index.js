@@ -216,7 +216,7 @@ async function handleAndroidTelemetry(request, env) {
         continue;
       }
       const summary = sanitizeLearning(rawEvent.learning);
-      if (!summary || (name === "message_outcome" && (summary.outcome !== "reply_ready" || summary.taskExecutions === 0 || summary.qualityObserved || summary.costMatched))) return Response.json({ error: "invalid_learning_summary" }, { status: 400 });
+      if (!summary || (["superseded","action_executed"].includes(summary.outcome) && name !== "proposal_review") || (name === "message_outcome" && (summary.outcome !== "reply_ready" || summary.taskExecutions === 0 || summary.qualityObserved || summary.costMatched))) return Response.json({ error: "invalid_learning_summary" }, { status: 400 });
       // No install/account identifier, country, device data, stack, or arbitrary content.
       prepared.push({ dataPoint: {
         indexes: ["learning"],

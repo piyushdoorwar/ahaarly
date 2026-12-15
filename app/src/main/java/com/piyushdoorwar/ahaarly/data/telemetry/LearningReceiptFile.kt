@@ -10,7 +10,7 @@ import kotlinx.serialization.json.Json
 internal class LearningReceiptFile(file: File) : LearningReceiptPersistence {
     private val atomic = AtomicFile(file)
     private val json = Json { ignoreUnknownKeys = false }
-    private val limit = 128 * 1024
+    private val limit = 256 * 1024
 
     override fun load(): LearningReceiptSnapshot? = try {
         if (atomic.baseFile.length() > limit) null

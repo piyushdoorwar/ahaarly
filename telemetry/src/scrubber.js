@@ -255,7 +255,7 @@ export function finiteMetric(value, max = 1e12) {
 export function sanitizeLearning(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const skills = ["unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice", "my_food_draft", "my_food_reply", "my_food_choice", "my_food_editor"];
-  const outcomes = ["proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure", "confirmed", "user_edited", "discarded", "review_blocked"];
+  const outcomes = ["proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure", "confirmed", "user_edited", "discarded", "superseded", "action_executed", "review_blocked"];
   const errors = new Set(["", "correction_limit", "lookup_limit", "plan_meal_obsolete", "refused", "cut_off", "stopped", "local_failure", ...ALLOWED_ERROR_REASONS]);
   const {skill = "unknown", outcome = "unresolved", promptVersion = "", tier = "", error = ""} = raw;
   if (!skills.includes(skill) || !outcomes.includes(outcome) || !errors.has(error)) return null;
@@ -272,23 +272,29 @@ export function sanitizeLearning(raw) {
   if (!models.includes(modelVersion) || typeof retry !== "boolean" || typeof syncPending !== "boolean" ||
       !Number.isInteger(knownCostMicros) || knownCostMicros < 0 || knownCostMicros > 1_000_000_000 ||
       [pricedCalls, unknownCostCalls].some(n => !Number.isInteger(n) || n < 0 || n > 32)) return null;
-  if (typeof costMatched !== "boolean" || (costMatched && !["confirmed","discarded"].includes(outcome)) ||
+  if (typeof costMatched !== "boolean" || (costMatched && !["confirmed","discarded","superseded"].includes(outcome)) ||
       !Number.isInteger(validationFailures) || validationFailures < 0 || validationFailures > 32) return null;
   if (!Number.isInteger(taskExecutions) || taskExecutions < 0 || taskExecutions > 32 ||
       typeof taskComplete !== "boolean" || (taskComplete && taskExecutions === 0) ||
-      (taskExecutions > 0 && !(outcome === "reply_ready" || (["confirmed","discarded"].includes(outcome) && costMatched)))) return null;
-  if (typeof qualityObserved !== "boolean" || (qualityObserved && ["confirmed","user_edited","discarded","review_blocked"].includes(outcome))) return null;
+      (taskExecutions > 0 && !(outcome === "reply_ready" || (["confirmed","discarded","superseded"].includes(outcome) && costMatched)))) return null;
+  if (typeof qualityObserved !== "boolean" || (qualityObserved && ["confirmed","user_edited","discarded","superseded","action_executed","review_blocked"].includes(outcome))) return null;
   const {initialRouteReason = "", firstTextMs = null, photoCount = null, activeMs = null, editBucket = ""} = raw;
   if (!["", "text", "photo", "escalation"].includes(initialRouteReason) ||
       (initialRouteReason !== "" && values[0] === 0) ||
       (firstTextMs !== null && (initialRouteReason === "" || !Number.isInteger(firstTextMs) || firstTextMs < 0 || firstTextMs > 3_600_000)) ||
-      (["confirmed","discarded"].includes(outcome) && initialRouteReason !== "" && !costMatched) ||
+      (["confirmed","discarded","superseded"].includes(outcome) && initialRouteReason !== "" && !costMatched) ||
       (["user_edited","review_blocked"].includes(outcome) && initialRouteReason !== "") ||
       (photoCount !== null && (!Number.isInteger(photoCount) || photoCount < 0 || photoCount > 32)) ||
       (activeMs !== null && (!Number.isInteger(activeMs) || activeMs < 0 || activeMs > 3_600_000)) ||
       (firstTextMs !== null && activeMs !== null && firstTextMs > activeMs) ||
       !["","0","<10%","10-30%",">30%"].includes(editBucket) ||
       (editBucket !== "" && outcome !== "user_edited")) return null;
+  if (outcome === "superseded" && (!costMatched || skill !== "my_food_draft")) return null;
+  if (outcome === "action_executed" && (skill !== "app_action" || promptVersion !== "" || tier !== "" ||
+      error !== "" || retry || modelVersion !== "" || knownCostMicros !== 0 || pricedCalls !== 0 ||
+      unknownCostCalls !== 0 || syncPending || costMatched || validationFailures !== 0 || taskExecutions !== 0 ||
+      taskComplete || qualityObserved || initialRouteReason !== "" || firstTextMs !== null ||
+      photoCount !== null || activeMs !== null || editBucket !== "" || values.some(n => n !== 0))) return null;
   return {initialRouteReason, firstTextMs, photoCount, activeMs, editBucket, skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures, taskExecutions, taskComplete, qualityObserved};
 }
 

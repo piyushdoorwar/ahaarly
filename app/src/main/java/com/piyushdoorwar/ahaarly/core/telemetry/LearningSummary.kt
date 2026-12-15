@@ -42,7 +42,7 @@ data class LearningSummary(
         if (initialRouteReason !in setOf("", "text", "photo", "escalation") ||
             (initialRouteReason.isNotEmpty() && attempts == 0) ||
             (firstTextMs != null && (initialRouteReason.isEmpty() || firstTextMs !in 0L..3_600_000L)) ||
-            (outcome in setOf("confirmed", "discarded") && initialRouteReason.isNotEmpty() && !costMatched) ||
+            (outcome in setOf("confirmed", "discarded", "superseded") && initialRouteReason.isNotEmpty() && !costMatched) ||
             (outcome in setOf("user_edited", "review_blocked") && initialRouteReason.isNotEmpty())) return null
         if (photoCount != null && photoCount !in 0..32 || activeMs != null && activeMs !in 0L..3_600_000L ||
             firstTextMs != null && activeMs != null && firstTextMs > activeMs ||
@@ -55,17 +55,20 @@ data class LearningSummary(
             listOf(inputTokens, outputTokens, cacheWriteTokens, cacheReadTokens).any { it !in 0L..100_000_000L }) return null
         if (modelVersion !in models || knownCostMicros !in 0L..1_000_000_000L || pricedCalls !in 0..32 || unknownCostCalls !in 0..32) return null
         if (validationFailures !in 0..32) return null
-        if (costMatched && outcome !in setOf("confirmed", "discarded")) return null
-        if (qualityObserved && outcome in setOf("confirmed", "user_edited", "discarded", "review_blocked")) return null
+        if (costMatched && outcome !in setOf("confirmed", "discarded", "superseded")) return null
+        if (outcome == "superseded" && (!costMatched || skill != "my_food_draft")) return null
+        // A persisted action transition is a separate zero-cost observation, not a new logical message.
+        if (outcome == "action_executed" && this != LearningSummary(skill = "app_action", outcome = "action_executed")) return null
+        if (qualityObserved && outcome in setOf("confirmed", "user_edited", "discarded", "superseded", "action_executed", "review_blocked")) return null
         if (taskExecutions !in 0..32 || (taskComplete && taskExecutions == 0)) return null
-        if (taskExecutions > 0 && outcome !in setOf("proposal_ready", "confirmed", "discarded", "reply_ready")) return null
-        if (outcome in setOf("confirmed", "discarded") && taskExecutions > 0 && !costMatched) return null
+        if (taskExecutions > 0 && outcome !in setOf("proposal_ready", "confirmed", "discarded", "superseded", "reply_ready")) return null
+        if (outcome in setOf("confirmed", "discarded", "superseded") && taskExecutions > 0 && !costMatched) return null
         return this
     }
 
     companion object {
         val skills = setOf("unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice", "my_food_draft", "my_food_reply", "my_food_choice", "my_food_editor")
-        val outcomes = setOf("proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure", "confirmed", "user_edited", "discarded", "review_blocked")
+        val outcomes = setOf("proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure", "confirmed", "user_edited", "discarded", "superseded", "action_executed", "review_blocked")
         val models = setOf("", "unknown", "mixed", "claude-haiku-5-5", "claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929", "claude-sonnet-4-6", "claude-sonnet-5", "claude-sonnet-5-5")
         fun model(value: String?): String = value?.takeIf { it in models && it !in setOf("", "mixed", "unknown") } ?: "unknown"
         val errors = setOf("", "correction_limit", "lookup_limit", "plan_meal_obsolete", "refused", "cut_off", "stopped",
@@ -131,10 +134,17 @@ internal class LearningExecution(private val startNanos: Long = System.nanoTime(
 internal data class LearningReceiptEntry(val key: String, val savedAt: Long, val summary: LearningSummary)
 
 @Serializable
+internal data class LearningCompletionClaim(val key: String, val savedAt: Long)
+
+internal data class LearningTurnObservation(val accepted: Boolean, val completed: LearningSummary? = null,
+    val superseded: LearningSummary? = null)
+
+@Serializable
 internal data class LearningReceiptSnapshot(
     val version: Int = 1,
     val pending: List<LearningReceiptEntry> = emptyList(),
     val retries: List<LearningReceiptEntry> = emptyList(),
+    val completed: List<LearningCompletionClaim> = emptyList(),
 )
 
 internal interface LearningReceiptPersistence {
@@ -155,6 +165,9 @@ internal class LearningReceiptStore(
 ) {
     private val pending = linkedMapOf<String, LearningReceiptEntry>()
     private val retryChains = linkedMapOf<String, LearningReceiptEntry>()
+    private val completed = linkedMapOf<String, LearningCompletionClaim>()
+    // Failed disk persistence cannot authorize repeated logical claims in this process.
+    private var claimsWritable = true
     private var loaded = false
     private var epoch = 0L
 
@@ -183,18 +196,31 @@ internal class LearningReceiptStore(
             time - row.savedAt <= MAX_AGE_MS && row.summary.sanitized() != null &&
             row.summary == receipt(row.summary)
 
+    private fun validClaim(row: LearningCompletionClaim, time: Long): Boolean =
+        DIGEST.matches(row.key) && row.savedAt > 0 && row.savedAt <= time &&
+            time - row.savedAt <= MAX_AGE_MS
+
+    private fun putClaim(row: LearningCompletionClaim) {
+        completed.remove(row.key)
+        completed[row.key] = row
+        while (completed.size > capacity.coerceIn(0, 128)) completed.remove(completed.keys.first())
+    }
+
     private fun loadAndPrune() {
         val time = now()
         if (!loaded) {
             loaded = true
             val snapshot = persistence?.load()
-            if (snapshot?.version == 1 && snapshot.pending.size <= 128 && snapshot.retries.size <= 128) {
+            if (snapshot?.version == 1 && snapshot.pending.size <= 128 && snapshot.retries.size <= 128 &&
+                snapshot.completed.size <= 128) {
                 for (row in snapshot.pending) if (valid(row, time)) put(pending, row)
                 for (row in snapshot.retries) if (valid(row, time)) put(retryChains, row)
+                for (row in snapshot.completed) if (validClaim(row, time)) putClaim(row)
             }
         }
         pending.values.removeAll { !valid(it, time) }
         retryChains.values.removeAll { !valid(it, time) }
+        completed.values.removeAll { !validClaim(it, time) }
     }
 
     private fun put(map: LinkedHashMap<String, LearningReceiptEntry>, row: LearningReceiptEntry) {
@@ -204,14 +230,18 @@ internal class LearningReceiptStore(
     }
 
     private fun checkpoint(): Boolean {
+        if (!claimsWritable) return false
         val disk = persistence ?: return true
-        val saved = if (pending.isEmpty() && retryChains.isEmpty()) disk.clear()
-            else disk.save(LearningReceiptSnapshot(pending = pending.values.toList(), retries = retryChains.values.toList()))
+        val saved = if (pending.isEmpty() && retryChains.isEmpty() && completed.isEmpty()) disk.clear()
+            else disk.save(LearningReceiptSnapshot(pending = pending.values.toList(), retries = retryChains.values.toList(),
+                completed = completed.values.toList()))
         if (!saved) {
             // Prefer missing attribution to a stale checkpoint that could be matched twice.
             pending.clear()
             retryChains.clear()
-            disk.clear()
+            // Do not destroy an older durable claim ledger just because the latest checkpoint failed.
+            // Stop cost attribution until a new consent epoch rather than replay from a stale prefix.
+            claimsWritable = false
         }
         return saved
     }
@@ -235,10 +265,17 @@ internal class LearningReceiptStore(
     }
 
     /** Same local unanswered message across explicit retries. Only a digest is checkpointed. */
-    @Synchronized fun recordTurn(turnKey: String, proposalKey: String?, summary: LearningSummary, generation: Long): LearningSummary? {
-        if (generation != epoch || summary.sanitized() == null) return null
+    @Synchronized fun recordTurn(turnKey: String, proposalKey: String?, summary: LearningSummary, generation: Long): LearningSummary? =
+        recordTurnObserved(turnKey, proposalKey, summary, generation).completed
+
+    /** Mark completed turns at the same durable boundary as the draft or reply receipt.
+     * A repeated terminal delivery must not recreate a consumed receipt. */
+    @Synchronized fun recordTurnObserved(turnKey: String, proposalKey: String?, summary: LearningSummary,
+        generation: Long): LearningTurnObservation {
+        if (generation != epoch || summary.sanitized() == null) return LearningTurnObservation(false)
         loadAndPrune()
         val key = digest("turn", turnKey)
+        if (key in completed || (!summary.retry && key in retryChains)) return LearningTurnObservation(false)
         val previous = retryChains.remove(key)?.summary.takeIf { summary.retry }
         val count = (previous?.taskExecutions ?: 0) + 1
         val priced = (previous?.pricedCalls ?: 0) + summary.pricedCalls
@@ -283,15 +320,35 @@ internal class LearningReceiptStore(
             promptVersion = if (previous != null && previous.promptVersion != summary.promptVersion) "" else summary.promptVersion,
             tier = if (previous != null && previous.tier != summary.tier) "" else summary.tier,
         ))
+        var superseded: LearningSummary? = null
         when (summary.outcome) {
-            "proposal_ready" -> if (proposalKey != null)
-                put(pending, LearningReceiptEntry(digest("proposal", proposalKey), now(), combined))
-            "reply_ready" -> Unit
+            "proposal_ready", "reply_ready" -> {
+                putClaim(LearningCompletionClaim(key, now()))
+                if (summary.outcome == "proposal_ready" && proposalKey != null) {
+                    val proposal = digest("proposal", proposalKey)
+                    val prior = pending[proposal]?.summary
+                    // Only the current My Foods draft slot has explicit replacement semantics.
+                    if (combined.skill == "my_food_draft" && prior?.skill == "my_food_draft")
+                        superseded = learningReviewSummary("superseded", null, null, false, prior)
+                    put(pending, LearningReceiptEntry(proposal, now(), combined))
+                }
+            }
             else -> put(retryChains, LearningReceiptEntry(key, now(), combined))
         }
         val saved = checkpoint()
-        return if (saved && summary.outcome == "reply_ready")
-            combined.copy(outcome = "reply_ready") else null
+        return LearningTurnObservation(true,
+            completed = if (saved && summary.outcome == "reply_ready") combined.copy(outcome = "reply_ready") else null,
+            superseded = superseded.takeIf { saved })
+    }
+
+    /** A separate local claim for one actually observed action transition. */
+    @Synchronized fun claimAction(actionKey: String, generation: Long): Boolean {
+        if (generation != epoch) return false
+        loadAndPrune()
+        val key = digest("action", actionKey)
+        if (key in completed || capacity <= 0) return false
+        putClaim(LearningCompletionClaim(key, now()))
+        return checkpoint()
     }
 
     @Synchronized fun take(key: String): LearningSummary? {
@@ -304,9 +361,12 @@ internal class LearningReceiptStore(
     @Synchronized fun clear(): Boolean {
         pending.clear()
         retryChains.clear()
+        completed.clear()
         loaded = true
         epoch++
-        return persistence?.clear() ?: true
+        val cleared = persistence?.clear() ?: true
+        claimsWritable = cleared
+        return cleared
     }
 
     companion object {
@@ -317,7 +377,7 @@ internal class LearningReceiptStore(
 
 internal fun learningReviewSummary(outcome: String, promptVersion: String?, model: String?,
     syncPending: Boolean, matched: LearningSummary?, editBucket: String = ""): LearningSummary {
-    val receipt = matched?.takeIf { outcome in setOf("confirmed", "discarded") }
+    val receipt = matched?.takeIf { outcome in setOf("confirmed", "discarded", "superseded") }
     return LearningSummary(skill = receipt?.skill ?: "food_proposal", outcome = outcome,
         promptVersion = receipt?.promptVersion ?: promptVersion.orEmpty(),
         tier = receipt?.tier.orEmpty(),

@@ -263,4 +263,26 @@ class LearningTelemetryTest {
         assertNull(TelemetryScrubber.sanitizeEvent(raw.copy(learning = LearningSummary(attempts = 33))))
         assertNull(TelemetryScrubber.sanitizeEvent(raw.copy(learning = null)))
     }
+    @Test fun `OB-L2 newer draft classifies old cost once and duplicate terminal cannot replace it`() {
+        val store = LearningReceiptStore()
+        val key = myFoodLearningKey("session")
+        val first = LearningSummary(skill = "my_food_draft", outcome = "proposal_ready",
+            attempts = 1, inputTokens = 10, knownCostMicros = 3)
+        val generation = store.generation()
+        assertNull(store.recordTurnObserved("first", key, first, generation).superseded)
+        val replaced = requireNotNull(store.recordTurnObserved("second", key,
+            first.copy(inputTokens = 20), generation).superseded)
+        assertEquals("superseded", replaced.outcome)
+        assertEquals(10L, replaced.inputTokens)
+        assertTrue(replaced.costMatched)
+        assertNotNull(replaced.sanitized())
+        assertFalse(store.recordTurnObserved("first", key, first, generation).accepted)
+        assertFalse(store.recordTurnObserved("second", key, first, generation).accepted)
+        assertEquals(20L, store.take(key)?.inputTokens)
+        assertNull(store.take(key))
+        val action = LearningSummary(skill = "app_action", outcome = "action_executed")
+        assertNotNull(action.sanitized())
+        assertNull(action.copy(inputTokens = 1).sanitized())
+        assertNull(action.copy(skill = "reply").sanitized())
+    }
 }

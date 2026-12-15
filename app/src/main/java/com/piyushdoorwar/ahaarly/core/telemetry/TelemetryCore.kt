@@ -344,6 +344,7 @@ object TelemetryScrubber {
                 return TelemetryEvent("learning", "harness_execution", screen = "day_chat", harness = harness)
             }
             val summary = event.learning?.sanitized() ?: return null
+            if (summary.outcome in setOf("superseded", "action_executed") && event.name != "proposal_review") return null
             if (event.name == "message_outcome" && (summary.outcome != "reply_ready" || summary.taskExecutions == 0 || summary.qualityObserved || summary.costMatched)) return null
             return TelemetryEvent("learning", event.name, screen = if (summary.skill.startsWith("my_food_")) "my_foods" else "day_chat", count = 1,
                 durationMs = durationMs, learning = summary)

@@ -974,7 +974,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     }
                     if (food != null) {
                         // Local OCR replaces the active draft, not an AI-generated proposal.
-                        finishDraftLearning(before.id, null)
+                        finishDraftLearning(before.id, "superseded")
                         val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(emptyList()),
                             original.photos, id = requireNotNull(pending).id, localOnly = true)
                         update { state -> state.copy(food = food, hasProposal = true, draft = ChatDraft(),

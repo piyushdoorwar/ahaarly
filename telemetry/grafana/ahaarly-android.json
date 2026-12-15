@@ -1057,10 +1057,10 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob5 AS surface, blob6 AS skill, multiIf(blob2 = 'message_outcome' AND blob6 = 'app_action', 'action_offered', blob2 = 'message_outcome' AND blob6 IN ('choice','my_food_choice'), 'clarification', blob2 = 'message_outcome' AND blob6 IN ('reply','my_food_reply'), 'answered', blob2 = 'message_outcome' AND blob6 = 'meal_plan', 'plan_offered', blob2 = 'message_outcome', 'reply_unclassified', blob8) AS outcome, blob10 AS initial_route, SUM(_sample_interval * double1) AS outcomes, SUM(_sample_interval * if(double20 = 1, 1, 0)) AS complete_chains, SUM(_sample_interval * if(double20 = 1, double8, 0)) AS measured_input_tokens, SUM(_sample_interval * if(double20 = 1, double9, 0)) AS measured_output_tokens, SUM(_sample_interval * if(double20 = 1, double10, 0)) AS measured_cache_write_tokens, SUM(_sample_interval * if(double20 = 1, double11, 0)) AS measured_cache_read_tokens, SUM(_sample_interval * if(double20 = 1, double4, 0)) AS provider_requests, SUM(_sample_interval * if(double20 = 1, double5, 0)) AS lookups, SUM(_sample_interval * if(double20 = 1, double6, 0)) AS corrections, SUM(_sample_interval * if(double20 = 1, double7, 0)) AS escalations, SUM(_sample_interval * if(double20 = 1 AND double15 = 0 AND double14 > 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(double20 = 1 AND double15 = 0 AND double14 > 0, 1, 0)), 0) AS fully_priced_mean_cost_micros FROM ahaarly_android WHERE index1 = 'learning' AND (blob2 = 'message_outcome' OR (blob2 = 'proposal_review' AND blob8 IN ('confirmed','discarded') AND double17 = 1)) AND $timeFilter GROUP BY surface, skill, outcome, initial_route ORDER BY outcomes DESC LIMIT 50"
+          "query": "SELECT blob5 AS surface, blob6 AS skill, multiIf(blob2 = 'message_outcome' AND blob6 = 'app_action', 'action_offered', blob2 = 'message_outcome' AND blob6 IN ('choice','my_food_choice'), 'clarification', blob2 = 'message_outcome' AND blob6 IN ('reply','my_food_reply'), 'answered', blob2 = 'message_outcome' AND blob6 = 'meal_plan', 'plan_offered', blob2 = 'message_outcome', 'reply_unclassified', blob8) AS outcome, blob10 AS initial_route, SUM(_sample_interval * double1) AS outcomes, SUM(_sample_interval * if(double20 = 1, 1, 0)) AS complete_chains, SUM(_sample_interval * if(double20 = 1, double8, 0)) AS measured_input_tokens, SUM(_sample_interval * if(double20 = 1, double9, 0)) AS measured_output_tokens, SUM(_sample_interval * if(double20 = 1, double10, 0)) AS measured_cache_write_tokens, SUM(_sample_interval * if(double20 = 1, double11, 0)) AS measured_cache_read_tokens, SUM(_sample_interval * if(double20 = 1, double4, 0)) AS provider_requests, SUM(_sample_interval * if(double20 = 1, double5, 0)) AS lookups, SUM(_sample_interval * if(double20 = 1, double6, 0)) AS corrections, SUM(_sample_interval * if(double20 = 1, double7, 0)) AS escalations, SUM(_sample_interval * if(double20 = 1 AND double15 = 0 AND double14 > 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(double20 = 1 AND double15 = 0 AND double14 > 0, 1, 0)), 0) AS fully_priced_mean_cost_micros FROM ahaarly_android WHERE index1 = 'learning' AND (blob2 = 'message_outcome' OR (blob2 = 'proposal_review' AND blob8 IN ('confirmed','discarded','superseded') AND double17 = 1)) AND $timeFilter GROUP BY surface, skill, outcome, initial_route ORDER BY outcomes DESC LIMIT 50"
         }
       ],
-      "description": "Observed logical Day Chat and My Foods replies, offered actions/clarifications/plans, and matched terminal proposal reviews. An offer is not execution or approval. My Foods attributes the latest complete AI draft only. Complete-chain token/request totals do not require timing coverage. Separate from execution and edit totals; never sum them. Missing or expired prefixes and unobserved reviews are excluded from complete-chain measurements. No exact delivery deduplication; abandoned messages are absent."
+      "description": "Observed logical replies, offers and matched terminal reviews, including replaced My Foods drafts. Local bounded completion claims suppress repeated terminal recording within the retained window; remote delivery is not exactly-once. No action execution or edit counts in this denominator. Complete-chain token totals are independent of timing coverage; expired, evicted or missing prefixes remain unknown."
     },
     {
       "id": 74,
@@ -1186,6 +1186,32 @@
           "query": "SELECT blob3 AS app_version, blob6 AS source, blob7 AS outcome, SUM(_sample_interval * double1) AS observed_attempts, SUM(_sample_interval * double2) AS checked_targets, SUM(_sample_interval * double4) AS unobserved_targets, SUM(_sample_interval * double5) AS receipt_conflicts, SUM(_sample_interval * double6) AS reconciled_receipts FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'write_audit' AND blob6 IN ('my_food_save','my_food_edit','catalog_delivery') AND $timeFilter GROUP BY app_version, source, outcome ORDER BY observed_attempts DESC LIMIT 100"
         }
       ]
+    },
+    {
+      "id": 78,
+      "type": "table",
+      "title": "Observed executed AI actions (scoped)",
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 184
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob5 AS surface, SUM(_sample_interval * double1) AS observed_executed_actions FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'proposal_review' AND blob6 = 'app_action' AND blob8 = 'action_executed' AND $timeFilter GROUP BY surface"
+        }
+      ],
+      "description": "Separate zero-cost counts of acknowledged AI-origin preference saves and logged-food removal actions only. Not all actions, not distinct messages, not an execution rate. Do not sum with offers or logical outcome totals."
     }
   ],
   "links": [

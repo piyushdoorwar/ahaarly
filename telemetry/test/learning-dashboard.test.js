@@ -138,3 +138,12 @@ test("RSI-03 local and catalog write decisions retain separate attempt denominat
   assert.match(q, /GROUP BY app_version, source, outcome/);
   assert.ok(!q.includes("duplicate_fraction"));
 });
+
+test("OB-L2 superseded reviews retain cost while observed actions stay outside logical outcomes", () => {
+  const logical = dashboard.panels.find(p => p.id === 73).targets[0].query;
+  assert.match(logical, /'confirmed','discarded','superseded'/);
+  assert.ok(!logical.includes("'action_executed'"));
+  const executed = dashboard.panels.find(p => p.title === "Observed executed AI actions (scoped)").targets[0].query;
+  assert.match(executed, /blob8 = 'action_executed'/);
+  assert.ok(!executed.includes("double13"));
+});

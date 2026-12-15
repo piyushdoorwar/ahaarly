@@ -67,4 +67,22 @@ class LearningReceiptFileTest {
         assertFalse(result.taskComplete)
         assertEquals(300L, result.knownCostMicros)
     }
+    @Test fun completed_turns_and_action_claims_survive_restart_without_recreating_cost_receipts() {
+        val file = File(folder.root, "completed")
+        fun store() = LearningReceiptStore(persistence = LearningReceiptFile(file))
+        val reply = failed.copy(outcome = "reply_ready")
+        assertNotNull(store().let { it.recordTurn("reply", null, reply, it.generation()) })
+        assertNull(store().let { it.recordTurn("reply", null, reply, it.generation()) })
+        store().let { it.recordTurn("draft", "proposal", ready.copy(retry = false), it.generation()) }
+        assertNotNull(store().take("proposal"))
+        store().let { assertFalse(it.recordTurnObserved("draft", "proposal", ready, it.generation()).accepted) }
+        assertNull(store().take("proposal"))
+        assertTrue(store().let { it.claimAction("private-action", it.generation()) })
+        assertFalse(store().let { it.claimAction("private-action", it.generation()) })
+        assertFalse(file.readText().contains("private-action"))
+        val s = store()
+        val epoch = s.generation()
+        assertTrue(s.clear())
+        assertFalse(s.claimAction("private-action", epoch))
+    }
 }

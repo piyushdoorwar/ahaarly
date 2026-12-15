@@ -1029,8 +1029,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     fun removeLogged(reviewed: FoodEntry, actionId: String? = null, linked: DrinkEntry? = null) = runAction(status = "Updating Health Connect…") {
+        val generation = container.telemetry.learningGeneration()
         val error = container.sync.delete(reviewed, linked)
-        if (error == null && actionId != null) resolveAction(actionId, "confirmed")
+        if (error == null && actionId != null) {
+            val row = dao.action(actionId)
+            if (resolveAction(actionId, "confirmed") && row != null) recordExecutedAiAction(row, generation)
+        }
         if (error != null) showError(error)
         visibleDay?.let(::refreshOtherNutrition)
     }
@@ -1207,6 +1211,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 showError("This preference suggestion is no longer available. Review Foods I avoid in Profile.")
                 return@runAction
             }
+            val generation = container.telemetry.learningGeneration()
             val result = withContext(NonCancellable) {
                 confirmPersonalLearning(row,
                     transition = { previous, next -> dao.transitionAction(id, previous, next) == 1 },
@@ -1216,7 +1221,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 PersonalLearningResult.REJECTED -> showError("Couldn't add this food. Review Foods I avoid in Profile.")
                 PersonalLearningResult.UNCERTAIN -> showError("Check Foods I avoid in Profile before trying again.")
                 PersonalLearningResult.UNAVAILABLE -> showError("This preference suggestion is no longer available. Review Foods I avoid in Profile.")
-                PersonalLearningResult.CONFIRMED -> Unit
+                PersonalLearningResult.CONFIRMED -> recordExecutedAiAction(row, generation)
             }
         }
     }
@@ -1269,6 +1274,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT ->
                 showError("The saved food changed or the equivalent is invalid. Open it again to review.")
         }
+    }
+
+    private suspend fun recordExecutedAiAction(row: ChatActionRow, generation: Long) {
+        // No observation for a manually created action or an offer without an acknowledged transition.
+        try {
+            if (dao.message(row.message_id)?.ai_model != null)
+                container.telemetry.recordExecutedAction(row.id, generation)
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { /* diagnostics must not change the committed outcome */ }
     }
 
     private suspend fun resolveAction(id: String, result: String): Boolean {
