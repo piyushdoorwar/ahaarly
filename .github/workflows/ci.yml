@@ -229,6 +229,7 @@ jobs:
           name: ahaarly-web-design-review
           path: |
             ${{ runner.temp }}/ahaarly-admin-preview/*.png
+            ${{ runner.temp }}/ahaarly-admin-preview/admin-interaction-feedback-timing.json
             backend/tests/e2e/test-results/**/draft-*.png
             backend/tests/e2e/test-results/**/site-*.png
           if-no-files-found: warn

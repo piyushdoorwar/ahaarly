@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import { draftComparison,fieldContrast } from "./design-comparison.mjs";
@@ -12,6 +12,126 @@ assert(["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname));
 await mkdir(output, { recursive: true });
 
 const browser = await chromium.launch();
+const interactionSamples = [];
+const feedbackBudgetMs = 400;
+
+// Hold the real native form navigation until the next rendering opportunity.
+// No server success is manufactured: continue forwards the actual POST, and
+// lost-after deliberately commits through the same server before aborting delivery.
+async function measuredAdminPost(page, button, label, {mode = "ordinary", expectedStatus = 302} = {}) {
+  const action = await button.evaluate(el => el.form.action);
+  const matches = url => url.href === action;
+  const initialUrl = page.url();
+  const target = request => request.method() === "POST" && request.url() === action;
+  let release, entered, finished, posts = 0, upstreamStatus = null;
+  const gate = new Promise(resolve => { release = resolve; });
+  const intercepted = new Promise(resolve => { entered = resolve; });
+  const handled = new Promise(resolve => { finished = resolve; });
+  const lost = mode === "lost-before" || mode === "lost-after";
+  let routeError;
+  const handler = async route => {
+    if (!target(route.request())) return route.continue();
+    posts++;
+    entered();
+    await gate;
+    try {
+      if (mode === "lost-after") {
+        const committed = await route.fetch({maxRedirects: 0, maxRetries: 0});
+        upstreamStatus = committed.status();
+        await route.abort("failed");
+      } else if (mode === "lost-before") await route.abort("failed");
+      else await route.continue();
+    } catch (error) { routeError = error; }
+    finally { finished(); }
+  };
+  await page.route(matches, handler);
+  const terminal = lost
+    ? page.waitForEvent("requestfailed", {predicate: target, timeout: 20000})
+    : page.waitForResponse(response => target(response.request()), {timeout: 20000});
+  terminal.catch(() => {});
+  let observed;
+  try {
+    await button.scrollIntoViewIfNeeded();
+    // DOM activation exercises native validation/form submission. Observe on the
+    // next animation frame rather than measuring only synchronous handler time.
+    observed = await button.evaluate(el => new Promise(resolve => {
+      const form = el.form;
+      const rect = el.getBoundingClientRect();
+      const before = JSON.stringify([...new FormData(form)]);
+      const successBefore = document.querySelectorAll(".result-notice.success").length;
+      const started = performance.now();
+      el.click();
+      requestAnimationFrame(() => {
+        const status = form.querySelector(".admin-form-status");
+        const after = el.getBoundingClientRect();
+        const style = getComputedStyle(status);
+        const pending = status.textContent.includes("Submitting") &&
+          status.getBoundingClientRect().height > 0 && style.visibility === "visible" &&
+          style.display !== "none";
+        const sample = {
+          elapsedMs: performance.now() - started,
+          pending, live: status.getAttribute("role") === "status",
+          locked: el.getAttribute("aria-disabled") === "true",
+          geometryStable: rect.width === after.width && rect.height === after.height,
+          inputRetained: before === JSON.stringify([...new FormData(form)]),
+          noOptimisticSuccess: document.querySelectorAll(".result-notice.success").length === successBefore,
+          historyMarked: history.state?.ahaarlyAdminPostPending === true,
+        };
+        el.click();
+        const duplicate = new SubmitEvent("submit", {bubbles: true, cancelable: true, submitter: el});
+        resolve({...sample, duplicateBlocked: !form.dispatchEvent(duplicate)});
+      });
+    }));
+    interactionSamples.push({label, mode, ...observed});
+    assert(observed.elapsedMs <= feedbackBudgetMs, label + ": " + observed.elapsedMs + " ms");
+    for (const key of ["pending","live","locked","geometryStable","inputRetained","noOptimisticSuccess","historyMarked","duplicateBlocked"])
+      assert.equal(observed[key], true, label + ": " + key);
+    // Wait for the route rather than a fixed delay to establish that a POST is pending.
+    let timer;
+    try {
+      await Promise.race([intercepted, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(label + ": native POST was not dispatched")), 8000);
+      })]);
+    } finally { clearTimeout(timer); }
+    if (mode !== "ordinary") await new Promise(resolve => setTimeout(resolve, 550));
+    assert.equal(posts, 1, label + ": no repeat POST");
+  } finally { release(); }
+  try {
+    const response = await terminal;
+    await handled;
+    if (routeError) throw routeError;
+    assert.equal(posts, 1, label + ": final POST count");
+    if (!lost) {
+      assert.equal(response.status(), expectedStatus, label + ": server response");
+      return;
+    }
+    assert.equal(upstreamStatus, mode === "lost-after" ? 302 : null);
+    // Chromium may commit an error document on a failed navigation. Recover
+    // the initiating GET via native Back; never reload a POST/error document.
+    await page.waitForLoadState("domcontentloaded").catch(() => {});
+    const originalForm = await page.evaluate(() => Boolean(document.querySelector("main form[data-admin-pending]"))).catch(() => false);
+    if (originalForm && page.url() === initialUrl) {
+      // If the failed navigation leaves the source live, explicitly leave it
+      // and use Back just as an operator would. This is not a fabricated marker.
+      await page.goto("/admin");
+    }
+    await page.goBack({waitUntil:"domcontentloaded"});
+    assert.equal(page.url(), initialUrl, label + ": returned to originating GET");
+    const recovery = page.getByRole("region", {name:"Uncertain submission"});
+    await recovery.getByRole("status").filter({hasText:"server may have committed"}).waitFor();
+    assert.equal(await page.evaluate(() => history.state?.ahaarlyAdminPostPending), true);
+    assert.equal(await page.locator(".result-notice.success").count(), 0);
+    const check = recovery.getByRole("link", {name:"Check current records (new tab)"});
+    const href = await check.getAttribute("href");
+    assert.equal(await check.getAttribute("target"), "_blank");
+    assert.equal(new URL(href, initialUrl).pathname, "/admin/review");
+    const blocked = await page.locator("main form[method=post] button[type=submit], main form[method=post] button:not([type])").first()
+      .evaluate(el => !el.form.dispatchEvent(new SubmitEvent("submit", {bubbles:true,cancelable:true,submitter:el})));
+    assert.equal(blocked, true, label + ": retry requires explicit reconciliation");
+    return {recovery, href};
+  } finally { await page.unroute(matches, handler); }
+}
+
 try {
   const context = await browser.newContext({
     baseURL,
@@ -242,7 +362,7 @@ try {
   assert(await page.getByRole("button", { name: "Copy barcode", exact: true }).evaluate(node => node.getBoundingClientRect().height) >= 44);
   await page.setViewportSize({ width: 1320, height: 920 });
   await page.screenshot({ path: join(output, "admin-review.png"), fullPage: true });
-  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await measuredAdminPost(page, page.getByRole("button", { name: "Approve", exact: true }), "approve-update", {mode:"ordinary"});
   await page.getByText("No drafts match these filters.").waitFor();
   await page.getByRole("status").filter({ hasText: "Draft approved." }).waitFor();
   await page.waitForFunction(() => document.activeElement.matches('input[type="search"]'));
@@ -268,7 +388,7 @@ try {
   await page.getByRole("link", { name: "Edit before approving" }).click();
   await page.locator('[name="name"]').fill("Rice and sesame crackers");
   await page.locator('[name="reason"]').fill("Corrected the product name");
-  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await measuredAdminPost(page, page.getByRole("button", { name: "Save draft", exact: true }), "edit-draft", {mode:"throttled"});
   await page.getByRole("heading", { name: "Rice and sesame crackers" }).waitFor();
   await page.getByRole("status").filter({ hasText: "Revised draft saved." }).waitFor();
   await page.getByRole("link", { name: "Delete draft", exact: true }).click();
@@ -390,13 +510,79 @@ try {
   await page.waitForFunction(id => document.activeElement.closest("tr")?.dataset.reviewRow === id, selectedId);
   assert(await page.locator("main").evaluate(el => el.scrollTop) > 0);
   await page.locator('tr[data-review-row="' + selectedId + '"] .review-product a').click();
-  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await measuredAdminPost(page, page.getByRole("button", { name: "Approve", exact: true }), "approve-add", {mode:"throttled"});
   await page.getByRole("status").filter({ hasText: "Draft approved." }).waitFor();
   await page.waitForFunction(id => document.activeElement.closest("tr")?.dataset.reviewRow === id, nextId);
   assert.equal(await rows.count(), 13);
   assert(await page.locator("main").evaluate(el => el.scrollTop) > 0);
   await page.reload();
   assert.equal(await page.getByRole("status").filter({ hasText: "Draft approved." }).count(), 0);
+
+  // Real rejection and bulk approval under held transport, with filter/selection continuity.
+  const assertFilters = async () => {
+    assert.equal(await page.getByRole("searchbox").inputValue(), "Continuity fixture");
+    assert.equal(await page.locator('select[name="source"]').inputValue(), "admin");
+    assert.equal(await page.locator('select[name="action"]').inputValue(), "add");
+  };
+  const openReject = async () => {
+    await rows.first().locator(".review-product a").click();
+    await page.getByRole("link", {name:"Reject all drafts for this barcode…", exact:true}).click();
+    await page.locator('[name="reason"]').fill("Synthetic review rejected after checking evidence");
+    await page.getByRole("checkbox", {name:"Confirm rejection of all pending drafts"}).check();
+  };
+  await openReject();
+  // Native server validation: whitespace is present to HTML but not a valid reason.
+  await page.locator('[name="reason"]').fill("   ");
+  await measuredAdminPost(page, page.getByRole("button", {name:"Reject all drafts for this barcode", exact:true}),
+    "reject-invalid", {expectedStatus:400});
+  await page.getByRole("alert").filter({hasText:"Confirm rejection and enter a reason."}).waitFor();
+  assert.equal(await page.locator('[name="reason"]').inputValue(), "   ");
+  await page.locator('[name="reason"]').fill("Synthetic rejection after verification");
+  await page.getByRole("checkbox", {name:"Confirm rejection of all pending drafts"}).check();
+  await measuredAdminPost(page, page.getByRole("button", {name:"Reject all drafts for this barcode", exact:true}),
+    "reject-group", {mode:"throttled"});
+  await page.getByRole("status").filter({hasText:"Group rejected."}).waitFor();
+  assert.equal(await rows.count(), 12);
+  await assertFilters();
+
+  const firstBulk = await rows.nth(0).getAttribute("data-review-row");
+  const secondBulk = await rows.nth(1).getAttribute("data-review-row");
+  for (const id of [firstBulk,secondBulk])
+    await page.locator('tr[data-review-row="' + id + '"] input[name=draft]').check();
+  await measuredAdminPost(page, page.getByRole("button", {name:"Approve selected drafts",exact:true}),
+    "bulk-approve", {mode:"throttled"});
+  await page.getByRole("status").filter({hasText:"Selected drafts approved."}).waitFor();
+  assert.equal(await rows.count(), 10);
+  await assertFilters();
+  assert.equal(await page.locator('tr[data-review-row="' + firstBulk + '"]').count(), 0);
+  assert.equal(await page.locator('tr[data-review-row="' + secondBulk + '"]').count(), 0);
+
+  // Actual interrupted POSTs: one never forwarded, one committed but lost to the browser.
+  // Keep the other pending rows available so the restored queue still has a POST form.
+  const verifyQueue = async (href, expectedPresent, id) => {
+    const url = new URL(href, baseURL);
+    assert.equal(url.searchParams.get("q"), "Continuity fixture");
+    assert.equal(url.searchParams.get("source"), "admin");
+    assert.equal(url.searchParams.get("action"), "add");
+    const current = await context.request.get(url.href);
+    assert.equal(current.status(), 200);
+    assert.equal((await current.text()).includes('data-review-row="' + id + '"'), expectedPresent);
+  };
+  for (const mode of ["lost-before","lost-after"]) {
+    // Re-enter the exact filtered queue on a clean GET, with no prior receipt notice.
+    await page.goto("/admin/review?q=Continuity%20fixture&source=admin&action=add");
+    const id = await rows.first().getAttribute("data-review-row");
+    await rows.first().locator("input[name=draft]").check();
+    const {recovery,href} = await measuredAdminPost(page,
+      page.getByRole("button", {name:"Approve selected drafts",exact:true}), "bulk-"+mode, {mode});
+    await assertFilters();
+    await verifyQueue(href, mode === "lost-before", id);
+    await recovery.getByRole("button", {name:"I checked the record — allow manual retry"}).click();
+    await recovery.getByRole("status").filter({hasText:"Manual submission is available"}).waitFor();
+    assert.equal(await page.evaluate(() => history.state?.ahaarlyAdminPostPending), undefined);
+    // No automatic replay after acknowledgement. A committed approval must stay absent.
+    await verifyQueue(href, mode === "lost-before", id);
+  }
 
   // Native search is fully functional without JavaScript.
   const native = await browser.newContext({ baseURL, javaScriptEnabled: false,
@@ -421,5 +607,10 @@ try {
     await native.close();
   }
 } finally {
+  await writeFile(join(output, "admin-interaction-feedback-timing.json"), JSON.stringify({
+    scope:"authenticated loopback fixture; next animation-frame opportunity after native DOM activation, not physical paint",
+    budgetMs:feedbackBudgetMs, expectedSamples:8, samples:interactionSamples,
+  }, null, 2));
   await browser.close();
 }
+assert.equal(interactionSamples.length, 8, "all scoped admin timing samples measured");
