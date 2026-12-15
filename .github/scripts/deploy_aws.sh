@@ -39,6 +39,15 @@ case "$RELEASE_STAGE" in
             printf 'AHAARLY_ADMIN_ALLOWED_EMAILS=%s\n' "$AHAARLY_ADMIN_ALLOWED_EMAILS" >> "$payload/admin.env"
         fi
         unset AHAARLY_ADMIN_ALLOWED_EMAILS
+        # AV-01: 32 random bytes in base64 seal operators' Anthropic keys. Never printed.
+        if [[ -n ${AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY:-} ]]; then
+            if [[ ! $AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+                echo "::error::Set AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY to 32 random bytes in base64 (openssl rand -base64 32)." >&2
+                exit 1
+            fi
+            printf 'AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY=%s\n' "$AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY" >> "$payload/admin.env"
+        fi
+        unset AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY
         if [[ -n ${AHAARLY_ACCESS_ISSUER:-} ]]; then
             if [[ ! $AHAARLY_ACCESS_ISSUER =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com$ ]]; then
                 echo "::error::Set AHAARLY_ACCESS_ISSUER to https://<team>.cloudflareaccess.com." >&2

@@ -73,7 +73,12 @@ variables `AHAARLY_ACCESS_ISSUER` (`https://<team>.cloudflareaccess.com`) and
 `AHAARLY_ACCESS_AUDIENCE` (the application's AUD tag). The API deploy checks and
 delivers them with the release (PB-07); any left unset keeps its `runtime.env` value
 (`CLOUDFLARE_ACCESS_ISSUER`, `CLOUDFLARE_ACCESS_AUDIENCE`,
-`AHAARLY_ADMIN_ALLOWED_EMAILS`). Enable Managed OAuth on the existing
+`AHAARLY_ADMIN_ALLOWED_EMAILS`). For **Check with AI** (spec 35), also set the secret
+`AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY` to 32 random bytes in base64
+(`openssl rand -base64 32`); it seals each operator's own Anthropic key and is never in
+the repo or the database. Losing or changing it means operators save their keys again.
+`runtime.env` may set `AHAARLY_ADMIN_AI_DEFAULT_MODEL` and `AHAARLY_ADMIN_AI_DAILY_CHECKS`
+(default 50). Enable Managed OAuth on the existing
 Access application for compatible MCP clients. The origin validates the signed
 `Cf-Access-Jwt-Assertion` on each request.
 

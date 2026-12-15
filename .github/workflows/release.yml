@@ -281,6 +281,7 @@ jobs:
     secrets:
       TELEMETRY_BACKEND_SECRET: ${{ secrets.TELEMETRY_BACKEND_SECRET }}
       AHAARLY_ADMIN_ALLOWED_EMAILS: ${{ secrets.AHAARLY_ADMIN_ALLOWED_EMAILS }}
+      AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY: ${{ secrets.AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY }}
 
   prepare_site:
     name: Prepare website and in-app update
