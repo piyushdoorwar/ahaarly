@@ -3,7 +3,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Ahaarly.Api.Learning;
 
 // RSI-10: isolated draft-only model. Not registered in Program, not part of CatalogDb,
-// and deliberately has no production migration or connection string in this slice.
+// and has no production connection string. Versioned PostgreSQL SQL is applied only by
+// the explicit isolated LearningPostgresMigration maintenance entry point.
 internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options, TimeProvider? time = null)
     : DbContext(options)
 {

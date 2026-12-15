@@ -167,6 +167,10 @@ jobs:
         env:
           AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~RSI_22_postgres_structured_recall --logger "console;verbosity=detailed"
+      - name: PostgreSQL learning migration and role isolation (RSI-09/10, PB-13..15)
+        env:
+          AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PostgresLearningMigrationTests --logger "console;verbosity=detailed"
       - name: Isolated mixed catalog and session capacity smoke (PB-11a)
         env:
           AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}

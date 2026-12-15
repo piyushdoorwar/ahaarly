@@ -8,6 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Ahaarly.Api.Tests" />
+    <EmbeddedResource Include="Learning/Migrations/001_initial.sql" LogicalName="learning-migration-001_initial.sql" />
+    <EmbeddedResource Include="Learning/Migrations/002_engineering_reproductions.sql" LogicalName="learning-migration-002_engineering_reproductions.sql" />
     <EmbeddedResource Include="../../shared/label-insights/LI-2026-1.json" LogicalName="LI-2026-1.json" />
     <EmbeddedResource Include="../../shared/label-insights/LI-2026-2.json" LogicalName="LI-2026-2.json" />
     <EmbeddedResource Include="../../app/src/main/resources/ahaarly-nutrients.json" LogicalName="ahaarly-nutrients.json" />
