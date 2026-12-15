@@ -1904,7 +1904,7 @@ function startAccountDeletionFixture(modal) {
     if (result.checkSignIn) ui.error = "Your session is no longer valid. Sign in to check your account status.";
     else ui.page = "deletionReceipt";
     draw();
-  },350);
+  },mode === "slow-response" ? 2000 : 550);
 }
 // FL-18: use the same reviewed target for pending, failure and explicit retry.
 function startOrphanRecovery(id,kind,modal=null) {

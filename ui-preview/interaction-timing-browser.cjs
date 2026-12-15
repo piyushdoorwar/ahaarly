@@ -347,6 +347,103 @@ async function destructiveFixture(browser,mode,kind) {
   }finally{await context.close();}
 }
 
+// GA-L2a/GA-06: fixtures only. A deletion request needs an acknowledged
+// receipt; sign-out is local and must work even when remote logout is unavailable.
+async function accountFixture(browser,mode) {
+  const context=await browser.newContext({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+  const page=await context.newPage();
+  try {
+    await page.goto(url);
+    await page.evaluate(key=>{
+      const s=Ahaarly.seed();s.signed=true;s.settings.key=true;s.drive=true;
+      localStorage.setItem(key,JSON.stringify(s));
+    },storageKey);
+    await page.reload();
+    await page.locator("#preview-size").selectOption("412");
+    const app=page.locator("#app");
+    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+    await app.getByRole("button",{name:"Settings",exact:true}).click();
+    const before=await snapshot(page);
+    const setMode=value=>page.locator("#preview-connections").selectOption(value);
+    const unchanged=after=>{
+      for(const key of ["foodLog","foods","drinks","chats","calls","driveFiles","drive","settings"])
+        assert.deepEqual(after[key],before[key],key+" preserved");
+    };
+    if(mode==="signout"||mode==="signout-offline"){
+      const open=app.getByRole("button",{name:"Sign out",exact:true});
+      await open.click();
+      const dialog=app.getByRole("dialog",{name:"Sign out of Ahaarly?",exact:true});
+      await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+      await dialog.waitFor({state:"hidden"});
+      assert.deepEqual(await snapshot(page),before);
+      await open.click();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({state:"hidden"});
+      assert.deepEqual(await snapshot(page),before);
+      await setMode(mode==="signout-offline"?"offline":"working");
+      if(mode==="signout-offline")await context.setOffline(true);
+      await open.click();
+      // A completed local sign-out can acknowledge with the terminal screen.
+      await measure(page,dialog.getByRole("button",{name:"Sign out",exact:true}),
+        {selector:".auth-bottom",contains:"Log what you eat by chatting",feedbackSelector:"*"},
+        "Log what you eat by chatting","Sign out",mode);
+      await dialog.waitFor({state:"hidden"});
+      const after=await snapshot(page);
+      assert.equal(after.signed,false);
+      assert.equal(after.deletionReceipt,before.deletionReceipt);
+      unchanged(after);
+      return;
+    }
+    const open=app.getByRole("button",{name:"Request account deletion",exact:true});
+    await open.click();
+    const title="Request account deletion?";
+    const dialog=app.getByRole("dialog",{name:title,exact:true});
+    await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+    await dialog.waitFor({state:"hidden"});
+    assert.deepEqual(await snapshot(page),before);
+    await open.click();
+    await setMode(mode==="normal"?"working":mode==="slow"?"slow-response":
+      mode==="rejected"?"account-deletion-session-rejected":mode==="failure"?"account-deletion-failure":"offline");
+    if(mode==="offline")await context.setOffline(true);
+    const submit=async(label,buttonLabel)=>{
+      await measure(page,dialog.getByRole("button",{name:buttonLabel,exact:true}),
+        {selector:".overlay:not([inert]) .dialog",contains:title},"Submitting request…",buttonLabel,label);
+      const pending=dialog.getByRole("button",{name:"Submitting request…",exact:true});
+      assert.ok(await pending.isDisabled());
+      assert.ok(await dialog.getByRole("button",{name:"Cancel",exact:true}).isDisabled());
+      await pending.evaluate(e=>e.click());
+      await page.keyboard.press("Escape");
+      assert.ok(await dialog.isVisible(),"Pending request cannot be dismissed");
+      assert.deepEqual(await snapshot(page),before,"No accepted receipt before acknowledgement");
+    };
+    await submit("deletion-"+mode,"Request deletion");
+    if(mode==="failure"||mode==="offline"){
+      await dialog.getByText("Couldn't submit the deletion request. Your account is still signed in. Try again.",{exact:true}).waitFor();
+      assert.deepEqual(await snapshot(page),before);
+      assert.ok(await dialog.getByRole("button",{name:"Cancel",exact:true}).isEnabled());
+      if(mode==="offline")await context.setOffline(false);
+      await setMode("working");
+      await submit("deletion-"+mode+"-retry","Retry");
+    }
+    await dialog.waitFor({state:"hidden"});
+    const after=await snapshot(page);
+    unchanged(after);
+    assert.equal(after.signed,false);
+    if(mode==="rejected"){
+      assert.equal(after.deletionReceipt,before.deletionReceipt);
+      await app.getByText("Your session is no longer valid. Sign in to check your account status.",{exact:true}).waitFor();
+      assert.equal(await app.getByText("Deletion request submitted",{exact:true}).count(),0);
+    }else{
+      assert.equal(after.deletionReceipt.reference,"PREVIEW-DELETION-001");
+      await app.getByText("Reference: PREVIEW-DELETION-001",{exact:true}).waitFor();
+      await app.getByRole("button",{name:"Continue to sign in",exact:true}).click();
+      await app.getByText("Reference: PREVIEW-DELETION-001",{exact:true}).waitFor();
+      assert.ok(await app.getByRole("button",{name:"Cancel request",exact:true}).isEnabled());
+      assert.deepEqual(await snapshot(page),after);
+    }
+  }finally{await context.close();}
+}
+
 async function run(){
   await ready();
   fs.mkdirSync(output,{recursive:true});
@@ -369,12 +466,16 @@ async function run(){
         catch(e){failures.push({mode,kind,error:String(e.message)});console.error(mode,kind,e);}
       }
     }
+    for(const mode of ["normal","slow","offline","failure","rejected","signout","signout-offline"]){
+      try{await accountFixture(browser,mode);}
+      catch(e){failures.push({mode,kind:"account",error:String(e.message)});console.error(mode,"account",e);}
+    }
   }finally{
     await browser.close();
     fs.writeFileSync(path.join(output,"interaction-feedback-timing.json"),
       JSON.stringify({scope:"synthetic browser fixtures; frame opportunity, not physical paint",budgetMs,samples,failures},null,2));
   }
   assert.equal(failures.length,0,"LK-24/25 interaction timing or terminal-state regressions");
-  assert.equal(samples.length,41);
+  assert.equal(samples.length,50);
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.kill());

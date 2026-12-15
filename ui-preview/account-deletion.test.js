@@ -48,3 +48,20 @@ test("GA-L2a rejected session requires sign-in check without inventing acceptanc
   assert.ok(V.commitAccountDeletionFixture(s,modal(true),"working",()=>{throw Error("fixture storage");}).error);
   assert.ok(V.commitAccountDeletionFixture(s,modal(),"working",()=>assert.fail("no write")).error);
 });
+
+ test("GA-L2a retry after failure must receive an acknowledgement before leaving Settings",()=>{
+  const s=state(),before=structuredClone(s);let writes=0;
+  const fail=V.commitAccountDeletionFixture(s,modal(true),"offline",()=>writes++);
+  assert.equal(writes,0);
+  assert.equal(fail.next,undefined);
+  assert.equal(fail.receipt,undefined);
+  const retry=modal(false,fail.error);
+  assert.equal(V.accountDeletionFeedback(s,retry).label,"Retry");
+  assert.ok(V.commitAccountDeletionFixture(s,retry,"working",()=>writes++).error);
+  assert.equal(writes,0);
+  const result=V.commitAccountDeletionFixture(s,{...retry,pending:true,error:""},"slow-response",()=>writes++);
+  assert.equal(writes,1);
+  assert.deepEqual(s,before);
+  assert.deepEqual(result.next,{...before,signed:false,deletionReceipt:result.receipt});
+  assert.equal(V.accountDeletionFeedback(result.next,modal()).enabled,false);
+});

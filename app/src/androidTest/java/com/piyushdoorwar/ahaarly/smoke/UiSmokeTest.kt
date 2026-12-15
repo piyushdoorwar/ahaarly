@@ -598,6 +598,15 @@ class UiSmokeTest {
             awaitFocus(cancel)
             activate(compose.onNodeWithText("Request deletion", substring = false))
             cancel.assertIsNotEnabled()
+            compose.onNodeWithText("Submitting request…", substring = false).assertIsDisplayed()
+            compose.onNodeWithText("Submitting…", substring = false).assertIsNotEnabled()
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.runOnIdle { assertTrue(feedback.dialogOpen); assertTrue(feedback.busy) }
+            compose.runOnIdle { feedback = feedback.fail() }
+            awaitFocus(cancel)
+            activate(compose.onNodeWithText("Retry", substring = false))
+            compose.onNodeWithText("Submitting request…", substring = false).assertIsDisplayed()
+            cancel.assertIsNotEnabled()
             compose.runOnIdle { feedback = feedback.fail() }
             awaitFocus(cancel)
             activate(cancel)
