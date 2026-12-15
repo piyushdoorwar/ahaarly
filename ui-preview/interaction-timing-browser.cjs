@@ -137,7 +137,8 @@ async function criticalFixture(browser, mode, kind) {
         const plan=planChat.messages[0].mealPlanFixture;
         const link=Ahaarly.fixtureMealLink(planChat,plan,plan.meals[1]);
         const proposal=Ahaarly.fixtureMealProposal(link);
-        proposal.foods.forEach(f=>f.id=s.nextId++);
+        // Linked proposals must contain new foods, with IDs assigned only on commit.
+        proposal.foods.forEach(f=>delete f.id);
         const chat=kind==="plan"?planChat:s.chats.find(c=>c.id===1);
         if(kind==="food")delete proposal.planLink;
         chat.messages.push({role:"assistant",text:"Synthetic reviewed nutrition",proposal});
@@ -151,6 +152,11 @@ async function criticalFixture(browser, mode, kind) {
     const setMode=async value=>page.locator("#preview-connections").selectOption(value);
     const baseMode=mode==="normal"?"working":mode==="slow"?"slow-response":mode==="failure"?(kind==="clear"?"usage-clear-failure":"review-save-failure"):"offline";
     if(kind==="food"||kind==="plan"){
+      if(kind==="plan"){
+        await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+        await app.getByRole("button",{name:"Dashboard",exact:true}).click();
+        await app.getByRole("button",{name:"Open in chat",exact:true}).click();
+      }
       const reviewButton=app.getByRole("button",{name:/review and save|review nutrition|review/i}).last();
       await reviewButton.click();
       const review=app.getByRole("dialog",{name:"Review and save",exact:true});
@@ -182,8 +188,12 @@ async function criticalFixture(browser, mode, kind) {
       await review.waitFor({state:"hidden"});
       const after=await snapshot(page);
       assert.equal(after.foodLog.length,before.foodLog.length+proposal.foods.length);
+      const oldIds=new Set(before.foodLog.map(row=>row.id));
+      const added=after.foodLog.filter(row=>!oldIds.has(row.id));
+      assert.equal(added.length,proposal.foods.length);
+      assert.equal(new Set(added.map(row=>row.id)).size,added.length);
       for(const f of proposal.foods){
-        const rows=after.foodLog.filter(row=>row.id===f.id);
+        const rows=added.filter(row=>row.name===f.name && row.amount===f.amount && row.unit===f.unit);
         assert.equal(rows.length,1,"Exactly one saved row per reviewed food");
         assert.equal(rows[0].synced,false,"A local write is not a Health Connect sync");
         if(kind==="plan")assert.deepEqual(rows[0].fixturePlanLink,proposal.planLink);
