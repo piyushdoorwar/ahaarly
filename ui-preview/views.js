@@ -34,6 +34,8 @@ const Ahaarly = (() => {
   const foodSourceIcon = food => ({ my_food: "saved-food", barcode: "packaged-food" })[food.source];
   const chip = (label, action, selected) => node("chip", { label, action, selected });
   const link = (label, detail, action, trailing = "", name = "") => node("link", { label, detail, action, trailing, name });
+  // LK-21 shared ActionSheetRow: one action per row in a sheet, no navigation chevron.
+  const sheetAction = (label, action, name = "", { detail = "", danger = false } = {}) => node("link", { label, detail, action, name, sheet: true, danger });
   const field = (label, key, value = "", input = "text", options = []) => node("field", { label, key, value, input, options });
   const photoRetentionOptions = ["7 days", "30 days", "90 days", "Keep forever"];
   const toggle = (label, checked, action, detail = "") => node("switch", { label, checked, action, detail });
@@ -1375,14 +1377,14 @@ const Ahaarly = (() => {
       ]);
       case "attachments": {
         const capacity = attachmentCapacity(ui.photos.length, !data.editor, !ui.busy);
-        const photoAction = (label, action, name, detail = "") => ({...link(label, detail, capacity.canAddPhoto ? action : null, "", name),
+        const photoAction = (label, action, name, detail = "") => ({...sheetAction(label, capacity.canAddPhoto ? action : null, name, { detail }),
           disabledReason: capacity.reason});
         return modal("Add attachment", [capacity.reason && t(capacity.reason, "bodyMedium", "muted"),
           photoAction("Take photo", open("pickPhoto", { target: "composer", mode: "camera" }, true), "camera"),
           photoAction("Choose photos", open("pickPhoto", { target: "composer" }, true), "photos"),
           photoAction("Use sample nutrition label", ["sampleLabel"], "photos", "Preview fixture"),
           photoAction("Use second product label", ["sampleSecondLabel"], "photos", "Different product · preview fixture"),
-          !data.editor && link("Scan barcode", "", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "", "packaged-food")], "sheet");
+          !data.editor && sheetAction("Scan barcode", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "packaged-food")], "sheet");
       }
       case "localLabel": {
         const {food, reason} = D.labelReviewValidation(draft.name, draft.amount);
@@ -1400,8 +1402,8 @@ const Ahaarly = (() => {
       case "profilePhotoActions": {
         const photo=({...s.profile,...ui.fields}).photo;
         return modal("Profile photo", [
-          button(photo?"Replace photo":"Change photo",ui.busy?null:open("pickPhoto",{target:"profile"},true),"text",true,"edit"),
-          photo&&button("Remove photo",ui.busy?null:["removeProfilePhoto"],"danger",true,"delete")
+          sheetAction(photo?"Replace photo":"Change photo",ui.busy?null:open("pickPhoto",{target:"profile"},true),"edit"),
+          photo&&sheetAction("Remove photo",ui.busy?null:["removeProfilePhoto"],"delete",{danger:true})
         ],"sheet");
       }
       case "pickPhoto": {
@@ -1437,8 +1439,8 @@ const Ahaarly = (() => {
       }
       case "dictation": return modal("Dictation", [t("Listening…", "title"), t("Use sample speech to insert a transcript.", "bodyMedium", "muted"),
         button("Use sample transcript", ["dictate"]), button("Stop", ["close"], "text")], "sheet");
-      case "messageActions": return modal("", [link("Copy", "", ["copyMessage", data.index], "", "copy"),
-        link("Share", "", ["shareMessage"], "", "share")], "sheet");
+      case "messageActions": return modal("", [sheetAction("Copy", ["copyMessage", data.index], "copy"),
+        sheetAction("Share", ["shareMessage"], "share")], "sheet");
       case "share": return modal("Share message", [t(messageCopy((data.editor ? ui.foodMessages : chat.messages)[data.index])),
         button("Copy text", ["copyMessage", data.index])], "sheet");
       case "chooseEntry": {
@@ -1497,19 +1499,19 @@ const Ahaarly = (() => {
           node("drinkProposalFooter", {...savedServingFooter(f, draft), label:"Review", action:["reviewServing", data.id]})]);
       }
       case "addFood": return modal("Add food", [
-        link("Log manually", "", ["logManually"], "", "edit"),
-        link("Log saved food", "", open("pickFood", {}, true), "", "saved-food")
+        sheetAction("Log manually", ["logManually"], "edit"),
+        sheetAction("Log saved food", open("pickFood", {}, true), "saved-food")
       ], "sheet");
       case "logOptions": {
         const food = s.foodLog.find(item => item.id === data.id);
         if (!food) return null;
         const origin = logOrigin(s, food.id);
         return modal(food.name, [
-          link("Edit", "", open("editItem", { id: food.id }, true)),
-          link("Remove", "", open("removeFood", { id: food.id }, true)),
-          food.source !== "my_food" && link("Save to My Foods", "", ["saveEntryFood", food.id]),
-          origin && link("Open in chat", "", ["selectChat", origin.chat, origin.index]),
-          !food.synced && !ui.busy && link("Retry sync", "", ["retryFood", food.id])
+          sheetAction("Edit", open("editItem", { id: food.id }, true)),
+          sheetAction("Remove", open("removeFood", { id: food.id }, true)),
+          food.source !== "my_food" && sheetAction("Save to My Foods", ["saveEntryFood", food.id]),
+          origin && sheetAction("Open in chat", ["selectChat", origin.chat, origin.index]),
+          !food.synced && !ui.busy && sheetAction("Retry sync", ["retryFood", food.id])
         ], "sheet");
       }
       case "removeFood": {
@@ -1638,9 +1640,9 @@ const Ahaarly = (() => {
         ]);
       }
       case "barcodeActions": return modal("Barcode", [
-        link("Look up barcode", "", open("scanner", { origin: "foods" }, true), "", "packaged-food"),
-        s.canSeedCatalog !== false && link("Add to catalog", "", s.foodSession ? null
-          : open("scanner", { origin: "foods", seed: true }, true), "", "add")
+        sheetAction("Look up barcode", open("scanner", { origin: "foods" }, true), "packaged-food"),
+        s.canSeedCatalog !== false && sheetAction("Add to catalog", s.foodSession ? null
+          : open("scanner", { origin: "foods", seed: true }, true), "add")
       ], "sheet");
       case "scanner": return modal("Scan barcode", [
         node("viewfinder"), button("Scan sample barcode", ["scanSample"], "primary", true),
@@ -1738,8 +1740,8 @@ const Ahaarly = (() => {
         row("end", button("Keep editing", ["close"], "text"), button("Discard", ui.busy ? null : ["leaveFoodChat"], "danger"))]);
       case "permission": return modal("Health Connect", [t(healthLabels[data.key] || "Allow access", "title"), t("Allow Ahaarly to use this data in Health Connect?", "bodyMedium", "muted"),
         row("end", button("Don't allow", ["denyPermission"], "text"), button("Allow", ["allowPermission", data.key]))]);
-      case "keyOptions": return modal("API key", [button("Replace key",open("key",{},true),"text",true,"edit"),button("Remove key",open("removeKey",{},true),"danger",true,"delete")],"sheet");
-      case "usageOptions": return modal("Usage options",[button("Clear usage log",open("clearUsage",{},true),"danger",true,"delete")],"sheet");
+      case "keyOptions": return modal("API key", [sheetAction("Replace key",open("key",{},true),"edit"),sheetAction("Remove key",open("removeKey",{},true),"delete",{danger:true})],"sheet");
+      case "usageOptions": return modal("Usage options",[sheetAction("Clear usage log",open("clearUsage",{},true),"delete",{danger:true})],"sheet");
       case "key": return modal("Anthropic API key", [field("New API key", "apiKey", "", "password"), button("Use demo key", ["demoKey"], "text"), actionFooter("Save key", ["saveKey"])]);
       case "removeKey": {
         const feedback = keyRemovalFeedback(s, selectedModal, Boolean(ui.busy));
@@ -1776,8 +1778,8 @@ const Ahaarly = (() => {
         ]);
       }
       case "driveMore": return modal("Google Drive", [
-        link("Disconnect Google Drive", "Keep existing backup copies", open("driveAccount", {}, true)),
-        link("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", open("deleteDrive", {}, true))], "sheet");
+        sheetAction("Disconnect Google Drive", open("driveAccount", {}, true), "", { detail: "Keep existing backup copies", danger: true }),
+        sheetAction("Delete backups from Drive", open("deleteDrive", {}, true), "", { detail: "Remove Ahaarly's copies from your Drive", danger: true })], "sheet");
       case "backupFile": return modal("Backup file", [
         t("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.", "bodyMedium", "muted"),
         button("Export backup", ["exportBackup"], "primary", true), button("Import backup", open("importBackup", {}, true), "secondary", true)], "sheet");

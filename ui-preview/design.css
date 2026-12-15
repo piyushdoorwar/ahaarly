@@ -344,3 +344,17 @@
 :root #app .profile-photo .compact-info-group {align-items:center;text-align:center;max-width:100%;}
 :root #app .profile-photo .compact-info-group > .t {user-select:text;-webkit-user-select:text;}
 :root #app .dashboard-screen .dashboard-metric {gap:var(--space-s);}
+
+/* LK-21 shared ActionSheetRow: sheet actions are 56dp rows with a 20dp leading glyph,
+   labelLarge title and optional bodyMedium detail; no navigation chevron. Danger rows
+   tint glyph and title. Rows in a sheet sit 4dp apart. */
+:root #app .dialog-body:has(> .sheet-action) {gap:var(--space-xs);}
+:root #app .link-row.sheet-action {min-height:56px;padding:8px 0;gap:12px;color:var(--ink);}
+:root #app .link-row.sheet-action > .icon:first-child {width:20px;height:20px;flex:0 0 20px;color:inherit;}
+:root #app .link-row.sheet-action .copy {gap:0;}
+:root #app .link-row.sheet-action strong {font-size:14px;line-height:20px;font-weight:500;color:inherit;}
+:root #app .link-row.sheet-action small {font-size:14px;line-height:20px;color:var(--muted);}
+:root #app .link-row.sheet-action.danger {color:var(--danger);}
+:root #app .link-row.sheet-action:active {background:var(--surfaceRaised);}
+:root #app .link-row.sheet-action:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+:root[data-preview-text="large"] #app .link-row.sheet-action :is(strong,small) {font-size:18px;line-height:1.45;}

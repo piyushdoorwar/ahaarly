@@ -537,10 +537,10 @@ function block(d) {
     case "history": return chatHistoryItem(d);
     case "profileLink": return act("link-row", "Open Profile", d.action, [block({ type: "avatar", name: d.name, photo: d.photo }), el("span", "profile-name", d.label)]);
     case "link": {
-      const button = act("link-row", d.label, d.action, [
+      const button = act("link-row" + (d.sheet ? " sheet-action" : "") + (d.danger ? " danger" : ""), d.label, d.action, [
         d.name && labelIcon(d.name),
         add(el("span", "copy"), [el("strong", "", d.label), d.detail && el("small", "", d.detail)]),
-        d.trailing && el("span", "trailing", d.trailing), labelIcon("next")
+        d.trailing && el("span", "trailing", d.trailing), !d.sheet && labelIcon("next")
       ]);
       if (d.disabledReason && !d.action) button.setAttribute("aria-description", d.disabledReason);
       return button;
