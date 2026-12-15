@@ -73,6 +73,8 @@ govern overlapping older requirements. [22 Assistant skills](22-assistant-skills
 governs tool contracts and validation where it overlaps 06, 13, 14, 15 and 17.
 [33 AI continuous improvement](33-ai-continuous-improvement.md) governs the shared learning lifecycle; domain contracts, consent and nutrition provenance remain authoritative.
 
+Critical confirmation timing browser slice (LK-24/25/26): ordinary and plan-linked nutrition review, Usage clear and Drive backup regression coverage implemented; CI and physical-device acceptance pending. No production enablement.
+
 Cross-surface interaction polish: [Spec 30 LK-20..25](30-app-look.md#cross-surface-interaction-polish-lk-2025-approved-2026-12-12-planned) and [Spec 29 WS-08/09](29-site-refresh.md) govern planned UI improvements across Android, public site, operator console and preview. Domain integrations in 04, 07, 09, 13, 14, 17, 25, 26, 31 and release acceptance in 11 remain planned; current implementation statuses and public-site Draft scope are unchanged except as explicitly noted.
 
 Button microinteractions: [LK-26..32](30-app-look.md) and [WS-10](29-site-refresh.md) extend the existing cross-surface interaction standards; domain integrations in 04, 07, 09, 13, 14, 17, 19, 25, 26, 27 and 31 and release acceptance in 11 are planned. Optional gesture/visual prototypes are not approved implementations. Public redesign remains Draft.

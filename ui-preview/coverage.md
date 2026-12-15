@@ -63,3 +63,5 @@ artifacts for review and record any exception against its requirement ID. Do not
 merely because an entry exists here.
 
 LK-49: status-first Settings subpages, key/usage overflow sheets (`keyOptions`, `usageOptions`), optional health and usage detail disclosure, direct backup file actions and official legal links.
+
+LK-24/25/26 critical confirmation timing extension: synthetic ordinary food and plan-linked reviews, Usage clearing and Drive backup now exercise visible pending feedback and durable terminal states. Local writes are tested offline as local successes, explicit write failures retain the review/usage rows and retry, and failed remote backup retains restore points before retry. Slow local write fixtures keep pending state measurable. CI and physical-device acceptance remain separate; this is not a production latency measurement.

@@ -33,7 +33,7 @@ async function measure(page, action, scope, pendingText, label, mode) {
         const visible=()=>{
           const container=[...document.querySelectorAll(scope.selector)]
             .find(e=>e.textContent.includes(scope.contains));
-          return [...(container?.querySelectorAll('[role="status"]')||[])].some(e=>{
+          return [...(container?.querySelectorAll(scope.feedbackSelector || '[role="status"]')||[])].some(e=>{
             if(e.textContent.trim()!==pendingText || !e.getClientRects().length) return false;
             const r=e.getBoundingClientRect(), app=document.querySelector("#app").getBoundingClientRect();
             const style=getComputedStyle(e);
@@ -119,6 +119,136 @@ async function fixture(browser,mode,kind) {
   }finally{await context.close();}
 }
 
+const storageKey = "ahaarly-figma-preview-v1";
+const snapshot = page => page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
+
+// CF-11 / MP-26a: ordinary and plan-linked confirmations share the same write
+// path. Seed an already-reviewed proposal, not a provider reply or a saved meal.
+async function criticalFixture(browser, mode, kind) {
+  const context=await browser.newContext({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+  const page=await context.newPage();
+  try {
+    await page.goto(url);
+    await page.evaluate(({kind,key})=>{
+      const s=Ahaarly.seed();s.signed=true;s.settings.key=true;
+      if(kind==="backup") s.drive=true;
+      if(kind==="food"||kind==="plan"){
+        const planChat=s.chats.find(c=>c.id===41);
+        const plan=planChat.messages[0].mealPlanFixture;
+        const link=Ahaarly.fixtureMealLink(planChat,plan,plan.meals[1]);
+        const proposal=Ahaarly.fixtureMealProposal(link);
+        proposal.foods.forEach(f=>f.id=s.nextId++);
+        const chat=kind==="plan"?planChat:s.chats.find(c=>c.id===1);
+        if(kind==="food")delete proposal.planLink;
+        chat.messages.push({role:"assistant",text:"Synthetic reviewed nutrition",proposal});
+        s.dayChat=chat.id;
+      }
+      localStorage.setItem(key,JSON.stringify(s));
+    },{kind,key:storageKey});
+    await page.reload();
+    await page.locator("#preview-size").selectOption("412");
+    const app=page.locator("#app");
+    const setMode=async value=>page.locator("#preview-connections").selectOption(value);
+    const baseMode=mode==="normal"?"working":mode==="slow"?"slow-response":mode==="failure"?(kind==="clear"?"usage-clear-failure":"review-save-failure"):"offline";
+    if(kind==="food"||kind==="plan"){
+      const reviewButton=app.getByRole("button",{name:/review and save|review nutrition|review/i}).last();
+      await reviewButton.click();
+      const review=app.getByRole("dialog",{name:"Review and save",exact:true});
+      const save=review.getByRole("button",{name:"Save",exact:true});
+      await save.waitFor();
+      const before=await snapshot(page);
+      const proposal=before.chats.find(c=>c.id===before.dayChat).messages.find(m=>m.proposal).proposal;
+      assert.ok(proposal.foods.length);
+      await setMode(baseMode);
+      if(mode==="offline")await context.setOffline(true);
+      const scope={selector:".overlay:not([inert]) .dialog",contains:"Review and save"};
+      const submit=async label=>{
+        await measure(page,save,scope,"Saving to Ahaarly. Health Connect sync follows if enabled.","Save",label);
+        const pending=review.getByRole("button",{name:"Saving…",exact:true});
+        assert.ok(await pending.isDisabled());
+        assert.ok(await review.getByRole("button",{name:"Back",exact:true}).isDisabled());
+        await pending.evaluate(e=>e.click());
+        const still=await snapshot(page);
+        assert.deepEqual(still.foodLog,before.foodLog,"No food written while pending");
+      };
+      await submit(kind+"-"+mode);
+      if(mode==="failure"){
+        await review.getByText("Couldn’t save to Ahaarly. Your review is still open. Try again.",{exact:true}).waitFor();
+        assert.deepEqual((await snapshot(page)).foodLog,before.foodLog);
+        assert.ok(await save.isEnabled());
+        await setMode("working");
+        await submit(kind+"-retry");
+      }
+      await review.waitFor({state:"hidden"});
+      const after=await snapshot(page);
+      assert.equal(after.foodLog.length,before.foodLog.length+proposal.foods.length);
+      for(const f of proposal.foods){
+        const rows=after.foodLog.filter(row=>row.id===f.id);
+        assert.equal(rows.length,1,"Exactly one saved row per reviewed food");
+        assert.equal(rows[0].synced,false,"A local write is not a Health Connect sync");
+        if(kind==="plan")assert.deepEqual(rows[0].fixturePlanLink,proposal.planLink);
+      }
+      assert.equal(after.chats.find(c=>c.id===before.dayChat).messages.some(m=>m.proposal),false);
+      return;
+    }
+    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+    await app.getByRole("button",{name:"Settings",exact:true}).click();
+    await app.getByRole("button",{name:kind==="clear"?"Usage":"Backup",exact:true}).click();
+    if(kind==="clear"){
+      await app.getByRole("button",{name:"Usage options",exact:true}).click();
+      await app.getByRole("dialog",{name:"Usage options",exact:true}).getByRole("button",{name:"Clear usage log",exact:true}).click();
+      const confirm=app.getByRole("dialog",{name:"Clear usage log?",exact:true});
+      const clear=confirm.getByRole("button",{name:"Clear",exact:true});
+      const before=await snapshot(page);
+      await setMode(baseMode);
+      if(mode==="offline")await context.setOffline(true);
+      const submit=async label=>{
+        await measure(page,clear,{selector:".overlay:not([inert]) .dialog",contains:"Clear usage log?"},"Clearing…","Clear",label);
+        const pending=confirm.getByRole("button",{name:"Clearing…",exact:true});
+        assert.ok(await pending.isDisabled());
+        assert.ok(await confirm.getByRole("button",{name:"Cancel",exact:true}).isDisabled());
+        await pending.evaluate(e=>e.click());
+        assert.deepEqual((await snapshot(page)).calls,before.calls);
+      };
+      await submit(mode);
+      if(mode==="failure"){
+        await confirm.getByText("Couldn't clear the usage log. Try again.",{exact:true}).waitFor();
+        assert.deepEqual((await snapshot(page)).calls,before.calls);
+        await setMode("working");
+        await submit("retry");
+      }
+      await confirm.waitFor({state:"hidden"});
+      await app.getByText("Usage log cleared.",{exact:true}).waitFor();
+      const after=await snapshot(page);
+      assert.deepEqual(after.calls,[]);
+      for(const key of ["foodLog","foods","drinks","chats"])assert.deepEqual(after[key],before[key]);
+      return;
+    }
+    const card=app.locator(".settings-status-card").filter({hasText:"Google Drive"});
+    const backup=card.getByRole("button",{name:"Back up now",exact:true});
+    const before=await snapshot(page);
+    await setMode(baseMode);
+    if(mode==="offline")await context.setOffline(true);
+    const submit=async label=>{
+      await measure(page,backup,{selector:".settings-status-card",contains:"Google Drive",feedbackSelector:'[role="progressbar"]'},"Preparing backup…","Back up now",label);
+      assert.equal(await backup.count(),0);
+      assert.ok(await card.getByRole("button",{name:"Google Drive options",exact:true}).isDisabled());
+      assert.deepEqual((await snapshot(page)).driveFiles,before.driveFiles);
+    };
+    await submit(mode);
+    if(mode==="offline"){
+      await card.getByText("No connection. Try again.",{exact:true}).waitFor();
+      assert.deepEqual((await snapshot(page)).driveFiles,before.driveFiles);
+      await context.setOffline(false);
+      await setMode("working");
+      await submit("retry");
+    }
+    await card.getByText("Backup is up to date · Backed up just now",{exact:true}).waitFor();
+    assert.ok(await backup.isEnabled());
+    assert.equal((await snapshot(page)).driveFiles.length,before.driveFiles.length+1);
+  }finally{await context.close();}
+}
+
 async function run(){
   await ready();
   fs.mkdirSync(output,{recursive:true});
@@ -129,12 +259,18 @@ async function run(){
       try{await fixture(browser,mode,kind);}
       catch(e){failures.push({mode,kind,error:String(e.message)});console.error(mode,kind,e);}
     }
+    for(const kind of ["food","plan","clear","backup"]){
+      for(const mode of ["normal","slow","offline",...(kind==="backup"?[]:["failure"])]){
+        try{await criticalFixture(browser,mode,kind);}
+        catch(e){failures.push({mode,kind,error:String(e.message)});console.error(mode,kind,e);}
+      }
+    }
   }finally{
     await browser.close();
     fs.writeFileSync(path.join(output,"interaction-feedback-timing.json"),
       JSON.stringify({scope:"synthetic browser fixtures; frame opportunity, not physical paint",budgetMs,samples,failures},null,2));
   }
   assert.equal(failures.length,0,"LK-24/25 interaction timing or terminal-state regressions");
-  assert.equal(samples.length,6);
+  assert.equal(samples.length,25);
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.kill());

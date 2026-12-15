@@ -1512,6 +1512,7 @@ function saveReview(source, index, shareWeb = false) {
     });
   }
   try {
+    if (ui.mode === "review-save-failure") throw new Error("Preview storage rejection");
     localStorage.setItem(storageKey, JSON.stringify(state));
     ui.storageWarning = false;
   } catch {
@@ -1821,7 +1822,7 @@ function startRemovalFixture(modal, action, id) {
     }
     draw();
     if (ui.modal) focusOverlay();
-  },350);
+  },mode === "slow-response" ? 2000 : 650);
 }
 // BK-16a: never close the reviewed confirmation until the fixture acknowledges success.
 function startDriveActionFixture(modal, action) {
@@ -2329,7 +2330,7 @@ function dispatch(action) {
         saveReview(a, b);
         draw();
         if (ui.modal) focusOverlay();
-      }, 350);
+      }, ui.mode === "slow-response" ? 2000 : 650);
       return;
     }
     case "healthUnavailable": notify("Health Connect is unavailable on this device."); break;
