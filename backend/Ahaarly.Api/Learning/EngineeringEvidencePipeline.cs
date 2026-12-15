@@ -79,12 +79,12 @@ internal sealed class EngineeringReproductionRow : LearningDraftMetadata
 internal readonly record struct EngineeringProbeObservation(EngineeringProbeStatus Status,
     DateTimeOffset? RecordedAt = null);
 
-// RSI-06/11: explicit offline probes only. This first manifest exercises the
-// actual catalog lookup error response constructors. It cannot reproduce an
-// Android tool-schema or local persistence failure; report those as unsupported.
+// RSI-06/11: explicit offline probes only. Version 2 executes the actual
+// ASP.NET Core result into a synthetic HTTP response. Android tool-schema and
+// persistence failures remain unsupported by this .NET receipt boundary.
 internal sealed class EngineeringReproductionStore(LearningDraftDb db)
 {
-    internal const int FixtureVersion = 1;
+    internal const int FixtureVersion = 2;
     internal static bool Supports(EngineeringDefectCode code) =>
         code == EngineeringDefectCode.BackendResponseContractMismatch;
 
@@ -98,16 +98,50 @@ internal sealed class EngineeringReproductionStore(LearningDraftDb db)
             field.GetString() == error;
     }
 
-    private static EngineeringProbeStatus Execute()
+    // Exercise the same IResult execution/serialization as ASP.NET Core, with
+    // framework-only services and no application host, credentials or database.
+    internal static async Task<bool> MatchesCatalogResponseAsync(IResult result, int status,
+        string error, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var services = new ServiceCollection().AddLogging().AddOptions().BuildServiceProvider();
+        using var body = new MemoryStream();
+        var http = new DefaultHttpContext { RequestServices = services, RequestAborted = ct };
+        http.Response.Body = body;
+        await result.ExecuteAsync(http);
+        ct.ThrowIfCancellationRequested();
+        if (http.Response.StatusCode != status ||
+            !string.Equals(http.Response.ContentType?.Split(';')[0].Trim(), "application/json",
+                StringComparison.OrdinalIgnoreCase) || body.Length is 0 or > 4096)
+            return false;
+        body.Position = 0;
+        try
+        {
+            using var json = await JsonDocument.ParseAsync(body, cancellationToken: ct);
+            var root = json.RootElement;
+            return root.ValueKind == JsonValueKind.Object && root.EnumerateObject().Count() == 1 &&
+                root.TryGetProperty("error", out var field) && field.ValueKind == JsonValueKind.String &&
+                field.GetString() == error;
+        }
+        catch (JsonException) { return false; }
+    }
+
+    internal static async Task<EngineeringProbeStatus> ExecuteAsync(
+        Func<int, IResult> response, CancellationToken ct)
     {
         try
         {
             // Frozen expectations are independent of the endpoint result constructors.
-            var valid = MatchesCatalogFailure(ProductLookupEndpoint.LookupFailure(400), 400, "invalid_barcode") &&
-                MatchesCatalogFailure(ProductLookupEndpoint.LookupFailure(404), 404, "product_not_found") &&
-                MatchesCatalogFailure(ProductLookupEndpoint.LookupFailure(503), 503, "product_lookup_unavailable");
-            return valid ? EngineeringProbeStatus.NotReproduced : EngineeringProbeStatus.Reproduced;
+            foreach (var (status, error) in new[] { (400, "invalid_barcode"),
+                (404, "product_not_found"), (503, "product_lookup_unavailable") })
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!await MatchesCatalogResponseAsync(response(status), status, error, ct))
+                    return EngineeringProbeStatus.Reproduced;
+            }
+            return EngineeringProbeStatus.NotReproduced;
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception) { return EngineeringProbeStatus.Inconclusive; }
     }
 
@@ -147,7 +181,7 @@ internal sealed class EngineeringReproductionStore(LearningDraftDb db)
             var previous = await ObserveAsync(draft, ct);
             if (previous.Status != EngineeringProbeStatus.NotRun) return previous;
             ct.ThrowIfCancellationRequested();
-            var result = Execute();
+            var result = await ExecuteAsync(ProductLookupEndpoint.LookupFailure, ct);
             ct.ThrowIfCancellationRequested();
             var row = new EngineeringReproductionRow(draft, result);
             db.EngineeringReproductions.Add(row);
