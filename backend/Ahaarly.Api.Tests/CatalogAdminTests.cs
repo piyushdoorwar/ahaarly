@@ -789,6 +789,50 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task SC_12b_reviewed_saved_label_can_submit_without_historical_reader()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var phone = await PhoneAsync(harness, google);
+        var input = CatalogFixtures.Product with
+        {
+            Barcode = "00633148100174", Name = "Fixture reduced sodium seasoning",
+            Brand = "Fixture", Quantity = "255 g", ServingSize = "0.25 tsp (1 g)",
+            Basis = "g", Source = "label_photo", SourceUrl = null,
+            BarcodeMatch = "not_seen", LabelReader = null, Capture = null, AppVersion = "0.15.0",
+            Nutrients = new() { ["kcal"] = 0, ["protein_g"] = 0, ["carbs_g"] = 0, ["fat_g"] = 0 },
+        };
+        foreach (var invalid in new[]
+        {
+            input with { Capture = "chat" },
+            input with { Capture = "my_foods" },
+            input with { Capture = "seeding" },
+            input with { BarcodeMatch = "matched" },
+            input with { BarcodeMatch = "mismatch" },
+            input with { BarcodeMatch = null },
+            input with { LabelReader = "unknown" },
+        })
+        {
+            using var response = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", invalid);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains("invalid_product_fields", await response.Content.ReadAsStringAsync());
+        }
+
+        using var accepted = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var pending = await db.Drafts.SingleAsync();
+        Assert.Null(pending.ReviewedAt);
+        var stored = ProductRules.Read(pending.Document);
+        Assert.Null(stored.LabelReader);
+        Assert.Null(stored.Capture);
+        Assert.Equal("not_seen", stored.BarcodeMatch);
+        Assert.Equal(0m, stored.Nutrients!["kcal"]);
+    }
+
+    [Fact]
     public async Task SC_12a_review_queue_search_filters_and_overview_links_use_pending_product_data()
     {
         using var keys = new AccessIssuer();
