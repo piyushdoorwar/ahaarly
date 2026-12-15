@@ -94,12 +94,14 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
     internal async Task<CatalogDiscoveryPage> DiscoverAsync(string query, IReadOnlySet<string> labelIds,
         int offset, CancellationToken cancellation)
     {
-        var rows = database.Products.AsNoTracking().Where(row => !row.Retired);
+        // PB-14 reserves nullable barcodes for future support. This consumer contract
+        // requires a barcode for identity, detail lookup and served protection.
+        var rows = database.Products.AsNoTracking().Where(row => !row.Retired && row.Barcode != null);
         foreach (var word in ProductRules.SearchText(query)
                      .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var barcode = new ProductLookupRequest(word).CanonicalBarcode() ?? word;
-            rows = rows.Where(row => row.Barcode.Contains(barcode) || row.Barcode.Contains(word) ||
+            rows = rows.Where(row => (row.Barcode != null && (row.Barcode.Contains(barcode) || row.Barcode.Contains(word))) ||
                 row.SearchName.Contains(word) || row.SearchBrand.Contains(word));
         }
         var candidates = await rows.OrderBy(row => row.Barcode).Skip(offset).Take(DiscoveryScanLimit + 1)
@@ -111,6 +113,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         {
             cancellation.ThrowIfCancellationRequested();
             examined++;
+            if (row.Barcode is not { } barcode) continue;
             var product = ProductVersion.Read(row);
             var result = LabelInsightsV2.ForProduct(product);
             var missing = result is null
@@ -123,10 +126,10 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
 
             // Search is a consumer read: protect returned products from permanent deletion.
             // Never serve a version retired/replaced between scan and marking it served.
-            var current = await LookupAsync(row.Barcode, cancellation);
+            var current = await LookupAsync(barcode, cancellation);
             if (current is null || current.Version != product.Version || current.UpdatedAt != product.UpdatedAt)
                 continue;
-            hits.Add(new(row.Barcode, product.Product.Name ?? "", product.Product.Brand, product.Product.Quantity,
+            hits.Add(new(barcode, product.Product.Name ?? "", product.Product.Brand, product.Product.Quantity,
                 product.Product.Basis, product.Version, visible, missing));
             if (hits.Count == DiscoveryResultLimit) break;
         }
@@ -173,8 +176,12 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         var choices = visible.Where(draft => draft.Operator == actor).ToLookup(draft => draft.Barcode,
             draft => new DraftChoice(draft.Id, $"{draft.Action} · {ProductRules.Read(draft.Document).Name}"));
         var latest = visible.ToLookup(draft => draft.Barcode);
-        var currentProducts = (await database.Products.AsNoTracking().Where(row => barcodes.Contains(row.Barcode))
-            .ToArrayAsync(cancellation)).ToDictionary(row => row.Barcode, row => ProductVersion.Read(row).Product);
+        var currentRows = await database.Products.AsNoTracking()
+            .Where(row => row.Barcode != null && barcodes.Contains(row.Barcode)).ToArrayAsync(cancellation);
+        var currentProducts = new Dictionary<string, ProductData>(StringComparer.Ordinal);
+        foreach (var current in currentRows)
+            if (current.Barcode is { } barcode)
+                currentProducts.Add(barcode, ProductVersion.Read(current).Product);
         return groups.Select(group =>
         {
             var row = latest[group.Barcode].FirstOrDefault();
