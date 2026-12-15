@@ -256,3 +256,7 @@ exercise the relational contract. Production PostgreSQL migrations and separate
 least-privilege credentials, remaining tables, retention, evaluation and the
 RSI-09 worker are not deployed or enabled. Existing catalog and identity model
 and service registration remain unchanged.
+
+### PB-11a capacity harness implementation slice
+
+Added an isolated mixed HTTP capacity smoke harness with configurable concurrency/request count and predeclared p95, throughput, error and throttling targets; synthetic Google tokens, catalog hit/miss and authenticated session/profile GET, cold-origin and warm-origin phases, optional local pg_dump overlap, aggregate JSON output, process resource and PostgreSQL connection/activity/lock-wait sampling. CI runs a bounded correctness smoke and uploads the report. No production traffic, real Google/Anthropic calls or VM/account-cap change. The one-row fixture, runner/testhost resource sampling and cold-origin semantics are not production-equivalent measurements. Representative sustained VM-size tests, deployment overlap, VM CPU burst/disk/memory telemetry and PB-11 release decision remain pending. See backend/README.md for the isolated runbook and limitations.

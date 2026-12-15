@@ -92,3 +92,5 @@ Back navigation and page transitions: [Spec 16 NB-01..12](16-profile-and-navigat
 WS-08 review context reliability (Spec 29): validated review queue search/filter/page context carried through group, edit, confirmation, mutation redirects and error navigation; native HTML preserved. HTTP/browser regression coverage added; CI and live acceptance pending.
 
 RSI-22 (Spec 33) isolated synthetic retrieval foundation: typed provider boundary, structured SQL recall, source verification, expiry/invalidation and draft-only reflection; no runtime activation. SQLite and PostgreSQL contract tests added; CI and provider evaluation pending.
+
+PB-11a (Spec 18) capacity harness slice: isolated mixed HTTP workload, configurable target checks, optional backup overlap and JSON resource/latency reports; CI smoke wired. Actual production-size VM capacity evidence and release gate remain pending.

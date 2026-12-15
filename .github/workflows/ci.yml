@@ -167,6 +167,18 @@ jobs:
         env:
           AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~RSI_22_postgres_structured_recall --logger "console;verbosity=detailed"
+      - name: Isolated mixed catalog and session capacity smoke (PB-11a)
+        env:
+          AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+          AHAARLY_CAPACITY_REPORT: ${{ runner.temp }}/ahaarly-capacity/report.json
+        run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PB_11a_mixed_catalog_session_capacity --logger "console;verbosity=detailed"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-capacity-smoke
+          path: ${{ runner.temp }}/ahaarly-capacity/
+          if-no-files-found: warn
+          retention-days: 14
       - name: PostgreSQL catalog discovery benchmark and integrity (LI-27a)
         env:
           AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}

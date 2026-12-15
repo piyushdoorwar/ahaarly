@@ -155,3 +155,20 @@ reviewed database restore procedure.
 The Tunnel and public DNS setup use Cloudflare's controls. GitHub deploy jobs
 use OIDC and publish builds through AWS; keep production runtime credentials and
 the tunnel token on the origin.
+
+## PB-11a isolated capacity harness
+
+Use a disposable local PostgreSQL 17 instance with trust authentication on loopback only. The harness accepts a port, never a connection string or an external base URL. Example (do not use a production database or production credentials):
+
+```sh
+docker run --rm -d --name ahaarly-capacity-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55432:5432 postgres:17-alpine
+# Wait for pg_isready before running.
+AHAARLY_TEST_POSTGRES_PORT=55432 AHAARLY_CAPACITY_CLIENTS=4 AHAARLY_CAPACITY_REQUESTS=12 \
+  AHAARLY_CAPACITY_REPORT=/tmp/ahaarly-capacity.json \
+  dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --filter FullyQualifiedName~PB_11a_mixed_catalog_session_capacity --logger 'console;verbosity=detailed'
+docker stop ahaarly-capacity-pg
+```
+
+The test creates a random database, seeds one invented catalog product, uses a loopback Kestrel origin and synthetic signed Google tokens, and runs cold-origin and warm-origin mixed sign-in, hit, miss and session/profile GET requests. It reports nearest-rank p50/p95 by operation, throughput, error counts (expected misses are not errors), 429s and Retry-After correctness, process CPU/working set/managed heap, and sampled PostgreSQL connections, activity and lock waits. Default CI is a correctness smoke, not a capacity certification. No external Google/Anthropic calls, live accounts, catalog or deployment. Report contains only aggregate synthetic measurements.
+
+Before a capacity experiment, choose settings: `AHAARLY_CAPACITY_CLIENTS` (1–128, default 4), `REQUESTS` per client (8–2000, default 12), `ACCOUNT_LIMIT` (default 60), `SIGNIN_LIMIT` (default 10000; raised to isolate raw capacity), `P95_MS` (default 2000), `ERROR_PERCENT` and `THROTTLE_PERCENT` (both default 0), and `MIN_RPS` (default 0, must set a meaningful target for a real experiment), all with the same prefix. The workload is closed-loop, not a fixed arrival-rate generator. Repeat with production rate limits and a representative synthetic catalog; the current one-row seed is only a smoke fixture. Optional `AHAARLY_CAPACITY_BACKUP=1` requires local PostgreSQL-compatible pg_dump in PATH and adds a real disposable backup overlap phase; a phase with no overlapping requests fails. Never use real production data. Run on an isolated matching VM with a separately collected VM CPU/burst-credit, disk, memory and PostgreSQL wait-duration baseline, and record the settings, samples, observed throughput, p95 and headroom in decisions.md before changing the account cap or VM. Deployment overlap, representative catalog size, sustained duration, actual VM evidence and future stubbed AI streams remain release-gate work.
