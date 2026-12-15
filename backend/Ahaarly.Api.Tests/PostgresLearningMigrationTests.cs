@@ -150,4 +150,67 @@ public sealed class PostgresLearningMigrationTests
             await Execute(admin, $"DROP ROLE {worker}, {reviewer}, {reader}");
         }
     }
+
+    [IsolatedPostgresFact]
+    public async Task RSI_09_11_worker_cycle_runs_under_a_real_restricted_postgres_login()
+    {
+        var port = int.Parse(Environment.GetEnvironmentVariable("AHAARLY_TEST_POSTGRES_PORT")!);
+        var suffix = Guid.NewGuid().ToString("N");
+        var name = "ahaarly_learning_" + suffix;
+        var worker = "learn_w_" + suffix;
+        var reviewer = "learn_r_" + suffix;
+        var reader = "learn_v_" + suffix;
+        var login = "learn_login_" + suffix;
+        var cs = new NpgsqlConnectionStringBuilder { Host = "127.0.0.1", Port = port,
+            Username = "postgres", Database = "postgres", Pooling = false, Timeout = 5, CommandTimeout = 15 };
+        await using var admin = new NpgsqlConnection(cs.ConnectionString);
+        await admin.OpenAsync();
+        await Execute(admin, $"CREATE DATABASE {name}");
+        await Execute(admin, $"CREATE ROLE {worker} NOLOGIN; CREATE ROLE {reviewer} NOLOGIN; CREATE ROLE {reader} NOLOGIN; CREATE ROLE {login} LOGIN IN ROLE {worker}");
+        cs.Database = name;
+        try
+        {
+            await using var owner = new NpgsqlConnection(cs.ConnectionString);
+            await owner.OpenAsync();
+            await LearningPostgresMigration.MigrateAsync(owner);
+            await LearningPostgresMigration.GrantAsync(owner, worker, reviewer, reader);
+            Assert.False(await ControlledLearningWorker.RestrictedAsync(owner, default));
+            var version = new LearningBaseVersion(new DateOnly(2026, 12, 12), 2, 1);
+            var candidate = LearningCandidate.Create(LearningSkill.FoodProposal, LearningTrigger.MissingInput,
+                version, LearningEvidence.Synthetic(SyntheticFixture.MissingServing));
+            Guid id;
+            await using (var db = new LearningDraftDb(new DbContextOptionsBuilder<LearningDraftDb>()
+                .UseNpgsql(cs.ConnectionString).Options))
+                id = (await new LearningDraftStore(db).SubmitAsync(candidate)).CandidateId;
+            cs.Username = login;
+            await using var restricted = new NpgsqlConnection(cs.ConnectionString);
+            await restricted.OpenAsync();
+            Assert.True(await ControlledLearningWorker.RestrictedAsync(restricted, default));
+            var plan = new LearningWorkerPlan(version, new[] { id }, new(2, 1, 0.01m, 20000, 1000), 10000, 1000);
+            var evaluator = new LearningSandboxEvaluator(version);
+            var options = new DbContextOptionsBuilder<LearningDraftDb>().UseNpgsql(restricted).Options;
+            await using (var db = new LearningDraftDb(options))
+            {
+                var receipt = await LearningWorkerCycle.RunAsync(db, plan, id, evaluator,
+                    () => LearningWorkerMode.Enabled, default);
+                Assert.NotNull(receipt);
+                Assert.Equal(EvaluationBlock.InsufficientImprovement, receipt!.Eligibility.Block);
+            }
+            await using (var db = new LearningDraftDb(options))
+            {
+                Assert.Null(await LearningWorkerCycle.RunAsync(db, plan, id, evaluator,
+                    () => LearningWorkerMode.Enabled, default));
+                var row = await db.Checkpoints.SingleAsync();
+                Assert.Equal(LearningJobState.Completed, row.State);
+                Assert.Equal(1, row.Attempts);
+                Assert.True((await db.Evaluations.SingleAsync()).OfflineOnly);
+                Assert.Empty(await db.ReviewDecisions.ToListAsync());
+            }
+        }
+        finally
+        {
+            await Execute(admin, $"DROP DATABASE {name} WITH (FORCE)");
+            await Execute(admin, $"DROP ROLE {login}, {worker}, {reviewer}, {reader}");
+        }
+    }
 }
