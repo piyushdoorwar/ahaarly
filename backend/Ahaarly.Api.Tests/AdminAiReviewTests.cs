@@ -195,6 +195,18 @@ public sealed class AdminAiReviewTests
     }
 
     [Fact]
+    public void AV_17_shipped_prices_give_a_cost_for_the_current_models()
+    {
+        var settings = new AdminAiSettings(new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json")).Build());
+        foreach (var model in new[] { "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5" })
+            Assert.NotNull(settings.Price(model));
+        // 10,000 input, 2,000 output, 3 searches at $4 / $20 per million and $10 per thousand.
+        Assert.Equal(0.11m, settings.Price("claude-opus-5-5")!.Estimate(10_000, 2_000, 3));
+        Assert.Null(settings.Price("unknown-model"));
+    }
+
+    [Fact]
     public async Task AV_19_ai_routes_use_the_admin_gate_and_same_origin_posts()
     {
         using var keys = new CatalogAdminTests.AccessIssuer();
