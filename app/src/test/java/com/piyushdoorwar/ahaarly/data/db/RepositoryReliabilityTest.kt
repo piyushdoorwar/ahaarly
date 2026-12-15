@@ -452,6 +452,29 @@ class RepositoryReliabilityTest {
         assertEquals(0, db.myFoodCatalog().finish("existing", requireNotNull(db.myFoodCatalog().get("existing")).operationId, "submitted"))
     }
 
+    @Test fun `RSI-06 engineering fixture rolls back review when catalog evidence conflicts`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        val food = libraryFood()
+        val draft = requireNotNull(CatalogDraftSubmission.fromSavedLabel(food, "0.15.0"))
+        val message = requireNotNull(proposal().proposal_message_id)
+        dao.insertAction(ChatActionRow("source-action", message, "save_food", "{}", "ready"))
+        val review = ReviewedFoodSave("operation", "reviewed-id", food.copy(name = "Different fixture"),
+            ownerId = "owner", sourceAction = "source-action", catalogDraft = draft)
+        try {
+            repo.saveReviewed(review)
+            fail("Expected mismatched catalog evidence to roll back")
+        } catch (_: IllegalStateException) { }
+        assertEquals("ready", dao.action("source-action")?.state)
+        assertTrue(repo.snapshot().isEmpty())
+        assertNull(db.myFoodCatalog().get("reviewed-id"))
+        val corrected = review.copy(food = food)
+        assertEquals(ReviewedFoodSaveResult.COMMITTED, repo.saveReviewed(corrected))
+        assertEquals(ReviewedFoodSaveResult.RECONCILED, repo.saveReviewed(corrected))
+        assertEquals(1, repo.snapshot().size)
+        assertEquals("confirmed", dao.action("source-action")?.state)
+        assertEquals("pending", db.myFoodCatalog().get("reviewed-id")?.state)
+    }
+
     @Test fun `RSI-05 MF-17 interrupted create reconciles the exact food without writing twice`() = runBlocking {
         val repo = MyFoodRepository(db)
         val food = libraryFood().copy(barcode = null)
