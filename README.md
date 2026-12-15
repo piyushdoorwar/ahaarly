@@ -243,7 +243,7 @@ flowchart TB
         Control --> Retention
         Draft --> LearningDB
         Offline --> LearningDB
-        Governance --> LearningDB
+        Governance -->|"Restricted reviewer connection guard"| LearningDB
         Monitor --> LearningDB
         Control --> LearningDB
         Retention --> LearningDB
@@ -325,7 +325,7 @@ The Android build needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIB
 ./gradlew assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
 ```
 
-For backend, telemetry and preview verification, see the corresponding component READMEs. CI also exercises Android emulator smoke, PostgreSQL contention and migration/restore, authenticated admin browser fixtures and site/API E2E tests. Learning persistence tests use an isolated SQLite context; live PostgreSQL learning acceptance is separate.
+For backend, telemetry and preview verification, see the corresponding component READMEs. CI also exercises Android emulator smoke, PostgreSQL contention and migration/restore, authenticated admin browser fixtures and site/API E2E tests. Learning persistence tests use isolated SQLite and disposable PostgreSQL instances, including restricted worker and reviewer logins; deployed PostgreSQL learning acceptance is separate.
 
 ## Releases
 
