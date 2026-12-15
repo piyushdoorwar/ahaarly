@@ -51,6 +51,7 @@ internal static partial class AdminViews
             : "";
         var result = check is null ? "" : check.Outcome == "ok" && AiCheckResult.Read(check.Result) is { } found
             ? AiResult(found, check, queue.Link($"/admin/review/{barcode}/apply/{check.Id}"))
+            : check.Outcome == "pending" ? Notice("The last check has no confirmed result. Reload before explicitly starting another check; it may already have used your key.", "info", "schedule")
             : Notice("The last check failed: " + (check.Failure ?? "unknown reason."), "error");
         var meta = check is null ? "" : $"""<p class="ai-check-meta" data-ai-check-meta>{H(check.Model)} · {check.InputTokens.ToString("N0", CultureInfo.InvariantCulture)} input and {check.OutputTokens.ToString("N0", CultureInfo.InvariantCulture)} output tokens · {check.Searches} web search(es) · {(check.CostEstimate is { } cost ? "about US$" + cost.ToString("0.####", CultureInfo.InvariantCulture) : "no price configured for this model")} · {Date(check.CheckedAt)}</p>""";
         var button = ai.KeyProblem is { } problem
@@ -60,7 +61,7 @@ internal static partial class AdminViews
             <section class="comparison-section ai-check" id="ai-check-{draft.Id}" data-ai-check>
                 <h3>AI check</h3>
                 {stale}{meta}{result}
-                <form class="actions" method="post" action="{H(queue.Link($"/admin/review/{barcode}/check/{draft.Id}"))}">{button}</form>
+                <form class="actions" method="post" action="{H(queue.Link($"/admin/review/{barcode}/check/{draft.Id}"))}"><input type="hidden" name="requestId" value="{Guid.CreateVersion7():D}">{button}</form>
             </section>
             """;
     }
@@ -128,6 +129,7 @@ internal static partial class AdminViews
         "checked" => Badge("good", "fact_check", $"Checked: {state.Flags} flag(s), {state.Suggestions} suggestion(s)"),
         "stale" => Badge("check", "schedule", "Stale check"),
         "failed" => Badge("bad", "report", "Check failed"),
+        "uncertain" => Badge("check", "schedule", "Check outcome uncertain"),
         _ => Badge("neutral", "schedule", "Not checked"),
     };
 
