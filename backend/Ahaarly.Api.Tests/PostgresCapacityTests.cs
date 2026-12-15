@@ -17,11 +17,11 @@ namespace Ahaarly.Api.Tests;
 // production connection strings, accounts, backups or AI credentials are accepted.
 public sealed class PostgresCapacityTests(ITestOutputHelper output)
 {
-    private sealed record Settings(int Clients, int RequestsPerClient, int AccountLimit, int SignInLimit,
+    private sealed record Settings(int Clients, int RequestsPerClient, int CatalogRows, int AccountLimit, int SignInLimit,
         double P95TargetMs, double MaxErrorRate, double MaxThrottleRate, double MinimumRps, bool Backup)
     {
         internal static Settings Read() => new(
-            Number("CLIENTS", 4, 1, 128), Number("REQUESTS", 12, 8, 2000),
+            Number("CLIENTS", 4, 1, 128), Number("REQUESTS", 12, 8, 2000), Number("CATALOG_ROWS", 1, 1, 40001),
             Number("ACCOUNT_LIMIT", 60, 1, 10000), Number("SIGNIN_LIMIT", 10000, 1, 10000),
             Number("P95_MS", 2000, 1, 30000), Number("ERROR_PERCENT", 0, 0, 100) / 100d,
             Number("THROTTLE_PERCENT", 0, 0, 100) / 100d,
@@ -59,6 +59,8 @@ public sealed class PostgresCapacityTests(ITestOutputHelper output)
         Assert.Equal(2d, Percentile(new double[] { 4, 2, 1, 3 }, .5));
         Assert.Equal(19d, Percentile(Enumerable.Range(1, 20).Select(x => (double)x), .95));
         Assert.Equal(0d, Percentile(Array.Empty<double>(), .95));
+        Assert.Equal("1234567890128", HitBarcode(1, 0, 0));
+        Assert.Equal("00000000000017", HitBarcode(2, 0, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Percentile(new double[] { 1 }, 0));
     }
 
@@ -100,7 +102,10 @@ public sealed class PostgresCapacityTests(ITestOutputHelper output)
                 await scope.ServiceProvider.GetRequiredService<ProductCatalog>()
                     .PublishAsync(new("add", CatalogFixtures.Product, 0), "capacity-fixture", default);
             }
-            NpgsqlConnection.ClearAllPools();
+            if (settings.CatalogRows > 1)
+                await PostgresCatalogDiscoveryTests.Seed(connection, 1, settings.CatalogRows - 1);
+            await using (var pool = new NpgsqlConnection(connection))
+                NpgsqlConnection.ClearPool(pool);
             await using var origin = await TestOrigin.CreateAsync(googleIssuer: issuer, extraConfig: configuration,
                 isolatedPostgres: connection, browser: true);
             var clients = new HttpClient[settings.Clients];
@@ -135,7 +140,7 @@ public sealed class PostgresCapacityTests(ITestOutputHelper output)
                 processorCount = Environment.ProcessorCount,
                 runtime = Environment.Version.ToString(), os = Environment.OSVersion.ToString(),
                 transport = "loopback Kestrel", database = "isolated PostgreSQL",
-                catalogRows = 1, google = "synthetic signed tokens",
+                catalogRows = settings.CatalogRows, google = "synthetic signed tokens",
                 resources = "testhost including API and clients; sampled database activity, not VM-wide telemetry",
             }, phases
         }, new JsonSerializerOptions { WriteIndented = true });
@@ -193,7 +198,7 @@ public sealed class PostgresCapacityTests(ITestOutputHelper output)
                         using var response = operation switch
                         {
                             "sign_in" => await client.PostAsJsonAsync("/api/v1/auth/google", new { idToken = tokens[i] }),
-                            "catalog_hit" => await client.GetAsync("/api/v1/catalog/products/1234567890128"),
+                            "catalog_hit" => await client.GetAsync("/api/v1/catalog/products/" + HitBarcode(settings.CatalogRows, i, j)),
                             "catalog_miss" => await client.GetAsync("/api/v1/catalog/products/4006381333931"),
                             _ => await client.GetAsync("/api/v1/me"),
                         };
@@ -258,6 +263,16 @@ public sealed class PostgresCapacityTests(ITestOutputHelper output)
             resources.Select(x => x.Connections).DefaultIfEmpty().Max(),
             resources.Select(x => x.Active).DefaultIfEmpty().Max(),
             resources.Select(x => x.LockWaits).DefaultIfEmpty().Max(), overlap, meets);
+    }
+
+    internal static string HitBarcode(int catalogRows, int client, int request)
+    {
+        if (catalogRows == 1) return "1234567890128";
+        // Deterministic distribution over the same synthetic sequence as Seed.
+        var n = 1 + (client * 2003 + request * 17) % (catalogRows - 1);
+        var prefix = n.ToString("D13", CultureInfo.InvariantCulture);
+        var weighted = prefix.Select((digit, i) => (digit - '0') * (i % 2 == 0 ? 3 : 1)).Sum();
+        return prefix + ((10 - weighted % 10) % 10).ToString(CultureInfo.InvariantCulture);
     }
 
     private static Stats Summarize(Sample[] rows) => new(rows.Length, Percentile(rows.Select(x => x.Ms), .5),

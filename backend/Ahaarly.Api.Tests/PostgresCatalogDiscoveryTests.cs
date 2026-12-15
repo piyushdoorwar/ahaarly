@@ -70,7 +70,7 @@ public sealed class PostgresCatalogDiscoveryTests(ITestOutputHelper output)
         return new CatalogDb(options.Options);
     }
 
-    private static async Task Seed(string connection, int from, int to)
+    internal static async Task Seed(string connection, int from, int to)
     {
         var template = CatalogFixtures.Product with
         {
