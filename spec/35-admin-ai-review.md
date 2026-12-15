@@ -205,3 +205,9 @@ operator review. Both are checked under TM-01..TM-05 before the tag.
 
 Recorded in [decisions.md](decisions.md) under 2026-12-15: AI gap filling uses cited
 pages only, and SC-01 is unchanged.
+
+### AV-11–18 / AV-21–22 / SC-12 transactional integrity follow-up
+
+Acquire one normalized operator gate before reading key, draft or quota state; PostgreSQL uses a dedicated session advisory lock in a namespace separate from barcode transaction locks, with nonblocking refusal across API instances. Serialize key save/model/remove through the same gate. No database transaction spans an Anthropic request. Check the successful daily allowance inside the gate; failed checks do not consume allowance. Bind each rendered check form to a fresh UUIDv7 request identity, reserve its check record before provider dispatch and never automatically replay an existing identity. A reserved record with no terminal result is explicitly uncertain (reload to inspect; a fresh intentional check may be requested); no success, estimated token count or provider refund is invented. Finalize the existing receipt and audit together, including on request cancellation where persistence is possible, without overwriting a changed/deleted key. No raw body, key, operator identity in aggregate telemetry, or learning ingestion.
+
+Apply selected values, field provenance, superseded draft, new draft, application receipt and audit in the same existing barcode transaction. Recheck latest check and pending draft inside that transaction; reject stale or already-applied requests without changing data. Reload the group after a lost response; do not automatically retry. Manual approval remains separate. Isolated HTTP and multi-origin PostgreSQL tests exercise quota, duplicate request, key lifecycle, rollback and concurrency. No production learning activation.
