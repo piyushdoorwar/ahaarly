@@ -412,6 +412,40 @@
           "query": "SELECT blob3 AS route, blob5 AS exception_type, blob2 AS version, SUM(_sample_interval * double1) AS occurrences FROM ahaarly_backend WHERE index1 = 'server_error' AND $timeFilter GROUP BY route, exception_type, version ORDER BY occurrences DESC LIMIT 25"
         }
       ]
+    },
+    {
+      "id": 12,
+      "title": "Admin AI checks · previous UTC day",
+      "type": "table",
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "description": "AV-22: totals of the admin AI checks run on the previous complete UTC day, sent once a day with the business snapshot. Counts only, no barcode, product or operator. Cost is the estimate from the operator-set prices. Read the latest point; never sum. Missing samples remain No data.",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT timestamp AS sampled_at, double1 AS checks, double2 AS failed, double3 AS suggestions_shown, double4 AS values_applied, double5 AS items_dropped, double6 AS input_tokens, double7 AS output_tokens, double8 / 1000000 AS estimated_cost_usd FROM ahaarly_backend WHERE index1 = 'ai_check_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ]
     }
   ],
   "links": [

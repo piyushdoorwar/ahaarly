@@ -161,6 +161,47 @@ public sealed class TelemetryTests
     }
 
     [Fact]
+    public async Task AV_22_counts_only_ai_check_totals_for_the_previous_utc_day()
+    {
+        var now = new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
+        var day = new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero);
+        await using var sqlite = new SqliteConnection("Data Source=:memory:");
+        await sqlite.OpenAsync();
+        await using var db = new CatalogDb(new DbContextOptionsBuilder<CatalogDb>().UseSqlite(sqlite).Options, new AccountClock(now));
+        await db.Database.EnsureCreatedAsync();
+        Assert.Equal(new AiCheckTotalsPayload(0, 0, 0, 0, 0, 0, 0, 0),
+            await TelemetryReporter.ReadAiCheckTotalsAsync(db, day, CancellationToken.None));
+        var suggestion = new Ahaarly.Api.Admin.AiSuggestion("protein_g", 3m, "fill", null,
+            "https://example.invalid/synthetic", "Protein 3 g", "per_100", null, "not_shown");
+        var result = new Ahaarly.Api.Admin.AiCheckResult([], [suggestion, suggestion with { Field = "fiber_g" }],
+            new Ahaarly.Api.Admin.AiIdentity("yes", "Synthetic"), 1).Encode();
+        AdminAiCheck Check(DateTimeOffset at, string outcome, string? json, int dropped, decimal? cost) => new()
+        {
+            Barcode = "00000096385074", Operator = "operator@example.invalid", CheckedAt = at, Model = "synthetic-model",
+            InputTokens = 1000, OutputTokens = 200, Outcome = outcome, Result = json, Dropped = dropped, CostEstimate = cost
+        };
+        var applied = Check(day.AddHours(2), "ok", result, 1, 0.0123456m);
+        applied.AppliedAt = day.AddHours(3);
+        applied.Applied = 2;
+        db.AiChecks.Add(applied);
+        db.AiChecks.Add(Check(day.AddHours(5), "failed", null, 0, null));
+        var older = Check(day.AddDays(-1), "ok", result, 0, 1m);
+        older.AppliedAt = day.AddHours(1);
+        older.Applied = 1;
+        db.AiChecks.Add(older);
+        db.AiChecks.Add(Check(day.AddDays(1), "ok", result, 0, 1m));
+        await db.SaveChangesAsync();
+        var totals = await TelemetryReporter.ReadAiCheckTotalsAsync(db, day, CancellationToken.None);
+        Assert.Equal(new AiCheckTotalsPayload(2, 1, 2, 3, 1, 2000, 400, 12346), totals);
+        var json = JsonSerializer.Serialize(totals, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.DoesNotContain("00000096385074", json);
+        Assert.DoesNotContain("example.invalid", json);
+        using var payload = JsonDocument.Parse(json);
+        Assert.Equal(8, payload.RootElement.EnumerateObject().Count());
+        Assert.All(payload.RootElement.EnumerateObject(), property => Assert.Equal(JsonValueKind.Number, property.Value.ValueKind));
+    }
+
+    [Fact]
     public async Task OB_03_sends_authenticated_heartbeat_with_runtime_db_http_and_catalog_metrics()
     {
         var captured = new ConcurrentQueue<(string? Authorization, string Body)>();

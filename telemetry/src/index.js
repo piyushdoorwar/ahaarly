@@ -474,9 +474,20 @@ async function handleBackendTelemetry(request, env) {
   if (hasBusiness) {
     metrics.writeDataPoint({ indexes: ["business_totals"], blobs: [environment], doubles: businessCounts });
   }
+  // AV-22: the previous UTC day's admin AI check totals, counts only.
+  const c = payload.aiChecks;
+  const aiCheckCounts = kind === "heartbeat" && c && typeof c === "object" && !Array.isArray(c)
+    ? [c.checks, c.failed, c.suggestionsShown, c.applied, c.dropped, c.inputTokens, c.outputTokens, c.costMicroUsd] : [];
+  const hasAiChecks = aiCheckCounts.length === 8 &&
+    aiCheckCounts.every(n => Number.isSafeInteger(n) && n >= 0) &&
+    aiCheckCounts.slice(0, 5).every(n => n <= 100_000_000) &&
+    aiCheckCounts[1] <= aiCheckCounts[0];
+  if (hasAiChecks) {
+    metrics.writeDataPoint({ indexes: ["ai_check_totals"], blobs: [environment], doubles: aiCheckCounts });
+  }
   // Account cap may be lowered below admitted count; do not reject legitimate over-cap gauges.
-  // OB-L16: reserve points for both optional gauges; preserve overflow counts.
-  const downloadLimit = MAX_DOWNLOAD_DIMENSIONS - (hasAccounts ? 1 : 0) - (hasBusiness ? 1 : 0);
+  // OB-L16: reserve points for the optional gauges; preserve overflow counts.
+  const downloadLimit = MAX_DOWNLOAD_DIMENSIONS - (hasAccounts ? 1 : 0) - (hasBusiness ? 1 : 0) - (hasAiChecks ? 1 : 0);
   // OB-L16: authenticated heartbeat carries interval aggregates, not download records.
   if (kind === "heartbeat" && Array.isArray(payload.downloads)) {
     const seen = new Set();

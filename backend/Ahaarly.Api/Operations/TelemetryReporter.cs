@@ -49,6 +49,10 @@ internal sealed record BusinessTotalsPayload(long AccountCap, long Admitted, lon
     long DraftsSubmitted, long DraftsPending, long DraftsApproved, long ApprovedProducts,
     long ReportsSubmitted, long ReportsPending, long DeletionsPending);
 
+// AV-22: the previous UTC day's admin AI check totals; counts and sums only.
+internal sealed record AiCheckTotalsPayload(long Checks, long Failed, long SuggestionsShown, long Applied,
+    long Dropped, long InputTokens, long OutputTokens, long CostMicroUsd);
+
 internal sealed record BackendHeartbeatPayload(
     string Kind,
     string Environment,
@@ -58,7 +62,8 @@ internal sealed record BackendHeartbeatPayload(
     HeartbeatMetricsPayload Metrics,
     IReadOnlyList<DownloadCountPayload> Downloads,
     AccountTotalsPayload? Accounts,
-    BusinessTotalsPayload? Business = null);
+    BusinessTotalsPayload? Business = null,
+    AiCheckTotalsPayload? AiChecks = null);
 
 internal sealed record BackendServerErrorPayload(
     string Kind,
@@ -402,7 +407,7 @@ internal sealed class TelemetryReporter : BackgroundService
         var vmDiskPct = ReadDiskUsedPercent();
         var (pgReady, pgLatencyMs, pgConnections, pgSizeMb) = await ProbeDatabaseAsync(cancellation);
         var accounts = pgReady ? await CollectAccountsIfDueAsync(now, cancellation) : null;
-        var business = pgReady ? await CollectBusinessIfDueAsync(now, cancellation) : null;
+        var (business, aiChecks) = pgReady ? await CollectBusinessIfDueAsync(now, cancellation) : (null, null);
         var (httpReq, http5xx, http429, httpP95Ms) = httpBuffer.DrainInterval();
 
         var metrics = new HeartbeatMetricsPayload(
@@ -435,7 +440,7 @@ internal sealed class TelemetryReporter : BackgroundService
             Status: pgReady ? "ok" : "db_unavailable",
             Metrics: metrics,
             Downloads: downloads.DrainInterval(),
-            Accounts: accounts, Business: business);
+            Accounts: accounts, Business: business, AiChecks: aiChecks);
     }
 
     // OB-L1: read only aggregate counts, at most once per UTC hour on a healthy database.
@@ -489,12 +494,12 @@ internal sealed class TelemetryReporter : BackgroundService
 
     // OB-L10: once per UTC day per origin, independent of the hourly account gauge.
     // Failed or timed-out snapshots are absent; normal heartbeats remain available.
-    private async Task<BusinessTotalsPayload?> CollectBusinessIfDueAsync(DateTimeOffset now, CancellationToken cancellation)
+    private async Task<(BusinessTotalsPayload?, AiCheckTotalsPayload?)> CollectBusinessIfDueAsync(DateTimeOffset now, CancellationToken cancellation)
     {
         var day = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
         lock (sampleSync)
         {
-            if (lastBusinessSnapshotDay >= day) return null;
+            if (lastBusinessSnapshotDay >= day) return (null, null);
             lastBusinessSnapshotDay = day;
         }
         try
@@ -504,7 +509,12 @@ internal sealed class TelemetryReporter : BackgroundService
             var admission = scope.ServiceProvider.GetRequiredService<Ahaarly.Api.Identity.AccountAdmission>();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
-            return await ReadBusinessTotalsAsync(db, admission.Cap, timeout.Token);
+            var business = await ReadBusinessTotalsAsync(db, admission.Cap, timeout.Token);
+            AiCheckTotalsPayload? aiChecks = null;
+            try { aiChecks = await ReadAiCheckTotalsAsync(db, day.AddDays(-1), timeout.Token); }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
+            catch (Exception) { /* AV-22 is optional; never hold back the business gauge for it. */ }
+            return (business, aiChecks);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
         catch (Exception)
@@ -512,8 +522,26 @@ internal sealed class TelemetryReporter : BackgroundService
             // Permit the next heartbeat to retry a failed aggregate, not a successful one.
             lock (sampleSync)
                 if (lastBusinessSnapshotDay == day) lastBusinessSnapshotDay = null;
-            return null;
+            return (null, null);
         }
+    }
+
+    /// <summary>AV-22: totals of the admin AI checks of one UTC day. Suggestions shown are
+    /// counted from the stored validated results; nothing identifying leaves this method.</summary>
+    internal static async Task<AiCheckTotalsPayload> ReadAiCheckTotalsAsync(CatalogDb db, DateTimeOffset day,
+        CancellationToken cancellation)
+    {
+        var end = day.AddDays(1);
+        var checks = await db.AiChecks.AsNoTracking().Where(row => row.CheckedAt >= day && row.CheckedAt < end)
+            .Select(row => new { row.Outcome, row.Result, row.Dropped, row.InputTokens, row.OutputTokens, row.CostEstimate })
+            .ToListAsync(cancellation);
+        var applied = await db.AiChecks.AsNoTracking().Where(row => row.AppliedAt >= day && row.AppliedAt < end)
+            .Select(row => row.Applied).ToListAsync(cancellation);
+        var shown = checks.Sum(row => (long)(Ahaarly.Api.Admin.AiCheckResult.Read(row.Result)?.Suggestions.Length ?? 0));
+        var cost = checks.Sum(row => row.CostEstimate ?? 0m);
+        return new(checks.Count, checks.LongCount(row => row.Outcome != "ok"), shown, applied.Sum(value => (long)value),
+            checks.Sum(row => (long)row.Dropped), checks.Sum(row => row.InputTokens), checks.Sum(row => row.OutputTokens),
+            (long)decimal.Round(cost * 1_000_000m, 0, MidpointRounding.AwayFromZero));
     }
 
     internal static async Task<BusinessTotalsPayload> ReadBusinessTotalsAsync(

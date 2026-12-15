@@ -558,6 +558,27 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(ctx.backendPoints.length-before,250);
   });
 
+  it("AV-22 accepts only consistent counts-only admin AI check totals", async () => {
+    const ctx = createTestEnv();
+    const aiChecks = { checks: 4, failed: 1, suggestionsShown: 6, applied: 2, dropped: 1,
+      inputTokens: 12000, outputTokens: 3000, costMicroUsd: 54321, barcode: "00000096385074" };
+    const send = body => worker.fetch(jsonRequest("/telemetry/v1/backend", body,
+      { Authorization: `Bearer ${ctx.env.TELEMETRY_BACKEND_SECRET}` }), ctx.env);
+    assert.equal((await worker.fetch(jsonRequest("/telemetry/v1/backend", {kind:"heartbeat",aiChecks}),ctx.env)).status,401);
+    assert.equal((await send({kind:"heartbeat",aiChecks})).status,202);
+    assert.deepEqual(ctx.backendPoints.find(p=>p.indexes[0]==="ai_check_totals"),
+      {indexes:["ai_check_totals"],blobs:["production"],doubles:[4,1,6,2,1,12000,3000,54321]});
+    for (const bad of [null,{}, [], {...aiChecks,failed:5}, {...aiChecks,checks:-1}, {...aiChecks,applied:"2"}, {...aiChecks,costMicroUsd:1.5}]) {
+      assert.equal((await send({kind:"heartbeat",aiChecks:bad})).status,202);
+    }
+    assert.equal(ctx.backendPoints.filter(p=>p.indexes[0]==="ai_check_totals").length,1);
+    assert.ok(!JSON.stringify(ctx.backendPoints).includes("00000096385074"));
+    const before=ctx.backendPoints.length;
+    const downloads=Array.from({length:257},(_,i)=>({version:`1.0.${i}`,country:"IN",count:1}));
+    await send({kind:"heartbeat",aiChecks,accounts:{total:9,newToday:2,active1d:3,active7d:5,active30d:8},downloads});
+    assert.equal(ctx.backendPoints.length-before,250);
+  });
+
   it("OB-L1 accepts only fixed account gauges on authenticated heartbeats without leaking extra fields", async () => {
     const ctx = createTestEnv();
     const accounts = { total: 9, newToday: 2, active1d: 3, active7d: 5, active30d: 8,

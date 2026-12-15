@@ -90,3 +90,11 @@ test("OB-L10 business snapshots are latest gauges, not summed events", () => {
   }
   assert.match(panel("Account capacity · latest daily snapshot").description,/unavailable until spec 24/);
 });
+
+test("AV-22 admin AI check totals are a latest daily gauge on the backend dashboard", () => {
+  const p = load("ahaarly-backend").panels.find(p => p.title === "Admin AI checks · previous UTC day");
+  assert.ok(p);
+  assert.match(p.targets[0].query, /index1 = 'ai_check_totals'/);
+  assert.match(p.targets[0].query, /ORDER BY timestamp DESC LIMIT 1/);
+  assert.doesNotMatch(p.targets[0].query, /SUM\(/);
+});
