@@ -221,8 +221,8 @@ flowchart TB
         Validate --> Review
         Review -->|"Confirmed"| Save
         Save --> Health
-        Guarded["Typed execution graph / receipt guards / synthetic harness"]
-        Guarded -.->|"Inactive foundations; normal flow remains authoritative"| Validate
+        Guarded["Typed graph / receipt guards / isolated Room + owner-state comparison"]
+        Guarded -.->|"Comparison only; normal flow remains authoritative"| Validate
     end
 
     subgraph Observation["Observability"]
