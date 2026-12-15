@@ -278,7 +278,12 @@ export function sanitizeLearning(raw) {
       typeof taskComplete !== "boolean" || (taskComplete && taskExecutions === 0) ||
       (taskExecutions > 0 && (outcome !== "confirmed" || !costMatched))) return null;
   if (typeof qualityObserved !== "boolean" || (qualityObserved && ["confirmed","user_edited","discarded","review_blocked"].includes(outcome))) return null;
-  return {skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures, taskExecutions, taskComplete, qualityObserved};
+  const {initialRouteReason = "", firstTextMs = null} = raw;
+  if (!["", "text", "photo", "escalation"].includes(initialRouteReason) ||
+      (initialRouteReason !== "" && values[0] === 0) ||
+      (firstTextMs !== null && (initialRouteReason === "" || !Number.isInteger(firstTextMs) || firstTextMs < 0 || firstTextMs > 3_600_000)) ||
+      (["confirmed", "user_edited", "discarded", "review_blocked"].includes(outcome) && initialRouteReason !== "")) return null;
+  return {initialRouteReason, firstTextMs, skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures, taskExecutions, taskComplete, qualityObserved};
 }
 
 // RSI-03: an observed execution is not evidence of verified task correctness.

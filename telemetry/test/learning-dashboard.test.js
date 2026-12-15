@@ -86,3 +86,13 @@ test("OB-L4 cohort retention uses exact markers, distinct installs, coverage and
   const buckets = dashboard.panels.find(p => p.id === 71).targets[0].query;
   assert.ok(buckets.includes("('0','1','2-6','7-13','14-29','30+')"));
 });
+
+
+test("OB-L2 routing timing excludes unknown and legacy samples", () => {
+  const panel = dashboard.panels.find(p => p.id === 72);
+  const query = panel.targets[0].query;
+  assert.match(query, /blob2 = 'turn_execution'/);
+  assert.match(query, /blob10 IN \('text','photo','escalation'\)/);
+  assert.match(query, /if\(double3 >= 0, 1, 0\)/);
+  assert.match(query, /NULLIF/);
+});

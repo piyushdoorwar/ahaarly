@@ -1009,6 +1009,32 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 72,
+      "type": "table",
+      "title": "AI execution routing and first streamed text",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 137
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob5 AS surface, blob10 AS initial_route, blob8 AS outcome, SUM(_sample_interval * double1) AS executions, SUM(_sample_interval * if(double3 >= 0, 1, 0)) AS first_text_samples, SUM(_sample_interval * if(double3 >= 0, double3, 0)) / NULLIF(SUM(_sample_interval * if(double3 >= 0, 1, 0)), 0) AS mean_first_text_ms, SUM(_sample_interval * double2) / NULLIF(SUM(_sample_interval * double1), 0) AS mean_execution_ms, SUM(_sample_interval * double13) AS known_cost_micros, SUM(_sample_interval * double15) AS unpriced_calls FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'turn_execution' AND blob10 IN ('text','photo','escalation') AND $timeFilter GROUP BY surface, initial_route, outcome ORDER BY executions DESC LIMIT 50"
+        }
+      ],
+      "description": "Observed provider executions only, including explicit retries; initial route does not change after escalation. First text is first nonblank streamed callback, not rendered-frame latency; missing samples are excluded, not zero. Legacy rows have no route and are excluded. Known cost is not complete billed cost or logical-message cost."
     }
   ],
   "links": [

@@ -192,7 +192,7 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(res.status, 202);
     const point = ctx.androidPoints[0];
     assert.deepEqual(point.indexes, ["learning"]);
-    assert.deepEqual(point.doubles, [1, 100, 0, 2, 0, 1, 0, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(point.doubles, [1, 100, -1, 2, 0, 1, 0, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert.ok(!JSON.stringify(point).includes("private example"));
     assert.ok(!JSON.stringify(point).includes(payload.installId));
     assert.equal(point.blobs[5], "food_proposal");
@@ -200,6 +200,26 @@ describe("Cloudflare telemetry Worker", () => {
     const invalid = await worker.fetch(jsonRequest("/telemetry/v1/android", payload), ctx.env);
     assert.equal(invalid.status, 400);
     assert.equal(ctx.androidPoints.length, 1);
+  });
+
+  it("OB-L2 stores only initial route and measured first text, not legacy zero", async () => {
+    const ctx = createTestEnv();
+    const learning = {skill:"reply",outcome:"reply_ready",attempts:1,initialRouteReason:"text",firstTextMs:0};
+    const payload = {installId:"7c9e6679-7425-40de-944b-e07fc1f90ae7",appVersion:"0.3.3",sdkInt:35,
+      events:[{category:"learning",name:"turn_execution",durationMs:100,learning}]};
+    const send = () => worker.fetch(jsonRequest("/telemetry/v1/android",payload),ctx.env);
+    assert.equal((await send()).status,202);
+    assert.equal(ctx.androidPoints[0].blobs[9],"text");
+    assert.equal(ctx.androidPoints[0].doubles[2],0);
+    delete learning.firstTextMs;
+    assert.equal((await send()).status,202);
+    assert.equal(ctx.androidPoints[1].doubles[2],-1);
+    learning.initialRouteReason = "private";
+    assert.equal((await send()).status,400);
+    learning.initialRouteReason = "photo";
+    learning.firstTextMs = -1;
+    assert.equal((await send()).status,400);
+    assert.equal(ctx.androidPoints.length,2);
   });
 
   it("RSI-03 separates readiness, recovery, choices, failures and unknown coverage", async () => {

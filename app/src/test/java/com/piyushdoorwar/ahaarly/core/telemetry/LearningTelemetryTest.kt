@@ -4,6 +4,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LearningTelemetryTest {
+    @Test fun `OB-L2 captures initial route and first nonblank text once across provider calls`() {
+        val execution = LearningExecution(0L).apply {
+            attempts = 1
+            recordRoute(com.piyushdoorwar.ahaarly.core.chat.RouteReason.TEXT)
+            observeText(" ", 1_000_000L)
+        }
+        assertNull(execution.event("reply_ready", endNanos = 2_000_000L).learning?.firstTextMs)
+        execution.observeText("synthetic text", 5_000_000L)
+        execution.attempts++
+        execution.recordRoute(com.piyushdoorwar.ahaarly.core.chat.RouteReason.ESCALATION)
+        execution.observeText("later", 10_000_000L)
+        val event = execution.event("reply_ready", endNanos = 20_000_000L)
+        val summary = requireNotNull(event.learning)
+        assertEquals("text", summary.initialRouteReason)
+        assertEquals(5L, summary.firstTextMs!!)
+        assertNotNull(summary.sanitized())
+        assertNull(summary.copy(initialRouteReason = "private").sanitized())
+        assertNull(summary.copy(firstTextMs = -1).sanitized())
+        assertFalse(TelemetryScrubber.encodeEvent(event).contains("synthetic text"))
+        assertNull(LearningSummary().firstTextMs)
+    }
+
     @Test fun `RSI-03 pricing uses each provider call and preserves unknown costs`() {
         val execution = LearningExecution(0).apply {
             attempts = 3; retry = true

@@ -31,8 +31,15 @@ data class LearningSummary(
     val taskComplete: Boolean = false,
     // Only new, instrumented execution samples have a known quality observation.
     val qualityObserved: Boolean = false,
+    // OB-L2: initial request reason and monotonic first nonblank streamed text, per execution.
+    val initialRouteReason: String = "",
+    val firstTextMs: Long? = null,
 ) {
     fun sanitized(): LearningSummary? {
+        if (initialRouteReason !in setOf("", "text", "photo", "escalation") ||
+            (initialRouteReason.isNotEmpty() && attempts == 0) ||
+            (firstTextMs != null && (initialRouteReason.isEmpty() || firstTextMs !in 0L..3_600_000L)) ||
+            (outcome in setOf("confirmed", "user_edited", "discarded", "review_blocked") && initialRouteReason.isNotEmpty())) return null
         if (skill !in skills || outcome !in outcomes || error !in errors) return null
         if (promptVersion.isNotEmpty() && !version.matches(promptVersion)) return null
         if (tier.isNotEmpty() && tier !in ClaudeErrorReason.tiers) return null
@@ -75,6 +82,17 @@ internal class LearningExecution(private val startNanos: Long = System.nanoTime(
     var cacheWrite = 0L
     var cacheRead = 0L
     var retry = false
+    private var initialRouteReason = ""
+    private var firstTextMs: Long? = null
+    fun recordRoute(reason: com.piyushdoorwar.ahaarly.core.chat.RouteReason) {
+        if (initialRouteReason.isEmpty() && reason != com.piyushdoorwar.ahaarly.core.chat.RouteReason.TITLE) initialRouteReason = reason.key
+    }
+    fun observeText(chunk: String, nowNanos: Long = System.nanoTime()) {
+        if (initialRouteReason.isNotEmpty() && firstTextMs == null && chunk.isNotBlank()) {
+            val elapsed = (nowNanos - startNanos) / 1_000_000L
+            if (nowNanos >= startNanos && elapsed in 0L..3_600_000L) firstTextMs = elapsed
+        }
+    }
     private var modelVersion = ""
     private var knownCost = java.math.BigDecimal.ZERO
     private var priced = 0
@@ -93,7 +111,8 @@ internal class LearningExecution(private val startNanos: Long = System.nanoTime(
                 input, output, cacheWrite, cacheRead, error, retry, modelVersion,
                 knownCost.movePointRight(6).setScale(0, java.math.RoundingMode.HALF_UP).toLong(),
                 priced, unknown + (attempts - priced - unknown).coerceAtLeast(0),
-                validationFailures = validationFailures, qualityObserved = true))
+                validationFailures = validationFailures, qualityObserved = true,
+                initialRouteReason = initialRouteReason, firstTextMs = firstTextMs))
 }
 
 /** Only bounded, sanitized cost attribution is checkpointed. No raw IDs, chat data or tool arguments. */

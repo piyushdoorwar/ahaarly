@@ -565,9 +565,10 @@ class DayChatRepository(
             learning?.let {
                 it.attempts++
                 it.tier = route.tier.name.lowercase()
+                it.recordRoute(route.reason)
                 it.promptVersion = com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
             }
-            reply = claude.reply(key, route, plan + extra, onText, system, labelPhotoFallback = labelTool, onComplete = { completedReply ->
+            reply = claude.reply(key, route, plan + extra, { chunk -> learning?.observeText(chunk); onText(chunk) }, system, labelPhotoFallback = labelTool, onComplete = { completedReply ->
                 learning?.let {
                     it.input += completedReply.inputTokens
                     it.output += completedReply.outputTokens

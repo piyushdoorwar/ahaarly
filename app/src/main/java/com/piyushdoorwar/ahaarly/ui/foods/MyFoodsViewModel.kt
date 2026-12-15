@@ -984,6 +984,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 learning.attempts++
                 learning.tier = route.tier.name.lowercase()
+                learning.recordRoute(route.reason)
                 val reply = try {
                     val partial = StringBuilder()
                     val purpose = when {
@@ -1002,6 +1003,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                             completedReply.cacheWrite, completedReply.cacheRead)
                         dao.recordUsage(purpose, route)(completedReply)
                     }) { chunk ->
+                        learning.observeText(chunk)
                         val text = partial.append(chunk).toString()
                         update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
                     }
