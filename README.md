@@ -120,7 +120,9 @@ flowchart TB
         GHCR["GHCR · tested backend image"]
         S3["Private S3 · deploy bundles / DB backups"]
         SSM["AWS Systems Manager · deploy / migrate"]
+        Play["Google Play · internal testing (PL-10, off until DS-24 enforced)"]
         Actions --> Releases
+        Actions -.->|"Upload-key signed AAB · inactive"| Play
         Actions --> GHCR
         Actions --> S3
         Actions --> SSM
@@ -154,6 +156,7 @@ flowchart TB
     class API,Identity,Catalog,Admin dotnet
     class PG postgres
     class Releases,GHCR github
+    class Play google
     class Actions actions
     class Grafana grafana
     class S3 storage
@@ -340,7 +343,7 @@ For a manual run from `main`, use `gh workflow run release.yml --ref main -f "ta
 
 Release signs and publishes the APK and AAB while it builds and deploys the API. It updates the website and Android updater after both paths pass, then checks API readiness and the public APK checksum. Use **Re-run failed jobs** to retry a failed stage. A failed API readiness check restores the previous API and keeps the current site live.
 
-Keep the existing Android signing key for upgrades. Release reads `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`, and `AHAARLY_KEY_PASSWORD` from [GitHub Actions secrets](https://github.com/piyushdoorwar/ahaarly/settings/secrets/actions). For initial setup, [`scripts/create_release_keystore.sh`](scripts/create_release_keystore.sh) creates the key at `~/.android-keys/ahaarly-release.jks` and sets those secrets. Back up the key and password offline. UP-09/RL-14: enroll the existing release key as the Play app signing key, and configure a separate upload keystore using `AHAARLY_UPLOAD_KEYSTORE_BASE64`, `AHAARLY_UPLOAD_KEYSTORE_PASSWORD`, `AHAARLY_UPLOAD_KEY_ALIAS`, and `AHAARLY_UPLOAD_KEY_PASSWORD`; [`scripts/create_upload_keystore.sh`](scripts/create_upload_keystore.sh) creates that key at `~/.android-keys/ahaarly-upload.jks` and sets those secrets (run both scripts in a real terminal). CI signs the site APK with the release key and the Play AAB with the upload key; Play re-signs installs with the app signing key. See the [release specification](spec/11-release-and-repo.md) for the version code and signing rules.
+Keep the existing Android signing key for upgrades. Release reads `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`, and `AHAARLY_KEY_PASSWORD` from [GitHub Actions secrets](https://github.com/piyushdoorwar/ahaarly/settings/secrets/actions). For initial setup, [`scripts/create_release_keystore.sh`](scripts/create_release_keystore.sh) creates the key at `~/.android-keys/ahaarly-release.jks` and sets those secrets. Back up the key and password offline. UP-09/RL-14: enroll the existing release key as the Play app signing key, and configure a separate upload keystore using `AHAARLY_UPLOAD_KEYSTORE_BASE64`, `AHAARLY_UPLOAD_KEYSTORE_PASSWORD`, `AHAARLY_UPLOAD_KEY_ALIAS`, and `AHAARLY_UPLOAD_KEY_PASSWORD`; [`scripts/create_upload_keystore.sh`](scripts/create_upload_keystore.sh) creates that key at `~/.android-keys/ahaarly-upload.jks` and sets those secrets (run both scripts in a real terminal). CI signs the site APK with the release key and the Play AAB with the upload key; Play re-signs installs with the app signing key. PL-10: once DS-24 device acceptance is enforced, Release also uploads the AAB to the Play internal testing track with `AHAARLY_PLAY_SERVICE_ACCOUNT_JSON`; until then that step is skipped and the secret is not required. See the [release specification](spec/11-release-and-repo.md) for the version code and signing rules.
 
 Before pushing a release tag, run `scripts/release_preflight.sh ANTHROPIC_API_KEY` (RL-21). It checks the working tree matches `origin/main`, every secret `release.yml` reads exists, the pricing review and the Terms review (TM-05) are dated today, tests, lint and guards pass, and the live Claude check passes. After tagging, watch the release run until Verify passes; fix a failure in the tagged commit with a new patch tag, never by moving the tag (RL-22, RL-23).
 
