@@ -42,7 +42,7 @@ internal static partial class AdminViews
             <section class="panel"><h2>Barcode lookups</h2>
                 <dl class="metrics">
                     {Metric("My Foods", counts["MyFoods"])}{Metric("Ahaarly catalog", counts["Catalog"])}
-                    {Metric("No match", counts["Missing"])}{Metric("Catalog unavailable", counts["Unavailable"])}
+                    {Metric("No match", counts["Missing"], "/admin/catalog-demand")}{Metric("Catalog unavailable", counts["Unavailable"])}
                 </dl>
             </section>
             <section class="panel"><h2>Accounts</h2>
@@ -69,6 +69,32 @@ internal static partial class AdminViews
                 ? $"""<div class="metric">{tile}<div><dt>{H(label)}</dt><dd>{value:N0}</dd></div></div>"""
                 : $"""<a class="metric metric-link" href="{H(href)}">{tile}<div><span>{H(label)}</span><strong>{value:N0}</strong></div><span class="metric-open">View</span></a>""";
         }
+    }
+
+    internal static IResult CatalogDemand(BarcodeMissRanking ranking, HashSet<string> active,
+        HashSet<string> retired, HashSet<string> pending)
+    {
+        var rows = new StringBuilder();
+        var unresolved = ranking.Rows.Where(row => !active.Contains(row.Barcode)).ToArray();
+        foreach (var row in unresolved.Take(100))
+        {
+            var code = H(row.Barcode);
+            var action = retired.Contains(row.Barcode)
+                ? $"""<a href="/admin/catalog/{code}">Inspect retired product</a>"""
+                : pending.Contains(row.Barcode)
+                    ? $"""<a href="/admin/review/{code}">Review existing drafts</a>"""
+                    : $"""<a href="/admin/review/new?barcode={code}">Create sourcing draft</a>""";
+            var status = retired.Contains(row.Barcode) ? "Retired" : pending.Contains(row.Barcode) ? "Pending review" : "Not listed";
+            rows.Append($"""<tr><td class="mono">{code}</td><td>{row.Requests:N0}</td><td>{status}</td><td>{action}</td></tr>""");
+        }
+        var table = rows.Length == 0 ? Notice("No unresolved observed catalog misses.", "empty") :
+            $"""<div class="scroll"><table><thead><tr><th>Barcode</th><th>Miss requests</th><th>Current status</th><th>Action</th></tr></thead><tbody>{rows}</tbody></table></div>""";
+        return Page("Catalog demand", $"""
+            <section class="panel"><p>Most requested missing barcodes, up to 100 of {unresolved.Length:N0} tracked unresolved products.</p>
+            <p>Process-local aggregate window started {H(ranking.WindowStart.ToString("u"))}; resets after seven days or origin restart. Counts are requests, including repeats and rechecks, not people. No account or scan history is retained.</p>
+            <p>Untracked miss requests due to capacity: {ranking.Dropped:N0}. Already approved active products are excluded. Verify label evidence before submitting a draft.</p></section>
+            {table}
+            """);
     }
 
     internal static IResult AccountDeletions(IReadOnlyList<AccountDeletionReview> pending)
@@ -447,7 +473,8 @@ internal static partial class AdminViews
             var db = http.RequestServices.GetRequiredService<CatalogDb>();
             var pending = await db.Drafts.AsNoTracking().CountAsync(row => row.ReviewedAt == null, http.RequestAborted);
             var path = http.Request.Path;
-            var current = path.StartsWithSegments("/admin/catalog") ? "catalog"
+            var current = path.StartsWithSegments("/admin/catalog-demand") ? "demand"
+                : path.StartsWithSegments("/admin/catalog") ? "catalog"
                 : path.StartsWithSegments("/admin/review") ? "review"
                 : path.StartsWithSegments("/admin/learning") ? "learning"
                 : path.StartsWithSegments("/admin/reports") ? "reports"
@@ -461,6 +488,7 @@ internal static partial class AdminViews
             var description = current switch
             {
                 "catalog" => "Find, add and maintain packaged foods.",
+                "demand" => "Prioritize evidence-backed sourcing for observed catalog misses.",
                 "review" => "Review submitted product changes against the current catalog.",
                 "learning" => "Review inactive AI learning proposals and evaluation evidence.",
                 "reports" => "Review reported assistant replies.",
@@ -485,6 +513,7 @@ internal static partial class AdminViews
                     {Nav("home", "/admin", "Overview", "dashboard")}
                     {Nav("catalog", "/admin/catalog", "Product catalog", "inventory_2")}
                     {Nav("review", "/admin/review", "Review queue", "fact_check", count)}
+                    {Nav("demand", "/admin/catalog-demand", "Catalog demand", "barcode_scanner")}
                     <span class="nav-label">Operations</span>
                     {Nav("learning", "/admin/learning", "AI learning", "fact_check")}
                     {Nav("reports", "/admin/reports", "Reports", "report")}

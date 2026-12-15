@@ -110,3 +110,5 @@ PB-11a (Spec 18): sustained closed-loop ramp, payload validation, backup overlap
 OB-L2 execution routing and first streamed text timing slice: existing Day Chat/My Foods learning events, Worker and dashboard extended; logical-message aggregation and complete final outcomes remain partial. CI/live acceptance pending.
 
 OB-L2 observed logical Day Chat reply/review attribution, retry token counts, active time, staged photo count and coarse food-row calorie-edit categories implemented; My Foods final save attribution and remaining outcome coverage partial; CI/live acceptance pending.
+
+OB-L5 initial catalog demand ranking: bounded process-local canonical miss aggregates and protected operator sourcing links implemented; existing heartbeat totals reused. Durable demand history and live acceptance pending.

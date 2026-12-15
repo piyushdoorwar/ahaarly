@@ -43,7 +43,7 @@ internal static class ProductLookupEndpoint
             }
 
             metrics.Record(result is null ? LookupOutcome.Missing : LookupOutcome.Catalog,
-                Stopwatch.GetElapsedTime(start));
+                Stopwatch.GetElapsedTime(start), canonical);
             return result is null
                 ? Results.NotFound(new { error = "product_not_found" })
                 : Results.Ok(new

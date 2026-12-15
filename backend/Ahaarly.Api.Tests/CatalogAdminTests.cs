@@ -28,6 +28,32 @@ public sealed class CatalogAdminTests
     private const string ReviewUrl = "/admin/review/" + CatalogFixtures.Barcode;
 
     [Fact]
+    public async Task OB_L5_ranked_misses_are_protected_and_open_evidence_drafts()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+        using var anonymous = harness.Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var outsider = Admin(harness, keys.Token("outsider@example.com"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/admin/catalog-demand")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync("/admin/catalog-demand")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.GetAsync("/api/v1/catalog/products/invalid")).StatusCode);
+        var html = await admin.GetStringAsync("/admin/catalog-demand");
+        Assert.Contains("/admin/review/new?barcode=" + CatalogFixtures.Barcode, html);
+        Assert.Contains("<td>2</td>", html);
+        Assert.DoesNotContain("user@example.com", html);
+        var draft = await admin.GetStringAsync("/admin/review/new?barcode=" + CatalogFixtures.Barcode);
+        Assert.Contains("value=\"" + CatalogFixtures.Barcode + "\"", draft);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", ProductForm())).StatusCode);
+        Assert.DoesNotContain("/admin/review/new?barcode=" + CatalogFixtures.Barcode,
+            await admin.GetStringAsync("/admin/catalog-demand"));
+    }
+
+    [Fact]
     public async Task WS_03_WS_07_admin_shell_has_one_current_item_and_private_headers()
     {
         using var keys = new AccessIssuer();

@@ -42,6 +42,7 @@ internal static class AdminEndpoints
         admin.MapGet("/stats", async (CatalogDb db, LookupSnapshot snapshots, TimeProvider time, CancellationToken ct) =>
             Results.Ok(await Stats(db, snapshots, time, ct)));
         admin.MapGet("/catalog", List);
+        admin.MapGet("/catalog-demand", CatalogDemand);
         admin.MapPost("/nutrition-preview", NutritionPreview);
         admin.MapGet("/catalog/new", () => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }));
         admin.MapPost("/catalog/new", SaveNew);
@@ -51,7 +52,13 @@ internal static class AdminEndpoints
         admin.MapGet("/catalog/{barcode}/delete", ConfirmDelete);
         admin.MapPost("/catalog/{barcode}/delete", Delete);
         admin.MapGet("/review", Queue);
-        admin.MapGet("/review/new", (HttpContext http) => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }, newDraft: true, queue: ReviewQueueContext.Read(http)));
+        admin.MapGet("/review/new", (HttpContext http) =>
+        {
+            var fields = new Dictionary<string, string> { ["basis"] = "g" };
+            if (new ProductLookupRequest(http.Request.Query["barcode"].ToString()).CanonicalBarcode() is { } barcode)
+                fields["barcode"] = barcode;
+            return AdminViews.Form(fields, newDraft: true, queue: ReviewQueueContext.Read(http));
+        });
         admin.MapPost("/review/new", AddDraft);
         admin.MapGet("/review/{barcode}/delete/{id:guid}", ConfirmDeleteDraft);
         admin.MapPost("/review/{barcode}/delete/{id:guid}", DeleteDraft);
@@ -137,6 +144,29 @@ internal static class AdminEndpoints
             await db.Sessions.CountAsync(row => row.RevokedAt == null && row.ExpiresAt > now &&
                 row.User.DisabledAt == null && row.User.WaitlistedAt == null, ct),
             snapshots.Read());
+    }
+
+    private static async Task<IResult> CatalogDemand(CatalogDb db, LookupSnapshot snapshots, CancellationToken ct)
+    {
+        var ranking = snapshots.MissingBarcodes();
+        var codes = ranking.Rows.Select(row => row.Barcode).ToArray();
+        var active = new HashSet<string>(StringComparer.Ordinal);
+        var retired = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new HashSet<string>(StringComparer.Ordinal);
+        // Small batches also stay within SQLite's parameter limits in tests.
+        foreach (var batch in codes.Chunk(200))
+        {
+            var products = await db.Products.AsNoTracking()
+                .Where(row => row.Barcode != null && batch.Contains(row.Barcode))
+                .Select(row => new { row.Barcode, row.Retired }).ToArrayAsync(ct);
+            foreach (var product in products)
+                (product.Retired ? retired : active).Add(product.Barcode!);
+            var drafts = await db.Drafts.AsNoTracking()
+                .Where(row => row.ReviewedAt == null && batch.Contains(row.Barcode))
+                .Select(row => row.Barcode).Distinct().ToArrayAsync(ct);
+            pending.UnionWith(drafts);
+        }
+        return AdminViews.CatalogDemand(ranking, active, retired, pending);
     }
 
     private static async Task<IResult> List(HttpContext http, ProductCatalog catalog, CancellationToken ct)
