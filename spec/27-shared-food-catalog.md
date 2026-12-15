@@ -236,6 +236,11 @@ businesses only.
   code-owned field identifiers and a request trace identifier only, not product
   values, account identifiers or request bodies. *(test)*
 
+- SC-12c AI-assisted review (Draft): an allowlisted operator can check a pending draft
+  with Claude using their own stored key, see sanity flags and apply only values from
+  cited pages as a new draft revision. SC-01 is unchanged. See
+  [35 AI-assisted catalog review](35-admin-ai-review.md).
+
 ## Seeding
 
 Target: the first 1,000 to 2,000 barcodes, starting with the most-bought categories

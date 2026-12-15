@@ -8,6 +8,10 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 |---|---|---|---|
 | LI-Q7 | Evaluate WHO South-East Asia 2026 full tables and future FSSAI notified warnings; dedicated edible-oil/fat trans-fat warning. | Deferred; LI-2026-2 retains UK warnings, contextual single-ingredient handling and excludes oils/fats from ordinary trans-fat warning. WHO download unavailable. | 34 LI-24..25 |
 | LI-Q8 | What evidence fields and category rules support neutral facts and later RDA-dependent claims? | Keep neutral/micronutrient rules disabled; verified primary conditions documented in LI-24, evidence mapping and nutrient-specific RDA pending. | 34 LI-23..25 |
+| AV-Q1 | Should the AI check also accept a value printed only per serving on the cited page (converted on the server, AV-09), or only per-100 values? | Accept per serving with the size printed on the same page, conversion shown | 35 AV-09 |
+| AV-Q2 | How should the Android app show that a value came from a cited page instead of the label (`fieldSources`, AV-16)? | Not shown in v1; the API returns it and a later app spec decides | 35 AV-16, 20 BC-05, 13 |
+| AV-Q3 | Should the AI check also run on approved products, to audit the existing catalog? | Later, as an operator action that creates a draft through SC-26 | 35, 27 SC-21 |
+| AV-Q4 | Should invited seeders (`Catalog:SeederEmails`) get AI checks for their own drafts before submitting? | No; operator review only in v1 | 35 AV-01, 27 SC-17 |
 | WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
 | UL-Q1 | Barcode web search (SC-06) is billed per search as well as per token, but the Usage estimate (UL-06) prices tokens only. Record the search count per call and price it, or label web search rows as excluding search fees? | Label the rows until the search count is stored | 10 UL-06, 27 SC-06 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |

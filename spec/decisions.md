@@ -1730,3 +1730,20 @@ Approved by Piyush: one iteration, update current app representations and produc
 ## 2026-12-15 Admin operations modernisation (WS-14)
 
 Approved by Piyush: five-slice admin-only design refresh using shared theme tokens, compact layout and predictable review controls. Keep native forms, approval eligibility, queue continuity, action receipts and feedback timing; no production learning activation. Shared shell and initial review queue changes implemented; remaining page-specific refinements planned. CI/live visual acceptance pending.
+
+## 2026-12-15 AI-assisted catalog review fills gaps from cited pages only (spec 35)
+
+- **The admin AI check may apply a value only when a cited HTTPS page from the web search
+  shows it; AI values from memory appear as flags, never as values.** Why: SC-01 keeps
+  the catalog to printed or cited data because an AI guess about one product is served
+  to every user, and drafts arrive without their label photo, so a cited page is the
+  only checkable source the operator has. Chosen by Piyush. Alternatives: marked
+  `ai_estimate` fields (rejected: weakens the printed-values promise and would need app
+  display rules); flags only with no filling (rejected: leaves the operator to search by
+  hand for every gap).
+- **Each operator stores their own key on the server, encrypted with a VM secret, and
+  never sees it again.** Why: the backend has no Anthropic key of its own and hosted AI
+  (spec 24) is not built; the operator pays for their own reviews. Alternative: run the
+  check through the catalog MCP server from the operator's chat app (SC-24), kept as is,
+  but it does not show the result next to the draft or record per-field sources.
+  Terms impact: one sentence in section 13 and the Privacy Policy (spec 35).
