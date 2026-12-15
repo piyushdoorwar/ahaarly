@@ -1029,7 +1029,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     fun removeLogged(reviewed: FoodEntry, actionId: String? = null, linked: DrinkEntry? = null) = runAction(status = "Updating Health Connect…") {
-        val generation = container.telemetry.learningGeneration()
+        val generation = container.telemetry.actionLearningGeneration()
         val error = container.sync.delete(reviewed, linked)
         if (error == null && actionId != null) {
             val row = dao.action(actionId)
@@ -1211,7 +1211,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 showError("This preference suggestion is no longer available. Review Foods I avoid in Profile.")
                 return@runAction
             }
-            val generation = container.telemetry.learningGeneration()
+            val generation = container.telemetry.actionLearningGeneration()
             val result = withContext(NonCancellable) {
                 confirmPersonalLearning(row,
                     transition = { previous, next -> dao.transitionAction(id, previous, next) == 1 },
@@ -1276,7 +1276,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    private suspend fun recordExecutedAiAction(row: ChatActionRow, generation: Long) {
+    private suspend fun recordExecutedAiAction(row: ChatActionRow, generation: Long?) {
+        if (generation == null) return
         // No observation for a manually created action or an offer without an acknowledged transition.
         try {
             if (dao.message(row.message_id)?.ai_model != null)

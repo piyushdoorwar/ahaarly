@@ -222,6 +222,28 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal((await send()).status,400);
   });
 
+  it("OB-L2 accepts only matched superseded drafts and zero-cost action observations", async () => {
+    const ctx = createTestEnv();
+    const payload = {installId:"7c9e6679-7425-40de-944b-e07fc1f90ae7",appVersion:"0.3.3",sdkInt:35,
+      events:[{category:"learning",name:"proposal_review",learning:{skill:"my_food_draft",
+        outcome:"superseded",costMatched:true,taskExecutions:1,taskComplete:true,attempts:1,inputTokens:40}}]};
+    const send = () => worker.fetch(jsonRequest("/telemetry/v1/android",payload),ctx.env);
+    assert.equal((await send()).status,202);
+    assert.equal(ctx.androidPoints[0].blobs[7],"superseded");
+    payload.events[0].learning.costMatched=false;
+    assert.equal((await send()).status,400);
+    payload.events[0].learning={skill:"app_action",outcome:"action_executed"};
+    assert.equal((await send()).status,202);
+    assert.equal(ctx.androidPoints[1].blobs[7],"action_executed");
+    assert.equal(ctx.androidPoints[1].doubles[12],0);
+    payload.events[0].learning.inputTokens=1;
+    assert.equal((await send()).status,400);
+    delete payload.events[0].learning.inputTokens;
+    payload.events[0].name="message_outcome";
+    assert.equal((await send()).status,400);
+    assert.equal(ctx.androidPoints.length,2);
+  });
+
   it("OB-L2 stores only initial route and measured first text, not legacy zero", async () => {
     const ctx = createTestEnv();
     const learning = {skill:"reply",outcome:"reply_ready",attempts:1,initialRouteReason:"text",firstTextMs:0};

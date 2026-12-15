@@ -256,6 +256,9 @@ class AppTelemetry(
             }
         }
 
+    /** Do not start an action observation while diagnostics are disabled. */
+    internal fun actionLearningGeneration(): Long? = learningGeneration().takeIf { enabled && !disabledMarker.exists() }
+
     /** Separate, zero-cost observation of an actually acknowledged AI-origin action. */
     internal suspend fun recordExecutedAction(actionId: String, generation: Long) =
         withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {

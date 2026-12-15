@@ -284,5 +284,7 @@ class LearningTelemetryTest {
         assertNotNull(action.sanitized())
         assertNull(action.copy(inputTokens = 1).sanitized())
         assertNull(action.copy(skill = "reply").sanitized())
+        assertNull(TelemetryScrubber.sanitizeEvent(TelemetryEvent("learning", "message_outcome", learning = action)))
+        assertNotNull(TelemetryScrubber.sanitizeEvent(TelemetryEvent("learning", "proposal_review", learning = action)))
     }
 }
