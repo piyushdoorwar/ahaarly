@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
@@ -287,7 +286,7 @@ private fun Headline(label: String, value: String) {
     val colors = LocalAhaarlyColors.current
     CompactInfoGroup {
         Text(label, color = colors.muted, style = MaterialTheme.typography.labelMedium)
-        Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
             color = colors.ink)
     }
 }
