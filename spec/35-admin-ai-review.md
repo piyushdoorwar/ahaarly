@@ -3,8 +3,8 @@
 Status: Approved 2026-12-15 (Piyush asked for it to be built). Implementation in progress
 on main. Extends the review queue of
 [27 Shared food catalog](27-shared-food-catalog.md) (SC-11, SC-12, SC-12a) and keeps its
-source rule (SC-01) unchanged. Open points are AV-Q1..AV-Q4 in
-[open questions](open-questions.md).
+source rule (SC-01) unchanged. AV-Q1..AV-Q4 were answered on 2026-12-15 with the
+proposed defaults ([open questions](open-questions.md)).
 
 Drafts reach the review queue without the label photo (SC-07 never sends it), so the
 operator often reviews numbers they cannot see. Some drafts are also incomplete:
@@ -32,9 +32,10 @@ check from the draft detail page, per-field suggestions with citations, applying
 selected suggestions as a new draft revision, field-level source records for the values
 that came from a cited page, cost display and a daily cap, and audit entries.
 
-Out: AI checks for Android users or invited seeders who are not on `Admin:AllowedEmails`;
-running checks automatically when a draft arrives; checks on approved products (a later
-extension, AV-Q3); MCP tools for the check (MCP clients bring their own AI, SC-24);
+Out: AI checks for Android users, and for invited seeders (`Catalog:SeederEmails`) who are
+not on `Admin:AllowedEmails` (AV-Q4);
+running checks automatically when a draft arrives; checks on approved products (later, as an
+operator action that creates a draft through SC-26, AV-Q3); MCP tools for the check (MCP clients bring their own AI, SC-24);
 using values Claude knows without a cited page (SC-01, decision below); uploading
 photos; any third-party product database or scraping (SC-01, SC-20).
 
@@ -101,8 +102,9 @@ photos; any third-party product database or scraping (SC-01, SC-20).
     pack size), with a short reason.
   The server validates the result before showing it. Suggestions without a URL that the
   web search actually returned, without a quote, with an unknown key, or outside the
-  SC-09 limits are dropped and counted. Per-serving values are converted to per 100 on
-  the server, not by Claude, and the conversion is shown. *(test)*
+  SC-09 limits are dropped and counted. A value printed only per serving is accepted when
+  the same page prints the serving size; the server, not Claude, converts it to per 100
+  and shows the conversion (AV-Q1). *(test)*
 - AV-10 **The server's own checks run too.** Before calling Claude, the server runs the
   fixed checks it already has (SC-09 ranges and the energy rule), plus the per-100
   consistency rules: sugars no more than carbohydrate, saturated fat no more than total
@@ -141,7 +143,8 @@ photos; any third-party product database or scraping (SC-01, SC-20).
   `source` (`label_photo` or `web_search`) does not change. SC-14 returns `fieldSources`
   as an additive field; apps that do not know it ignore it. Approving copies the map;
   a later label-photo draft that supplies the same field removes it from the map.
-  The Android display of field-level sources is AV-Q2. *(test)*
+  The Android app does not show field-level sources in v1; a later app spec decides how
+  (AV-Q2). *(test)*
 
 ## Cost and limits
 
