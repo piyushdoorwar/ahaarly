@@ -108,6 +108,12 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   return without applying the action.
 - **Sheets and editors**: use a title and close X. Camera, Photos, and Barcode Scanner
   are bottom sheets with a visible portion of the previous screen.
+- **Action lists**: the actions for one item (a food log entry, a message, attachments,
+  account options) open a bottom sheet titled with the item, one shared action row each:
+  optional 20dp icon, `labelLarge` text, 56dp minimum height, no chevron. The destructive
+  action comes last in `danger`. Do not use a floating dropdown menu for these (LK-21).
+- **Short free-text lists** (Foods I avoid): add with a field and an Add text button
+  inline on the page, not in a dialog; each item is a chip that removes it when tapped.
 - **Chip** (meal type): 6dp radius, `border` outline; selected uses `primaryTint` with
   `primary` text.
 - **User message**: right-aligned, `primaryTint` background, 16dp radius, max 85% width.
