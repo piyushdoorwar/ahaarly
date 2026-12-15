@@ -35,6 +35,7 @@ internal sealed class LearningRevisionStore(LearningDraftDb db)
             decision is null || decision.Id != decisionId || decision.Action != LearningReviewAction.RequestChanges ||
             decision.Fingerprint != fingerprint || decision.CandidateVersion != version ||
             canonical.Skill != replacement.Skill || canonical.Trigger != replacement.Trigger ||
+            canonical.DefectCode != replacement.DefectCode ||
             !Newer(canonical.BaseVersion, replacement.BaseVersion) ||
             await db.RevisionLinks.AsNoTracking().AnyAsync(x => x.PredecessorId == predecessorId, ct) ||
             await db.Candidates.AsNoTracking().AnyAsync(x => x.Fingerprint == replacement.Fingerprint, ct))
