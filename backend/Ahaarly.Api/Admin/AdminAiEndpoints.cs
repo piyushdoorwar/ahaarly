@@ -136,7 +136,7 @@ internal static class AdminAiEndpoints
         if (KeyProblem(key) is { } problem)
             return AdminViews.AiCheckProblem(problem, 409, back, settingsLink: true);
         if (await RemainingAsync(db, settings, email, time, ct) <= 0)
-            return AdminViews.AiCheckProblem($"You have used today's {settings.DailyChecks} checks. The count starts again at 00:00 UTC.", 429, back);
+            return AdminViews.AiCheckProblem($"You have used today's {settings.DailyChecks} checks. Uncertain checks reserve allowance until the next UTC day. The count starts again at 00:00 UTC.", 429, back);
         if (AdminAiCrypto.Open(settings.EncryptionKey!, email, key!.Ciphertext) is not { } apiKey)
             return AdminViews.AiCheckProblem("Your saved key could not be read. Save it again in AI check settings.", 409, back, settingsLink: true);
         {
@@ -204,7 +204,11 @@ internal static class AdminAiEndpoints
             var stored = await db.AiKeys.SingleOrDefaultAsync(row => row.Email == email, CancellationToken.None);
             if (stored is not null && stored.Ciphertext.SequenceEqual(key.Ciphertext) && stored.Model == key.Model)
                 stored.LastUsedAt = now;
-            await db.SaveChangesAsync(CancellationToken.None);
+            try { await db.SaveChangesAsync(CancellationToken.None); }
+            catch (Exception error) when (error is DbUpdateException or NpgsqlException or TimeoutException)
+            {
+                return AdminViews.AiCheckProblem("The check outcome could not be confirmed. Reload the draft before deciding whether to start another check.", 503, back);
+            }
             return AdminViews.RedirectNotice(back, result is null ? "ai-check-failed" : "ai-check-done");
         }
     }
@@ -309,12 +313,12 @@ internal static class AdminAiEndpoints
         _ => null,
     };
 
-    /// <summary>AV-17: only finished checks count; a failed check uses no allowance.</summary>
+    /// <summary>AV-17: successful and uncertain reserved checks count; confirmed failures release allowance.</summary>
     private static async Task<int> RemainingAsync(CatalogDb db, AdminAiSettings settings, string email,
         TimeProvider time, CancellationToken ct)
     {
         var today = new DateTimeOffset(time.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
-        var used = await db.AiChecks.CountAsync(row => row.Operator == email && row.Outcome == "ok" &&
+        var used = await db.AiChecks.CountAsync(row => row.Operator == email && (row.Outcome == "ok" || row.Outcome == "pending") &&
             row.CheckedAt >= today && row.CheckedAt < today.AddDays(1), ct);
         return Math.Max(0, settings.DailyChecks - used);
     }
