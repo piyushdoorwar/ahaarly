@@ -19,7 +19,7 @@ HX-06), [16 Profile](16-profile-and-navigation.md) (PR-05),
 
 In: food preferences in Profile, a one-day plan for today (or the rest of today) or
 tomorrow, editing the plan in the day chat, a seven-day digest for planning, logging a
-planned meal, a **Today's plan** panel on the dashboard, and a once-a-day nudge.
+planned meal, a **Today's plan** panel on the dashboard, and a contextual shortcut in the chat + menu.
 
 Out, for now: plans for a whole week, recipes and cooking steps, grocery lists, a pantry,
 meal reminders and notifications, and allergen warnings when logging (MP-Q3).
@@ -72,7 +72,7 @@ Engine slice: build and test the read-only digest adapter, plan schema, determin
 - MP-11 New read-only lookup `get_week_digest()` (no parameters) returns the digest. It
   follows the lookup rules LT-02 to LT-04. Claude calls it when I ask for a plan or for
   what to eat next, so ordinary logging turns cost nothing extra.
-- MP-12 A message started from the nudge (MP-40) carries the digest in that user turn
+- MP-12 A message started from the composer + menu shortcut (MP-40) carries the digest in that user turn
   already, so it needs no lookup round.
 - MP-13 Claude gets the date and time from the turn's date line (CL-02) and the country
   from preferences, and uses them to judge what is in season and what is available. The
@@ -218,19 +218,15 @@ Approved chat implementation: only today's active plan exposes Log this. Sending
   against the calorie target, and **Open in chat**, which opens today's chat at the plan
   card. The panel is read-only. With no plan for today it is hidden.
 
-## Nudge
+## Composer planning shortcut
 
-Approved slice: show only in the current default daily chat once the plan projection and settings are loaded, before or after the first confirmed food log (including available other-app nutrition). A chip tap sends a normal user turn without replacing the composer draft. Mark a planning request by a typed message-linked action; manual planning lookup also suppresses the nudge for that food day, even for a tomorrow plan. Dismissal is device-local for the food day; the persistent suggestion toggle is backed up with Settings, defaults on for older backups, and does not change any AI or Health Connect permissions. The preloaded digest is computed only on explicit send/retry and supplied to the active API request, not persisted as a text block in replay. No extra AI call on display or dismiss. Dashboard navigation opens the plan's original conversation at its message (which may be a manually named chat). Optional aggregate telemetry is deferred; no plan or dietary content is emitted.
+Approved 2026-12-15: move the contextual planning action into the existing composer + menu; no persistent suggestion strip or separate dismissal button. Keep the daily eligibility, settings preference, existing draft and preloaded digest path.
 
-- MP-40 Today's day chat shows a suggestion chip above the composer when today has no
-  active plan and the nudge has not been dismissed today: **Plan today's meals** before
-  the first log of the food day, **Plan the rest of today** after it. Showing the chip
-  costs no Claude call.
-- MP-41 Tapping the chip sends that text as a normal user message, with the digest
-  (MP-12). The chip has a close button; closing it hides it until the next food day.
-  Starting a plan in any other way also hides it for the day.
-- MP-42 Settings has a **Meal plan suggestion** switch, on by default, that turns the chip
-  off. Past days never show the chip.
+- MP-40 Today's default daily chat offers **Plan today's meals** before the first confirmed food log and **Plan the rest of today** after it (including available other-app nutrition), within the existing + menu, once settings and the plan projection are loaded. It is absent when an active plan exists or a planning request has already started that food day; respect existing daily dismissal state for compatibility. Opening the menu costs no Claude call.
+- MP-41 Selecting the action closes the menu and sends that text as a normal user turn with the digest (MP-12), without modifying the composer draft or its attachments. Closing the menu without choosing an action is not dismissal of the planning shortcut. Planning requests retain the typed message-linked action, existing chat generation status and retry/discard paths. A pre-request failure permits reselecting the eligible shortcut. The digest is computed only on explicit send/retry and is not persisted as a replay text block.
+- MP-42 The backed-up **Meal plan suggestion** switch, on by default, hides this shortcut when off. Past days, manually named chats and My Foods do not show it. Manual planning and existing plans remain available. No AI or Health Connect permission changes.
+- Keep camera, photos and barcode actions in the same menu, with their existing capacity and focus behavior. No extra footer row, additional AI request, or nutrition write. Dashboard navigation still opens the plan's owning conversation. Optional aggregate telemetry remains deferred.
+
 
 ## Models and cost
 
