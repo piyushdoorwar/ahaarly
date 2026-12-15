@@ -832,7 +832,7 @@ const Ahaarly = (() => {
             : node("dashboardAmount", { value: number(value), unit: m.unit })),
         target ? [meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]),
           note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
-        ] : button("Set " + m.label.toLowerCase() + " target", go("profile"), "text")
+        ] : {...button("Set target", go("profile"), "text", false, "add"), accessibleLabel: "Set " + m.label.toLowerCase() + " target"} // DH-02, as in the app
       ]);
     };
     const [calories, protein, hydration, steps] = dashboardMetrics;

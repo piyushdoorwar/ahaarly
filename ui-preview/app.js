@@ -454,6 +454,7 @@ function block(d) {
       const button = act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action,
         [d.name && labelIcon(d.name), d.label]);
       if (d.disabledReason && !d.action) button.setAttribute("aria-description", d.disabledReason);
+      if (d.accessibleLabel) button.setAttribute("aria-label", d.accessibleLabel);
       if (typeof d.expanded === "boolean") { button.setAttribute("aria-expanded",String(d.expanded)); const chevron=labelIcon("next");chevron.classList.add("disclosure-chevron");button.append(chevron); }
       return button;
     }
