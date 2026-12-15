@@ -1,6 +1,7 @@
 using Ahaarly.Api.Catalog;
 using Ahaarly.Api.Operations;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Ahaarly.Api.Admin;
 
@@ -35,11 +36,14 @@ internal static class AdminAiEndpoints
     }
 
     private static async Task<IResult> SaveSettings(HttpContext http, CatalogDb db, AdminAiSettings settings,
-        IAnthropicGateway anthropic, TimeProvider time, CancellationToken ct)
+        IAnthropicGateway anthropic, AdminAiLocks locks, TimeProvider time, CancellationToken ct)
     {
         if (!settings.Configured)
             return AdminViews.AiNotConfigured();
         var email = AdminAccess.Actor(http);
+        await using var gate = await locks.AcquireAsync(db, email, ct);
+        if (gate is null)
+            return AdminViews.AiCheckProblem("An AI check or key change is running. Reload settings when it finishes.", 409, SettingsPath);
         var form = await http.Request.ReadFormAsync(ct);
         var row = await db.AiKeys.SingleOrDefaultAsync(key => key.Email == email, ct);
         switch (form["intent"].ToString())
@@ -108,6 +112,22 @@ internal static class AdminAiEndpoints
         var queue = ReviewQueueContext.Read(http);
         var back = queue.Link($"/admin/review/{barcode}");
         var email = AdminAccess.Actor(http);
+        await using var gate = await locks.AcquireAsync(db, email, ct);
+        if (gate is null)
+            return AdminViews.AiCheckProblem("A check or key change is already running for you. Reload the draft.", 409, back);
+        var form = await http.Request.ReadFormAsync(ct);
+        if (!Guid.TryParseExact(form["requestId"].ToString(), "D", out var requestId) ||
+            requestId.Version != 7)
+            return AdminViews.AiCheckProblem("Reload the draft to start a new AI check.", 400, back);
+        var existing = await db.AiChecks.AsNoTracking().SingleOrDefaultAsync(row => row.Id == requestId, ct);
+        if (existing is not null)
+        {
+            if (existing.Operator != email || existing.DraftId != id || existing.Barcode != barcode)
+                return AdminViews.AiCheckProblem("Reload the draft to start a new AI check.", 409, back);
+            if (existing.Outcome == "pending")
+                return AdminViews.AiCheckProblem("The outcome of this check is uncertain. Reload the draft before deciding whether to start a new check.", 409, back);
+            return AdminViews.RedirectNotice(back, existing.Outcome == "ok" ? "ai-check-done" : "ai-check-failed");
+        }
         var draft = await db.Drafts.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id && row.Barcode == barcode &&
             row.ReviewedAt == null, ct);
         if (draft is null || draft.Action == "retire")
@@ -119,12 +139,17 @@ internal static class AdminAiEndpoints
             return AdminViews.AiCheckProblem($"You have used today's {settings.DailyChecks} checks. The count starts again at 00:00 UTC.", 429, back);
         if (AdminAiCrypto.Open(settings.EncryptionKey!, email, key!.Ciphertext) is not { } apiKey)
             return AdminViews.AiCheckProblem("Your saved key could not be read. Save it again in AI check settings.", 409, back, settingsLink: true);
-        if (!locks.TryEnter(email))
-            return AdminViews.AiCheckProblem("A check is already running for you. Wait for it to finish, then reload the draft.", 409, back);
-        try
         {
             var product = ProductRules.Read(draft.Document);
             var model = key.Model!;
+            var check = new AdminAiCheck
+            {
+                Id = requestId, DraftId = draft.Id, Barcode = barcode, Operator = email,
+                CheckedAt = time.GetUtcNow(), Model = model, Outcome = "pending",
+                Failure = "The check has no confirmed result. Reload before starting another check.",
+            };
+            db.AiChecks.Add(check);
+            await db.SaveChangesAsync(ct);
             AiReply? reply = null;
             AiCheckResult? result = null;
             string? failure;
@@ -147,25 +172,21 @@ internal static class AdminAiEndpoints
                 {
                     failure = $"The check took longer than {(int)settings.Timeout.TotalSeconds} seconds and was stopped.";
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    // Leave the durable pending receipt: the remote outcome is unknown.
+                    throw;
+                }
             }
             var now = time.GetUtcNow();
-            var check = new AdminAiCheck
-            {
-                DraftId = draft.Id,
-                Barcode = barcode,
-                Operator = email,
-                CheckedAt = now,
-                Model = model,
-                InputTokens = reply?.InputTokens ?? 0,
-                OutputTokens = reply?.OutputTokens ?? 0,
-                Searches = reply?.Searches ?? 0,
-                CostEstimate = reply is null ? null : settings.Price(model)?.Estimate(reply.InputTokens, reply.OutputTokens, reply.Searches),
-                Outcome = result is null ? "failed" : "ok",
-                Failure = failure,
-                Result = result?.Encode(),
-                Dropped = result?.Dropped ?? 0,
-            };
-            db.AiChecks.Add(check);
+            check.InputTokens = reply?.InputTokens ?? 0;
+            check.OutputTokens = reply?.OutputTokens ?? 0;
+            check.Searches = reply?.Searches ?? 0;
+            check.CostEstimate = reply is null ? null : settings.Price(model)?.Estimate(reply.InputTokens, reply.OutputTokens, reply.Searches);
+            check.Outcome = result is null ? "failed" : "ok";
+            check.Failure = failure;
+            check.Result = result?.Encode();
+            check.Dropped = result?.Dropped ?? 0;
             // AV-11: earlier results stay in the audit log when a check is run again.
             db.Audit.Add(new CatalogAudit
             {
@@ -175,14 +196,11 @@ internal static class AdminAiEndpoints
                 Reason = result is null ? Clip("failed: " + failure) : $"ok: draft {draft.Id}, {result.Flags.Length} flag(s), {result.Suggestions.Length} suggestion(s), {result.Dropped} dropped",
                 After = result?.Encode(),
             });
-            var stored = await db.AiKeys.SingleAsync(row => row.Email == email, ct);
-            stored.LastUsedAt = now;
+            var stored = await db.AiKeys.SingleOrDefaultAsync(row => row.Email == email, CancellationToken.None);
+            if (stored is not null && stored.Ciphertext.SequenceEqual(key.Ciphertext) && stored.Model == key.Model)
+                stored.LastUsedAt = now;
             await db.SaveChangesAsync(CancellationToken.None);
             return AdminViews.RedirectNotice(back, result is null ? "ai-check-failed" : "ai-check-done");
-        }
-        finally
-        {
-            locks.Exit(email);
         }
     }
 
@@ -291,7 +309,7 @@ internal static class AdminAiEndpoints
     {
         var today = new DateTimeOffset(time.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
         var used = await db.AiChecks.CountAsync(row => row.Operator == email && row.Outcome == "ok" &&
-            row.CheckedAt >= today, ct);
+            row.CheckedAt >= today && row.CheckedAt < today.AddDays(1), ct);
         return Math.Max(0, settings.DailyChecks - used);
     }
 
@@ -330,6 +348,8 @@ internal static class AdminAiEndpoints
                 .OrderByDescending(row => row.CheckedAt).ThenByDescending(row => row.Id).FirstOrDefault();
             if (latest is null)
                 return new AiQueueState(checks[barcode].Any() ? "stale" : "none");
+            if (latest.Outcome == "pending")
+                return new AiQueueState("uncertain");
             if (latest.Outcome != "ok" || AiCheckResult.Read(latest.Result) is not { } result)
                 return new AiQueueState("failed");
             return new AiQueueState("checked", result.Flags.Length, result.Suggestions.Length);
@@ -387,4 +407,57 @@ internal sealed class AdminAiLocks
     internal bool TryEnter(string email) => running.TryAdd(AdminAiCrypto.Normalise(email), 0);
 
     internal void Exit(string email) => running.TryRemove(AdminAiCrypto.Normalise(email), out _);
+
+    // Session advisory lock, not a transaction across the provider request.
+    // PostgreSQL two-int namespace is distinct from the single-bigint barcode locks.
+    internal async Task<IAsyncDisposable?> AcquireAsync(CatalogDb db, string email, CancellationToken ct)
+    {
+        if (!TryEnter(email)) return null;
+        var acquired = false;
+        NpgsqlConnection? connection = null;
+        try
+        {
+            if (db.Database.IsNpgsql())
+            {
+                connection = new NpgsqlConnection(db.Database.GetConnectionString());
+                await connection.OpenAsync(ct);
+                await using var command = new NpgsqlCommand(
+                    "SELECT pg_try_advisory_lock(3518, hashtext(@email))", connection);
+                command.Parameters.AddWithValue("email", AdminAiCrypto.Normalise(email));
+                if (await command.ExecuteScalarAsync(ct) is not true) return null;
+            }
+            acquired = true;
+            return new Lease(this, email, connection);
+        }
+        finally
+        {
+            if (!acquired)
+            {
+                try { if (connection is not null) await connection.DisposeAsync(); }
+                finally { Exit(email); }
+            }
+        }
+    }
+
+    private sealed class Lease(AdminAiLocks owner, string email, NpgsqlConnection? connection) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                if (connection is not null)
+                {
+                    try
+                    {
+                        await using var command = new NpgsqlCommand(
+                            "SELECT pg_advisory_unlock(3518, hashtext(@email))", connection);
+                        command.Parameters.AddWithValue("email", AdminAiCrypto.Normalise(email));
+                        await command.ExecuteScalarAsync(CancellationToken.None);
+                    }
+                    finally { await connection.DisposeAsync(); }
+                }
+            }
+            finally { owner.Exit(email); }
+        }
+    }
 }
