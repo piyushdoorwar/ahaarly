@@ -282,7 +282,8 @@ public sealed class AdminAiReviewTests
 
     internal static Task<TestOrigin> OriginAsync(CatalogAdminTests.AccessIssuer keys,
         IReadOnlyDictionary<string, string?>? config = null,
-        Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? services = null)
+        Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? services = null,
+        string? isolatedPostgres = null)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -293,7 +294,7 @@ public sealed class AdminAiReviewTests
         };
         foreach (var (key, value) in config ?? new Dictionary<string, string?>())
             settings[key] = value;
-        return TestOrigin.CreateAsync(extraConfig: settings, documentRetriever: keys.Retriever, configureServices: services);
+        return TestOrigin.CreateAsync(extraConfig: settings, documentRetriever: keys.Retriever, configureServices: services, isolatedPostgres: isolatedPostgres);
     }
 
     internal static HttpClient Admin(TestOrigin harness, string token)
@@ -306,6 +307,8 @@ public sealed class AdminAiReviewTests
     internal static async Task<HttpResponseMessage> PostForm(HttpClient client, string path,
         Dictionary<string, string> values, string? origin = Origin)
     {
+        if (path.Contains("/check/", StringComparison.Ordinal) && !values.ContainsKey("requestId"))
+            values = new(values) { ["requestId"] = Guid.CreateVersion7().ToString("D") };
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new FormUrlEncodedContent(values) };
         if (origin is not null)
             request.Headers.Add("Origin", origin);
