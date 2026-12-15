@@ -91,6 +91,31 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task WS_07b_admin_pages_use_the_public_site_favicon()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var anonymous = harness.Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var outsider = Admin(harness, keys.Token("outsider@example.com"));
+        const string favicon = "<link rel=\"icon\" href=\"/assets/ahaarly.svg\" type=\"image/svg+xml\">";
+        foreach (var route in new[] { "/admin", "/admin/catalog", "/admin/catalog/new", "/admin/review",
+            "/admin/review/new", "/admin/reports", "/admin/account-deletions", "/admin/learning" })
+            Assert.Contains(favicon, await admin.GetStringAsync(route));
+        using var denied = await anonymous.GetAsync("/admin");
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        Assert.Contains(favicon, await denied.Content.ReadAsStringAsync());
+        using var forbidden = await outsider.GetAsync("/admin");
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        Assert.Contains(favicon, await forbidden.Content.ReadAsStringAsync());
+        using var icon = await anonymous.GetAsync("/assets/ahaarly.svg");
+        icon.EnsureSuccessStatusCode();
+        Assert.Equal("image/svg+xml", icon.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("<svg", await icon.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task RSI_13_14_learning_console_is_guarded_disabled_by_default_and_never_activates()
     {
         using var keys = new AccessIssuer();
