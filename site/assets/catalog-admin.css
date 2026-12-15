@@ -273,6 +273,9 @@ main:has([data-review-queue]) [data-action-receipt] { position: sticky; top: 0; 
 .ai-check-meta, .ai-check-dropped { margin: var(--space-xs) 0 0; }
 .ai-suggestions q { color: var(--ink); overflow-wrap: anywhere; }
 .ai-suggestions td { vertical-align: top; }
+.ai-suggestions tr.ai-doubtful { color: var(--muted); }
+.ai-suggestions small { display: block; color: var(--muted); }
+.ai-same-product { display: inline-flex; align-items: center; gap: var(--space-xs); }
 .change-summary { font-weight: 600; color: var(--accent); margin-top: var(--space-s); }
 .review-workspace .facts .changed { box-shadow: inset 3px 0 var(--accent); }
 .field-change-label { display: block; color: var(--accent); font-weight: 600; font-size: 11px; }

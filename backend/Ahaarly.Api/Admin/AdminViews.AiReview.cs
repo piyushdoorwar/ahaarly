@@ -50,7 +50,7 @@ internal static partial class AdminViews
             ? Notice("An earlier AI check read a previous version of this draft. It is stale and cannot be applied. Run the check again.", "info", "schedule")
             : "";
         var result = check is null ? "" : check.Outcome == "ok" && AiCheckResult.Read(check.Result) is { } found
-            ? AiResult(found)
+            ? AiResult(found, check, queue.Link($"/admin/review/{barcode}/apply/{check.Id}"))
             : Notice("The last check failed: " + (check.Failure ?? "unknown reason."), "error");
         var meta = check is null ? "" : $"""<p class="ai-check-meta" data-ai-check-meta>{H(check.Model)} · {check.InputTokens.ToString("N0", CultureInfo.InvariantCulture)} input and {check.OutputTokens.ToString("N0", CultureInfo.InvariantCulture)} output tokens · {check.Searches} web search(es) · {(check.CostEstimate is { } cost ? "about US$" + cost.ToString("0.####", CultureInfo.InvariantCulture) : "no price configured for this model")} · {Date(check.CheckedAt)}</p>""";
         var button = ai.KeyProblem is { } problem
@@ -65,7 +65,7 @@ internal static partial class AdminViews
             """;
     }
 
-    private static string AiResult(AiCheckResult result)
+    private static string AiResult(AiCheckResult result, AdminAiCheck check, string applyAction)
     {
         var (tone, icon, label) = result.Identity.SameProduct switch
         {
@@ -76,16 +76,26 @@ internal static partial class AdminViews
         var identity = $"""<p data-ai-identity="{H(result.Identity.SameProduct)}">{Badge(tone, icon, label)} <span>{H(result.Identity.Reason)}</span></p>""";
         var flags = result.Flags.Length == 0 ? """<p class="review-flags-empty">Claude raised no flags.</p>""" :
             $"""<ul class="review-flags">{string.Join("", result.Flags.Select(flag => FlagItem(new ReviewFlag(flag.Field, flag.Severity, flag.Reason, "claude"))))}</ul>""";
+        var doubtful = result.Suggestions.Any(suggestion => AdminAiEndpoints.NeedsIdentityTick(result, suggestion));
+        var tick = doubtful
+            ? """<label class="ai-same-product"><input type="checkbox" name="sameProduct" value="yes" data-ai-same-product> Same product, checked by me</label>"""
+            : "";
+        var applied = check.AppliedAt is { } when
+            ? $"""<p class="ai-check-meta" data-ai-applied>{check.Applied} {(check.Applied == 1 ? "value was" : "values were")} applied from this check on {Date(when)}.</p>"""
+            : "";
         var suggestions = result.Suggestions.Length == 0 ? "<p>No values from cited pages.</p>" : $"""
-            <div class="scroll"><table class="ai-suggestions"><thead><tr><th scope="col">Field</th><th scope="col">Draft</th><th scope="col">Page shows</th><th scope="col">Cited page</th></tr></thead>
-            <tbody>{string.Join("", result.Suggestions.Select(AiSuggestionRow))}</tbody></table></div>
+            <form method="post" action="{H(applyAction)}" data-ai-apply>
+            <div class="scroll"><table class="ai-suggestions"><thead><tr><th scope="col">Apply</th><th scope="col">Field</th><th scope="col">Draft</th><th scope="col">Page shows</th><th scope="col">Cited page</th></tr></thead>
+            <tbody>{string.Join("", result.Suggestions.Select((suggestion, index) => AiSuggestionRow(suggestion, index, AdminAiEndpoints.NeedsIdentityTick(result, suggestion))))}</tbody></table></div>
+            <div class="actions">{tick}<button type="submit">Apply selected</button><span class="ai-check-left">Creates a new draft revision. It never approves.</span></div>
+            </form>{applied}
             """;
         var dropped = result.Dropped == 0 ? "" :
             $"""<p class="ai-check-dropped">{result.Dropped} item(s) from Claude were dropped because they had no searched page, no quote, an unknown field or a value out of range.</p>""";
         return identity + flags + suggestions + dropped;
     }
 
-    private static string AiSuggestionRow(AiSuggestion suggestion)
+    private static string AiSuggestionRow(AiSuggestion suggestion, int index, bool doubtful)
     {
         var unit = ProductRules.Nutrients.FirstOrDefault(nutrient => nutrient.Key == suggestion.Field)?.Symbol ?? "";
         var kind = suggestion.Kind == "fill" ? Badge("neutral", "add", "Missing in draft") : Badge("check", "fact_check", "Differs");
@@ -97,12 +107,18 @@ internal static partial class AdminViews
         };
         var basis = suggestion.Conversion ?? suggestion.Basis.Replace("per_100", "per 100 ", StringComparison.Ordinal);
         return $"""
-            <tr data-ai-suggestion="{H(suggestion.Field)}"><th scope="row">{H(FieldName(suggestion.Field))}</th>
+            <tr data-ai-suggestion="{H(suggestion.Field)}"{(doubtful ? " class=\"ai-doubtful\" data-ai-doubtful" : "")}><td><input type="checkbox" name="apply" value="{index}" aria-label="Apply {H(FieldName(suggestion.Field))}"{(doubtful ? " disabled" : "")}></td><th scope="row">{H(FieldName(suggestion.Field))}</th>
             <td>{(suggestion.Current is { } current ? H(AdminAiReview.Number(current) + " " + unit) : "Missing")}</td>
             <td><strong>{H(AdminAiReview.Number(suggestion.Value) + " " + unit)}</strong> {kind}<small>{H(basis)}</small></td>
-            <td><a href="{H(suggestion.Url)}" target="_blank" rel="noopener noreferrer">{H(Host(suggestion.Url))}</a><q>{H(suggestion.Quote)}</q><small>{H(barcode)}</small></td></tr>
+            <td><a href="{H(suggestion.Url)}" target="_blank" rel="noopener noreferrer">{H(Host(suggestion.Url))}</a><q>{H(suggestion.Quote)}</q><small>{H(barcode)}</small>{(doubtful ? "<small>This page may show a different product. Tick Same product, checked by me, to select it.</small>" : "")}</td></tr>
             """;
     }
+
+    // AV-16: values in this version that came from a cited page, not the main source.
+    private static string FieldSourceList(ProductData product) => product.FieldSources is not { Count: > 0 } sources ? "" : $"""
+        <section class="comparison-section" data-field-sources><h3>Values from cited pages</h3><ul class="review-flags">{string.Join("", sources.Select(pair =>
+            $"""<li data-field-source="{H(pair.Key)}"><strong>{H(FieldName(pair.Key))}</strong> <a href="{H(pair.Value.Url)}" target="_blank" rel="noopener noreferrer">{H(Host(pair.Value.Url))}</a> <span>applied {H(pair.Value.AppliedOn)}</span></li>"""))}</ul></section>
+        """;
 
     private static string Host(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url;
 

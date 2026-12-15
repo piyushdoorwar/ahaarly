@@ -280,3 +280,177 @@ public sealed class AdminAiCheckTests
         }
     }
 }
+
+public sealed class AdminAiApplyTests
+{
+    private const string Brand = "https://brand.example.com/masala-chana";
+    private static readonly string Page = "/admin/review/" + CatalogFixtures.Barcode;
+
+    private static JsonElement TwoValues(string identity) => AdminAiCheckTests.Review($$$"""
+        {"flags": [{"field": "kcal", "severity": "info", "reason": "Energy matches the brand page."}],
+         "suggestions": [
+          {"field": "protein_g", "value": 20, "url": "BRAND", "quote": "Protein 20 g", "basis": "per_100g", "servingAmount": 0, "servingUnit": "none", "barcodeOnPage": "same"},
+          {"field": "fiber_g", "value": 0.9, "url": "SHOP", "quote": "Fibre 0.9 g per 30 g", "basis": "per_serving", "servingAmount": 30, "servingUnit": "g", "barcodeOnPage": "not_shown"}
+         ], "identity": {"sameProduct": "{{{identity}}}", "reason": "Checked name, brand and size."}}
+        """);
+
+    private static async Task<(TestOrigin Harness, HttpClient Admin, CatalogDraft Draft, AdminAiCheck Check)> CheckedAsync(
+        CatalogAdminTests.AccessIssuer keys, string identity)
+    {
+        var anthropic = new FakeAnthropic { Review = _ => Task.FromResult(AdminAiCheckTests.Reply(TwoValues(identity))) };
+        var harness = await OriginAsync(keys, Configured(), anthropic.Register);
+        var admin = AdminAiReviewTests.Admin(harness, keys.Token());
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, Settings, SaveKey())).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/review/new", ProductForm())).StatusCode);
+        await using var scope = harness.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var draft = await db.Drafts.AsNoTracking().SingleAsync(row => row.ReviewedAt == null);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, $"{Page}/check/{draft.Id}", [])).StatusCode);
+        var check = await db.AiChecks.AsNoTracking().SingleAsync();
+        return (harness, admin, draft, check);
+    }
+
+    private static Task<HttpResponseMessage> ApplyAsync(HttpClient admin, Guid check, params string[] fields)
+    {
+        var pairs = fields.Select(field => new KeyValuePair<string, string>(field.Contains('=') ? field.Split('=')[0] : "apply",
+            field.Contains('=') ? field.Split('=')[1] : field)).ToList();
+        var request = new HttpRequestMessage(HttpMethod.Post, $"{Page}/apply/{check}") { Content = new FormUrlEncodedContent(pairs) };
+        request.Headers.Add("Origin", "https://ahaarly.piyushdoorwar.com");
+        return admin.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task AV_13_AV_16_apply_selected_creates_a_revision_with_field_sources_and_never_approves()
+    {
+        using var keys = new CatalogAdminTests.AccessIssuer();
+        var (harness, admin, draft, check) = await CheckedAsync(keys, "yes");
+        await using var _ = harness;
+        using var __ = admin;
+
+        var html = await admin.GetStringAsync(Page);
+        Assert.Contains("data-ai-apply", html);
+        Assert.Contains("name=\"apply\" value=\"0\" aria-label", html);
+        Assert.DoesNotContain("checked aria-label", html);
+        Assert.DoesNotContain("data-ai-same-product", html);
+
+        using (var applied = await ApplyAsync(admin, check.Id, "0"))
+        {
+            Assert.Equal(HttpStatusCode.Found, applied.StatusCode);
+            Assert.Contains("applied as a new draft revision", await admin.GetStringAsync(applied.Headers.Location!.ToString()));
+        }
+        using (var again = await ApplyAsync(admin, check.Id, "1"))
+            Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+
+        Guid revisionId;
+        await using (var scope = harness.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var revision = await db.Drafts.AsNoTracking().SingleAsync(row => row.ReviewedAt == null);
+            revisionId = revision.Id;
+            Assert.NotEqual(draft.Id, revision.Id);
+            Assert.Equal("AI check: 1 field from cited pages", revision.Reason);
+            var product = ProductRules.Read(revision.Document);
+            Assert.Equal(20m, product.Nutrients!["protein_g"]);
+            Assert.False(product.Nutrients.ContainsKey("fiber_g"));
+            var source = Assert.Single(product.FieldSources!);
+            Assert.Equal("protein_g", source.Key);
+            Assert.Equal(Brand, source.Value.Url);
+            Assert.Matches(@"^\d{4}-\d{2}-\d{2}$", source.Value.AppliedOn);
+            Assert.Empty(await db.Products.ToListAsync());
+            var stored = await db.AiChecks.AsNoTracking().SingleAsync();
+            Assert.Equal(1, stored.Applied);
+            Assert.NotNull(stored.AppliedAt);
+            Assert.Contains(await db.Audit.AsNoTracking().Where(row => row.Action == "update_draft").Select(row => row.Reason).ToListAsync(),
+                reason => reason == "AI check: 1 field from cited pages");
+        }
+        Assert.Contains("data-field-source=\"protein_g\"", await admin.GetStringAsync(Page));
+
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, $"{Page}/approve/{revisionId}", [])).StatusCode);
+        await using (var scope = harness.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var published = ProductRules.Read((await db.Products.AsNoTracking().SingleAsync()).Document);
+            Assert.Equal(Brand, published.FieldSources!["protein_g"].Url);
+            Assert.Contains("\"fieldSources\":{\"protein_g\":{\"url\":", JsonSerializer.Serialize(published, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        }
+    }
+
+    [Fact]
+    public async Task AV_15_values_from_a_page_that_may_show_another_product_need_the_tick()
+    {
+        using var keys = new CatalogAdminTests.AccessIssuer();
+        var (harness, admin, _, check) = await CheckedAsync(keys, "unsure");
+        await using var _h = harness;
+        using var _a = admin;
+
+        var html = await admin.GetStringAsync(Page);
+        Assert.Contains("data-ai-same-product", html);
+        Assert.Contains("value=\"0\" aria-label=\"Apply Protein\" disabled", html);
+        using (var refused = await ApplyAsync(admin, check.Id, "0", "1"))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("may come from a different product", await refused.Content.ReadAsStringAsync());
+        }
+        using (var none = await ApplyAsync(admin, check.Id))
+            Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+        using (var outside = await ApplyAsync(admin, check.Id, "7", "sameProduct=yes"))
+            Assert.Equal(HttpStatusCode.BadRequest, outside.StatusCode);
+
+        using (var ticked = await ApplyAsync(admin, check.Id, "0", "1", "sameProduct=yes"))
+            Assert.Equal(HttpStatusCode.Found, ticked.StatusCode);
+        await using var scope = harness.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var revision = await db.Drafts.AsNoTracking().SingleAsync(row => row.ReviewedAt == null);
+        Assert.Equal("AI check: 2 fields from cited pages; same product, checked by operator", revision.Reason);
+        var product = ProductRules.Read(revision.Document);
+        Assert.Equal(3m, product.Nutrients!["fiber_g"]);
+        Assert.Equal(["fiber_g", "protein_g"], product.FieldSources!.Keys.Order());
+    }
+
+    [Fact]
+    public async Task AV_11_a_check_on_an_older_revision_cannot_be_applied()
+    {
+        using var keys = new CatalogAdminTests.AccessIssuer();
+        var (harness, admin, draft, check) = await CheckedAsync(keys, "yes");
+        await using var _h = harness;
+        using var _a = admin;
+        var edit = ProductForm();
+        edit["fat_g"] = "7";
+        edit["reason"] = "Read the label again";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, $"{Page}/edit/{draft.Id}", edit)).StatusCode);
+
+        using var stale = await ApplyAsync(admin, check.Id, "0");
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Contains("stale", await stale.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public void AV_16_field_sources_follow_the_values_and_are_never_taken_from_input()
+    {
+        var cited = new FieldSource(Brand, "2026-12-15");
+        var before = CatalogFixtures.Product with
+        {
+            Source = "web_search", SourceUrl = Brand, BarcodeMatch = null,
+            Nutrients = new() { ["kcal"] = 350, ["protein_g"] = 18, ["carbs_g"] = 56, ["fat_g"] = 6, ["fiber_g"] = 3 },
+            FieldSources = new() { ["fiber_g"] = cited, ["protein_g"] = cited },
+        };
+        var forged = new Dictionary<string, FieldSource> { ["kcal"] = new("https://forged.example.com/", "2026-01-01") };
+
+        var revised = ProductFieldSources.Carry(before with
+        {
+            Nutrients = new(before.Nutrients!) { ["protein_g"] = 19 }, FieldSources = forged,
+        }, before, newDraft: false);
+        Assert.Equal(["fiber_g"], revised.FieldSources!.Keys);
+
+        var webDraft = ProductFieldSources.Carry(before with { FieldSources = null }, before, newDraft: true);
+        Assert.Equal(["fiber_g", "protein_g"], webDraft.FieldSources!.Keys.Order());
+
+        var labelDraft = ProductFieldSources.Carry(before with { Source = "label_photo", SourceUrl = null, FieldSources = null },
+            before, newDraft: true);
+        Assert.Null(labelDraft.FieldSources);
+
+        var added = ProductFieldSources.Carry(before with { FieldSources = forged }, null, newDraft: true,
+            new Dictionary<string, FieldSource> { ["fiber_g"] = cited });
+        Assert.Equal(["fiber_g"], added.FieldSources!.Keys);
+    }
+}

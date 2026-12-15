@@ -23,7 +23,12 @@ internal sealed record ProductData(
     string? AppVersion,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Capture = null,
     string? NutritionClassification = null,
-    string? NutritionClassificationEvidence = null);
+    string? NutritionClassificationEvidence = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, FieldSource>? FieldSources = null);
+
+/// <summary>AV-16: a nutrient value that came from a cited page rather than the product's
+/// main source. Written only by the admin's Apply selected; never taken from a client.</summary>
+internal sealed record FieldSource(string Url, string AppliedOn);
 
 internal sealed record ProductVersion(ProductData Product, int Version, DateTimeOffset UpdatedAt, bool Retired)
 {

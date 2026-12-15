@@ -214,23 +214,26 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         var barcode = product.Barcode!;
         await using var transaction = await LockAsync([barcode], cancellation);
         var current = await ProductAsync(barcode, cancellation);
+        product = ProductFieldSources.Carry(product, current is null ? null : ProductRules.Read(current.Document), newDraft: true);
         NewDraft(new(current is null ? "add" : "update", product, current?.Version ?? 0), actor, "admin", null);
         AddAudit("admin", "add_draft", barcode, null, null, product);
         await CommitAsync(transaction, cancellation);
     }
 
     internal async Task<Guid> ReviseDraftAsync(string barcode, Guid id, ProductData product,
-        string reason, string actor, string channel, CancellationToken cancellation)
+        string reason, string actor, string channel, CancellationToken cancellation,
+        IReadOnlyDictionary<string, FieldSource>? applied = null)
     {
         await using var transaction = await LockAsync([barcode], cancellation);
         var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
         if (draft.Action == "retire")
             throw new CatalogConflict("Retirement drafts have no editable product fields.");
-        product = LabelInsightsV2.PublicationEvidence(product, ProductRules.Read(draft.Document));
+        var previous = ProductRules.Read(draft.Document);
+        product = ProductFieldSources.Carry(LabelInsightsV2.PublicationEvidence(product, previous), previous, newDraft: false, applied);
         var replacement = NewDraft(new(draft.Action, product, draft.BaseVersion, reason),
             draft.Operator, draft.Channel, draft.SubmitterId);
         ResolveDraft(draft, "superseded");
-        AddAudit(channel, "update_draft", barcode, reason, ProductRules.Read(draft.Document), product);
+        AddAudit(channel, "update_draft", barcode, reason, previous, product);
         await CommitAsync(transaction, cancellation);
         return replacement.Id;
     }
@@ -255,6 +258,9 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
     internal async Task PublishAsync(CatalogChange change, string actor, CancellationToken cancellation)
     {
         await using var transaction = await LockAsync([change.Product.Barcode!], cancellation);
+        var current = await ProductAsync(change.Product.Barcode!, cancellation);
+        change = change with { Product = ProductFieldSources.Carry(change.Product,
+            current is null ? null : ProductRules.Read(current.Document), newDraft: false) };
         await ApplyAsync(change, "admin", cancellation);
         await CommitAsync(transaction, cancellation);
     }
@@ -279,6 +285,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         var approved = await ProductAsync(product.Barcode!, cancellation);
         if (approved is not null)
             throw new CatalogConflict("This barcode already has a catalog entry.");
+        product = product with { FieldSources = null };
         var document = ProductRules.Encode(product);
         var existing = await database.Drafts.AsNoTracking().FirstOrDefaultAsync(row =>
             row.Barcode == product.Barcode && row.SubmitterId == user.Id && row.ReviewedAt == null &&
@@ -307,6 +314,8 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         await using var transaction = await LockAsync([change.Product.Barcode!], cancellation);
         var current = await ProductAsync(change.Product.Barcode!, cancellation);
         CheckVersion(change, current);
+        change = change with { Product = ProductFieldSources.Carry(change.Product,
+            current is null ? null : ProductRules.Read(current.Document), newDraft: true) };
         var draft = NewDraft(change, actor, "via_mcp", null);
         AddAudit("via_mcp", tool, draft.Barcode, change.Reason,
             current is null ? null : ProductVersion.Read(current), change.Product);
@@ -320,7 +329,8 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         await using var transaction = await LockAsync([barcode], cancellation);
         var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
         var original = ProductRules.Read(draft.Document);
-        var candidate = edited is null ? original : LabelInsightsV2.PublicationEvidence(edited, original);
+        var candidate = edited is null ? original
+            : ProductFieldSources.Carry(LabelInsightsV2.PublicationEvidence(edited, original), original, newDraft: false);
         var published = await ApplyAsync(new(draft.Action, candidate,
             draft.BaseVersion, reason ?? draft.Reason), channel, cancellation, draft.Id);
         await CommitAsync(transaction, cancellation);

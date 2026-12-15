@@ -394,6 +394,7 @@ internal static partial class AdminViews
                     <section class="comparison-section"><h3>Product and nutrient values</h3>{Facts(product, current?.Product)}</section>
                     <section class="comparison-section"><h3>Nutrition assessment</h3>{AdminNutritionPreview.Proposal(product, current, action: draft.Action)}</section>
                     {RuleChecks(product, draft.Action)}
+                    {FieldSourceList(product)}
                     {AiCheckSection(barcode, draft, ai, queue)}
                     {(changed ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>""" : "")}
                     <form class="actions review-decision" data-admin-action-bar method="post" action="{Link($"/admin/review/{barcode}/approve/{draft.Id}")}">
@@ -664,6 +665,7 @@ internal static partial class AdminViews
             "ai-model-saved" when path == AdminAiEndpoints.SettingsPath => Notice("Model saved.", "success"),
             "ai-check-done" when group => Notice("AI check finished. Its result is shown on the draft.", "success"),
             "ai-check-failed" when group => Notice("The AI check did not finish. The reason is shown on the draft.", "error"),
+            "ai-applied" when group => Notice("The selected values were applied as a new draft revision. Review it, then approve it as usual.", "success"),
             "no-unchecked" when path == "/admin/review" => Notice("No unchecked drafts in this view.", "info", "fact_check"),
             _ => "",
         };

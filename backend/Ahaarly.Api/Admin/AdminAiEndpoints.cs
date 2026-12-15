@@ -16,6 +16,7 @@ internal static class AdminAiEndpoints
         admin.MapPost("/settings/ai", SaveSettings);
         admin.MapPost("/review/{barcode}/check/{id:guid}", Check);
         admin.MapGet("/review/next-unchecked", NextUnchecked);
+        admin.MapPost("/review/{barcode}/apply/{id:guid}", Apply);
     }
 
     private static async Task<IResult> Settings(HttpContext http, CatalogDb db, AdminAiSettings settings,
@@ -184,6 +185,72 @@ internal static class AdminAiEndpoints
             locks.Exit(email);
         }
     }
+
+    // AV-13 to AV-16: the operator's chosen values from one check become a new draft revision
+    // through the SC-12 edit path. Nothing here approves; identity doubts need the operator's tick.
+    private static async Task<IResult> Apply(string barcode, Guid id, HttpContext http, CatalogDb db,
+        ProductCatalog catalog, AdminAiSettings settings, TimeProvider time, CancellationToken ct)
+    {
+        if (!settings.Configured)
+            return AdminViews.AiNotConfigured();
+        var queue = ReviewQueueContext.Read(http);
+        var back = queue.Link($"/admin/review/{barcode}");
+        var check = await db.AiChecks.SingleOrDefaultAsync(row => row.Id == id && row.Barcode == barcode, ct);
+        var draft = check is null ? null : await db.Drafts.AsNoTracking().SingleOrDefaultAsync(row =>
+            row.Id == check.DraftId && row.Barcode == barcode && row.ReviewedAt == null, ct);
+        if (check is null || AiCheckResult.Read(check.Result) is not { } result)
+            return AdminViews.AiCheckProblem("This AI check has no values to apply.", 404, back);
+        if (draft is null || draft.Action == "retire")
+            return AdminViews.AiCheckProblem("This AI check read an earlier version of the draft, so it is stale. Run the check again on the current draft.", 409, back);
+        var form = http.Request.HasFormContentType ? await http.Request.ReadFormAsync(ct) : null;
+        var picked = (form?["apply"].ToArray() ?? []).Select(value => int.TryParse(value, out var index) ? index : -1)
+            .Distinct().ToArray();
+        if (picked.Length == 0)
+            return AdminViews.AiCheckProblem("Select at least one value to apply.", 400, back);
+        if (picked.Any(index => index < 0 || index >= result.Suggestions.Length))
+            return AdminViews.AiCheckProblem("Reload the draft and select the values again.", 400, back);
+        var chosen = picked.Select(index => result.Suggestions[index]).ToArray();
+        if (chosen.GroupBy(suggestion => suggestion.Field).Any(group => group.Count() > 1))
+            return AdminViews.AiCheckProblem("Select one value per field.", 400, back);
+        var confirmed = form?["sameProduct"].ToString() == "yes";
+        var doubtful = chosen.Where(suggestion => NeedsIdentityTick(result, suggestion)).ToArray();
+        if (doubtful.Length > 0 && !confirmed)
+            return AdminViews.AiCheckProblem("Some selected values may come from a different product. Tick Same product, checked by me, if you checked that they match.", 400, back);
+        // AV-14: re-check the citation on the stored record before anything is written.
+        if (chosen.Any(suggestion => string.IsNullOrWhiteSpace(suggestion.Quote) || !ProductRules.AllowedSourceUrl(suggestion.Url)))
+            return AdminViews.AiCheckProblem("Only values with a cited page and a quote can be applied.", 400, back);
+
+        var current = ProductRules.Read(draft.Document);
+        var nutrients = new Dictionary<string, decimal>(current.Nutrients ?? [], StringComparer.Ordinal);
+        foreach (var suggestion in chosen)
+            nutrients[suggestion.Field] = suggestion.Value;
+        var errors = new Dictionary<string, string>();
+        var product = ProductRules.Validate(current with { Nutrients = nutrients }, errors);
+        if (errors.Count > 0)
+            return AdminViews.AiCheckProblem("The draft would not be valid with these values: " +
+                string.Join(" ", errors.Values.Distinct()), 400, back);
+        var today = time.GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var applied = chosen.ToDictionary(suggestion => suggestion.Field, suggestion => new FieldSource(suggestion.Url, today),
+            StringComparer.Ordinal);
+        var reason = $"AI check: {chosen.Length} {(chosen.Length == 1 ? "field" : "fields")} from cited pages" +
+            (doubtful.Length > 0 ? "; same product, checked by operator" : "");
+        try
+        {
+            await catalog.ReviseDraftAsync(barcode, draft.Id, product, reason, AdminAccess.Actor(http), "admin", ct, applied);
+        }
+        catch (CatalogConflict conflict)
+        {
+            return AdminViews.AiCheckProblem(conflict.Message, 409, back);
+        }
+        check.AppliedAt = time.GetUtcNow();
+        check.Applied = chosen.Length;
+        await db.SaveChangesAsync(CancellationToken.None);
+        return AdminViews.RedirectNotice(back, "ai-applied");
+    }
+
+    /// <summary>AV-15: a suggestion from a page that may show another product needs the tick.</summary>
+    internal static bool NeedsIdentityTick(AiCheckResult result, AiSuggestion suggestion) =>
+        result.Identity.SameProduct != "yes" || suggestion.BarcodeOnPage == "different";
 
     // AV-06: moves through the filtered queue one unchecked (or stale) product group at a time.
     private static async Task<IResult> NextUnchecked(HttpContext http, CatalogDb db, ProductCatalog catalog,

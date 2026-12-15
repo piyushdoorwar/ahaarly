@@ -410,3 +410,18 @@ for (const form of document.querySelectorAll("[data-nutrition-preview-form]")) {
     clearTimeout(timer); controller?.abort(); generation++;
   });
 }
+
+// AV-15: values from a page that may show another product stay unselectable until the
+// operator ticks "Same product, checked by me". The server enforces the same rule.
+for (const form of document.querySelectorAll("form[data-ai-apply]")) {
+  const tick = form.querySelector("[data-ai-same-product]");
+  if (!tick) continue;
+  const sync = () => {
+    for (const box of form.querySelectorAll("tr[data-ai-doubtful] input[name='apply']")) {
+      box.disabled = !tick.checked;
+      if (!tick.checked) box.checked = false;
+    }
+  };
+  tick.addEventListener("change", sync);
+  sync();
+}
