@@ -261,6 +261,18 @@ class SettingsStore(private val context: Context) {
         it[shared] = if (on) current + kind.key else current - kind.key
     }
 
+    /** RSI-18 isolated shadow only: require an already verified owner, a fresh account
+     * check and no pending deletion recovery. Never claim/rebind or refresh here. */
+    internal suspend fun permitsIsolatedSavedFoodRead(accountId: String, nowEpochMs: Long): Boolean {
+        val prefs = context.settingsStore.data.first()
+        val account = prefs[signedInAccount]?.let { encoded ->
+            runCatching { Json.decodeFromString<SignedInAccount>(encoded) }.getOrNull()
+        }
+        return account?.id == accountId && prefs[localOwner] == accountId &&
+            prefs[deletionCheckRequired] != true &&
+            !AuthPolicy.isRefreshDue(prefs[accountCheckedAt], nowEpochMs)
+    }
+
     suspend fun claimLocalLibrary(verifiedId: String, subjectHash: String? = null, rebind: Boolean = false): Boolean =
         context.settingsStore.edit { prefs ->
             if (AuthPolicy.canUseLocalLibrary(prefs[localOwner], verifiedId) ||
