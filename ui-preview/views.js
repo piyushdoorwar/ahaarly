@@ -1026,7 +1026,7 @@ const Ahaarly = (() => {
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Chat menu", open("menu"))), actions: [
             icon("food-log", "Food log", ["openLog", current.date || today], true), icon("list", "My Foods", go("foods"))
           ],
-          footer: [D.planSuggestion(s,current)&&row("plan-suggestion",chip(D.planSuggestion(s,current),busy?null:["sendPlanSuggestion"],false),icon("close","Dismiss meal plan suggestion",busy?null:["dismissPlanSuggestion"])),compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
+          footer: [compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
             t("Estimates can be wrong. Check them before you save.", "label", "muted"))]
         });
       }
@@ -1402,7 +1402,8 @@ const Ahaarly = (() => {
           photoAction("Choose photos", open("pickPhoto", { target: "composer" }, true), "photos"),
           photoAction("Use sample nutrition label", ["sampleLabel"], "photos", "Preview fixture"),
           photoAction("Use second product label", ["sampleSecondLabel"], "photos", "Different product · preview fixture"),
-          !data.editor && sheetAction("Scan barcode", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "packaged-food")], "sheet");
+          !data.editor && sheetAction("Scan barcode", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "packaged-food"),
+          !data.editor && D.planSuggestion(s,chat) && sheetAction(D.planSuggestion(s,chat), !ui.busy ? ["sendPlanSuggestion"] : null, "calendar")], "sheet");
       }
       case "localLabel": {
         const {food, reason} = D.labelReviewValidation(draft.name, draft.amount);
@@ -1904,7 +1905,7 @@ const Ahaarly = (() => {
   // cleanup failed stays off and locked until Retry finishes the cleanup.
   const preferenceSwitches = {
     savePackagedFoods: {label:"Save packaged foods to My Foods",name:"packaged-food saving",detail:"Save complete packaged products when you confirm a food log. When off, choose to save them separately."},
-    mealPlanSuggestion: {label:"Meal plan suggestion",name:"meal plan suggestion",detail:"Show the daily suggestion in chat. Existing plans and manual planning remain available."},
+    mealPlanSuggestion: {label:"Meal plan suggestion",name:"meal plan suggestion",detail:"Show the contextual planning shortcut in today's chat + menu. Existing plans and manual planning remain available."},
     showLabelInsights: { label: "Show label insights", name: "label insights",
       detail: "Show experimental nutrient labels for packaged foods. Changes only what you see." },
     shareCatalogProducts: { label: "Share new products with Ahaarly", name: "catalog sharing", cleanup: true,
