@@ -580,10 +580,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    internal fun dismissPlanSuggestion(day: LocalDate) = runAction {
-        if (day == actualToday()) container.settings.dismissMealPlanSuggestion(day)
-    }
-
     internal fun sendPlanSuggestion(day: LocalDate, hasLogged: Boolean) {
         if (_action.value.busy || day != actualToday() || _selected.value.daily != day) return
         val (enabled, dismissed) = mealSuggestionSettings.value ?: return
@@ -600,7 +596,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val draft = plannedText?.let { ChatDraft(text = it) } ?: choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
         val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null && plannedMeal == null && !nudge) else null
-        runAction(sending = true, pendingSend = pending, planActionId = plannedMeal?.planId,
+        runAction(sending = true, status = if (nudge) planSuggestionFeedback(draft.text, true, true, null).label else null,
+            pendingSend = pending, planActionId = plannedMeal?.planId,
             planMealIndex = plannedMeal?.mealIndex, planGenerationChatId = chat.id.takeIf { nudge }) {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply && ReplyFailure.canRetry(it.reply_failure) } != true) {
                 return@runAction
