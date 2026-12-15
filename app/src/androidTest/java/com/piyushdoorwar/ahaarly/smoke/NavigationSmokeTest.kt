@@ -51,7 +51,11 @@ class NavigationSmokeTest {
 
         compose.onNode(hasSetTextAction()).assertIsDisplayed().performTextInput("250 ml water")
         clickIcon("Send")
-        clickText("Review and save")
+        // The proposal can render while the send action still owns the busy state.
+        // Wait for the actual enabled review button, not just its visible label.
+        val reviewButton = hasText("Review and save", substring = false) and hasClickAction() and isEnabled()
+        compose.waitUntil(20_000) { compose.onAllNodes(reviewButton).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(reviewButton).assertIsEnabled().performClick()
         waitText("Review drinks")
         assertTrue(runBlocking { app.container.database.drinkDao().loggedIds().isEmpty() })
         clickText("Save")
