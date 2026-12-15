@@ -311,7 +311,7 @@ export function sanitizeWriteAudit(raw) {
   const {checked, duplicates, unobserved, source = "nutrition_sync", conflicts = 0, reconciled = 0, outcome = ""} = raw;
   if ([checked, duplicates, unobserved, conflicts, reconciled].some(n=>!Number.isInteger(n)||n<0||n>10000) ||
       duplicates>checked || checked+unobserved<1 || checked+unobserved>10000 ||
-      !["nutrition_sync","hydration_sync","my_food_save","catalog_delivery"].includes(source) || conflicts+reconciled>checked+unobserved ||
+      !["nutrition_sync","hydration_sync","my_food_save","my_food_edit","catalog_delivery"].includes(source) || conflicts+reconciled>checked+unobserved ||
       (source==="nutrition_sync" && (conflicts!==0 || reconciled!==0)) ||
       (source==="hydration_sync" && duplicates>conflicts)) return null;
   if (source === "nutrition_sync" || source === "hydration_sync") {
@@ -319,7 +319,9 @@ export function sanitizeWriteAudit(raw) {
   } else {
     const allowed = source === "my_food_save"
       ? ["acknowledged","reconciled","receipt_conflict","uncertain"]
-      : ["acknowledged","already_listed","blocked","retry_pending","receipt_conflict","uncertain"];
+      : source === "my_food_edit"
+        ? ["acknowledged","already_matches","receipt_conflict","uncertain"]
+        : ["acknowledged","already_listed","blocked","retry_pending","receipt_conflict","uncertain"];
     if (!allowed.includes(outcome)) return null;
     const matched = outcome === "reconciled" ? 1 : 0;
     if (checked !== matched || duplicates !== 0 || unobserved !== 1-matched ||

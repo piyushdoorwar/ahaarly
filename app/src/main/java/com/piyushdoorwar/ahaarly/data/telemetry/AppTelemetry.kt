@@ -219,6 +219,22 @@ class AppTelemetry(
         }
     }
 
+    /** RSI-03/05: capture consent before a targeted saved-food edit. Matching state is
+     * not a durable operation receipt and is never counted as a duplicate check. */
+    internal suspend fun observeSavedFoodEdit(
+        operation: suspend () -> com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult,
+    ): com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult {
+        val audit = startWriteAttemptAudit("my_food_edit")
+        val result = try { operation() }
+        catch (e: Exception) { audit("uncertain"); throw e }
+        audit(when (result) {
+            com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED -> "acknowledged"
+            com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES -> "already_matches"
+            com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT -> "receipt_conflict"
+        })
+        return result
+    }
+
     internal suspend fun recordExecution(event: TelemetryEvent, turnId: String, proposalId: String?, generation: Long) =
         withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             preferenceMutex.withLock {

@@ -286,6 +286,20 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal((await send()).status,400);
   });
 
+  it("RSI-03 targeted edits report matching state without claiming a verified receipt", async () => {
+    const ctx=createTestEnv();
+    const audit={source:"my_food_edit",outcome:"already_matches",checked:0,duplicates:0,unobserved:1,conflicts:0,reconciled:0,recordId:"private-edit"};
+    const payload={installId:"7c9e6679-7425-40de-944b-e07fc1f90ae7",appVersion:"0.3.3",sdkInt:35,
+      events:[{category:"learning",name:"write_audit",writeAudit:audit}]};
+    const send=()=>worker.fetch(jsonRequest("/telemetry/v1/android",payload),ctx.env);
+    assert.equal((await send()).status,202);
+    assert.deepEqual(ctx.androidPoints[0].blobs.slice(4),["my_foods","my_food_edit","already_matches"]);
+    assert.deepEqual(ctx.androidPoints[0].doubles,[1,0,0,1,0,0]);
+    assert.ok(!JSON.stringify(ctx.androidPoints).includes("private-edit"));
+    Object.assign(audit,{checked:1,unobserved:0,reconciled:1,outcome:"reconciled"});
+    assert.equal((await send()).status,400);
+  });
+
   it("RSI-03 local and catalog attempts separate receipt matches from remote acknowledgements", async () => {
     const ctx=createTestEnv();
     const audit={source:"my_food_save",outcome:"reconciled",checked:1,duplicates:0,unobserved:0,conflicts:0,reconciled:1,recordId:"private-record"};

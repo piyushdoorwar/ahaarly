@@ -1175,7 +1175,7 @@
         "w": 24,
         "h": 8
       },
-      "description": "Counts of observed attempts, not distinct products or people. A matched local receipt is a reconciliation; remote acknowledgement and already-listed do not prove uniqueness. Retry pending and uncertain do not prove a failed write. No new reads or identifiers.",
+      "description": "Counts of observed attempts, not distinct products or people. A matched local receipt is a reconciliation; remote acknowledgement and already-listed do not prove uniqueness. Retry pending and uncertain do not prove a failed write. No new reads or identifiers. Targeted card/barcode/equivalent edits have their own source; already_matches means exact current payload, not an operation receipt or independent duplicate check.",
       "targets": [
         {
           "refId": "A",
@@ -1183,7 +1183,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob3 AS app_version, blob6 AS source, blob7 AS outcome, SUM(_sample_interval * double1) AS observed_attempts, SUM(_sample_interval * double2) AS checked_targets, SUM(_sample_interval * double4) AS unobserved_targets, SUM(_sample_interval * double5) AS receipt_conflicts, SUM(_sample_interval * double6) AS reconciled_receipts FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'write_audit' AND blob6 IN ('my_food_save','catalog_delivery') AND $timeFilter GROUP BY app_version, source, outcome ORDER BY observed_attempts DESC LIMIT 100"
+          "query": "SELECT blob3 AS app_version, blob6 AS source, blob7 AS outcome, SUM(_sample_interval * double1) AS observed_attempts, SUM(_sample_interval * double2) AS checked_targets, SUM(_sample_interval * double4) AS unobserved_targets, SUM(_sample_interval * double5) AS receipt_conflicts, SUM(_sample_interval * double6) AS reconciled_receipts FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'write_audit' AND blob6 IN ('my_food_save','my_food_edit','catalog_delivery') AND $timeFilter GROUP BY app_version, source, outcome ORDER BY observed_attempts DESC LIMIT 100"
         }
       ]
     }

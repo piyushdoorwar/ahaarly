@@ -196,9 +196,15 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun attachSavedBarcode(ref: FoodReference, code: String, done: (Boolean) -> Unit) {
         viewModelScope.launch {
             try {
-                val saved = repository.attachBarcode(ref, code)
-                if (saved) container.savedFoodFeedback.committed(edit = true)
-                done(saved)
+                val result = container.telemetry.observeSavedFoodEdit { repository.attachBarcode(ref, code) }
+                when (result) {
+                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED ->
+                        container.savedFoodFeedback.committed(edit = true)
+                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES ->
+                        android.widget.Toast.makeText(getApplication(), "Barcode already matches.", android.widget.Toast.LENGTH_SHORT).show()
+                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT -> Unit
+                }
+                done(result != com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT)
             }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { done(false) }

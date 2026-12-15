@@ -86,31 +86,38 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
         true
     }
 
-    suspend fun editFromCard(ref: FoodReference, edited: MyFood): Boolean = database.withTransaction {
-        if (snapshot().firstOrNull { it.id == ref.id }?.food != ref.food) return@withTransaction false
-        save(edited, ref.id)
-        true
+    /** RSI-05: all three targeted edits compare the whole reviewed payload atomically.
+     * An already-matching target is a no-op, not proof that a previous request committed. */
+    private suspend fun editExisting(ref: FoodReference, desired: MyFood): SavedFoodEditResult {
+        val current = snapshot().firstOrNull { it.id == ref.id } ?: return SavedFoodEditResult.CONFLICT
+        if (desired.issues().isNotEmpty()) return SavedFoodEditResult.CONFLICT
+        if (current.food == desired) return SavedFoodEditResult.ALREADY_MATCHES
+        if (current.food != ref.food) return SavedFoodEditResult.CONFLICT
+        val duplicate = desired.barcode?.let { findByBarcode(it) }
+        if (duplicate != null && duplicate.id != ref.id) return SavedFoodEditResult.CONFLICT
+        save(desired, ref.id)
+        return SavedFoodEditResult.COMMITTED
     }
 
-    /** SC-19: attach only to the same current record; never replace nutrition with catalog data. */
-    suspend fun attachBarcode(ref: FoodReference, code: String): Boolean = database.withTransaction {
-        val current = snapshot().firstOrNull { it.id == ref.id } ?: return@withTransaction false
-        if (current.food != ref.food) return@withTransaction false
-        val attached = com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges.attach(
-            current.food, code, findByBarcode(code) != null) ?: return@withTransaction false
-        save(attached, current.id)
-        true
+    internal suspend fun editFromCard(ref: FoodReference, edited: MyFood): SavedFoodEditResult = database.withTransaction {
+        editExisting(ref, edited)
     }
 
-    suspend fun saveEquivalent(ref: FoodReference, edited: MyFood, measure: ServingMeasure): Boolean = database.withTransaction {
-        val current = snapshot().firstOrNull { it.id == ref.id } ?: return@withTransaction false
-        if (current.food != ref.food) return@withTransaction false
-        val revised = current.food.copy(equivalent_amount = edited.equivalent_amount, equivalent_unit = edited.equivalent_unit)
-        if (!revised.supportsEquivalent(measure)) return@withTransaction false
-        save(revised, ref.id)
-        true
+    /** SC-19: attach only to the reviewed record; preserve every other field. */
+    internal suspend fun attachBarcode(ref: FoodReference, code: String): SavedFoodEditResult = database.withTransaction {
+        val attached = com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges.attach(ref.food, code, false)
+            ?: return@withTransaction SavedFoodEditResult.CONFLICT
+        editExisting(ref, attached)
+    }
+
+    internal suspend fun saveEquivalent(ref: FoodReference, edited: MyFood, measure: ServingMeasure): SavedFoodEditResult = database.withTransaction {
+        val revised = ref.food.copy(equivalent_amount = edited.equivalent_amount, equivalent_unit = edited.equivalent_unit)
+        if (!revised.supportsEquivalent(measure)) return@withTransaction SavedFoodEditResult.CONFLICT
+        editExisting(ref, revised)
     }
 }
+
+internal enum class SavedFoodEditResult { COMMITTED, ALREADY_MATCHES, CONFLICT }
 
 private fun StoredFood.reference() = FoodReference(id, Json.decodeFromString<MyFood>(data))
 

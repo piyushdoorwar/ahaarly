@@ -511,10 +511,38 @@ class RepositoryReliabilityTest {
             fail("Expected duplicate barcode rejection")
         } catch (_: IllegalArgumentException) { }
         assertEquals(listOf(first), repo.snapshot())
-        assertTrue(repo.editFromCard(first, first.food.copy(name = "Updated snack")))
-        assertFalse(repo.editFromCard(first, first.food.copy(name = "Stale edit")))
+        assertEquals(SavedFoodEditResult.COMMITTED, repo.editFromCard(first, first.food.copy(name = "Updated snack")))
+        assertEquals(SavedFoodEditResult.ALREADY_MATCHES, repo.editFromCard(first, first.food.copy(name = "Updated snack")))
+        assertEquals(SavedFoodEditResult.CONFLICT, repo.editFromCard(first, first.food.copy(name = "Stale edit")))
         assertEquals(first.id, repo.snapshot().single().id)
         assertEquals("Updated snack", repo.snapshot().single().food.name)
+    }
+
+    @Test fun `RSI-05 targeted saved food edits converge without replay or overwriting stale state`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        val food = libraryFood().copy(barcode = null, portion = 1.0, unit = "serving")
+        repo.save(food, "target")
+        val original = repo.snapshot().single()
+        val code = requireNotNull(libraryFood().barcode)
+        assertEquals(SavedFoodEditResult.COMMITTED, repo.attachBarcode(original, code))
+        assertEquals(SavedFoodEditResult.ALREADY_MATCHES, MyFoodRepository(db).attachBarcode(original, code))
+        val attached = repo.snapshot().single()
+        assertEquals(food.copy(barcode = code), attached.food)
+        val desired = attached.food.copy(equivalent_amount = 25.0, equivalent_unit = "g")
+        val measure = com.piyushdoorwar.ahaarly.core.model.ServingMeasure.WEIGHT
+        assertEquals(SavedFoodEditResult.COMMITTED, repo.saveEquivalent(attached, desired, measure))
+        assertEquals(SavedFoodEditResult.ALREADY_MATCHES, MyFoodRepository(db).saveEquivalent(attached, desired, measure))
+        assertEquals(SavedFoodEditResult.CONFLICT, repo.attachBarcode(original, code))
+        assertEquals(SavedFoodEditResult.CONFLICT, repo.saveEquivalent(attached, desired.copy(equivalent_amount = 30.0), measure))
+        assertEquals(desired, repo.snapshot().single().food)
+        repo.save(food.copy(name = "Other"), "other")
+        val other = repo.snapshot().single { it.id == "other" }
+        assertEquals(SavedFoodEditResult.CONFLICT, repo.attachBarcode(other, code))
+        assertEquals(other, repo.snapshot().single { it.id == "other" })
+        repo.delete("target")
+        assertEquals(SavedFoodEditResult.CONFLICT, repo.saveEquivalent(attached, desired, measure))
+        assertEquals(SavedFoodEditResult.CONFLICT, repo.editFromCard(attached, desired))
+        assertEquals(listOf(other), repo.snapshot())
     }
 
     @Test fun `RL-28 PK-07 PK-09 packaged approval creates one library item and undo preserves the logged food`() = runBlocking {

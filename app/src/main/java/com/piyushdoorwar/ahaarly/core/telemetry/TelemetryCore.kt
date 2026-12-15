@@ -57,7 +57,7 @@ data class WriteAuditSummary(
     fun sanitized(): WriteAuditSummary? = takeIf {
         checked in 0..10_000 && duplicates in 0..checked && unobserved in 0..10_000 &&
             checked + unobserved in 1..10_000 &&
-            source in setOf("nutrition_sync", "hydration_sync", "my_food_save", "catalog_delivery") &&
+            source in setOf("nutrition_sync", "hydration_sync", "my_food_save", "my_food_edit", "catalog_delivery") &&
             conflicts in 0..10_000 && reconciled in 0..10_000 &&
             conflicts + reconciled <= checked + unobserved &&
             (source != "nutrition_sync" || conflicts == 0 && reconciled == 0) &&
@@ -72,6 +72,7 @@ data class WriteAuditSummary(
 internal fun writeAttemptAudit(source: String, outcome: String): WriteAuditSummary? {
     val allowed = when (source) {
         "my_food_save" -> setOf("acknowledged", "reconciled", "receipt_conflict", "uncertain")
+        "my_food_edit" -> setOf("acknowledged", "already_matches", "receipt_conflict", "uncertain")
         "catalog_delivery" -> setOf("acknowledged", "already_listed", "blocked", "retry_pending", "receipt_conflict", "uncertain")
         else -> return null
     }
@@ -336,7 +337,7 @@ object TelemetryScrubber {
             if (event.name == "write_audit") {
                 val audit = event.writeAudit?.sanitized() ?: return null
                 return TelemetryEvent("learning", "write_audit",
-                    screen = if (audit.source == "my_food_save" || audit.source == "catalog_delivery") "my_foods" else "day_chat", writeAudit = audit)
+                    screen = if (audit.source in setOf("my_food_save", "my_food_edit", "catalog_delivery")) "my_foods" else "day_chat", writeAudit = audit)
             }
             if (event.name == "harness_execution") {
                 val harness = event.harness?.sanitized() ?: return null

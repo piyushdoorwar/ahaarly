@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WriteAttemptAuditTest {
+    @Test fun `targeted edit matching state is not a verified operation receipt`() {
+        for (outcome in listOf("acknowledged", "already_matches", "receipt_conflict", "uncertain")) {
+            val audit = requireNotNull(writeAttemptAudit("my_food_edit", outcome))
+            assertEquals(0, audit.checked)
+            assertEquals(1, audit.unobserved)
+            assertEquals(0, audit.reconciled)
+            assertNotNull(audit.sanitized())
+        }
+        assertNull(writeAttemptAudit("my_food_edit", "reconciled"))
+    }
+
     @Test fun `local acknowledgement is not post-write verification`() {
         val committed = requireNotNull(writeAttemptAudit("my_food_save", "acknowledged"))
         assertEquals(0, committed.checked)

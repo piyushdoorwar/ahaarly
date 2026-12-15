@@ -132,7 +132,7 @@ test("RSI-03 hydration write audit has separate coverage and receipt decisions",
 
 test("RSI-03 local and catalog write decisions retain separate attempt denominators", () => {
   const q = dashboard.panels.find(p => p.id === 77).targets[0].query;
-  assert.match(q, /blob6 IN \('my_food_save','catalog_delivery'\)/);
+  assert.match(q, /blob6 IN \('my_food_save','my_food_edit','catalog_delivery'\)/);
   assert.match(q, /blob7 AS outcome/);
   assert.match(q, /unobserved_targets/);
   assert.match(q, /GROUP BY app_version, source, outcome/);

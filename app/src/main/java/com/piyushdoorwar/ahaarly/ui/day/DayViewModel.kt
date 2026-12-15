@@ -1240,17 +1240,33 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     internal fun saveCardFood(ref: FoodReference, food: MyFood, onSaved: () -> Unit) = runAction(status = "Saving on this device…") {
-        if (foodRepository.editFromCard(ref, food)) {
-            container.savedFoodFeedback.committed(edit = true)
-            onSaved()
-        } else showError("The saved food changed. Open its card again before editing.")
+        when (container.telemetry.observeSavedFoodEdit { foodRepository.editFromCard(ref, food) }) {
+            com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED -> {
+                container.savedFoodFeedback.committed(edit = true)
+                onSaved()
+            }
+            com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES -> {
+                android.widget.Toast.makeText(getApplication(), "Saved food already matches.", android.widget.Toast.LENGTH_SHORT).show()
+                onSaved()
+            }
+            com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT ->
+                showError("The saved food changed or the edit is invalid. Open its card again before editing.")
+        }
     }
 
     internal fun saveEquivalent(ref: FoodReference, food: MyFood, measure: ServingMeasure, onSaved: () -> Unit) = runAction(status = "Saving on this device…") {
-        if (foodRepository.saveEquivalent(ref, food, measure)) {
-            container.savedFoodFeedback.committed(edit = true)
-            onSaved()
-        } else showError("The saved food changed. Open it again to add the equivalent.")
+        when (container.telemetry.observeSavedFoodEdit { foodRepository.saveEquivalent(ref, food, measure) }) {
+            com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED -> {
+                container.savedFoodFeedback.committed(edit = true)
+                onSaved()
+            }
+            com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES -> {
+                android.widget.Toast.makeText(getApplication(), "Saved food already matches.", android.widget.Toast.LENGTH_SHORT).show()
+                onSaved()
+            }
+            com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT ->
+                showError("The saved food changed or the equivalent is invalid. Open it again to review.")
+        }
     }
 
     private suspend fun resolveAction(id: String, result: String): Boolean {
