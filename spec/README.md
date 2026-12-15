@@ -104,3 +104,5 @@ OB-L3 (Spec 21): Android consent-scoped durable onboarding milestone claims, Wor
 OB-L4 (Spec 21): consent-epoch daily foreground open, coarse age and cohort metadata, exact checkpoint return rates and coverage, Worker/Android/privacy/dashboard implementation; CI/live query acceptance pending.
 
 RSI-24/25 (Spec 33): fenced synthetic retrieval enrollment, atomic lifecycle tombstones, bounded reconciliation and post-provider rechecks implemented; real provider purge/backup validation remains planned. CI pending.
+
+PB-11a (Spec 18): sustained closed-loop ramp, payload validation, backup overlap and isolated origin-handover capacity harness v2 implemented; CI and actual VM-equivalent release-gate measurement pending.

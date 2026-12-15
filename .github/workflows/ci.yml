@@ -172,6 +172,20 @@ jobs:
           AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
           AHAARLY_CAPACITY_REPORT: ${{ runner.temp }}/ahaarly-capacity/report.json
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PB_11a_mixed_catalog_session_capacity --logger "console;verbosity=detailed"
+      - name: Sustained ramp, backup and isolated origin handover (PB-11a)
+        env:
+          AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+          AHAARLY_CAPACITY_REPORT: ${{ runner.temp }}/ahaarly-capacity/sustained.json
+          AHAARLY_CAPACITY_CLIENTS: '4'
+          AHAARLY_CAPACITY_CATALOG_ROWS: '1001'
+          AHAARLY_CAPACITY_SECONDS: '5'
+          AHAARLY_CAPACITY_RAMP: '2,4'
+          AHAARLY_CAPACITY_PACE_MS: '20'
+          AHAARLY_CAPACITY_ACCOUNT_LIMIT: '10000'
+          AHAARLY_CAPACITY_BACKUP: '1'
+          AHAARLY_CAPACITY_PG_CONTAINER: ${{ job.services.postgres.id }}
+          AHAARLY_CAPACITY_HANDOVER: '1'
+        run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PB_11a_mixed_catalog_session_capacity --logger "console;verbosity=detailed"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
