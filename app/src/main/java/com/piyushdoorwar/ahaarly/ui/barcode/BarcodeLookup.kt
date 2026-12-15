@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +89,7 @@ internal fun BarcodeLookup(
     val code = canonicalBarcode(input)
     val entryIssue = barcodeEntryIssue(input)
     var confirmSearch by remember { mutableStateOf(false) }
+    var returnToSearch by remember { mutableStateOf(false) }
     var searchRequest by remember { mutableStateOf<String?>(null) }
     val searching = searchRequest != null
     LaunchedEffect(searchRequest) {
@@ -193,7 +196,10 @@ internal fun BarcodeLookup(
         AlertDialog(onDismissRequest = { confirmSearch = false }, title = { Text("Search the web?") },
             text = { Text("Claude will search for this barcode using your own API key, up to three searches plus token charges. Only the barcode and product research instructions are sent. Verify the source before saving.") },
             confirmButton = { TextButton(onClick = { confirmSearch = false; error = null; searchRequest = code }) { Text("Search the web") } },
-            dismissButton = { TextButton(onClick = { confirmSearch = false }) { Text("Cancel") } })
+            dismissButton = {
+                val cancelFocus = rememberModalEntryFocus()
+                TextButton(onClick = { confirmSearch = false }, modifier = Modifier.focusRequester(cancelFocus)) { Text("Cancel") }
+            })
         return
     }
     AlertDialog(
@@ -209,12 +215,15 @@ internal fun BarcodeLookup(
                 if (request != null || searching) {
                     LinearProgressIndicator()
                 } else {
+                    val entryFocus = rememberModalEntryFocus()
+                    val focusSearch = returnToSearch && missing && updateRequired == null && onSeedMiss == null && code != null && recheck == null
                     updateRequired?.let {
                         UpdateRequiredNotice(updates, it, "Update Ahaarly to use the online barcode catalog.")
                     }
                     if (updateRequired == null || recheck == null) {
                         OutlinedTextField(
-                            input, { input = it; error = null; missing = false; unavailable = false },
+                            input, { input = it; error = null; missing = false; unavailable = false; returnToSearch = false },
+                            modifier = if (!focusSearch) Modifier.focusRequester(entryFocus) else Modifier,
                             colors = ahaarlyOutlinedFieldColors(), label = { Text("Barcode number") }, singleLine = true, readOnly = recheck != null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             isError = input.isNotBlank() && code == null,
@@ -236,7 +245,8 @@ internal fun BarcodeLookup(
                                 if (onLabelCapture != null) onLabelCapture(code, missing && !updateBlocked)
                                 else onCamera(code)
                             }) { Text("Photograph the label") }
-                            MissAction.SEARCH_WEB -> TextButton(onClick = { confirmSearch = true }) { Text("Search the web") }
+                            MissAction.SEARCH_WEB -> TextButton(onClick = { returnToSearch = true; confirmSearch = true },
+                                modifier = if (focusSearch) Modifier.focusRequester(entryFocus) else Modifier) { Text("Search the web") }
                             MissAction.ENTER_MANUALLY -> TextButton(onClick = {
                                 val food = recheck?.food ?: MyFood(barcode = code)
                                 latestMatch(BarcodeMatch(food, recheck?.id, editManually = true))
@@ -244,7 +254,7 @@ internal fun BarcodeLookup(
                         }
                     }
                     if (!missing && recheck == null) {
-                        TextButton(onClick = { error = null; unavailable = false; scanning = true }) { Text("Scan barcode") }
+                        TextButton(onClick = { error = null; unavailable = false; returnToSearch = false; scanning = true }) { Text("Scan barcode") }
                     }
                 }
             }
@@ -261,7 +271,10 @@ internal fun BarcodeLookup(
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            val cancelFocus = if (request != null || searching) rememberModalEntryFocus() else null
+            TextButton(onClick = onDismiss, modifier = cancelFocus?.let { Modifier.focusRequester(it) } ?: Modifier) { Text("Cancel") }
+        },
     )
 }
 

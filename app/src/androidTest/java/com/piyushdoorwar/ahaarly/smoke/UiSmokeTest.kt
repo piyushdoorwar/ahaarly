@@ -4,6 +4,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.SemanticsActions
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
@@ -218,6 +219,41 @@ class UiSmokeTest {
             compose.onNodeWithText("Actions").assertDoesNotExist()
             awaitFocus(open, "opener after Escape")
             compose.onNodeWithText("Invented draft").assertIsDisplayed()
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun LK_21_barcode_association_retry_preserves_input_and_returns_to_opener() {
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                var opened by remember { mutableStateOf(false) }
+                val opener = remember { FocusRequester() }
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(opened)
+                TextButton(onClick = { owner.capture(opener); opened = true },
+                    modifier = Modifier.focusRequester(opener)) { Text("Attach fixture barcode") }
+                if (opened) com.piyushdoorwar.ahaarly.ui.barcode.BarcodeAssociationSheet(
+                    "Fixture food", onClose = { opened = false },
+                    onConfirm = { _, done -> done(false) }, startScanning = false)
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Attach fixture barcode")
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        try {
+            instrumentation.setInTouchMode(false)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            activate(opener)
+            val entry = compose.onNodeWithText("Barcode number")
+            entry.performTextInput("01234567890128")
+            activate(compose.onNodeWithText("Confirm barcode"))
+            compose.onNodeWithText("Couldn't attach this barcode.", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("01234567890128").assertIsDisplayed()
+            activate(compose.onNodeWithText("Cancel"))
+            compose.waitUntil(5_000) { runCatching { opener.assertIsFocused(); true }.getOrDefault(false) }
         } finally {
             instrumentation.setInTouchMode(true)
         }

@@ -25,6 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,6 +62,9 @@ fun MyFoodEditor(
     var attemptedSave by remember(initial) { mutableStateOf(false) }
     var barcode by remember(initial) { mutableStateOf(initial.barcode) }
     var scanningBarcode by remember(initial) { mutableStateOf(false) }
+    val scanOpener = remember(initial) { FocusRequester() }
+    val nameFallback = remember(initial) { FocusRequester() }
+    val barcodeFocus = rememberModalFocusOwner()
     var name by remember(initial) { mutableStateOf(initial.name.orEmpty()) }
     var brand by remember(initial) { mutableStateOf(initial.brand.orEmpty()) }
     var size by remember(initial) { mutableStateOf(initial.size.orEmpty()) }
@@ -117,7 +123,7 @@ fun MyFoodEditor(
     }
     val identityField: @Composable (String) -> Unit = { key ->
         when (key) {
-            "name" -> OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Food name") },
+            "name" -> OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(nameFallback), colors = ahaarlyOutlinedFieldColors(), label = { Text("Food name") },
                 singleLine = true, enabled = !busy, isError = captureDetails && name.isBlank())
             "brand" -> OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Brand") },
                 singleLine = true, enabled = !busy, isError = captureDetails && brand.isBlank())
@@ -135,6 +141,7 @@ fun MyFoodEditor(
     }
     val close = { if (!busy) onDismiss() }
     Dialog(onDismissRequest = close) {
+        barcodeFocus.RestoreWhenClosed(scanningBarcode, preferFallback = barcode != null)
         Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
             Column(Modifier.modalEscape(close).padding(start = AhaarlySpacing.s, end = AhaarlySpacing.s, top = AhaarlySpacing.s, bottom = AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 DialogHeader(title, close)
@@ -148,7 +155,9 @@ fun MyFoodEditor(
                     if (initial.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                         com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(initial.sourceUrl)
                     barcode?.let { Text("Barcode $it", color = colors.muted) }
-                    if (captureDetails && barcode == null) TextButton(enabled = !busy, onClick = { scanningBarcode = true }) {
+                    if (captureDetails && barcode == null) TextButton(enabled = !busy,
+                        modifier = Modifier.focusRequester(scanOpener),
+                        onClick = { barcodeFocus.capture(scanOpener, nameFallback); scanningBarcode = true }) {
                         Text("Scan barcode (optional)")
                     }
                     FoodChangeSummary(saved, food)

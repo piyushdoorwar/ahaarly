@@ -118,11 +118,12 @@ fun ChatComposer(
     focusRequester: FocusRequester = remember(draftId) { FocusRequester() },
     canStopReply: Boolean = false,
     needsApiKey: Boolean = false,
+    barcodeFlowActive: Boolean = false,
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
     val attachmentOpener = remember(draftId) { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
-    modalFocus.RestoreWhenClosed(attachmentSheet != null)
+    modalFocus.RestoreWhenClosed(attachmentSheet != null || barcodeFlowActive)
     var focused by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Int?>(null) }
     val dictation = remember(draftId) { DictationStatus() }

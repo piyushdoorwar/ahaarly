@@ -18,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -31,10 +33,11 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 /** SC-19: one optional, dismissible action row; does not gate review or save. */
 @Composable
-internal fun BarcodeNudgeLine(label: String, enabled: Boolean, onScan: () -> Unit, onDismiss: () -> Unit) {
+internal fun BarcodeNudgeLine(label: String, enabled: Boolean, onScan: () -> Unit, onDismiss: () -> Unit,
+    scanModifier: Modifier = Modifier) {
     Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.s), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        TextButton(enabled = enabled, onClick = onScan) { Text(label) }
+        TextButton(enabled = enabled, onClick = onScan, modifier = scanModifier) { Text(label) }
         Text("For next time", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
             color = LocalAhaarlyColors.current.muted)
         TextButton(enabled = enabled, onClick = onDismiss) { Text("Not now") }
@@ -44,8 +47,9 @@ internal fun BarcodeNudgeLine(label: String, enabled: Boolean, onScan: () -> Uni
 /** Scan/enter only: no lookup, no product substitution, no network write. */
 @Composable
 internal fun BarcodeAssociationSheet(label: String, onClose: () -> Unit,
-    onConfirm: (String, (Boolean) -> Unit) -> Unit) {
-    var scanning by rememberSaveable { mutableStateOf(true) }
+    onConfirm: (String, (Boolean) -> Unit) -> Unit,
+    startScanning: Boolean = true) {
+    var scanning by rememberSaveable { mutableStateOf(startScanning) }
     var input by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf(false) }
     var busy by androidx.compose.runtime.remember { mutableStateOf(false) }
@@ -62,7 +66,9 @@ internal fun BarcodeAssociationSheet(label: String, onClose: () -> Unit,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("Confirm that this barcode belongs to " + label + ". Existing nutrition values will not change.")
-                OutlinedTextField(input, { input = it; error = false }, Modifier.fillMaxWidth(),
+                val entryFocus = if (!busy) rememberModalEntryFocus() else null
+                OutlinedTextField(input, { input = it; error = false },
+                    Modifier.fillMaxWidth().then(entryFocus?.let { Modifier.focusRequester(it) } ?: Modifier),
                     colors = ahaarlyOutlinedFieldColors(), label = { Text("Barcode number") }, singleLine = true, enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = input.isNotBlank() && code == null,
@@ -77,8 +83,10 @@ internal fun BarcodeAssociationSheet(label: String, onClose: () -> Unit,
         }, confirmButton = {
             TextButton(enabled = code != null && !busy,
                 modifier = Modifier.semantics { if (!busy) entryIssue?.let { stateDescription = it } }, onClick = {
-                busy = true
-                onConfirm(requireNotNull(code)) { attached -> busy = false; error = !attached }
+                if (!busy && code != null) {
+                    busy = true
+                    onConfirm(code) { attached -> busy = false; error = !attached }
+                }
             }) { Text("Confirm barcode") }
         }, dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Cancel") } })
 }

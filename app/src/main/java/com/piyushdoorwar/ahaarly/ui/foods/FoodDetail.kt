@@ -77,6 +77,8 @@ internal fun FoodDetailPage(
     val editOpener = remember(ref.id) { FocusRequester() }
     val deleteOpener = remember(ref.id) { FocusRequester() }
     val barcodeOpener = remember(ref.id) { FocusRequester() }
+    val recheckOpener = remember(ref.id) { FocusRequester() }
+    val nudgeOpener = remember(ref.id) { FocusRequester() }
     val updateOpener = remember(ref.id) { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
     modalFocus.RestoreWhenClosed(modalActive)
@@ -101,10 +103,14 @@ internal fun FoodDetailPage(
                 .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
             verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
         ) {
-            FoodIdentity(food, onRecheck)
+            FoodIdentity(food, onRecheck?.let { action ->
+                { modalFocus.capture(recheckOpener, editOpener); action() }
+            }, Modifier.focusRequester(recheckOpener))
             FoodLabelInsights(food)
             SavedCatalogContribution(food, catalogStatus, onShareCatalog)
-            if (showBarcodeNudge && onAddBarcode != null) BarcodeNudgeLine("Add barcode", true, onAddBarcode, onDismissBarcodeNudge)
+            if (showBarcodeNudge && onAddBarcode != null) BarcodeNudgeLine("Add barcode", true,
+                { modalFocus.capture(nudgeOpener, editOpener); onAddBarcode() }, onDismissBarcodeNudge,
+                scanModifier = Modifier.focusRequester(nudgeOpener))
             if (barcodeMatch) Text("This barcode is already in My Foods.", color = colors.muted)
             MacroSplit(food)
             NutritionFactsLabel(food)
@@ -145,7 +151,7 @@ private fun SavedCatalogContribution(food: MyFood, state: String?, onShare: (() 
 }
 
 @Composable
-private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
+private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?, recheckModifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
     val details: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
@@ -182,12 +188,12 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
         if (maxWidth >= 300.dp * fontScale) {
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 Box(Modifier.weight(1f)) { details() }
-                LinkedBarcode(barcode, onRecheck)
+                LinkedBarcode(barcode, onRecheck, recheckModifier)
             }
         } else {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 details()
-                Box(Modifier.align(Alignment.End)) { LinkedBarcode(barcode, onRecheck) }
+                Box(Modifier.align(Alignment.End)) { LinkedBarcode(barcode, onRecheck, recheckModifier) }
             }
         }
     }
@@ -195,7 +201,7 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit) {
+private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
     val label = "Re-check catalog"
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -210,7 +216,7 @@ private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit) {
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
             tooltip = { PlainTooltip { Text(label) } },
             state = rememberTooltipState(),
-        ) { HeaderIcon(AppIcons.refresh, label, Modifier, tint = colors.accent, onClick = onRecheck) }
+        ) { HeaderIcon(AppIcons.refresh, label, modifier, tint = colors.accent, onClick = onRecheck) }
     }
 }
 

@@ -803,6 +803,7 @@ fun DayScreen(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
+                barcodeFlowActive = barcodeOpen || barcodeMatch != null || barcodeReview != null || labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
                 focusRequester = composerFocus, canStopReply = action.canStopReply, needsApiKey = needsApiKey,
             )

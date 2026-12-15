@@ -167,7 +167,7 @@ fun MyFoodsScreen(
         barcodeMatch = selected.id == matchedSavedId,
         catalogStatus = catalogReceipts.firstOrNull { it.foodId == selected.id }?.state,
         onShareCatalog = if (vm.canReviewSavedCatalog(selected.food)) ({ vm.shareReviewedSavedFood(selected) }) else null,
-        modalActive = edit || barcodeOpen || attachBarcodeTo != null || deletion != null || storing,
+        modalActive = edit || barcodeOpen || match != null || attachBarcodeTo != null || deletion != null || storing,
         onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
             { attachBarcodeTo = selected }
         } else null,
@@ -459,6 +459,10 @@ fun FoodEditorChatScreen(
     var reporting by remember(session.id) { mutableStateOf<ReportTarget?>(null) }
     var expandedReport by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var attachDraftBarcode by remember(session.id) { mutableStateOf<MyFood?>(null) }
+    val draftBarcodeOpener = remember(session.id) { FocusRequester() }
+    val draftBarcodeFocus = rememberModalFocusOwner()
+    draftBarcodeFocus.RestoreWhenClosed(attachDraftBarcode != null || review || sharing != null,
+        preferFallback = session.food.barcode != null)
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
 
     fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null, turnOffSharing: Boolean = false) {
@@ -590,8 +594,9 @@ fun FoodEditorChatScreen(
                         if (!session.seeding && barcodeDismissals?.let { BarcodeNudges.eligible(session.food, false, it,
                             foods.filterNot { ref -> ref.id == session.foodId }.map { ref -> ref.food }) } == true) {
                             BarcodeNudgeLine("Scan barcode", !session.action.busy && !saving && !review,
-                                onScan = { attachDraftBarcode = session.food },
-                                onDismiss = { BarcodeNudges.key(session.food)?.let(vm::dismissBarcodeNudge) })
+                                onScan = { draftBarcodeFocus.capture(draftBarcodeOpener, reviewOpener); attachDraftBarcode = session.food },
+                                onDismiss = { BarcodeNudges.key(session.food)?.let(vm::dismissBarcodeNudge) },
+                                scanModifier = Modifier.focusRequester(draftBarcodeOpener))
                         }
                         if (session.captureMode) CaptureGapCard(session, enabled = !session.action.busy && !saving && !review,
                             onAnswer = { key, value -> vm.answerCaptureGap(key, value) }, onPhoto = vm::requestCapturePhoto)
