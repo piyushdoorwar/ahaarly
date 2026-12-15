@@ -128,16 +128,16 @@ internal static partial class AdminViews
             var product = version.Product;
             var status = AvailabilityBadge(version.Retired);
             rows.Append($"""
-                <tr><td><a href="/admin/catalog/{product.Barcode}">{H(product.Name)}</a></td><td>{status}</td>
-                <td class="mono">{H(product.Barcode)}</td><td>{Show(product.Brand)}</td><td>{Show(product.Quantity)}</td>
+                <tr><td class="catalog-product"><a href="/admin/catalog/{product.Barcode}">{H(product.Name)}</a><span class="review-brand">{Show(product.Brand)}</span></td><td>{status}</td>
+                <td class="mono">{H(product.Barcode)}</td><td>{Show(product.Quantity)}</td>
                 <td>{product.Nutrients?.GetValueOrDefault("kcal"):0.###} / 100 {H(product.Basis)}</td>
                 <td>{Source(product.Source)}</td><td>{version.Version}</td><td>{Date(version.UpdatedAt)}</td></tr>
                 """);
         }
         var checkedValue = retired ? "checked" : "";
         var table = rows.Length == 0 ? Notice("No products match this search.", "empty") : $"""
-            <div class="scroll"><table>
-            <thead><tr><th>Product</th><th>Status</th><th>Barcode</th><th>Brand</th><th>Pack</th><th>Energy (kcal)</th>
+            <div class="scroll"><table class="catalog-table">
+            <thead><tr><th>Product / brand</th><th>Status</th><th>Barcode</th><th>Pack</th><th>Energy (kcal)</th>
             <th>Source</th><th>Version</th><th>Last change</th></tr></thead><tbody>{rows}</tbody></table></div>
             """;
         return Page("Product catalog", $"""
@@ -145,8 +145,9 @@ internal static partial class AdminViews
             <form class="filters" action="/admin/catalog">
                 <label class="search">Search by barcode, name or brand<span class="search-field">{Icon("search")}<input type="search" name="q" value="{H(query)}" maxlength="200"></span></label>
                 <label class="check"><input type="checkbox" name="retired" value="1" {checkedValue}> Show retired</label>
-                <button>Search</button>
+                <button>Search</button><a class="button" href="/admin/catalog">Clear filters</a>
             </form>
+            <div class="review-queue-summary"><strong>{result.Products.Count()} product(s) on this page</strong><p>{(retired ? "Includes retired products." : "Approved, non-retired products.")}</p></div>
             {table}
             {Pagination(page, result.NextPage.HasValue, "/admin/catalog", "&q=" + Uri.EscapeDataString(query) + (retired ? "&retired=1" : ""))}
             """);
@@ -324,9 +325,9 @@ internal static partial class AdminViews
         });
         var items = groups.Length == 0 ? Notice(filter.Active ? "No drafts match these filters." : "No drafts waiting for review.", "empty") : $"""
             <form method="post" data-review-bulk action="{Link("/admin/review/bulk")}">
+                {(eligibleGroups == 0 ? "" : $"""<div class="actions review-bulk-actions" data-bulk-toolbar><div class="bulk-summary"><strong data-bulk-count>{eligibleGroups} eligible product group(s) on this page</strong><p>Select one operator draft per group.</p></div><div class="bulk-controls"><button type="button" class="text-button" data-bulk-clear hidden>Clear selection</button><button type="submit" class="primary" data-bulk-approve>Approve selected drafts</button></div></div>""")}
                 <div class="scroll"><table class="review-table"><thead><tr><th scope="col">Bulk approval</th><th scope="col">Product / brand</th><th scope="col">Barcode</th><th scope="col">Source</th><th scope="col">Drafts</th>
                     <th scope="col">Latest submission</th></tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
-                {(eligibleGroups == 0 ? "" : $"""<div class="actions review-bulk-actions"><p>{eligibleGroups} eligible product group(s) on this page. Select one draft per group.</p><button class="primary">Approve selected drafts</button></div>""")}
             </form>
             """;
         return Page("Review queue", $"""

@@ -430,7 +430,12 @@ try {
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("link", { name: "Masala Chana" }).waitFor();
   await page.getByText("Approved", { exact: true }).waitFor();
+  assert.equal(await page.locator(".catalog-product .review-brand").first().evaluate(el=>getComputedStyle(el).display), "block");
+  assert.match(await page.locator(".review-queue-summary").innerText(), /product\(s\) on this page/);
   await page.screenshot({ path: join(output, "admin-catalog.png"), fullPage: true });
+  await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
+  await page.screenshot({path:join(output,"admin-catalog-dark.png"),fullPage:true});
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
   const catalogLink = page.getByRole("link", { name: "Masala Chana" });
   assert(await catalogLink.evaluate(node => node.getBoundingClientRect().height) < 44,
     "Desktop catalog keeps its compact row link");
@@ -564,10 +569,22 @@ try {
   assert.equal(await rows.count(), 12);
   await assertFilters();
 
+  const bulkToolbar = page.locator("[data-bulk-toolbar]");
+  const approveSelected = bulkToolbar.getByRole("button", {name:"Approve selected drafts",exact:true});
+  assert(await approveSelected.isDisabled());
+  assert.match(await bulkToolbar.locator("[data-bulk-count]").innerText(), /^0 selected/);
+  await rows.first().locator("input[name=draft]").check();
+  assert(await approveSelected.isEnabled());
+  assert.match(await bulkToolbar.locator("[data-bulk-count]").innerText(), /^1 selected/);
+  await bulkToolbar.getByRole("button",{name:"Clear selection"}).click();
+  assert(await approveSelected.isDisabled());
+  assert.equal(await rows.first().locator("input[name=draft]").isChecked(),false);
   const firstBulk = await rows.nth(0).getAttribute("data-review-row");
   const secondBulk = await rows.nth(1).getAttribute("data-review-row");
   for (const id of [firstBulk,secondBulk])
     await page.locator('tr[data-review-row="' + id + '"] input[name=draft]').check();
+  assert.match(await bulkToolbar.locator("[data-bulk-count]").innerText(), /^2 selected/);
+  await page.screenshot({path:join(output,"admin-review-bulk-selected.png"),fullPage:true});
   await measuredAdminPost(page, page.getByRole("button", {name:"Approve selected drafts",exact:true}),
     "bulk-approve", {mode:"throttled"});
   await page.getByRole("status").filter({hasText:"Selected drafts approved."}).waitFor();

@@ -163,7 +163,38 @@ for (const form of forms) {
   const status = document.createElement("p");
   status.className = "admin-form-status";
   status.setAttribute("role", "status");
-  form.append(status);
+  const bulkToolbar = form.querySelector("[data-bulk-toolbar]");
+  const bulkCount = bulkToolbar?.querySelector("[data-bulk-count]");
+  const bulkApprove = bulkToolbar?.querySelector("[data-bulk-approve]");
+  const bulkClear = bulkToolbar?.querySelector("[data-bulk-clear]");
+  const bulkChoices = [...form.querySelectorAll('[name="draft"]')];
+  const selectedDrafts = () => bulkChoices.filter(control => !control.disabled &&
+    (control.type === "checkbox" ? control.checked : !!control.value));
+  const refreshBulk = () => {
+    if (!bulkToolbar) return;
+    const count = selectedDrafts().length;
+    const summary = count + " selected · " + bulkChoices.length + " eligible";
+    if (bulkCount.textContent !== summary) bulkCount.textContent = summary;
+    bulkApprove.disabled = count === 0;
+    bulkClear.disabled = count === 0;
+  };
+  if (bulkToolbar) {
+    bulkToolbar.append(status);
+    bulkCount.setAttribute("aria-live", "polite");
+    bulkClear.hidden = false;
+    form.addEventListener("change", refreshBulk);
+    bulkClear.addEventListener("click", () => {
+      if (active || uncertain) return;
+      for (const choice of bulkChoices) {
+        if (choice.type === "checkbox") choice.checked = false;
+        else choice.value = "";
+      }
+      refreshBulk();
+      bulkChoices[0]?.focus();
+    });
+    window.addEventListener("pageshow", refreshBulk);
+    refreshBulk();
+  } else form.append(status);
 
   // Block repeat activation before native submission starts. A second native
   // navigation attempt may otherwise interrupt the first in some browsers.
@@ -194,6 +225,11 @@ for (const form of forms) {
     if (method === "post" && uncertain) {
       event.preventDefault();
       status.textContent = "Check the current record and acknowledge the uncertain submission before retrying.";
+      return;
+    }
+    if (form.matches("[data-review-bulk]") && selectedDrafts().length === 0) {
+      event.preventDefault();
+      status.textContent = "Select at least one eligible draft.";
       return;
     }
     const controls = [...form.elements].filter(control =>

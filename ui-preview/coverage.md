@@ -72,3 +72,5 @@ LK-24/25/26 additional synthetic timing coverage: saved-food deletion, API key r
 
 
 WS-14a/initial WS-14b: authenticated `backend/tests/e2e/admin-preview.mjs` captures the actual shared shell and review queue in light/dark and narrow dark, checks neutral header height, separate brand, wrapping product names, flush table geometry, page count and touch targets. Existing action timing, continuity and native form tests remain. CI and live acceptance pending.
+
+WS-14b: real catalog light/dark and selected bulk toolbar captures; browser assertions for grouped brand, page count, selection count, clear and zero-selection disabled state, existing transport recovery. CI/live acceptance pending.

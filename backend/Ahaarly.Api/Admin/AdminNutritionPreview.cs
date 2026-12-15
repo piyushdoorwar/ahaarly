@@ -21,13 +21,13 @@ internal static class AdminNutritionPreview
         var visible = result.Labels.OrderBy(l => l.Kind == "warning" ? 0 : 1).Take(2).ToArray();
         var more = result.Labels.Count(l => l.Kind == "warning") - visible.Count(l => l.Kind == "warning");
         var strengths = result.Labels.Count(l => l.Kind == "positive") - visible.Count(l => l.Kind == "positive");
+        var incomplete = result.Checks.Any(c => c.Outcome == "not_checked");
         return $"""
-            <div class="nutrition-compact"><small>Latest draft · provisional</small>
+            <div class="nutrition-compact"><small>Latest draft · provisional{(incomplete ? " · Some nutrition checks unavailable." : "")}</small>
             <div class="nutrition-pills">{string.Join("", visible.Select(l => Pill(l, null)))}
             {(more > 0 ? $"<span class=\"nutrition-pill concern\">+{more} more concerns</span>" : "")}
             {(strengths > 0 ? $"<small>+{strengths} more strengths</small>" : "")}</div>
-            {(visible.Length == 0 ? "<small>No applicable badges from these values.</small>" : "")}
-            {(result.Checks.Any(c => c.Outcome == "not_checked") ? "<small>Some nutrition checks unavailable.</small>" : "")}</div>
+            {(visible.Length == 0 ? "<small>No applicable badges from these values.</small>" : "")}</div>
             """;
     }
 
