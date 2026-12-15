@@ -259,6 +259,94 @@ async function criticalFixture(browser, mode, kind) {
   }finally{await context.close();}
 }
 
+// MF-16, ST-05b, BK-16a: measure destructive confirmations against synthetic
+// persisted state, including partial remote completion rather than assuming rollback.
+async function destructiveFixture(browser,mode,kind) {
+  const context=await browser.newContext({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+  const page=await context.newPage();
+  try {
+    await page.goto(url);
+    await page.evaluate(({kind,key})=>{
+      const s=Ahaarly.seed();s.signed=true;s.settings.key=true;
+      if(kind==="drive"){s.drive=true;s.driveFiles=[{id:101},{id:102}];}
+      localStorage.setItem(key,JSON.stringify(s));
+    },{kind,key:storageKey});
+    await page.reload();
+    await page.locator("#preview-size").selectOption("412");
+    const app=page.locator("#app");
+    const before=await snapshot(page);
+    const target=before.foods[0];
+    if(kind==="delete"){
+      await app.getByRole("button",{name:"My Foods",exact:true}).click();
+      await app.getByRole("button",{name:target.name,exact:true}).click();
+      await app.getByRole("button",{name:"Delete "+target.name,exact:true}).click();
+    }else{
+      await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await app.getByRole("button",{name:"Settings",exact:true}).click();
+      await app.getByRole("button",{name:kind==="key"?"AI setup":"Backup",exact:true}).click();
+      if(kind==="key"){
+        await app.getByRole("button",{name:"API key options",exact:true}).click();
+        await app.getByRole("button",{name:"Remove key",exact:true}).click();
+      }else{
+        await app.getByRole("button",{name:"Google Drive options",exact:true}).click();
+        await app.getByRole("button",{name:"Delete backups from Drive",exact:true}).click();
+      }
+    }
+    const title=kind==="delete"?"Delete saved food?":kind==="key"?"Remove API key?":"Delete backups from Drive?";
+    const initial=kind==="delete"?"Delete":kind==="key"?"Remove":"Delete backups";
+    const pendingText=kind==="delete"?"Deleting…":kind==="key"?"Removing…":"Deleting backups…";
+    const failureMode=kind==="delete"?"saved-food-delete-failure":kind==="key"?"key-removal-failure":"drive-delete-failure";
+    const error=kind==="delete"?"Couldn't delete the saved food. Try again.":kind==="key"?"Couldn't remove the key. Your existing key is still saved. Try again.":"Some backup copies may have been deleted. Retry deletion to remove remaining copies.";
+    const dialog=app.getByRole("dialog",{name:title,exact:true});
+    const selectMode=value=>page.locator("#preview-connections").selectOption(value);
+    const assertUnrelated=state=>{
+      for(const k of ["foodLog","drinks","chats","calls"])assert.deepEqual(state[k],before[k],k+" preserved");
+      if(kind!=="delete")assert.deepEqual(state.foods,before.foods);
+      if(kind!=="key")assert.deepEqual(state.settings,before.settings);
+      if(kind!=="drive")assert.deepEqual(state.driveFiles,before.driveFiles);
+    };
+    const submit=async(label,buttonLabel,expected)=>{
+      await measure(page,dialog.getByRole("button",{name:buttonLabel,exact:true}),
+        {selector:".overlay:not([inert]) .dialog",contains:title},pendingText,buttonLabel,kind+"-"+label);
+      const pending=dialog.getByRole("button",{name:pendingText,exact:true});
+      assert.ok(await pending.isDisabled(),"Repeated mutation is blocked");
+      assert.ok(await dialog.getByRole("button",{name:"Cancel",exact:true}).isDisabled());
+      await pending.evaluate(e=>e.click());
+      const observed=await snapshot(page);
+      assert.deepEqual(observed,expected,"No persistence before acknowledgement");
+    };
+    await selectMode(mode==="normal"?"working":mode==="slow"?"slow-response":mode==="failure"?failureMode:"offline");
+    if(mode==="offline")await context.setOffline(true);
+    await submit(mode,initial,before);
+    if(mode==="failure"||kind==="drive"&&mode==="offline"){
+      await dialog.getByText(mode==="offline"?"No connection. Try again.":error,{exact:true}).waitFor();
+      const failed=await snapshot(page);
+      assertUnrelated(failed);
+      if(kind==="drive"&&mode==="failure"){
+        assert.deepEqual(failed.driveFiles,before.driveFiles.slice(1),"Partial remote deletion stays visible");
+        assert.equal(failed.drive,true);
+      }else assert.deepEqual(failed,before,"Failure retains the original state");
+      if(mode==="offline")await context.setOffline(false);
+      await selectMode("working");
+      await submit("retry","Retry",failed);
+    }
+    await dialog.waitFor({state:"hidden"});
+    const after=await snapshot(page);
+    assertUnrelated(after);
+    if(kind==="delete"){
+      assert.deepEqual(after.foods,before.foods.filter(f=>f.id!==target.id));
+      await app.getByRole("heading",{name:"My Foods",exact:true}).waitFor();
+    }else if(kind==="key"){
+      assert.deepEqual(after.settings,{...before.settings,key:false});
+      assert.equal(after.keyCleanupPending,false);
+      await app.getByText("Not set up",{exact:true}).waitFor();
+    }else{
+      assert.deepEqual(after.driveFiles,[]);
+      assert.equal(after.drive,true,"Deleting backups does not disconnect Drive");
+    }
+  }finally{await context.close();}
+}
+
 async function run(){
   await ready();
   fs.mkdirSync(output,{recursive:true});
@@ -275,12 +363,18 @@ async function run(){
         catch(e){failures.push({mode,kind,error:String(e.message)});console.error(mode,kind,e);}
       }
     }
+    for(const kind of ["delete","key","drive"]){
+      for(const mode of ["normal","slow","offline","failure"]){
+        try{await destructiveFixture(browser,mode,kind);}
+        catch(e){failures.push({mode,kind,error:String(e.message)});console.error(mode,kind,e);}
+      }
+    }
   }finally{
     await browser.close();
     fs.writeFileSync(path.join(output,"interaction-feedback-timing.json"),
       JSON.stringify({scope:"synthetic browser fixtures; frame opportunity, not physical paint",budgetMs,samples,failures},null,2));
   }
   assert.equal(failures.length,0,"LK-24/25 interaction timing or terminal-state regressions");
-  assert.equal(samples.length,25);
+  assert.equal(samples.length,41);
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.kill());

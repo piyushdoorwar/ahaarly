@@ -1851,7 +1851,7 @@ function startDriveActionFixture(modal, action) {
     }
     draw();
     if (ui.modal) focusOverlay();
-  },350);
+  },mode === "slow-response" ? 2000 : 650);
 }
 // ST-05b: the confirmation owns the operation until both deletion and cleanup succeed.
 function startKeyRemovalFixture(modal) {
@@ -1876,7 +1876,7 @@ function startKeyRemovalFixture(modal) {
     }
     draw();
     if (ui.modal) focusOverlay();
-  },350);
+  },mode === "slow-response" ? 2000 : 650);
 }
 // GA-L2a: acceptance must be acknowledged before entering the pending account gate.
 function startAccountDeletionFixture(modal) {
