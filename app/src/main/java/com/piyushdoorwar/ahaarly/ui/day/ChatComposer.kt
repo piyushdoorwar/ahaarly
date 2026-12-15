@@ -119,6 +119,8 @@ fun ChatComposer(
     canStopReply: Boolean = false,
     needsApiKey: Boolean = false,
     barcodeFlowActive: Boolean = false,
+    mealPlanAction: String? = null,
+    onMealPlan: (() -> Unit)? = null,
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
     val attachmentOpener = remember(draftId) { FocusRequester() }
@@ -273,6 +275,10 @@ fun ChatComposer(
             if (onBarcode != null) AttachmentAction("Scan barcode", AppIcons.packagedFood, enabled = enabled) {
                 closeAttachments()
                 onBarcode()
+            }
+            if (mealPlanAction != null && onMealPlan != null) AttachmentAction(mealPlanAction, AppIcons.calendar, enabled = enabled) {
+                closeAttachments()
+                onMealPlan()
             }
         }
         AttachmentSheet.Camera -> DraftCameraSheet(
