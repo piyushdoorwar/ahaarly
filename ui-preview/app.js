@@ -858,7 +858,7 @@ function restoreFocus(snapshot) {
   const valid = snapshot && snapshot.page === currentPage && snapshot.modal === currentModal;
   const matching = valid ? nodes.filter(node => focusKey(node) === snapshot.key) : [];
   const selected = V.modalFocusIndex(matching.length, valid ? snapshot.ordinal : -1);
-  const safeCancel = ["rename","clearUsage","accountDeletion","removeKey","signOut"].includes(currentModal) ? nodes.find(node => node.getAttribute("aria-label") === "Cancel" || node.textContent.trim() === "Cancel") : null;
+  const safeCancel = ["rename","clearUsage","accountDeletion","removeKey","signOut","webSearchFixture"].includes(currentModal) ? nodes.find(node => node.getAttribute("aria-label") === "Cancel" || node.textContent.trim() === "Cancel") : null;
   const usageFallback = !dialog && valid && currentPage === "usage" && ui.usageCleared
     ? nodes.find(node => node.closest(".usage-period") && node.getAttribute("aria-pressed") === "true") : null;
   // ST-05b / LK-21: the saved-key overflow vanishes after deletion; prefer the
@@ -869,8 +869,10 @@ function restoreFocus(snapshot) {
       nodes.find(node => node.textContent.trim() === "Get a key" || node.getAttribute("aria-label") === "Get a key") : null;
   const keepEditing = currentModal === "discardChanges" && currentPage === "profile"
     ? nodes.find(node => node.getAttribute("aria-label") === "Keep editing" || node.textContent.trim() === "Keep editing") : null;
+  const barcodeEntry = currentModal === "barcode" && !ui.busy
+    ? nodes.find(node => node.name === "code" || node.getAttribute("aria-label") === "Barcode number") : null;
   const target = selected >= 0 ? matching[selected] : dialog
-    ? keepEditing || safeCancel || dialog.querySelector('.dialog-header button:not([disabled])') || dialog
+    ? keepEditing || safeCancel || barcodeEntry || dialog.querySelector('.dialog-header button:not([disabled])') || dialog
     : usageFallback || keyRemovalFallback || nodes.find(node => node.getAttribute("aria-label") === "Back") || nodes[0] || app.querySelector("h1");
   if (!target) return;
   if (target.tagName === "H1") target.tabIndex = -1;
@@ -2492,6 +2494,9 @@ function dispatch(action) {
       if (food?.code && !ui.busy) lookup(food.code, { origin: "foods", recheck: true, savedId: a, linked: true });
       break;
     }
+    case "barcodeRescan":
+      if (m.id === "barcode" && !ui.busy) open("scanner", { ...data, code: draft.code ?? data.code ?? "" }, true);
+      break;
     case "lookup": lookup(value(draft.code ?? data.code), data); break;
     case "scanSample": lookup(V.product.code, data); break;
     case "scanUnknown": lookup(V.unknownBarcode, data); break;
@@ -2501,6 +2506,8 @@ function dispatch(action) {
       if (!code) break;
       const food = {...V.product, name:"Sample oat flakes", brand:"Example brand", code,
         webResult:true, sourceUrl:"https://example.invalid/sample-product", id:data.savedId};
+      // Return to the owning barcode dialog before replacing it with the product review.
+      close();
       open(data.origin === "day" ? "packaged" : "foodEditor",
         {...data,food,barcode:true},true);
       break;

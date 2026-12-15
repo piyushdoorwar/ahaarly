@@ -22,3 +22,14 @@ test("LK-27 the barcode dialog disables Look up with its reason", () => {
   assert.equal(footerFor("123").reason, "Enter a valid 8, 12, 13 or 14 digit barcode.");
   assert.equal(footerFor(V.product.code).reason, "");
 });
+
+ test("LK-21 barcode rescan and nested web confirmation preserve the owning modal", () => {
+  const s = V.seed();
+  const flat = n => [n, ...(n.children || []).flatMap(flat)];
+  const nodes = data => flat(V.overlay(s, {page:"chat", fields:{}, modal:{id:"barcode", data, draft:{code:V.product.code}}}));
+  assert.deepEqual(nodes({}).find(n=>n.label==="Scan barcode").action, ["barcodeRescan"]);
+  const web = nodes({missing:true, code:V.product.code}).find(n=>n.label==="Search the web (sample)");
+  assert.equal(web.action[0], "open");
+  assert.equal(web.action[1], "webSearchFixture");
+  assert.notEqual(web.action[3], true);
+});

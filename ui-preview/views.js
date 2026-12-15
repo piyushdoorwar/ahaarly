@@ -1590,7 +1590,7 @@ const Ahaarly = (() => {
           update,
           field("Barcode number", "code", draft.code ?? data.code ?? "", "numeric"),
           data.missing ? [t(missing, "bodyMedium", "warning"), button("Photograph the label", ["barcodeFallback", true], "text"),
-            !data.seed && button("Search the web (sample)", open("webSearchFixture", data, true), "text"), manual] : button("Scan barcode", open("scanner", data, true), "text"),
+            !data.seed && button("Search the web (sample)", open("webSearchFixture", data), "text"), manual] : button("Scan barcode", ["barcodeRescan"], "text"),
           data.problem && t(data.problem, "bodyMedium", "warning"),
           !data.missing && (data.unavailable || blocked && D.canonicalBarcode(draft.code ?? data.code)) &&
             [button("Photograph the label", ["barcodeFallback", true], "text"), manual],
