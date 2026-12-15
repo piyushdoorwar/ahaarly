@@ -114,6 +114,39 @@ public sealed class EngineeringEvidencePipelineTests
     }
 
     [Fact]
+    public async Task RSI_11_new_fixture_does_not_reuse_legacy_constructor_receipt()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new LearningDraftDb(new DbContextOptionsBuilder<LearningDraftDb>()
+            .UseSqlite(connection).Options, new Clock());
+        await db.Database.EnsureCreatedAsync();
+        var candidate = await new EngineeringDefectIntake(new LearningDraftStore(db))
+            .SubmitAggregateAsync(Key.Skill, Key.Code, Key.BaseVersion, 30, 3);
+        var item = (await new LearningReviewStore(db).DetailAsync(candidate.CandidateId, default))!;
+        var store = new EngineeringReproductionStore(db);
+        Assert.Equal(EngineeringProbeStatus.NotReproduced,
+            (await store.RunAsync(candidate.CandidateId, item.Candidate.Fingerprint)).Status);
+        // Synthetic upgrade fixture: simulate an existing v1 observation without
+        // changing the production receipt writer or immutable-history guard.
+        await db.Database.ExecuteSqlRawAsync("UPDATE engineering_reproductions SET \"FixtureVersion\" = 1");
+        db.ChangeTracker.Clear();
+        var before = await db.EngineeringReproductions.AsNoTracking().SingleAsync();
+        var upgraded = (await new LearningReviewStore(db).DetailAsync(candidate.CandidateId, default))!;
+        Assert.Equal(EngineeringProbeStatus.NotRun, upgraded.EngineeringProbe!.Value.Status);
+        Assert.Equal(EngineeringProbeStatus.NotReproduced,
+            (await store.RunAsync(candidate.CandidateId, item.Candidate.Fingerprint)).Status);
+        var rows = await db.EngineeringReproductions.AsNoTracking().ToListAsync();
+        Assert.Equal(2, rows.Count);
+        var legacy = Assert.Single(rows.Where(row => row.FixtureVersion == 1));
+        Assert.Equal(before.Id, legacy.Id);
+        Assert.Equal(before.Result, legacy.Result);
+        Assert.Equal(before.CreatedAt, legacy.CreatedAt);
+        Assert.Single(rows.Where(row => row.FixtureVersion == 2));
+        Assert.Equal(3, await db.Audit.CountAsync());
+    }
+
+    [Fact]
     public async Task RSI_11_wire_probe_checks_serialized_response_and_classifies_failures()
     {
         Assert.Equal(2, EngineeringReproductionStore.FixtureVersion);
