@@ -125,22 +125,25 @@ internal static partial class AdminViews
         var rows = new StringBuilder();
         foreach (var row in pending)
             rows.Append($"""
-                <section class="panel"><h2>{H(row.Email)}</h2>
-                <p>Requested {H(row.RequestedAt.ToString("u"))} · Reference {row.Id}</p>
-                <p>Deletion is irreversible. Copy the verified email for the confirmation message.</p>
+                <article class="panel operations-card deletion-card"><header class="operations-card-heading"><div><small>Verified email</small><h2>{H(row.Email)}</h2></div>{Badge("check", "schedule", "Pending deletion")}</header>
+                <dl class="operations-meta"><div><dt>Requested (UTC)</dt><dd>{H(row.RequestedAt.ToString("u"))}</dd></div><div><dt>Request reference</dt><dd><code>{row.Id}</code></dd></div></dl>
+                <section class="destructive-zone"><h3>Permanent account deletion</h3><p>Deletion is irreversible. Copy the verified email for the confirmation message.</p>
                 <form action="/admin/account-deletions/{row.Id}" method="post">
                     <label>Type the request reference<input name="confirmReference" required></label>
-                    <button class="danger" type="submit">Delete account</button>
-                </form></section>
+                    <div class="actions" data-admin-action-bar><button class="danger" type="submit">Delete account</button></div>
+                </form></section></article>
                 """);
-        return Page("Account deletion requests", rows.Length == 0 ? Notice("No pending requests.", "empty") : rows.ToString());
+        return Page("Account deletion requests", $"""
+            <section class="operations-summary"><h2>Deletion requests</h2><p>{pending.Count} pending request(s) shown · oldest first, up to 100.</p></section>
+            {(rows.Length == 0 ? Notice("No pending requests.", "empty") : rows.ToString())}
+            """);
     }
 
     internal static IResult AccountDeleted(string email) => Page("Account deleted", $"""
         {Notice("Account deleted.", "success")}
-        <section class="panel"><p>Send the deletion confirmation to the verified address now:
-        {H(email)}. The address is not retained in the deletion record.</p>
-        <a href="/admin/account-deletions">Return to requests</a></section>
+        <section class="panel operations-card"><h2>Send confirmation</h2><p>Send the deletion confirmation to the verified address now:</p>
+        <p class="confirmed-email">{H(email)}</p><p>The address is not retained in the deletion record.</p>
+        <div class="actions"><a class="button" href="/admin/account-deletions">Return to requests</a></div></section>
         """);
 
     internal static IResult List(CatalogPage result, string query, int page, bool retired)
@@ -484,15 +487,19 @@ internal static partial class AdminViews
     internal static IResult Reports(AiReplyReport[] reports, int page)
     {
         var cards = reports.Take(50).Select(row => $"""
-            <article class="panel"><h2>{H(row.Reason)}</h2>
-            <p>Reference {row.Id} · {Date(row.CreatedAt)} · Model {Show(row.Model)} · Prompt {Show(row.PromptVersion)} · App {H(row.AppVersion)}</p>
-            <pre>{H(row.Reply)}</pre><p>{H(row.Comment)}</p>
+            <article class="panel operations-card report-card"><header class="operations-card-heading"><div><small>Reported reason</small><h2>{H(row.Reason)}</h2></div>{Badge("check", "schedule", "Pending review")}</header>
+            <dl class="operations-meta"><div><dt>Reference</dt><dd><code>{row.Id}</code></dd></div><div><dt>Reported</dt><dd>{Date(row.CreatedAt)}</dd></div><div><dt>Model</dt><dd>{Show(row.Model)}</dd></div><div><dt>Prompt</dt><dd>{Show(row.PromptVersion)}</dd></div><div><dt>App</dt><dd>{H(row.AppVersion)}</dd></div></dl>
+            <section class="report-evidence"><h3>Reported assistant reply</h3><pre>{H(row.Reply)}</pre><h3>Reporter comment</h3><p>{Show(row.Comment)}</p></section>
             <form method="post" action="/admin/reports/{row.Id}">
-                <label>Review note<textarea name="note" maxlength="500" required></textarea></label>
-                <button class="primary">Mark reviewed</button>
+                <label>Review note<textarea name="note" maxlength="500" required rows="3"></textarea><small>Record the review outcome without credentials.</small></label>
+                <div class="actions" data-admin-action-bar><button class="primary">Mark reviewed</button></div>
             </form></article>
             """);
-        return Page("AI reply reports", $"{(reports.Length == 0 ? Notice("No pending reports.", "empty") : string.Join("", cards))}{Pagination(page, reports.Length > 50, "/admin/reports")}");
+        return Page("AI reply reports", $"""
+            <section class="operations-summary"><h2>Pending reports</h2><p>{Math.Min(50, reports.Length)} report(s) on this page · oldest first.</p></section>
+            {(reports.Length == 0 ? Notice("No pending reports.", "empty") : string.Join("", cards))}
+            {Pagination(page, reports.Length > 50, "/admin/reports")}
+            """);
     }
 
     // WS-03/07: render shared chrome only after the existing access filter authorizes the request.

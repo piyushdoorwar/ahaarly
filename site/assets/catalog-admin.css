@@ -304,3 +304,29 @@ main:has([data-review-queue]) [data-action-receipt] { position: sticky; top: 0; 
 @media (max-width: 1200px) { .dashboard-lookups { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 700px) { .demand-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 600px) { .dashboard-section .metrics { grid-template-columns: minmax(0,1fr); } }
+
+/* WS-14e: operations review cards, evidence and cross-page consistency. */
+.operations-summary { margin-bottom: var(--space-m); }
+.operations-summary h2 { font-size: 16px; }
+.operations-summary p { margin-top: var(--space-xs); }
+.operations-card { min-width: 0; }
+.operations-card h2 { font-size: 16px; overflow-wrap: anywhere; }
+.operations-card h3 { font-size: 14px; color: var(--ink); margin: var(--space-m) 0 var(--space-xs); }
+.operations-card-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-s); }
+.operations-card-heading > div { min-width: 0; }
+.operations-meta { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: var(--space-m); margin-block: var(--space-m); padding-block: var(--space-m); border-block: 1px solid var(--border); }
+.operations-meta dd { color: var(--ink); overflow-wrap: anywhere; }
+.report-evidence { min-width: 0; }
+.report-evidence pre { margin-block: var(--space-s); padding: var(--space-m); background: var(--surface-subtle); border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--font); font-size: 14px; overflow-wrap: anywhere; }
+.destructive-zone { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-m); background: var(--surface-subtle); }
+.destructive-zone h3 { color: var(--danger); margin-top: 0; }
+.confirmed-email { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.learning-state .operations-card-heading { margin-bottom: var(--space-s); }
+.learning-block { color: var(--muted); border-inline-start: 3px solid var(--warning); padding-inline-start: var(--space-s); }
+.learning-evidence-scroll { margin-top: var(--space-m); margin-bottom: 0; }
+.learning-evidence-scroll td:last-child, .learning-table td.learning-status { white-space: normal; min-width: 180px; overflow-wrap: anywhere; }
+.learning-table .learning-skill a { font-weight: 600; }
+@media (pointer: coarse), (max-width: 600px) {
+  .demand-filter { min-height: 44px; }
+  .operations-card .check { min-height: 44px; }
+}

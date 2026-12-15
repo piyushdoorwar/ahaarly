@@ -661,6 +661,26 @@ try {
     await verifyQueue(href, mode === "lost-before", id);
   }
 
+  // WS-14e: cross-page shared-shell acceptance on real authenticated GETs.
+  for (const [route, name] of [["/admin","overview"],["/admin/catalog","catalog"],["/admin/review","queue"],["/admin/catalog-demand","demand"],["/admin/learning","learning"],["/admin/reports","reports"],["/admin/account-deletions","deletions"]]) {
+    await page.goto(route);
+    assert.equal(await page.locator('nav[aria-label="Admin"] [aria-current="page"]').count(),1);
+    assert.equal(await page.locator("main#content").count(),1);
+    for (const colorScheme of ["light","dark"]) {
+      await page.emulateMedia({colorScheme,reducedMotion:"reduce"});
+      for (const width of [1320,393,320]) {
+        await page.setViewportSize({width,height:852});
+        assert.equal(await page.locator("html").evaluate(el=>el.scrollWidth),width,route+" "+colorScheme+" "+width);
+        assert.equal(await page.locator(".band").evaluate(el=>getComputedStyle(el).backgroundImage),"none");
+        if (width<=393) assert(await page.locator('nav[aria-label="Admin"] a').first().evaluate(el=>el.getBoundingClientRect().height)>=44);
+        if (["learning","reports","deletions"].includes(name) && width!==320)
+          await page.screenshot({path:join(output,"admin-operations-"+name+"-"+colorScheme+"-"+width+".png"),fullPage:true});
+      }
+    }
+  }
+  await page.setViewportSize({width:1320,height:920});
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
+
   // Native search is fully functional without JavaScript.
   const native = await browser.newContext({ baseURL, javaScriptEnabled: false,
     extraHTTPHeaders: { "Cf-Access-Jwt-Assertion": assertion } });

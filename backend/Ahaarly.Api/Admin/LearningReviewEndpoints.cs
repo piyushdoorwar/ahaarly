@@ -73,26 +73,30 @@ internal static class LearningReviewEndpoints
 
 internal static partial class AdminViews
 {
-    internal static IResult LearningUnavailable() => Page("AI learning",
-        Notice("Learning storage is not configured. No worker, candidate approval or runtime activation is enabled.", "info", "info"));
+    internal static IResult LearningUnavailable() => Page("AI learning", $"""
+        <section class="panel operations-card learning-state"><header class="operations-card-heading"><h2>Learning unavailable</h2>{Badge("neutral", "block", "Not configured")}</header>
+        <p>Learning storage is not configured. No worker, candidate approval or runtime activation is enabled.</p>
+        <p>This console does not enable learning. No operator action is available here.</p></section>
+        """);
 
     internal static IResult LearningQueue(LearningReviewItem[] items, int page,
         LearningMonitoringRow[]? monitoring = null, LearningWorkerRestriction? restriction = null)
     {
         var rows = string.Join("", items.Take(50).Select(item => $"""
-            <tr><td><a href="/admin/learning/{item.Candidate.Id}">{H(item.Candidate.Skill.ToString())}</a></td>
+            <tr><td class="learning-skill"><a href="/admin/learning/{item.Candidate.Id}">{H(item.Candidate.Skill.ToString())}</a></td>
             <td>{H(item.Candidate.Trigger.ToString())}</td><td>{H(item.Candidate.Risk.ToString())}</td>
-            <td>{H(LearningStatus(item))}</td></tr>
+            <td class="learning-status">{H(LearningStatus(item))}</td></tr>
             """));
         return Page("AI learning", $"""
-            {Notice("All proposals remain inactive. Offline evidence is not approval or deployment.", "info", "info")}
-            {LearningMonitoringPanel(monitoring ?? [], restriction)}
+            <section class="panel operations-card learning-state"><header class="operations-card-heading"><h2>Review-only learning</h2>{Badge("neutral", "block", "Inactive proposals")}</header><p>All proposals remain inactive. Offline evidence is not approval or deployment.</p></section>
+            <section class="operations-summary"><h2>Candidate queue</h2><p>{Math.Min(50, items.Length)} candidate(s) on this page.</p></section>
             {(items.Length == 0 ? Notice("No learning candidates.", "empty") : $"""
-            <section class="panel"><h2>Candidate queue</h2><div class="table-scroll"><table>
-            <thead><tr><th>Skill</th><th>Trigger</th><th>Risk</th><th>Review status</th></tr></thead>
-            <tbody>{rows}</tbody></table></div></section>
+            <div class="scroll"><table class="learning-table">
+            <thead><tr><th scope="col">Skill</th><th scope="col">Trigger</th><th scope="col">Risk</th><th scope="col">Review status</th></tr></thead>
+            <tbody>{rows}</tbody></table></div>
             """)}
             {Pagination(page, items.Length > 50, "/admin/learning")}
+            {LearningMonitoringPanel(monitoring ?? [], restriction)}
             """);
     }
 
@@ -112,11 +116,11 @@ internal static partial class AdminViews
             <td>{H(row.After.ToString())}</td><td>{H(LearningMonitoringGuidance.For(row.Block))}</td></tr>
             """));
         return $"""
-            <section class="panel"><h2>Regression monitoring</h2>
+            <section class="panel operations-card"><h2>Regression monitoring</h2>
             <p>Persistent worker restriction: <strong>{H(state)}</strong></p>
             <p>Isolated aggregate checks only. No live monitor, automatic resume, deployment or rollback is enabled.</p>
             {(records.Length == 0 ? "<p>No monitoring records yet.</p>" : $"""
-            <div class="table-scroll"><table><thead><tr><th>Recorded</th><th>Skill</th>
+            <div class="scroll learning-evidence-scroll"><table><thead><tr><th>Recorded</th><th>Skill</th>
             <th>Baseline / current tasks</th><th>Decision</th><th>Recorded restriction</th><th>Operator guidance</th>
             </tr></thead><tbody>{rows}</tbody></table></div>
             """)}
@@ -192,17 +196,17 @@ internal static partial class AdminViews
             <input type="hidden" name="version" value="{draft.Version}">
             <input type="hidden" name="evaluation" value="{evaluation?.Id.ToString() ?? ""}">
             <label>Decision reason<select name="reason" required><option value="">Select a reason</option>{reasons}</select></label>
-            <label><input type="checkbox" name="confirm" value="yes" required> Confirm this review decision</label>
-            <div class="actions"><button name="action" value="request-changes">Request changes</button>
+            <label class="check"><input type="checkbox" name="confirm" value="yes" required> Confirm this review decision</label>
+            <div class="actions" data-admin-action-bar><button name="action" value="request-changes">Request changes</button>
             <button name="action" value="reject">Reject</button>
             <button type="button" disabled aria-describedby="learning-approval-block">Approve</button></div>
-            <p id="learning-approval-block">{(engineering ? "Engineering investigation only. Fix the contract through the normal engineering process; this is never a runtime lesson." : "Approval is unavailable: trusted evaluation and release governance are not enabled.")}</p>
+            <p class="learning-block" id="learning-approval-block">{(engineering ? "Engineering investigation only. Fix the contract through the normal engineering process; this is never a runtime lesson." : "Approval is unavailable: trusted evaluation and release governance are not enabled.")}</p>
             </form>
             """;
         return Page("AI learning", $"""
             <a class="back" href="/admin/learning">Back to candidate queue</a>
-            {Notice(LearningStatus(item), "info", "info")}
-            <section class="panel"><h2>{(engineering ? "Engineering investigation" : "Proposed guidance")}</h2>
+            <section class="panel operations-card learning-state"><header class="operations-card-heading"><h2>Candidate review</h2>{Badge("neutral", "block", "Inactive")}</header><p>{H(LearningStatus(item))}</p><p>Review evidence and record a decision. Approval and runtime activation remain unavailable.</p></section>
+            <section class="panel operations-card"><h2>{(engineering ? "Engineering investigation" : "Proposed guidance")}</h2>
             <p>{H(draft.Skill.ToString())} · {H(draft.Trigger.ToString())} · {H(draft.Risk.ToString())}</p>
             <p>Base prompt {draft.PromptDate:yyyy-MM-dd} revision {draft.PromptRevision} · Skill version {draft.SkillVersion}</p>
             <p>Candidate version {draft.Version} · Fingerprint <code>{H(draft.Fingerprint)}</code></p>
@@ -221,7 +225,7 @@ internal static partial class AdminViews
             <p>{group?.OverlappingUtcDays ?? 0} potentially overlapping UTC days; counts are not combined across candidates. Different base versions are not proof of deployment.</p>
             {(group?.BlocksEvaluation == true ? "<p>Policy conflict or incomplete same-version comparison; investigate before evaluation.</p>" : "")}
             {(relatedRows.Length == 0 ? "<p>No related drafts found.</p>" : $"""
-            <div class="table-scroll"><table><thead><tr><th>Trigger</th><th>Base version</th><th>Relationship</th><th>Review</th></tr></thead><tbody>{relatedRows}</tbody></table></div>
+            <div class="scroll learning-evidence-scroll"><table><thead><tr><th>Trigger</th><th>Base version</th><th>Relationship</th><th>Review</th></tr></thead><tbody>{relatedRows}</tbody></table></div>
             """)}
             </section>
             <section class="panel"><h2>Latest evaluation</h2>
@@ -232,12 +236,12 @@ internal static partial class AdminViews
                 _ => "Invalid or stale evaluation provenance"
             })} · Provider cost: none (offline)</p>
             <p>Target improvements {evaluation.ImprovedCases} / {evaluation.TargetCases}; not a statistical estimate.</p>
-            <div class="table-scroll"><table><thead><tr><th>Fixture</th><th>Area</th><th>Baseline</th><th>Candidate</th></tr></thead>
+            <div class="scroll learning-evidence-scroll"><table><thead><tr><th>Fixture</th><th>Area</th><th>Baseline</th><th>Candidate</th></tr></thead>
             <tbody>{caseRows}</tbody></table></div>
             """)}
             </section>
             <section class="panel"><h2>Evaluation history</h2>
-            <div class="table-scroll"><table><thead><tr><th>Completed</th><th>Run</th><th>Fixture/model</th><th>Improved/target</th><th>Latency</th><th>Result</th></tr></thead>
+            <div class="scroll learning-evidence-scroll"><table><thead><tr><th>Completed</th><th>Run</th><th>Fixture/model</th><th>Improved/target</th><th>Latency</th><th>Result</th></tr></thead>
             <tbody>{historyRows}</tbody></table></div>{Pagination(page, history.Length > 50, "/admin/learning/" + draft.Id)}</section>
             <section class="panel"><h2>Operator review</h2>{decision}</section>
             """);

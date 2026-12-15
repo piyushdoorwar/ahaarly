@@ -78,3 +78,5 @@ WS-14b: real catalog light/dark and selected bulk toolbar captures; browser asse
 WS-14c: actual admin review comparison and product editor screenshots; browser checks explicit changed-first summary, baseline/proposal layout, responsive action bars and reserved submit feedback. Server integration asserts changed markers and prior value. CI/live acceptance pending.
 
 WS-14d: real admin overview priorities and demand status links, active filter, narrow layout and light/dark/phone demand screenshots; HTTP integration verifies filtered ranked demand and existing authorization/evidence behavior. CI/live acceptance pending.
+
+WS-14e: authenticated seven-destination shared-shell audit across light/dark and desktop/393/320 widths; operations screenshots for learning, reports and deletions; populated learning/report HTTP assertions retain existing approval and privacy checks. Default operations screenshot fixture is disabled/empty; populated visual acceptance and full CI pending.

@@ -158,6 +158,8 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync(url)).StatusCode);
         Assert.Contains(receipt.CandidateId.ToString(), await admin.GetStringAsync("/admin/learning"));
         var emptyMonitoring = await admin.GetStringAsync("/admin/learning");
+        Assert.Contains("Review-only learning", emptyMonitoring);
+        Assert.Contains("candidate(s) on this page", emptyMonitoring);
         Assert.Contains("Regression monitoring", emptyMonitoring);
         Assert.Contains("No monitoring records yet", emptyMonitoring);
         var now = db.Now();
@@ -182,6 +184,8 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync("/admin/learning")).StatusCode);
         var detail = await admin.GetStringAsync(url);
         Assert.Contains("Proposed guidance", detail);
+        Assert.Contains("Candidate review", detail);
+        Assert.Contains("Approval and runtime activation remain unavailable", detail);
         Assert.Contains("Approval is unavailable", detail);
         Assert.Contains("No evaluation yet", detail);
         var evidence = new Ahaarly.Api.Learning.EvaluationEvidence(candidate.Fingerprint, candidate.BaseVersion,
@@ -1153,6 +1157,10 @@ public sealed class CatalogAdminTests
         var userId = (await db.Users.SingleAsync()).Id;
         var html = await admin.GetStringAsync("/admin/reports");
         Assert.Contains("&lt;script&gt;", html);
+        Assert.Contains("Reported assistant reply", html);
+        Assert.Contains("Reporter comment", html);
+        Assert.Contains("report(s) on this page", html);
+        Assert.Contains("data-admin-action-bar", html);
         Assert.DoesNotContain("<script>unsafe example</script>", html);
         Assert.DoesNotContain(userId.ToString(), html);
         Assert.DoesNotContain("user@example.com", html);
