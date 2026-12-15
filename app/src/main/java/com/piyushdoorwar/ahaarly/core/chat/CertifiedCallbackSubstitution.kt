@@ -70,6 +70,14 @@ internal class CertifiedCallbackSubstitution(
         certificates.clear()
     }
 
+    /** A pre-dispatch rejection must not erase a previous uncertain dispatch. */
+    @Synchronized
+    fun rejectBeforeDispatch(reason: ReuseFailure): CallbackSubstitution {
+        reconciliationRequired?.let { return CallbackSubstitution.Reconcile(it) }
+        invalidate(reason)
+        return CallbackSubstitution.NormalPath(reason)
+    }
+
     @Synchronized
     fun attempt(request: ReadCallbackRequest, adapter: CertifiedReadAdapter): CallbackSubstitution {
         reconciliationRequired?.let { return CallbackSubstitution.Reconcile(it) }

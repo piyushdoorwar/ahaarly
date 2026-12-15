@@ -83,12 +83,20 @@ internal class NativeSavedFoodShadow(
     initial: ReuseContext,
     library: List<FoodReference>,
 ) {
-    private val scope = validated.graph.scope
+    private val graph = validated.graph
+    private val scope = graph.scope
+    private val initialPermissions = initial.permissions.toSet()
+    private val permitEpoch = controls.permitEpoch(skill, version)
     private val substitution = CertifiedCallbackSubstitution(validated, initial.permissions)
     private var current = initial.copy(permissions = initial.permissions.toSet())
     private var foods = detach(library)
-    private var invalid = false
+    private var invalid: ReuseFailure? = null
+    private var stopped = false
     private var nativeAttempts = 0
+    // Owner supplies a ceiling inclusive of this turn's native dispatches.
+    // Never replenish that ceiling (or external remaining time) on update.
+    private var stepCeiling = initial.remainingSteps
+    private var timeCeiling = initial.remainingTimeMs
     private val supported = scope.provenance == GraphProvenance.SAVED_FOOD &&
         version.graph == validated.graph.version && version.skill == scope.skillVersion &&
         version.tool == scope.toolVersion &&
@@ -108,22 +116,39 @@ internal class NativeSavedFoodShadow(
             nutrients = Collections.unmodifiableMap(ref.food.nutrients.toMap())))
     }
 
+    private fun invalidate(reason: ReuseFailure) {
+        if (invalid == null) invalid = reason
+        substitution.invalidate(reason)
+    }
+
     @Synchronized
     fun update(context: ReuseContext, library: List<FoodReference>) {
         val next = detach(library)
-        // Even a caller that forgets to increment a revision cannot reuse changed values.
-        if (next != foods) {
-            invalid = true
-            substitution.invalidate(ReuseFailure.CONTEXT_CHANGED)
+        stepCeiling = minOf(stepCeiling, context.remainingSteps)
+        timeCeiling = minOf(timeCeiling, context.remainingTimeMs)
+        val reason = when {
+            context.cancelled -> ReuseFailure.CANCELLED
+            next != foods || context.scope != scope -> ReuseFailure.CONTEXT_CHANGED
+            context.permissions != initialPermissions -> ReuseFailure.PERMISSION_CHANGED
+            !context.sourcesAvailable -> ReuseFailure.UNAVAILABLE
+            context.freshReadRequired -> ReuseFailure.FRESH_READ_REQUIRED
+            context.now < current.now || context.now >= graph.expiresAt ||
+                java.time.Duration.between(graph.createdAt, context.now) >=
+                    java.time.Duration.ofMillis(graph.budget.elapsedMs) -> ReuseFailure.EXPIRED
+            !context.continuationAllowed || stepCeiling <= nativeAttempts || timeCeiling <= 0 ||
+                context.remainingLookups < 0 -> ReuseFailure.BUDGET
+            else -> null
         }
+        if (context.cancelled) stopped = true
+        if (reason != null) invalidate(reason)
         current = context.copy(permissions = context.permissions.toSet())
         foods = next
     }
 
     @Synchronized
     fun stop() {
-        invalid = true
-        substitution.invalidate(ReuseFailure.CANCELLED)
+        stopped = true
+        invalidate(ReuseFailure.CANCELLED)
     }
 
     @Synchronized
@@ -132,22 +157,22 @@ internal class NativeSavedFoodShadow(
     @Synchronized
     fun attempt(request: ReadCallbackRequest): NativeShadowResult {
         fun reject(reason: ReuseFailure): NativeShadowResult {
-            substitution.invalidate(reason)
-            return NativeShadowResult(CallbackSubstitution.NormalPath(reason))
+            invalidate(reason)
+            return NativeShadowResult(substitution.rejectBeforeDispatch(reason))
         }
-        if (Thread.currentThread().isInterrupted || current.cancelled) {
+        if (Thread.currentThread().isInterrupted || current.cancelled || stopped) {
             stop()
             throw CancellationException("Native shadow stopped")
         }
-        if (invalid) return reject(ReuseFailure.CONTEXT_CHANGED)
-        if (!supported || !controls.permits(skill, version)) return reject(ReuseFailure.UNAVAILABLE)
+        invalid?.let { return reject(it) }
+        if (!supported) return reject(ReuseFailure.UNAVAILABLE)
         if (skill == HarnessSkill.SAVED_FOOD_LOOKUP && request.callback != ReadCallback.RESOLVE_SAVED_FOOD)
             return reject(ReuseFailure.INVALID_RECEIPT)
         var value: NativeSavedFoodValue? = null
         val adapter = object : CertifiedReadAdapter {
             override fun currentContext() = current.copy(
-                continuationAllowed = current.continuationAllowed && controls.permits(skill, version),
-                remainingSteps = (current.remainingSteps - nativeAttempts).coerceAtLeast(0),
+                remainingSteps = (stepCeiling - nativeAttempts).coerceAtLeast(0),
+                remainingTimeMs = timeCeiling,
             )
             override fun executeRegistered(request: ReadCallbackRequest): ObservedGraphResult {
                 if (Thread.currentThread().isInterrupted) throw CancellationException("Native shadow stopped")
@@ -157,7 +182,9 @@ internal class NativeSavedFoodShadow(
                 return result.observed
             }
         }
-        val result = substitution.attempt(request, adapter)
+        val result = controls.withPermit(skill, version, permitEpoch) {
+            substitution.attempt(request, adapter)
+        } ?: return reject(ReuseFailure.UNAVAILABLE)
         return NativeShadowResult(result, value.takeIf { result is CallbackSubstitution.Certified })
     }
 }

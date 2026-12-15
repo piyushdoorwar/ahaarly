@@ -86,6 +86,8 @@ class NativeSavedFoodShadowTest {
             val runner = shadow()
             assertNotNull(runner.attempt(root).value)
             runner.update(changed, listOf(food))
+            // Reverting before the next attempt must not revive a stale certificate.
+            runner.update(context, listOf(food))
             assertTrue(runner.attempt(scale).substitution is CallbackSubstitution.NormalPath)
             assertEquals(1, runner.attempts())
         }
@@ -105,6 +107,8 @@ class NativeSavedFoodShadowTest {
         assertTrue(result.substitution is CallbackSubstitution.Reconcile)
         assertNull(result.value)
         assertTrue(runner.attempt(scale).substitution is CallbackSubstitution.Reconcile)
+        runner.update(context.copy(permissions = emptySet()), listOf(food))
+        assertTrue(runner.attempt(scale).substitution is CallbackSubstitution.Reconcile)
         assertEquals(2, runner.attempts())
         val invalid = food.copy(food = food.food.copy(nutrients = emptyMap()))
         assertNull(shadow(library = listOf(invalid)).attempt(root).value)
@@ -117,10 +121,12 @@ class NativeSavedFoodShadowTest {
         val runner = shadow(flags)
         assertNotNull(runner.attempt(root).value)
         flags.disable(HarnessSkill.FOOD_LOG)
+        flags.enableForSyntheticEvaluation(HarnessSkill.FOOD_LOG, version)
         assertNull(runner.attempt(scale).value)
         assertEquals(1, runner.attempts())
         val stopped = shadow()
         stopped.update(context.copy(cancelled = true), listOf(food))
+        stopped.update(context, listOf(food))
         try { stopped.attempt(root); fail("Expected cancellation") } catch (_: CancellationException) { }
         assertEquals(0, stopped.attempts())
         val changed = shadow()

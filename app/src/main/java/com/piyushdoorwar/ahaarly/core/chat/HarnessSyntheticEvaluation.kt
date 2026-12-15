@@ -13,16 +13,32 @@ internal data class HarnessVersion(
 
 internal class HarnessShadowControls {
     private val enabled = mutableMapOf<HarnessSkill, HarnessVersion>()
+    private val epochs = mutableMapOf<HarnessSkill, Long>()
 
     @Synchronized
     fun enableForSyntheticEvaluation(skill: HarnessSkill, version: HarnessVersion): Boolean {
         if (!version.valid()) return false
         enabled[skill] = version
+        epochs[skill] = (epochs[skill] ?: 0L) + 1
         return true
     }
 
     @Synchronized
-    fun disable(skill: HarnessSkill) { enabled.remove(skill) }
+    fun disable(skill: HarnessSkill) {
+        enabled.remove(skill)
+        epochs[skill] = (epochs[skill] ?: 0L) + 1
+    }
+
+    @Synchronized
+    fun permitEpoch(skill: HarnessSkill, version: HarnessVersion): Long? =
+        epochs[skill].takeIf { permits(skill, version) }
+
+    /** Synthetic read dispatch and flag changes are serialized. A disable/re-enable
+     * cannot resurrect a previously constructed turn, even at the same version. */
+    @Synchronized
+    fun <T : Any> withPermit(skill: HarnessSkill, version: HarnessVersion, epoch: Long?,
+        block: () -> T): T? =
+        if (epoch != null && permitEpoch(skill, version) == epoch) block() else null
 
     @Synchronized
     fun permits(skill: HarnessSkill, version: HarnessVersion): Boolean =
