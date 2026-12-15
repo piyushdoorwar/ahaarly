@@ -19,7 +19,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-internal data class PhotoLabelRead(val barcodes: Set<String>, val text: String, val reading: LabelReading)
+internal data class PhotoLabelRead(
+    val barcodes: Set<String>, val text: String, val reading: LabelReading,
+    val otherConflictingPanels: Boolean = false,
+) {
+    val hasConflictingPanels: Boolean get() = otherConflictingPanels || LabelRules.hasConflictingPanels(text)
+}
 
 /** LR-01: bundled on-device recognizers, no network and no image logging. */
 internal suspend fun readLabelPhoto(context: Context, file: File): PhotoLabelRead {
@@ -44,7 +49,8 @@ internal suspend fun readLabelPhoto(context: Context, file: File): PhotoLabelRea
         accepted.map { it.second.capture }.distinct().size > 1 -> LabelReading(true, null, "OCR readings disagree")
         else -> selected?.second ?: LabelReading(false, null, "No readable text")
     }
-    return PhotoLabelRead(barcodes, text, result)
+    return PhotoLabelRead(barcodes, text, result,
+        otherConflictingPanels = candidates.any { (candidateText, _) -> LabelRules.hasConflictingPanels(candidateText) })
 }
 
 private suspend fun recognize(recognizer: TextRecognizer, image: InputImage): String =

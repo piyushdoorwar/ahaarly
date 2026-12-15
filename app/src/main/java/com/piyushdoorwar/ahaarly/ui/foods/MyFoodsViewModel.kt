@@ -31,7 +31,7 @@ import com.piyushdoorwar.ahaarly.core.barcode.CaptureQuestions
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogCapturePolicy
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
-import com.piyushdoorwar.ahaarly.data.catalog.labelPhotoBarcodes
+import com.piyushdoorwar.ahaarly.data.db.DayLabelRouting
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.claude.claudeFailure
@@ -512,10 +512,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 return@launch
             }
             val review = try {
-                val seen = labelPhotoBarcodes(getApplication(), photo)
-                val match = LabelBarcodeMatch.check(barcode, seen)
+                val evidence = container.photos.readLabel(photo)
+                val identityIssue = DayLabelRouting.captureIdentityIssue(barcode, listOf(evidence))
+                val match = LabelBarcodeMatch.check(barcode, evidence.barcodes)
                 val settings = container.settings.values.first()
                 when {
+                    identityIssue != null -> CatalogDraftReview.Blocked(identityIssue.reason)
                     match == LabelBarcodeMatch.MISMATCH -> CatalogDraftReview.Blocked(
                         "The label photo shows a different barcode. Retake the photo or scan the pack again before sharing.",
                     )
@@ -534,7 +536,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                CatalogDraftReview.Blocked("The barcode in the label photo couldn't be checked. Retake the photo to share it.")
+                CatalogDraftReview.Blocked("The label photo couldn't be checked. Retake the photo to share it.")
             }
             if (_session.value.id == snapshot.id) onReady(review)
         }
@@ -936,6 +938,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private fun sendTurn(id: String?, picked: List<ChoiceOption>? = null) {
         val before = _session.value
         val retry = id?.let { before.turns.firstOrNull { turn -> turn.id == id && turn.unanswered } ?: return }
+        if (retry != null && !ReplyFailure.canRetry(retry.replyFailure)) return
         val original = picked?.let { ChatDraft(text = it.joinToString(", ", transform = ChoiceOption::label)) } ?: before.draft
         if (retry == null && original.text.isBlank() && original.photos.isEmpty()) return
         if (retry == null && picked == null && before.captureMode && original.photos.isEmpty() &&
@@ -952,12 +955,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val newPhotos = retry?.photos ?: original.photos
             val evidence = newPhotos.map { photo -> container.photos.readLabel(photo) }
             val expected = before.fixedBarcode().barcode?.value
-            if (expected != null || before.captureMode || evidence.any { it.reading.isLabel }) {
-                val identityIssue = CatalogCapturePolicy.photoIdentityIssue(expected, evidence.flatMap { it.barcodes })
-                if (identityIssue != null) {
-                    showError(identityIssue.reason)
-                    return@work
-                }
+            val identityIssue = DayLabelRouting.captureIdentityIssue(expected, evidence)
+            if (identityIssue != null) {
+                // Fresh sends keep the composer and fixed facts untouched. A persisted
+                // invalid turn cannot be retried unchanged after this local check.
+                if (retry != null) failReply(retry.id, ReplyFailure.AMBIGUOUS_PRODUCT)
+                else showError(identityIssue.reason + " Your draft is unchanged.")
+                return@work
             }
             // LR-05: only use a single unambiguous label, never silently ignore a typed instruction.
             val local = evidence.singleOrNull()

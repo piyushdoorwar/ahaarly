@@ -4,6 +4,8 @@ import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.core.chat.SkillIssue
 import com.piyushdoorwar.ahaarly.core.barcode.LabelPhotoGate
+import com.piyushdoorwar.ahaarly.core.barcode.LabelRules
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogCapturePolicy
 import com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -34,6 +36,8 @@ internal object DayLabelRouting {
         }
         if (codes.flatten().distinct().size > 1)
             return issue("These photos show different product barcodes. Keep photos of just one product and send the other products separately.")
+        if (reads.any { it?.hasConflictingPanels == true })
+            return issue("One photo contains conflicting nutrition panels. Photograph just the intended pack's label separately.")
         val labels = reads.indices.filter { index ->
             reads[index]?.reading?.isLabel == true || index in previouslyRecognized
         }
@@ -45,14 +49,16 @@ internal object DayLabelRouting {
             if (shared == null || labels.any { codes.getOrNull(it)?.singleOrNull() != shared })
                 return issue("These photos contain multiple labels whose product identity is unclear. Keep one product's label photo and send the others separately.")
             val captures = labels.mapNotNull { reads[it]?.reading?.capture }
-            if (captures.mapNotNull { it.basis?.value }.distinct().size > 1 ||
-                captures.flatMap { it.per100.entries }.groupBy { it.key }.values.any { facts ->
-                    facts.map { it.value.value }.distinct().size > 1
-                })
+            if (LabelRules.conflictingCaptures(captures))
                 return issue("The labels disagree about nutrition. Keep a clear label for the intended pack and review it separately.")
         }
         return null
     }
+
+    /** My Foods/scan-first capture has the same local ambiguity gate, plus its fixed barcode. */
+    fun captureIdentityIssue(expected: String?, reads: List<PhotoLabelRead>): SkillIssue? =
+        CatalogCapturePolicy.photoIdentityIssue(expected, reads.flatMap { it.barcodes })
+            ?: identityIssue(reads)
 
     /** Explicit, conservative alternatives, never infer association from photo order.
      * Unidentified labels stand alone; conflicting panels split; a photo with
@@ -64,12 +70,14 @@ internal object DayLabelRouting {
         val codes = reads.indices.map { index ->
             decoded.getOrNull(index).orEmpty().mapNotNull(::canonicalBarcode).toSet()
         }
-        val groups = codes.indices.filter { codes[it].size == 1 }.groupBy { codes[it].single() }
+        // An ambiguous photo cannot become a safe choice just by being isolated.
+        val eligible = reads.indices.filter { reads[it]?.hasConflictingPanels != true }
+        val groups = eligible.filter { codes[it].size == 1 }.groupBy { codes[it].single() }
         val choices = groups.values.flatMap { group ->
             if (identityIssue(group.map { reads[it] }, decoded = group.map { codes[it] }) == null)
                 listOf(group)
             else group.map { listOf(it) }
-        } + reads.indices.filter { codes[it].isEmpty() && reads[it]?.reading?.isLabel == true }
+        } + eligible.filter { codes[it].isEmpty() && reads[it]?.reading?.isLabel == true }
             .map { listOf(it) }
         return choices.filter { it.size < reads.size }.sortedBy { it.first() }
     }

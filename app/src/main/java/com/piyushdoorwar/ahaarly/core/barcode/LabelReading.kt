@@ -32,6 +32,28 @@ internal object LabelRules {
         "शर्करा" to "sugar", "सोडियम" to "sodium",
     ).sortedByDescending { it.first.length }
 
+    /**
+     * RSI-04/06: detect independently readable, contradictory per-100 panels in
+     * one OCR transcript. A multi-column or incomplete table is not proof of two
+     * products: ordinary LR-06..08 fallback still applies in that case.
+     */
+    fun hasConflictingPanels(text: String): Boolean {
+        val panels = mutableListOf<MutableList<String>>()
+        for (line in text.lineSequence()) {
+            if (basis.containsMatchIn(line)) panels.add(mutableListOf())
+            panels.lastOrNull()?.add(line)
+        }
+        val captures = panels.mapNotNull { read(it.joinToString("\n")).capture }
+        return conflictingCaptures(captures)
+    }
+
+    fun conflictingCaptures(captures: List<ProductCapture>): Boolean =
+        captures.mapNotNull { it.basis?.value }.distinct().size > 1 ||
+            captures.flatMap { it.per100.entries }.groupBy { it.key }.values.any { facts ->
+                facts.map { it.value.value }.distinct().size > 1
+            } ||
+            captures.mapNotNull { it.packSize?.value?.let(::parsePackMeasure) }.distinct().size > 1
+
     fun read(text: String): LabelReading {
         val lines = text.lineSequence().map { line -> line.trim().map { ch ->
             if (ch in '०'..'९') ('0'.code + ch.code - '०'.code).toChar() else ch

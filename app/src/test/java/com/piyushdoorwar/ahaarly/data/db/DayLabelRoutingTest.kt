@@ -76,6 +76,38 @@ class DayLabelRoutingTest {
         assertEquals("ambiguous_product", DayLabelRouting.identityIssue(listOf(first, second))?.code)
     }
 
+    @Test fun `RSI-06 single photo with independently conflicting panels requires retake`() {
+        val panel = "Per 100 g\nEnergy 100 kcal\nProtein 5 g\nCarbohydrate 11 g\nFat 4 g"
+        val other = panel.replace("100 kcal", "110 kcal")
+        val mixedText = "$panel\n$other"
+        val mixed = PhotoLabelRead(setOf("4006381333931"), mixedText, LabelRules.read(mixedText))
+        val clean = PhotoLabelRead(setOf("4006381333931"), panel, LabelRules.read(panel))
+        assertTrue(mixed.hasConflictingPanels)
+        assertNotNull(DayLabelRouting.identityIssue(listOf(mixed)))
+        assertEquals(emptyList<List<Int>>(), DayLabelRouting.productChoices(listOf(mixed), listOf(mixed.barcodes)))
+        assertEquals(listOf(listOf(1)), DayLabelRouting.productChoices(listOf(mixed, clean),
+            listOf(mixed.barcodes, clean.barcodes)))
+        assertFalse(LabelRules.hasConflictingPanels("$panel\n$panel"))
+        assertFalse(LabelRules.hasConflictingPanels("Per 100 g per serving\nEnergy 100 kcal 50 kcal\nProtein 5 g 2 g\nFat 4 g 2 g"))
+        assertFalse(LabelRules.hasConflictingPanels("$panel\nPer 100 g\nEnergy 110 kcal"))
+        assertNotNull(DayLabelRouting.identityIssue(listOf(clean.copy(otherConflictingPanels = true))))
+    }
+
+    @Test fun `RSI-06 My Foods and scan first use the same identity gate`() {
+        val code = "04006381333931"
+        val known = label.copy(barcodes = setOf("4006381333931"))
+        val other = meal.copy(barcodes = setOf("96385074"))
+        assertNull(DayLabelRouting.captureIdentityIssue(code, listOf(known)))
+        assertNull(DayLabelRouting.captureIdentityIssue(code, listOf(label)))
+        assertNull(DayLabelRouting.captureIdentityIssue(null, listOf(label, meal)))
+        assertEquals("ambiguous_target", DayLabelRouting.captureIdentityIssue(code, listOf(other))?.code)
+        assertEquals("ambiguous_target", DayLabelRouting.captureIdentityIssue(null, listOf(known, other))?.code)
+        assertEquals("ambiguous_product", DayLabelRouting.captureIdentityIssue(code, listOf(known, label))?.code)
+        assertEquals("ambiguous_product", DayLabelRouting.captureIdentityIssue(null, listOf(label, label))?.code)
+        assertFalse(com.piyushdoorwar.ahaarly.core.chat.ReplyFailure.canRetry(
+            com.piyushdoorwar.ahaarly.core.chat.ReplyFailure.AMBIGUOUS_PRODUCT))
+    }
+
     @Test fun `LR-08 fallback requires available withheld photo and one valid reason`() {
         val turn = message(DayLabelRouting.blocks(listOf(label, meal)))
         val valid = request("""{"reason":"missing carbs"}""")
