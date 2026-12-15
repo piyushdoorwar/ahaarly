@@ -7,6 +7,8 @@ import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import java.time.Instant
@@ -155,6 +157,31 @@ class RoomSavedFoodShadowTest {
         assertNull(RoomSavedFoodShadow.revision(db, settings, account.id, now))
         assertEquals(RoomShadowComparison.NormalPath(ReuseFailure.PERMISSION_CHANGED),
             runner(original, { original }).attempt(root))
+    }
+
+
+    @Test fun RSI_18_stop_during_post_dispatch_state_check_suppresses_comparison() = runBlocking {
+        repository.save(food, id)
+        val original = context()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var reads = 0
+        val shadow = runner(original, {
+            if (++reads == 2) {
+                entered.complete(Unit)
+                release.await()
+            }
+            original
+        })
+        val attempt = async {
+            try { shadow.attempt(root); false } catch (_: CancellationException) { true }
+        }
+        entered.await()
+        val stop = async(start = CoroutineStart.UNDISPATCHED) { shadow.stop() }
+        release.complete(Unit)
+        assertTrue(attempt.await())
+        stop.await()
+        try { shadow.attempt(root); fail("Expected terminal stop") } catch (_: CancellationException) { }
     }
 
 }
