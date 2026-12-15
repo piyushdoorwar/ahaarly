@@ -128,8 +128,8 @@ fun ChatComposer(
     val dictation = remember(draftId) { DictationStatus() }
     var attachmentDraft by rememberSaveable { mutableStateOf(draftId) }
     val colors = LocalAhaarlyColors.current
-    val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.photos.size
-    val capacity = attachmentCapacity(draft.photos.size, onBarcode != null, enabled)
+    val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.allPhotos.size
+    val capacity = attachmentCapacity(draft.allPhotos.size, onBarcode != null, enabled)
     val hasContent = draft.text.isNotBlank() || draft.photos.isNotEmpty()
     val sendReason = composerSendReason(enabled, dictation.listening, hasContent)
     val canSend = sendReason == null

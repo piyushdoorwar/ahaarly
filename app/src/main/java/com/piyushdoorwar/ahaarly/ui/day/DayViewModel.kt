@@ -98,7 +98,22 @@ data class OrphanRecord(val recordId: String, val name: String, val time: ZonedD
 
 private data class ChoiceAnswer(val text: String, val values: List<String>)
 
-data class ChatDraft(val text: String = "", val photos: List<File> = emptyList(), val dictated: Boolean = false)
+data class ChatDraft(val text: String = "", val photos: List<File> = emptyList(), val dictated: Boolean = false,
+    val remainingPhotos: List<File> = emptyList()) {
+    val allPhotos: List<File> get() = photos + remainingPhotos
+
+    // RSI-06: keep the selected evidence isolated, never discard the other staged photos.
+    internal fun selectEvidence(indices: List<Int>): ChatDraft {
+        require(indices.isNotEmpty() && indices.distinct().size == indices.size && indices.all { it in photos.indices })
+        return copy(photos = photos.filterIndexed { index, _ -> index in indices },
+            remainingPhotos = photos.filterIndexed { index, _ -> index !in indices } + remainingPhotos)
+    }
+
+    internal fun restoreEvidence(): ChatDraft = copy(photos = allPhotos, remainingPhotos = emptyList())
+
+    // Subsequent products need their own text/portion; never replay the first product's message.
+    internal fun afterCommitted(): ChatDraft? = remainingPhotos.takeIf { it.isNotEmpty() }?.let { ChatDraft(photos = it) }
+}
 
 data class ChatAction(
     val busy: Boolean = false,
@@ -179,18 +194,19 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         // DC-17: bring back unsent drafts, then drop staged photos no draft refers to.
         viewModelScope.launch(draftWrites) {
             val saved = draftStore.load().mapValues { (_, draft) ->
-                ChatDraft(draft.text, draft.photos.map(photos::draftPhoto).filter(File::isFile), draft.dictated)
+                ChatDraft(draft.text, draft.photos.map(photos::draftPhoto).filter(File::isFile), draft.dictated,
+                    draft.remainingPhotos.map(photos::draftPhoto).filter(File::isFile))
             }
             _drafts.value = saved + _drafts.value
             // The My Foods session (MF-Q11) shares the staging folder; keep its photos too.
             val session = FoodSessionStore(app.filesDir).load()?.photoNames.orEmpty()
-            photos.pruneDraftPhotos(_drafts.value.values.flatMap { it.photos }.map(File::getName).toSet() + session)
+            photos.pruneDraftPhotos(_drafts.value.values.flatMap { it.allPhotos }.map(File::getName).toSet() + session)
         }
     }
 
     private fun setDrafts(value: Map<String, ChatDraft>) {
         _drafts.value = value
-        val snapshot = value.mapValues { (_, draft) -> SavedDraft(draft.text, draft.photos.map(File::getName), draft.dictated) }
+        val snapshot = value.mapValues { (_, draft) -> SavedDraft(draft.text, draft.photos.map(File::getName), draft.dictated, draft.remainingPhotos.map(File::getName)) }
         viewModelScope.launch(draftWrites) {
             try {
                 draftStore.save(snapshot)
@@ -223,12 +239,25 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             dismissProductPhotoSelection()
             return
         }
-        val kept = selection.draft.photos.filterIndexed { index, _ -> index in indices }
-        val removed = selection.draft.photos.filterNot { it in kept }
-        setDrafts(_drafts.value + (chatId to selection.draft.copy(photos = kept)))
-        removed.forEach { it.delete() }
+        setDrafts(_drafts.value + (chatId to selection.draft.selectEvidence(indices)))
         dismissProductPhotoSelection()
-        _action.value = ChatAction(labelHint = "Selected product photos kept. Check your message and send when ready.")
+        _action.value = ChatAction(labelHint = "Selected product ready. Remaining photos kept for later. Check your message before sending.")
+    }
+
+    internal fun restoreRemainingPhotos(chatId: String, expected: ChatDraft) {
+        if (_action.value.busy || _selected.value.id != chatId || _drafts.value[chatId] != expected ||
+            expected.remainingPhotos.isEmpty()) return
+        dismissProductPhotoSelection()
+        dismissLabelEditor()
+        setDrafts(_drafts.value + (chatId to expected.restoreEvidence()))
+        _action.value = ChatAction(labelHint = "Photos restored. Choose one product before sending if the evidence is ambiguous.")
+    }
+
+    private fun consumeComposerDraft(chatId: String, expected: ChatDraft) {
+        // Called only after durable local turn/review creation, not on a failed preflight.
+        if (_drafts.value[chatId] != expected) return
+        val remainder = expected.afterCommitted()
+        setDrafts(if (remainder == null) _drafts.value - chatId else _drafts.value + (chatId to remainder))
     }
 
     internal fun reviewLabelEditor(editor: LabelEditorState, name: String, amount: String) {
@@ -243,7 +272,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (container.chat.reviewLocalLabel(chat.id, chat.daily, name, amount, editor.draft.photos,
                     editor.evidence, settings, ZonedDateTime.now(), editor.id)) {
                 dismissLabelEditor()
-                setDrafts(_drafts.value - chat.id)
+                consumeComposerDraft(chat.id, editor.draft)
             } else {
                 _action.value = ChatAction(error = "Couldn't prepare this label. Check the amount or use the existing saved food.")
             }
@@ -297,7 +326,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun fillStarter(chatId: String, text: String): Boolean {
         if (_action.value.busy || _selected.value.id != chatId || _selected.value.daily == null) return false
         val draft = _drafts.value[chatId] ?: ChatDraft()
-        if (draft.text.isNotBlank() || draft.photos.isNotEmpty()) return false
+        if (draft.text.isNotBlank() || draft.allPhotos.isNotEmpty()) return false
         type(text)
         return true
     }
@@ -327,7 +356,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     fun resetAfterRestore() {
-        _drafts.value.values.flatMap(ChatDraft::photos).forEach(File::delete)
+        _drafts.value.values.flatMap(ChatDraft::allPhotos).forEach(File::delete)
         setDrafts(emptyMap())
         openToday()
     }
@@ -489,7 +518,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (camera) uris.forEach(photos::deleteCameraTarget)
             return
         }
-        val slots = PhotoPolicy.MAX_ATTACHMENTS - (_drafts.value[draftId]?.photos?.size ?: 0)
+        val slots = PhotoPolicy.MAX_ATTACHMENTS - (_drafts.value[draftId]?.allPhotos?.size ?: 0)
         if (slots <= 0 || uris.isEmpty()) {
             if (camera) uris.forEach(photos::deleteCameraTarget)
             return
@@ -582,7 +611,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 container.chat.quickRead(draft.text.trim(), settings, chat.daily, now) else null
             if (quick?.complete == true) {
                 container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
-                setDrafts(_drafts.value - chat.id)
+                consumeComposerDraft(chat.id, draft)
                 return@runAction
             }
             val labelReads = if (turnId == null && draft.photos.isNotEmpty()) {
@@ -615,7 +644,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (turnId == null && choice == null && plannedMeal == null && !nudge && singleLabel != null) {
                 if (container.chat.tryLocalLabelTurn(chat.id, chat.daily, draft.text.trim(), draft.photos,
                         settings, now, requireNotNull(pending).id) { singleLabel }) {
-                    setDrafts(_drafts.value - chat.id)
+                    consumeComposerDraft(chat.id, draft)
                     return@runAction
                 }
                 _action.value = _action.value.copy(status = "Checking packaged food…")
@@ -636,7 +665,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (key == null) {
                 if (quick != null) {
                     container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
-                    setDrafts(_drafts.value - chat.id)
+                    consumeComposerDraft(chat.id, draft)
                     return@runAction
                 }
                 if (turnId != null) dao.failReply(turnId, ReplyFailure.MISSING_KEY)
@@ -665,7 +694,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     else -> "text_only"
                 }
                 container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
-                if (choice == null && plannedMeal == null && !nudge) setDrafts(_drafts.value - chat.id)
+                if (choice == null && plannedMeal == null && !nudge) consumeComposerDraft(chat.id, draft)
             }
             val error = try {
                 val text = StringBuilder()

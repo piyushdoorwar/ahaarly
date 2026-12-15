@@ -789,6 +789,16 @@ fun DayScreen(
                     vm.selectProductPhotos(selection, indices)
                 }
             }
+            if (draft.remainingPhotos.isNotEmpty()) {
+                Row(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("${draft.remainingPhotos.size} remaining photos kept for later",
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(enabled = !action.busy, onClick = { vm.restoreRemainingPhotos(chat.id, draft) }) {
+                        Text("Restore remaining photos")
+                    }
+                }
+            }
             ChatComposer(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
@@ -1169,7 +1179,7 @@ internal fun ProductPhotoSelectionDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text("Keep one set of photos. Other photos will be removed from this draft. Your message stays unchanged; edit it before sending if needed.")
+                Text("Choose one product. Other photos stay in this draft for later. Check the message before sending; each product needs its own portion and review.")
                 selection.choices.forEach { indices ->
                     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                         indices.chunked(2).forEach { pair ->
@@ -1181,7 +1191,7 @@ internal fun ProductPhotoSelectionDialog(
                         }
                         val numbers = indices.joinToString(", ") { (it + 1).toString() }
                         TextButton(onClick = { onSelect(indices) }) {
-                            Text("Keep only photo" + (if (indices.size == 1) " " else "s ") + numbers)
+                            Text("Use photo" + (if (indices.size == 1) " " else "s ") + numbers)
                         }
                     }
                 }

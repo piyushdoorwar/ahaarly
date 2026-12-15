@@ -7,6 +7,32 @@ import org.junit.Test
 
 class DraftStoreTest {
     @Test
+    fun `RSI-06 independent evidence remains staged after restart and subsequent text is not copied`() {
+        val dir = Files.createTempDirectory("product-drafts").toFile()
+        try {
+            val first = dir.resolve("first.jpg")
+            val second = dir.resolve("second.jpg")
+            val unassigned = dir.resolve("unassigned.jpg")
+            val draft = com.piyushdoorwar.ahaarly.ui.day.ChatDraft("First product 20 g", listOf(first, second, unassigned), true)
+            val selected = draft.selectEvidence(listOf(0))
+            assertEquals(listOf(first), selected.photos)
+            assertEquals(listOf(second, unassigned), selected.remainingPhotos)
+            assertEquals(draft, selected.restoreEvidence())
+            DraftStore(dir).save(mapOf("chat-a" to SavedDraft(selected.text,
+                selected.photos.map { it.name }, selected.dictated, selected.remainingPhotos.map { it.name })))
+            val restored = DraftStore(dir).load().getValue("chat-a")
+            assertEquals(listOf("second.jpg", "unassigned.jpg"), restored.remainingPhotos)
+            val next = requireNotNull(selected.afterCommitted())
+            assertEquals("", next.text)
+            assertEquals(listOf(second, unassigned), next.photos)
+            assertTrue(!next.dictated && next.remainingPhotos.isEmpty())
+            assertEquals(null, next.afterCommitted())
+            DraftStore(dir).save(mapOf("remaining-only" to SavedDraft(remainingPhotos = listOf("second.jpg"))))
+            assertEquals(listOf("second.jpg"), DraftStore(dir).load().getValue("remaining-only").remainingPhotos)
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test
     fun `DC-17 drafts survive a new store instance and empty drafts are dropped`() {
         val dir = Files.createTempDirectory("drafts").toFile()
         val store = DraftStore(dir)
