@@ -771,7 +771,7 @@ fun DayScreen(
                 if (showJumpToLatest(followLatest, hasTail && list.canScrollForward, surfaceFocused)) {
                     Surface(
                         onClick = { followLatest = true },
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(48.dp),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = AhaarlySpacing.s).size(48.dp),
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surface,
                         contentColor = colors.ink,
