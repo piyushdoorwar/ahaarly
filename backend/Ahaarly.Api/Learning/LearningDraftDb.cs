@@ -37,6 +37,7 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         candidates.Property(row => row.Instruction).HasMaxLength(320);
         candidates.Property(row => row.Rationale).HasMaxLength(320);
         candidates.HasIndex(row => row.CreatedAt);
+        candidates.HasIndex(row => new { row.Skill, row.Trigger, row.PromptDate, row.PromptRevision, row.SkillVersion });
 
         // Isolated RSI-22 PoC. IDs are retained even if the source is purged;
         // recall always joins the authoritative candidate, never a copied lesson.

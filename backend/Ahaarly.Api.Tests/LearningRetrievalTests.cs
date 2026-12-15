@@ -21,11 +21,15 @@ public sealed class LearningRetrievalTests
         public Guid[] Ids = [];
         public LearningRecallEvidence[] Rebuilt = [];
         public int Retains, Removes;
+        public Func<Task>? BeforeRecall;
         public Task RetainAsync(LearningRecallEvidence evidence, CancellationToken ct)
         { Retains++; return Unavailable ? Task.FromException(new InvalidOperationException()) : Task.CompletedTask; }
-        public Task<IReadOnlyList<Guid>> RecallAsync(LearningRecallQuery query, CancellationToken ct) =>
-            Unavailable ? Task.FromException<IReadOnlyList<Guid>>(new InvalidOperationException()) :
-                Task.FromResult<IReadOnlyList<Guid>>(Ids);
+        public async Task<IReadOnlyList<Guid>> RecallAsync(LearningRecallQuery query, CancellationToken ct)
+        {
+            if (Unavailable) throw new InvalidOperationException();
+            if (BeforeRecall is not null) await BeforeRecall();
+            return Ids;
+        }
         public Task RemoveAsync(Guid id, CancellationToken ct)
         { Removes++; return Unavailable ? Task.FromException(new InvalidOperationException()) : Task.CompletedTask; }
         public Task RebuildAsync(LearningRecallScope scope, IReadOnlyList<LearningRecallEvidence> evidence, CancellationToken ct)
@@ -110,10 +114,17 @@ public sealed class LearningRetrievalTests
         Assert.Empty(await db.ReviewDecisions.ToArrayAsync());
         Assert.True((await store.RebuildAsync(Scope)).SecondarySynchronized);
         Assert.Equal(source, Assert.Single(adapter.Rebuilt).SourceId);
-        adapter.Unavailable = true;
-        Assert.Equal(new LearningRecallWrite(true, false), await store.RemoveAsync(source));
-        adapter.Unavailable = false;
+        // Provider was already looking up the source when governance removed it.
+        // The failed secondary cleanup cannot make the stale response eligible.
         adapter.Ids = [source];
+        adapter.BeforeRecall = async () =>
+        {
+            adapter.Unavailable = true;
+            Assert.Equal(new LearningRecallWrite(true, false), await store.RemoveAsync(source));
+            adapter.Unavailable = false;
+        };
+        Assert.Empty((await store.RecallAsync(Query)).Evidence);
+        adapter.BeforeRecall = null;
         Assert.Empty((await store.RecallAsync(Query)).Evidence);
         Assert.False((await store.RetainAsync(source, TimeSpan.FromDays(1))).Accepted);
         Assert.True((await store.InvalidateAsync(source)).SecondarySynchronized);
