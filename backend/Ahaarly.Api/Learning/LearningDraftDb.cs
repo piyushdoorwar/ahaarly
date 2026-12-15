@@ -16,6 +16,8 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
     internal DbSet<LearningRevisionLink> RevisionLinks => Set<LearningRevisionLink>();
     internal DbSet<LearningMonitoringRow> Monitoring => Set<LearningMonitoringRow>();
     internal DbSet<LearningEvidenceWindow> EvidenceWindows => Set<LearningEvidenceWindow>();
+    internal DbSet<LearningRecallEnrollment> RecallEnrollments => Set<LearningRecallEnrollment>();
+    internal DbSet<LearningRecallInvalidation> RecallInvalidations => Set<LearningRecallInvalidation>();
     internal DateTimeOffset Now()
     {
         var now = (time ?? TimeProvider.System).GetUtcNow();
@@ -35,6 +37,19 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         candidates.Property(row => row.Instruction).HasMaxLength(320);
         candidates.Property(row => row.Rationale).HasMaxLength(320);
         candidates.HasIndex(row => row.CreatedAt);
+
+        // Isolated RSI-22 PoC. IDs are retained even if the source is purged;
+        // recall always joins the authoritative candidate, never a copied lesson.
+        var enrollments = model.Entity<LearningRecallEnrollment>();
+        enrollments.ToTable("recall_enrollments", "learning");
+        enrollments.HasKey(x => x.SourceId);
+        enrollments.Property(x => x.SourceId).ValueGeneratedNever();
+        enrollments.Property(x => x.Fingerprint).HasMaxLength(64);
+        enrollments.HasIndex(x => x.ExpiresUtcTicks);
+        var invalidations = model.Entity<LearningRecallInvalidation>();
+        invalidations.ToTable("recall_invalidations", "learning");
+        invalidations.HasKey(x => x.SourceId);
+        invalidations.Property(x => x.SourceId).ValueGeneratedNever();
 
         var windows = model.Entity<LearningEvidenceWindow>();
         windows.ToTable("evidence_windows", "learning");
