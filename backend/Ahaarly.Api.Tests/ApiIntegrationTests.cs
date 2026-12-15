@@ -103,9 +103,17 @@ public sealed class ApiIntegrationTests
         var bad = await client.GetAsync("/api/v1/catalog/products/1234567890123");
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         Assert.Equal("no-store", bad.Headers.CacheControl?.ToString());
+        Assert.Equal("application/json", bad.Content.Headers.ContentType?.MediaType);
+        var invalidError = await bad.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Single(invalidError.EnumerateObject());
+        Assert.Equal("invalid_barcode", invalidError.GetProperty("error").GetString());
 
         var miss = await client.GetAsync("/api/v1/catalog/products/4006381333931");
         Assert.Equal(HttpStatusCode.NotFound, miss.StatusCode);
+        Assert.Equal("application/json", miss.Content.Headers.ContentType?.MediaType);
+        var missingError = await miss.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Single(missingError.EnumerateObject());
+        Assert.Equal("product_not_found", missingError.GetProperty("error").GetString());
 
         var legacy = await client.GetAsync("/api/v1/products/1234567890128");
         Assert.Equal(HttpStatusCode.NotFound, legacy.StatusCode);
