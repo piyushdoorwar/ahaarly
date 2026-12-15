@@ -1089,7 +1089,7 @@ public sealed class CatalogAdminTests
         {
             var tables = design.Model.GetEntityTypes().Select(entity => $"{entity.GetSchema()}.{entity.GetTableName()}")
                 .Order().ToArray();
-            Assert.Equal(["catalog.audit_entries", "catalog.demand_counters", "catalog.draft_quotas", "catalog.drafts", "catalog.products",
+            Assert.Equal(["catalog.admin_ai_keys", "catalog.audit_entries", "catalog.demand_counters", "catalog.draft_quotas", "catalog.drafts", "catalog.products",
                 "catalog.revisions", "identity.account_deletions", "identity.ai_reply_reports", "identity.sessions", "identity.users"], tables);
             Assert.All(design.Model.GetEntityTypes().Where(entity => entity.ClrType != typeof(AccountDeletion) && entity.ClrType != typeof(CatalogDemandCounter)), entity =>
                 Assert.True(typeof(TrackedRow).IsAssignableFrom(entity.ClrType), entity.ClrType.Name));

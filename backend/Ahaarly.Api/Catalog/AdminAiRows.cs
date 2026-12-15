@@ -1,7 +1,7 @@
 namespace Ahaarly.Api.Catalog;
 
 /// <summary>AV-01: one operator's Anthropic key, stored only as AES-256-GCM ciphertext.</summary>
-internal sealed class AdminAiKey
+internal sealed class AdminAiKey : TrackedRow
 {
     public required string Email { get; init; }
     public required byte[] Ciphertext { get; set; }

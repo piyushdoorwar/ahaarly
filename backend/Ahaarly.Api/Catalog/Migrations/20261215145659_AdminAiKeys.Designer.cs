@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Ahaarly.Api.Catalog.Migrations
 {
     [DbContext(typeof(CatalogDb))]
-    [Migration("20261215145513_AdminAiKeys")]
+    [Migration("20261215145659_AdminAiKeys")]
     partial class AdminAiKeys
     {
         /// <inheritdoc />
@@ -71,6 +71,14 @@ namespace Ahaarly.Api.Catalog.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("bytea");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.Property<DateTimeOffset?>("LastUsedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -83,6 +91,14 @@ namespace Ahaarly.Api.Catalog.Migrations
 
                     b.Property<DateTimeOffset>("SetAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
 
                     b.HasKey("Email");
 
