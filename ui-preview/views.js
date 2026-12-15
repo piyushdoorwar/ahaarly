@@ -1212,7 +1212,8 @@ const Ahaarly = (() => {
             preferenceGroup(p,"cuisines","Cuisines I eat",ui.busy),
             t("Foods I avoid","titleSmall"),t("Dislikes, not allergies. Tap a chip to remove it.","label","muted"),
             row("preference-chips",(p.avoidedFoods||[]).map(name=>button(name+" ×",ui.busy?null:["removeAvoided",name],"secondary"))),
-            button("Add a food to avoid",ui.busy?null:open("profileAvoided"),"text"),fields.at(-2)),
+            // Same as the app: an inline field with an Add button, no dialog.
+            row("nowrap avoid-add",field("Add a food","avoidedDraft",p.avoidedDraft||""),button("Add",ui.busy?null:["addProfileAvoided"],"text")),fields.at(-2)),
           fields.at(-1)], {...opts,className:"profile-screen",footer:[profileSave(s,ui)]});
       }
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
@@ -1305,7 +1306,6 @@ const Ahaarly = (() => {
     switch (id) {
       case "customGlass": {const input=draft.glass??D.glassSize(s.settings);return modal("Custom glass size",[field("Glass size in mL","glass",input,"decimal"),node("drinkProposalFooter",{reason:D.glassSizeReason(input),field:D.glassSizeReason(input)?"glass":null,label:"Save",action:["saveCustomGlass"]})]);}
       case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
-      case "profileAvoided": return modal("Add a food to avoid",[field("Food name","name",draft.name||""),t("A short dislike, not an allergy.","bodyMedium","muted"),row("end",cancel(),button("Add",["addProfileAvoided"]))]);
       case "resetDemo": return confirm("Reset preview?", "This replaces your preview data in this browser with the sample records.", "Reset", ["resetDemo"], "danger");
       case "termsAcceptance": {
         const gate=ui.termsGate;if(!gate)return null;const feedback=N.termsFeedback(gate);
@@ -1508,10 +1508,11 @@ const Ahaarly = (() => {
         const origin = logOrigin(s, food.id);
         return modal(food.name, [
           sheetAction("Edit", open("editItem", { id: food.id }, true)),
-          sheetAction("Remove", open("removeFood", { id: food.id }, true)),
           food.source !== "my_food" && sheetAction("Save to My Foods", ["saveEntryFood", food.id]),
           origin && sheetAction("Open in chat", ["selectChat", origin.chat, origin.index]),
-          !food.synced && !ui.busy && sheetAction("Retry sync", ["retryFood", food.id])
+          !food.synced && !ui.busy && sheetAction("Retry sync", ["retryFood", food.id]),
+          // Destructive action last, in danger colour, as in the app's entry sheet.
+          sheetAction("Remove", open("removeFood", { id: food.id }, true), "", { danger: true })
         ], "sheet");
       }
       case "removeFood": {

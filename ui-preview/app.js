@@ -2666,9 +2666,9 @@ function dispatch(action) {
     case "chooseProfileCountry": if(ui.page==="profile"&&!ui.busy&&(a===""||V.countryChoices(a).some(([code])=>code===a))){ui.fields.country=a;close();}break;
     case "removeAvoided": if(ui.page==="profile"&&!ui.busy)ui.fields.avoidedFoods=(ui.fields.avoidedFoods??state.profile.avoidedFoods??[]).filter(name=>name!==a);break;
     case "addProfileAvoided": {
-      if(ui.page!=="profile"||ui.busy)break;const name=String(draft.name||"").trim();const old=ui.fields.avoidedFoods??state.profile.avoidedFoods??[];
+      if(ui.page!=="profile"||ui.busy)break;const name=String(ui.fields.avoidedDraft||"").trim();const old=ui.fields.avoidedFoods??state.profile.avoidedFoods??[];
       if(!name||name.length>40||old.length>=30||old.some(x=>x.toLowerCase()===name.toLowerCase())){notify("Enter a new food name, up to 40 characters.");break;}
-      ui.fields.avoidedFoods=[...old,name];close();break;
+      ui.fields.avoidedFoods=[...old,name];delete ui.fields.avoidedDraft;break;
     }
     case "saveProfile": {
       if (ui.busy || !V.dirtyPage(state,ui)) break;
