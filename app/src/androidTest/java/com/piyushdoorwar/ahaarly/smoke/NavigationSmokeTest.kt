@@ -55,8 +55,16 @@ class NavigationSmokeTest {
         // Wait for the actual enabled review button, not just its visible label.
         val reviewButton = hasText("Review and save", substring = false) and hasClickAction() and isEnabled()
         compose.waitUntil(20_000) { compose.onAllNodes(reviewButton).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(reviewButton).assertIsEnabled().performClick()
-        waitText("Review drinks")
+        // The latest-card animation can move the target while the touch is dispatched.
+        // Let Compose finish pending layout/scroll work, and require a displayed button.
+        compose.waitForIdle()
+        compose.onNode(reviewButton).assertIsDisplayed().assertIsEnabled().performClick()
+        try {
+            waitText("Review drinks")
+        } catch (failure: AssertionError) {
+            // Synthetic test account only. Preserve the exact failure and capture the UI state.
+            throw AssertionError("Review sheet did not open. " + compose.onRoot(useUnmergedTree = true).printToString(), failure)
+        }
         assertTrue(runBlocking { app.container.database.drinkDao().loggedIds().isEmpty() })
         clickText("Save")
         waitText("Logged a drink")
