@@ -458,6 +458,26 @@ describe("Cloudflare telemetry Worker", () => {
     });
   });
 
+  it("OB-L10 accepts only consistent authenticated business snapshots and preserves legacy points", async () => {
+    const ctx = createTestEnv();
+    const business = { accountCap: 1, admitted: 2, waitlisted: 3, draftsSubmitted: 10,
+      draftsPending: 4, draftsApproved: 5, approvedProducts: 8, reportsSubmitted: 9,
+      reportsPending: 2, deletionsPending: 1, email: "private@example.invalid" };
+    const send = body => worker.fetch(jsonRequest("/telemetry/v1/backend", body,
+      { Authorization: `Bearer ${ctx.env.TELEMETRY_BACKEND_SECRET}` }), ctx.env);
+    assert.equal((await worker.fetch(jsonRequest("/telemetry/v1/backend", {kind:"heartbeat",business}),ctx.env)).status,401);
+    assert.equal((await send({kind:"heartbeat",business})).status,202);
+    assert.deepEqual(ctx.backendPoints[1],{indexes:["business_totals"],blobs:["production"],doubles:[1,2,3,10,4,5,8,9,2,1]});
+    for (const bad of [null,{}, {...business,draftsApproved:7}, {...business,reportsPending:10}, {...business,accountCap:-1}, {...business,admitted:"2"}]) {
+      assert.equal((await send({kind:"heartbeat",business:bad})).status,202);
+    }
+    assert.equal(ctx.backendPoints.filter(p=>p.indexes[0]==="business_totals").length,1);
+    const before=ctx.backendPoints.length;
+    const downloads=Array.from({length:257},(_,i)=>({version:`1.0.${i}`,country:"IN",count:1}));
+    await send({kind:"heartbeat",business,accounts:{total:9,newToday:2,active1d:3,active7d:5,active30d:8},downloads});
+    assert.equal(ctx.backendPoints.length-before,250);
+  });
+
   it("OB-L1 accepts only fixed account gauges on authenticated heartbeats without leaking extra fields", async () => {
     const ctx = createTestEnv();
     const accounts = { total: 9, newToday: 2, active1d: 3, active7d: 5, active30d: 8,

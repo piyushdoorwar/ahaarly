@@ -60,8 +60,7 @@ test("OB-L11 account gauges, reliability, AI review and edge reuse source contra
 });
 
 test("OB-L11 missing dependencies are explicit and aggregate ratios fail closed", () => {
-  for (const title of ["Waitlist, account cap, credits and revenue · unavailable", "Catalog drafts, reports and deletion requests · unavailable in telemetry",
-    "Hosted AI streams · unavailable", "WAF blocks and tunnel health · external verification"]) {
+  for (const title of ["Hosted AI streams · unavailable", "WAF blocks and tunnel health · external verification"]) {
     const p = panel(title);
     assert.equal(p.type, "text");
     assert.ok(!p.targets);
@@ -78,4 +77,16 @@ test("OB-L11 missing dependencies are explicit and aggregate ratios fail closed"
   for (const p of d.panels.flatMap(p => p.targets ?? [])) {
     assert.doesNotMatch(p.query ?? "", /\bJOIN\b|COALESCE|SELECT index1\b/i);
   }
+});
+
+
+test("OB-L10 business snapshots are latest gauges, not summed events", () => {
+  for (const title of ["Account capacity · latest daily snapshot","Catalog, reports and deletion queues · latest daily snapshot"]) {
+    const p = panel(title);
+    assert.match(p.targets[0].query, /index1 = 'business_totals'/);
+    assert.match(p.targets[0].query, /ORDER BY timestamp DESC LIMIT 1/);
+    assert.doesNotMatch(p.targets[0].query, /SUM\(/);
+    assert.ok(p.links.some(l => l.url === "https://ahaarly.piyushdoorwar.com/admin"));
+  }
+  assert.match(panel("Account capacity · latest daily snapshot").description,/unavailable until spec 24/);
 });

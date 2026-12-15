@@ -132,6 +132,35 @@ public sealed class TelemetryTests
     }
 
     [Fact]
+    public async Task OB_L10_counts_only_business_gauges_and_excludes_disabled_accounts()
+    {
+        var now = new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
+        await using var sqlite = new SqliteConnection("Data Source=:memory:");
+        await sqlite.OpenAsync();
+        await using var db = new CatalogDb(new DbContextOptionsBuilder<CatalogDb>().UseSqlite(sqlite).Options, new AccountClock(now));
+        await db.Database.EnsureCreatedAsync();
+        Assert.Equal(new BusinessTotalsPayload(5, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            await TelemetryReporter.ReadBusinessTotalsAsync(db, 5, CancellationToken.None));
+        for (var i = 0; i < 3; i++)
+            db.Users.Add(new UserAccount {
+                GoogleSub = $"business-{i}", Email = $"business-{i}@example.invalid",
+                DisplayName = "Synthetic", LastSeenAt = now,
+                WaitlistedAt = i == 1 ? now : null, DisabledAt = i == 2 ? now : null
+            });
+        db.Drafts.Add(new CatalogDraft { Barcode = "00000096385074", Document = "{}", Action = "add" });
+        db.Drafts.Add(new CatalogDraft { Barcode = "01234567890128", Document = "{}", Action = "add", ReviewedAt = now, Decision = "approved" });
+        db.Products.Add(new CatalogProduct { Barcode = "01234567890128", Document = "{}", SearchName = "Synthetic", SearchBrand = "Synthetic", Version = 1 });
+        db.Products.Add(new CatalogProduct { Barcode = "00036000291452", Document = "{}", SearchName = "Retired", SearchBrand = "Synthetic", Version = 1, Retired = true });
+        db.Reports.Add(new AiReplyReport { Reply = "synthetic", Reason = "other", AppVersion = "0.1.0" });
+        await db.SaveChangesAsync();
+        var totals = await TelemetryReporter.ReadBusinessTotalsAsync(db, 0, CancellationToken.None);
+        Assert.Equal(new BusinessTotalsPayload(0, 1, 1, 2, 1, 1, 1, 1, 1, 0), totals);
+        using var payload = JsonDocument.Parse(JsonSerializer.Serialize(totals, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        Assert.Equal(10, payload.RootElement.EnumerateObject().Count());
+        Assert.All(payload.RootElement.EnumerateObject(), property => Assert.Equal(JsonValueKind.Number, property.Value.ValueKind));
+    }
+
+    [Fact]
     public async Task OB_03_sends_authenticated_heartbeat_with_runtime_db_http_and_catalog_metrics()
     {
         var captured = new ConcurrentQueue<(string? Authorization, string Body)>();
@@ -223,6 +252,9 @@ public sealed class TelemetryTests
         var accounts = root.GetProperty("accounts");
         Assert.Equal(5, accounts.EnumerateObject().Count());
         Assert.All(accounts.EnumerateObject(), property => Assert.Equal(0L, property.Value.GetInt64()));
+        var business = root.GetProperty("business");
+        Assert.Equal(10, business.EnumerateObject().Count());
+        Assert.All(business.EnumerateObject(), property => Assert.Equal(JsonValueKind.Number, property.Value.ValueKind));
         var download = Assert.Single(root.GetProperty("downloads").EnumerateArray());
         Assert.Equal(3, download.EnumerateObject().Count());
         Assert.Equal("0.3.3", download.GetProperty("version").GetString());

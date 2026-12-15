@@ -452,28 +452,47 @@
     },
     {
       "id": 10,
-      "title": "Waitlist, account cap, credits and revenue · unavailable",
-      "type": "text",
+      "title": "Account capacity · latest daily snapshot",
+      "type": "table",
       "gridPos": {
         "x": 14,
         "y": 9,
         "w": 10,
         "h": 5
       },
-      "options": {
-        "mode": "markdown",
-        "content": "Waitlist and account-cap totals require the OB-L10 business heartbeat. Credits, revenue, hosted Anthropic cost and outstanding credit balances require spec 24. These are not zero. Account activity is global only; the account snapshot includes extant waitlisted and disabled accounts."
-      },
       "fieldConfig": {
         "defaults": {},
         "overrides": []
       },
-      "transparent": true,
       "links": [
         {
           "title": "Open detailed dashboard",
           "url": "/d/ahaarly-android-obs?viewPanel=60&from=${__from}&to=${__to}",
           "targetBlank": false
+        },
+        {
+          "title": "Open protected operator console",
+          "url": "https://ahaarly.piyushdoorwar.com/admin",
+          "targetBlank": false
+        }
+      ],
+      "description": "Current admitted and waitlisted non-disabled accounts. Cap can be below admitted count. Credits, revenue and hosted AI costs remain unavailable until spec 24. Missing samples remain No data.",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT timestamp AS sampled_at, double1 AS account_cap, double2 AS admitted, double3 AS waitlisted FROM ahaarly_backend WHERE index1 = 'business_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
         }
       ]
     },
@@ -492,28 +511,47 @@
     },
     {
       "id": 12,
-      "title": "Catalog drafts, reports and deletion requests · unavailable in telemetry",
-      "type": "text",
+      "title": "Catalog, reports and deletion queues · latest daily snapshot",
+      "type": "table",
       "gridPos": {
         "x": 0,
         "y": 15,
         "w": 24,
         "h": 4
       },
-      "options": {
-        "mode": "markdown",
-        "content": "OB-L10 queue-count ingestion is not implemented. Use [the protected operator console](https://ahaarly.piyushdoorwar.com/admin) for authoritative draft, report and deletion queues. No credentials or account-level rows are copied to Grafana."
-      },
       "fieldConfig": {
         "defaults": {},
         "overrides": []
       },
-      "transparent": true,
       "links": [
         {
           "title": "Open detailed dashboard",
           "url": "/d/ahaarly-backend-obs?viewPanel=10&from=${__from}&to=${__to}",
           "targetBlank": false
+        },
+        {
+          "title": "Open protected operator console",
+          "url": "https://ahaarly.piyushdoorwar.com/admin",
+          "targetBlank": false
+        }
+      ],
+      "description": "Counts of retained rows, not lifetime submissions; drafts include revisions. Active approved products exclude retired. This daily snapshot can lag the live operator queues.",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT timestamp AS sampled_at, double4 AS drafts_submitted, double5 AS drafts_pending, double6 AS drafts_approved, double7 AS approved_products, double8 AS reports_submitted, double9 AS reports_pending, double10 AS deletions_pending FROM ahaarly_backend WHERE index1 = 'business_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
         }
       ]
     },

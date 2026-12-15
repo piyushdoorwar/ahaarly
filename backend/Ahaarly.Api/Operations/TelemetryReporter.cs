@@ -44,6 +44,11 @@ internal sealed record HeartbeatMetricsPayload(
 
 internal sealed record AccountTotalsPayload(long Total, long NewToday, long Active1d, long Active7d, long Active30d);
 
+// OB-L10: fixed aggregate gauges of currently retained rows; no identities or content.
+internal sealed record BusinessTotalsPayload(long AccountCap, long Admitted, long Waitlisted,
+    long DraftsSubmitted, long DraftsPending, long DraftsApproved, long ApprovedProducts,
+    long ReportsSubmitted, long ReportsPending, long DeletionsPending);
+
 internal sealed record BackendHeartbeatPayload(
     string Kind,
     string Environment,
@@ -52,7 +57,8 @@ internal sealed record BackendHeartbeatPayload(
     string Status,
     HeartbeatMetricsPayload Metrics,
     IReadOnlyList<DownloadCountPayload> Downloads,
-    AccountTotalsPayload? Accounts);
+    AccountTotalsPayload? Accounts,
+    BusinessTotalsPayload? Business = null);
 
 internal sealed record BackendServerErrorPayload(
     string Kind,
@@ -145,6 +151,7 @@ internal sealed class TelemetryReporter : BackgroundService
     private int previousGen2Collections;
     private long[] previousLookupCounts;
     private DateTimeOffset? lastAccountSnapshotHour;
+    private DateTimeOffset? lastBusinessSnapshotDay;
 
     public TelemetryReporter(
         IConfiguration configuration,
@@ -395,6 +402,7 @@ internal sealed class TelemetryReporter : BackgroundService
         var vmDiskPct = ReadDiskUsedPercent();
         var (pgReady, pgLatencyMs, pgConnections, pgSizeMb) = await ProbeDatabaseAsync(cancellation);
         var accounts = pgReady ? await CollectAccountsIfDueAsync(now, cancellation) : null;
+        var business = pgReady ? await CollectBusinessIfDueAsync(now, cancellation) : null;
         var (httpReq, http5xx, http429, httpP95Ms) = httpBuffer.DrainInterval();
 
         var metrics = new HeartbeatMetricsPayload(
@@ -427,7 +435,7 @@ internal sealed class TelemetryReporter : BackgroundService
             Status: pgReady ? "ok" : "db_unavailable",
             Metrics: metrics,
             Downloads: downloads.DrainInterval(),
-            Accounts: accounts);
+            Accounts: accounts, Business: business);
     }
 
     // OB-L1: read only aggregate counts, at most once per UTC hour on a healthy database.
@@ -477,6 +485,65 @@ internal sealed class TelemetryReporter : BackgroundService
                 g.LongCount(u => u.LastSeenAt >= week && u.LastSeenAt <= now),
                 g.LongCount(u => u.LastSeenAt >= month && u.LastSeenAt <= now)))
             .FirstOrDefaultAsync(cancellation) ?? new AccountTotalsPayload(0, 0, 0, 0, 0);
+    }
+
+    // OB-L10: once per UTC day per origin, independent of the hourly account gauge.
+    // Failed or timed-out snapshots are absent; normal heartbeats remain available.
+    private async Task<BusinessTotalsPayload?> CollectBusinessIfDueAsync(DateTimeOffset now, CancellationToken cancellation)
+    {
+        var day = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+        lock (sampleSync)
+        {
+            if (lastBusinessSnapshotDay >= day) return null;
+            lastBusinessSnapshotDay = day;
+        }
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var admission = scope.ServiceProvider.GetRequiredService<Ahaarly.Api.Identity.AccountAdmission>();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            timeout.CancelAfter(TimeSpan.FromSeconds(3));
+            return await ReadBusinessTotalsAsync(db, admission.Cap, timeout.Token);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
+        catch (Exception)
+        {
+            // Permit the next heartbeat to retry a failed aggregate, not a successful one.
+            lock (sampleSync)
+                if (lastBusinessSnapshotDay == day) lastBusinessSnapshotDay = null;
+            return null;
+        }
+    }
+
+    internal static async Task<BusinessTotalsPayload> ReadBusinessTotalsAsync(
+        CatalogDb db, int cap, CancellationToken cancellation)
+    {
+        // Read a consistent snapshot across all aggregate queries. No entity rows are materialized.
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            db.Database.IsNpgsql() ? System.Data.IsolationLevel.RepeatableRead : System.Data.IsolationLevel.Serializable, cancellation);
+        var users = await db.Users.AsNoTracking().GroupBy(_ => 1)
+            .Select(g => new {
+                Admitted = g.LongCount(u => u.DisabledAt == null && u.WaitlistedAt == null),
+                Waiting = g.LongCount(u => u.DisabledAt == null && u.WaitlistedAt != null)
+            }).FirstOrDefaultAsync(cancellation);
+        var drafts = await db.Drafts.AsNoTracking().GroupBy(_ => 1)
+            .Select(g => new {
+                Submitted = g.LongCount(),
+                Pending = g.LongCount(d => d.ReviewedAt == null),
+                Approved = g.LongCount(d => d.ReviewedAt != null && d.Decision == "approved")
+            }).FirstOrDefaultAsync(cancellation);
+        var products = await db.Products.AsNoTracking().LongCountAsync(p => !p.Retired, cancellation);
+        var reports = await db.Reports.AsNoTracking().GroupBy(_ => 1)
+            .Select(g => new {
+                Submitted = g.LongCount(),
+                Pending = g.LongCount(r => r.ReviewedAt == null)
+            }).FirstOrDefaultAsync(cancellation);
+        var deletions = await db.Deletions.AsNoTracking().LongCountAsync(d => d.DeletedAt == null && d.UserId != null, cancellation);
+        await transaction.CommitAsync(cancellation);
+        return new(cap, users?.Admitted ?? 0, users?.Waiting ?? 0, drafts?.Submitted ?? 0,
+            drafts?.Pending ?? 0, drafts?.Approved ?? 0, products, reports?.Submitted ?? 0,
+            reports?.Pending ?? 0, deletions);
     }
 
     private async Task<(bool Ready, double LatencyMs, int Connections, double SizeMb)> ProbeDatabaseAsync(

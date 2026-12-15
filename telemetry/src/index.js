@@ -460,8 +460,21 @@ async function handleBackendTelemetry(request, env) {
   if (hasAccounts) {
     metrics.writeDataPoint({ indexes: ["account_totals"], blobs: [environment], doubles: accountCounts });
   }
-  // OB-L16: reserve a point for the optional account gauge; preserve overflow counts.
-  const downloadLimit = MAX_DOWNLOAD_DIMENSIONS - (hasAccounts ? 1 : 0);
+  // OB-L10: a distinct daily gauge, without changing heartbeat or account column meanings.
+  const b = payload.business;
+  const businessCounts = kind === "heartbeat" && b && typeof b === "object" && !Array.isArray(b)
+    ? [b.accountCap, b.admitted, b.waitlisted, b.draftsSubmitted, b.draftsPending, b.draftsApproved, b.approvedProducts, b.reportsSubmitted, b.reportsPending, b.deletionsPending] : [];
+  const hasBusiness = businessCounts.length === 10 &&
+    businessCounts.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 100_000_000) &&
+    businessCounts[0] <= 100_000 &&
+    businessCounts[4] + businessCounts[5] <= businessCounts[3] &&
+    businessCounts[8] <= businessCounts[7];
+  if (hasBusiness) {
+    metrics.writeDataPoint({ indexes: ["business_totals"], blobs: [environment], doubles: businessCounts });
+  }
+  // Account cap may be lowered below admitted count; do not reject legitimate over-cap gauges.
+  // OB-L16: reserve points for both optional gauges; preserve overflow counts.
+  const downloadLimit = MAX_DOWNLOAD_DIMENSIONS - (hasAccounts ? 1 : 0) - (hasBusiness ? 1 : 0);
   // OB-L16: authenticated heartbeat carries interval aggregates, not download records.
   if (kind === "heartbeat" && Array.isArray(payload.downloads)) {
     const seen = new Set();

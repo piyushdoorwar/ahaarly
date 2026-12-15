@@ -112,3 +112,5 @@ OB-L2 execution routing and first streamed text timing slice: existing Day Chat/
 OB-L2 observed logical Day Chat reply/review attribution, retry token counts, active time, staged photo count and coarse food-row calorie-edit categories implemented; My Foods final save attribution and remaining outcome coverage partial; CI/live acceptance pending.
 
 OB-L5 initial catalog demand ranking: bounded process-local canonical miss aggregates and protected operator sourcing links implemented; existing heartbeat totals reused. Durable demand history and live acceptance pending.
+
+OB-L10/11 daily aggregate business and queue gauges implemented in existing heartbeat, Worker and operator overview. Spec 24 credit and hosted AI totals remain unavailable; CI/live acceptance pending.
