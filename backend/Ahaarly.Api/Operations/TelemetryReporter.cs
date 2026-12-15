@@ -539,7 +539,7 @@ internal sealed class TelemetryReporter : BackgroundService
             .Select(row => row.Applied).ToListAsync(cancellation);
         var shown = checks.Sum(row => (long)(Ahaarly.Api.Admin.AiCheckResult.Read(row.Result)?.Suggestions.Length ?? 0));
         var cost = checks.Sum(row => row.CostEstimate ?? 0m);
-        return new(checks.Count, checks.LongCount(row => row.Outcome != "ok"), shown, applied.Sum(value => (long)value),
+        return new(checks.Count, checks.LongCount(row => row.Outcome == "failed"), shown, applied.Sum(value => (long)value),
             checks.Sum(row => (long)row.Dropped), checks.Sum(row => row.InputTokens), checks.Sum(row => row.OutputTokens),
             (long)decimal.Round(cost * 1_000_000m, 0, MidpointRounding.AwayFromZero));
     }
