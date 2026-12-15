@@ -336,7 +336,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val saved = _pending.value ?: return
         _pending.value = null
         saved.photoNames.map(container.photos::draftPhoto).forEach(File::delete)
-        viewModelScope.launch(sessionWrites) { sessionStore.save(null) }
+        viewModelScope.launch(sessionWrites) {
+            sessionStore.save(null)
+            finishDraftLearning(saved.id, if (saved.seeding) null else "discarded")
+        }
     }
 
     private fun persist(session: FoodSession) {
@@ -562,12 +565,22 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun end() {
+    fun end(discarded: Boolean = false) {
         job?.cancel()
         val previous = _session.value
         (previous.draft.photos + previous.turns.flatMap(FoodTurn::photos)).forEach(File::delete)
         _session.value = FoodSession()
-        viewModelScope.launch(sessionWrites) { sessionStore.save(null) }
+        viewModelScope.launch(sessionWrites) {
+            sessionStore.save(null)
+            finishDraftLearning(previous.id, if (discarded && !previous.seeding) "discarded" else null)
+        }
+    }
+
+    private suspend fun finishDraftLearning(sessionId: String, outcome: String?) {
+        // Diagnostics must not turn a committed food save into a failed user action.
+        try { container.telemetry.finishMyFoodLearning(sessionId, outcome) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { }
     }
 
     // MF-Q11: leaving the screen or the app keeps the session; only Save or Discard ends it.
@@ -670,6 +683,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         } else review.copy(catalogDraft = null)
         val result = repository.saveReviewed(safeReview)
         if (result != ReviewedFoodSaveResult.CONFLICT) {
+            // A reconciled operation may already have reported success before a restart.
+            // Consume without reporting rather than claim a second confirmation.
+            review.sessionId?.let { finishDraftLearning(it,
+                if (result == ReviewedFoodSaveResult.COMMITTED) "confirmed" else null) }
             // Clear the matching chat before its receipt; a process death between
             // the two cleanup steps still leaves a safe receipt to check.
             try {
@@ -874,6 +891,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         }.getOrNull()
                     }
                     if (food != null) {
+                        // Local OCR replaces the active draft, not an AI-generated proposal.
+                        finishDraftLearning(before.id, null)
                         val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(emptyList()),
                             original.photos, id = requireNotNull(pending).id, localOnly = true)
                         update { state -> state.copy(food = food, hasProposal = true, draft = ChatDraft(),
@@ -1234,7 +1253,17 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 qualityError = "stopped"
                 throw e
             } finally {
-                container.telemetry.recordLearning(learning.event(qualityOutcome, qualityError), generation)
+                val event = learning.event(qualityOutcome, qualityError).copy(screen = "my_foods")
+                // Preserve the existing execution event; link retries by the durable user-turn ID.
+                // A complete new draft replaces the prior active receipt; ordinary replies do not.
+                try {
+                    container.telemetry.recordExecution(event,
+                        com.piyushdoorwar.ahaarly.core.telemetry.myFoodTurnLearningKey(turn.id),
+                        if (!before.seeding && qualityOutcome == "proposal_ready")
+                            com.piyushdoorwar.ahaarly.core.telemetry.myFoodLearningKey(before.id) else null,
+                        generation)
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { }
             }
         }
     }

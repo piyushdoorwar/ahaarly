@@ -252,6 +252,26 @@ class AppTelemetry(
         }
     }
 
+    /** OB-L2: only a matched, durably claimed My Foods draft emits a terminal review.
+     * No unmatched/manual save is counted as an AI confirmation. */
+    internal suspend fun finishMyFoodLearning(sessionId: String, outcome: String?) =
+        withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+            preferenceMutex.withLock {
+                if (enabled && !disabledMarker.exists() &&
+                    runCatching { settings.values.first().diagnosticsEnabled }.getOrDefault(false)) {
+                    val generation = learningGeneration()
+                    val receipt = learningReceipts.take(
+                        com.piyushdoorwar.ahaarly.core.telemetry.myFoodLearningKey(sessionId))
+                    if (receipt != null && outcome in setOf("confirmed", "discarded")) {
+                        val review = com.piyushdoorwar.ahaarly.core.telemetry.learningReviewSummary(
+                            requireNotNull(outcome), null, null, false, receipt)
+                        recordLearning(TelemetryEvent("learning", "proposal_review", screen = "my_foods",
+                            durationMs = review.activeMs?.toDouble() ?: 0.0, learning = review), generation)
+                    }
+                }
+            }
+        }
+
     // OB-L3: callers observe completed actions; never use account/food IDs or
     // infer milestones from historical records. Serialize with consent changes.
     internal fun recordOnboarding(name: String) {

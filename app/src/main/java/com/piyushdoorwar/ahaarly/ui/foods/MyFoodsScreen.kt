@@ -727,7 +727,7 @@ fun FoodEditorChatScreen(
     }
     if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Discard this draft?") },
         text = { Text("This clears the temporary conversation and its photos.") },
-        confirmButton = { TextButton(onClick = { vm.end(); onBack() }) { Text("Discard", color = colors.danger) } },
+        confirmButton = { TextButton(onClick = { vm.end(discarded = true); onBack() }) { Text("Discard", color = colors.danger) } },
         dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } })
 }
 

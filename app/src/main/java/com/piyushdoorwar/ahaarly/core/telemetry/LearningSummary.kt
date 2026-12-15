@@ -318,7 +318,7 @@ internal class LearningReceiptStore(
 internal fun learningReviewSummary(outcome: String, promptVersion: String?, model: String?,
     syncPending: Boolean, matched: LearningSummary?, editBucket: String = ""): LearningSummary {
     val receipt = matched?.takeIf { outcome in setOf("confirmed", "discarded") }
-    return LearningSummary(skill = "food_proposal", outcome = outcome,
+    return LearningSummary(skill = receipt?.skill ?: "food_proposal", outcome = outcome,
         promptVersion = receipt?.promptVersion ?: promptVersion.orEmpty(),
         tier = receipt?.tier.orEmpty(),
         modelVersion = receipt?.modelVersion ?: LearningSummary.model(model),
@@ -334,6 +334,11 @@ internal fun learningReviewSummary(outcome: String, promptVersion: String?, mode
         syncPending = syncPending, costMatched = receipt != null,
         taskExecutions = receipt?.taskExecutions ?: 0, taskComplete = receipt?.taskComplete ?: false)
 }
+
+/** OB-L2: one current AI draft receipt per temporary My Foods session; never uploaded. */
+internal fun myFoodLearningKey(sessionId: String): String = "my-food-draft:$sessionId"
+
+internal fun myFoodTurnLearningKey(turnId: String): String = "my-food-turn:$turnId"
 
 /** OB-L2: only a coarse relative edit category leaves the device. Zero baseline changes are unknown. */
 internal fun calorieEditBucket(before: Double, after: Double): String {

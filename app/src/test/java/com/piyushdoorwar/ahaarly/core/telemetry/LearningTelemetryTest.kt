@@ -4,6 +4,50 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LearningTelemetryTest {
+    @Test fun `OB-L2 My Foods draft retry costs are matched once and retain the surface skill`() {
+        val store = LearningReceiptStore()
+        val generation = store.generation()
+        val draft = myFoodLearningKey("session")
+        val turn = myFoodTurnLearningKey("message")
+        val failure = LearningSummary(skill = "my_food_editor", outcome = "provider_failure",
+            attempts = 1, inputTokens = 20, pricedCalls = 1, knownCostMicros = 4,
+            initialRouteReason = "text", activeMs = 10)
+        store.recordTurn(turn, null, failure, generation)
+        store.recordTurn(turn, draft, failure.copy(skill = "my_food_draft",
+            outcome = "proposal_ready", retry = true), generation)
+        val receipt = requireNotNull(store.take(draft))
+        val review = learningReviewSummary("confirmed", null, null, false, receipt)
+        assertEquals("my_food_draft", review.skill)
+        assertEquals(2, review.taskExecutions)
+        assertEquals(40L, review.inputTokens)
+        assertEquals(8L, review.knownCostMicros)
+        assertTrue(review.taskComplete)
+        assertNotNull(review.sanitized())
+        assertNull(store.take(draft))
+        assertNull(store.take("session"))
+    }
+
+    @Test fun `OB-L2 latest My Foods proposal replaces old receipt and consent reset clears it`() {
+        val store = LearningReceiptStore()
+        val key = myFoodLearningKey("session")
+        val first = LearningSummary(skill = "my_food_draft", outcome = "proposal_ready",
+            attempts = 1, inputTokens = 5)
+        store.recordTurn(myFoodTurnLearningKey("one"), key, first, store.generation())
+        store.recordTurn(myFoodTurnLearningKey("two"), key, first.copy(inputTokens = 10), store.generation())
+        val reply = store.recordTurn(myFoodTurnLearningKey("three"), null,
+            first.copy(skill = "my_food_reply", outcome = "reply_ready"), store.generation())
+        assertNotNull(reply)
+        val review = learningReviewSummary("discarded", null, null, false, requireNotNull(store.take(key)))
+        assertEquals("my_food_draft", review.skill)
+        assertEquals(10L, review.inputTokens)
+        assertNotNull(review.sanitized())
+        val generation = store.generation()
+        store.recordTurn(myFoodTurnLearningKey("four"), key, first, generation)
+        store.clear()
+        store.recordTurn(myFoodTurnLearningKey("five"), key, first, generation)
+        assertNull(store.take(key))
+    }
+
     @Test fun `OB-L2 logical reply adds retry metrics and preserves original photo count`() {
         val store = LearningReceiptStore()
         val generation = store.generation()
