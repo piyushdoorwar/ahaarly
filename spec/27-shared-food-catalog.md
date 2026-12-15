@@ -227,8 +227,14 @@ businesses only.
   import delivery receipts from backups. For existing saved label-derived products,
   offer an explicit review/confirmation of printed product values before sharing;
   no automatic retroactive sharing, invented reader or barcode-photo match, or
-  promotion of estimates/manual values. Respect the existing product validation,
-  catalog lookup and daily quota. *(test)*
+  promotion of estimates/manual values. The reviewed saved-label request uses
+  `source=label_photo`, `barcodeMatch=not_seen`, no capture channel and a nullable
+  historical reader. The draft endpoint accepts that combination; fresh capture
+  channels still require the actual reader, and a claimed match without a reader
+  or any mismatch is rejected. All other product validation, lookup, daily quota,
+  and pending-only review requirements remain unchanged. Validation logs record
+  code-owned field identifiers and a request trace identifier only, not product
+  values, account identifiers or request bodies. *(test)*
 
 ## Seeding
 
