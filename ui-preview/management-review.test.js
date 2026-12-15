@@ -38,3 +38,16 @@ test("MP-01..04 structured preferences preserve unknown IDs and don't infer coun
  const view=V.page(s,{page:"profile",data:{},fields:{}});assert.ok(nodes(view).some(n=>n.label==="Peanuts"));assert.ok(view.footer.some(n=>n.type==="profileSave"));
  assert.ok(V.profileBlockReason({notes:"x".repeat(301),notesEdited:true}));assert.equal(V.profileBlockReason({notes:"x".repeat(301)}),"");
 });
+
+test("MP-40 planning shortcut lives in the day chat + menu only",()=>{
+ const s=V.seed(),chat=s.chats[0];s.chats=s.chats.filter(c=>c.id!==41);s.dayChat=chat.id;
+ const ui={page:"day",data:{},photos:[],composer:"keep draft",modal:{id:"attachments",data:{editor:false}}};
+ const menu=()=>nodes(V.overlay(s,ui));
+ const labels=()=>menu().map(n=>n.label);
+ assert.ok(labels().includes("Plan the rest of today"));
+ assert.deepEqual(menu().find(n=>n.label==="Plan the rest of today").action,["sendPlanSuggestion"]);
+ assert.ok(labels().includes("Take photo"));assert.ok(labels().includes("Scan barcode"));
+ s.foodLog=[];assert.ok(labels().includes("Plan today's meals"));
+ ui.modal.data.editor=true;assert.ok(!labels().includes("Plan today's meals"));
+ ui.modal.data.editor=false;s.settings.mealPlanSuggestion=false;assert.ok(!labels().includes("Plan today's meals"));
+});
