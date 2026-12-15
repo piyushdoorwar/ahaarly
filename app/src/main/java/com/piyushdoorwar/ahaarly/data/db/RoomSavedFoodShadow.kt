@@ -2,6 +2,8 @@ package com.piyushdoorwar.ahaarly.data.db
 
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.core.chat.*
+import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -28,6 +30,7 @@ internal sealed interface RoomShadowComparison {
  */
 internal class RoomSavedFoodShadow(
     private val database: AhaarlyDatabase,
+    private val settings: SettingsStore,
     private val controls: HarnessShadowControls,
     private val skill: HarnessSkill,
     private val version: HarnessVersion,
@@ -46,8 +49,13 @@ internal class RoomSavedFoodShadow(
     companion object {
         // Hash a canonical ordered local snapshot including raw payload and update
         // metadata. Never persist or emit this revision in telemetry.
-        internal suspend fun revision(database: AhaarlyDatabase): String =
-            database.withTransaction { revisionOf(database.dayDao().foods()) }
+        internal suspend fun revision(database: AhaarlyDatabase, settings: SettingsStore,
+            accountId: String, now: Instant): String? = database.withTransaction {
+            if (!settings.permitsIsolatedSavedFoodRead(accountId, now.toEpochMilli())) null
+            else revisionOf(database.dayDao().foods()).takeIf {
+                settings.permitsIsolatedSavedFoodRead(accountId, now.toEpochMilli())
+            }
+        }
 
         private fun revisionOf(rows: List<StoredFood>): String {
             val bytes = Json.encodeToString(rows).encodeToByteArray()
@@ -95,8 +103,11 @@ internal class RoomSavedFoodShadow(
             withTimeout(remaining()) {
                 database.withTransaction {
                     val before = budget(current())
-                    val revision = revisionOf(database.dayDao().foods())
                     if (before.cancelled) throw CancellationException("Room shadow stopped")
+                    if (before.scope != graph.graph.scope || GraphPermission.LOCAL_READ !in before.permissions ||
+                        !settings.permitsIsolatedSavedFoodRead(before.scope.account, before.now.toEpochMilli()))
+                        return@withTransaction finish(ReuseFailure.PERMISSION_CHANGED, false)
+                    val revision = revisionOf(database.dayDao().foods())
                     failure(before, revision)?.let { return@withTransaction finish(it, false) }
                     if (controls.permitEpoch(skill, version) != permit || permit == null)
                         return@withTransaction finish(ReuseFailure.UNAVAILABLE, false)
@@ -116,6 +127,8 @@ internal class RoomSavedFoodShadow(
                     val after = budget(current())
                     currentCoroutineContext().ensureActive()
                     if (after.cancelled) throw CancellationException("Room shadow stopped")
+                    if (!settings.permitsIsolatedSavedFoodRead(after.scope.account, after.now.toEpochMilli()))
+                        return@withTransaction finish(ReuseFailure.PERMISSION_CHANGED, dispatched)
                     val reason = failure(after, revisionOf(database.dayDao().foods()))
                         ?: when {
                             after.permissions != before.permissions -> ReuseFailure.PERMISSION_CHANGED
