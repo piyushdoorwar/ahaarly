@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @DrawableRes
@@ -83,7 +84,7 @@ internal fun ActivityStatusLine(
 ) {
     val colors = LocalAhaarlyColors.current
     val tint = if (status == ActivityStatus.FAILED) colors.warning else colors.muted
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
         StateIcon(status, Modifier.size(16.dp)) { state ->
             val glyphTint = if (state == ActivityStatus.FAILED) colors.warning else colors.muted
             if (state == ActivityStatus.RUNNING) ActivityProgress(Modifier.size(16.dp), glyphTint)

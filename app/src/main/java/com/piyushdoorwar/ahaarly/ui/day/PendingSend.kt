@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 /** LK-19: presentation only. The draft remains recoverable until the real turn is committed. */
@@ -25,15 +26,16 @@ data class PendingSend(val id: String, val chatId: String, val draft: ChatDraft,
 internal fun PendingSendBubble(pending: PendingSend) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         pending.draft.photos.chunked(2).forEach { photos ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 photos.forEach { PhotoThumbnail(it, Modifier.size(96.dp)) }
             }
         }
+        // Same shape and padding as the sent bubble, so nothing moves when the message lands.
         if (pending.draft.text.isNotBlank()) Surface(
-            shape = MaterialTheme.shapes.medium, color = colors.primaryTint,
-        ) { Text(pending.draft.text.trim(), Modifier.padding(10.dp)) }
+            shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink,
+        ) { Text(pending.draft.text.trim(), Modifier.padding(AhaarlySpacing.m)) }
         Text("Preparing message…", color = colors.muted, style = MaterialTheme.typography.labelSmall)
     }
 }
