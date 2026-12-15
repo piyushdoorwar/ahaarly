@@ -240,20 +240,20 @@
 
 /* LK-43..46: plain navigation rows and filled simple actions, not outlined tiles. */
 :root #app .settings-navigation {display:flex;flex-direction:column;gap:8px;min-width:0;}
-:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row {min-height:56px;padding:8px 0;gap:12px;border:0;border-radius:12px;background:transparent;text-align:start;}
-:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row > .icon:first-child {width:40px;height:40px;padding:10px;color:var(--accent);background:transparent;border:0;border-radius:0;}
-:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row > .icon:last-child {width:20px;height:20px;flex:none;color:var(--muted);}
-:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row .copy {min-width:0;gap:0;overflow-wrap:anywhere;}
-:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row strong {font-size:17px;font-weight:600;line-height:24px;}
-:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row small {font-size:14px;line-height:20px;color:var(--muted);}
-:root #app .switch-row strong {font-weight:500;}
-:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row:active {background:var(--surfaceRaised);}
-:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row {min-height:56px;padding:8px 0;gap:12px;border:0;border-radius:12px;background:transparent;text-align:start;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row > .icon:first-child {width:40px;height:40px;padding:10px;color:var(--accent);background:transparent;border:0;border-radius:0;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row > .icon:last-child {width:20px;height:20px;flex:none;color:var(--muted);}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row .copy {min-width:0;gap:0;overflow-wrap:anywhere;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row:not(.sheet-action) strong {font-size:17px;font-weight:600;line-height:24px;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row small {font-size:14px;line-height:20px;color:var(--muted);}
+:root #app .switch-row strong {font-weight:500;line-height:1.43;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row:active {background:var(--surfaceRaised);}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
 :root #app .settings-screen .body > .section {margin-block-start:12px;}
 :root #app .account-card, :root #app .starters .starter {border:0;background:var(--surfaceRaised);border-radius:16px;padding:16px;}
 :root #app .account-card .avatar {background:transparent;color:var(--accent);}
 :root #app .starter:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
-:root[data-preview-text="large"] #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row strong {font-size:21px;}
+:root[data-preview-text="large"] #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row:not(.sheet-action) strong {font-size:21px;}
 /* LK-43/46: drawer destinations share the navigation-row hierarchy; direct actions do not. */
 :root #app .drawer-destination {min-height:56px;padding:8px 0;gap:12px;border:0;background:transparent;}
 :root #app .drawer-destination .drawer-leading {width:40px;flex:0 0 40px;height:40px;color:var(--accent);}
@@ -297,7 +297,7 @@
 :root #app .settings-disclosure {display:flex;flex-direction:column;gap:12px;}
 :root #app .settings-disclosure > button {min-height:48px;justify-content:flex-start;}
 :root #app .official-link {color:var(--accent);display:flex;align-items:center;min-height:48px;text-decoration:underline;}
-:root #app .legal-reading .section .t:not(h2) {line-height:1.6;overflow-wrap:anywhere;}
+:root #app .legal-reading .section .t:not(h2) {line-height:1.43;overflow-wrap:anywhere;}
 
 :root #app .settings-disclosure > button .disclosure-chevron {margin-inline-start:auto;transform:rotate(90deg);color:var(--muted);}
 :root #app .settings-disclosure > button[aria-expanded="true"] .disclosure-chevron {transform:rotate(270deg);}
@@ -316,7 +316,7 @@
 
 /* LK-52 / UL-06: retain proven segmented control and open analytics. */
 :root #app .usage-screen .usage-period {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;border:1px solid var(--borderStrong);border-radius:28px;overflow:hidden;flex:none;}
-:root #app .usage-period .chip {display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:0;min-height:48px;padding:6px 4px;color:var(--ink);background:transparent;white-space:nowrap;font-size:14px;}
+:root #app .usage-period .chip {display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:0;min-height:48px;padding:6px 4px;color:var(--ink);background:transparent;white-space:nowrap;font-size:14px;line-height:1.43;}
 :root #app .usage-period .chip + .chip {border-inline-start:1px solid var(--borderStrong);}
 :root #app .usage-period .chip.selected {background:var(--primaryTint);color:var(--accent);}
 :root #app .usage-period .chip > .icon {width:18px;height:18px;flex:none;}
@@ -366,3 +366,8 @@
 /* Foods I avoid: inline field and Add button, as in the app (field takes the row, button sits at its base). */
 :root #app .row.avoid-add {align-items:flex-end;gap:var(--space-s);}
 :root #app .row.avoid-add > .field {flex:1;}
+
+/* Field labels and values keep their type-scale line heights, like the app's outlined fields:
+   label 12/16, typed value bodyLarge 16/24. Unitless so large text scales them. */
+:root #app .field > span {line-height:1.333;}
+:root #app :is(.field input,.field textarea,.field select) {line-height:1.5;}
