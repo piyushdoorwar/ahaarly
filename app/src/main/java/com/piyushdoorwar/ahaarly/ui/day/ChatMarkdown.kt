@@ -125,7 +125,8 @@ private fun Node.inline(links: TextLinkStyles): AnnotatedString = buildAnnotated
                 is MarkdownText -> append(node.literal)
                 is Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(node.literal) }
                 is Emphasis -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendChildren(node) }
-                is StrongEmphasis -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) // DESIGN.md: DM Sans 400, 500, 600 only { appendChildren(node) }
+                // DESIGN.md: DM Sans 400, 500, 600 only, so bold is 600.
+                is StrongEmphasis -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendChildren(node) }
                 is HardLineBreak, is SoftLineBreak -> append('\n')
                 is Link -> if (node.destination.startsWith("https://") || node.destination.startsWith("http://")) {
                     withLink(LinkAnnotation.Url(node.destination, links)) { appendChildren(node) }
