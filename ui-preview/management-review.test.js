@@ -43,10 +43,15 @@ test("MP-40 planning shortcut lives in the day chat + menu only",()=>{
  const s=V.seed(),chat=s.chats[0];s.chats=s.chats.filter(c=>c.id!==41);s.dayChat=chat.id;
  const ui={page:"day",data:{},photos:[],composer:"keep draft",modal:{id:"attachments",data:{editor:false}}};
  const menu=()=>nodes(V.overlay(s,ui));
+ assert.ok(!JSON.stringify(V.page(s,ui).footer).includes("sendPlanSuggestion"));
+ assert.ok(!JSON.stringify(V.page(s,ui).footer).includes("Dismiss meal plan suggestion"));
  const labels=()=>menu().map(n=>n.label);
  assert.ok(labels().includes("Plan the rest of today"));
  assert.deepEqual(menu().find(n=>n.label==="Plan the rest of today").action,["sendPlanSuggestion"]);
  assert.ok(labels().includes("Take photo"));assert.ok(labels().includes("Scan barcode"));
+ ui.photos=Array(4).fill("sample");assert.equal(menu().find(n=>n.label==="Take photo").action,null);
+ assert.ok(menu().find(n=>n.label==="Plan the rest of today").action);
+ ui.photos=[];
  s.foodLog=[];assert.ok(labels().includes("Plan today's meals"));
  ui.modal.data.editor=true;assert.ok(!labels().includes("Plan today's meals"));
  ui.modal.data.editor=false;s.settings.mealPlanSuggestion=false;assert.ok(!labels().includes("Plan today's meals"));
