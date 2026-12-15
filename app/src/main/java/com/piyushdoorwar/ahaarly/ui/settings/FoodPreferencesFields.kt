@@ -30,6 +30,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.util.Locale
 import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
+import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 
 @Composable
 internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onChange: (FoodPreferences) -> Unit) {
@@ -46,7 +47,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
         if ("other" in value.allergies) OutlinedTextField(value.otherAllergy,
             { onChange(value.copy(otherAllergy = it.take(80))) }, Modifier.fillMaxWidth(),
             enabled = enabled, label = { Text("Other allergy") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
-        Text("Diet", style = MaterialTheme.typography.labelLarge)
+        Text("Diet", style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             val options = PreferenceCatalog.diets + listOfNotNull(value.diet?.takeUnless { it in PreferenceCatalog.diets }?.let { it to it })
             options.forEach { (id, label) ->
@@ -54,26 +55,22 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
                     label = { ChipLabel(label) }, enabled = enabled)
             }
         }
-        PreferenceChips("Additional restrictions", PreferenceCatalog.addOns, value.addOns, enabled) {
+        PreferenceChips("Diet restrictions", PreferenceCatalog.addOns, value.addOns, enabled) {
             onChange(value.copy(addOns = it))
         }
-        PreferenceChips("Nutrition focus", PreferenceCatalog.focuses, value.focus, enabled) {
+        PreferenceChips("Focus", PreferenceCatalog.focuses, value.focus, enabled) {
             onChange(value.copy(focus = it))
         }
-        Text("Country", style = MaterialTheme.typography.labelLarge)
-        Row {
-            TextButton(onClick = { countryOpen = true }, enabled = enabled, modifier = Modifier.weight(1f)) {
-                Text(value.country?.let { PreferenceCatalog.countryLabel(it) } ?: "Choose country (optional)")
-            }
-            if (value.country != null) TextButton(enabled = enabled, onClick = { onChange(value.copy(country = null)) }) { Text("Clear") }
-        }
+        // MP-01 Country: one LK-43 row that opens the searchable list; "Not set" in the list clears it.
+        AppNavigationRow("Country", { countryOpen = true },
+            detail = value.country?.let { PreferenceCatalog.countryLabel(it) } ?: "Not set", enabled = enabled)
         PreferenceChips("Cuisines I eat", PreferenceCatalog.cuisines, value.cuisines, enabled) {
             onChange(value.copy(cuisines = it))
         }
         if ("other" in value.cuisines) OutlinedTextField(value.otherCuisine,
             { onChange(value.copy(otherCuisine = it.take(80))) }, Modifier.fillMaxWidth(),
             enabled = enabled, label = { Text("Other cuisine") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
-        Text("Foods I avoid", style = MaterialTheme.typography.labelLarge)
+        Text("Foods I avoid", style = MaterialTheme.typography.titleSmall)
         Text("Dislikes, not allergies. Tap a chip to remove it.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             value.avoidedFoods.forEach { food ->
@@ -98,7 +95,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
 private fun PreferenceChips(title: String, options: Map<String, String>, selected: Set<String>,
     enabled: Boolean, onChange: (Set<String>) -> Unit) {
     Column {
-        Text(title, style = MaterialTheme.typography.labelLarge)
+        Text(title, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             (options + (selected - options.keys).associateWith { it }).forEach { (id, label) ->
                 FilterChip(selected = id in selected, onClick = {
@@ -110,16 +107,21 @@ private fun PreferenceChips(title: String, options: Map<String, String>, selecte
 }
 
 @Composable
-private fun CountryPicker(current: String?, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
+private fun CountryPicker(current: String?, onDismiss: () -> Unit, onSelect: (String?) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val countries = remember { PreferenceCatalog.countries() }
     val filtered = countries.filter { (code, label) ->
         label.contains(query.trim(), ignoreCase = true) || code.equals(query.trim(), ignoreCase = true)
     }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Choose country") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Country") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search countries") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
             LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                item(key = "not-set") {
+                    TextButton(onClick = { onSelect(null) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (current == null) "Not set (selected)" else "Not set")
+                    }
+                }
                 items(filtered, key = { it.first }) { (code, label) ->
                     TextButton(onClick = { onSelect(code) }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (code == current) "$label (selected)" else label)
