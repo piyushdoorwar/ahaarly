@@ -212,6 +212,45 @@ public sealed class AdminAiCheckTests
         Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
     }
 
+    [Fact]
+    public async Task AV_11_17_21_duplicate_and_uncertain_check_identity_never_dispatch_twice()
+    {
+        using var keys = new CatalogAdminTests.AccessIssuer();
+        var anthropic = new FakeAnthropic { Review = _ => Task.FromResult(Reply(EmptyReview)) };
+        await using var harness = await OriginAsync(keys, Configured(), anthropic.Register);
+        using var admin = AdminAiReviewTests.Admin(harness, keys.Token());
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, Settings, SaveKey())).StatusCode);
+        var draft = await NewDraftAsync(harness, admin, ProductForm());
+        var page = "/admin/review/" + draft.Barcode;
+        var path = $"{page}/check/{draft.Id}";
+        var html = await admin.GetStringAsync(page);
+        var requestId = System.Text.RegularExpressions.Regex.Match(html, "name=\"requestId\" value=\"([^\"]+)\"").Groups[1].Value;
+        Assert.True(Guid.TryParse(requestId, out var id));
+        var form = new Dictionary<string, string> { ["requestId"] = requestId };
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, path, form)).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, path, form)).StatusCode);
+        Assert.Single(anthropic.Requests);
+        await using (var scope = harness.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var receipt = await db.AiChecks.SingleAsync();
+            Assert.Equal(id, receipt.Id);
+            Assert.Equal("ok", receipt.Outcome);
+            var uncertain = Guid.CreateVersion7();
+            db.AiChecks.Add(new AdminAiCheck { Id = uncertain, DraftId = draft.Id, Barcode = draft.Barcode,
+                Operator = Operator, CheckedAt = receipt.CheckedAt.AddSeconds(1), Model = "fixture-model",
+                Outcome = "pending" });
+            await db.SaveChangesAsync();
+            form["requestId"] = uncertain.ToString("D");
+        }
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, path, form)).StatusCode);
+        Assert.Contains("no confirmed result", await admin.GetStringAsync(page));
+        Assert.Contains("Check outcome uncertain", await admin.GetStringAsync("/admin/review"));
+        Assert.Single(anthropic.Requests);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostForm(admin, path,
+            new() { ["requestId"] = "invalid" })).StatusCode);
+    }
+
     internal static readonly JsonElement EmptyReview = Review("""
         {"flags": [], "suggestions": [], "identity": {"sameProduct": "unsure", "reason": "No page showed the pack."}}
         """);
@@ -422,6 +461,22 @@ public sealed class AdminAiApplyTests
         using var stale = await ApplyAsync(admin, check.Id, "0");
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Contains("stale", await stale.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AV_11_newer_check_on_same_draft_blocks_older_result()
+    {
+        using var keys = new CatalogAdminTests.AccessIssuer();
+        var (harness, admin, draft, check) = await CheckedAsync(keys, "yes");
+        await using var _h = harness;
+        using var _a = admin;
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, $"{Page}/check/{draft.Id}", [])).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ApplyAsync(admin, check.Id, "0")).StatusCode);
+        await using var scope = harness.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        Assert.Equal(draft.Id, (await db.Drafts.AsNoTracking().SingleAsync(row => row.ReviewedAt == null)).Id);
+        Assert.All(await db.AiChecks.AsNoTracking().ToListAsync(), row => Assert.Null(row.AppliedAt));
+        Assert.Empty(await db.Products.ToListAsync());
     }
 
     [Fact]
