@@ -88,3 +88,5 @@ Spacing: [LK-36..40](30-app-look.md) (Approved, native token migration partial) 
 Sign-in and Terms acceptance: [GA-05b..GA-05f](19-google-auth.md) (Draft, not built) put the sign-in actions at the bottom under animated vector artwork, ask nothing before sign-in, take the Terms agreement in a sheet after Google sign-in and before the account is stored, and record the accepted version per user so a material change asks again.
 
 Back navigation and page transitions: [Spec 16 NB-01..12](16-profile-and-navigation.md) (Draft, not built) give every page one predictive-back transition, make the back arrow and the back gesture one handler, close sheets and the keyboard first, ask once about unsaved edits and unwind deep flows one level at a time. They extend LK-21 focus return. Terms: no change.
+
+WS-08 review context reliability (Spec 29): validated review queue search/filter/page context carried through group, edit, confirmation, mutation redirects and error navigation; native HTML preserved. HTTP/browser regression coverage added; CI and live acceptance pending.

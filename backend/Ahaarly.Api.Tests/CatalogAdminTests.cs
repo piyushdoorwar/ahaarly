@@ -749,6 +749,46 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task WS_08_review_navigation_preserves_validated_filter_and_page_on_validation_conflict_and_commit()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/review/new", ProductForm())).StatusCode);
+        var listed = await Tool(admin, "list_drafts", new { barcode = "1234567890128" });
+        var id = Assert.Single(listed.GetProperty("drafts").EnumerateArray()).GetProperty("id").GetString()!;
+        const string query = "?q=masala&source=admin&action=add";
+        const string encoded = "?q=masala&amp;source=admin&amp;action=add";
+        var queue = await admin.GetStringAsync("/admin/review" + query);
+        Assert.Contains(ReviewUrl + encoded, queue);
+        var group = await admin.GetStringAsync(ReviewUrl + query);
+        Assert.Contains("/admin/review" + encoded, group);
+        var edit = ReviewUrl + "/edit/" + id;
+        Assert.Contains(edit + encoded, group);
+        var invalid = ProductForm();
+        invalid["name"] = "";
+        invalid["reason"] = "Preserve this reason";
+        var failed = await PostForm(admin, edit + query, invalid);
+        Assert.Equal(HttpStatusCode.BadRequest, failed.StatusCode);
+        var html = await failed.Content.ReadAsStringAsync();
+        Assert.Contains("Preserve this reason", html);
+        Assert.Contains(edit + encoded, html);
+        Assert.Contains(ReviewUrl + encoded, html);
+        var confirm = await admin.GetStringAsync(ReviewUrl + "/reject" + query + "&page=3");
+        Assert.Contains(ReviewUrl + encoded + "&amp;page=3", confirm);
+        var malformed = await admin.GetStringAsync(ReviewUrl + "/reject?source=https%3A%2F%2Fevil.example&returnUrl=https%3A%2F%2Fevil.example");
+        Assert.DoesNotContain("evil.example", malformed);
+        var reject = await PostForm(admin, ReviewUrl + query, new() { ["reject"] = "yes", ["reason"] = "Fixture complete" });
+        Assert.Equal(HttpStatusCode.Found, reject.StatusCode);
+        Assert.Equal("/admin/review" + query + "&notice=group-rejected", reject.Headers.Location?.ToString());
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync(reject.Headers.Location!));
+        var stale = await PostForm(admin, ReviewUrl + "/approve/" + id + query, new());
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Contains("/admin/review" + encoded, await stale.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task SC_07_SC_10_android_retry_reuses_pending_draft_and_only_admin_approval_publishes()
     {
         using var keys = new AccessIssuer();

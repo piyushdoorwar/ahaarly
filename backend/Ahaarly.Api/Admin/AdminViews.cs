@@ -128,7 +128,7 @@ internal static partial class AdminViews
 
     internal static IResult Form(Dictionary<string, string> fields, Dictionary<string, string>? errors = null,
         ProductVersion? active = null, CatalogRevision[]? history = null, bool canDelete = false,
-        CatalogDraft? draft = null, int? postedVersion = null, bool newDraft = false, ProductVersion? comparison = null)
+        CatalogDraft? draft = null, int? postedVersion = null, bool newDraft = false, ProductVersion? comparison = null, ReviewQueueContext? queue = null)
     {
         var barcode = active?.Product.Barcode ?? draft?.Barcode;
         var title = draft is not null ? "Edit draft" :
@@ -136,9 +136,10 @@ internal static partial class AdminViews
         var action = draft is not null ? $"/admin/review/{barcode}/edit/{draft.Id}" :
             newDraft ? "/admin/review/new" : active is null ? "/admin/catalog/new" : $"/admin/catalog/{barcode}";
         var back = draft is not null ? $"/admin/review/{barcode}" : newDraft ? "/admin/review" : "/admin/catalog";
+        string ReviewLink(string path) => H(queue?.Link(path) ?? path);
         var save = draft is not null || newDraft ? "Save draft" : active is null ? "Publish product" : "Save new version";
         var approve = draft is not null
-            ? $"""<button formaction="/admin/review/{barcode}/approve/{draft.Id}" name="edit" value="yes">Save and approve</button>"""
+            ? $"""<button formaction="{ReviewLink($"/admin/review/{barcode}/approve/{draft.Id}")}" name="edit" value="yes">Save and approve</button>"""
             : "";
         var requiredFields = ProductRules.Nutrients.Where(n => n.Required || n.Key == "fiber_g");
         var otherFields = ProductRules.Nutrients.Except(requiredFields);
@@ -178,11 +179,11 @@ internal static partial class AdminViews
             ("claude_text", "Claude (OCR text)"), ("claude_image", "Claude (photo)"));
         var messages = errors?.Count > 0 ? Notice("Check the highlighted fields and try again.", "error") : "";
         return Page(title, $"""
-            <a class="back" href="{back}">Back to {(draft is not null ? "review group" : newDraft ? "review queue" : "catalog")}</a>
+            <a class="back" href="{ReviewLink(back)}">Back to {(draft is not null ? "review group" : newDraft ? "review queue" : "catalog")}</a>
             {(active is null ? "<p class=\"notice\">Enter values as printed on the product label or cited page.</p>" : $"""<p class="notice">Version {active.Version} · {AvailabilityBadge(active.Retired)} · {Date(active.UpdatedAt)}</p>""")}
             {messages}{Error("form")}
             {(barcode is null ? "" : CopyBarcode(barcode))}
-            <form method="post" action="{action}" data-nutrition-preview-form>
+            <form method="post" action="{ReviewLink(action)}" data-nutrition-preview-form>
                 {version}
                 {(draft is null ? "" : $"<input type=\"hidden\" name=\"nutritionPreviewDraftId\" value=\"{draft.Id}\">")}
                 <section class="panel"><h2>Product details</h2>
@@ -219,7 +220,7 @@ internal static partial class AdminViews
                     <noscript><p>Preview reflects the loaded values. Save the draft and reopen it to recalculate; no automatic approval.</p></noscript>
                 </section>
                 {reason}
-                <div class="actions"><button class="primary">{save}</button>{approve}<a class="button text-button" href="{back}">Cancel</a></div>
+                <div class="actions"><button class="primary">{save}</button>{approve}<a class="button text-button" href="{ReviewLink(back)}">Cancel</a></div>
             </form>
             {Status(active, history, canDelete)}
             """, errors?.Count > 0 ? 400 : 200);
@@ -264,6 +265,8 @@ internal static partial class AdminViews
     internal static IResult Queue(CatalogDraftGroup[] groups, int page, ReviewFilter? filter = null)
     {
         filter ??= new();
+        var queue = new ReviewQueueContext(filter, page);
+        string Link(string path) => H(queue.Link(path));
         string Option(string value, string label, string selected) =>
             $"""<option value="{H(value)}" {(value == selected ? "selected" : "")}>{H(label)}</option>""";
         var source = Option("", "All sources", filter.Source) + Option("android", "Android app", filter.Source) +
@@ -285,17 +288,17 @@ internal static partial class AdminViews
                     """,
             };
             var origin = group.Channel switch { "android" => "Android app", "via_mcp" => "MCP", "admin" => "Admin", _ => "Unknown" };
-            return $"""<tr><td>{check}</td><td class="review-product"><a href="/admin/review/{group.Barcode}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
+            return $"""<tr><td>{check}</td><td class="review-product"><a href="{Link($"/admin/review/{group.Barcode}")}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a href="{Link($"/admin/review/{group.Barcode}")}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
         });
         var items = groups.Length == 0 ? Notice(filter.Active ? "No drafts match these filters." : "No drafts waiting for review.", "empty") : $"""
-            <form method="post" action="/admin/review/bulk">
+            <form method="post" action="{Link("/admin/review/bulk")}">
                 <div class="scroll"><table><thead><tr><th>Bulk approval</th><th>Product / brand</th><th>Barcode</th><th>Source</th><th>Drafts</th>
                     <th>Latest submission</th></tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
                 <div class="actions"><button class="primary">Approve selected drafts</button></div>
             </form>
             """;
         return Page("Review queue", $"""
-            <div class="heading"><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p><a class="button primary" href="/admin/review/new">{Icon("add")}Add draft</a></div>
+            <div class="heading"><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p><a class="button primary" href="{Link("/admin/review/new")}">{Icon("add")}Add draft</a></div>
             <form class="filters" method="get" action="/admin/review">
                 <label class="search">Search by barcode, name or brand<span class="search-field">{Icon("search")}<input type="search" name="q" value="{H(filter.Query)}" maxlength="200"></span></label>
                 <label>Source<select name="source">{source}</select></label>
@@ -308,13 +311,14 @@ internal static partial class AdminViews
             """);
     }
 
-    internal static IResult Review(string barcode, CatalogDraft[] drafts, ProductVersion? current)
+    internal static IResult Review(string barcode, CatalogDraft[] drafts, ProductVersion? current, ReviewQueueContext queue)
     {
+        string Link(string path) => H(queue.Link(path));
         var cards = drafts.Select(draft =>
         {
             var product = ProductRules.Read(draft.Document);
             var edit = draft.Action == "retire" ? "" :
-                $"""<a class="button" href="/admin/review/{barcode}/edit/{draft.Id}">Edit before approving</a>""";
+                $"""<a class="button" href="{Link($"/admin/review/{barcode}/edit/{draft.Id}")}">Edit before approving</a>""";
             var changed = draft.BaseVersion != (current?.Version ?? 0);
             var origin = draft.Channel switch
             {
@@ -329,10 +333,10 @@ internal static partial class AdminViews
                     {AdminNutritionPreview.Proposal(product, current, action: draft.Action)}
                     {Facts(product, current?.Product)}
                     {(changed ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>""" : "")}
-                    <form class="actions" method="post" action="/admin/review/{barcode}/approve/{draft.Id}">
+                    <form class="actions" method="post" action="{Link($"/admin/review/{barcode}/approve/{draft.Id}")}">
                         <button class="primary" {(changed ? $"""disabled aria-describedby="approval-blocked-{draft.Id}" """ : "")}>Approve</button>
                         {edit}
-                        <a class="button text-button danger-link" href="/admin/review/{barcode}/delete/{draft.Id}">Delete draft</a>
+                        <a class="button text-button danger-link" href="{Link($"/admin/review/{barcode}/delete/{draft.Id}")}">Delete draft</a>
                     </form>
                 </article>
                 """;
@@ -342,33 +346,33 @@ internal static partial class AdminViews
             <p>{AvailabilityBadge(current.Retired)}</p>{AdminNutritionPreview.Approved(current)}{Facts(current.Product, null)}</article>
             """;
         return Page($"Review {barcode}", $"""
-            <a class="back" href="/admin/review">Back to review queue</a><p class="notice">Changed values are highlighted against the current version.</p>
+            <a class="back" href="{Link("/admin/review")}">Back to review queue</a><p class="notice">Changed values are highlighted against the current version.</p>
             {CopyBarcode(barcode)}
             <div class="comparisons">{active}{string.Join("", cards)}</div>
             <section class="panel"><h2>Reject group</h2>
                 <p>Reject every pending draft for this barcode without changing the current product.</p>
-                <div class="actions"><a class="button text-button danger-link" href="/admin/review/{barcode}/reject">Reject all drafts for this barcode…</a></div>
+                <div class="actions"><a class="button text-button danger-link" href="{Link($"/admin/review/{barcode}/reject")}">Reject all drafts for this barcode…</a></div>
             </section>
             """);
     }
 
-    internal static IResult DeleteDraftConfirmation(CatalogDraft draft) => Page("Delete draft", $"""
-        <form class="panel" method="post" action="/admin/review/{H(draft.Barcode)}/delete/{draft.Id}">
+    internal static IResult DeleteDraftConfirmation(CatalogDraft draft, ReviewQueueContext queue) => Page("Delete draft", $"""
+        <form class="panel" method="post" action="{H(queue.Link($"/admin/review/{draft.Barcode}/delete/{draft.Id}"))}">
             <h2>{H(ProductRules.Read(draft.Document).Name)}</h2>
             <p>Delete this pending draft for {H(draft.Barcode)}. The approved catalog is not changed.</p>
             <label>Reason<input name="reason" required maxlength="300"></label>
             <label class="check"><input name="confirm" type="checkbox" value="yes" required> Confirm deletion</label>
-            <div class="actions"><button class="danger">Delete this draft</button><a class="button text-button" href="/admin/review/{H(draft.Barcode)}">Cancel</a></div>
+            <div class="actions"><button class="danger">Delete this draft</button><a class="button text-button" href="{H(queue.Link($"/admin/review/{draft.Barcode}"))}">Cancel</a></div>
         </form>
         """);
 
-    internal static IResult RejectConfirmation(string barcode, int count) => Page("Reject group", $"""
-        <form class="panel" method="post" action="/admin/review/{H(barcode)}">
+    internal static IResult RejectConfirmation(string barcode, int count, ReviewQueueContext queue) => Page("Reject group", $"""
+        <form class="panel" method="post" action="{H(queue.Link($"/admin/review/{barcode}"))}">
             <h2>{H(barcode)} · {count} pending</h2>
             <p>Reject all pending drafts for this barcode. The approved catalog is not changed.</p>
             <label>Reason<input name="reason" maxlength="300" required></label>
             <label class="check"><input name="reject" type="checkbox" value="yes" required> Confirm rejection of all pending drafts</label>
-            <div class="actions"><button class="danger">Reject all drafts for this barcode</button><a class="button text-button" href="/admin/review/{H(barcode)}">Cancel</a></div>
+            <div class="actions"><button class="danger">Reject all drafts for this barcode</button><a class="button text-button" href="{H(queue.Link($"/admin/review/{barcode}"))}">Cancel</a></div>
         </form>
         """);
 
@@ -395,6 +399,9 @@ internal static partial class AdminViews
 
     internal static IResult Problem(string message, int status) =>
         ProblemPage("Catalog action could not complete", message, status, "/admin", "Back to overview");
+
+    internal static IResult ReviewProblem(string message, int status, ReviewQueueContext queue) =>
+        ProblemPage("Review action could not complete", message, status, queue.Link("/admin/review"), "Back to review queue");
 
     internal static IResult AccessProblem(int status) => status == 401
         ? ProblemPage("Sign-in required", "Sign in through Cloudflare Access to open the operator console.", status, "/admin", "Return to admin")
@@ -532,7 +539,7 @@ internal static partial class AdminViews
 
     // Fixed allowlisted messages only. No user text or authorization decisions from query parameters.
     internal static IResult RedirectNotice(string path, string code) =>
-        Results.Redirect(path + "?notice=" + Uri.EscapeDataString(code));
+        Results.Redirect(path + (path.Contains('?') ? "&notice=" : "?notice=") + Uri.EscapeDataString(code));
 
     private static string ResultNotice(HttpContext http)
     {

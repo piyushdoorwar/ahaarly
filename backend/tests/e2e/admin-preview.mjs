@@ -224,7 +224,14 @@ try {
   await page.locator('select[name="source"]').selectOption("android");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByText("No drafts match these filters.").waitFor();
-  await page.getByRole("link", { name: "Clear filters" }).click();
+  await page.locator('select[name="source"]').selectOption("via_mcp");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("link", { name: "01234567890128" }).click();
+  assert.equal(new URL(page.url()).searchParams.get("q"), "01234567890128");
+  await page.getByRole("link", { name: "Back to review queue" }).click();
+  assert.equal(await page.getByRole("searchbox").inputValue(), "01234567890128");
+  assert.equal(await page.locator('select[name="source"]').inputValue(), "via_mcp");
+  assert.equal(await page.locator('select[name="action"]').inputValue(), "update");
   await page.getByRole("link", { name: "01234567890128" }).click();
   await page.getByText("MCP proposal", { exact: false }).waitFor();
   await page.getByRole("heading", { name: "Approved version 1 · LI-2026-2" }).waitFor();
@@ -235,8 +242,12 @@ try {
   await page.setViewportSize({ width: 1320, height: 920 });
   await page.screenshot({ path: join(output, "admin-review.png"), fullPage: true });
   await page.getByRole("button", { name: "Approve", exact: true }).click();
-  await page.getByText("No drafts waiting for review.").waitFor();
+  await page.getByText("No drafts match these filters.").waitFor();
   await page.getByRole("status").filter({ hasText: "Draft approved." }).waitFor();
+  assert.equal(await page.getByRole("searchbox").inputValue(), "01234567890128");
+  assert.equal(await page.locator('select[name="source"]').inputValue(), "via_mcp");
+  assert.equal(await page.locator('select[name="action"]').inputValue(), "update");
+  await page.getByRole("link", { name: "Clear filters" }).click();
 
   await page.getByRole("link", { name: "Add draft", exact: true }).click();
   for (const [name, value] of Object.entries({

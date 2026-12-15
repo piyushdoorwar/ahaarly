@@ -6,6 +6,32 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ahaarly.Api.Admin;
 
+// WS-08: carry only validated filter values through native navigation and PRG.
+internal sealed record ReviewQueueContext(ReviewFilter Filter, int Page)
+{
+    internal static ReviewQueueContext Read(HttpContext http)
+    {
+        var q = http.Request.Query["q"].ToString().Trim();
+        var source = http.Request.Query["source"].ToString();
+        var action = http.Request.Query["action"].ToString();
+        if (q.Length > 200) q = "";
+        if (source is not ("" or "android" or "via_mcp" or "admin")) source = "";
+        if (action is not ("" or "add" or "update" or "retire" or "restore")) action = "";
+        var page = int.TryParse(http.Request.Query["page"], out var n) && n is >= 1 and <= 100_000 ? n : 1;
+        return new(new ReviewFilter(q, source, action), page);
+    }
+
+    internal string Link(string path)
+    {
+        var query = new List<string>();
+        if (Filter.Query.Length != 0) query.Add("q=" + Uri.EscapeDataString(Filter.Query));
+        if (Filter.Source.Length != 0) query.Add("source=" + Uri.EscapeDataString(Filter.Source));
+        if (Filter.Action.Length != 0) query.Add("action=" + Uri.EscapeDataString(Filter.Action));
+        if (Page > 1) query.Add("page=" + Page.ToString(CultureInfo.InvariantCulture));
+        return query.Count == 0 ? path : path + "?" + string.Join("&", query);
+    }
+}
+
 internal static class AdminEndpoints
 {
     internal static void MapAdmin(this WebApplication app)
@@ -25,7 +51,7 @@ internal static class AdminEndpoints
         admin.MapGet("/catalog/{barcode}/delete", ConfirmDelete);
         admin.MapPost("/catalog/{barcode}/delete", Delete);
         admin.MapGet("/review", Queue);
-        admin.MapGet("/review/new", () => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }, newDraft: true));
+        admin.MapGet("/review/new", (HttpContext http) => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }, newDraft: true, queue: ReviewQueueContext.Read(http)));
         admin.MapPost("/review/new", AddDraft);
         admin.MapGet("/review/{barcode}/delete/{id:guid}", ConfirmDeleteDraft);
         admin.MapPost("/review/{barcode}/delete/{id:guid}", DeleteDraft);
@@ -245,11 +271,11 @@ internal static class AdminEndpoints
         return AdminViews.Queue(await catalog.QueueAsync(AdminAccess.Actor(http), page, ct, filter), page, filter);
     }
 
-    private static async Task<IResult> ReviewGroup(string barcode, ProductCatalog catalog, CancellationToken ct)
+    private static async Task<IResult> ReviewGroup(string barcode, HttpContext http, ProductCatalog catalog, CancellationToken ct)
     {
         var drafts = await catalog.DraftsAsync(barcode, ct);
-        return drafts.Length == 0 ? AdminViews.Problem("No pending drafts for this barcode.", 404) :
-            AdminViews.Review(barcode, drafts, await catalog.GetAsync(barcode, ct));
+        return drafts.Length == 0 ? AdminViews.ReviewProblem("No pending drafts for this barcode.", 404, ReviewQueueContext.Read(http)) :
+            AdminViews.Review(barcode, drafts, await catalog.GetAsync(barcode, ct), ReviewQueueContext.Read(http));
     }
 
     private static async Task<IResult> AddDraft(HttpContext http, ProductCatalog catalog, CancellationToken ct)
@@ -257,26 +283,26 @@ internal static class AdminEndpoints
         var form = await AdminForm.Read(http, ct);
         var product = form.Product();
         if (form.Errors.Count != 0)
-            return AdminViews.Form(form.Fields, form.Errors, newDraft: true);
+            return AdminViews.Form(form.Fields, form.Errors, newDraft: true, queue: ReviewQueueContext.Read(http));
         return await Change(async () =>
         {
             await catalog.AddDraftAsync(product, AdminAccess.Actor(http), ct);
-            return AdminViews.RedirectNotice("/admin/review/" + product.Barcode, "draft-added");
-        });
+            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review/" + product.Barcode), "draft-added");
+        }, ReviewQueueContext.Read(http));
     }
 
-    private static async Task<IResult> ConfirmDeleteDraft(string barcode, Guid id, ProductCatalog catalog, CancellationToken ct)
+    private static async Task<IResult> ConfirmDeleteDraft(string barcode, Guid id, HttpContext http, ProductCatalog catalog, CancellationToken ct)
     {
         var draft = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
-        return draft is null ? AdminViews.Problem("No pending draft found.", 404) :
-            AdminViews.DeleteDraftConfirmation(draft);
+        return draft is null ? AdminViews.ReviewProblem("No pending draft found.", 404, ReviewQueueContext.Read(http)) :
+            AdminViews.DeleteDraftConfirmation(draft, ReviewQueueContext.Read(http));
     }
 
-    private static async Task<IResult> ConfirmRejectGroup(string barcode, ProductCatalog catalog, CancellationToken ct)
+    private static async Task<IResult> ConfirmRejectGroup(string barcode, HttpContext http, ProductCatalog catalog, CancellationToken ct)
     {
         var drafts = await catalog.DraftsAsync(barcode, ct);
-        return drafts.Length == 0 ? AdminViews.Problem("No pending drafts for this barcode.", 404) :
-            AdminViews.RejectConfirmation(barcode, drafts.Length);
+        return drafts.Length == 0 ? AdminViews.ReviewProblem("No pending drafts for this barcode.", 404, ReviewQueueContext.Read(http)) :
+            AdminViews.RejectConfirmation(barcode, drafts.Length, ReviewQueueContext.Read(http));
     }
 
     private static async Task<IResult> DeleteDraft(string barcode, Guid id, HttpContext http,
@@ -285,20 +311,20 @@ internal static class AdminEndpoints
         var form = await AdminForm.Read(http, ct);
         var reason = form.Reason();
         if (form.Get("confirm") != "yes" || reason is null)
-            return AdminViews.Problem("Confirm deletion and enter a reason.", 400);
+            return AdminViews.ReviewProblem("Confirm deletion and enter a reason.", 400, ReviewQueueContext.Read(http));
         return await Change(async () =>
         {
             await catalog.DeleteDraftAsync(barcode, id, reason, AdminAccess.Actor(http), "admin", ct);
-            return AdminViews.RedirectNotice("/admin/review", "draft-deleted");
-        });
+            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review"), "draft-deleted");
+        }, ReviewQueueContext.Read(http));
     }
 
-    private static async Task<IResult> EditDraft(string barcode, Guid id, ProductCatalog catalog, CancellationToken ct)
+    private static async Task<IResult> EditDraft(string barcode, Guid id, HttpContext http, ProductCatalog catalog, CancellationToken ct)
     {
         var draft = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
-        return draft is null || draft.Action == "retire" ? AdminViews.Problem("Editable draft not found.", 404) :
+        return draft is null || draft.Action == "retire" ? AdminViews.ReviewProblem("Editable draft not found.", 404, ReviewQueueContext.Read(http)) :
             AdminViews.Form(AdminForm.ValuesFor(ProductRules.Read(draft.Document)), draft: draft,
-                comparison: await catalog.GetAsync(barcode, ct));
+                comparison: await catalog.GetAsync(barcode, ct), queue: ReviewQueueContext.Read(http));
     }
 
     private static async Task<IResult> SaveDraft(string barcode, Guid id, HttpContext http,
@@ -306,17 +332,17 @@ internal static class AdminEndpoints
     {
         var draft = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
         if (draft is null || draft.Action == "retire")
-            return AdminViews.Problem("Editable draft not found.", 404);
+            return AdminViews.ReviewProblem("Editable draft not found.", 404, ReviewQueueContext.Read(http));
         var form = await AdminForm.Read(http, ct);
         var product = form.Product(barcode);
         var reason = form.Reason();
         if (form.Errors.Count != 0)
-            return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct));
+            return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct), queue: ReviewQueueContext.Read(http));
         return await Change(async () =>
         {
             await catalog.ReviseDraftAsync(barcode, id, product, reason!, AdminAccess.Actor(http), "admin", ct);
-            return AdminViews.RedirectNotice("/admin/review/" + barcode, "draft-saved");
-        });
+            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review/" + barcode), "draft-saved");
+        }, ReviewQueueContext.Read(http));
     }
 
     private static async Task<IResult> ApproveDraft(string barcode, Guid id, HttpContext http,
@@ -329,17 +355,17 @@ internal static class AdminEndpoints
         {
             var draft = await catalog.FindDraftAsync(id, ct);
             if (draft is null || draft.Barcode != barcode || draft.Action == "retire")
-                return AdminViews.Problem("Editable draft not found.", 404);
+                return AdminViews.ReviewProblem("Editable draft not found.", 404, ReviewQueueContext.Read(http));
             product = form.Product(barcode);
             reason = form.Reason();
             if (form.Errors.Count != 0)
-                return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct));
+                return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct), queue: ReviewQueueContext.Read(http));
         }
         return await Change(async () =>
         {
             await catalog.ApproveDraftAsync(barcode, id, product, reason, AdminAccess.Actor(http), "admin", ct);
-            return AdminViews.RedirectNotice("/admin/review", "draft-approved");
-        });
+            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review"), "draft-approved");
+        }, ReviewQueueContext.Read(http));
     }
 
     private static async Task<IResult> RejectGroup(string barcode, HttpContext http, ProductCatalog catalog,
@@ -348,31 +374,31 @@ internal static class AdminEndpoints
         var form = await AdminForm.Read(http, ct);
         var reason = form.Reason();
         if (form.Get("reject") != "yes" || reason is null)
-            return AdminViews.Problem("Enter a reason to reject the group.", 400);
+            return AdminViews.ReviewProblem("Enter a reason to reject the group.", 400, ReviewQueueContext.Read(http));
         return await Change(async () =>
         {
             await catalog.RejectDraftGroupAsync(barcode, reason, AdminAccess.Actor(http), ct);
-            return AdminViews.RedirectNotice("/admin/review", "group-rejected");
-        });
+            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review"), "group-rejected");
+        }, ReviewQueueContext.Read(http));
     }
 
     private static async Task<IResult> BulkApprove(HttpContext http, ProductCatalog catalog, CancellationToken ct)
     {
         if (!http.Request.HasFormContentType)
-            return AdminViews.Problem("Use the review form to select drafts.", 400);
+            return AdminViews.ReviewProblem("Use the review form to select drafts.", 400, ReviewQueueContext.Read(http));
         var values = (await http.Request.ReadFormAsync(ct))["draft"];
         var ids = values.Where(value => !string.IsNullOrEmpty(value))
             .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty).Distinct().ToArray();
         if (ids.Length is 0 or > ProductCatalog.PageSize || ids.Contains(Guid.Empty))
-            return AdminViews.Problem("Select up to 50 operator drafts.", 400);
+            return AdminViews.ReviewProblem("Select up to 50 operator drafts.", 400, ReviewQueueContext.Read(http));
         return await Change(async () =>
         {
             await catalog.BulkApproveAsync(ids, AdminAccess.Actor(http), ct);
-            return AdminViews.RedirectNotice("/admin/review", "drafts-approved");
-        });
+            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review"), "drafts-approved");
+        }, ReviewQueueContext.Read(http));
     }
 
-    private static async Task<IResult> Change(Func<Task<IResult>> write)
+    private static async Task<IResult> Change(Func<Task<IResult>> write, ReviewQueueContext? queue = null)
     {
         try
         {
@@ -380,7 +406,7 @@ internal static class AdminEndpoints
         }
         catch (CatalogConflict conflict)
         {
-            return AdminViews.Problem(conflict.Message, 409);
+            return queue is null ? AdminViews.Problem(conflict.Message, 409) : AdminViews.ReviewProblem(conflict.Message, 409, queue);
         }
     }
 
