@@ -653,11 +653,6 @@ button.proposal-edit { min-height: 48px; }
 .review-action-footer .row.end { gap:8px; }
 @media(max-width:360px){.review-action-footer { padding-inline:16px; }}
 
-/* MP-40: wrap the daily suggestion without displacing the composer. */
-.plan-suggestion {gap:8px;align-items:center;flex-wrap:nowrap;}
-.plan-suggestion .chip {flex:1;text-align:start;min-height:48px;white-space:normal;}
-.plan-suggestion .icon-button {flex:none;}
-
 /* MP-01: optional preference chips remain tappable at narrow widths. */
 .preference-chips {align-items:start;gap:8px;flex-wrap:wrap;}
 .preference-chips .chip,.preference-chips .button {min-height:48px;white-space:normal;overflow-wrap:anywhere;}
