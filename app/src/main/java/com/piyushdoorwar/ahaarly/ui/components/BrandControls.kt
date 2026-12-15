@@ -6,6 +6,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,7 +83,8 @@ fun HeaderIcon(
     val bandTint = LocalHeaderIconColor.current
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val focusOutline = if (bandTint != null && focused && enabled) Modifier.border(2.dp, bandTint, CircleShape) else Modifier
+    // LK-45: keyboard focus is visible on plain secondary headers as well as bands.
+    val focusOutline = if (focused && enabled) Modifier.border(2.dp, bandTint ?: colors.accent, CircleShape) else Modifier
     IconButton(
         onClick = onClick, enabled = enabled, interactionSource = interactions,
         modifier = modifier.size(48.dp).then(focusOutline).semantics { contentDescription = label },
@@ -118,11 +120,13 @@ internal fun TooltipIconButton(
 @Composable
 fun DialogHeader(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     val focus = rememberModalEntryFocus()
-    Row(Modifier.fillMaxWidth().modalEscape(onClose), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().modalEscape(onClose), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         HeaderIcon(AppIcons.close, "Close", Modifier.focusRequester(focus), onClick = onClose)
-        Text(title, Modifier.weight(1f).padding(start = AhaarlySpacing.xs).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge, maxLines = 2)
-        actions()
+        Text(title, Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+            verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 

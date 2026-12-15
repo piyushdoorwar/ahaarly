@@ -78,19 +78,20 @@ internal fun LazyListScope.pageBand(
                     center = glow, radius = 64.dp.toPx()), 64.dp.toPx(), glow)
             }
             CompositionLocalProvider(LocalContentColor provides colors.onBand, LocalHeaderIconColor provides colors.onBand) {
-                Row(Modifier.fillMaxWidth().padding(AhaarlySpacing.s), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
+                Row(Modifier.fillMaxWidth().padding(AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                     verticalAlignment = Alignment.CenterVertically) {
                     HeaderIcon(AppIcons.back, "Back", onBack)
-                    Column(Modifier.weight(1f)) {
+                    CompactInfoGroup(Modifier.weight(1f)) {
                         Text(buildAnnotatedString {
                             append(title.substringBefore(' '))
                             val rest = title.substringAfter(' ', "")
                             if (rest.isNotEmpty()) withStyle(SpanStyle(color = colors.bandHighlight)) { append(" $rest") }
                         }, Modifier.semantics { heading() }, color = colors.onBand, style = MaterialTheme.typography.titleLarge)
-                        Text(description, Modifier.padding(top = AhaarlySpacing.xxs), color = colors.onBand.copy(alpha = .85f),
+                        Text(description, color = colors.onBand.copy(alpha = .85f),
                             style = MaterialTheme.typography.bodyMedium)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+                        verticalAlignment = Alignment.CenterVertically) { actions() }
                 }
             }
         }
@@ -109,14 +110,15 @@ internal fun PinnedPageBar(
     val duration = appMotionDuration(150)
     AnimatedVisibility(pinned, modifier, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
         Row(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)
-            .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.xxs), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
+            .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.xs), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
             verticalAlignment = Alignment.CenterVertically) {
             HeaderIcon(AppIcons.back, "Back", onBack)
-            Column(Modifier.weight(1f)) {
+            CompactInfoGroup(Modifier.weight(1f)) {
                 Text(title, Modifier.semantics { heading() }, color = colors.ink, style = MaterialTheme.typography.titleLarge)
                 if (subtitle != null) Text(subtitle, color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
-            actions()
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+                verticalAlignment = Alignment.CenterVertically) { actions() }
         }
     }
 }

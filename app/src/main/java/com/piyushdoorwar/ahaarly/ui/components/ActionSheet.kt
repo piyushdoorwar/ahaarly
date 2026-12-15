@@ -3,7 +3,10 @@ package com.piyushdoorwar.ahaarly.ui.components
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,6 +24,8 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -51,9 +56,9 @@ internal fun ActionSheet(
         val focus = if (entry != null) Modifier.focusRequester(entry).focusGroup() else Modifier
         Column(Modifier.fillMaxWidth().modalEscape(onDismiss).then(focus)
             .navigationBarsPadding().padding(bottom = AhaarlySpacing.l),
-            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             if (title != null) {
-                Column(Modifier.padding(horizontal = AhaarlySpacing.m)) { DialogHeader(title, onDismiss) }
+                Column(Modifier.padding(horizontal = AhaarlySpacing.l)) { DialogHeader(title, onDismiss) }
             }
             content()
         }
@@ -63,7 +68,7 @@ internal fun ActionSheet(
 @Composable
 internal fun ActionSheetRow(
     title: String, detail: String? = null, enabled: Boolean = true, danger: Boolean = false,
-    @DrawableRes icon: Int? = null, modifier: Modifier = Modifier, horizontalInset: Dp = AhaarlySpacing.xl,
+    @DrawableRes icon: Int? = null, modifier: Modifier = Modifier, horizontalInset: Dp = AhaarlySpacing.l,
     onClick: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
@@ -72,13 +77,17 @@ internal fun ActionSheetRow(
         danger -> colors.danger
         else -> colors.ink
     }
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val focusOutline = if (enabled && focused) Modifier.border(2.dp, colors.accent, MaterialTheme.shapes.medium) else Modifier
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        modifier.fillMaxWidth().heightIn(min = 56.dp).then(focusOutline)
+            .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = horizontalInset, vertical = AhaarlySpacing.s),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
     ) {
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint)
-        Column(Modifier.weight(1f)) {
+        CompactInfoGroup(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = tint)
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
         }

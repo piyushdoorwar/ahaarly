@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry
@@ -36,7 +37,10 @@ internal fun LocalLabelEditorDialog(editor: DayViewModel.LabelEditorState, busy:
         onDismissRequest = { if (!busy) onClose() },
         title = { Text("Read from label") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            // LK-47: long labels and enlarged text scroll inside the form, keeping
+            // the review and cancel actions in the dialog's separate action area.
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 Text(if (editor.fields.catalogNamed) "Product name from catalog. Nutrition from your photo."
                     else "Nutrition from your photo. Enter the product name.")
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = !busy,

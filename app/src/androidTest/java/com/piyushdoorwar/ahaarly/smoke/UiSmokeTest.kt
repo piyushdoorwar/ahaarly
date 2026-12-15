@@ -790,6 +790,50 @@ class UiSmokeTest {
         assertEquals(1, logged)
     }
 
+    @Test fun LK_40_43_51_shared_rows_wrap_and_header_actions_keep_independent_targets() {
+        var opened = 0
+        var first = 0
+        var second = 0
+        val title = "Connection management"
+        val detail = "Review the current connection and manage its settings"
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(density.density, 1.5f)) {
+                    Column(Modifier.width(300.dp)) {
+                        com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow(
+                            title, { opened++ }, detail,
+                            icon = com.piyushdoorwar.ahaarly.ui.theme.AppIcons.next)
+                        com.piyushdoorwar.ahaarly.ui.components.DialogHeader("Review", {}) {
+                            com.piyushdoorwar.ahaarly.ui.components.HeaderIcon(
+                                com.piyushdoorwar.ahaarly.ui.theme.AppIcons.edit, "First action") { first++ }
+                            com.piyushdoorwar.ahaarly.ui.components.HeaderIcon(
+                                com.piyushdoorwar.ahaarly.ui.theme.AppIcons.next, "Second action") { second++ }
+                        }
+                    }
+                }
+            }
+        }
+        val row = compose.onNodeWithText(title)
+        row.assertHasClickAction().assertHeightIsAtLeast(56.dp)
+        val titleBounds = compose.onNodeWithText(title, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val detailBounds = compose.onNodeWithText(detail, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(detailBounds.top >= titleBounds.bottom)
+        assertTrue(detailBounds.top - titleBounds.bottom <= 4.dp)
+        val a = compose.onNodeWithContentDescription("First action")
+        val b = compose.onNodeWithContentDescription("Second action")
+        a.assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        b.assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        assertTrue(b.getUnclippedBoundsInRoot().left - a.getUnclippedBoundsInRoot().right >= 8.dp)
+        row.performClick()
+        a.performClick()
+        b.performClick()
+        assertEquals(1, opened)
+        assertEquals(1, first)
+        assertEquals(1, second)
+    }
+
     @Test fun LK_22_date_navigation_targets_and_disabled_future_day() {
         val today = java.time.LocalDate.parse("2026-12-12")
         compose.setContent {

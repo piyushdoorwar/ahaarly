@@ -26,6 +26,12 @@ class AhaarlySpacingTest {
             "settings/SettingsScreen.kt", "settings/BackupScreen.kt", "settings/UsageScreen.kt",
             "day/ChatComposer.kt", "day/DayScreen.kt", "day/FoodLogScreen.kt",
             "foods/MyFoodsScreen.kt", "foods/MyFoodEditor.kt", "dashboard/DashboardScreen.kt",
+            "components/ActionSheet.kt", "components/PageBand.kt", "components/BrandControls.kt",
+            "components/AppNavigationRow.kt", "components/SelectField.kt", "components/CaptureSheet.kt",
+            "settings/ProfileScreen.kt", "settings/HealthConnectScreen.kt", "dashboard/DrinkLogScreen.kt",
+            "day/LocalLabelEditorDialog.kt", "day/ReplyReportSheet.kt", "day/ChatActionCard.kt",
+            "day/ChoiceCard.kt", "day/MealPlanCard.kt", "auth/SignInScreen.kt",
+            "barcode/BarcodeScannerSheet.kt", "foods/CatalogSeedScreen.kt",
         )
         val violations = screens.flatMap { path ->
             calls.findAll(File(root, path).readText()).filter { literals.containsMatchIn(it.value) }
