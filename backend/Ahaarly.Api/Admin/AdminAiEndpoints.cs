@@ -105,7 +105,7 @@ internal static class AdminAiEndpoints
     // AV-06 to AV-12, AV-17, AV-18, AV-21: one check of one exact pending draft revision,
     // run in the request with the operator's own key. Nothing in the draft changes here.
     private static async Task<IResult> Check(string barcode, Guid id, HttpContext http, CatalogDb db,
-        AdminAiSettings settings, IAnthropicGateway anthropic, AdminAiLocks locks, TimeProvider time, CancellationToken ct)
+        ProductCatalog catalog, AdminAiSettings settings, IAnthropicGateway anthropic, AdminAiLocks locks, TimeProvider time, CancellationToken ct)
     {
         if (!settings.Configured)
             return AdminViews.AiNotConfigured();
@@ -148,8 +148,13 @@ internal static class AdminAiEndpoints
                 CheckedAt = time.GetUtcNow(), Model = model, Outcome = "pending",
                 Failure = "The check has no confirmed result. Reload before starting another check.",
             };
-            db.AiChecks.Add(check);
-            await db.SaveChangesAsync(ct);
+            try { await catalog.ReserveAiCheckAsync(check, draft.Document, ct); }
+            catch (CatalogConflict conflict) { return AdminViews.AiCheckProblem(conflict.Message, 409, back); }
+            catch (DbUpdateException)
+            {
+                // Reservation did not return a confirmed commit; never call the provider.
+                return AdminViews.AiCheckProblem("The check reservation could not be confirmed. Reload the draft before trying again.", 503, back);
+            }
             AiReply? reply = null;
             AiCheckResult? result = null;
             string? failure;
@@ -396,7 +401,7 @@ internal sealed class AdminAiKeyCleanup(IServiceScopeFactory scopes, ILogger<Adm
     }
 }
 
-/// <summary>AV-18: at most one check per operator at once, in this API process.</summary>
+/// <summary>AV-18: per-operator gate; PostgreSQL coordinates across API processes.</summary>
 internal sealed class AdminAiLocks
 {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> running = new(StringComparer.Ordinal);
@@ -416,7 +421,9 @@ internal sealed class AdminAiLocks
         {
             if (db.Database.IsNpgsql())
             {
-                connection = new NpgsqlConnection(db.Database.GetConnectionString());
+                // Dedicated physical session; never return a possibly locked session to a pool.
+                var builder = new NpgsqlConnectionStringBuilder(db.Database.GetConnectionString()) { Pooling = false };
+                connection = new NpgsqlConnection(builder.ConnectionString);
                 await connection.OpenAsync(ct);
                 await using var command = new NpgsqlCommand(
                     "SELECT pg_try_advisory_lock(3518, hashtext(@email))", connection);
