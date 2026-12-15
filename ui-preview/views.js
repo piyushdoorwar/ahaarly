@@ -1230,7 +1230,7 @@ const Ahaarly = (() => {
           ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
             : button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true),
           !s.drivePaused && infoNote("Changes back up automatically, including on mobile data after the first backup.")
-        ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points.", "bodyMedium", "muted"),
+        ] : [t("Back up changes to hidden storage in your Google account within minutes when online. After the first backup, mobile data may be used. Keep up to five restore points.", "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
         section("Backup files", s.drive && link("Restore from Drive","Replace this phone's data with a Drive backup",ui.busy?null:open("driveList"),"","backup"),
           link("Export backup file","Save a copy of your data",ui.busy?null:["exportBackup"],"","backup"),
