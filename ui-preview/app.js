@@ -2108,9 +2108,9 @@ function dispatch(action) {
     case "toggleSettingsDetail": ui.settingsDetails={...ui.settingsDetails,[a]:!ui.settingsDetails?.[a]}; break;
     case "usagePeriod": ui.usagePeriod = a; ui.usageBar = null; break;
     case "usageBar": ui.usageBar = ui.usageBar === a ? null : a; break;
-    case "dismissPlanSuggestion": if(!ui.busy&&V.planSuggestion(state,day()))state.mealPlanDismissedDay=V.today;break;
     case "sendPlanSuggestion": {
-      const text=V.planSuggestion(state,day());if(!text||ui.busy)break;
+      const text=V.planSuggestion(state,day());if(!text||ui.busy||m.id!=="attachments"||m.data?.editor||ui.page!=="day")break;
+      close(true);
       if(!state.settings.key){ui.error="Add an Anthropic API key to chat.";break;}
       const chat=day(),message={role:"user",text,photos:[],date:V.today,time:new Date().toTimeString().slice(0,5),unanswered:true};
       chat.messages.push(message);resumeDayFollow();reply(chat,message);break;
