@@ -69,6 +69,7 @@ internal static class AdminEndpoints
         admin.MapPost("/review/{barcode}/approve/{id:guid}", ApproveDraft);
         admin.MapPost("/review/{barcode}", RejectGroup);
         admin.MapPost("/review/bulk", BulkApprove);
+        admin.MapAdminAi();
         admin.MapGet("/reports", async (HttpContext http, CatalogDb db, CancellationToken ct) =>
         {
             var page = Page(http);

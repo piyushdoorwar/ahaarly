@@ -35,6 +35,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
     internal DbSet<UserSession> Sessions => Set<UserSession>();
     internal DbSet<AiReplyReport> Reports => Set<AiReplyReport>();
     internal DbSet<AccountDeletion> Deletions => Set<AccountDeletion>();
+    internal DbSet<AdminAiKey> AiKeys => Set<AdminAiKey>();
 
     internal string Actor => actor?.Name ?? RowActor.System;
 
@@ -117,6 +118,14 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         audit.HasIndex(row => new { row.Barcode, row.CreatedAt });
         audit.Property(row => row.Before).HasColumnType("jsonb");
         audit.Property(row => row.After).HasColumnType("jsonb");
+
+        // AV-01: ciphertext only. The encryption key is configuration, never stored here.
+        var aiKey = model.Entity<AdminAiKey>();
+        aiKey.ToTable("admin_ai_keys", CatalogSchema);
+        aiKey.HasKey(row => row.Email);
+        aiKey.Property(row => row.Email).HasMaxLength(320).ValueGeneratedNever();
+        aiKey.Property(row => row.Ciphertext).HasMaxLength(1024);
+        aiKey.Property(row => row.Model).HasMaxLength(100);
 
         // OB-L5: aggregate counts only; deliberately no per-request audit metadata.
         var demand = model.Entity<CatalogDemandCounter>();

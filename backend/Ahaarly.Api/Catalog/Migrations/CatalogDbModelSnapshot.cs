@@ -24,38 +24,126 @@ namespace Ahaarly.Api.Catalog.Migrations
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.AccountDeletion", b =>
                 {
-                    b.Property<Guid>("Id").HasColumnType("uuid");
-                    b.Property<DateTimeOffset?>("DeletedAt").HasColumnType("timestamp with time zone");
-                    b.Property<DateTimeOffset>("RequestedAt").HasColumnType("timestamp with time zone");
-                    b.Property<DateTimeOffset?>("ReviewedAt").HasColumnType("timestamp with time zone");
-                    b.Property<string>("SubjectHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
-                    b.Property<Guid?>("UserId").HasColumnType("uuid");
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SubjectHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
                     b.HasIndex("DeletedAt");
-                    b.HasIndex("SubjectHash").IsUnique();
-                    b.HasIndex("UserId").IsUnique();
+
+                    b.HasIndex("SubjectHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
                     b.ToTable("account_deletions", "identity");
+                });
+
+            modelBuilder.Entity("Ahaarly.Api.Catalog.AdminAiKey", b =>
+                {
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<byte[]>("Ciphertext")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("ModelWebSearch")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("SetAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Email");
+
+                    b.ToTable("admin_ai_keys", "catalog");
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.AiReplyReport", b =>
                 {
-                    b.Property<Guid>("Id").HasColumnType("uuid");
-                    b.Property<string>("AppVersion").IsRequired().HasColumnType("text");
-                    b.Property<string>("Comment").HasColumnType("text");
-                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
-                    b.Property<string>("CreatedBy").IsRequired().HasMaxLength(320).HasColumnType("character varying(320)");
-                    b.Property<string>("Model").HasColumnType("text");
-                    b.Property<string>("PromptVersion").HasColumnType("text");
-                    b.Property<string>("Reason").IsRequired().HasColumnType("text");
-                    b.Property<string>("Reply").IsRequired().HasColumnType("text");
-                    b.Property<Guid?>("ReporterId").HasColumnType("uuid");
-                    b.Property<string>("ReviewNote").HasColumnType("text");
-                    b.Property<DateTimeOffset?>("ReviewedAt").IsConcurrencyToken().HasColumnType("timestamp with time zone");
-                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
-                    b.Property<string>("UpdatedBy").IsRequired().HasMaxLength(320).HasColumnType("character varying(320)");
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AppVersion")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("Model")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PromptVersion")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reply")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ReporterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReviewNote")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.HasKey("Id");
+
                     b.HasIndex("ReporterId");
+
                     b.HasIndex("ReviewedAt", "CreatedAt");
+
                     b.ToTable("ai_reply_reports", "identity");
                 });
 
@@ -366,9 +454,6 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.Property<int>("SignInCount")
                         .HasColumnType("integer");
 
-                    b.Property<DateTimeOffset?>("WaitlistedAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -376,6 +461,9 @@ namespace Ahaarly.Api.Catalog.Migrations
                         .IsRequired()
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)");
+
+                    b.Property<DateTimeOffset?>("WaitlistedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
@@ -440,13 +528,17 @@ namespace Ahaarly.Api.Catalog.Migrations
             modelBuilder.Entity("Ahaarly.Api.Catalog.AccountDeletion", b =>
                 {
                     b.HasOne("Ahaarly.Api.Catalog.UserAccount", null)
-                        .WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.SetNull);
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.AiReplyReport", b =>
                 {
                     b.HasOne("Ahaarly.Api.Catalog.UserAccount", null)
-                        .WithMany().HasForeignKey("ReporterId").OnDelete(DeleteBehavior.SetNull);
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogDraft", b =>
