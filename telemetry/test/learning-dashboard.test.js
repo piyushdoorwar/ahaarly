@@ -54,3 +54,18 @@ test("RSI-03 first pass denominator includes failed observations and excludes un
   assert.match(audit, /NULLIF\(SUM\(_sample_interval \* double2\), 0\)/);
   assert.match(audit, /observation_coverage/);
 });
+
+test("OB-L3 counts distinct observed install IDs instead of retry rows", () => {
+  const milestones = dashboard.panels.find(p => p.id === 68);
+  const reference = dashboard.panels.find(p => p.id === 69);
+  assert.match(milestones.targets[0].query, /COUNT\(DISTINCT index1\)/);
+  for (const panel of [milestones, reference]) {
+    assert.match(panel.targets[0].query, /blob1 = 'onboarding'/);
+    assert.ok(!panel.targets[0].query.includes("SUM("));
+    assert.match(panel.description, /not /i);
+  }
+  for (const name of ["signed_in", "key_saved", "first_message", "first_log_confirmed",
+    "hc_permission_granted", "first_drink", "first_my_food"]) {
+    assert.ok(reference.targets[0].query.includes("'" + name + "'"));
+  }
+});

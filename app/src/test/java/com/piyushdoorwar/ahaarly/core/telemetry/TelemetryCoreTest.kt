@@ -177,4 +177,18 @@ class TelemetryCoreTest {
         assertEquals(scheduled, TelemetryConfig.nextUploadAt(lastAttemptMs = 880_000L, scheduledMs = scheduled, errorPending = true))
         assertEquals(scheduled, TelemetryConfig.nextUploadAt(lastAttemptMs = null, scheduledMs = scheduled, errorPending = true))
     }
+    @Test fun `OB-L3 accepts fixed names and strips all unrelated fields`() {
+        val names = setOf("signed_in", "key_saved", "first_message", "first_log_confirmed",
+            "hc_permission_granted", "first_drink", "first_my_food")
+        assertEquals(names, TelemetryScrubber.eventsByCategory["onboarding"])
+        names.forEach { name ->
+            val raw = TelemetryEvent("onboarding", name, screen = "auth", detail = "private@example.com",
+                secondary = 42.0, manufacturer = "private")
+            val expected = TelemetryEvent("onboarding", name)
+            assertEquals(expected, TelemetryScrubber.sanitizeEvent(raw))
+            assertEquals(expected, TelemetryScrubber.decodeEvent(TelemetryScrubber.encodeEvent(expected)))
+        }
+        assertNull(TelemetryScrubber.sanitizeEvent(TelemetryEvent("onboarding", "private@example.com")))
+        assertNull(TelemetryScrubber.sanitizeEvent(TelemetryEvent("onboarding", "signed_in", count = 2)))
+    }
 }

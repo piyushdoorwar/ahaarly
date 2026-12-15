@@ -215,3 +215,5 @@ and screen. Deploy the updated Worker before offering the Android build so its n
 event names are accepted. Verify real process exits on an opted-in physical device,
 opt-out/reset, and dashboard ingestion before release acceptance; use Play Console
 Android vitals independently.
+
+OB-L3 onboarding points use the existing anonymous install index and fixed milestone names only, with no country/device/context attributes. Local durable claims reset when diagnostics are disabled or the anonymous ID is replaced. Analytics Engine can sample or drop points and HTTP retries can repeat delivery; use distinct install counts, not sums of events. Stage counts and the signed-in reference are not a strictly nested conversion cohort, because features are optional and existing installations may enter the window mid-journey. Confirm SQL datasource compatibility before rollout and deploy the Worker schema before the Android release.
