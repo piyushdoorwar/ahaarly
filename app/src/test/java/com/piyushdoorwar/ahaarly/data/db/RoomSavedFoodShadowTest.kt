@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.core.chat.*
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
+import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -23,6 +25,8 @@ import org.robolectric.annotation.Config
 class RoomSavedFoodShadowTest {
     private lateinit var db: AhaarlyDatabase
     private lateinit var repository: MyFoodRepository
+    private lateinit var settings: SettingsStore
+    private val account = SignedInAccount("00000000-0000-0000-0000-000000000001", "fixture@example.invalid", "Fixture")
     private val now = Instant.parse("2026-12-15T12:00:00Z")
     private val permissions = setOf(GraphPermission.LOCAL_READ)
     private val version = HarnessVersion(1, "skill-v1", "tool-v1", "fixture-prompt", "fixture-model", 1)
@@ -36,12 +40,20 @@ class RoomSavedFoodShadowTest {
     @Before fun open() {
         db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AhaarlyDatabase::class.java).build()
         repository = MyFoodRepository(db)
+        settings = SettingsStore(RuntimeEnvironment.getApplication())
+        runBlocking {
+            assertTrue(settings.claimLocalLibrary(account.id))
+            settings.saveAccount(account, now.toEpochMilli(), verifiedSignIn = true)
+        }
     }
-    @After fun close() { db.close() }
+    @After fun close() {
+        runBlocking { settings.clearAccount(); settings.setDeletionCheckRequired(false) }
+        db.close()
+    }
 
     private suspend fun context(): ReuseContext = ReuseContext(
-        GraphScope("fixture-account", "fixture-turn", LocalDate.parse("2026-12-15"), id,
-            RoomSavedFoodShadow.revision(db), "intent-v1", GraphProvenance.SAVED_FOOD, "tool-v1", "skill-v1"),
+        GraphScope(account.id, "fixture-turn", LocalDate.parse("2026-12-15"), id,
+            requireNotNull(RoomSavedFoodShadow.revision(db, settings, account.id, now)), "intent-v1", GraphProvenance.SAVED_FOOD, "tool-v1", "skill-v1"),
         permissions, now, 2, 0, 30_000)
 
     private fun graph(context: ReuseContext): ValidatedExecutionGraph {
@@ -59,7 +71,7 @@ class RoomSavedFoodShadowTest {
     }
     private fun runner(context: ReuseContext, source: suspend () -> ReuseContext,
         flags: HarnessShadowControls = controls(), clock: () -> Long = { 0L }) =
-        RoomSavedFoodShadow(db, flags, HarnessSkill.FOOD_LOG, version, graph(context), source, clock)
+        RoomSavedFoodShadow(db, settings, flags, HarnessSkill.FOOD_LOG, version, graph(context), source, clock)
 
     @Test fun RSI_18_real_room_snapshot_matches_ordinary_scaler_and_blocks_replay() = runBlocking {
         repository.save(food, id)
@@ -126,4 +138,23 @@ class RoomSavedFoodShadowTest {
         flags.enableForSyntheticEvaluation(HarnessSkill.FOOD_LOG, version)
         assertEquals(RoomShadowComparison.NormalPath(ReuseFailure.UNAVAILABLE), disabled.attempt(root))
     }
+
+    @Test fun RSI_18_actual_account_signout_stale_verification_and_deletion_block_reads() = runBlocking {
+        repository.save(food, id)
+        val original = context()
+        val shadow = runner(original, { original })
+        assertTrue(shadow.attempt(root) is RoomShadowComparison.Compared)
+        settings.clearAccount()
+        assertEquals(RoomShadowComparison.NormalPath(ReuseFailure.PERMISSION_CHANGED), shadow.attempt(scale))
+        assertNull(RoomSavedFoodShadow.revision(db, settings, account.id, now))
+        settings.saveAccount(account, now.toEpochMilli() - 24 * 60 * 60 * 1000L)
+        assertNull(RoomSavedFoodShadow.revision(db, settings, account.id, now))
+        settings.saveAccount(account, now.toEpochMilli(), verifiedSignIn = true)
+        assertEquals(RoomShadowComparison.NormalPath(ReuseFailure.PERMISSION_CHANGED), shadow.attempt(scale))
+        settings.setDeletionCheckRequired(true)
+        assertNull(RoomSavedFoodShadow.revision(db, settings, account.id, now))
+        assertEquals(RoomShadowComparison.NormalPath(ReuseFailure.PERMISSION_CHANGED),
+            runner(original, { original }).attempt(root))
+    }
+
 }
