@@ -74,6 +74,32 @@ class BackendAuthClientHttpTest {
     private val user = """{"id":"invented-account","email":"example@example.invalid","displayName":"Example"}"""
     private val session = "invented-session-value"
 
+    @Test fun `GA-L2a RSI-05 malformed lost receipt requires verification without repeat POST`() = runBlocking {
+        var marked = false
+        var clears = 0
+        // The server saw the POST and sent success, but the receipt body is incomplete.
+        replies.add(Response(200, """{"reference":"invented-reference"}"""))
+        val result = com.piyushdoorwar.ahaarly.ui.auth.submitDeletionWithRecovery(
+            markPending = { marked = true },
+            clearRejected = { clears++; marked = false },
+            submit = { client.requestDeletion(session) },
+        )
+        assertEquals(com.piyushdoorwar.ahaarly.ui.auth.DeletionSubmission.Verify, result)
+        assertTrue(marked)
+        assertEquals(0, clears)
+        assertEquals("/api/v1/me/deletion-request", request().path)
+        assertTrue(requests.isEmpty())
+        // Verify through the existing Google sign-in contract, with no cancellation intent.
+        replies.add(Response(403, """{"error":"deletion_pending","reference":"invented-reference"}"""))
+        assertEquals("invented-reference", failure {
+            client.exchangeGoogleIdToken("invented-google-value")
+        }.deletion?.reference)
+        val verified = request()
+        assertEquals("/api/v1/auth/google", verified.path)
+        assertNull(verified.authorization)
+        assertTrue(requests.isEmpty())
+    }
+
     @Test fun `RL-26 GA-01 GA-02 sign in sends only the ID token and decodes response`() = runBlocking {
         replies.add(Response(200, """{"sessionToken":"invented-session-value","expiresAt":"2027-01-01","isNewUser":true,"user":$user}"""))
         val result = client.exchangeGoogleIdToken("invented-google-value")

@@ -19,6 +19,8 @@ import com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -64,6 +66,12 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
         val prefs = container.settings.values.first()
         val cachedAccount = prefs.account
+        // A process death can occur after the server commits but before a receipt arrives.
+        // Never reopen the cached session while an unresolved deletion submission is marked.
+        if (prefs.deletionCheckRequired) {
+            clearLocalSession(DELETION_CHECK_MESSAGE)
+            return
+        }
         if (token == null || cachedAccount == null) {
             if (token != null || cachedAccount != null) {
                 ignoreFailure { container.sessions.clear() }
@@ -178,7 +186,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun finishSignIn(result: GoogleSignInResult) {
         val account = SignedInAccount.from(result.user)
         container.sessions.save(result.sessionToken)
-        container.settings.saveAccount(account, System.currentTimeMillis())
+        container.settings.saveAccount(account, System.currentTimeMillis(), verifiedSignIn = true)
         if (hydrateLocalSettings(result.user)) container.settings.queueProfileSync()
         _state.value = AuthGateState.SignedIn(account)
         container.telemetry.recordOnboarding("signed_in")
@@ -232,6 +240,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = submitting
         viewModelScope.launch {
             sessionChanges.withLock {
+                var submissionStarted = false
                 try {
                     val session = container.sessions.useSaved() ?: error("No session")
                     // Preserve a verified subject binding before revoking the session.
@@ -240,19 +249,32 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                         check(remote.id == current.account.id)
                         check(container.settings.claimLocalLibrary(remote.id, remote.googleSubjectHash))
                     }
-                    val receipt = container.authClient.requestDeletion(session)
-                    clearLocalSession(null)
-                    _state.value = AuthGateState.SignedOut(deletion = DeletionNotice(
-                        error = "deletion_pending", reference = receipt.reference, requestedAt = receipt.requestedAt))
+                    submissionStarted = true
+                    when (val result = submitDeletionWithRecovery(
+                        markPending = { container.settings.setDeletionCheckRequired(true) },
+                        clearRejected = { container.settings.setDeletionCheckRequired(false) },
+                        submit = { container.authClient.requestDeletion(session) },
+                    )) {
+                        is DeletionSubmission.Accepted -> {
+                            clearLocalSession(null)
+                            _state.value = AuthGateState.SignedOut(deletion = DeletionNotice(
+                                error = "deletion_pending", reference = result.receipt.reference,
+                                requestedAt = result.receipt.requestedAt))
+                        }
+                        DeletionSubmission.Rejected -> _state.value = submitting.copy(deletionRequest = started.fail())
+                        DeletionSubmission.Verify -> clearLocalSession(DELETION_CHECK_MESSAGE)
+                    }
                 } catch (e: CancellationException) {
-                    _state.value = submitting.copy(deletionRequest = started.fail())
+                    if (submissionStarted) withContext(NonCancellable) { clearLocalSession(DELETION_CHECK_MESSAGE) }
+                    else _state.value = submitting.copy(deletionRequest = started.fail())
                     throw e
                 } catch (e: BackendAuthClient.AuthHttpException) {
-                    if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
-                        clearLocalSession("Sign in again to check your account deletion request.")
+                    if (submissionStarted || AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
+                        clearLocalSession(DELETION_CHECK_MESSAGE)
                     } else _state.value = submitting.copy(deletionRequest = started.fail())
                 } catch (_: Exception) {
-                    _state.value = submitting.copy(deletionRequest = started.fail())
+                    if (submissionStarted) clearLocalSession(DELETION_CHECK_MESSAGE)
+                    else _state.value = submitting.copy(deletionRequest = started.fail())
                 }
             }
         }

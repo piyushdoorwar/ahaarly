@@ -46,6 +46,25 @@ class SecureBackupReliabilityTest {
     private val apiValue = "invented-api-fixture-" + "0123456789"
     private val sessionValue = "invented-session-fixture-" + "9876543210"
 
+    @Test fun `GA-L2a deletion recovery marker survives auth cleanup and ordinary account refresh`() = runBlocking {
+        val settings = SettingsStore(context)
+        val account = com.piyushdoorwar.ahaarly.core.auth.SignedInAccount(
+            UUID.randomUUID().toString(), "fixture@example.invalid", "Fixture")
+        try {
+            settings.saveAccount(account, 100L)
+            settings.setDeletionCheckRequired(true)
+            settings.clearAccount()
+            assertTrue(SettingsStore(context).values.first().deletionCheckRequired)
+            settings.saveAccount(account, 101L)
+            assertTrue(settings.values.first().deletionCheckRequired)
+            settings.saveAccount(account, 102L, verifiedSignIn = true)
+            assertFalse(settings.values.first().deletionCheckRequired)
+        } finally {
+            settings.setDeletionCheckRequired(false)
+            settings.clearAccount()
+        }
+    }
+
     @Test fun `RL-29 ST-02 GA-05 encrypted stores persist ciphertext round trip and clear`() = runBlocking {
         val apiMaster = wrappingKey()
         val sessionMaster = wrappingKey()

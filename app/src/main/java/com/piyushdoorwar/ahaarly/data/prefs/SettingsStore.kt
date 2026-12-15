@@ -59,6 +59,7 @@ data class Settings(
     val mealPlanSuggestion: Boolean = true,
     val mealPlanDismissedDay: String? = null,
     val showLabelInsights: Boolean = true,
+    val deletionCheckRequired: Boolean = false,
 ) {
 }
 
@@ -80,6 +81,7 @@ class SettingsStore(private val context: Context) {
     private val localSubjectHash = stringPreferencesKey("verified_local_subject_hash")
     private val signedInAccount = stringPreferencesKey("signed_in_account")
     private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
+    private val deletionCheckRequired = booleanPreferencesKey("deletion_check_required")
     private val waitlistReceipt = stringPreferencesKey("waitlist_receipt")
     private val profileSyncVersion = stringPreferencesKey("pending_profile_sync")
     private val diagnosticsAndUsage = booleanPreferencesKey("diagnostics_and_usage")
@@ -119,6 +121,7 @@ class SettingsStore(private val context: Context) {
                 runCatching { Json.decodeFromString<SignedInAccount>(saved) }.getOrNull()
             },
             accountCheckedAt = it[accountCheckedAt],
+            deletionCheckRequired = it[deletionCheckRequired] ?: false,
             waitlist = it[waitlistReceipt]?.let { value -> runCatching {
                 Json.decodeFromString<com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt>(value).takeIf { receipt -> receipt.valid() }
             }.getOrNull() },
@@ -272,17 +275,24 @@ class SettingsStore(private val context: Context) {
             AuthPolicy.canRebindLocalLibrary(prefs[localOwner], verifiedId, prefs[localSubjectHash], subjectHash)
         }.first()
 
-    suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long, syncedProfile: String? = null) =
+    suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long, syncedProfile: String? = null,
+        verifiedSignIn: Boolean = false) =
         context.settingsStore.edit {
             it[signedInAccount] = Json.encodeToString(account)
             it.remove(waitlistReceipt)
             it[accountCheckedAt] = checkedAtEpochMs
+            if (verifiedSignIn) it.remove(deletionCheckRequired)
             if (syncedProfile != null && it[profileSyncVersion] == syncedProfile) it.remove(profileSyncVersion)
         }
 
     suspend fun saveWaitlist(receipt: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt?) = context.settingsStore.edit {
         if (receipt == null) it.remove(waitlistReceipt)
         else { require(receipt.valid()); it[waitlistReceipt] = Json.encodeToString(receipt) }
+    }
+
+    // Local boolean only; not exported with backup/profile or sent to telemetry.
+    internal suspend fun setDeletionCheckRequired(required: Boolean) = context.settingsStore.edit {
+        if (required) it[deletionCheckRequired] = true else it.remove(deletionCheckRequired)
     }
 
     suspend fun clearAccount() = context.settingsStore.edit {
