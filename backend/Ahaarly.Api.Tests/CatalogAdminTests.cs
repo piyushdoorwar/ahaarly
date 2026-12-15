@@ -779,6 +779,12 @@ public sealed class CatalogAdminTests
         Assert.Contains(ReviewUrl + encoded + "&amp;page=3", confirm);
         var malformed = await admin.GetStringAsync(ReviewUrl + "/reject?source=https%3A%2F%2Fevil.example&returnUrl=https%3A%2F%2Fevil.example");
         Assert.DoesNotContain("evil.example", malformed);
+        var unconfirmed = await PostForm(admin, ReviewUrl + query, new() { ["reason"] = "Keep this reason" });
+        Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);
+        var confirmationHtml = await unconfirmed.Content.ReadAsStringAsync();
+        Assert.Contains("Keep this reason", confirmationHtml);
+        Assert.Contains(ReviewUrl + encoded, confirmationHtml);
+        Assert.Contains("Confirm rejection and enter a reason.", confirmationHtml);
         var reject = await PostForm(admin, ReviewUrl + query, new() { ["reject"] = "yes", ["reason"] = "Fixture complete" });
         Assert.Equal(HttpStatusCode.Found, reject.StatusCode);
         Assert.Equal("/admin/review" + query + "&notice=group-rejected", reject.Headers.Location?.ToString());

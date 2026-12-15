@@ -311,7 +311,11 @@ internal static class AdminEndpoints
         var form = await AdminForm.Read(http, ct);
         var reason = form.Reason();
         if (form.Get("confirm") != "yes" || reason is null)
-            return AdminViews.ReviewProblem("Confirm deletion and enter a reason.", 400, ReviewQueueContext.Read(http));
+        {
+            var pending = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
+            return pending is null ? AdminViews.ReviewProblem("No pending draft found.", 404, ReviewQueueContext.Read(http)) :
+                AdminViews.DeleteDraftConfirmation(pending, ReviewQueueContext.Read(http), form.Get("reason"), "Confirm deletion and enter a reason.");
+        }
         return await Change(async () =>
         {
             await catalog.DeleteDraftAsync(barcode, id, reason, AdminAccess.Actor(http), "admin", ct);
@@ -374,7 +378,11 @@ internal static class AdminEndpoints
         var form = await AdminForm.Read(http, ct);
         var reason = form.Reason();
         if (form.Get("reject") != "yes" || reason is null)
-            return AdminViews.ReviewProblem("Enter a reason to reject the group.", 400, ReviewQueueContext.Read(http));
+        {
+            var pending = await catalog.DraftsAsync(barcode, ct);
+            return pending.Length == 0 ? AdminViews.ReviewProblem("No pending drafts for this barcode.", 404, ReviewQueueContext.Read(http)) :
+                AdminViews.RejectConfirmation(barcode, pending.Length, ReviewQueueContext.Read(http), form.Get("reason"), "Confirm rejection and enter a reason.");
+        }
         return await Change(async () =>
         {
             await catalog.RejectDraftGroupAsync(barcode, reason, AdminAccess.Actor(http), ct);

@@ -329,6 +329,11 @@ try {
   await recovery.getByRole("status").filter({hasText: "Manual submission is available"}).waitFor();
   assert.equal(await recoveryPage.evaluate(() => history.state.ahaarlyAdminPostPending), undefined);
   assert.equal(await recoveryPage.locator('[name="name"]').inputValue(), "Retained operator draft");
+  await recoveryPage.goto("/admin/review/new?q=rice&source=admin&action=add&page=3");
+  await recoveryPage.evaluate(() => history.replaceState({ahaarlyAdminPostPending: true}, ""));
+  await recoveryPage.reload();
+  await recovery.getByRole("status").filter({hasText: "server may have committed"}).waitFor();
+  assert.equal(await check.getAttribute("href"), "/admin/review?q=rice&source=admin&action=add");
   await recoveryPage.close();
 
   // WS-11/12: compare real console HTML in a separate fixture context, not production.
@@ -364,6 +369,12 @@ try {
     await nativePage.getByRole("link", { name: "Masala Chana" }).click();
     assert.equal(await nativePage.locator(".admin-copy-value").innerText(), "01234567890128");
     assert.equal(await nativePage.getByRole("button", { name: "Copy barcode", exact: true }).count(), 0);
+    await nativePage.goto("/admin/review?q=rice&source=admin&action=add");
+    await nativePage.getByRole("link", { name: "Add draft", exact: true }).click();
+    await nativePage.getByRole("link", { name: "Cancel", exact: true }).click();
+    assert.equal(await nativePage.getByRole("searchbox").inputValue(), "rice");
+    assert.equal(await nativePage.locator('select[name="source"]').inputValue(), "admin");
+    assert.equal(await nativePage.locator('select[name="action"]').inputValue(), "add");
   } finally {
     await native.close();
   }

@@ -22,9 +22,22 @@ function recoveryDestination() {
   // the originating POST. A separate tab keeps the original draft in place.
   for (const section of ["catalog", "review", "reports", "account-deletions", "learning"]) {
     if (path === "/admin/" + section || path.startsWith("/admin/" + section + "/"))
-      return "/admin/" + section;
+      return section === "review" ? reviewRecoveryDestination() : "/admin/" + section;
   }
   return "/admin";
+}
+function reviewRecoveryDestination() {
+  const current = new URLSearchParams(location.search);
+  const filters = new URLSearchParams();
+  const q = (current.get("q") || "").trim();
+  const source = current.get("source");
+  const action = current.get("action");
+  // Retain the filters for reconciliation, but start from page one: an approval
+  // may have shifted the queue. Never propagate notice or arbitrary URLs.
+  if (q && q.length <= 200) filters.set("q", q);
+  if (["android", "via_mcp", "admin"].includes(source)) filters.set("source", source);
+  if (["add", "update", "retire", "restore"].includes(action)) filters.set("action", action);
+  return "/admin/review" + (filters.size ? "?" + filters : "");
 }
 function showRecovery() {
   uncertain = true;

@@ -356,25 +356,27 @@ internal static partial class AdminViews
             """);
     }
 
-    internal static IResult DeleteDraftConfirmation(CatalogDraft draft, ReviewQueueContext queue) => Page("Delete draft", $"""
+    internal static IResult DeleteDraftConfirmation(CatalogDraft draft, ReviewQueueContext queue, string? reason = null, string? error = null) => Page("Delete draft", $"""
+        {(error is null ? "" : Notice(error, "error"))}
         <form class="panel" method="post" action="{H(queue.Link($"/admin/review/{draft.Barcode}/delete/{draft.Id}"))}">
             <h2>{H(ProductRules.Read(draft.Document).Name)}</h2>
             <p>Delete this pending draft for {H(draft.Barcode)}. The approved catalog is not changed.</p>
-            <label>Reason<input name="reason" required maxlength="300"></label>
+            <label>Reason<input name="reason" required maxlength="300" value="{H(reason)}"></label>
             <label class="check"><input name="confirm" type="checkbox" value="yes" required> Confirm deletion</label>
             <div class="actions"><button class="danger">Delete this draft</button><a class="button text-button" href="{H(queue.Link($"/admin/review/{draft.Barcode}"))}">Cancel</a></div>
         </form>
-        """);
+        """, error is null ? 200 : 400);
 
-    internal static IResult RejectConfirmation(string barcode, int count, ReviewQueueContext queue) => Page("Reject group", $"""
+    internal static IResult RejectConfirmation(string barcode, int count, ReviewQueueContext queue, string? reason = null, string? error = null) => Page("Reject group", $"""
+        {(error is null ? "" : Notice(error, "error"))}
         <form class="panel" method="post" action="{H(queue.Link($"/admin/review/{barcode}"))}">
             <h2>{H(barcode)} · {count} pending</h2>
             <p>Reject all pending drafts for this barcode. The approved catalog is not changed.</p>
-            <label>Reason<input name="reason" maxlength="300" required></label>
+            <label>Reason<input name="reason" maxlength="300" required value="{H(reason)}"></label>
             <label class="check"><input name="reject" type="checkbox" value="yes" required> Confirm rejection of all pending drafts</label>
             <div class="actions"><button class="danger">Reject all drafts for this barcode</button><a class="button text-button" href="{H(queue.Link($"/admin/review/{barcode}"))}">Cancel</a></div>
         </form>
-        """);
+        """, error is null ? 200 : 400);
 
     private static string Facts(ProductData product, ProductData? baseline)
     {
