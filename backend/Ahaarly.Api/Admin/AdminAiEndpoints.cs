@@ -213,10 +213,10 @@ internal static class AdminAiEndpoints
             return AdminViews.AiNotConfigured();
         var queue = ReviewQueueContext.Read(http);
         var back = queue.Link($"/admin/review/{barcode}");
-        var check = await db.AiChecks.SingleOrDefaultAsync(row => row.Id == id && row.Barcode == barcode, ct);
+        var check = await db.AiChecks.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id && row.Barcode == barcode, ct);
         var draft = check is null ? null : await db.Drafts.AsNoTracking().SingleOrDefaultAsync(row =>
             row.Id == check.DraftId && row.Barcode == barcode && row.ReviewedAt == null, ct);
-        if (check is null || AiCheckResult.Read(check.Result) is not { } result)
+        if (check is null || check.Outcome != "ok" || AiCheckResult.Read(check.Result) is not { } result)
             return AdminViews.AiCheckProblem("This AI check has no values to apply.", 404, back);
         if (draft is null || draft.Action == "retire")
             return AdminViews.AiCheckProblem("This AI check read an earlier version of the draft, so it is stale. Run the check again on the current draft.", 409, back);
@@ -254,15 +254,12 @@ internal static class AdminAiEndpoints
             (doubtful.Length > 0 ? "; same product, checked by operator" : "");
         try
         {
-            await catalog.ReviseDraftAsync(barcode, draft.Id, product, reason, AdminAccess.Actor(http), "admin", ct, applied);
+            await catalog.ReviseDraftAsync(barcode, draft.Id, product, reason, AdminAccess.Actor(http), "admin", ct, applied, check.Id);
         }
         catch (CatalogConflict conflict)
         {
             return AdminViews.AiCheckProblem(conflict.Message, 409, back);
         }
-        check.AppliedAt = time.GetUtcNow();
-        check.Applied = chosen.Length;
-        await db.SaveChangesAsync(CancellationToken.None);
         return AdminViews.RedirectNotice(back, "ai-applied");
     }
 
