@@ -563,6 +563,50 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task PB_14_nullable_barcodes_do_not_enter_barcode_discovery_or_draft_matching()
+    {
+        await using var harness = await TestOrigin.CreateAsync();
+        using var scope = harness.Factory.Services.CreateScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalog>();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var product = CatalogFixtures.Product with
+        {
+            NutritionClassification = "food",
+            NutritionClassificationEvidence = "Synthetic snack pack",
+        };
+        await catalog.PublishAsync(new("add", product, 0), Operator, default);
+        for (var i = 0; i < 2; i++)
+            db.Products.Add(new CatalogProduct
+            {
+                Barcode = null,
+                Document = ProductRules.Encode(product with { Barcode = null }),
+                SearchName = ProductRules.SearchText(product.Name ?? ""),
+                SearchBrand = ProductRules.SearchText(product.Brand ?? ""),
+                Version = 1,
+            });
+        await db.SaveChangesAsync();
+
+        var adminSearch = await catalog.SearchAsync("masala", 1, false, default);
+        Assert.Equal(3, adminSearch.Products.Count);
+        foreach (var query in new[] { "", "masala" })
+        {
+            var discovery = await catalog.DiscoverAsync(query, new HashSet<string>(), 0, default);
+            Assert.Equal(CatalogFixtures.Barcode, Assert.Single(discovery.Products).Barcode);
+            Assert.Equal(1, discovery.Examined);
+            Assert.Null(discovery.NextOffset);
+        }
+        Assert.Equal(1, await db.Products.AsNoTracking().CountAsync(row => row.Served));
+        Assert.Equal(0, await db.Products.AsNoTracking().CountAsync(row => row.Barcode == null && row.Served));
+
+        await catalog.AddDraftAsync(product, Operator, default);
+        var group = Assert.Single(await catalog.QueueAsync(Operator, 1, default));
+        Assert.Equal(CatalogFixtures.Barcode, group.Barcode);
+        Assert.Equal(1, group.Count);
+        Assert.Single(group.OperatorDrafts);
+        Assert.NotNull(group.ProposedInsights);
+    }
+
+    [Fact]
     public async Task LI_27a_search_endpoint_requires_session_and_rejects_unknown_filters()
     {
         using var keys = new AccessIssuer();
