@@ -137,6 +137,7 @@ Implementation note: server-rendered shell, shared tokens and locally served lic
   (WS-03). No colour value is written in the admin stylesheet except the derived band shades
   below. Everything here is plain CSS, so it holds for the server-rendered admin (no scripts)
   and carries over unchanged to the React app (WS-06).
+  - **Browser tab branding (WS-07b, approved).** Every Ahaarly-rendered admin HTML document, including standalone access refusal and error pages, links to the public site's existing `/assets/ahaarly.svg` favicon with an absolute same-origin path. The loopback admin preview uses the same rendering. Verify the icon link, anonymous asset delivery and SVG media type *(test)*. External Cloudflare sign-in pages are outside this scope. Terms impact: none; branding only.
   - **Shell.** On a window 1024px or wider: a 256px sidebar on the left, and on the right a
     header band above the page content. A status bar runs across the foot. The window itself
     never scrolls: the content area scrolls on its own, so the sidebar, band and status bar stay
