@@ -144,13 +144,21 @@ internal static class ProductLookupEndpoint
             {
                 if (product.BarcodeMatch is null)
                     errors["barcodeMatch"] = "Supply the label photo barcode check result.";
-                if (product.LabelReader is null)
+                // SC-12b: an explicitly reviewed saved label may have no historical reader.
+                // Fresh captures still require provenance; never invent a photo match or reader.
+                if (product.LabelReader is null &&
+                    (product.Capture is not null || product.BarcodeMatch != "not_seen"))
                     errors["labelReader"] = "Supply the label reading method.";
             }
             if (product.AppVersion is null)
                 errors["appVersion"] = "Supply the app version.";
             if (errors.Count != 0)
+            {
+                // Log only code-owned field identifiers, never product data, account or request body.
+                app.Logger.LogWarning("Catalog draft validation rejected fields {ValidationFields}; trace {TraceId}",
+                    string.Join(",", errors.Keys.Order(StringComparer.Ordinal)), http.TraceIdentifier);
                 return Results.BadRequest(new { error = "invalid_product_fields", fields = errors });
+            }
 
             var user = SessionAuthFilter.Require(http).User;
             var admin = AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", user.Email);
