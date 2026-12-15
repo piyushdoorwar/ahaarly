@@ -243,6 +243,27 @@ class AppTelemetry(
         }
     }
 
+    // OB-L3: callers observe completed actions; never use account/food IDs or
+    // infer milestones from historical records. Serialize with consent changes.
+    internal fun recordOnboarding(name: String) {
+        if (!enabled || disabledMarker.exists()) return
+        val generation = learningGeneration()
+        scope.launch {
+            preferenceMutex.withLock {
+                if (enabled && !disabledMarker.exists() && learningReceipts.isCurrent(generation) &&
+                    settings.values.first().diagnosticsEnabled) {
+                    try {
+                        if (settings.claimOnboarding(name)) enqueueInternal(TelemetryEvent("onboarding", name))
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Diagnostics must never change the outcome of a committed action.
+                    }
+                }
+            }
+        }
+    }
+
     fun recordFeature(name: String, screen: String, detail: String = "", secondary: Double = 0.0) {
         if (!enabled) return
         val event = TelemetryEvent(
@@ -254,6 +275,12 @@ class AppTelemetry(
             secondary = secondary,
         )
         scope.launch { enqueueInternal(event) }
+        when {
+            name == "chat_message_sent" -> recordOnboarding("first_message")
+            name == "proposal_confirmed" && detail == "food" -> recordOnboarding("first_log_confirmed")
+            name == "proposal_confirmed" && detail == "drink" -> recordOnboarding("first_drink")
+            name == "my_food_saved" -> recordOnboarding("first_my_food")
+        }
     }
 
     fun recordHealthConnect(write: Boolean, kind: String, screen: String = activeScreen) {

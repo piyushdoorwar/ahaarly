@@ -180,6 +180,17 @@ async function handleAndroidTelemetry(request, env) {
     if (!allowedNames.has(name)) {
       return Response.json({ error: "invalid_event_name" }, { status: 400 });
     }
+    // OB-L3: fixed milestone only. Existing anonymous install index enables
+    // distinct-install aggregation; ignore all client content/device fields.
+    if (category === "onboarding") {
+      if ((rawEvent.count ?? 1) !== 1) return Response.json({ error: "invalid_onboarding_count" }, { status: 400 });
+      prepared.push({ dataPoint: {
+        indexes: [installId],
+        blobs: ["onboarding", name, appVersion, "", "app", "", "", "", "", "", "", "", "", ""],
+        doubles: [1, 0, 0],
+      } });
+      continue;
+    }
     if (category === "learning") {
       if (name === "write_audit") {
         const audit = sanitizeWriteAudit(rawEvent.writeAudit);

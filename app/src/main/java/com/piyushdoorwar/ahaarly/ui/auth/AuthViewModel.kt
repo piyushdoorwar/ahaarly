@@ -181,6 +181,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         container.settings.saveAccount(account, System.currentTimeMillis())
         if (hydrateLocalSettings(result.user)) container.settings.queueProfileSync()
         _state.value = AuthGateState.SignedIn(account)
+        container.telemetry.recordOnboarding("signed_in")
         syncLocalProfile()
     }
 

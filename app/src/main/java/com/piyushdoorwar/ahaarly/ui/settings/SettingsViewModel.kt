@@ -57,6 +57,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 _permissions.value = gateway.grantedPermissions()
+                if (_permissions.value.isNotEmpty()) container.telemetry.recordOnboarding("hc_permission_granted")
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -88,6 +89,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         runKeyAction {
             val value = text.trim()
             container.keys.save(value)
+            container.telemetry.recordOnboarding("key_saved")
             val saved = it.copy(ending = value.takeLast(4))
             _key.value = saved.copy(busy = true)
             // ST-07: retain the previous model list if refresh fails.

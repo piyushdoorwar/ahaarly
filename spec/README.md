@@ -98,3 +98,5 @@ PB-11a (Spec 18) capacity harness slice: isolated mixed HTTP workload, configura
 WS-08/10 follow-up (Spec 29): one-time server-confirmed admin receipts implemented; no mutation or consent change. CI/live acceptance pending.
 
 WS-08 queue scroll/focus continuity follow-up: bounded tab-local context, surviving row fallback and sticky committed receipt added; CI and live acceptance pending.
+
+OB-L3 (Spec 21): Android consent-scoped durable onboarding milestone claims, Worker allowlist and Grafana observed stage counts added; privacy disclosures updated; CI/live acceptance pending.

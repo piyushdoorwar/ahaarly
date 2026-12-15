@@ -49,6 +49,20 @@ function jsonRequest(path, body, headers = {}) {
 }
 
 describe("Cloudflare telemetry Worker", () => {
+  it("OB-L3 accepts only fixed milestone names and one-count payloads, never private fields", async () => {
+    const ctx = createTestEnv();
+    const installId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    const names = ["signed_in", "key_saved", "first_message", "first_log_confirmed", "hc_permission_granted", "first_drink", "first_my_food"];
+    const send = events => worker.fetch(jsonRequest("/telemetry/v1/android", { installId, appVersion: "0.4.0", sdkInt: 35, events }), ctx.env);
+    assert.equal((await send(names.map(name => ({ category: "onboarding", name, detail: "private@example.com", manufacturer: "secret", screen: "auth", secondary: 12 })))).status, 202);
+    assert.equal(ctx.androidPoints.length, 7);
+    for (const [i, point] of ctx.androidPoints.entries()) assert.deepEqual(point, {
+      indexes: [installId], blobs: ["onboarding", names[i], "0.4.0", "", "app", "", "", "", "", "", "", "", "", ""], doubles: [1, 0, 0],
+    });
+    assert.equal((await send([{ category: "onboarding", name: "private@example.com" }])).status, 400);
+    assert.equal((await send([{ category: "onboarding", name: "signed_in", count: 2 }])).status, 400);
+    assert.equal(ctx.androidPoints.length, 7);
+  });
   it("OB-L7 stores only bounded process-exit counts with prior build and screen", async () => {
     const ctx = createTestEnv();
     const payload = { installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", appVersion: "0.4.0", sdkInt: 35,

@@ -20,6 +20,8 @@ export const ANDROID_SCREENS = new Set([
 /** @type {Record<string, ReadonlySet<string>>} */
 export const ANDROID_EVENTS_BY_CATEGORY = {
   lifecycle: new Set(["app_open"]),
+  onboarding: new Set(["signed_in", "key_saved", "first_message", "first_log_confirmed",
+            "hc_permission_granted", "first_drink", "first_my_food"]),
   learning: new Set(["turn_execution", "proposal_review", "harness_execution", "write_audit"]),
   feature: new Set([
     "dashboard_opened",

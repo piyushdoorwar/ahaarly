@@ -828,6 +828,72 @@
           "query": "SELECT blob3 AS app_version, SUM(_sample_interval * double1) AS sync_observations, SUM(_sample_interval * double2) AS checked_targets, SUM(_sample_interval * double3) AS observed_duplicate_targets, SUM(_sample_interval * double4) AS unobserved_targets, SUM(_sample_interval * double3) / NULLIF(SUM(_sample_interval * double2), 0) AS observed_duplicate_fraction, SUM(_sample_interval * double2) / NULLIF(SUM(_sample_interval * (double2 + double4)), 0) AS observation_coverage FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'write_audit' AND blob6 = 'nutrition_sync' AND $timeFilter GROUP BY app_version ORDER BY sync_observations DESC LIMIT 50"
         }
       ]
+    },
+    {
+      "id": 68,
+      "type": "table",
+      "title": "Onboarding milestones · observed distinct installs",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 104
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob2 AS milestone, COUNT(DISTINCT index1) AS observed_installs FROM ahaarly_android WHERE blob1 = 'onboarding' AND $timeFilter GROUP BY milestone ORDER BY observed_installs DESC"
+        }
+      ],
+      "description": "Distinct anonymous consent-period install IDs per milestone within the selected ingestion window. Retries are not summed. Optional stages are not a required sequence. This is observed adoption, not an exact new-install cohort or ordered funnel; sampling, opt-out, old installs and delivery loss affect coverage.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 69,
+      "type": "table",
+      "title": "Onboarding conversion inputs · signed-in reference",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 112
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT COUNT(DISTINCT if(blob2 = 'signed_in', index1, NULL)) AS signed_in, COUNT(DISTINCT if(blob2 = 'key_saved', index1, NULL)) AS key_saved, COUNT(DISTINCT if(blob2 = 'first_message', index1, NULL)) AS first_message, COUNT(DISTINCT if(blob2 = 'first_log_confirmed', index1, NULL)) AS first_log_confirmed, COUNT(DISTINCT if(blob2 = 'hc_permission_granted', index1, NULL)) AS hc_permission_granted, COUNT(DISTINCT if(blob2 = 'first_drink', index1, NULL)) AS first_drink, COUNT(DISTINCT if(blob2 = 'first_my_food', index1, NULL)) AS first_my_food FROM ahaarly_android WHERE blob1 = 'onboarding' AND $timeFilter"
+        }
+      ],
+      "description": "Observed distinct installs per milestone and signed-in reference count in the selected window. Independent stages are not necessarily ordered or nested; compare counts, not a cohort conversion probability. No backfill; no-data is not zero.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      }
     }
   ],
   "links": [

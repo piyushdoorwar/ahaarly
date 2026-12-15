@@ -91,6 +91,7 @@ class SettingsStore(private val context: Context) {
     private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
     private val dismissedBarcodeNudges = stringSetPreferencesKey("dismissed_barcode_nudges")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
+    private val onboardingMilestones = stringSetPreferencesKey("telemetry_onboarding_milestones")
     private val quickNoticeAccounts = stringSetPreferencesKey("quick_notice_accounts")
     private val aiSetupAccounts = stringSetPreferencesKey("ai_setup_accounts")
 
@@ -301,18 +302,41 @@ class SettingsStore(private val context: Context) {
             val enabled = prefs[diagnosticsAndUsage] ?: true
             if (!enabled) {
                 prefs.remove(telemetryInstallId)
+                prefs.remove(onboardingMilestones)
                 resolved = null
             } else {
                 val existing = prefs[telemetryInstallId]
                 val valid = if (com.piyushdoorwar.ahaarly.core.telemetry.TelemetryScrubber.isValidInstallId(existing)) {
                     existing!!
                 } else {
+                    prefs.remove(onboardingMilestones)
                     UUID.randomUUID().toString().also { prefs[telemetryInstallId] = it }
                 }
                 resolved = valid
             }
         }
         return resolved
+    }
+
+    // OB-L3: one durable claim per consent/install epoch. Claim before enqueue:
+    // a process/disk failure may lose a sample, but never repeats local emission.
+    internal suspend fun claimOnboarding(name: String): Boolean {
+        if (name !in com.piyushdoorwar.ahaarly.core.telemetry.TelemetryScrubber.eventsByCategory
+                .getValue("onboarding")) return false
+        var claimed = false
+        context.settingsStore.edit { prefs ->
+            if (prefs[diagnosticsAndUsage] == false) return@edit
+            if (!com.piyushdoorwar.ahaarly.core.telemetry.TelemetryScrubber.isValidInstallId(prefs[telemetryInstallId])) {
+                prefs[telemetryInstallId] = UUID.randomUUID().toString()
+                prefs.remove(onboardingMilestones)
+            }
+            val seen = prefs[onboardingMilestones].orEmpty()
+            if (name !in seen) {
+                prefs[onboardingMilestones] = seen + name
+                claimed = true
+            }
+        }
+        return claimed
     }
 
     suspend fun setMealPlanSuggestion(enabled: Boolean) = context.settingsStore.edit { it[mealPlanSuggestion] = enabled }
@@ -345,6 +369,7 @@ class SettingsStore(private val context: Context) {
         var newId: String? = null
         context.settingsStore.edit { prefs ->
             prefs[diagnosticsAndUsage] = enabled
+            prefs.remove(onboardingMilestones)
             if (enabled) {
                 val fresh = UUID.randomUUID().toString()
                 prefs[telemetryInstallId] = fresh

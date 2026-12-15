@@ -112,6 +112,8 @@ object TelemetryScrubber {
 
     val eventsByCategory: Map<String, Set<String>> = mapOf(
         "lifecycle" to setOf("app_open"),
+        "onboarding" to setOf("signed_in", "key_saved", "first_message", "first_log_confirmed",
+            "hc_permission_granted", "first_drink", "first_my_food"),
         "learning" to setOf("turn_execution", "proposal_review", "harness_execution", "write_audit"),
         "feature" to setOf(
             "dashboard_opened",
@@ -287,6 +289,11 @@ object TelemetryScrubber {
         } else if (event.secondary.isFinite() && event.secondary >= 0.0) {
             event.secondary.coerceAtMost(10_000.0)
         } else 0.0
+
+        if (event.category == "onboarding") {
+            if (event.count != 1) return null
+            return TelemetryEvent("onboarding", event.name)
+        }
 
         if (event.category == "process_exit") {
             if (event.count !in 1..ExitHistory.MAX_RECORDS || !ExitHistory.isVersion(event.exitVersion)) return null
