@@ -144,6 +144,16 @@ internal static partial class AdminViews
         var draft = item.Candidate;
         var evaluation = item.Evaluation;
         var engineering = draft.Trigger == LearningTrigger.SuspectedDefect;
+        var probe = item.EngineeringProbe;
+        var probeText = probe?.Status switch
+        {
+            EngineeringProbeStatus.Reproduced => "Current isolated backend probe observed a response-contract mismatch",
+            EngineeringProbeStatus.NotReproduced => "Mismatch not reproduced by the current isolated backend probe",
+            EngineeringProbeStatus.Inconclusive => "Isolated probe inconclusive",
+            EngineeringProbeStatus.Unsupported => "No executable probe for this defect scope yet",
+            EngineeringProbeStatus.Invalid => "Reproduction record invalid",
+            _ => "No executed reproduction recorded"
+        };
         var evidence = draft.EvidenceKind == LearningEvidenceKind.Aggregate
             ? $"{draft.FailureCount} failures / {draft.SampleCount} samples" : $"Synthetic scenario: {draft.Fixture}";
         var historyRows = string.Join("", history.Take(50).Select(run => $"""
@@ -199,6 +209,7 @@ internal static partial class AdminViews
             {(item.PredecessorId is { } predecessor ? $"""<p><a href="/admin/learning/{predecessor}">Previous draft</a></p>""" : "")}
             {(item.SuccessorId is { } successor ? $"""<p><a href="/admin/learning/{successor}">Replacement draft</a></p>""" : "")}
             {(draft.DefectCode is { } code && Enum.IsDefined(code) ? $"""<p>Error code: {H(code.ToString())} · Reproduction scenario: {H(EngineeringDefectIntake.FixtureFor(code).ToString())}</p>""" : "")}
+            {(engineering ? $"""<h3>Executed reproduction</h3><p>{H(probeText)}{(probe?.RecordedAt is { } at ? $" · {Date(at)}" : "")}</p><p>Aggregate counts and reviewed fixture keys are triage evidence, not executed reproduction. The bounded probe checks the current backend response constructors only, not an installed client or historical deployment. No result authorizes a runtime lesson.</p>""" : "")}
             <h3>{(engineering ? "Engineering action (not runtime guidance)" : "Additive instruction (not deployed)")}</h3><p>{H(draft.Instruction)}</p>
             <h3>Rationale</h3><p>{H(draft.Rationale)}</p><h3>Original evidence snapshot (not added to the ledger)</h3><p>{H(evidence)}</p>
             <h3>Consolidated evidence · completed UTC days, last 90 days</h3>

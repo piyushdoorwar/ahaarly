@@ -49,7 +49,8 @@ internal sealed class LearningRetentionStore(LearningDraftDb db)
                     !db.RevisionLinks.Any(r => r.PredecessorId == x.Id || r.SuccessorId == x.Id) &&
                     !db.Evaluations.Any(e => e.CandidateId == x.Id &&
                         (!e.OfflineOnly || e.CreatedAt >= cutoff || e.CompletedAt >= cutoff)) &&
-                    !db.EvidenceWindows.Any(w => w.CandidateId == x.Id && w.UtcDay >= cutoffDay))
+                    !db.EvidenceWindows.Any(w => w.CandidateId == x.Id && w.UtcDay >= cutoffDay) &&
+                    !db.EngineeringReproductions.Any(r => r.CandidateId == x.Id && r.CreatedAt >= cutoff))
                 .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Select(x => x.Id)
                 .Take(policy.BatchSize).ToArrayAsync(ct);
             if (ids.Length == 0) return new(LearningRetentionStatus.Completed);
@@ -61,12 +62,15 @@ internal sealed class LearningRetentionStore(LearningDraftDb db)
                 .ExecuteDeleteAsync(ct);
             await db.EvidenceWindows.Where(w => ids.Contains(w.CandidateId) && w.UtcDay < cutoffDay)
                 .ExecuteDeleteAsync(ct);
+            await db.EngineeringReproductions.Where(r => ids.Contains(r.CandidateId) && r.CreatedAt < cutoff)
+                .ExecuteDeleteAsync(ct);
             var candidates = await db.Candidates.Where(x => ids.Contains(x.Id) &&
                     x.State == LearningCandidateState.Draft && x.Version == 1 && x.CreatedAt < cutoff &&
                     !db.ReviewDecisions.Any(r => r.CandidateId == x.Id) &&
                     !db.RevisionLinks.Any(r => r.PredecessorId == x.Id || r.SuccessorId == x.Id) &&
                     !db.Evaluations.Any(e => e.CandidateId == x.Id) &&
-                    !db.EvidenceWindows.Any(w => w.CandidateId == x.Id))
+                    !db.EvidenceWindows.Any(w => w.CandidateId == x.Id) &&
+                    !db.EngineeringReproductions.Any(r => r.CandidateId == x.Id))
                 .ExecuteDeleteAsync(ct);
             if (candidates != ids.Length) return new(LearningRetentionStatus.Conflict);
             // Atomic with the candidate/evidence purge; an offline secondary

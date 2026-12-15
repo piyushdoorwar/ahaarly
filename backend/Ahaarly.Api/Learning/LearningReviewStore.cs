@@ -40,7 +40,7 @@ internal sealed record LearningReviewItem(LearningDraftRow Candidate,
     LearningEvaluationRow? Evaluation, LearningReviewDecision? Decision,
     LearningEvidenceStatus EvidenceStatus, bool Evaluating = false,
     Guid? PredecessorId = null, Guid? SuccessorId = null, LearningEvidenceSummary Evidence = default,
-    LearningConsolidation? Consolidation = null)
+    LearningConsolidation? Consolidation = null, EngineeringProbeObservation? EngineeringProbe = null)
 {
     internal LearningLifecycle Lifecycle => Decision?.Action switch
     {
@@ -101,7 +101,9 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
             .Select(x => (Guid?)x.SuccessorId).SingleOrDefaultAsync(ct);
         return new(draft, evaluation, decision, await EvidenceStatusAsync(draft, evaluation, ct),
             running, predecessor, successor, await new LearningEvidenceStore(db).SummaryAsync(draft.Id, ct),
-            await new LearningConsolidationStore(db).InspectAsync(draft, ct));
+            await new LearningConsolidationStore(db).InspectAsync(draft, ct),
+            draft.Trigger == LearningTrigger.SuspectedDefect && draft.DefectCode is not null
+                ? await new EngineeringReproductionStore(db).ObserveAsync(draft, ct) : null);
     }
 
     internal Task<LearningEvaluationRow[]> HistoryAsync(Guid id, int page, CancellationToken ct) =>

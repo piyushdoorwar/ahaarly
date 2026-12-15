@@ -11,14 +11,23 @@ internal static class ProductLookupEndpoint
 {
     private sealed record DiscoveryRequest(string? Query = null, string[]? LabelIds = null, int Offset = 0);
 
+    // One code-owned error contract shared by the real endpoint and the offline reproduction probe.
+    internal static IResult LookupFailure(int status) => status switch
+    {
+        400 => Results.BadRequest(new { error = "invalid_barcode" }),
+        404 => Results.NotFound(new { error = "product_not_found" }),
+        503 => Results.Json(new { error = "product_lookup_unavailable" }, statusCode: 503),
+        _ => throw new ArgumentOutOfRangeException(nameof(status))
+    };
+
     internal static void MapProductLookup(this WebApplication app)
     {
         app.MapGet("/api/v1/products/{barcode}", (string barcode, HttpContext http) =>
             {
                 http.Response.Headers.CacheControl = "no-store";
                 return new ProductLookupRequest(barcode).CanonicalBarcode() is null
-                    ? Results.BadRequest(new { error = "invalid_barcode" })
-                    : Results.NotFound(new { error = "product_not_found" });
+                    ? LookupFailure(400)
+                    : LookupFailure(404);
             })
             .AddEndpointFilter<SessionAuthFilter>();
 
@@ -28,7 +37,7 @@ internal static class ProductLookupEndpoint
         {
             http.Response.Headers.CacheControl = "no-store";
             if (new ProductLookupRequest(barcode).CanonicalBarcode() is not { } canonical)
-                return Results.BadRequest(new { error = "invalid_barcode" });
+                return LookupFailure(400);
 
             var start = Stopwatch.GetTimestamp();
             ProductVersion? result;
@@ -39,7 +48,7 @@ internal static class ProductLookupEndpoint
             catch (Exception failure) when (failure is NpgsqlException or DbUpdateException or TimeoutException)
             {
                 metrics.Record(LookupOutcome.Unavailable, Stopwatch.GetElapsedTime(start));
-                return Results.Json(new { error = "product_lookup_unavailable" }, statusCode: 503);
+                return LookupFailure(503);
             }
 
             metrics.Record(result is null ? LookupOutcome.Missing : LookupOutcome.Catalog,
@@ -59,7 +68,7 @@ internal static class ProductLookupEndpoint
                 catch (Exception) { log.LogWarning("Catalog demand observation could not be stored."); }
             }
             return result is null
-                ? Results.NotFound(new { error = "product_not_found" })
+                ? LookupFailure(404)
                 : Results.Ok(new
                 {
                     barcode = canonical,

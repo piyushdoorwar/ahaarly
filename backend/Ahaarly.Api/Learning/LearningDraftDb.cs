@@ -16,6 +16,7 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
     internal DbSet<LearningRevisionLink> RevisionLinks => Set<LearningRevisionLink>();
     internal DbSet<LearningMonitoringRow> Monitoring => Set<LearningMonitoringRow>();
     internal DbSet<LearningEvidenceWindow> EvidenceWindows => Set<LearningEvidenceWindow>();
+    internal DbSet<EngineeringReproductionRow> EngineeringReproductions => Set<EngineeringReproductionRow>();
     internal DbSet<LearningRecallEnrollment> RecallEnrollments => Set<LearningRecallEnrollment>();
     internal DbSet<LearningRecallInvalidation> RecallInvalidations => Set<LearningRecallInvalidation>();
     internal DateTimeOffset Now()
@@ -60,6 +61,15 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         windows.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        var reproductions = model.Entity<EngineeringReproductionRow>();
+        reproductions.ToTable("engineering_reproductions", "learning");
+        reproductions.HasKey(row => row.Id);
+        reproductions.Property(row => row.Id).ValueGeneratedNever();
+        reproductions.Property(row => row.Fingerprint).HasMaxLength(64);
+        reproductions.HasIndex(row => new { row.CandidateId, row.FixtureVersion }).IsUnique();
+        reproductions.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         var audit = model.Entity<LearningDraftAuditRow>();
         audit.ToTable("audit_entries", "learning");
         audit.HasKey(row => row.Id);
@@ -101,6 +111,8 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
         {
             candidates.Property(row => row.CreatedAt).HasConversion(v => v.UtcTicks,
+                v => new DateTimeOffset(v, TimeSpan.Zero));
+            reproductions.Property(row => row.CreatedAt).HasConversion(v => v.UtcTicks,
                 v => new DateTimeOffset(v, TimeSpan.Zero));
             evaluations.Property(row => row.CreatedAt).HasConversion(v => v.UtcTicks,
                 v => new DateTimeOffset(v, TimeSpan.Zero));
@@ -241,6 +253,8 @@ internal sealed class LearningDraftAuditRow : LearningDraftMetadata
     internal LearningDraftAuditRow(Guid id) => CandidateId = id;
     internal static LearningDraftAuditRow Expired(Guid id) =>
         new(id) { Action = "draft_expired" };
+    internal static LearningDraftAuditRow EngineeringProbe(Guid id) =>
+        new(id) { Action = "engineering_probe_recorded" };
     internal static LearningDraftAuditRow Evidence(Guid id, bool conflict) =>
         new(id) { Action = conflict ? "evidence_conflict" : "evidence_added" };
 }
