@@ -12,6 +12,21 @@ class ProposalLabelTest {
         unit = "ml", nutrients = label.values())
     private val eaten = label.values().mapValues { it.value * 2.5 }
 
+    @Test fun `RSI-06 permits ordinary meals and one isolated label row`() {
+        assertNull(labelAssociationIssue(emptyList()))
+        assertNull(labelAssociationIssue(listOf(null, null)))
+        assertNull(labelAssociationIssue(listOf(label)))
+        assertNull(labelAssociationIssue(listOf(null, label, null)))
+    }
+
+    @Test fun `RSI-06 rejects multiple label claims even if identical or separated by ordinary rows`() {
+        for (labels in listOf(listOf(label, label), listOf(label, null, label.copy(name = "Other pack")))) {
+            val issue = requireNotNull(labelAssociationIssue(labels))
+            assertEquals("ambiguous_product", issue.code)
+            assertTrue(issue.reason.contains("review other packs separately", ignoreCase = true))
+        }
+    }
+
     @Test fun `PK-06 accepts valid scaled label values`() {
         assertTrue(labelProblems(label, 250.0, "ml", eaten, fixed, true).isEmpty())
         assertTrue(labelProblems(label, 0.25, "l", eaten, fixed, true).isEmpty())
