@@ -142,9 +142,12 @@ internal sealed class LearningRetrievalStore(LearningDraftDb db, ILearningRecall
         // Recheck the authoritative enrollment and eligibility after inspecting
         // related policies. Never reconstruct directly from provider evidence.
         var recheckTicks = db.Now().UtcTicks;
-        return await EligibleSources().AnyAsync(x => x.Id == id &&
-            db.RecallEnrollments.Any(e => e.SourceId == id && e.Fingerprint == x.Fingerprint &&
-                e.Revision == x.Version && e.ExpiresUtcTicks > recheckTicks), ct)
+        var fingerprint = evidence.Fingerprint;
+        var revision = evidence.Revision;
+        var expires = evidence.ExpiresAt.UtcTicks;
+        return await EligibleSources().AnyAsync(x => x.Id == id && x.Fingerprint == fingerprint && x.Version == revision &&
+            db.RecallEnrollments.Any(e => e.SourceId == id && e.Fingerprint == fingerprint &&
+                e.Revision == revision && e.ExpiresUtcTicks == expires && e.ExpiresUtcTicks > recheckTicks), ct)
             ? evidence : null;
     }
 
