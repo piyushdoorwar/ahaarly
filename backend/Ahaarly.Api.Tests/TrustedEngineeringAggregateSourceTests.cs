@@ -89,7 +89,7 @@ public sealed class TrustedEngineeringAggregateSourceTests
         await db.Database.EnsureCreatedAsync();
         var pipeline = new EngineeringEvidencePipeline(db, source);
 
-        reader.Row = reader.Row.Value with { Signature = [] };
+        reader.Row = Row(signer) with { Signature = [] };
         Assert.Equal(EvidenceAppendStatus.Invalid, (await pipeline.ImportAsync(Key)).Status);
         Assert.Empty(await db.Candidates.ToListAsync());
         Assert.Empty(await db.EvidenceWindows.ToListAsync());
@@ -99,14 +99,15 @@ public sealed class TrustedEngineeringAggregateSourceTests
         Assert.Equal(EvidenceAppendStatus.Added, first.Status);
         Assert.Equal(new EngineeringIntakeResult(first.CandidateId, EvidenceAppendStatus.Duplicate),
             await pipeline.ImportAsync(Key));
+        var id = first.CandidateId ?? throw new InvalidOperationException("Missing candidate receipt.");
         Assert.Equal(new LearningEvidenceSummary(1, 30, 3, false),
-            await new LearningEvidenceStore(db).SummaryAsync(first.CandidateId!.Value, default));
+            await new LearningEvidenceStore(db).SummaryAsync(id, default));
 
         reader.Row = Row(signer, 30, 4);
         Assert.Equal(EvidenceAppendStatus.Conflict, (await pipeline.ImportAsync(Key)).Status);
         Assert.Equal(1, await db.Candidates.CountAsync());
         Assert.Equal(2, await db.EvidenceWindows.CountAsync());
-        var item = await new LearningReviewStore(db).DetailAsync(first.CandidateId.Value, default);
+        var item = await new LearningReviewStore(db).DetailAsync(id, default);
         Assert.Equal(LearningLifecycle.EvidenceConflict, item!.Lifecycle);
     }
 }
