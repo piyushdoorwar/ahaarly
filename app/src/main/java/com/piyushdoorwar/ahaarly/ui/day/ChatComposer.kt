@@ -77,6 +77,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 
 private enum class AttachmentSheet { Actions, Camera, Photos }
 
@@ -294,18 +295,10 @@ fun ChatComposer(
 
 @Composable
 private fun AttachmentAction(text: String, icon: Int, enabled: Boolean = true, reason: String? = null, onClick: () -> Unit) {
-    TextButton(onClick, modifier = Modifier.fillMaxWidth().semantics {
+    // LK-21: the shared ActionSheetRow, inset by the capture sheet's own padding.
+    ActionSheetRow(text, enabled = enabled, icon = icon, horizontalInset = 0.dp, modifier = Modifier.semantics {
         if (!enabled) reason?.let { stateDescription = it }
-    }, enabled = enabled) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(icon), null, Modifier.size(24.dp))
-            Text(text)
-        }
-    }
+    }, onClick = onClick)
 }
 
 /** DC-10 / LK-24/26/27: one gate for capture, pending copy and accessible reason. */

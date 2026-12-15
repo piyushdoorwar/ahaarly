@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -62,7 +63,8 @@ internal fun ActionSheet(
 @Composable
 internal fun ActionSheetRow(
     title: String, detail: String? = null, enabled: Boolean = true, danger: Boolean = false,
-    @DrawableRes icon: Int? = null, onClick: () -> Unit,
+    @DrawableRes icon: Int? = null, modifier: Modifier = Modifier, horizontalInset: Dp = AhaarlySpacing.xl,
+    onClick: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     val tint = when {
@@ -71,8 +73,8 @@ internal fun ActionSheetRow(
         else -> colors.ink
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = AhaarlySpacing.xl, vertical = AhaarlySpacing.s),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = horizontalInset, vertical = AhaarlySpacing.s),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
     ) {
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint)

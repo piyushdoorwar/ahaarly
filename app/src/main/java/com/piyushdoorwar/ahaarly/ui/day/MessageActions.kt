@@ -4,6 +4,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.content.Intent
 import android.text.format.DateFormat
@@ -119,13 +120,6 @@ private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onDismiss:
 
 @Composable
 private fun SheetAction(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
-    val colors = LocalAhaarlyColors.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = AhaarlySpacing.xl),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = colors.ink)
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-    }
+    // LK-21: the shared ActionSheetRow, so this sheet matches every other action sheet.
+    ActionSheetRow(label, icon = icon, onClick = onClick)
 }
