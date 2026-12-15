@@ -96,7 +96,7 @@ flowchart TB
         Identity["Account, session, admission, report and deletion services"]
         Catalog["Barcode lookup · reviewed catalog and draft intake"]
         Admin["Protected admin · catalog review / accounts / reports / MCP"]
-        PG[("PostgreSQL 17 · identity and catalog schemas")]
+        PG[("PostgreSQL 17 · identity and catalog schemas · sealed operator AI keys / AI check records")]
         Tunnel --> API
         API --> Identity
         API --> Catalog
@@ -109,6 +109,7 @@ flowchart TB
     Edge -->|"Public and app API routes"| Tunnel
     Access -->|"Authenticated operator routes"| Tunnel
     Identity -->|"Verify Google ID tokens"| Google
+    Admin -.->|"Admin-only AI check · product data only · operator key (setup pending)"| Claude
     API -->|"Authenticated backend / VM / DB metrics"| Worker
     Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
     Edge -.->|"Web / HTTP analytics query definitions"| Grafana
@@ -168,7 +169,11 @@ flowchart TB
 records and opt-in Drive backups are personal data stores, not the shared catalog. The
 backend stores accounts, hashed sessions, catalog products/revisions/drafts, audit data,
 and explicitly submitted reports and deletion requests. It does not receive the normal
-chat history, meal log, personal backup or Anthropic key. The telemetry path is separate
+chat history, meal log, personal backup or a user's Anthropic key. Allowlisted operators
+may save their own Anthropic key in the admin console, sealed with the
+`AdminAi:KeyEncryptionKey` secret, to check a pending catalog draft with Claude (spec 35);
+that admin-only call sends product data, never account data, and stays off until the
+secret and key are set. The telemetry path is separate
 from user-submitted reports; its allow-listed metrics exclude raw chat, nutrition and
 health values, photos and credentials. Access-protected operator mutations remain
 subject to origin authorization and protected POST checks.
@@ -177,6 +182,9 @@ subject to origin authorization and protected POST checks.
 For unknown packs, use label capture and user review; eligible contributions enter a
 server draft queue. Operators can also seed or edit via the admin UI and MCP.
 Only approved catalog revisions are returned as authoritative catalog products.
+Operators can ask Claude to check a pending draft: it flags doubtful values and proposes
+missing ones from cited pages; selected values become a new draft revision that still
+needs normal approval.
 Local OCR-rule-read contributions remain blocked pending real-pack calibration.
 
 ### AI execution and controlled improvement
