@@ -533,7 +533,7 @@ async function run(){
       const confirm=ka.getByRole("dialog",{name:"Remove API key?",exact:true});
       const cleanup=ka.getByRole("dialog",{name:"Finish key removal",exact:true});
       const retry=ka.getByRole("button",{name:"Retry cleanup",exact:true});
-      const setup=ka.getByRole("link",{name:"Get an API key",exact:true});
+      const setup=ka.getByRole("link",{name:"Get a key",exact:true});
       const mode=keyPage.locator("#preview-connections");
       const focused=async locator=>assert.equal(await locator.evaluate(el=>el===document.activeElement),true);
       const openRemove=async()=>{

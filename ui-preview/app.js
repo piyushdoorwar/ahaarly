@@ -214,6 +214,7 @@ function fieldControl(d) {
       }
     }
     if (!ui.modal && ui.page === "profile") refreshProfileSave();
+    if (!ui.modal && ui.page === "ai" && d.key === "apiKey") refreshKeySave();
   });
   if (d.input === "select") {
     const chevron = labelIcon("next");
@@ -415,7 +416,7 @@ function block(d) {
     ]);
     case "infoNote": { const glyph=labelIcon("info");glyph.setAttribute("aria-hidden","true");return add(el("div","settings-info-note"),[glyph,el("p","t label muted",d.text)]); }
     case "officialLink": { const a=el("a","official-link",d.label);a.href=d.url;a.target="_blank";a.rel="noopener noreferrer";return a; }
-    case "text": return el("p", "t " + d.style + " " + d.tone, d.text);
+    case "text": { const text = el("p", "t " + d.style + " " + d.tone, d.text); if (d.hidden) text.hidden = true; return text; }
     case "col": return add(el("div", "col"), children());
     case "row": return add(el("div", "row " + d.mode), children());
     case "card": return add(el("div", "card"), children());
@@ -455,6 +456,7 @@ function block(d) {
         [d.name && labelIcon(d.name), d.label]);
       if (d.disabledReason && !d.action) button.setAttribute("aria-description", d.disabledReason);
       if (d.accessibleLabel) button.setAttribute("aria-label", d.accessibleLabel);
+      if (d.disabled) button.disabled = true;
       if (typeof d.expanded === "boolean") { button.setAttribute("aria-expanded",String(d.expanded)); const chevron=labelIcon("next");chevron.classList.add("disclosure-chevron");button.append(chevron); }
       return button;
     }
@@ -860,7 +862,7 @@ function restoreFocus(snapshot) {
   const keyRemovalFallback = !dialog && valid && currentPage === "ai" &&
     /API key options|Retry cleanup/.test(snapshot.key)
     ? nodes.find(node => node.textContent.trim() === "Retry cleanup") ||
-      nodes.find(node => node.textContent.trim() === "Get an API key" || node.getAttribute("aria-label") === "Get an API key") : null;
+      nodes.find(node => node.textContent.trim() === "Get a key" || node.getAttribute("aria-label") === "Get a key") : null;
   const keepEditing = currentModal === "discardChanges" && currentPage === "profile"
     ? nodes.find(node => node.getAttribute("aria-label") === "Keep editing" || node.textContent.trim() === "Keep editing") : null;
   const target = selected >= 0 ? matching[selected] : dialog
@@ -1025,6 +1027,13 @@ function refreshProfileSave() {
   save.disabled = Boolean(message) || Boolean(ui.busy) || !V.dirtyPage(state,ui);
   if (message) save.setAttribute("aria-describedby", reason.id);
   else save.removeAttribute("aria-describedby");
+}
+// ST-05a, as in the app: Save key stays off and the hint shows until a key is entered.
+function refreshKeySave() {
+  const blank = !(ui.fields.apiKey || "").trim();
+  const save = app.querySelector('button[aria-label="Save key"]');
+  if (save) save.disabled = blank || Boolean(ui.busy);
+  for (const hint of app.querySelectorAll("p, span, div")) if (hint.childElementCount === 0 && hint.textContent === "Enter your Anthropic API key to save.") hint.hidden = !blank;
 }
 function refreshFoodChanges() {
   const children = V.overlay(state, ui)?.children || [];

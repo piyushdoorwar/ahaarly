@@ -1173,18 +1173,26 @@ const Ahaarly = (() => {
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
       case "ai": return screen("AI setup", [
+        // ST-16 / ST-18, as in the app: shown while no key is saved.
+        !sx.key && section("AI is optional", t("Ahaarly's nutrition figures are estimates, not medical advice."),
+          t("Use your own Anthropic API key for descriptions, photos and questions. You can still log simple entries, saved foods and water without AI."),
+          t("Anthropic bills you directly. Cost depends on use; representative daily and photo estimates are not yet available.", "bodyMedium"),
+          officialLink("Anthropic pricing (USD)", "https://platform.claude.com/docs/en/about-claude/pricing"),
+          officialLink("Get a key", "https://platform.claude.com/keys/api-keys")),
         section("Anthropic API key", sx.key ? statusCard(
           statusHeading("Key saved","Ends in …demo",icon("more", "API key options", ui.busy ? null : open("keyOptions"), true)),
           row("", button(ui.busy?.operation === "keyTest" ? "Testing key…" : "Test connection", ui.busy ? null : ["testKey"], "primary", true)),
           ui.busy?.operation === "keyTest" ? statusLine("Checking Claude connection…", "running")
             : ui.keyTestFeedback && statusLine(ui.keyTestFeedback.text, ui.keyTestFeedback.ok ? "done" : "failed"))
-          : col(t("Connect Claude to send meal descriptions and photos.", "bodyMedium", "muted"),
+          : col(t("Not set up", "bodyMedium", "muted"),
           s.keyCleanupPending && col(node("status",{text:"Key already removed. Model-cache cleanup is incomplete.",state:"failed",live:true}),
              button("Retry cleanup",ui.busy ? null : open("removeKey"),"text")),
-           field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")),officialLink("Get an API key","https://platform.claude.com/settings/keys"))),
+           field("API key", "apiKey", ui.fields.apiKey || "", "password"),
+           {...t("Enter your Anthropic API key to save.", "bodyMedium", "muted"), hidden: Boolean((ui.fields.apiKey || "").trim())},
+           {...button("Save key", ["saveKey"], "primary", true), disabled: !(ui.fields.apiKey || "").trim()}, button("Use demo key", ["demoKey"], "text"))),
         sx.key && section("Models", t("Ahaarly picks the model for each message.", "bodyMedium"),
           row("between",t("Text messages"),t("Claude Haiku 5.5","bodyMedium","muted")), row("between",t("Photo messages"),t("Claude Sonnet 5.5","bodyMedium","muted"))),
-        section("About AI", infoNote("Anthropic bills you directly. Basic food and water logging works without AI. Nutrition estimates are not medical advice."))
+        section("About AI", infoNote("Basic food and water logging works without AI. Nutrition estimates are not medical advice."))
       ], {...opts,className:"settings-subpage"});
       case "health": return screen("Health Connect", [
         statusCard(statusHeading("Nutrition access",sx.nutrition ? "Ahaarly can save and read nutrition records." : "Nutrition read and write access is off."),
