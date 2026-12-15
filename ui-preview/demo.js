@@ -504,6 +504,9 @@ const PreviewDemo = (() => {
   function chatFollowAfterScroll(following, towardHistory, atEnd) {
     return towardHistory ? false : atEnd || following;
   }
+  function showJumpToLatest(following, canScrollForward, surfaceFocused) {
+    return !following && canScrollForward && surfaceFocused;
+  }
 
   function responseTo(text, photos, chat, state, targetId) {
     const input = text.toLowerCase();
@@ -641,7 +644,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

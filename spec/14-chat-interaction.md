@@ -176,7 +176,15 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   motion is allowed, otherwise settle without animation. Track follow intent rather
   than testing whether the list is still at the bottom after content expands.
   Scrolling toward history pauses following immediately; scrolling back to the end
-  or explicitly choosing Latest reply resumes it. A search jump takes precedence and
+  or explicitly activating the floating **Jump to latest message** control resumes it.
+  Use a horizontally centered circular down-arrow overlay at the bottom of the chat
+  viewport, 8dp/px above the fixed suggestion/composer area, with a 48dp/px touch
+  target, theme-aware surface and outline, and accessible name "Jump to latest message".
+  Reserve no layout row or extra list padding for it. Show it only when following is
+  paused, the chat has content below the viewport and the chat surface is active;
+  hide it at the end, during active follow and behind overlays. Keep it above the
+  suggestion, composer and keyboard as their heights change. Activating it resumes
+  the existing interruptible smooth follow (instant with reduced motion). A search jump takes precedence and
   preserves the historical anchor. Do not scroll behind a drawer or modal, steal
   keyboard/accessibility focus, switch chats, replay old turns on reopening, or change
   the review/confirmation contract. For a tall reply, reveal its action end rather

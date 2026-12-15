@@ -11,4 +11,10 @@ class ChatFollowPolicyTest {
         assertFalse(chatFollowAfterScroll(true, true, true))
         assertTrue(chatFollowAfterScroll(false, false, true))
     }
+
+    @Test fun `CS-01 jump control only appears for paused history with content below and an active surface`() {
+        for (following in listOf(true, false)) for (canScrollForward in listOf(true, false)) for (active in listOf(true, false)) {
+            assertEquals(!following && canScrollForward && active, showJumpToLatest(following, canScrollForward, active))
+        }
+    }
 }

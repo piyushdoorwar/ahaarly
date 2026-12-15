@@ -950,14 +950,21 @@ function draw() {
     requestAnimationFrame(updatePinned);
   }
   surface.append(body);
-  const latest = ui.page === "day" ? act("button text", "Latest reply", () => {
+  const latest = ui.page === "day" ? act("icon-button jump-to-latest", "Jump to latest message", () => {
     resumeDayFollow();
     latest.hidden = true;
     delete ui.followPending[state.dayChat];
     scrollToLatest();
-  }) : null;
-  if (latest) { latest.hidden = true; surface.append(latest); }
-  if (view.footer) surface.append(add(el("footer", "app-footer"), view.footer.flat(Infinity).filter(Boolean).map(block)));
+  }, [labelIcon("back")]) : null;
+  if (view.footer) {
+    const footer = add(el("footer", "app-footer"), view.footer.flat(Infinity).filter(Boolean).map(block));
+    if (latest) {
+      latest.hidden = true;
+      footer.classList.add("day-chat-footer");
+      footer.prepend(latest);
+    }
+    surface.append(footer);
+  }
   const previous = ui.overlayHistory.at(-1);
   if (previous?.id === "menu" && ["chatOptions", "rename"].includes(ui.modal?.id)) {
     surface.append(overlayLayer(V.overlay(state, ui, previous), previous.id));
@@ -1279,7 +1286,7 @@ function bindDayFollow(body, button, id) {
   let last = body.scrollTop;
   let touchY = null;
   const atEnd = () => body.scrollHeight - body.clientHeight - body.scrollTop <= 2;
-  const update = () => { button.hidden = ui.dayFollow[id] !== false || atEnd(); };
+  const update = () => { button.hidden = !V.showJumpToLatest(ui.dayFollow[id] !== false, !atEnd(), !ui.modal); };
   const pause = () => {
     ui.dayFollow[id] = false;
     body.scrollTo({top:body.scrollTop, behavior:"instant"});

@@ -4,7 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.text.format.DateFormat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
@@ -47,6 +49,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -494,278 +497,296 @@ fun DayScreen(
                     }
                 }
             }
-            LazyColumn(
-                modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().nestedScroll(historyScroll),
-                state = list,
-                contentPadding = PaddingValues(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.l),
-                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl),
-            ) {
-                if (messages.isEmpty() && pendingSend == null) item {
-                    val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
-                    ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty,
-                        showDriveRestore = showDriveRestore && chat.daily == today,
-                        onDriveRestore = onDriveRestore,
-                        onDismissDriveRestore = onDismissDriveRestore,
-                        starters = if (chat.daily != null && thread.isEmpty() && !action.busy &&
-                            draft.text.isBlank() && draft.photos.isEmpty()) quickExamples else emptyList(),
-                        onStarter = {
-                            if (vm.fillStarter(chat.id, it)) {
-                                composerFocus.requestFocus()
-                                keyboard?.show()
+            Box(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().nestedScroll(historyScroll),
+                    state = list,
+                    contentPadding = PaddingValues(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.l),
+                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl),
+                ) {
+                    if (messages.isEmpty() && pendingSend == null) item {
+                        val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
+                        ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty,
+                            showDriveRestore = showDriveRestore && chat.daily == today,
+                            onDriveRestore = onDriveRestore,
+                            onDismissDriveRestore = onDismissDriveRestore,
+                            starters = if (chat.daily != null && thread.isEmpty() && !action.busy &&
+                                draft.text.isBlank() && draft.photos.isEmpty()) quickExamples else emptyList(),
+                            onStarter = {
+                                if (vm.fillStarter(chat.id, it)) {
+                                    composerFocus.requestFocus()
+                                    keyboard?.show()
+                                }
+                            })
+                    }
+                    itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
+                        val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
+                        val saved = byMessage[message.id].orEmpty().filter(FoodEntry::isLogged)
+                        val edits = byMessage[message.id].orEmpty().filter { it.status == EDIT_APPLIED }
+                        val proposedDrinks = drinksByMessage[message.id].orEmpty().filter { it.status == DRINK_PROPOSED }
+                        val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
+                        val messageActions = content.actions.filter { it.message_id == message.id }
+                        val receipts = messageActions.filter {
+                            it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE, PACKAGED_SHARE,
+                                MEAL_PLAN, PLAN_MEAL_REQUEST, PLAN_MEAL_RESPONSE, PLAN_NUDGE) &&
+                                !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
+                        }
+                        val receiptDetails = remember(receipts) {
+                            receipts.associateWith { row ->
+                                runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.chat.ActionDetails>(row.payload) }.getOrNull()
                             }
-                        })
-                }
-                itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
-                    val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
-                    val saved = byMessage[message.id].orEmpty().filter(FoodEntry::isLogged)
-                    val edits = byMessage[message.id].orEmpty().filter { it.status == EDIT_APPLIED }
-                    val proposedDrinks = drinksByMessage[message.id].orEmpty().filter { it.status == DRINK_PROPOSED }
-                    val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
-                    val messageActions = content.actions.filter { it.message_id == message.id }
-                    val receipts = messageActions.filter {
-                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE, PACKAGED_SHARE,
-                            MEAL_PLAN, PLAN_MEAL_REQUEST, PLAN_MEAL_RESPONSE, PLAN_NUDGE) &&
-                            !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
-                    }
-                    val receiptDetails = remember(receipts) {
-                        receipts.associateWith { row ->
-                            runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.chat.ActionDetails>(row.payload) }.getOrNull()
                         }
-                    }
-                    val savedCardSummary = receiptDetails.values.firstNotNullOfOrNull { it?.savedFood?.let(::savedFoodCardText) }
-                    val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
-                    val asked = choices[message.id]
-                    val reported = messageActions.any { it.type == REPORT_MARKER }
-                    var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
-                    val selectedReply = reportText(
-                        message.text?.let(::readableMarkdown),
-                        asked?.question?.readableText(),
-                        (proposal + saved + edits).map { it.summary() } +
-                            receipts.filter { it.id == message.id }.mapNotNull { row ->
-                                receiptDetails[row]?.let { it.savedFood?.let(::savedFoodCardText) ?: it.title }
-                            },
-                        (proposedDrinks + savedDrinks).map { "${it.label}: ${it.volumeMl} mL" },
-                    )
-                    val reportAction: (() -> Unit)? = if (message.isReportableAiReply() && !reported && selectedReply.isNotBlank()) {
-                        { reporting = ReportTarget(message.id, selectedReply, message.ai_model, message.prompt_version) }
-                    } else null
-                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                        val date = DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault())
-                        val prior = messages.getOrNull(index - 1)?.let {
-                            DayBoundary.dayOf(Instant.ofEpochMilli(it.created_at), ZoneId.systemDefault())
-                        }
-                        if (date != prior) Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
-                            color = colors.muted, style = MaterialTheme.typography.labelMedium)
-                        if (reported && !expanded) {
-                            Text("You reported this reply", color = colors.muted)
-                            TextButton(onClick = { expanded = true }) { Text("Show") }
-                            return@Column
-                        }
-                        if (reported) TextButton(onClick = { expanded = false }) { Text("Hide reported reply") }
-                        if (message.role == "assistant") FinishedSteps(messageActions)
-                        if (asked != null) {
-                            val later = messages.asSequence().drop(index + 1).filter { it.role == "user" }
-                                .mapNotNull(ChatMessage::choiceBlocks)
-                            ChoiceMessage(message.created_at, message.text, asked, choiceState(later, asked.toolId),
-                                enabled = !action.busy, onOther = { composerFocus.requestFocus(); keyboard?.show() },
-                                onSend = vm::answerChoice, showTime = false, onReport = reportAction)
-                        } else if (message.text != null || message.image_paths != null) {
-                            if (message.isCopiedReply()) {
-                                val colors = LocalAhaarlyColors.current
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                                    Icon(painterResource(AppIcons.copy), null, Modifier.size(14.dp), tint = colors.muted)
-                                    Text(message.text.orEmpty(), color = colors.muted, style = MaterialTheme.typography.labelMedium)
-                                }
-                                val copyStatus = when {
-                                    resolution(message) == "user_discarded" -> "Discarded · Not logged"
-                                    resolution(message) == null && proposal.isEmpty() && proposedDrinks.isEmpty() &&
-                                        saved.isEmpty() && edits.isEmpty() && savedDrinks.isEmpty() -> "No active copy"
-                                    else -> null
-                                }
-                                copyStatus?.let {
+                        val savedCardSummary = receiptDetails.values.firstNotNullOfOrNull { it?.savedFood?.let(::savedFoodCardText) }
+                        val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
+                        val asked = choices[message.id]
+                        val reported = messageActions.any { it.type == REPORT_MARKER }
+                        var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
+                        val selectedReply = reportText(
+                            message.text?.let(::readableMarkdown),
+                            asked?.question?.readableText(),
+                            (proposal + saved + edits).map { it.summary() } +
+                                receipts.filter { it.id == message.id }.mapNotNull { row ->
+                                    receiptDetails[row]?.let { it.savedFood?.let(::savedFoodCardText) ?: it.title }
+                                },
+                            (proposedDrinks + savedDrinks).map { "${it.label}: ${it.volumeMl} mL" },
+                        )
+                        val reportAction: (() -> Unit)? = if (message.isReportableAiReply() && !reported && selectedReply.isNotBlank()) {
+                            { reporting = ReportTarget(message.id, selectedReply, message.ai_model, message.prompt_version) }
+                        } else null
+                        Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                            val date = DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault())
+                            val prior = messages.getOrNull(index - 1)?.let {
+                                DayBoundary.dayOf(Instant.ofEpochMilli(it.created_at), ZoneId.systemDefault())
+                            }
+                            if (date != prior) Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
+                                color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                            if (reported && !expanded) {
+                                Text("You reported this reply", color = colors.muted)
+                                TextButton(onClick = { expanded = true }) { Text("Show") }
+                                return@Column
+                            }
+                            if (reported) TextButton(onClick = { expanded = false }) { Text("Hide reported reply") }
+                            if (message.role == "assistant") FinishedSteps(messageActions)
+                            if (asked != null) {
+                                val later = messages.asSequence().drop(index + 1).filter { it.role == "user" }
+                                    .mapNotNull(ChatMessage::choiceBlocks)
+                                ChoiceMessage(message.created_at, message.text, asked, choiceState(later, asked.toolId),
+                                    enabled = !action.busy, onOther = { composerFocus.requestFocus(); keyboard?.show() },
+                                    onSend = vm::answerChoice, showTime = false, onReport = reportAction)
+                            } else if (message.text != null || message.image_paths != null) {
+                                if (message.isCopiedReply()) {
+                                    val colors = LocalAhaarlyColors.current
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                                        Icon(painterResource(AppIcons.close), null, Modifier.size(14.dp), tint = colors.muted)
-                                        Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                                        Icon(painterResource(AppIcons.copy), null, Modifier.size(14.dp), tint = colors.muted)
+                                        Text(message.text.orEmpty(), color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                     }
+                                    val copyStatus = when {
+                                        resolution(message) == "user_discarded" -> "Discarded · Not logged"
+                                        resolution(message) == null && proposal.isEmpty() && proposedDrinks.isEmpty() &&
+                                            saved.isEmpty() && edits.isEmpty() && savedDrinks.isEmpty() -> "No active copy"
+                                        else -> null
+                                    }
+                                    copyStatus?.let {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                                            Icon(painterResource(AppIcons.close), null, Modifier.size(14.dp), tint = colors.muted)
+                                            Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                } else if (!message.isQuickReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
+                                if (message.isLocalHelp()) {
+                                    TextButton(onClick = openAiSetup) { Text("Set up AI") }
+                                    val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
+                                    if (prior?.text != null) TextButton(enabled = draft.text.isBlank() && draft.photos.isEmpty(), onClick = {
+                                        vm.type(prior.text.orEmpty()); composerFocus.requestFocus(); keyboard?.show()
+                                    }) { Text("Edit and send again") }
                                 }
-                            } else if (!message.isQuickReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
-                            if (message.isLocalHelp()) {
-                                TextButton(onClick = openAiSetup) { Text("Set up AI") }
-                                val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
-                                if (prior?.text != null) TextButton(enabled = draft.text.isBlank() && draft.photos.isEmpty(), onClick = {
-                                    vm.type(prior.text.orEmpty()); composerFocus.requestFocus(); keyboard?.show()
-                                }) { Text("Edit and send again") }
                             }
-                        }
-                        if (message.awaiting_reply && action.turnId != message.id) {
-                            FailedReply(message.reply_failure, !action.busy, openAiSetup,
-                                onRetry = { followLatest = true; vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
-                                detail = failureDetails[message.id],
-                                stoppedText = messageActions.firstNotNullOfOrNull { it.stoppedText() })
-                        }
-                        val summary = (saved + edits).takeIf { message.text == null && it.isNotEmpty() }
-                            ?.joinToString("\n") { it.summary() } ?: savedCardSummary
-                        val currentRows = (saved + edits.mapNotNull { row ->
-                            row.editOriginal()?.id?.let(receiptFoods::get)?.takeIf(FoodEntry::isLogged)
-                        }).distinctBy(FoodEntry::id)
-                        val packagedOutcomes = packagedReceiptRows(currentRows, messageActions)
-                        val renderedReceipts: @Composable () -> Unit = {
-                            TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, action.busy, vm::retryTurnSync,
-                                requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second) { receiptIndex ->
-                                if (receiptIndex >= receipts.size) {
-                                    val product = packagedOutcomes[receiptIndex - receipts.size]
-                                    val row = product.entry
-                                    val ref = savedFoods.firstOrNull { it.id == row.my_food_id }
-                                    key("packaged:${row.id}") {
-                                        PackagedOutcomeRow(product, followUpsEnabled, ref != null,
-                                            saveFeedback = foodSaveFeedback?.takeIf { it.first == row.id }?.second,
-                                            onView = { ref?.let { editingCardFood = it } },
-                                            onUndo = { vm.undoPackagedSave(row.id) },
-                                            onUpdate = { ref?.let { packagedComparison = it to product.capture.food } },
-                                            onSave = { packagedDetails = row.id to product.capture.food })
-                                    }
-                                } else {
-                                    val row = receipts[receiptIndex]
-                                    key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action, openFoodFromEntry,
-                                         cardFood = receiptDetails[row]?.takeIf { row.type == "show_food" }
-                                             ?.targets?.singleOrNull()?.let { target ->
-                                                 savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
-                                             },
-                                         ) { details ->
-                                            // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
-                                            when (details.screen) {
-                                                "dashboard", "drinks" -> openDashboard()
-                                                "food_log" -> details.date?.let(openFoodLogFor) ?: openFoodLog()
-                                                "my_foods" -> openFoods()
-                                                "barcode_scanner" -> barcodeOpen = true
-                                                "settings" -> openSettings()
-                                                "profile" -> openProfile()
+                            if (message.awaiting_reply && action.turnId != message.id) {
+                                FailedReply(message.reply_failure, !action.busy, openAiSetup,
+                                    onRetry = { followLatest = true; vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
+                                    detail = failureDetails[message.id],
+                                    stoppedText = messageActions.firstNotNullOfOrNull { it.stoppedText() })
+                            }
+                            val summary = (saved + edits).takeIf { message.text == null && it.isNotEmpty() }
+                                ?.joinToString("\n") { it.summary() } ?: savedCardSummary
+                            val currentRows = (saved + edits.mapNotNull { row ->
+                                row.editOriginal()?.id?.let(receiptFoods::get)?.takeIf(FoodEntry::isLogged)
+                            }).distinctBy(FoodEntry::id)
+                            val packagedOutcomes = packagedReceiptRows(currentRows, messageActions)
+                            val renderedReceipts: @Composable () -> Unit = {
+                                TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, action.busy, vm::retryTurnSync,
+                                    requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second) { receiptIndex ->
+                                    if (receiptIndex >= receipts.size) {
+                                        val product = packagedOutcomes[receiptIndex - receipts.size]
+                                        val row = product.entry
+                                        val ref = savedFoods.firstOrNull { it.id == row.my_food_id }
+                                        key("packaged:${row.id}") {
+                                            PackagedOutcomeRow(product, followUpsEnabled, ref != null,
+                                                saveFeedback = foodSaveFeedback?.takeIf { it.first == row.id }?.second,
+                                                onView = { ref?.let { editingCardFood = it } },
+                                                onUndo = { vm.undoPackagedSave(row.id) },
+                                                onUpdate = { ref?.let { packagedComparison = it to product.capture.food } },
+                                                onSave = { packagedDetails = row.id to product.capture.food })
+                                        }
+                                    } else {
+                                        val row = receipts[receiptIndex]
+                                        key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action, openFoodFromEntry,
+                                             cardFood = receiptDetails[row]?.takeIf { row.type == "show_food" }
+                                                 ?.targets?.singleOrNull()?.let { target ->
+                                                     savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
+                                                 },
+                                             ) { details ->
+                                                // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
+                                                when (details.screen) {
+                                                    "dashboard", "drinks" -> openDashboard()
+                                                    "food_log" -> details.date?.let(openFoodLogFor) ?: openFoodLog()
+                                                    "my_foods" -> openFoods()
+                                                    "barcode_scanner" -> barcodeOpen = true
+                                                    "settings" -> openSettings()
+                                                    "profile" -> openProfile()
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
-                        val receiptContent: @Composable () -> Unit = {
-                            if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
-                            else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
-                            // FU-02: actions that operate on a shown log or saved food are outside the receipt.
-                            receipts.forEach { row ->
-                                val details = receiptDetails[row]
-                                when (row.type) {
-                                    "show_food" -> {
-                                        val ref = details?.targets?.singleOrNull()?.let { target ->
-                                            savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
+                            val receiptContent: @Composable () -> Unit = {
+                                if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
+                                else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
+                                // FU-02: actions that operate on a shown log or saved food are outside the receipt.
+                                receipts.forEach { row ->
+                                    val details = receiptDetails[row]
+                                    when (row.type) {
+                                        "show_food" -> {
+                                            val ref = details?.targets?.singleOrNull()?.let { target ->
+                                                savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
+                                            }
+                                            SavedFoodInfoFollowUps(ref.takeIf { details?.savedFood != null }, followUpsEnabled, onLogPortion = { text ->
+                                                vm.type(text + if (draft.text.isBlank()) "" else "\n" + draft.text)
+                                                composerFocus.requestFocus(); keyboard?.show()
+                                            }, onEdit = { editingCardFood = it })
                                         }
-                                        SavedFoodInfoFollowUps(ref.takeIf { details?.savedFood != null }, followUpsEnabled, onLogPortion = { text ->
-                                            vm.type(text + if (draft.text.isBlank()) "" else "\n" + draft.text)
-                                            composerFocus.requestFocus(); keyboard?.show()
-                                        }, onEdit = { editingCardFood = it })
+                                        "show_log" -> details?.targets?.forEach { target ->
+                                            if (details.targets.size > 1) Text(target.item ?: target.label, color = colors.muted,
+                                                style = MaterialTheme.typography.labelMedium)
+                                            ReceiptFollowUps(followUpsEnabled,
+                                                { changeFromCard(listOf(target.id), target.item ?: target.label) },
+                                                { vm.logAgain(listOf(target.id)) })
+                                        }
+                                        else -> Unit
                                     }
-                                    "show_log" -> details?.targets?.forEach { target ->
-                                        if (details.targets.size > 1) Text(target.item ?: target.label, color = colors.muted,
-                                            style = MaterialTheme.typography.labelMedium)
-                                        ReceiptFollowUps(followUpsEnabled,
-                                            { changeFromCard(listOf(target.id), target.item ?: target.label) },
-                                            { vm.logAgain(listOf(target.id)) })
-                                    }
-                                    else -> Unit
+                                }
+                                val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
+                                if (currentRows.isNotEmpty() || standaloneDrinks.isNotEmpty()) {
+                                    val ids = currentRows.map(FoodEntry::id)
+                                    val single = currentRows.singleOrNull()?.takeIf { standaloneDrinks.isEmpty() }
+                                    val saveable = single?.takeIf { it.source != "my_food" && it.my_food_id == null && it.asMyFood().issues().isEmpty() &&
+                                        messageActions.none { action -> action.id == packagedSaveId(it.id) } &&
+                                        receipts.none { action -> action.type in setOf("save_food", "suggest_food") &&
+                                            action.state in setOf("ready", "offered", "confirmed") &&
+                                            receiptDetails[action]?.targets?.any { target -> target.id == it.id } == true } }
+                                    ReceiptFollowUps(enabled = followUpsEnabled,
+                                        onChange = if (ids.isEmpty()) null else ({ changeFromCard(ids, single?.name) }),
+                                        onLogAgain = { vm.logAgain(ids, standaloneDrinks.map(DrinkEntry::id)) },
+                                        onSave = saveable?.let { row -> { openFoodFromEntry(row.id, null) } })
                                 }
                             }
-                            val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
-                            if (currentRows.isNotEmpty() || standaloneDrinks.isNotEmpty()) {
-                                val ids = currentRows.map(FoodEntry::id)
-                                val single = currentRows.singleOrNull()?.takeIf { standaloneDrinks.isEmpty() }
-                                val saveable = single?.takeIf { it.source != "my_food" && it.my_food_id == null && it.asMyFood().issues().isEmpty() &&
-                                    messageActions.none { action -> action.id == packagedSaveId(it.id) } &&
-                                    receipts.none { action -> action.type in setOf("save_food", "suggest_food") &&
-                                        action.state in setOf("ready", "offered", "confirmed") &&
-                                        receiptDetails[action]?.targets?.any { target -> target.id == it.id } == true } }
-                                ReceiptFollowUps(enabled = followUpsEnabled,
-                                    onChange = if (ids.isEmpty()) null else ({ changeFromCard(ids, single?.name) }),
-                                    onLogAgain = { vm.logAgain(ids, standaloneDrinks.map(DrinkEntry::id)) },
-                                    onSave = saveable?.let { row -> { openFoodFromEntry(row.id, null) } })
-                            }
-                        }
-                        val presentation = ReceiptPresentation(proposal, proposedDrinks,
-                            saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty(), receipts.isNotEmpty() || packagedOutcomes.isNotEmpty())
-                        if (presentation.hasContent) {
-                            ReceiptTransition(presentation) { presentation, active ->
-                                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                                    val proposalSummary = presentation.foods.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
-                                    if (presentation.hasProposal) {
-                                        MessageWithActions(message.created_at, proposalSummary.takeIf { active }, showTime = false, onReport = reportAction.takeIf { active }) {
-                                            ProposalCard(
-                                                rows = presentation.foods, enabled = active && !action.busy && resolution(message) == null &&
-                                                    (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
-                                                onEdit = { openFoodEditor(it) },
-                                                onReview = { reviewing = message.id },
-                                                readWithoutAi = message.isQuickReply(),
-                                                onDiscard = { vm.discard(message.id) },
-                                                drinks = presentation.drinks, onEditDrink = { openDrinkEditor(it) },
-                                                resolution = resolution(message),
-                                                onSaveFood = { openFoodFromEntry(it.id, null) },
-                                                copiedLocally = message.isCopiedReply(),
-                                                packagedLine = { row, enabled ->
-                                                    val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
-                                                    val capture = marker?.packagedSave()
-                                                    if (marker != null && capture != null) {
-                                                        val matched = if (capture.complete) capture.match(savedFoods) else null
-                                                        val status = when {
-                                                            marker.state == "skipped" -> "Will not save to My Foods"
-                                                            !autoSavePackaged -> "Automatic My Foods saving is off; save from the receipt if needed"
-                                                            !capture.complete -> "To save it, add: " + capture.missing.joinToString(", ") { it.replace("per_100.", "").replace('_', ' ') }
-                                                            matched?.kind == PackagedMatchKind.AMBIGUOUS -> "Several saved foods match; review before saving"
-                                                            matched?.existing != null -> "Already in My Foods"
-                                                            else -> "Will be saved to My Foods"
+                            val presentation = ReceiptPresentation(proposal, proposedDrinks,
+                                saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty(), receipts.isNotEmpty() || packagedOutcomes.isNotEmpty())
+                            if (presentation.hasContent) {
+                                ReceiptTransition(presentation) { presentation, active ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                                        val proposalSummary = presentation.foods.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
+                                        if (presentation.hasProposal) {
+                                            MessageWithActions(message.created_at, proposalSummary.takeIf { active }, showTime = false, onReport = reportAction.takeIf { active }) {
+                                                ProposalCard(
+                                                    rows = presentation.foods, enabled = active && !action.busy && resolution(message) == null &&
+                                                        (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
+                                                    onEdit = { openFoodEditor(it) },
+                                                    onReview = { reviewing = message.id },
+                                                    readWithoutAi = message.isQuickReply(),
+                                                    onDiscard = { vm.discard(message.id) },
+                                                    drinks = presentation.drinks, onEditDrink = { openDrinkEditor(it) },
+                                                    resolution = resolution(message),
+                                                    onSaveFood = { openFoodFromEntry(it.id, null) },
+                                                    copiedLocally = message.isCopiedReply(),
+                                                    packagedLine = { row, enabled ->
+                                                        val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
+                                                        val capture = marker?.packagedSave()
+                                                        if (marker != null && capture != null) {
+                                                            val matched = if (capture.complete) capture.match(savedFoods) else null
+                                                            val status = when {
+                                                                marker.state == "skipped" -> "Will not save to My Foods"
+                                                                !autoSavePackaged -> "Automatic My Foods saving is off; save from the receipt if needed"
+                                                                !capture.complete -> "To save it, add: " + capture.missing.joinToString(", ") { it.replace("per_100.", "").replace('_', ' ') }
+                                                                matched?.kind == PackagedMatchKind.AMBIGUOUS -> "Several saved foods match; review before saving"
+                                                                matched?.existing != null -> "Already in My Foods"
+                                                                else -> "Will be saved to My Foods"
+                                                            }
+                                                            Text(status, Modifier.padding(horizontal = AhaarlySpacing.m), color = colors.muted,
+                                                                style = MaterialTheme.typography.bodySmall)
+                                                            if (marker.state == "ready") {
+                                                                if (!capture.complete) TextButton(enabled = enabled, onClick = {
+                                                                    packagedDetails = row.id to capture.food
+                                                                }) { Text("Add details") }
+                                                                if (autoSavePackaged) TextButton(enabled = enabled, onClick = { vm.skipPackagedSave(row.id) }) { Text("Don't save") }
+                                                            }
+                                                            true
+                                                        } else false
+                                                    },
+                                                    barcodeNudge = { row, enabled ->
+                                                        val food = row.asMyFood()
+                                                        val dismissed = barcodeDismissals
+                                                        if (dismissed != null && row.my_food_id == null && row.source != "my_food" &&
+                                                            row.edit_snapshot == null && BarcodeNudges.eligible(food, true, dismissed, savedFoods.map { it.food })) {
+                                                            BarcodeNudgeLine("Scan barcode", enabled && reviewing == null && editing == null && editingDrink == null,
+                                                                onScan = { barcodeNudgeEntry = row },
+                                                                onDismiss = { BarcodeNudges.key(food)?.let(vm::dismissBarcodeNudge) })
                                                         }
-                                                        Text(status, Modifier.padding(horizontal = AhaarlySpacing.m), color = colors.muted,
-                                                            style = MaterialTheme.typography.bodySmall)
-                                                        if (marker.state == "ready") {
-                                                            if (!capture.complete) TextButton(enabled = enabled, onClick = {
-                                                                packagedDetails = row.id to capture.food
-                                                            }) { Text("Add details") }
-                                                            if (autoSavePackaged) TextButton(enabled = enabled, onClick = { vm.skipPackagedSave(row.id) }) { Text("Don't save") }
-                                                        }
-                                                        true
-                                                    } else false
-                                                },
-                                                barcodeNudge = { row, enabled ->
-                                                    val food = row.asMyFood()
-                                                    val dismissed = barcodeDismissals
-                                                    if (dismissed != null && row.my_food_id == null && row.source != "my_food" &&
-                                                        row.edit_snapshot == null && BarcodeNudges.eligible(food, true, dismissed, savedFoods.map { it.food })) {
-                                                        BarcodeNudgeLine("Scan barcode", enabled && reviewing == null && editing == null && editingDrink == null,
-                                                            onScan = { barcodeNudgeEntry = row },
-                                                            onDismiss = { BarcodeNudges.key(food)?.let(vm::dismissBarcodeNudge) })
-                                                    }
-                                                },
-                                            )
+                                                    },
+                                                )
+                                            }
                                         }
+                                        if (active && presentation.hasReceipt) receiptContent()
                                     }
-                                    if (active && presentation.hasReceipt) receiptContent()
                                 }
                             }
+                            messageActions.firstOrNull { it.storedMealPlan() != null }?.let { row ->
+                                val plan = requireNotNull(row.storedMealPlan())
+                                MealPlanCard(plan, mealPlans ?: MealPlanProjection(), today, action,
+                                    discarded = row.state == "discarded", onDiscard = { vm.discardMealPlan(plan.id) },
+                                    onLog = { index -> vm.logPlannedMeal(plan.id, index) })
+                            }
+                            if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
+                            Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
+                                else Alignment.CenterStart) { MessageMeta(message.created_at) }
                         }
-                        messageActions.firstOrNull { it.storedMealPlan() != null }?.let { row ->
-                            val plan = requireNotNull(row.storedMealPlan())
-                            MealPlanCard(plan, mealPlans ?: MealPlanProjection(), today, action,
-                                discarded = row.state == "discarded", onDiscard = { vm.discardMealPlan(plan.id) },
-                                onLog = { index -> vm.logPlannedMeal(plan.id, index) })
+                    }
+                    pendingSend?.let { pending -> item(key = "pending:${pending.id}") { PendingSendBubble(pending) } }
+                    if (showStatus) item {
+                        ChatStatus(action, openAiSetup)
+                    }
+                    if (hasTail) item(key = "chat-latest-anchor") { Spacer(Modifier.height(1.dp)) }
+                }
+                if (showJumpToLatest(followLatest, hasTail && list.canScrollForward, surfaceFocused)) {
+                    Surface(
+                        onClick = { followLatest = true },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(48.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = colors.ink,
+                        border = BorderStroke(1.dp, colors.border),
+                        shadowElevation = 2.dp,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painterResource(AppIcons.back),
+                                contentDescription = "Jump to latest message",
+                                modifier = Modifier.size(24.dp).rotate(-90f),
+                            )
                         }
-                        if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
-                        Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
-                            else Alignment.CenterStart) { MessageMeta(message.created_at) }
                     }
                 }
-                pendingSend?.let { pending -> item(key = "pending:${pending.id}") { PendingSendBubble(pending) } }
-                if (showStatus) item {
-                    ChatStatus(action, openAiSetup)
-                }
-                if (hasTail) item(key = "chat-latest-anchor") { Spacer(Modifier.height(1.dp)) }
-            }
-            if (!followLatest && hasTail && list.canScrollForward) {
-                TextButton(onClick = { followLatest = true }) { Text("Latest reply") }
             }
             val hasLoggedForPlan = logged.isNotEmpty() || otherMealNutrition.any { DayBoundary.dayOf(it.time.toInstant(), it.time.zone) == today }
             val suggestion = suggestionSettings?.let { (enabled, dismissed) ->
