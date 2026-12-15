@@ -432,8 +432,14 @@ const Ahaarly = (() => {
   function commitAccountDeletionFixture(state, modal, mode, write) {
     if (!accountDeletionLocked(modal) || !accountDeletionFeedback(state,{...modal,pending:false}).enabled)
       return {error:"Review the account deletion request again."};
-    if (mode === "offline" || mode === "account-deletion-failure")
+    if (mode === "account-deletion-failure")
       return {error:"Couldn't submit the deletion request. Your account is still signed in. Try again."};
+    if (mode === "offline" || mode === "account-deletion-lost-response") {
+      const next = {...state,signed:false,deletionCheckRequired:true,
+        deletionCheckFixtureAccepted:mode === "account-deletion-lost-response"};
+      try { write(next); } catch (_) { return {error:"Couldn't save the simulated account status. Try again."}; }
+      return {next,uncertain:true};
+    }
     const next = structuredClone(state);
     next.signed = false;
     if (mode === "account-deletion-session-rejected") {
@@ -957,6 +963,7 @@ const Ahaarly = (() => {
       rebind:[t("Keep this phone's data?","large"),t("This is a different simulated account. Your existing local data is not removed.","bodyMedium","muted"),
         button("Keep this phone's data",busy?null:["confirmRebindFixture"],"primary",true),button("Sign out",busy?null:["signOut"],"text")],
       signIn:[row("auth-brand",mark(true),t("Ahaarly","large")),t("Log what you eat by chatting","bodyLarge","muted"),
+        s.deletionCheckRequired&&statusLine("Deletion request outcome is unknown. Sign in with Google to check your account status. Your local data remains on this phone.","waiting"),
         node("google",{action:busy?null:open("google"),busy:ui.busy?.operation==="signIn"})]
     };
     return screen("",[node("authArtwork",{still:state!=="signIn"||busy||!!ui.modal}),node("structured",{className:"auth-bottom"},[

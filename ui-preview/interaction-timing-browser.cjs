@@ -403,7 +403,7 @@ async function accountFixture(browser,mode) {
     assert.deepEqual(await snapshot(page),before);
     await open.click();
     await setMode(mode==="normal"?"working":mode==="slow"?"slow-response":
-      mode==="rejected"?"account-deletion-session-rejected":mode==="failure"?"account-deletion-failure":"offline");
+      mode==="rejected"?"account-deletion-session-rejected":mode==="failure"?"account-deletion-failure":mode==="lost"?"account-deletion-lost-response":"offline");
     if(mode==="offline")await context.setOffline(true);
     const submit=async(label,buttonLabel)=>{
       await measure(page,dialog.getByRole("button",{name:buttonLabel,exact:true}),
@@ -417,11 +417,10 @@ async function accountFixture(browser,mode) {
       assert.deepEqual(await snapshot(page),before,"No accepted receipt before acknowledgement");
     };
     await submit("deletion-"+mode,"Request deletion");
-    if(mode==="failure"||mode==="offline"){
+    if(mode==="failure"){
       await dialog.getByText("Couldn't submit the deletion request. Your account is still signed in. Try again.",{exact:true}).waitFor();
       assert.deepEqual(await snapshot(page),before);
       assert.ok(await dialog.getByRole("button",{name:"Cancel",exact:true}).isEnabled());
-      if(mode==="offline")await context.setOffline(false);
       await setMode("working");
       await submit("deletion-"+mode+"-retry","Retry");
     }
@@ -429,7 +428,18 @@ async function accountFixture(browser,mode) {
     const after=await snapshot(page);
     unchanged(after);
     assert.equal(after.signed,false);
-    if(mode==="rejected"){
+    if(mode==="offline"||mode==="lost"){
+      assert.equal(after.deletionReceipt,before.deletionReceipt);
+      assert.equal(after.deletionCheckRequired,true);
+      await app.getByText("Deletion request outcome is unknown. Sign in with Google to check your account status. Your local data remains on this phone.",{exact:true}).waitFor();
+      assert.equal(await app.getByText("Deletion request submitted",{exact:true}).count(),0);
+      assert.equal(await app.getByRole("button",{name:"Request deletion",exact:true}).count(),0);
+      // Reload online and verify that the account gate survives navigation/restart.
+      await context.setOffline(false);
+      await page.reload();
+      await app.getByText("Deletion request outcome is unknown. Sign in with Google to check your account status. Your local data remains on this phone.",{exact:true}).waitFor();
+      unchanged(await snapshot(page));
+    }else if(mode==="rejected"){
       assert.equal(after.deletionReceipt,before.deletionReceipt);
       await app.getByText("Your session is no longer valid. Sign in to check your account status.",{exact:true}).waitFor();
       assert.equal(await app.getByText("Deletion request submitted",{exact:true}).count(),0);
@@ -466,7 +476,7 @@ async function run(){
         catch(e){failures.push({mode,kind,error:String(e.message)});console.error(mode,kind,e);}
       }
     }
-    for(const mode of ["normal","slow","offline","failure","rejected","signout","signout-offline"]){
+    for(const mode of ["normal","slow","offline","failure","rejected","lost","signout","signout-offline"]){
       try{await accountFixture(browser,mode);}
       catch(e){failures.push({mode,kind:"account",error:String(e.message)});console.error(mode,"account",e);}
     }

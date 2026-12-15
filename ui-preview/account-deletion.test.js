@@ -17,7 +17,7 @@ test("GA-L2a pending submission locks duplicate actions, sign-out and dismissal"
 });
 test("GA-L2a failed submission retains the signed-in account and offers retry/cancel",()=>{
   const s=state(),before=structuredClone(s);
-  for (const mode of ["offline","account-deletion-failure"]) {
+  for (const mode of ["account-deletion-failure"]) {
     const fail=V.commitAccountDeletionFixture(s,modal(true),mode,()=>assert.fail("no write"));
     assert.match(fail.error,/still signed in/);
     assert.deepEqual(s,before);
@@ -51,7 +51,7 @@ test("GA-L2a rejected session requires sign-in check without inventing acceptanc
 
  test("GA-L2a retry after failure must receive an acknowledgement before leaving Settings",()=>{
   const s=state(),before=structuredClone(s);let writes=0;
-  const fail=V.commitAccountDeletionFixture(s,modal(true),"offline",()=>writes++);
+  const fail=V.commitAccountDeletionFixture(s,modal(true),"account-deletion-failure",()=>writes++);
   assert.equal(writes,0);
   assert.equal(fail.next,undefined);
   assert.equal(fail.receipt,undefined);
@@ -64,4 +64,20 @@ test("GA-L2a rejected session requires sign-in check without inventing acceptanc
   assert.deepEqual(s,before);
   assert.deepEqual(result.next,{...before,signed:false,deletionReceipt:result.receipt});
   assert.equal(V.accountDeletionFeedback(result.next,modal()).enabled,false);
+});
+
+test("RSI-05 lost response and offline outcome require verification, not another POST",()=>{
+  const s=state(),before=structuredClone(s);
+  for(const mode of ["offline","account-deletion-lost-response"]){
+    let writes=0;
+    const result=V.commitAccountDeletionFixture(s,modal(true),mode,()=>writes++);
+    assert.equal(writes,1);assert.equal(result.uncertain,true);
+    assert.equal(result.receipt,undefined);assert.equal(result.next.deletionReceipt,undefined);
+    assert.equal(result.next.signed,false);assert.equal(result.next.deletionCheckRequired,true);
+    assert.equal(result.next.deletionCheckFixtureAccepted,mode==="account-deletion-lost-response");
+    assert.deepEqual(s,before);
+    assert.equal(V.accountDeletionFeedback(result.next,modal()).enabled,false);
+    const nodes=flatten(V.page(result.next,{page:"signIn",data:{},draftDesign:true}));
+    assert.ok(nodes.some(n=>n.text?.includes("outcome is unknown")));
+  }
 });

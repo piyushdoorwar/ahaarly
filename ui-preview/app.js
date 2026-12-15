@@ -1901,7 +1901,8 @@ function startAccountDeletionFixture(modal) {
     close(true);
     ui = initialUi();
     ui.mode = connections.value;
-    if (result.checkSignIn) ui.error = "Your session is no longer valid. Sign in to check your account status.";
+    if (result.uncertain) ui.error = "";
+    else if (result.checkSignIn) ui.error = "Your session is no longer valid. Sign in to check your account status.";
     else ui.page = "deletionReceipt";
     draw();
   },mode === "slow-response" ? 2000 : 550);
@@ -1941,6 +1942,8 @@ function startOrphanRecovery(id,kind,modal=null) {
   },350);
 }
 function finishPreviewSignIn() {
+  delete state.deletionCheckRequired;
+  delete state.deletionCheckFixtureAccepted;
   state.signed=true;
   selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today));
   if(!state.askedNutrition){state.askedNutrition=true;open("welcome");}
@@ -2004,6 +2007,11 @@ function dispatch(action) {
       ui.error = "";
       simulate("signIn", (online,mode) => {
         if (!online) { ui.error = "Couldn't sign in. Try again."; return; }
+        if (state.deletionCheckRequired && state.deletionCheckFixtureAccepted) {
+          state.deletionReceipt = {reference:"PREVIEW-DELETION-001",date:V.today};
+          delete state.deletionCheckRequired;
+          delete state.deletionCheckFixtureAccepted;
+        }
         if (state.deletionReceipt) {
           state.signed = false;
           ui.recoveryFixture = true;
