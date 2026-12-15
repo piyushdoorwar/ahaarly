@@ -21,16 +21,16 @@ internal sealed class AdminAiCheck : TrackedRow
     public required string Operator { get; init; }
     public DateTimeOffset CheckedAt { get; init; }
     public required string Model { get; init; }
-    public long InputTokens { get; init; }
-    public long OutputTokens { get; init; }
-    public int Searches { get; init; }
-    public decimal? CostEstimate { get; init; }
-    /// <summary><c>ok</c> or <c>failed</c>.</summary>
-    public required string Outcome { get; init; }
-    public string? Failure { get; init; }
+    public long InputTokens { get; set; }
+    public long OutputTokens { get; set; }
+    public int Searches { get; set; }
+    public decimal? CostEstimate { get; set; }
+    /// <summary><c>pending</c>, <c>ok</c> or <c>failed</c>.</summary>
+    public required string Outcome { get; set; }
+    public string? Failure { get; set; }
     /// <summary>The validated flags, suggestions and identity as JSON (null when failed).</summary>
-    public string? Result { get; init; }
-    public int Dropped { get; init; }
+    public string? Result { get; set; }
+    public int Dropped { get; set; }
     public DateTimeOffset? AppliedAt { get; set; }
     public int Applied { get; set; }
 }
