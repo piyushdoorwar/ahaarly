@@ -216,7 +216,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         else item { Text("No Claude calls in this period.", color = colors.muted) }
         if (showCalls) summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
             item(key = "day-$day") {
-                Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelLarge,
+                Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelMedium,
                     color = colors.muted, modifier = Modifier.padding(top = AhaarlySpacing.xs))
             }
             itemsIndexed(calls, key = { _, call -> call.id }) { index, call ->
