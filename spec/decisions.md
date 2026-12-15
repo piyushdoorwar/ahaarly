@@ -1765,3 +1765,15 @@ is checked as: sodium per 100 units may not exceed what 100 g of pure salt holds
 (39,340 mg, salt being 39.34% sodium). A higher value is flagged as a likely grams to
 milligrams slip. If a salt field is added later, the rule compares the two directly
 (salt = sodium x 2.5 / 1000).
+
+## 2026-12-15 AV-15 and AV-16 details
+
+`identity.sameProduct` of `unsure` is treated like `no` for AV-15: those suggestions need
+the operator's **Same product, checked by me** tick, because most pages do not print the
+barcode and a wrong-product value is worse than one extra tick. `fieldSources` entries
+are `{url, appliedOn}` keyed by nutrient key, written only by **Apply selected**; values
+sent by clients are ignored so no channel can claim a cited source it did not cite. An
+entry survives revisions, edits and approval while the value stays the same, and a new
+label-photo draft that supplies the field drops it (AV-16). Alternatives: letting MCP
+clients send `fieldSources` (rejected: unverifiable), treating `unsure` as same product
+(rejected: too permissive).

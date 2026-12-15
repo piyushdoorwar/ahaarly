@@ -136,7 +136,8 @@ photos; any third-party product database or scraping (SC-01, SC-20).
 - AV-15 **Identity first.** When `identity` says the cited page may be a different product,
   or the page shows a different barcode, its suggestions are shown greyed with that
   reason and cannot be selected unless the operator ticks **Same product, checked by
-  me**. That tick is recorded in the audit entry. *(test)*
+  me**. That tick is recorded in the audit entry. "May be a different product" covers
+  both `no` and `unsure`. *(test)*
 - AV-16 **Field-level sources.** Drafts and approved products gain an optional
   `fieldSources` map: for each nutrient or field that came from a cited page instead of
   the product's main `source`, the URL and the date it was applied. The product's main
@@ -144,7 +145,11 @@ photos; any third-party product database or scraping (SC-01, SC-20).
   as an additive field; apps that do not know it ignore it. Approving copies the map;
   a later label-photo draft that supplies the same field removes it from the map.
   The Android app does not show field-level sources in v1; a later app spec decides how
-  (AV-Q2). *(test)*
+  (AV-Q2). Each entry is `{"url": ..., "appliedOn": "YYYY-MM-DD"}` (UTC date), keyed by
+  nutrient key, since v1 suggestions are nutrients only. The map is server-owned: a
+  `fieldSources` value sent by the app, MCP or the admin form is ignored. A revision or
+  edit keeps an entry only while that field's value is unchanged; a value an operator
+  types over drops its entry. *(test)*
 
 ## Cost and limits
 
