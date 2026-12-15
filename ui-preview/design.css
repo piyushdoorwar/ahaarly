@@ -371,3 +371,6 @@
    label 12/16, typed value bodyLarge 16/24. Unitless so large text scales them. */
 :root #app .field > span {line-height:1.333;}
 :root #app :is(.field input,.field textarea,.field select) {line-height:1.5;}
+
+/* Drawer: the open chat's title is labelled by weight as well as fill, like the app (500). */
+:root #app .drawer .is-current .history-link strong {font-weight:500;}
