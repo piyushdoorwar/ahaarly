@@ -40,6 +40,15 @@ private fun measure(text: String?, basis: String): Double? {
 private fun samePack(left: String, right: String): Boolean = folded(left) == folded(right) ||
     listOf("g", "ml").any { basis -> measure(left, basis)?.let { it == measure(right, basis) } == true }
 
+/** RSI-04/06 / PK-06: the current photo route has no per-row evidence association.
+ * Even identical blocks cannot establish independently observed packs or portions. */
+internal fun labelAssociationIssue(labels: List<ProposalLabel?>): com.piyushdoorwar.ahaarly.core.chat.SkillIssue? {
+    if (labels.count { it != null } <= 1) return null
+    return com.piyushdoorwar.ahaarly.core.chat.SkillIssue(
+        "ambiguous_product", "items.label",
+        "The attached evidence cannot be assigned to multiple product labels. Ask which pack and amount to review first; review other packs separately. Do not turn unresolved label facts into estimates.")
+}
+
 /** PK-06: an invalid block is rejected before any proposal reaches the review card. */
 internal fun labelProblems(label: ProposalLabel, quantity: Double, unit: String, eaten: Map<String, Double>,
     fixed: MyFood?, hasPhoto: Boolean): List<Pair<String, String>> = buildList {
