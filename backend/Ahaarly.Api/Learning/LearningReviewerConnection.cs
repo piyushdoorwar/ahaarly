@@ -10,10 +10,14 @@ internal static class LearningReviewerConnection
     internal static async Task<bool> CanReviewAsync(LearningDraftDb db, CancellationToken ct)
     {
         // Existing isolated SQLite integration fixtures do not use PostgreSQL roles.
-        if (db.Database.IsSqlite()) return true;
+        if (db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite") return true;
         if (!db.Database.IsNpgsql()) return false;
-        await db.Database.OpenConnectionAsync(ct);
-        return await RestrictedAsync((NpgsqlConnection)db.Database.GetDbConnection(), ct);
+        try
+        {
+            await db.Database.OpenConnectionAsync(ct);
+            return await RestrictedAsync((NpgsqlConnection)db.Database.GetDbConnection(), ct);
+        }
+        catch (NpgsqlException) { return false; }
     }
 
     internal static async Task<bool> RestrictedAsync(NpgsqlConnection db, CancellationToken ct)
