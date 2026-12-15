@@ -118,7 +118,7 @@ object TelemetryScrubber {
         "lifecycle" to setOf("app_open"),
         "onboarding" to setOf("signed_in", "key_saved", "first_message", "first_log_confirmed",
             "hc_permission_granted", "first_drink", "first_my_food"),
-        "learning" to setOf("turn_execution", "proposal_review", "harness_execution", "write_audit"),
+        "learning" to setOf("turn_execution", "proposal_review", "message_outcome", "harness_execution", "write_audit"),
         "feature" to setOf(
             "dashboard_opened",
             "chat_message_sent",
@@ -315,6 +315,7 @@ object TelemetryScrubber {
                 return TelemetryEvent("learning", "harness_execution", screen = "day_chat", harness = harness)
             }
             val summary = event.learning?.sanitized() ?: return null
+            if (event.name == "message_outcome" && (summary.outcome != "reply_ready" || summary.taskExecutions == 0 || summary.qualityObserved || summary.costMatched)) return null
             return TelemetryEvent("learning", event.name, screen = if (summary.skill.startsWith("my_food_")) "my_foods" else "day_chat", count = 1,
                 durationMs = durationMs, learning = summary)
         }

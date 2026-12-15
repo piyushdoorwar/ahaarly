@@ -708,7 +708,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 dao.updateEntries(listOf(row.copy(updated_at = System.currentTimeMillis())))
             }
             original.proposal_message_id?.let { dao.message(it) }?.takeIf { it.ai_model != null }?.let {
-                container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model)
+                container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model,
+                    editBucket = com.piyushdoorwar.ahaarly.core.telemetry.calorieEditBucket(original.kcal, row.kcal))
             }
         }
 
@@ -716,7 +717,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         mutateProposal(ProposalEditOperation.REMOVE, onSaved, onFailed) {
             container.drinks.editProposalFood(original, null) { dao.removeProposalItem(original.id) }
             original.proposal_message_id?.let { dao.message(it) }?.takeIf { it.ai_model != null }?.let {
-                container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model)
+                container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model,
+                    editBucket = com.piyushdoorwar.ahaarly.core.telemetry.calorieEditBucket(original.kcal, 0.0))
             }
         }
 

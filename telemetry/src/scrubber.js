@@ -22,7 +22,7 @@ export const ANDROID_EVENTS_BY_CATEGORY = {
   lifecycle: new Set(["app_open"]),
   onboarding: new Set(["signed_in", "key_saved", "first_message", "first_log_confirmed",
             "hc_permission_granted", "first_drink", "first_my_food"]),
-  learning: new Set(["turn_execution", "proposal_review", "harness_execution", "write_audit"]),
+  learning: new Set(["turn_execution", "proposal_review", "message_outcome", "harness_execution", "write_audit"]),
   feature: new Set([
     "dashboard_opened",
     "chat_message_sent",
@@ -272,18 +272,24 @@ export function sanitizeLearning(raw) {
   if (!models.includes(modelVersion) || typeof retry !== "boolean" || typeof syncPending !== "boolean" ||
       !Number.isInteger(knownCostMicros) || knownCostMicros < 0 || knownCostMicros > 1_000_000_000 ||
       [pricedCalls, unknownCostCalls].some(n => !Number.isInteger(n) || n < 0 || n > 32)) return null;
-  if (typeof costMatched !== "boolean" || (costMatched && outcome !== "confirmed") ||
+  if (typeof costMatched !== "boolean" || (costMatched && !["confirmed","discarded"].includes(outcome)) ||
       !Number.isInteger(validationFailures) || validationFailures < 0 || validationFailures > 32) return null;
   if (!Number.isInteger(taskExecutions) || taskExecutions < 0 || taskExecutions > 32 ||
       typeof taskComplete !== "boolean" || (taskComplete && taskExecutions === 0) ||
-      (taskExecutions > 0 && (outcome !== "confirmed" || !costMatched))) return null;
+      (taskExecutions > 0 && !(outcome === "reply_ready" || (["confirmed","discarded"].includes(outcome) && costMatched)))) return null;
   if (typeof qualityObserved !== "boolean" || (qualityObserved && ["confirmed","user_edited","discarded","review_blocked"].includes(outcome))) return null;
-  const {initialRouteReason = "", firstTextMs = null} = raw;
+  const {initialRouteReason = "", firstTextMs = null, photoCount = null, activeMs = null, editBucket = ""} = raw;
   if (!["", "text", "photo", "escalation"].includes(initialRouteReason) ||
       (initialRouteReason !== "" && values[0] === 0) ||
       (firstTextMs !== null && (initialRouteReason === "" || !Number.isInteger(firstTextMs) || firstTextMs < 0 || firstTextMs > 3_600_000)) ||
-      (["confirmed", "user_edited", "discarded", "review_blocked"].includes(outcome) && initialRouteReason !== "")) return null;
-  return {initialRouteReason, firstTextMs, skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures, taskExecutions, taskComplete, qualityObserved};
+      (["confirmed","discarded"].includes(outcome) && initialRouteReason !== "" && !costMatched) ||
+      (["user_edited","review_blocked"].includes(outcome) && initialRouteReason !== "") ||
+      (photoCount !== null && (!Number.isInteger(photoCount) || photoCount < 0 || photoCount > 32)) ||
+      (activeMs !== null && (!Number.isInteger(activeMs) || activeMs < 0 || activeMs > 3_600_000)) ||
+      (firstTextMs !== null && activeMs !== null && firstTextMs > activeMs) ||
+      !["","0","<10%","10-30%",">30%"].includes(editBucket) ||
+      (editBucket !== "" && outcome !== "user_edited")) return null;
+  return {initialRouteReason, firstTextMs, photoCount, activeMs, editBucket, skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures, taskExecutions, taskComplete, qualityObserved};
 }
 
 // RSI-03: an observed execution is not evidence of verified task correctness.

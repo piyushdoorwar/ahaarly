@@ -154,7 +154,7 @@ describe("Cloudflare telemetry Worker", () => {
     const send = () => worker.fetch(jsonRequest("/telemetry/v1/android", payload), ctx.env);
     assert.equal((await send()).status, 202);
     assert.deepEqual(ctx.androidPoints[0].doubles.slice(12), [123, 2, 1, 0, 1, 0, 0, 0]);
-    payload.events[0].learning.outcome = "discarded";
+    payload.events[0].learning.outcome = "user_edited";
     assert.equal((await send()).status, 400);
     payload.events[0].learning.costMatched = false;
     payload.events[0].learning.validationFailures = 33;
@@ -200,6 +200,26 @@ describe("Cloudflare telemetry Worker", () => {
     const invalid = await worker.fetch(jsonRequest("/telemetry/v1/android", payload), ctx.env);
     assert.equal(invalid.status, 400);
     assert.equal(ctx.androidPoints.length, 1);
+  });
+
+  it("OB-L2 stores bounded logical reply and edit metrics separately", async () => {
+    const ctx = createTestEnv();
+    const learning = {skill:"reply", outcome:"reply_ready", taskExecutions:2, taskComplete:true,
+      attempts:2, inputTokens:40, photoCount:2, activeMs:180, initialRouteReason:"photo", firstTextMs:130};
+    const payload = {installId:"7c9e6679-7425-40de-944b-e07fc1f90ae7",appVersion:"0.3.3",sdkInt:35,
+      events:[{category:"learning",name:"message_outcome",learning}]};
+    const send = () => worker.fetch(jsonRequest("/telemetry/v1/android",payload),ctx.env);
+    assert.equal((await send()).status,202);
+    assert.deepEqual(ctx.androidPoints[0].blobs.slice(9,13),["photo","2","","active_measured"]);
+    assert.equal(ctx.androidPoints[0].doubles[1],180);
+    assert.equal(ctx.androidPoints[0].doubles[2],130);
+    learning.photoCount=33;
+    assert.equal((await send()).status,400);
+    payload.events[0]={category:"learning",name:"proposal_review",learning:{outcome:"user_edited",editBucket:">30%"}};
+    assert.equal((await send()).status,202);
+    assert.equal(ctx.androidPoints[1].blobs[11],">30%");
+    payload.events[0].learning.editBucket="private";
+    assert.equal((await send()).status,400);
   });
 
   it("OB-L2 stores only initial route and measured first text, not legacy zero", async () => {

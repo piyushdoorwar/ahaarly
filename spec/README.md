@@ -108,3 +108,5 @@ RSI-24/25 (Spec 33): fenced synthetic retrieval enrollment, atomic lifecycle tom
 PB-11a (Spec 18): sustained closed-loop ramp, payload validation, backup overlap and isolated origin-handover capacity harness v2 implemented; CI and actual VM-equivalent release-gate measurement pending.
 
 OB-L2 execution routing and first streamed text timing slice: existing Day Chat/My Foods learning events, Worker and dashboard extended; logical-message aggregation and complete final outcomes remain partial. CI/live acceptance pending.
+
+OB-L2 observed logical Day Chat reply/review attribution, retry token counts, active time, staged photo count and coarse food-row calorie-edit categories implemented; My Foods final save attribution and remaining outcome coverage partial; CI/live acceptance pending.

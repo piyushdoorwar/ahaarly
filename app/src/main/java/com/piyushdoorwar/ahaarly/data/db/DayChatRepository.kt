@@ -419,6 +419,7 @@ class DayChatRepository(
     ): String? {
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
+        learning?.photoCount = unresolved.imagePaths().size
         if (unresolved.reply_failure == ReplyFailure.AMBIGUOUS_PRODUCT) return ReplyFailure.AMBIGUOUS_PRODUCT
         val mealRequest = dao.actionsForMessage(turnId).firstOrNull { it.type == PLAN_MEAL_REQUEST }
         val mealLink = mealRequest?.mealLink(PLAN_MEAL_REQUEST)

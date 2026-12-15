@@ -34,12 +34,20 @@ data class LearningSummary(
     // OB-L2: initial request reason and monotonic first nonblank streamed text, per execution.
     val initialRouteReason: String = "",
     val firstTextMs: Long? = null,
+    val photoCount: Int? = null,
+    val activeMs: Long? = null,
+    val editBucket: String = "",
 ) {
     fun sanitized(): LearningSummary? {
         if (initialRouteReason !in setOf("", "text", "photo", "escalation") ||
             (initialRouteReason.isNotEmpty() && attempts == 0) ||
             (firstTextMs != null && (initialRouteReason.isEmpty() || firstTextMs !in 0L..3_600_000L)) ||
-            (outcome in setOf("confirmed", "user_edited", "discarded", "review_blocked") && initialRouteReason.isNotEmpty())) return null
+            (outcome in setOf("confirmed", "discarded") && initialRouteReason.isNotEmpty() && !costMatched) ||
+            (outcome in setOf("user_edited", "review_blocked") && initialRouteReason.isNotEmpty())) return null
+        if (photoCount != null && photoCount !in 0..32 || activeMs != null && activeMs !in 0L..3_600_000L ||
+            firstTextMs != null && activeMs != null && firstTextMs > activeMs ||
+            editBucket !in setOf("", "0", "<10%", "10-30%", ">30%") ||
+            editBucket.isNotEmpty() && outcome != "user_edited") return null
         if (skill !in skills || outcome !in outcomes || error !in errors) return null
         if (promptVersion.isNotEmpty() && !version.matches(promptVersion)) return null
         if (tier.isNotEmpty() && tier !in ClaudeErrorReason.tiers) return null
@@ -47,11 +55,11 @@ data class LearningSummary(
             listOf(inputTokens, outputTokens, cacheWriteTokens, cacheReadTokens).any { it !in 0L..100_000_000L }) return null
         if (modelVersion !in models || knownCostMicros !in 0L..1_000_000_000L || pricedCalls !in 0..32 || unknownCostCalls !in 0..32) return null
         if (validationFailures !in 0..32) return null
-        if (costMatched && outcome != "confirmed") return null
+        if (costMatched && outcome !in setOf("confirmed", "discarded")) return null
         if (qualityObserved && outcome in setOf("confirmed", "user_edited", "discarded", "review_blocked")) return null
         if (taskExecutions !in 0..32 || (taskComplete && taskExecutions == 0)) return null
-        if (taskExecutions > 0 && outcome !in setOf("proposal_ready", "confirmed")) return null
-        if (outcome == "confirmed" && taskExecutions > 0 && !costMatched) return null
+        if (taskExecutions > 0 && outcome !in setOf("proposal_ready", "confirmed", "discarded", "reply_ready")) return null
+        if (outcome in setOf("confirmed", "discarded") && taskExecutions > 0 && !costMatched) return null
         return this
     }
 
@@ -82,6 +90,7 @@ internal class LearningExecution(private val startNanos: Long = System.nanoTime(
     var cacheWrite = 0L
     var cacheRead = 0L
     var retry = false
+    var photoCount: Int? = null
     private var initialRouteReason = ""
     private var firstTextMs: Long? = null
     fun recordRoute(reason: com.piyushdoorwar.ahaarly.core.chat.RouteReason) {
@@ -112,7 +121,9 @@ internal class LearningExecution(private val startNanos: Long = System.nanoTime(
                 knownCost.movePointRight(6).setScale(0, java.math.RoundingMode.HALF_UP).toLong(),
                 priced, unknown + (attempts - priced - unknown).coerceAtLeast(0),
                 validationFailures = validationFailures, qualityObserved = true,
-                initialRouteReason = initialRouteReason, firstTextMs = firstTextMs))
+                initialRouteReason = initialRouteReason, firstTextMs = firstTextMs,
+                photoCount = photoCount?.takeIf { it in 0..32 },
+                activeMs = ((endNanos - startNanos) / 1_000_000L).takeIf { it in 0L..3_600_000L }))
 }
 
 /** Only bounded, sanitized cost attribution is checkpointed. No raw IDs, chat data or tool arguments. */
@@ -155,8 +166,13 @@ internal class LearningReceiptStore(
     // Keep only fields that the review attribution actually reads, and use a valid
     // receipt outcome even for a failed prefix (the execution outcome is recorded separately).
     private fun receipt(summary: LearningSummary): LearningSummary = LearningSummary(
-        skill = "food_proposal", outcome = "proposal_ready",
+        skill = summary.skill, outcome = "proposal_ready",
         promptVersion = summary.promptVersion, tier = summary.tier, modelVersion = summary.modelVersion,
+        attempts = summary.attempts, lookups = summary.lookups, corrections = summary.corrections,
+        escalations = summary.escalations, inputTokens = summary.inputTokens, outputTokens = summary.outputTokens,
+        cacheWriteTokens = summary.cacheWriteTokens, cacheReadTokens = summary.cacheReadTokens,
+        initialRouteReason = summary.initialRouteReason, firstTextMs = summary.firstTextMs,
+        photoCount = summary.photoCount, activeMs = summary.activeMs,
         knownCostMicros = summary.knownCostMicros, pricedCalls = summary.pricedCalls,
         unknownCostCalls = summary.unknownCostCalls, taskExecutions = summary.taskExecutions,
         taskComplete = summary.taskComplete,
@@ -219,8 +235,8 @@ internal class LearningReceiptStore(
     }
 
     /** Same local unanswered message across explicit retries. Only a digest is checkpointed. */
-    @Synchronized fun recordTurn(turnKey: String, proposalKey: String?, summary: LearningSummary, generation: Long) {
-        if (generation != epoch || summary.sanitized() == null) return
+    @Synchronized fun recordTurn(turnKey: String, proposalKey: String?, summary: LearningSummary, generation: Long): LearningSummary? {
+        if (generation != epoch || summary.sanitized() == null) return null
         loadAndPrune()
         val key = digest("turn", turnKey)
         val previous = retryChains.remove(key)?.summary.takeIf { summary.retry }
@@ -228,8 +244,36 @@ internal class LearningReceiptStore(
         val priced = (previous?.pricedCalls ?: 0) + summary.pricedCalls
         val unknown = (previous?.unknownCostCalls ?: 0) + summary.unknownCostCalls
         val micros = (previous?.knownCostMicros ?: 0L) + summary.knownCostMicros
-        val withinBounds = count <= 32 && priced <= 32 && unknown <= 32 && micros <= 1_000_000_000L
+        val attempts = (previous?.attempts ?: 0) + summary.attempts
+        val lookups = (previous?.lookups ?: 0) + summary.lookups
+        val corrections = (previous?.corrections ?: 0) + summary.corrections
+        val escalations = (previous?.escalations ?: 0) + summary.escalations
+        val input = (previous?.inputTokens ?: 0) + summary.inputTokens
+        val output = (previous?.outputTokens ?: 0) + summary.outputTokens
+        val cacheWrite = (previous?.cacheWriteTokens ?: 0) + summary.cacheWriteTokens
+        val cacheRead = (previous?.cacheReadTokens ?: 0) + summary.cacheReadTokens
+        val withinBounds = count <= 32 && priced <= 32 && unknown <= 32 && micros <= 1_000_000_000L &&
+            listOf(attempts, lookups, corrections, escalations).all { it <= 32 } &&
+            listOf(input, output, cacheWrite, cacheRead).all { it <= 100_000_000L }
+        val completePrefix = withinBounds && (!summary.retry || previous?.taskComplete == true)
+        val active = if (!completePrefix || summary.activeMs == null) null
+            else if (previous == null) summary.activeMs
+            else previous.activeMs?.let { (it + summary.activeMs).takeIf { total -> total <= 3_600_000L } }
+        val route = if (!completePrefix) "" else previous?.initialRouteReason ?: summary.initialRouteReason
+        val firstText = if (active == null || route.isEmpty()) null
+            else if (previous == null) summary.firstTextMs
+            else previous.firstTextMs ?: summary.firstTextMs?.let { previous.activeMs!! + it }
         val combined = receipt(summary.copy(
+            attempts = if (withinBounds) attempts else summary.attempts,
+            lookups = if (withinBounds) lookups else summary.lookups,
+            corrections = if (withinBounds) corrections else summary.corrections,
+            escalations = if (withinBounds) escalations else summary.escalations,
+            inputTokens = if (withinBounds) input else summary.inputTokens,
+            outputTokens = if (withinBounds) output else summary.outputTokens,
+            cacheWriteTokens = if (withinBounds) cacheWrite else summary.cacheWriteTokens,
+            cacheReadTokens = if (withinBounds) cacheRead else summary.cacheReadTokens,
+            photoCount = if (completePrefix && (previous == null || previous.photoCount == summary.photoCount)) summary.photoCount else null,
+            initialRouteReason = route, firstTextMs = firstText, activeMs = active,
             taskExecutions = if (withinBounds) count else 1,
             taskComplete = withinBounds && (!summary.retry || previous?.taskComplete == true),
             pricedCalls = if (withinBounds) priced else summary.pricedCalls,
@@ -245,7 +289,9 @@ internal class LearningReceiptStore(
             "reply_ready" -> Unit
             else -> put(retryChains, LearningReceiptEntry(key, now(), combined))
         }
-        checkpoint()
+        val saved = checkpoint()
+        return if (saved && summary.outcome == "reply_ready")
+            combined.copy(outcome = "reply_ready") else null
     }
 
     @Synchronized fun take(key: String): LearningSummary? {
@@ -270,8 +316,8 @@ internal class LearningReceiptStore(
 }
 
 internal fun learningReviewSummary(outcome: String, promptVersion: String?, model: String?,
-    syncPending: Boolean, matched: LearningSummary?): LearningSummary {
-    val receipt = matched?.takeIf { outcome == "confirmed" }
+    syncPending: Boolean, matched: LearningSummary?, editBucket: String = ""): LearningSummary {
+    val receipt = matched?.takeIf { outcome in setOf("confirmed", "discarded") }
     return LearningSummary(skill = "food_proposal", outcome = outcome,
         promptVersion = receipt?.promptVersion ?: promptVersion.orEmpty(),
         tier = receipt?.tier.orEmpty(),
@@ -279,6 +325,25 @@ internal fun learningReviewSummary(outcome: String, promptVersion: String?, mode
         knownCostMicros = receipt?.knownCostMicros ?: 0,
         pricedCalls = receipt?.pricedCalls ?: 0,
         unknownCostCalls = receipt?.unknownCostCalls ?: 0,
+        attempts = receipt?.attempts ?: 0, lookups = receipt?.lookups ?: 0,
+        corrections = receipt?.corrections ?: 0, escalations = receipt?.escalations ?: 0,
+        inputTokens = receipt?.inputTokens ?: 0, outputTokens = receipt?.outputTokens ?: 0,
+        cacheWriteTokens = receipt?.cacheWriteTokens ?: 0, cacheReadTokens = receipt?.cacheReadTokens ?: 0,
+        initialRouteReason = receipt?.initialRouteReason.orEmpty(), firstTextMs = receipt?.firstTextMs,
+        photoCount = receipt?.photoCount, activeMs = receipt?.activeMs, editBucket = editBucket,
         syncPending = syncPending, costMatched = receipt != null,
         taskExecutions = receipt?.taskExecutions ?: 0, taskComplete = receipt?.taskComplete ?: false)
+}
+
+/** OB-L2: only a coarse relative edit category leaves the device. Zero baseline changes are unknown. */
+internal fun calorieEditBucket(before: Double, after: Double): String {
+    if (!before.isFinite() || !after.isFinite() || before < 0 || after < 0) return ""
+    if (before == after) return "0"
+    if (before == 0.0) return ""
+    val percent = kotlin.math.abs(after - before) / before * 100
+    return when {
+        percent < 10 -> "<10%"
+        percent <= 30 -> "10-30%"
+        else -> ">30%"
+    }
 }

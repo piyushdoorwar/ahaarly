@@ -4,6 +4,43 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LearningTelemetryTest {
+    @Test fun `OB-L2 logical reply adds retry metrics and preserves original photo count`() {
+        val store = LearningReceiptStore()
+        val generation = store.generation()
+        val first = LearningSummary(outcome = "provider_failure", attempts = 1, inputTokens = 20,
+            initialRouteReason = "photo", photoCount = 2, activeMs = 100, pricedCalls = 1)
+        assertNull(store.recordTurn("turn", null, first, generation))
+        val reply = requireNotNull(store.recordTurn("turn", null, first.copy(outcome = "reply_ready",
+            retry = true, initialRouteReason = "text", firstTextMs = 30, activeMs = 80), generation))
+        assertEquals(2, reply.taskExecutions)
+        assertTrue(reply.taskComplete)
+        assertEquals(40L, reply.inputTokens)
+        assertEquals(2, reply.photoCount!!)
+        assertEquals("photo", reply.initialRouteReason)
+        assertEquals(130L, reply.firstTextMs!!)
+        assertEquals(180L, reply.activeMs!!)
+        assertNotNull(reply.sanitized())
+        val partial = requireNotNull(store.recordTurn("missing", null, first.copy(outcome = "reply_ready", retry = true), generation))
+        assertFalse(partial.taskComplete)
+        assertNull(partial.activeMs)
+        assertNull(partial.photoCount)
+    }
+
+    @Test fun `OB-L2 discarded review consumes cost and edit buckets reveal no calories`() {
+        val store = LearningReceiptStore()
+        val summary = LearningSummary(outcome = "proposal_ready", attempts = 1, inputTokens = 5, photoCount = 0, activeMs = 5)
+        store.recordTurn("turn", "proposal", summary, store.generation())
+        val review = learningReviewSummary("discarded", null, null, false, store.take("proposal"))
+        assertTrue(review.costMatched)
+        assertEquals(5L, review.inputTokens)
+        assertNotNull(review.sanitized())
+        assertNull(store.take("proposal"))
+        assertEquals("0", calorieEditBucket(100.0, 100.0))
+        assertEquals("<10%", calorieEditBucket(100.0, 109.0))
+        assertEquals("10-30%", calorieEditBucket(100.0, 70.0))
+        assertEquals(">30%", calorieEditBucket(100.0, 0.0))
+        assertEquals("", calorieEditBucket(0.0, 5.0))
+    }
     @Test fun `OB-L2 captures initial route and first nonblank text once across provider calls`() {
         val execution = LearningExecution(0L).apply {
             attempts = 1

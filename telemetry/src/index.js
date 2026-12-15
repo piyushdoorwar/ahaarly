@@ -214,14 +214,15 @@ async function handleAndroidTelemetry(request, env) {
         continue;
       }
       const summary = sanitizeLearning(rawEvent.learning);
-      if (!summary) return Response.json({ error: "invalid_learning_summary" }, { status: 400 });
+      if (!summary || (name === "message_outcome" && (summary.outcome !== "reply_ready" || summary.taskExecutions === 0 || summary.qualityObserved || summary.costMatched))) return Response.json({ error: "invalid_learning_summary" }, { status: 400 });
       // No install/account identifier, country, device data, stack, or arbitrary content.
       prepared.push({ dataPoint: {
         indexes: ["learning"],
         blobs: ["learning", name, appVersion, "", summary.skill.startsWith("my_food_") ? "my_foods" : "day_chat", summary.skill, summary.promptVersion,
-          summary.outcome, summary.tier, name === "turn_execution" ? summary.initialRouteReason : "", "", "", "", "", summary.error, summary.modelVersion,
+          summary.outcome, summary.tier, summary.initialRouteReason, summary.photoCount === null ? "" : String(summary.photoCount), summary.editBucket,
+          summary.activeMs === null ? "" : "active_measured", "", summary.error, summary.modelVersion,
           name === "turn_execution" ? executionQuality(summary) : ""],
-        doubles: [1, finiteMetric(rawEvent.durationMs ?? 0, 3_600_000), name === "turn_execution" ? (summary.firstTextMs ?? -1) : -1, ...summary.values,
+        doubles: [1, summary.activeMs ?? finiteMetric(rawEvent.durationMs ?? 0, 3_600_000), summary.firstTextMs ?? -1, ...summary.values,
           summary.retry ? 1 : 0, summary.knownCostMicros, summary.pricedCalls, summary.unknownCostCalls, summary.syncPending ? 1 : 0, summary.costMatched ? 1 : 0, summary.validationFailures, summary.taskExecutions, summary.taskComplete ? 1 : 0],
       } });
       continue;

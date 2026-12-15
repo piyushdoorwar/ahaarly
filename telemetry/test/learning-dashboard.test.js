@@ -96,3 +96,15 @@ test("OB-L2 routing timing excludes unknown and legacy samples", () => {
   assert.match(query, /if\(double3 >= 0, 1, 0\)/);
   assert.match(query, /NULLIF/);
 });
+
+
+test("OB-L2 logical outcomes and edit buckets do not mix execution denominators", () => {
+  const q = dashboard.panels.find(p => p.id === 73).targets[0].query;
+  assert.match(q, /blob2 = 'message_outcome'/);
+  assert.match(q, /blob2 = 'proposal_review'/);
+  assert.ok(!q.includes("'turn_execution'"));
+  assert.match(q, /double20 = 1 AND double15 = 0/);
+  const edit = dashboard.panels.find(p => p.id === 74).targets[0].query;
+  assert.match(edit, /blob8 = 'user_edited'/);
+  assert.match(edit, /blob12 IN/);
+});

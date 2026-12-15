@@ -968,6 +968,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution().apply {
                 skill = "my_food_editor"
                 this.retry = retry != null
+                photoCount = turn.photos.size
             }
             var qualityOutcome = "local_failure"
             var qualityError = "local_failure"

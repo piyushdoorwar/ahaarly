@@ -214,8 +214,10 @@ class AppTelemetry(
             preferenceMutex.withLock {
                 if (enabled && !disabledMarker.exists() && learningReceipts.isCurrent(generation) &&
                     runCatching { settings.values.first().diagnosticsEnabled }.getOrDefault(false)) {
-                    event.learning?.let { learningReceipts.recordTurn(turnId, proposalId, it, generation) }
+                    val completed = event.learning?.let { learningReceipts.recordTurn(turnId, proposalId, it, generation) }
                     recordLearning(event, generation)
+                    if (completed != null) recordLearning(TelemetryEvent("learning", "message_outcome",
+                        durationMs = completed.activeMs?.toDouble() ?: 0.0, learning = completed), generation)
                 }
             }
         }
@@ -233,7 +235,7 @@ class AppTelemetry(
 
     /** RSI-03: review signals are separate from execution samples, never model-error labels. */
     internal suspend fun recordReview(outcome: String, promptVersion: String?, model: String?, syncPending: Boolean = false,
-        proposalId: String? = null) {
+        proposalId: String? = null, editBucket: String = "") {
         val generation = learningGeneration()
         withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             preferenceMutex.withLock {
@@ -241,9 +243,10 @@ class AppTelemetry(
                     runCatching { settings.values.first().diagnosticsEnabled }.getOrDefault(false)) {
                     val receipt = if (proposalId != null && outcome in setOf("confirmed", "discarded"))
                         learningReceipts.take(proposalId) else null
+                    val review = com.piyushdoorwar.ahaarly.core.telemetry.learningReviewSummary(
+                        outcome, promptVersion, model, syncPending, receipt, editBucket)
                     recordLearning(TelemetryEvent("learning", "proposal_review", screen = "day_chat",
-                        learning = com.piyushdoorwar.ahaarly.core.telemetry.learningReviewSummary(
-                            outcome, promptVersion, model, syncPending, receipt)), generation)
+                        durationMs = review.activeMs?.toDouble() ?: 0.0, learning = review), generation)
                 }
             }
         }
