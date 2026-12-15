@@ -220,6 +220,18 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         await CommitAsync(transaction, cancellation);
     }
 
+    // AV-11: reserve the check under the same product lock as edit/apply/approval.
+    // The lock is released before contacting Anthropic.
+    internal async Task ReserveAiCheckAsync(AdminAiCheck check, string expectedDocument, CancellationToken cancellation)
+    {
+        await using var transaction = await LockAsync([check.Barcode], cancellation);
+        var draft = await PendingDraftForWriteAsync(check.Barcode, check.DraftId, cancellation);
+        if (draft.Action == "retire" || draft.Document != expectedDocument)
+            throw new CatalogConflict("This draft changed. Reload before starting a new check.");
+        database.AiChecks.Add(check);
+        await CommitAsync(transaction, cancellation);
+    }
+
     internal async Task<Guid> ReviseDraftAsync(string barcode, Guid id, ProductData product,
         string reason, string actor, string channel, CancellationToken cancellation,
         IReadOnlyDictionary<string, FieldSource>? applied = null, Guid? aiCheckId = null)
