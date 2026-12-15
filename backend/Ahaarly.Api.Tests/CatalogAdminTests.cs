@@ -743,7 +743,13 @@ public sealed class CatalogAdminTests
             barcode = CatalogFixtures.Barcode, changes = new { nutrients = new { sodium = 150 }, nutritionClassification = "food", nutritionClassificationEvidence = "Pack identifies roasted chana snack." },
             reason = "Updated label",
         });
-        Assert.Contains("Previously 120", await operatorClient.GetStringAsync(ReviewUrl));
+        var reviewHtml = await operatorClient.GetStringAsync(ReviewUrl);
+        Assert.Contains("Previously 120", reviewHtml);
+        Assert.Contains("data-review-baseline", reviewHtml);
+        Assert.Contains("data-review-proposal", reviewHtml);
+        Assert.Contains("data-change-summary", reviewHtml);
+        Assert.Contains("field-change-label", reviewHtml);
+        Assert.Contains("Changed</small>", reviewHtml);
         Assert.Equal(HttpStatusCode.Found, (await PostForm(operatorClient,
             ReviewUrl + "/approve/" + update.GetProperty("draftId").GetString(), new())).StatusCode);
         var current = await Tool(operatorClient, "get_product", new { barcode = CatalogFixtures.Barcode });

@@ -240,3 +240,37 @@ main:has([data-review-queue]) [data-action-receipt] { position: sticky; top: 0; 
 @media (pointer: coarse), (max-width: 600px) {
   .catalog-product > a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* WS-14c: product editing and draft review workspaces. */
+.editor-section h2 { font-size: 16px; }
+.editor-section > p { font-size: 13px; }
+.editor-section > h2 + p { margin-bottom: var(--space-s); }
+.editor-section .fields { gap: var(--space-l); }
+.editor-section .fields.nutrients { gap: var(--space-m); }
+.editor-actions, .review-decision { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-m); gap: var(--space-s); }
+.editor-actions { justify-content: space-between; }
+.action-hint { flex: 1 1 180px; font-size: 12px; }
+.action-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
+.editor-actions .admin-form-status, .review-decision .admin-form-status { flex: 0 0 100%; }
+.review-detail-summary { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-m); align-items: baseline; }
+.review-detail-summary strong { color: var(--ink); }
+.review-workspace { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.review-workspace.without-baseline { grid-template-columns: minmax(0,1fr); }
+.review-proposals { display: grid; gap: var(--space-m); min-width: 0; }
+.review-workspace .comparison { min-width: 0; margin-bottom: 0; }
+.comparison-heading { display: grid; gap: var(--space-xs); margin-bottom: var(--space-m); }
+.comparison-heading h2 { font-size: 18px; overflow-wrap: anywhere; }
+.comparison-heading small { color: var(--muted); font-weight: 500; }
+.comparison-heading p { margin: 0; }
+.comparison-section { margin-top: var(--space-l); padding-top: var(--space-m); border-top: 1px solid var(--border); min-width: 0; }
+.comparison-section h3 { margin: 0; font-size: 14px; color: var(--ink); }
+.change-summary { font-weight: 600; color: var(--accent); margin-top: var(--space-s); }
+.review-workspace .facts .changed { box-shadow: inset 3px 0 var(--accent); }
+.field-change-label { display: block; color: var(--accent); font-weight: 600; font-size: 11px; }
+.review-workspace + .panel { margin-top: var(--space-l); }
+@media (min-width: 1100px) and (min-height: 700px) and (pointer: fine) {
+  .editor-actions, .review-decision { position: sticky; bottom: 0; z-index: 1; }
+  main:has(.editor-actions), main:has(.review-decision) { scroll-padding-bottom: 120px; }
+  .product-editor :is(input, select, textarea, summary, button), .review-workspace :is(a, button, summary) { scroll-margin-bottom: 120px; }
+}
+@media (max-width: 1100px) { .review-workspace { grid-template-columns: minmax(0,1fr); } }

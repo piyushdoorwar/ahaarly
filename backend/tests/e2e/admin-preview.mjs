@@ -155,6 +155,10 @@ try {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.getByRole("link", { name: "Add product" }).click();
   await page.getByRole("heading", { name: "Add product" }).waitFor();
+  assert.equal(await page.locator(".product-editor .editor-section").count(), 4);
+  assert.equal(await page.locator(".editor-actions [type=submit], .editor-actions button:not([type])").count(), 1);
+  assert.equal(await page.locator(".editor-actions .admin-form-status").count(), 1);
+  assert.equal(await page.locator(".editor-actions").evaluate(el=>getComputedStyle(el).position), "sticky");
   for (const [name, value] of Object.entries({
     barcode: "1234567890128",
     name: "Masala Chana",
@@ -197,6 +201,7 @@ try {
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     assert.equal(await page.locator("html").evaluate(el => el.scrollWidth), 320);
+    assert.equal(await page.locator(".editor-actions").evaluate(el=>getComputedStyle(el).position), "static");
     const ratios = await nutritionPreview.locator(".nutrition-pill").evaluateAll(pills => {
       function lum(color) {
         const values = color.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>n/255)
@@ -376,10 +381,27 @@ try {
   await page.getByText("MCP proposal", { exact: false }).waitFor();
   await page.getByRole("heading", { name: "Approved version 1 · LI-2026-2" }).waitFor();
   await page.getByRole("heading", { name: "Draft preview · LI-2026-2" }).waitFor();
+  assert.equal(await page.locator("[data-review-baseline]").count(), 1);
+  assert.equal(await page.locator("[data-review-proposal]").count(), 1);
+  const changedFacts = page.locator("[data-review-proposal] .facts");
+  assert(await changedFacts.locator(".changed").count() > 0);
+  assert.equal(await changedFacts.locator(":scope > div").first().evaluate(el=>el.classList.contains("changed")), true);
+  assert.match(await changedFacts.locator(".changed").first().innerText(), /Changed/);
+  assert.match(await page.locator("[data-change-summary]").innerText(), /changed field/);
+  assert.equal(await page.locator(".review-decision .admin-form-status").count(), 1);
+  const baselineBox = await page.locator("[data-review-baseline]").boundingBox();
+  const proposalBox = await page.locator("[data-review-proposal]").boundingBox();
+  assert(baselineBox.x < proposalBox.x && Math.abs(baselineBox.y-proposalBox.y)<4);
   assert.equal(await page.locator(".admin-copy-value").innerText(), "01234567890128");
   await page.setViewportSize({ width: 393, height: 852 });
   assert(await page.getByRole("button", { name: "Copy barcode", exact: true }).evaluate(node => node.getBoundingClientRect().height) >= 44);
+  assert.equal(await page.locator("html").evaluate(el=>el.scrollWidth),393);
+  assert.equal(await page.locator(".review-decision").evaluate(el=>getComputedStyle(el).position),"static");
+  await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
+  await page.screenshot({path:join(output,"admin-review-detail-mobile-dark.png"),fullPage:true});
   await page.setViewportSize({ width: 1320, height: 920 });
+  await page.screenshot({path:join(output,"admin-review-detail-dark.png"),fullPage:true});
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
   await page.screenshot({ path: join(output, "admin-review.png"), fullPage: true });
   await measuredAdminPost(page, page.getByRole("button", { name: "Approve", exact: true }), "approve-update", {mode:"ordinary"});
   await page.getByText("No drafts match these filters.").waitFor();

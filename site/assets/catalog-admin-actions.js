@@ -194,7 +194,10 @@ for (const form of forms) {
     });
     window.addEventListener("pageshow", refreshBulk);
     refreshBulk();
-  } else form.append(status);
+  } else {
+    const actionBar = form.matches("[data-admin-action-bar]") ? form : form.querySelector("[data-admin-action-bar]");
+    (actionBar || form).append(status);
+  }
 
   // Block repeat activation before native submission starts. A second native
   // navigation attempt may otherwise interrupt the first in some browsers.
