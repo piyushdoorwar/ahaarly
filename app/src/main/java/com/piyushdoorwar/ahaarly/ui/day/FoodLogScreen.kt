@@ -29,8 +29,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -450,17 +448,19 @@ private fun LogEntryRow(
                 Text(macros, color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
                 if (!writing) entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
             }
-            Box {
-                HeaderIcon(AppIcons.more, "Options for ${entry.name}", Modifier, enabled = !busy, onClick = { menuOpen = true })
-                DropdownMenu(expanded = menuOpen && !busy, onDismissRequest = { menuOpen = false }) {
-                    fun select(action: () -> Unit): () -> Unit = { menuOpen = false; action() }
-                    DropdownMenuItem(text = { Text("Edit") }, onClick = select(onEdit))
-                    if (entry.source != "my_food") DropdownMenuItem(text = { Text("Save to My Foods") },
-                        leadingIcon = { Icon(painterResource(AppIcons.savedFood), null) }, onClick = select(onSaveFood))
-                    if (onOpenChat != null) DropdownMenuItem(text = { Text("Open in chat") }, onClick = select(onOpenChat))
-                    if (retryable && !writing) DropdownMenuItem(text = { Text("Retry sync") }, onClick = select(onRetry))
-                    DropdownMenuItem(text = { Text("Remove", color = colors.danger) }, onClick = select(onRemove))
-                }
+            val optionsOpener = remember { FocusRequester() }
+            val optionsFocus = rememberModalFocusOwner()
+            optionsFocus.RestoreWhenClosed(menuOpen)
+            HeaderIcon(AppIcons.more, "Options for ${entry.name}", Modifier.focusRequester(optionsOpener), enabled = !busy,
+                onClick = { optionsFocus.capture(optionsOpener); menuOpen = true })
+            // LK-21: entry options open in the shared action sheet, like every other action list.
+            if (menuOpen && !busy) ActionSheet(onDismiss = { menuOpen = false }, title = entry.name) {
+                fun select(action: () -> Unit): () -> Unit = { menuOpen = false; action() }
+                ActionSheetRow("Edit", onClick = select(onEdit))
+                if (entry.source != "my_food") ActionSheetRow("Save to My Foods", onClick = select(onSaveFood))
+                if (onOpenChat != null) ActionSheetRow("Open in chat", onClick = select(onOpenChat))
+                if (retryable && !writing) ActionSheetRow("Retry sync", onClick = select(onRetry))
+                ActionSheetRow("Remove", danger = true, onClick = select(onRemove))
             }
         }
         if (retryable || writing || entry.sync_error == "Health Connect permission not granted") {
