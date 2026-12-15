@@ -184,7 +184,9 @@ Local OCR-rule-read contributions remain blocked pending real-pack calibration.
 The second diagram expands the AI architecture. Solid arrows describe implemented
 foreground execution and isolated control paths; dashed arrows denote future integration
 or deliberately inactive boundaries. The learning subsystem is implemented in code and
-tested independently, **not registered in production startup**.
+tested independently, **not registered in production startup**: the background worker
+starts only in the isolated `LearningSandbox` environment with `LearningWorker:Enabled`, and
+the versioned learning schema migration is a separate maintenance step, never run by deploy.
 
 ![Ahaarly AI execution and controlled improvement](docs/architecture/ahaarly-learning.svg)
 
@@ -226,13 +228,13 @@ flowchart TB
 
     subgraph Learning["◆ Isolated .NET learning foundations · not deployed"]
         Draft["Typed inactive candidate / engineering triage / daily evidence"]
-        Jobs["Checkpointed jobs · leases / budgets / retries"]
+        Jobs["Checkpointed jobs · sandbox-only worker · leases / budgets / retries"]
         Offline["Offline held-out fixture evaluation"]
         Governance["Review · reject / request changes · immutable successor"]
         Monitor["Aggregate regression policy and monitoring history"]
         Control["Persistent pause / kill and concurrency fence"]
         Retention["Bounded stale-evidence retention"]
-        LearningDB[("Separate LearningDraftDb model · learning schema")]
+        LearningDB[("Separate LearningDraftDb · versioned learning schema · restricted worker / reviewer roles")]
         Draft -->|"Lesson candidates without evidence conflicts"| Jobs --> Offline --> Governance
         Draft -->|"Engineering-only investigations"| Governance
         Governance -->|"New draft only"| Draft
