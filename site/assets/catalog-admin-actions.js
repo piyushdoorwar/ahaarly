@@ -81,6 +81,36 @@ if (receipt) {
   window.addEventListener("pageshow", event => { if (event.persisted) receipt.remove(); });
 }
 
+// WS-14 acceptance: reveal the current destination in the narrow horizontal nav
+// without moving the document or stealing keyboard focus.
+const adminNav = document.querySelector('nav[aria-label="Admin"]');
+function revealAdminDestination() {
+  const link = adminNav?.querySelector('[aria-current="page"]');
+  if (!link || adminNav.scrollWidth <= adminNav.clientWidth) return;
+  const viewport = adminNav.getBoundingClientRect(), bounds = link.getBoundingClientRect();
+  if (bounds.left < viewport.left) adminNav.scrollLeft += bounds.left - viewport.left;
+  else if (bounds.right > viewport.right) adminNav.scrollLeft += bounds.right - viewport.right;
+}
+revealAdminDestination();
+window.addEventListener("resize", revealAdminDestination);
+window.addEventListener("pageshow", revealAdminDestination);
+document.fonts?.ready.then(revealAdminDestination);
+
+// Keep the sticky desktop toolbar below the actual committed receipt height.
+const bulkBar = document.querySelector("[data-bulk-toolbar]");
+function updateQueueStickyInset() {
+  if (!bulkBar) return;
+  const height = receipt?.isConnected ? receipt.getBoundingClientRect().height : 0;
+  const margin = height ? parseFloat(getComputedStyle(receipt.firstElementChild || receipt).marginBottom) || 0 : 0;
+  bulkBar.style.setProperty("--receipt-inset", (height + margin) + "px");
+}
+if (bulkBar) {
+  updateQueueStickyInset();
+  if (receipt && typeof ResizeObserver !== "undefined") new ResizeObserver(updateQueueStickyInset).observe(receipt);
+  window.addEventListener("resize", updateQueueStickyInset);
+  window.addEventListener("pageshow", updateQueueStickyInset);
+}
+
 // WS-08: bounded tab-local continuity for the explicit queue -> review -> queue
 // journey. No mutation, form values, credentials, or raw search text in storage.
 const queueStateKey = "ahaarlyReviewQueuePosition";
@@ -134,7 +164,8 @@ function restoreQueue() {
     // Respect changed viewport geometry. Don't leave the focused row under a sticky receipt.
     const bounds = link.getBoundingClientRect();
     const outer = viewport === document.scrollingElement ? {top: 0, bottom: innerHeight} : viewport.getBoundingClientRect();
-    const top = Math.max(outer.top, receipt?.getBoundingClientRect().bottom || 0);
+    const barBottom = bulkBar && getComputedStyle(bulkBar).position === "sticky" ? bulkBar.getBoundingClientRect().bottom : 0;
+    const top = Math.max(outer.top, receipt?.getBoundingClientRect().bottom || 0, barBottom);
     if (bounds.top < top) viewport.scrollTop -= top - bounds.top + 8;
     else if (bounds.bottom > outer.bottom) viewport.scrollTop += bounds.bottom - outer.bottom + 8;
     // Make the restored focus visible horizontally on narrow tables.

@@ -625,6 +625,11 @@ try {
   for (const id of [firstBulk,secondBulk])
     await page.locator('tr[data-review-row="' + id + '"] input[name=draft]').check();
   assert.match(await bulkToolbar.locator("[data-bulk-count]").innerText(), /^2 selected/);
+  // Confirm the selected action bar remains reachable after scrolling the queue.
+  await page.locator("main").evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  const toolbarBounds = await bulkToolbar.boundingBox();
+  const mainBounds = await page.locator("main").boundingBox();
+  assert(toolbarBounds.y>=mainBounds.y-1 && toolbarBounds.y+toolbarBounds.height<=mainBounds.y+mainBounds.height+1,"Selected action toolbar remains visible while scrolling");
   await page.screenshot({path:join(output,"admin-review-bulk-selected.png"),fullPage:true});
   await measuredAdminPost(page, page.getByRole("button", {name:"Approve selected drafts",exact:true}),
     "bulk-approve", {mode:"throttled"});
@@ -672,7 +677,15 @@ try {
         await page.setViewportSize({width,height:852});
         assert.equal(await page.locator("html").evaluate(el=>el.scrollWidth),width,route+" "+colorScheme+" "+width);
         assert.equal(await page.locator(".band").evaluate(el=>getComputedStyle(el).backgroundImage),"none");
-        if (width<=393) assert(await page.locator('nav[aria-label="Admin"] a').first().evaluate(el=>el.getBoundingClientRect().height)>=44);
+        if (width<=393) {
+          assert(await page.locator('nav[aria-label="Admin"] a').first().evaluate(el=>el.getBoundingClientRect().height)>=44);
+          await page.waitForFunction(()=>{
+            const nav=document.querySelector('nav[aria-label="Admin"]'), link=nav.querySelector('[aria-current="page"]');
+            const a=nav.getBoundingClientRect(), b=link.getBoundingClientRect();
+            return b.left>=a.left-2 && b.right<=a.right+2;
+          });
+          assert.equal(await page.locator(".status-bar").evaluate(el=>getComputedStyle(el).whiteSpace),"nowrap");
+        }
         if (["learning","reports","deletions"].includes(name) && width!==320)
           await page.screenshot({path:join(output,"admin-operations-"+name+"-"+colorScheme+"-"+width+".png"),fullPage:true});
       }

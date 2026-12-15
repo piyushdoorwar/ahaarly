@@ -567,7 +567,7 @@ internal static partial class AdminViews
                 <header class="band"><div><h1>{heading}</h1><p>{H(description)}</p></div>
                     <span class="avatar" role="img" aria-label="{H(email)}" title="{H(email)}">{H(initials)}</span></header>
                 <main id="content" tabindex="-1"><div class="content">{(ResultNotice(http) is { Length: > 0 } receipt ? $"<div data-action-receipt>{receipt}</div>" : "")}{body}</div></main>
-                <footer class="status-bar">Ahaarly Admin <span aria-hidden="true">·</span> API {H(version)}</footer>
+                <footer class="status-bar" title="Ahaarly Admin · API {H(version)}">Ahaarly Admin <span aria-hidden="true">·</span> API {H(version)}</footer>
                 </div></body></html>
                 """;
             await Results.Content(html, "text/html; charset=utf-8", statusCode: code).ExecuteAsync(http);

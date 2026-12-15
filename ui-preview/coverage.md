@@ -80,3 +80,5 @@ WS-14c: actual admin review comparison and product editor screenshots; browser c
 WS-14d: real admin overview priorities and demand status links, active filter, narrow layout and light/dark/phone demand screenshots; HTTP integration verifies filtered ranked demand and existing authorization/evidence behavior. CI/live acceptance pending.
 
 WS-14e: authenticated seven-destination shared-shell audit across light/dark and desktop/393/320 widths; operations screenshots for learning, reports and deletions; populated learning/report HTTP assertions retain existing approval and privacy checks. Default operations screenshot fixture is disabled/empty; populated visual acceptance and full CI pending.
+
+WS-14 visual acceptance follow-up: reviewed item-5 real desktop/narrow captures; scrolled bulk toolbar and active horizontal navigation visibility assertions, single-line footer. Original fixture timing samples 1.6–11.6 ms (8/8 within 400 ms). Follow-up CI and live visual acceptance pending.

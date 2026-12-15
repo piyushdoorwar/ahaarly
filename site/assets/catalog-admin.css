@@ -330,3 +330,10 @@ main:has([data-review-queue]) [data-action-receipt] { position: sticky; top: 0; 
   .demand-filter { min-height: 44px; }
   .operations-card .check { min-height: 44px; }
 }
+
+/* WS-14 acceptance: keep bulk controls reachable in long queues; leave mobile in normal flow. */
+.status-bar { display: block; line-height: 33px; white-space: nowrap; text-overflow: ellipsis; }
+@media (min-width: 1024px) and (min-height: 600px) and (pointer: fine) {
+  .review-bulk-actions { position: sticky; top: var(--receipt-inset, 0px); z-index: 1; }
+  main:has([data-bulk-toolbar]) .review-table :is(a, input, select) { scroll-margin-top: 120px; }
+}
