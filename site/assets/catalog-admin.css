@@ -264,6 +264,10 @@ main:has([data-review-queue]) [data-action-receipt] { position: sticky; top: 0; 
 .comparison-heading p { margin: 0; }
 .comparison-section { margin-top: var(--space-l); padding-top: var(--space-m); border-top: 1px solid var(--border); min-width: 0; }
 .comparison-section h3 { margin: 0; font-size: 14px; color: var(--ink); }
+.review-flags { list-style: none; margin: var(--space-s) 0 0; padding: 0; display: grid; gap: var(--space-xs); }
+.review-flags li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs); color: var(--ink); }
+.review-flags li span { color: var(--muted); }
+.review-flags-empty { margin: var(--space-s) 0 0; color: var(--muted); }
 .change-summary { font-weight: 600; color: var(--accent); margin-top: var(--space-s); }
 .review-workspace .facts .changed { box-shadow: inset 3px 0 var(--accent); }
 .field-change-label { display: block; color: var(--accent); font-weight: 600; font-size: 11px; }

@@ -1757,3 +1757,11 @@ display of `fieldSources`, no checks on approved products and no seeder checks i
 The check calls Anthropic through the official Anthropic .NET SDK (NuGet `Anthropic`,
 stable 13.21.0, published 2026-12-14), which supports the web search server tool, so
 the plain-HTTP fallback in AV-08 is not used. Terms impact: as stated in spec 35.
+
+## 2026-12-15 AV-10 sodium and salt rule
+
+The catalog stores sodium (mg) and has no salt field, so "sodium and salt consistent"
+is checked as: sodium per 100 units may not exceed what 100 g of pure salt holds
+(39,340 mg, salt being 39.34% sodium). A higher value is flagged as a likely grams to
+milligrams slip. If a salt field is added later, the rule compares the two directly
+(salt = sodium x 2.5 / 1000).

@@ -388,6 +388,7 @@ internal static partial class AdminViews
                     {(draft.Reason is null ? "" : $"<p>{H(draft.Reason)}</p>")}
                     <section class="comparison-section"><h3>Product and nutrient values</h3>{Facts(product, current?.Product)}</section>
                     <section class="comparison-section"><h3>Nutrition assessment</h3>{AdminNutritionPreview.Proposal(product, current, action: draft.Action)}</section>
+                    {RuleChecks(product, draft.Action)}
                     {(changed ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>""" : "")}
                     <form class="actions review-decision" data-admin-action-bar method="post" action="{Link($"/admin/review/{barcode}/approve/{draft.Id}")}">
                         <button class="primary" {(changed ? $"""disabled aria-describedby="approval-blocked-{draft.Id}" """ : "")}>Approve</button>
