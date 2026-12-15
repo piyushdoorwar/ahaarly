@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 
 private val AhaarlyShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(6.dp), // DESIGN.md: chips and compact tags use 6dp corners
     medium = RoundedCornerShape(12.dp),
     large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(24.dp),
@@ -35,7 +35,7 @@ fun AhaarlyTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composabl
         secondary = c.accent,
         onSecondary = c.onAccent,
         secondaryContainer = c.primaryTint,
-        onSecondaryContainer = c.ink,
+        onSecondaryContainer = c.accent, // DESIGN.md: selected chips and segments use primaryTint with primary text
         tertiary = c.accent,
         onTertiary = c.onAccent,
         tertiaryContainer = c.primaryTint,

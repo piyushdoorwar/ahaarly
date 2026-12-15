@@ -39,6 +39,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
 @Composable
 internal fun ChatActionCard(
@@ -199,8 +200,8 @@ internal fun ChatActionCard(
         Modifier.padding(start = AhaarlySpacing.xxl), color = colors.muted, style = MaterialTheme.typography.bodySmall)
     if (open && savesFood) {
         FlowRow(Modifier.padding(start = AhaarlySpacing.xxl), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-            AssistChip(enabled = feedback.enabled, onClick = { startReview(FoodReviewOperation.PREPARE) { openReview() } }, label = { Text("Save") })
-            AssistChip(enabled = feedback.enabled, onClick = ::dismissReview, label = { Text("Not now") })
+            AssistChip(enabled = feedback.enabled, onClick = { startReview(FoodReviewOperation.PREPARE) { openReview() } }, label = { ChipLabel("Save") })
+            AssistChip(enabled = feedback.enabled, onClick = ::dismissReview, label = { ChipLabel("Not now") })
         }
     } else if (open && (copy || canReview)) {
         TextButton(enabled = if (copy) !busy else feedback.enabled, onClick = {

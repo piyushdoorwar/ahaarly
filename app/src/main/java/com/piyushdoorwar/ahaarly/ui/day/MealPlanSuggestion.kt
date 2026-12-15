@@ -24,6 +24,7 @@ import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import java.time.LocalDate
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
 internal fun mealPlanSuggestionText(today: LocalDate, selected: LocalDate?, enabled: Boolean,
     dismissed: String?, projection: MealPlanProjection, hasLogged: Boolean): String? {
@@ -49,7 +50,7 @@ internal fun MealPlanSuggestion(text: String, onSend: () -> Unit, onDismiss: () 
     val feedback = planSuggestionFeedback(text, busy, generating, error)
     Column(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AssistChip(onClick = onSend, enabled = feedback.enabled, label = { Text(feedback.label) })
+            AssistChip(onClick = onSend, enabled = feedback.enabled, label = { ChipLabel(feedback.label) })
             IconButton(onClick = onDismiss, enabled = !busy) { Icon(painterResource(AppIcons.close), contentDescription = "Dismiss meal plan suggestion") }
         }
         feedback.detail?.let {

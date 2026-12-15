@@ -13,6 +13,7 @@ import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
 /** SK-62 and OC-01: use the stored snapshot in the shared outcome surface. */
 @Composable
@@ -38,7 +39,7 @@ internal fun SavedFoodInfoFollowUps(current: FoodReference?, enabled: Boolean,
     if (current == null) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         AssistChip(enabled = enabled, onClick = { onLogPortion(current.food.claudeServing + " " + current.food.label) },
-            label = { Text("Log a portion") })
-        AssistChip(enabled = enabled, onClick = { onEdit(current) }, label = { Text("Edit") })
+            label = { ChipLabel("Log a portion") })
+        AssistChip(enabled = enabled, onClick = { onEdit(current) }, label = { ChipLabel("Edit") })
     }
 }

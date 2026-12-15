@@ -14,6 +14,7 @@ class ThemeContrastTest {
             contrast(name, "composer text", colors.ink, colors.surface, 4.5)
             contrast(name, "quiet controls", colors.muted, colors.surfaceRaised, 4.5)
             contrast(name, "links", colors.accent, colors.surfaceSubtle, 4.5)
+            contrast(name, "selected chip text", colors.accent, colors.primaryTint, 4.5)
             contrast(name, "send button boundary", colors.primary, colors.surface, 3.0)
             contrast(name, "field boundary on surface", colors.fieldBorder, colors.surface, 3.0)
             contrast(name, "field boundary on background", colors.fieldBorder, colors.background, 3.0)

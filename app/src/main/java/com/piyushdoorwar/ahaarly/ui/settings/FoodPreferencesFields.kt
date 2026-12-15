@@ -29,6 +29,7 @@ import com.piyushdoorwar.ahaarly.core.model.PreferenceCatalog
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.util.Locale
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
 @Composable
 internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onChange: (FoodPreferences) -> Unit) {
@@ -50,7 +51,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
             val options = PreferenceCatalog.diets + listOfNotNull(value.diet?.takeUnless { it in PreferenceCatalog.diets }?.let { it to it })
             options.forEach { (id, label) ->
                 FilterChip(selected = value.diet == id, onClick = { onChange(value.copy(diet = id.takeUnless { it == value.diet })) },
-                    label = { Text(label) }, enabled = enabled)
+                    label = { ChipLabel(label) }, enabled = enabled)
             }
         }
         PreferenceChips("Additional restrictions", PreferenceCatalog.addOns, value.addOns, enabled) {
@@ -77,7 +78,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             value.avoidedFoods.forEach { food ->
                 FilterChip(selected = true, onClick = { onChange(value.copy(avoidedFoods = value.avoidedFoods - food)) },
-                    label = { Text("$food ×") }, enabled = enabled)
+                    label = { ChipLabel("$food ×") }, enabled = enabled)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -102,7 +103,7 @@ private fun PreferenceChips(title: String, options: Map<String, String>, selecte
             (options + (selected - options.keys).associateWith { it }).forEach { (id, label) ->
                 FilterChip(selected = id in selected, onClick = {
                     onChange(if (id in selected) selected - id else selected + id)
-                }, label = { Text(label) }, enabled = enabled)
+                }, label = { ChipLabel(label) }, enabled = enabled)
             }
         }
     }

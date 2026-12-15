@@ -43,6 +43,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
 internal enum class PackagedReviewIssue(val message: String) {
     DETAILS("Complete the required product details."),
@@ -150,7 +151,7 @@ internal fun PackagedPortion(
                 FoodDatePicker(day, today, enabled = true) { day = it }
                 OutlinedTextField(time, { time = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm), optional") },
                     singleLine = true, isError = issue == PackagedReviewIssue.TIME)
-                FilterChip(selectMeal, { selectMeal = !selectMeal }, label = { Text("Meal · ${meal.label}") },
+                FilterChip(selectMeal, { selectMeal = !selectMeal }, label = { ChipLabel("Meal · ${meal.label}") },
                     leadingIcon = { Icon(painterResource(meal.icon()), null) })
                 if (selectMeal) MealType.entries.forEach { option ->
                     TextButton(onClick = { meal = option; selectMeal = false }) { Text(option.label) }

@@ -37,6 +37,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlinx.coroutines.CancellationException
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
 /** Explicit searches only; offline results are never guessed from saved foods. */
 @Composable
@@ -121,7 +122,7 @@ internal fun CatalogDiscovery(onDismiss: () -> Unit, onMatch: (BarcodeMatch) -> 
                     thresholds.forEach { rule ->
                         FilterChip(rule.id in selected, {
                             selected = if (rule.id in selected) selected - rule.id else selected + rule.id
-                        }, modifier = Modifier.heightIn(min = 48.dp), label = { Text(if (rule.id == "contains_trans_fat") "Trans-fat concern" else rule.label) },
+                        }, modifier = Modifier.heightIn(min = 48.dp), label = { ChipLabel(if (rule.id == "contains_trans_fat") "Trans-fat concern" else rule.label) },
                             enabled = !busy && opening == null)
                     }
                 }

@@ -20,6 +20,7 @@ import com.piyushdoorwar.ahaarly.data.db.packagedShareId
 import com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
 internal data class PackagedReceiptRow(
     val entry: FoodEntry, val capture: PackagedSave, val state: String,
@@ -80,10 +81,10 @@ internal fun PackagedOutcomeRow(product: PackagedReceiptRow, enabled: Boolean, h
         state == "different" && hasSavedFood || state == "ready" && product.entry.my_food_id == null) {
         FlowRow(Modifier.padding(start = AhaarlySpacing.xxl), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             if (state in setOf("created", "matched") && hasSavedFood)
-                AssistChip(enabled = enabled, onClick = onView, label = { Text("View") })
-            if (state == "created") AssistChip(enabled = enabled, onClick = onUndo, label = { Text("Undo") })
-            if (state == "different") AssistChip(enabled = enabled, onClick = onUpdate, label = { Text("Update saved food") })
-            if (state == "ready") AssistChip(enabled = enabled, onClick = onSave, label = { Text("Save to My Foods") })
+                AssistChip(enabled = enabled, onClick = onView, label = { ChipLabel("View") })
+            if (state == "created") AssistChip(enabled = enabled, onClick = onUndo, label = { ChipLabel("Undo") })
+            if (state == "different") AssistChip(enabled = enabled, onClick = onUpdate, label = { ChipLabel("Update saved food") })
+            if (state == "ready") AssistChip(enabled = enabled, onClick = onSave, label = { ChipLabel("Save to My Foods") })
         }
     }
 }
