@@ -1,6 +1,7 @@
 # 35 AI-assisted catalog review in `/admin`
 
-Status: Draft 2026-12-15. Nothing built. Extends the review queue of
+Status: Approved 2026-12-15 (Piyush asked for it to be built). Implementation in progress
+on main. Extends the review queue of
 [27 Shared food catalog](27-shared-food-catalog.md) (SC-11, SC-12, SC-12a) and keeps its
 source rule (SC-01) unchanged. Open points are AV-Q1..AV-Q4 in
 [open questions](open-questions.md).

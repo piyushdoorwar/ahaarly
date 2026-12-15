@@ -1747,3 +1747,13 @@ Approved by Piyush: five-slice admin-only design refresh using shared theme toke
   check through the catalog MCP server from the operator's chat app (SC-24), kept as is,
   but it does not show the result next to the draft or record per-field sources.
   Terms impact: one sentence in section 13 and the Privacy Policy (spec 35).
+
+## 2026-12-15 Spec 35 approved for build
+
+Approved by Piyush: build AV-01..AV-22 on main. The open questions AV-Q1..AV-Q4 stay
+open; the build follows the spec as written, which already matches their proposed
+defaults (per-serving page values converted on the server under AV-09; no Android
+display of `fieldSources`, no checks on approved products and no seeder checks in v1).
+The check calls Anthropic through the official Anthropic .NET SDK (NuGet `Anthropic`,
+stable 13.21.0, published 2026-12-14), which supports the web search server tool, so
+the plain-HTTP fallback in AV-08 is not used. Terms impact: as stated in spec 35.
