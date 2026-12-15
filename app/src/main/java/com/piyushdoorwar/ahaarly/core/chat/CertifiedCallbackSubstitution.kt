@@ -23,7 +23,7 @@ internal data class ReadCallbackRequest(val callback: ReadCallback, val action: 
  * Inactive adapter contract. A future native owner must serialize this entire attempt
  * with authoritative state/permission changes and cancellation, and use the SAME ordinary
  * tool, validator and budget checks, not an alternative executor. No production adapter
- * is registered here. A returned outcome is evidence, not permission to write.
+ * is registered here; NativeSavedFoodShadow is synthetic-only. A returned outcome is evidence, not permission to write.
  */
 internal interface CertifiedReadAdapter {
     fun currentContext(): ReuseContext

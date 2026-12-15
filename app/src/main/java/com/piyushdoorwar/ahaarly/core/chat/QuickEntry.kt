@@ -137,8 +137,7 @@ internal object QuickEntry {
             unit = v.unit(words[0])
             if (unit in setOf("serving", "portion") && folded(ref.food.unit.orEmpty()).removeSuffix("s") != unit) return null
         }
-        val values = ref.food.scale(amount, unit) ?: return null
-        if (values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true }) return null
+        val values = validatedSavedFoodScale(ref.food, amount, unit) ?: return null
         return QuickItem.Food(requireNotNull(ref.food.name), amount, unit, meal, values, ref)
     }
     fun examples(library: List<FoodReference>, glassMl: Double, bottleMl: Double?,
