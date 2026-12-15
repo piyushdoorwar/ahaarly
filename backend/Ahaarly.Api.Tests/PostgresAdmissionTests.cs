@@ -30,6 +30,127 @@ public sealed class IsolatedPostgresFactAttribute : FactAttribute
 public sealed class PostgresAdmissionTests(ITestOutputHelper output)
 {
     [IsolatedPostgresFact]
+    public async Task AV_11_18_two_origins_serialize_quota_key_lifecycle_and_atomic_application()
+    {
+        var port = int.Parse(Environment.GetEnvironmentVariable("AHAARLY_TEST_POSTGRES_PORT")!);
+        var name = "ahaarly_av_" + Guid.NewGuid().ToString("N");
+        var connection = new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1", Port = port, Username = "postgres", Database = "postgres",
+            Pooling = false, Timeout = 5, CommandTimeout = 15,
+        };
+        await using var owner = new NpgsqlConnection(connection.ConnectionString);
+        await owner.OpenAsync();
+        await using (var create = new NpgsqlCommand($"CREATE DATABASE {name}", owner))
+            await create.ExecuteNonQueryAsync();
+        connection.Database = name;
+        try
+        {
+            using var keys = new CatalogAdminTests.AccessIssuer();
+            var config = AdminAiReviewTests.Configured();
+            config["AdminAi:DailyChecks"] = "1";
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var anthropic = new AdminAiReviewTests.FakeAnthropic
+            {
+                Review = async ct =>
+                {
+                    entered.TrySetResult();
+                    await release.Task.WaitAsync(ct);
+                    return AdminAiCheckTests.Reply(AdminAiCheckTests.Review("""
+                        {"flags":[],"suggestions":[{"field":"protein_g","value":20,"url":"BRAND","quote":"Protein 20 g","basis":"per_100g","servingAmount":0,"servingUnit":"none","barcodeOnPage":"same"}],"identity":{"sameProduct":"yes","reason":"Same pack."}}
+                        """));
+                }
+            };
+            await using var first = await AdminAiReviewTests.OriginAsync(keys, config, anthropic.Register, connection.ConnectionString);
+            await using var second = await AdminAiReviewTests.OriginAsync(keys, config, anthropic.Register, connection.ConnectionString);
+            using var a = AdminAiReviewTests.Admin(first, keys.Token());
+            using var b = AdminAiReviewTests.Admin(second, keys.Token());
+            Assert.Equal(HttpStatusCode.Found, (await AdminAiReviewTests.PostForm(a, "/admin/settings/ai", AdminAiReviewTests.SaveKey())).StatusCode);
+            Assert.Equal(HttpStatusCode.Found, (await AdminAiReviewTests.PostForm(a, "/admin/review/new", AdminAiReviewTests.ProductForm())).StatusCode);
+            Guid draftId;
+            string barcode;
+            await using (var scope = first.Factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+                var draft = await db.Drafts.AsNoTracking().SingleAsync();
+                draftId = draft.Id; barcode = draft.Barcode;
+            }
+            var path = $"/admin/review/{barcode}/check/{draftId}";
+            var requestId = Guid.CreateVersion7();
+            var form = new Dictionary<string, string> { ["requestId"] = requestId.ToString("D") };
+            var running = AdminAiReviewTests.PostForm(a, path, form);
+            try
+            {
+                await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.Equal(HttpStatusCode.Conflict, (await AdminAiReviewTests.PostForm(b, path, form)).StatusCode);
+                Assert.Equal(HttpStatusCode.Conflict, (await AdminAiReviewTests.PostForm(b, path, [])).StatusCode);
+                Assert.Equal(HttpStatusCode.Conflict, (await AdminAiReviewTests.PostForm(b, "/admin/settings/ai", new() { ["intent"] = "remove" })).StatusCode);
+                await using var scope = second.Factory.Services.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+                Assert.Equal("pending", (await db.AiChecks.AsNoTracking().SingleAsync()).Outcome);
+            }
+            finally { release.TrySetResult(); }
+            Assert.Equal(HttpStatusCode.Found, (await running).StatusCode);
+            Assert.Equal(HttpStatusCode.Found, (await AdminAiReviewTests.PostForm(b, path, form)).StatusCode);
+            Assert.Equal((HttpStatusCode)429, (await AdminAiReviewTests.PostForm(b, path, [])).StatusCode);
+            Assert.Single(anthropic.Requests);
+
+            // Fail the receipt update at the database boundary; the entire revision
+            // transaction must roll back, regardless of SQL command ordering.
+            await using var fault = new NpgsqlConnection(connection.ConnectionString);
+            await fault.OpenAsync();
+            await using (var install = new NpgsqlCommand("""
+                CREATE FUNCTION catalog.fail_ai_apply() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW."AppliedAt" IS NOT NULL THEN RAISE EXCEPTION 'synthetic apply failure'; END IF;
+                    RETURN NEW;
+                END; $$;
+                CREATE TRIGGER fail_ai_apply BEFORE UPDATE ON catalog.admin_ai_checks
+                FOR EACH ROW EXECUTE FUNCTION catalog.fail_ai_apply();
+                """, fault))
+                await install.ExecuteNonQueryAsync();
+            var apply = $"/admin/review/{barcode}/apply/{requestId}";
+            try
+            {
+                using var failed = await AdminAiReviewTests.PostForm(a, apply, new() { ["apply"] = "0" });
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+                await using var scope = first.Factory.Services.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+                Assert.Equal(draftId, (await db.Drafts.AsNoTracking().SingleAsync()).Id);
+                Assert.Null((await db.AiChecks.AsNoTracking().SingleAsync()).AppliedAt);
+                Assert.Empty(await db.Audit.Where(row => row.Action == "update_draft").ToListAsync());
+            }
+            finally
+            {
+                await using var remove = new NpgsqlCommand("DROP TRIGGER fail_ai_apply ON catalog.admin_ai_checks; DROP FUNCTION catalog.fail_ai_apply();", fault);
+                await remove.ExecuteNonQueryAsync();
+            }
+            var attempts = await Task.WhenAll(
+                AdminAiReviewTests.PostForm(a, apply, new() { ["apply"] = "0" }),
+                AdminAiReviewTests.PostForm(b, apply, new() { ["apply"] = "0" }));
+            Assert.Single(attempts, result => result.StatusCode == HttpStatusCode.Found);
+            Assert.Single(attempts, result => result.StatusCode == HttpStatusCode.Conflict);
+            await using (var scope = first.Factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+                var revision = await db.Drafts.AsNoTracking().SingleAsync(row => row.ReviewedAt == null);
+                Assert.NotEqual(draftId, revision.Id);
+                Assert.Equal(20m, ProductRules.Read(revision.Document).Nutrients!["protein_g"]);
+                Assert.NotNull((await db.AiChecks.AsNoTracking().SingleAsync()).AppliedAt);
+                Assert.Single(await db.Audit.Where(row => row.Action == "update_draft").ToListAsync());
+                Assert.Empty(await db.Products.ToListAsync());
+            }
+            Assert.Equal(HttpStatusCode.Found, (await AdminAiReviewTests.PostForm(b, "/admin/settings/ai", new() { ["intent"] = "remove" })).StatusCode);
+        }
+        finally
+        {
+            await using var drop = new NpgsqlCommand($"DROP DATABASE {name} WITH (FORCE)", owner);
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
+    [IsolatedPostgresFact]
     public async Task GA_11a_RL_30_returning_signins_lock_waits_fifo_capacity_and_session_lifecycle()
     {
         var port = int.Parse(Environment.GetEnvironmentVariable("AHAARLY_TEST_POSTGRES_PORT")!);
