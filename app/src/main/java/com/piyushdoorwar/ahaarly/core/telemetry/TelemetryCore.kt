@@ -49,10 +49,18 @@ data class TelemetryStackFrame(
 
 /** RSI-03: only counts of actually observed persisted record identities. */
 @Serializable
-data class WriteAuditSummary(val checked: Int, val duplicates: Int, val unobserved: Int) {
+data class WriteAuditSummary(
+    val checked: Int, val duplicates: Int, val unobserved: Int,
+    val source: String = "nutrition_sync", val conflicts: Int = 0, val reconciled: Int = 0,
+) {
     fun sanitized(): WriteAuditSummary? = takeIf {
         checked in 0..10_000 && duplicates in 0..checked && unobserved in 0..10_000 &&
-            checked + unobserved in 1..10_000
+            checked + unobserved in 1..10_000 &&
+            source in setOf("nutrition_sync", "hydration_sync") &&
+            conflicts in 0..10_000 && reconciled in 0..10_000 &&
+            conflicts + reconciled <= checked + unobserved &&
+            (source != "nutrition_sync" || conflicts == 0 && reconciled == 0) &&
+            (source != "hydration_sync" || duplicates <= conflicts)
     }
 }
 

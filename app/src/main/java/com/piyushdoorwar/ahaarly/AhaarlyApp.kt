@@ -81,7 +81,7 @@ class AppContainer internal constructor(
     internal val backup = BackupRepository(app, database, settings, photos)
     internal val drive = DriveBackup(app, backup, settings, syncSource, versionName.orEmpty(), telemetry)
     internal val driveScheduler = DriveSyncScheduler(app, drive, database, settings)
-    val drinks = DrinkRepository(database, writeHealth ?: health, settings)
+    val drinks = DrinkRepository(database, writeHealth ?: health, settings, telemetry::startNutritionWriteAudit)
     val chat = DayChatRepository(database, photos, claude, health, telemetry,
         lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } })
     internal val packaged = com.piyushdoorwar.ahaarly.data.db.PackagedSaveRepository(database, settings, versionName)

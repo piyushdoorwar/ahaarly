@@ -227,7 +227,9 @@ internal fun classifyDrinkReceipt(
     }
     if (relevant.isEmpty()) return DrinkReceiptDecision.REPLAY
     val expected = hydrationRecord(drink)
-    val found = relevant.singleOrNull() ?: return DrinkReceiptDecision.CONFLICT
+    // Identical read rows do not constitute distinct persisted records.
+    // Conflicting payloads for a single identity still fail closed.
+    val found = relevant.distinct().singleOrNull() ?: return DrinkReceiptDecision.CONFLICT
     return if (found.metadata.clientRecordVersion == drink.syncVersion &&
         found.startTime == expected.startTime && found.endTime == expected.endTime &&
         found.startZoneOffset == expected.startZoneOffset && found.endZoneOffset == expected.endZoneOffset &&

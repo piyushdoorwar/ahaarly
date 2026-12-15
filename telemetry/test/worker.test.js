@@ -263,6 +263,29 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(ctx.androidPoints[3].blobs[4],"my_foods");
   });
 
+  it("RSI-03 hydration observations isolate conflicts and reconciliation without identities", async () => {
+    const ctx=createTestEnv();
+    const audit={source:"hydration_sync",checked:1,duplicates:1,unobserved:0,conflicts:1,reconciled:0,recordId:"private-record"};
+    const payload={installId:"7c9e6679-7425-40de-944b-e07fc1f90ae7",appVersion:"0.3.3",sdkInt:35,
+      events:[{category:"learning",name:"write_audit",writeAudit:audit}]};
+    const send=()=>worker.fetch(jsonRequest("/telemetry/v1/android",payload),ctx.env);
+    assert.equal((await send()).status,202);
+    assert.equal(ctx.androidPoints[0].blobs[5],"hydration_sync");
+    assert.deepEqual(ctx.androidPoints[0].doubles,[1,1,1,0,1,0]);
+    assert.ok(!JSON.stringify(ctx.androidPoints[0]).includes("private-record"));
+    assert.ok(!JSON.stringify(ctx.androidPoints[0]).includes(payload.installId));
+    audit.reconciled=1;
+    assert.equal((await send()).status,400);
+    audit.reconciled=0;
+    audit.conflicts=0;
+    assert.equal((await send()).status,400);
+    Object.assign(audit,{checked:0,duplicates:0,unobserved:1,reconciled:1});
+    assert.equal((await send()).status,202);
+    assert.deepEqual(ctx.androidPoints[1].doubles,[1,0,0,1,0,1]);
+    audit.source="private";
+    assert.equal((await send()).status,400);
+  });
+
   it("RSI-03 stores only bounded duplicate observations and rejects impossible counts", async () => {
     const ctx=createTestEnv();
     const payload={installId:"7c9e6679-7425-40de-944b-e07fc1f90ae7",appVersion:"0.3.3",sdkInt:35,

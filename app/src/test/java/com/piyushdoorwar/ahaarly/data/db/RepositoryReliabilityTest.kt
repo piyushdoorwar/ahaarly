@@ -544,6 +544,50 @@ class RepositoryReliabilityTest {
             true, 250.0)
     }
 
+    @Test fun `RSI-03 DH-16 hydration audit separates unobserved initial write and reconciled retry`() = runBlocking {
+        val audits = mutableListOf<com.piyushdoorwar.ahaarly.core.telemetry.WriteAuditSummary>()
+        val audited = DrinkRepository(db, health, settings, startWriteAudit = { { audits += it } })
+        val drink = recentDrink()
+        settings.value = settings.value.copy(dashboardSources = setOf(DashboardSource.HYDRATION))
+        health.enableHydrationRead(drink)
+        health.failAfterDrinkWrite = true
+        audited.save(drink)
+        assertEquals(0, health.drinkReads)
+        assertEquals(1, audits.single().unobserved)
+        assertEquals("hydration_sync", audits.single().source)
+        health.failAfterDrinkWrite = false
+        audited.retry(drink.id)
+        assertEquals(1, health.drinkReads)
+        assertEquals(1, health.drinkWrites)
+        assertEquals(1, audits.last().reconciled)
+        assertEquals(0, audits.last().duplicates)
+        // The fake returns a manual record with no persisted provider ID.
+        assertEquals(1, audits.last().unobserved)
+        assertEquals(DRINK_SYNCED, db.drinkDao().entry(drink.id)?.status)
+    }
+
+    @Test fun `RSI-03 DH-16 conflict and revoked hydration reads have separate audit outcomes`() = runBlocking {
+        val audits = mutableListOf<com.piyushdoorwar.ahaarly.core.telemetry.WriteAuditSummary>()
+        val audited = DrinkRepository(db, health, settings, startWriteAudit = { { audits += it } })
+        val drink = recentDrink()
+        settings.value = settings.value.copy(dashboardSources = setOf(DashboardSource.HYDRATION))
+        health.enableHydrationRead(drink)
+        health.failAfterDrinkWrite = true
+        audited.save(drink)
+        health.failAfterDrinkWrite = false
+        health.hydration[drink.id] = drink.copy(volumeMl = 350.0)
+        audited.retry(drink.id)
+        assertEquals(1, audits.last().conflicts)
+        assertEquals(0, audits.last().reconciled)
+        assertEquals(1, health.drinkWrites)
+        health.hydrationRead = false
+        audited.retry(drink.id)
+        assertEquals(1, health.drinkReads)
+        assertEquals(2, health.drinkWrites)
+        assertEquals(1, audits.last().unobserved)
+        assertEquals(0, audits.last().conflicts)
+    }
+
     @Test fun `RSI-05 DH-16 lost drink response reconciles without a second write`() = runBlocking {
         val drink = recentDrink()
         settings.value = settings.value.copy(dashboardSources = setOf(DashboardSource.HYDRATION))

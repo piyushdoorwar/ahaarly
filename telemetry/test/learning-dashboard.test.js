@@ -108,3 +108,15 @@ test("OB-L2 logical outcomes and edit buckets do not mix execution denominators"
   assert.match(edit, /blob8 = 'user_edited'/);
   assert.match(edit, /blob12 IN/);
 });
+
+
+test("RSI-03 hydration write audit has separate coverage and receipt decisions", () => {
+  const q = dashboard.panels.find(p => p.id === 75).targets[0].query;
+  assert.match(q, /blob6 = 'hydration_sync'/);
+  assert.match(q, /observed_duplicate_targets/);
+  assert.match(q, /unobserved_targets/);
+  assert.match(q, /double5\) AS receipt_conflicts/);
+  assert.match(q, /double6\) AS reconciled_receipts/);
+  assert.match(q, /NULLIF\(SUM\(_sample_interval \* double2\), 0\)/);
+  assert.match(dashboard.panels.find(p=>p.id===67).targets[0].query,/blob6 = 'nutrition_sync'/);
+});

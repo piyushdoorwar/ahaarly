@@ -308,10 +308,13 @@ export function executionQuality(summary) {
 // RSI-03: actual persisted identity observations, not blocked attempts.
 export function sanitizeWriteAudit(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const {checked, duplicates, unobserved} = raw;
-  if ([checked, duplicates, unobserved].some(n=>!Number.isInteger(n)||n<0||n>10000) ||
-      duplicates>checked || checked+unobserved<1 || checked+unobserved>10000) return null;
-  return {checked, duplicates, unobserved};
+  const {checked, duplicates, unobserved, source = "nutrition_sync", conflicts = 0, reconciled = 0} = raw;
+  if ([checked, duplicates, unobserved, conflicts, reconciled].some(n=>!Number.isInteger(n)||n<0||n>10000) ||
+      duplicates>checked || checked+unobserved<1 || checked+unobserved>10000 ||
+      !["nutrition_sync","hydration_sync"].includes(source) || conflicts+reconciled>checked+unobserved ||
+      (source==="nutrition_sync" && (conflicts!==0 || reconciled!==0)) ||
+      (source==="hydration_sync" && duplicates>conflicts)) return null;
+  return {checked, duplicates, unobserved, source, conflicts, reconciled};
 }
 
 // RSI-21: independent wire layout within the existing anonymous learning pipeline.

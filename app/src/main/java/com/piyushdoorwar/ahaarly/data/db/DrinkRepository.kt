@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.db
 
 import androidx.room.withTransaction
+import com.piyushdoorwar.ahaarly.core.telemetry.WriteAuditSummary
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -35,9 +36,11 @@ class DrinkRepository internal constructor(
     private val database: AhaarlyDatabase,
     private val health: HealthSyncGateway,
     private val preferences: Flow<Settings>,
+    private val startWriteAudit: () -> (WriteAuditSummary) -> Unit = { {} },
 ) {
-    constructor(database: AhaarlyDatabase, health: HealthSyncGateway, settings: SettingsStore) :
-        this(database, health, settings.values)
+    constructor(database: AhaarlyDatabase, health: HealthSyncGateway, settings: SettingsStore,
+        startWriteAudit: () -> (WriteAuditSummary) -> Unit = { {} }) :
+        this(database, health, settings.values, startWriteAudit)
 
     private val dao = database.drinkDao()
     private val mutex = Mutex()
@@ -234,7 +237,8 @@ class DrinkRepository internal constructor(
     // Read only on explicit retry/review, with the existing hydration-read opt-in and
     // permission. Keep the dashboard's seven-day read bound; older or unavailable
     // receipts fall back to the existing stable-ID/version upsert.
-    private suspend fun reconcileDrink(entry: DrinkEntry, grants: Set<String>): DrinkReceiptDecision {
+    private suspend fun reconcileDrink(entry: DrinkEntry, grants: Set<String>,
+        observe: (Boolean?) -> Unit): DrinkReceiptDecision {
         if (!entry.mayBeSynced || health.hydrationReadPermission !in grants ||
             DashboardSource.HYDRATION !in preferences.first().dashboardSources
         ) return DrinkReceiptDecision.REPLAY
@@ -247,7 +251,13 @@ class DrinkRepository internal constructor(
                 DayBoundary.startOf(day, zone).toInstant(),
                 DayBoundary.endExclusive(day, zone).toInstant(),
             )
-            classifyDrinkReceipt(entry, records, health.ownPackageName)
+            // Use only the already authorized retry read, never an extra read for telemetry.
+            val owned = records.filter { it.metadata.dataOrigin.packageName == health.ownPackageName }
+            val duplicate = observedNutritionIdentities(setOf(entry.id),
+                owned.map { it.metadata.clientRecordId to it.metadata.id })[entry.id]
+            observe(duplicate)
+            if (duplicate == true) DrinkReceiptDecision.CONFLICT
+            else classifyDrinkReceipt(entry, records, health.ownPackageName)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -256,6 +266,11 @@ class DrinkRepository internal constructor(
     }
 
     private suspend fun sync(entry: DrinkEntry, reconcileFirst: Boolean = false) {
+        // Deletion is not a write-integrity sample. Consent generation is captured before I/O.
+        val publishAudit = if (entry.status != DRINK_DELETING) runCatching { startWriteAudit() }.getOrNull() else null
+        var observed: Boolean? = null
+        var conflict = false
+        var reconciled = false
         try {
             val grants = health.grantedPermissions()
             check(health.hydrationWritePermission in grants) {
@@ -266,12 +281,14 @@ class DrinkRepository internal constructor(
                 dao.delete(entry.id)
             } else {
                 if (reconcileFirst) {
-                    when (reconcileDrink(entry, grants)) {
+                    when (reconcileDrink(entry, grants) { observed = it }) {
                         DrinkReceiptDecision.MATCHED -> {
                             dao.update(entry.copy(status = DRINK_SYNCED, syncError = null))
+                            reconciled = true
                             return
                         }
                         DrinkReceiptDecision.CONFLICT -> {
+                            conflict = true
                             dao.update(entry.copy(syncError = "Conflicting Health Connect record; review before retrying"))
                             return
                         }
@@ -289,6 +306,16 @@ class DrinkRepository internal constructor(
             val current = dao.entry(entry.id) ?: return
             val message = if (error is IllegalStateException) error.message else null
             dao.update(current.copy(syncError = message ?: "Couldn't update Health Connect."))
+        } finally {
+            // A successful provider response alone is not a persisted identity observation.
+            // An observed older version remains an observation of the pre-replay snapshot only.
+            if (publishAudit != null) {
+                val summary = WriteAuditSummary(if (observed == null) 0 else 1,
+                    if (observed == true) 1 else 0, if (observed == null) 1 else 0,
+                    source = "hydration_sync", conflicts = if (conflict) 1 else 0,
+                    reconciled = if (reconciled) 1 else 0)
+                summary.sanitized()?.let { runCatching { publishAudit(it) } }
+            }
         }
     }
 }
