@@ -443,6 +443,7 @@ internal static partial class AdminViews
         Results.Content($"""
             <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
             <meta name="robots" content="noindex"><title>{H(title)} · Ahaarly Admin</title>
+            <link rel="icon" href="/assets/ahaarly.svg" type="image/svg+xml">
             <link rel="stylesheet" href="/assets/catalog-admin.css"></head>
             <body class="problem-page"><main class="panel problem"><img src="/assets/ahaarly.svg" alt="" width="52" height="52">
             <p>Ahaarly Admin</p><h1>{H(title)}</h1>{Notice(message, "error")}
@@ -504,6 +505,7 @@ internal static partial class AdminViews
                 <!doctype html>
                 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
                 <meta name="robots" content="noindex"><title>{H(title)} · Ahaarly Admin</title>
+                <link rel="icon" href="/assets/ahaarly.svg" type="image/svg+xml">
                 <link rel="stylesheet" href="/assets/catalog-admin.css">
                 <script src="/assets/catalog-admin-actions.js" defer></script></head>
                 <body><a class="skip" href="#content">Skip to content</a><div class="console">
