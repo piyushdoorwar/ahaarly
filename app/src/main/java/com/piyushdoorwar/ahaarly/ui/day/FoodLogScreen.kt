@@ -421,7 +421,8 @@ private fun LogEntryRow(
     }.joinToString(" · ")
     val macros = "P ${displayAmount(entry.protein_g, "g")} g  C ${displayAmount(entry.carbs_g, "g")} g  F ${displayAmount(entry.fat_g, "g")} g"
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Column(Modifier.weight(1f).heightIn(min = 48.dp).combinedClickable(enabled = !busy,
                 onClickLabel = "Edit", onClick = onEdit, onLongClickLabel = "Show entry options",
                 onLongClick = { menuOpen = true }).padding(vertical = AhaarlySpacing.xs),
@@ -431,7 +432,6 @@ private fun LogEntryRow(
                         overflow = TextOverflow.Ellipsis, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
                     Text("${displayAmount(entry.kcal, "kcal")} kcal", Modifier.alignByBaseline(), color = colors.ink,
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
-                    insightFood?.let { FoodLabelInsights(it, compact = true) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), itemVerticalAlignment = Alignment.CenterVertically) {
                     Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -448,6 +448,8 @@ private fun LogEntryRow(
                 Text(macros, color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
                 if (!writing) entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
             }
+            // LK-22: the info target must be a sibling, never nested inside Edit.
+            insightFood?.let { FoodLabelInsights(it, compact = true) }
             val optionsOpener = remember { FocusRequester() }
             val optionsFocus = rememberModalFocusOwner()
             optionsFocus.RestoreWhenClosed(menuOpen)
@@ -487,8 +489,15 @@ private fun SavedFoodPicker(foods: List<FoodReference>, onDismiss: () -> Unit, o
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 val list = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(folded(query)) }
                 if (list.isEmpty()) Text("No matching saved foods.", Modifier.padding(top = AhaarlySpacing.s))
-                list.forEach { menu -> TextButton(onClick = { onPick(menu) }) { Text(menu.food.label) } }
+                list.forEach { menu -> SavedFoodPickerRow(menu.food.label) { onPick(menu) } }
             }
         }
     }, confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+
+
+/** LK-22: one full-width target per saved food, including long wrapping names. */
+@Composable
+internal fun SavedFoodPickerRow(label: String, onPick: () -> Unit) {
+    ActionSheetRow(title = label, horizontalInset = AhaarlySpacing.s, onClick = onPick)
 }

@@ -713,6 +713,38 @@ class UiSmokeTest {
         assertEquals(1, removals)
     }
 
+    @Test fun LK_22_meal_action_and_saved_food_rows_at_large_text() {
+        var logged = 0
+        var picked = 0
+        val name = "Lunch with a long planned meal title"
+        val food = "A long saved food name with a detailed description"
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(density.density, 1.5f)) {
+                    Column(Modifier.width(240.dp)) {
+                        MealPlanActionRow("460 kcal · 24 g protein", name, MealPlanActionFeedback.AVAILABLE) { logged++ }
+                        SavedFoodPickerRow(food) { picked++ }
+                    }
+                }
+            }
+        }
+        val action = compose.onNodeWithContentDescription("Log this: $name")
+        val picker = compose.onNodeWithText(food)
+        action.assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        picker.assertHasClickAction().assertWidthIsAtLeast(240.dp).assertHeightIsAtLeast(48.dp)
+        val summary = compose.onNodeWithText("460 kcal · 24 g protein")
+        assertTrue(summary.getUnclippedBoundsInRoot().bottom <= action.getUnclippedBoundsInRoot().top)
+        assertTrue(action.getUnclippedBoundsInRoot().bottom <= picker.getUnclippedBoundsInRoot().top)
+        action.performClick()
+        assertEquals(1, logged)
+        assertEquals(0, picked)
+        picker.performClick()
+        assertEquals(1, picked)
+        assertEquals(1, logged)
+    }
+
     @Test fun LK_22_date_navigation_targets_and_disabled_future_day() {
         val today = java.time.LocalDate.parse("2026-12-12")
         compose.setContent {

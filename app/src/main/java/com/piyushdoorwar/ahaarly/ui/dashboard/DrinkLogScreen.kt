@@ -153,7 +153,7 @@ internal fun DrinkLogScreen(
             items(shown, key = { it.id }) { row ->
                 DashboardCard(row.label, AppIcons.drink, headerActions = {
                     if (row.isLoggedDrink()) {
-                        Row {
+                        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                             TooltipIconButton(AppIcons.edit, "Edit ${row.label}", enabled = !action.busy) {
                                 vm.clearError()
                                 editing = row

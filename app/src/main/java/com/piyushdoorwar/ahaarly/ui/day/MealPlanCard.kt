@@ -3,11 +3,13 @@ package com.piyushdoorwar.ahaarly.ui.day
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
@@ -52,23 +56,10 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
                 Text(meal.title, style = MaterialTheme.typography.titleMedium)
                 meal.items.forEach { item -> Text("${item.name} · ${item.portion}", style = MaterialTheme.typography.bodyMedium) }
                 val state = projection.state(PlanMealLink(stored.id, index))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${displayAmount(meal.items.sumOf { it.calories }, "kcal")} kcal · ${displayAmount(meal.items.sumOf { it.protein }, "g")} g protein",
-                        modifier = Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                    val feedback = mealPlanActionFeedback(state, active, date == today, action.busy,
-                        targeted && action.planMealIndex == index)
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
-                        when (feedback) {
-                            MealPlanActionFeedback.AVAILABLE, MealPlanActionFeedback.BLOCKED ->
-                                TextButton(enabled = feedback == MealPlanActionFeedback.AVAILABLE,
-                                    onClick = { onLog(index) }) { Text("Log this") }
-                            MealPlanActionFeedback.PREPARING, MealPlanActionFeedback.PENDING, MealPlanActionFeedback.LOGGED ->
-                                Text(feedback.label, color = if (feedback == MealPlanActionFeedback.LOGGED) colors.accent else colors.muted,
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                            MealPlanActionFeedback.HIDDEN -> Unit
-                        }
-                    }
-                }
+                val summary = "${displayAmount(meal.items.sumOf { it.calories }, "kcal")} kcal · ${displayAmount(meal.items.sumOf { it.protein }, "g")} g protein"
+                val feedback = mealPlanActionFeedback(state, active, date == today, action.busy,
+                    targeted && action.planMealIndex == index)
+                MealPlanActionRow(summary, meal.title, feedback) { onLog(index) }
             }
             HorizontalDivider(color = colors.border)
             Text(if (plan.scope == "rest_of_day") "Day total (logged + planned)" else "Day total",
@@ -100,6 +91,46 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
             } else if (discarded) {
                 Text("Kept in chat for reference. Previously logged meals and separate reviews are unchanged.",
                     color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+
+/** LK-22/40: keep the action identifiable and reachable when a two-column row is too narrow. */
+@Composable
+internal fun MealPlanActionRow(summary: String, mealTitle: String, feedback: MealPlanActionFeedback, onLog: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 260.dp || fontScale >= 1.3f
+        val summaryText: @Composable (Modifier) -> Unit = { modifier ->
+            Text(summary, modifier = modifier, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        }
+        val actionContent: @Composable (Modifier) -> Unit = { modifier ->
+            Box(modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
+                when (feedback) {
+                    MealPlanActionFeedback.AVAILABLE, MealPlanActionFeedback.BLOCKED ->
+                        TextButton(enabled = feedback == MealPlanActionFeedback.AVAILABLE, onClick = onLog,
+                            modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
+                                .semantics { contentDescription = "Log this: $mealTitle" }) { Text("Log this") }
+                    MealPlanActionFeedback.PREPARING, MealPlanActionFeedback.PENDING, MealPlanActionFeedback.LOGGED ->
+                        Text(feedback.label, color = if (feedback == MealPlanActionFeedback.LOGGED) colors.accent else colors.muted,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    MealPlanActionFeedback.HIDDEN -> Unit
+                }
+            }
+        }
+        if (stacked) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                summaryText(Modifier.fillMaxWidth())
+                actionContent(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                summaryText(Modifier.weight(1f))
+                actionContent(Modifier.weight(1f))
             }
         }
     }

@@ -65,3 +65,5 @@ merely because an entry exists here.
 LK-49: status-first Settings subpages, key/usage overflow sheets (`keyOptions`, `usageOptions`), optional health and usage detail disclosure, direct backup file actions and official legal links.
 
 LK-24/25/26 critical confirmation timing extension: synthetic ordinary food and plan-linked reviews, Usage clearing and Drive backup now exercise visible pending feedback and durable terminal states. Local writes are tested offline as local successes, explicit write failures retain the review/usage rows and retry, and failed remote backup retains restore points before retry. Slow local write fixtures keep pending state measurable. CI and physical-device acceptance remain separate; this is not a production latency measurement.
+
+LK-22/40: meal actions have contextual names and stack with enlarged text; browser geometry checks verify the targets. Food Log retry actions are siblings of the edit control; unit structure check covers nested buttons. Native saved-food picker rows and meal-action geometry are covered by component smoke tests; physical-device acceptance remains pending.

@@ -73,6 +73,8 @@ govern overlapping older requirements. [22 Assistant skills](22-assistant-skills
 governs tool contracts and validation where it overlaps 06, 13, 14, 15 and 17.
 [33 AI continuous improvement](33-ai-continuous-improvement.md) governs the shared learning lifecycle; domain contracts, consent and nutrition provenance remain authoritative.
 
+Frequent action accessibility slice (LK-22/40): Food Log separate targets, saved-food picker rows, contextual meal actions and hydration edit/delete spacing implemented; native/browser regressions added, CI and physical-device acceptance pending.
+
 Critical confirmation timing browser slice (LK-24/25/26): ordinary and plan-linked nutrition review, Usage clear and Drive backup regression coverage implemented; CI and physical-device acceptance pending. No production enablement.
 
 Cross-surface interaction polish: [Spec 30 LK-20..25](30-app-look.md#cross-surface-interaction-polish-lk-2025-approved-2026-12-12-planned) and [Spec 29 WS-08/09](29-site-refresh.md) govern planned UI improvements across Android, public site, operator console and preview. Domain integrations in 04, 07, 09, 13, 14, 17, 25, 26, 31 and release acceptance in 11 remain planned; current implementation statuses and public-site Draft scope are unchanged except as explicitly noted.

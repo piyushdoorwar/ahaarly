@@ -518,7 +518,7 @@
 .entry-heading > :first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .entry-heading > :last-child, .meal-heading > :last-child { white-space: nowrap; }
 .entry-meta .icon { width: 16px; height: 16px; }
-.log-entry { align-items: flex-start; gap: 0; }
+.log-entry { align-items: flex-start; gap: 8px; }
 .starter:active, .starter:focus-visible { box-shadow: inset 0 -3px var(--accent); }
 .drawer-brand { display: flex; align-items: center; gap: 16px; min-height: 48px; }
 .drawer-brand h2 { margin: 0; font-size: 17px; font-weight: 600; }
@@ -629,7 +629,9 @@ button.proposal-edit { min-height: 48px; }
 
 /* LK-26: reserve the meal action slot during a pending review. */
 .meal-plan-action-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(124px,42%); align-items:center; gap:8px; }
-.meal-plan-action-row > .button { width:100%; overflow-wrap:anywhere; }
+.meal-plan-action-row > .button { width:100%; min-width:48px; min-height:48px; overflow-wrap:anywhere; }
+:root[data-preview-text="large"] #app .meal-plan-action-row { grid-template-columns:minmax(0,1fr); }
+:root[data-preview-text="large"] #app .meal-plan-action-row > .button { justify-self:end; width:auto; }
 
 /* LI-10..14: wrapping pills and independent touch targets. */
 .insight-access { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }

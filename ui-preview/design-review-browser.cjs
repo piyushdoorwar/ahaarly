@@ -250,6 +250,19 @@ async function run(){
     await app.getByRole("button",{name:"Open in chat",exact:true}).click();
     await app.getByText(/Meal plan ·/).first().waitFor();
     await screenshot("plan-owning-chat-360-light");
+    // LK-22: contextual names, separate targets and a stacked enlarged-text layout.
+    await select("text","large");
+    const planActions=app.getByRole("button",{name:/^Log this: /});
+    assert.ok(await planActions.count()>=1);
+    for(const button of await planActions.all()){
+      await button.scrollIntoViewIfNeeded();
+      const bounds=await button.boundingBox();
+      assert.ok(bounds.width>=48&&bounds.height>=48);
+      const row=button.locator("..");
+      const copy=await row.locator(".col").first().boundingBox();
+      assert.ok(copy.y+copy.height<=bounds.y+1,"Enlarged meal actions must not overlap the title");
+    }
+    await select("text","normal");
     await app.getByRole("button",{name:"Chat menu",exact:true}).click();
     await app.getByRole("button",{name:"Open Profile",exact:true}).click();
     const saveProfile=app.locator("[data-profile-save]").getByRole("button",{name:"Save changes",exact:true});

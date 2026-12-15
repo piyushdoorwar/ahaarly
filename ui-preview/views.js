@@ -741,8 +741,8 @@ const Ahaarly = (() => {
         return col(node("structured", { className: "meal-plan-action-row" }, [
           col(t(meal.title, "title"), t(meal.description, "bodyMedium", "muted")),
           projection.state === "pending" && projection.reviewIndex >= 0
-            ? button("Review pending", busy ? null : open("review", {source:"chat",message:projection.reviewIndex}), "text")
-            : feedback.label && button(feedback.label, feedback.enabled ? ["fixturePlanAction", index, i] : null, "text")
+            ? {...button("Review pending", busy ? null : open("review", {source:"chat",message:projection.reviewIndex}), "text"), accessibleLabel:"Review pending: " + meal.title}
+            : feedback.label && {...button(feedback.label, feedback.enabled ? ["fixturePlanAction", index, i] : null, "text"), accessibleLabel:feedback.label + ": " + meal.title}
         ]));
       }),
       active && t("Nothing is logged until you confirm a meal.", "label", "muted"),
@@ -1048,16 +1048,15 @@ const Ahaarly = (() => {
             const drink = s.drinks.find(d => d.foodEntryId === f.id);
             const writing = ui.foodWrites?.includes(f.id);
             const pcFat = ["P " + number(f.p) + " g", "C " + number(f.c) + " g", "F " + number(f.f) + " g"].join("  ");
-            return node("logEntry", { name: f.name, edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy, insight:insightAccess(sx,s.foods.find(saved=>saved.id===f.myFoodId),"saved",true) }, [
+            return col(node("logEntry", { name: f.name, edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy, insight:insightAccess(sx,s.foods.find(saved=>saved.id===f.myFoodId),"saved",true) }, [
               row("entry-heading", t(f.name, "bodyLarge"), t(number(f.kcal) + " kcal", "label")),
               row("entry-meta", foodSourceIcon(f) && glyph(foodSourceIcon(f)),
                 t([portion(f), f.time, drink && number(drink.amount) + " mL"].filter(Boolean).join(" · "), "bodyMedium", "muted"),
                 writing ? statusLine("Saving to Health Connect", "running") : !f.synced && statusLine("Not in Health Connect", "failed")),
               t(pcFat, "label", "muted"),
-              !writing && f.syncError && t(f.syncError, "label", "warning"),
-              !f.synced && row("", button("Retry sync", ui.busy ? null : ["retryFood", f.id], "text"),
-                !writing && f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", ui.busy ? null : open("welcome"), "text"))
-            ]);
+              !writing && f.syncError && t(f.syncError, "label", "warning")
+            ]), !f.synced && row("", button("Retry sync", ui.busy ? null : ["retryFood", f.id], "text"),
+                !writing && f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", ui.busy ? null : open("welcome"), "text")));
           })]);
         })) : t("Nothing logged for this day.", "bodyMedium", "muted"),
         byDate(pending, s.date).length > 0 && section("Removal pending", byDate(pending, s.date).map(f => col(
