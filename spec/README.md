@@ -94,3 +94,5 @@ WS-08 review context reliability (Spec 29): validated review queue search/filter
 RSI-22 (Spec 33) isolated synthetic retrieval foundation: typed provider boundary, structured SQL recall, source verification, expiry/invalidation and draft-only reflection; no runtime activation. SQLite and PostgreSQL contract tests added; CI and provider evaluation pending.
 
 PB-11a (Spec 18) capacity harness slice: isolated mixed HTTP workload, configurable target checks, optional backup overlap and JSON resource/latency reports; CI smoke wired. Actual production-size VM capacity evidence and release gate remain pending.
+
+WS-08/10 follow-up (Spec 29): one-time server-confirmed admin receipts implemented; no mutation or consent change. CI/live acceptance pending.

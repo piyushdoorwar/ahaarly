@@ -39,6 +39,7 @@ builder.Services.AddHttpClient(TelemetryReporter.HttpClientName, client =>
 }).RemoveAllLoggers();
 builder.Services.AddSingleton<GoogleTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<AdminActionReceipts>();
 builder.Services.AddSingleton<ReportRateLimit>();
 builder.Services.AddHostedService<ReportRetention>();
 builder.Services.AddHostedService<DeletionRetention>();

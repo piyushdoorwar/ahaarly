@@ -490,7 +490,7 @@ internal static partial class AdminViews
                 </aside>
                 <header class="band"><div><h1>{heading}</h1><p>{H(description)}</p></div>
                     <span class="avatar" role="img" aria-label="{H(email)}" title="{H(email)}">{H(initials)}</span></header>
-                <main id="content" tabindex="-1"><div class="content">{ResultNotice(http)}{body}</div></main>
+                <main id="content" tabindex="-1"><div class="content">{(ResultNotice(http) is { Length: > 0 } receipt ? $"<div data-action-receipt>{receipt}</div>" : "")}{body}</div></main>
                 <footer class="status-bar">Ahaarly Admin <span aria-hidden="true">·</span> API {H(version)}</footer>
                 </div></body></html>
                 """;
@@ -539,15 +539,24 @@ internal static partial class AdminViews
         return $"""<p class="result-notice {kind}" role="{role}">{Icon(glyph)}<span>{H(message)}</span></p>""";
     }
 
-    // Fixed allowlisted messages only. No user text or authorization decisions from query parameters.
-    internal static IResult RedirectNotice(string path, string code) =>
-        Results.Redirect(path + (path.Contains('?') ? "&notice=" : "?notice=") + Uri.EscapeDataString(code));
+    // Called only on the committed/no-change branch of an authorized native POST.
+    internal static IResult RedirectNotice(string path, string code) => new ReceiptRedirect(path, code);
+
+    private sealed class ReceiptRedirect(string path, string code) : IResult
+    {
+        public Task ExecuteAsync(HttpContext http)
+        {
+            var token = http.RequestServices.GetRequiredService<AdminActionReceipts>()
+                .Issue(AdminAccess.Actor(http), path, code);
+            return Results.Redirect(path + (path.Contains('?') ? "&receipt=" : "?receipt=") + token).ExecuteAsync(http);
+        }
+    }
 
     private static string ResultNotice(HttpContext http)
     {
-        if (!HttpMethods.IsGet(http.Request.Method) || http.Request.Query["notice"].Count != 1) return "";
+        var code = AdminActionReceipts.Consume(http);
+        if (code is null) return "";
         var path = http.Request.Path.Value?.TrimEnd('/') ?? "";
-        var code = http.Request.Query["notice"].ToString();
         var product = path.StartsWith("/admin/catalog/", StringComparison.Ordinal) &&
             path["/admin/catalog/".Length..].Length == 14 && path["/admin/catalog/".Length..].All(char.IsAsciiDigit);
         var group = path.StartsWith("/admin/review/", StringComparison.Ordinal) &&

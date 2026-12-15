@@ -69,6 +69,18 @@ function showRecovery() {
   recovery.append(text, check, acknowledge);
   main.prepend(recovery);
 }
+// A consumed receipt must not pulse or announce again on a restored document.
+// Remove the opaque query token from the visible history without navigation.
+const receipt = document.querySelector("[data-action-receipt]");
+if (receipt) {
+  try {
+    const url = new URL(location.href);
+    url.searchParams.delete("receipt");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  } catch { /* server consumption still prevents replay on reload */ }
+  window.addEventListener("pageshow", event => { if (event.persisted) receipt.remove(); });
+}
+
 const forms = document.querySelectorAll("main form");
 for (const form of forms) {
   const status = document.createElement("p");

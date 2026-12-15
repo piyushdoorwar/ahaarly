@@ -186,10 +186,12 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.Forbidden, (await anonymous.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
 
         var published = await PostForm(admin, "/admin/catalog/new", ProductForm());
-        Assert.Equal(EditUrl + "?notice=product-published", published.Headers.Location?.ToString());
+        Assert.StartsWith(EditUrl + "?receipt=", published.Headers.Location?.ToString());
         var detail = await admin.GetStringAsync(published.Headers.Location!);
         Assert.Contains("result-notice success", detail);
         Assert.Contains("Product published.", detail);
+        Assert.DoesNotContain("Product published.", await admin.GetStringAsync(published.Headers.Location!));
+        Assert.DoesNotContain("Product published.", await admin.GetStringAsync(EditUrl + "?notice=product-published"));
         Assert.Contains("tag good", detail);
         Assert.Contains("Version history", detail);
         Assert.Contains("tag good", await admin.GetStringAsync("/admin/catalog"));
@@ -260,7 +262,7 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, "/admin/catalog/new", form, "https://other.example")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, "/admin/catalog/new", form, null)).StatusCode);
         Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
-        Assert.Equal(EditUrl + "?notice=already-exists", (await PostForm(admin, "/admin/catalog/new", form)).Headers.Location?.ToString());
+        Assert.StartsWith(EditUrl + "?receipt=", (await PostForm(admin, "/admin/catalog/new", form)).Headers.Location?.ToString());
 
         var search = await admin.GetStringAsync("/admin/catalog?q=mas+kafi");
         Assert.Contains(EditUrl, search);
@@ -787,8 +789,14 @@ public sealed class CatalogAdminTests
         Assert.Contains("Confirm rejection and enter a reason.", confirmationHtml);
         var reject = await PostForm(admin, ReviewUrl + query, new() { ["reject"] = "yes", ["reason"] = "Fixture complete" });
         Assert.Equal(HttpStatusCode.Found, reject.StatusCode);
-        Assert.Equal("/admin/review" + query + "&notice=group-rejected", reject.Headers.Location?.ToString());
-        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync(reject.Headers.Location!));
+        Assert.StartsWith("/admin/review" + query + "&receipt=", reject.Headers.Location?.ToString());
+        var receipt = reject.Headers.Location!.ToString();
+        Assert.DoesNotContain("Group rejected.", await admin.GetStringAsync("/admin/review?notice=group-rejected"));
+        Assert.DoesNotContain("Group rejected.", await admin.GetStringAsync(receipt.Replace("q=masala", "q=other")));
+        var returned = await admin.GetStringAsync(receipt);
+        Assert.Contains("No drafts match these filters.", returned);
+        Assert.Contains("Group rejected.", returned);
+        Assert.DoesNotContain("Group rejected.", await admin.GetStringAsync(receipt));
         var stale = await PostForm(admin, ReviewUrl + "/approve/" + id + query, new());
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Contains("/admin/review" + encoded, await stale.Content.ReadAsStringAsync());
@@ -1034,7 +1042,7 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, "/admin/accounts/admit", form, null)).StatusCode);
         using var unchanged = await PostForm(admin, "/admin/accounts/admit", form);
         Assert.Equal(HttpStatusCode.Found, unchanged.StatusCode);
-        Assert.Equal("/admin?notice=admission-unchanged", unchanged.Headers.Location?.OriginalString);
+        Assert.StartsWith("/admin?receipt=", unchanged.Headers.Location?.OriginalString);
         Assert.Contains("No accounts were admitted.", await admin.GetStringAsync(unchanged.Headers.Location));
         using (var scope = harness.Factory.Services.CreateScope())
         {
@@ -1045,7 +1053,7 @@ public sealed class CatalogAdminTests
         config["Accounts:Cap"] = "1";
         using var admitted = await PostForm(admin, "/admin/accounts/admit", form);
         Assert.Equal(HttpStatusCode.Found, admitted.StatusCode);
-        Assert.Equal("/admin?notice=admission-completed", admitted.Headers.Location?.OriginalString);
+        Assert.StartsWith("/admin?receipt=", admitted.Headers.Location?.OriginalString);
         Assert.Contains("Waiting accounts were admitted.", await admin.GetStringAsync(admitted.Headers.Location));
         using (var scope = harness.Factory.Services.CreateScope())
         {

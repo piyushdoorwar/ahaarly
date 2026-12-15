@@ -244,7 +244,12 @@ try {
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page.getByText("No drafts match these filters.").waitFor();
   await page.getByRole("status").filter({ hasText: "Draft approved." }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.has("receipt"), false);
   assert.equal(await page.getByRole("searchbox").inputValue(), "01234567890128");
+  await page.reload();
+  assert.equal(await page.getByRole("status").filter({ hasText: "Draft approved." }).count(), 0);
+  await page.goto("/admin/review?q=01234567890128&source=via_mcp&action=update&notice=draft-approved");
+  assert.equal(await page.getByRole("status").filter({ hasText: "Draft approved." }).count(), 0);
   assert.equal(await page.locator('select[name="source"]').inputValue(), "via_mcp");
   assert.equal(await page.locator('select[name="action"]').inputValue(), "update");
   await page.getByRole("link", { name: "Clear filters" }).click();
