@@ -108,6 +108,9 @@ async function measuredAdminPost(page, button, label, {mode = "ordinary", expect
     assert.equal(upstreamStatus, mode === "lost-after" ? 302 : null);
     // Chromium may commit an error document on a failed navigation. Recover
     // the initiating GET via native Back; never reload a POST/error document.
+    // The error document commits asynchronously after the aborted request; going
+    // Back before it settles races that commit (stale URL or a detached page).
+    await page.waitForURL(url => url.protocol === "chrome-error:", {timeout: 5000}).catch(() => {});
     await page.waitForLoadState("domcontentloaded").catch(() => {});
     const originalForm = await page.evaluate(() => Boolean(document.querySelector("main form[data-admin-pending]"))).catch(() => false);
     if (originalForm && page.url() === initialUrl) {
