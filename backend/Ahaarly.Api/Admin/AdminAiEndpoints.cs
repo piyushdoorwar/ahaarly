@@ -14,6 +14,8 @@ internal static class AdminAiEndpoints
     {
         admin.MapGet("/settings/ai", Settings);
         admin.MapPost("/settings/ai", SaveSettings);
+        admin.MapPost("/review/{barcode}/check/{id:guid}", Check);
+        admin.MapGet("/review/next-unchecked", NextUnchecked);
     }
 
     private static async Task<IResult> Settings(HttpContext http, CatalogDb db, AdminAiSettings settings,
@@ -95,6 +97,180 @@ internal static class AdminAiEndpoints
         }
     }
 
+    // AV-06 to AV-12, AV-17, AV-18, AV-21: one check of one exact pending draft revision,
+    // run in the request with the operator's own key. Nothing in the draft changes here.
+    private static async Task<IResult> Check(string barcode, Guid id, HttpContext http, CatalogDb db,
+        AdminAiSettings settings, IAnthropicGateway anthropic, AdminAiLocks locks, TimeProvider time, CancellationToken ct)
+    {
+        if (!settings.Configured)
+            return AdminViews.AiNotConfigured();
+        var queue = ReviewQueueContext.Read(http);
+        var back = queue.Link($"/admin/review/{barcode}");
+        var email = AdminAccess.Actor(http);
+        var draft = await db.Drafts.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id && row.Barcode == barcode &&
+            row.ReviewedAt == null, ct);
+        if (draft is null || draft.Action == "retire")
+            return AdminViews.AiCheckProblem("This draft is no longer pending, or it has no product fields to check. Reload the draft.", 404, back);
+        var key = await db.AiKeys.AsNoTracking().SingleOrDefaultAsync(row => row.Email == email, ct);
+        if (KeyProblem(key) is { } problem)
+            return AdminViews.AiCheckProblem(problem, 409, back, settingsLink: true);
+        if (await RemainingAsync(db, settings, email, time, ct) <= 0)
+            return AdminViews.AiCheckProblem($"You have used today's {settings.DailyChecks} checks. The count starts again at 00:00 UTC.", 429, back);
+        if (AdminAiCrypto.Open(settings.EncryptionKey!, email, key!.Ciphertext) is not { } apiKey)
+            return AdminViews.AiCheckProblem("Your saved key could not be read. Save it again in AI check settings.", 409, back, settingsLink: true);
+        if (!locks.TryEnter(email))
+            return AdminViews.AiCheckProblem("A check is already running for you. Wait for it to finish, then reload the draft.", 409, back);
+        try
+        {
+            var product = ProductRules.Read(draft.Document);
+            var model = key.Model!;
+            AiReply? reply = null;
+            AiCheckResult? result = null;
+            string? failure;
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                timeout.CancelAfter(settings.Timeout);
+                try
+                {
+                    reply = await anthropic.ReviewAsync(apiKey,
+                        AdminAiReview.Request(product, model, settings.MaxTokens, settings.WebSearchMaxUses), timeout.Token);
+                    failure = AdminAiReview.Unusable(reply);
+                    if (failure is null)
+                        result = AdminAiReview.Validate(product, reply.Review!.Value, reply.SearchedUrls);
+                }
+                catch (AdminAiFailure error)
+                {
+                    failure = error.Message;
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    failure = $"The check took longer than {(int)settings.Timeout.TotalSeconds} seconds and was stopped.";
+                }
+            }
+            var now = time.GetUtcNow();
+            var check = new AdminAiCheck
+            {
+                DraftId = draft.Id,
+                Barcode = barcode,
+                Operator = email,
+                CheckedAt = now,
+                Model = model,
+                InputTokens = reply?.InputTokens ?? 0,
+                OutputTokens = reply?.OutputTokens ?? 0,
+                Searches = reply?.Searches ?? 0,
+                CostEstimate = reply is null ? null : settings.Price(model)?.Estimate(reply.InputTokens, reply.OutputTokens, reply.Searches),
+                Outcome = result is null ? "failed" : "ok",
+                Failure = failure,
+                Result = result?.Encode(),
+                Dropped = result?.Dropped ?? 0,
+            };
+            db.AiChecks.Add(check);
+            // AV-11: earlier results stay in the audit log when a check is run again.
+            db.Audit.Add(new CatalogAudit
+            {
+                Barcode = barcode,
+                Action = "ai_check",
+                Channel = "admin",
+                Reason = result is null ? Clip("failed: " + failure) : $"ok: draft {draft.Id}, {result.Flags.Length} flag(s), {result.Suggestions.Length} suggestion(s), {result.Dropped} dropped",
+                After = result?.Encode(),
+            });
+            var stored = await db.AiKeys.SingleAsync(row => row.Email == email, ct);
+            stored.LastUsedAt = now;
+            await db.SaveChangesAsync(CancellationToken.None);
+            return AdminViews.RedirectNotice(back, result is null ? "ai-check-failed" : "ai-check-done");
+        }
+        finally
+        {
+            locks.Exit(email);
+        }
+    }
+
+    // AV-06: moves through the filtered queue one unchecked (or stale) product group at a time.
+    private static async Task<IResult> NextUnchecked(HttpContext http, CatalogDb db, ProductCatalog catalog,
+        AdminAiSettings settings, CancellationToken ct)
+    {
+        var queue = ReviewQueueContext.Read(http);
+        var after = http.Request.Query["after"].ToString();
+        var order = new List<(string Barcode, bool Unchecked)>();
+        for (var page = 1; page <= 20; page++)
+        {
+            var groups = await catalog.QueueAsync(AdminAccess.Actor(http), page, ct, queue.Filter);
+            var visible = groups.Take(ProductCatalog.PageSize).Select(group => group.Barcode).ToArray();
+            var states = await QueueStatesAsync(db, settings, visible, ct);
+            order.AddRange(visible.Select(barcode => (barcode, states?.GetValueOrDefault(barcode) is not { Unchecked: false })));
+            if (groups.Length <= ProductCatalog.PageSize)
+                break;
+        }
+        // After the current group first, then wrap round to the start of the view.
+        var start = order.FindIndex(item => item.Barcode == after) + 1;
+        var next = order.Skip(start).Concat(order.Take(start))
+            .FirstOrDefault(item => item.Unchecked && item.Barcode != after).Barcode;
+        if (next is not null)
+            return Results.Redirect(new ReviewQueueContext(queue.Filter, 1).Link($"/admin/review/{next}"));
+        return AdminViews.RedirectNotice(new ReviewQueueContext(queue.Filter, 1).Link("/admin/review"), "no-unchecked");
+    }
+
+    private static string? KeyProblem(AdminAiKey? key) => key switch
+    {
+        null => "Save your Anthropic API key in AI check settings to run checks.",
+        { Model: null } => "Choose a model in AI check settings.",
+        { ModelWebSearch: false } => "The chosen model does not support web search, which the check needs. Choose another model in AI check settings.",
+        _ => null,
+    };
+
+    /// <summary>AV-17: only finished checks count; a failed check uses no allowance.</summary>
+    private static async Task<int> RemainingAsync(CatalogDb db, AdminAiSettings settings, string email,
+        TimeProvider time, CancellationToken ct)
+    {
+        var today = new DateTimeOffset(time.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
+        var used = await db.AiChecks.CountAsync(row => row.Operator == email && row.Outcome == "ok" &&
+            row.CheckedAt >= today, ct);
+        return Math.Max(0, settings.DailyChecks - used);
+    }
+
+    /// <summary>AV-06, AV-11: the newest check of each pending draft, and whether an older
+    /// revision of the group was checked (shown as stale).</summary>
+    internal static async Task<AiReviewContext?> ReviewContextAsync(HttpContext http, CatalogDb db,
+        AdminAiSettings settings, TimeProvider time, string barcode, CatalogDraft[] drafts, CancellationToken ct)
+    {
+        if (!settings.Configured)
+            return null;
+        var email = AdminAccess.Actor(http);
+        var key = await db.AiKeys.AsNoTracking().SingleOrDefaultAsync(row => row.Email == email, ct);
+        var checks = (await db.AiChecks.AsNoTracking().Where(row => row.Barcode == barcode).ToListAsync(ct))
+            .OrderByDescending(row => row.CheckedAt).ThenByDescending(row => row.Id).ToList();
+        var pending = drafts.Select(draft => draft.Id).ToHashSet();
+        var latest = checks.Where(row => pending.Contains(row.DraftId)).GroupBy(row => row.DraftId)
+            .ToDictionary(group => group.Key, group => group.First());
+        return new(key is not null, KeyProblem(key), await RemainingAsync(db, settings, email, time, ct), latest,
+            checks.Any(row => !pending.Contains(row.DraftId)));
+    }
+
+    /// <summary>AV-06: not checked, checked (flags and suggestions), stale, or failed, per group.</summary>
+    internal static async Task<IReadOnlyDictionary<string, AiQueueState>?> QueueStatesAsync(CatalogDb db,
+        AdminAiSettings settings, string[] barcodes, CancellationToken ct)
+    {
+        if (!settings.Configured)
+            return null;
+        var pending = (await db.Drafts.AsNoTracking().Where(row => barcodes.Contains(row.Barcode) && row.ReviewedAt == null)
+            .Select(row => row.Id).ToListAsync(ct)).ToHashSet();
+        var checks = (await db.AiChecks.AsNoTracking().Where(row => barcodes.Contains(row.Barcode))
+            .Select(row => new { row.Barcode, row.DraftId, row.CheckedAt, row.Id, row.Outcome, row.Result }).ToListAsync(ct))
+            .ToLookup(row => row.Barcode);
+        return barcodes.Distinct().ToDictionary(barcode => barcode, barcode =>
+        {
+            var latest = checks[barcode].Where(row => pending.Contains(row.DraftId))
+                .OrderByDescending(row => row.CheckedAt).ThenByDescending(row => row.Id).FirstOrDefault();
+            if (latest is null)
+                return new AiQueueState(checks[barcode].Any() ? "stale" : "none");
+            if (latest.Outcome != "ok" || AiCheckResult.Read(latest.Result) is not { } result)
+                return new AiQueueState("failed");
+            return new AiQueueState("checked", result.Flags.Length, result.Suggestions.Length);
+        });
+    }
+
+    private static string Clip(string text) => text.Length <= 300 ? text : text[..300];
+
     private static bool PlausibleKey(string key) =>
         key.Length is >= 20 and <= 500 && key.All(character => character is > ' ' and <= '~');
 
@@ -134,4 +310,14 @@ internal sealed class AdminAiKeyCleanup(IServiceScopeFactory scopes, ILogger<Adm
         {
         }
     }
+}
+
+/// <summary>AV-18: at most one check per operator at once, in this API process.</summary>
+internal sealed class AdminAiLocks
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> running = new(StringComparer.Ordinal);
+
+    internal bool TryEnter(string email) => running.TryAdd(AdminAiCrypto.Normalise(email), 0);
+
+    internal void Exit(string email) => running.TryRemove(AdminAiCrypto.Normalise(email), out _);
 }

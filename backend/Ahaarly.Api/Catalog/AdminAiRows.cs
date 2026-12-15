@@ -10,3 +10,27 @@ internal sealed class AdminAiKey : TrackedRow
     public string? Model { get; set; }
     public bool ModelWebSearch { get; set; }
 }
+
+/// <summary>AV-11, AV-21: one AI check of one exact draft revision. It holds product data and
+/// the validated result only, never the request or response bodies or the key.</summary>
+internal sealed class AdminAiCheck : TrackedRow
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public Guid DraftId { get; init; }
+    public required string Barcode { get; init; }
+    public required string Operator { get; init; }
+    public DateTimeOffset CheckedAt { get; init; }
+    public required string Model { get; init; }
+    public long InputTokens { get; init; }
+    public long OutputTokens { get; init; }
+    public int Searches { get; init; }
+    public decimal? CostEstimate { get; init; }
+    /// <summary><c>ok</c> or <c>failed</c>.</summary>
+    public required string Outcome { get; init; }
+    public string? Failure { get; init; }
+    /// <summary>The validated flags, suggestions and identity as JSON (null when failed).</summary>
+    public string? Result { get; init; }
+    public int Dropped { get; init; }
+    public DateTimeOffset? AppliedAt { get; set; }
+    public int Applied { get; set; }
+}

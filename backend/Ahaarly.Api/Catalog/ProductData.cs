@@ -152,7 +152,7 @@ internal static class ProductRules
             CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark))
             .Normalize(NormalizationForm.FormC).ToLowerInvariant();
 
-    private static bool AllowedSourceUrl(string value)
+    internal static bool AllowedSourceUrl(string value)
     {
         if (!Uri.TryCreate(value, UriKind.Absolute, out var url) || url.Scheme != "https" ||
             url.UserInfo.Length > 0 || url.HostNameType != UriHostNameType.Dns || !url.IdnHost.Contains('.'))

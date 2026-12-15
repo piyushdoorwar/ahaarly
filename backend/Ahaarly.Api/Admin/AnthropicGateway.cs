@@ -1,6 +1,9 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Anthropic;
 using Anthropic.Core;
 using Anthropic.Exceptions;
+using Anthropic.Models.Messages;
 using Anthropic.Models.Models;
 
 namespace Ahaarly.Api.Admin;
@@ -17,6 +20,10 @@ internal interface IAnthropicGateway
 {
     /// <summary>AV-03, AV-05: the inexpensive authenticated check, and the model choices.</summary>
     Task<ModelsResult> ListModelsAsync(string apiKey, CancellationToken cancellation);
+
+    /// <summary>AV-08: one Messages API request. Returns the parts the server uses, or throws
+    /// <see cref="AdminAiFailure"/> with a plain reason that never holds the key or a body.</summary>
+    Task<AiReply> ReviewAsync(string apiKey, JsonObject request, CancellationToken cancellation);
 }
 
 internal sealed class AnthropicSdkGateway(AdminAiSettings settings) : IAnthropicGateway
@@ -51,6 +58,48 @@ internal sealed class AnthropicSdkGateway(AdminAiSettings settings) : IAnthropic
         {
             // AV-03: nothing is stored; the caller asks the operator to try again.
             return new(KeyCheck.Unavailable, []);
+        }
+    }
+
+    public async Task<AiReply> ReviewAsync(string apiKey, JsonObject request, CancellationToken cancellation)
+    {
+        try
+        {
+            using var client = Client(apiKey, settings.Timeout);
+            var body = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(request.ToJsonString())!;
+            var message = await client.Messages.Create(
+                MessageCreateParams.FromRawUnchecked(new Dictionary<string, JsonElement>(),
+                    new Dictionary<string, JsonElement>(), body), cancellation);
+            // Parsed in memory only; the body is never logged or stored (AV-21, CL-15).
+            return AdminAiReview.Parse(JsonSerializer.SerializeToElement(message.RawData));
+        }
+        catch (AnthropicUnauthorizedException)
+        {
+            throw new AdminAiFailure("Anthropic did not accept your saved key. Replace it in AI check settings.");
+        }
+        catch (AnthropicForbiddenException)
+        {
+            throw new AdminAiFailure("Anthropic refused this request for your key.");
+        }
+        catch (AnthropicRateLimitException)
+        {
+            throw new AdminAiFailure("Anthropic's rate limit for your key was reached. Try again later.");
+        }
+        catch (AnthropicApiException failure) when ((int)failure.StatusCode is >= 400 and < 500)
+        {
+            // Only a fixed phrase is matched; the body itself never reaches the page.
+            throw new AdminAiFailure(failure.ResponseBody?.Contains("credit balance", StringComparison.OrdinalIgnoreCase) == true
+                ? "Your Anthropic account has no credit left for this key."
+                : "Anthropic rejected the request. The chosen model may not support this check.");
+        }
+        catch (AnthropicApiException)
+        {
+            throw new AdminAiFailure("Anthropic is unavailable right now. Try again.");
+        }
+        catch (Exception failure) when (failure is AnthropicException or HttpRequestException or JsonException
+            || failure is TaskCanceledException && !cancellation.IsCancellationRequested)
+        {
+            throw new AdminAiFailure("Could not reach Anthropic. Try again.");
         }
     }
 

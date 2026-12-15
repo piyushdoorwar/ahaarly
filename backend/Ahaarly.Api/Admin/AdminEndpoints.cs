@@ -291,7 +291,8 @@ internal static class AdminEndpoints
         });
     }
 
-    private static async Task<IResult> Queue(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    private static async Task<IResult> Queue(HttpContext http, ProductCatalog catalog, CatalogDb db,
+        AdminAiSettings ai, CancellationToken ct)
     {
         var query = http.Request.Query["q"].ToString().Trim();
         var source = http.Request.Query["source"].ToString();
@@ -301,14 +302,19 @@ internal static class AdminEndpoints
             return AdminViews.Problem("Choose a valid filter and use 200 characters or fewer.", 400);
         var filter = new ReviewFilter(query, source, action);
         var page = Page(http);
-        return AdminViews.Queue(await catalog.QueueAsync(AdminAccess.Actor(http), page, ct, filter), page, filter);
+        var groups = await catalog.QueueAsync(AdminAccess.Actor(http), page, ct, filter);
+        var states = await AdminAiEndpoints.QueueStatesAsync(db,
+            ai, groups.Take(ProductCatalog.PageSize).Select(group => group.Barcode).ToArray(), ct);
+        return AdminViews.Queue(groups, page, filter, states);
     }
 
-    private static async Task<IResult> ReviewGroup(string barcode, HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    private static async Task<IResult> ReviewGroup(string barcode, HttpContext http, ProductCatalog catalog,
+        CatalogDb db, AdminAiSettings ai, TimeProvider time, CancellationToken ct)
     {
         var drafts = await catalog.DraftsAsync(barcode, ct);
         return drafts.Length == 0 ? AdminViews.ReviewProblem("No pending drafts for this barcode.", 404, ReviewQueueContext.Read(http)) :
-            AdminViews.Review(barcode, drafts, await catalog.GetAsync(barcode, ct), ReviewQueueContext.Read(http));
+            AdminViews.Review(barcode, drafts, await catalog.GetAsync(barcode, ct), ReviewQueueContext.Read(http),
+                await AdminAiEndpoints.ReviewContextAsync(http, db, ai, time, barcode, drafts, ct));
     }
 
     private static async Task<IResult> AddDraft(HttpContext http, ProductCatalog catalog, CancellationToken ct)

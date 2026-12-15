@@ -14,7 +14,7 @@ namespace Ahaarly.Api.Tests;
 
 public sealed class AdminAiReviewTests
 {
-    private const string Operator = "operator@example.com";
+    internal const string Operator = "operator@example.com";
     private const string Origin = "https://ahaarly.piyushdoorwar.com";
 
     [Fact]
@@ -70,10 +70,10 @@ public sealed class AdminAiReviewTests
     }
 
     private const string Second = "second@example.com";
-    private const string OperatorKey = "fixture-operator-key-0123456789-Qz7Wk";
-    private const string KeySuffix = "Qz7Wk";
+    internal const string OperatorKey = "fixture-operator-key-0123456789-Qz7Wk";
+    internal const string KeySuffix = "Qz7Wk";
     private static readonly string EncryptionKey = Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray());
-    private const string Settings = "/admin/settings/ai";
+    internal const string Settings = "/admin/settings/ai";
 
     [Fact]
     public async Task AV_01_without_an_encryption_key_settings_and_saves_are_not_configured()
@@ -212,9 +212,9 @@ public sealed class AdminAiReviewTests
         Assert.Empty(anthropic.Keys);
     }
 
-    private static Dictionary<string, string> SaveKey(string key = OperatorKey) => new() { ["intent"] = "save", ["apiKey"] = key };
+    internal static Dictionary<string, string> SaveKey(string key = OperatorKey) => new() { ["intent"] = "save", ["apiKey"] = key };
 
-    private static Dictionary<string, string?> Configured() => new()
+    internal static Dictionary<string, string?> Configured() => new()
     {
         ["AdminAi:KeyEncryptionKey"] = EncryptionKey,
         ["AdminAi:DefaultModel"] = "fixture-model",
@@ -237,6 +237,17 @@ public sealed class AdminAiReviewTests
             return Task.FromResult(new ModelsResult(Outcome, Outcome == KeyCheck.Ok
                 ? [new AiModel("fixture-model", "Fixture model", true), new AiModel("fixture-plain", "Fixture plain", false)]
                 : []));
+        }
+
+        internal ConcurrentQueue<string> ReviewKeys { get; } = new();
+        internal ConcurrentQueue<System.Text.Json.Nodes.JsonObject> Requests { get; } = new();
+        internal Func<CancellationToken, Task<AiReply>>? Review { get; set; }
+
+        public Task<AiReply> ReviewAsync(string apiKey, System.Text.Json.Nodes.JsonObject request, CancellationToken cancellation)
+        {
+            ReviewKeys.Enqueue(apiKey);
+            Requests.Enqueue(request);
+            return Review?.Invoke(cancellation) ?? throw new AdminAiFailure("No review was set up for this test.");
         }
     }
 

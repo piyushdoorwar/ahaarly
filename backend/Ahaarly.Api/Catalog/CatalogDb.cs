@@ -36,6 +36,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
     internal DbSet<AiReplyReport> Reports => Set<AiReplyReport>();
     internal DbSet<AccountDeletion> Deletions => Set<AccountDeletion>();
     internal DbSet<AdminAiKey> AiKeys => Set<AdminAiKey>();
+    internal DbSet<AdminAiCheck> AiChecks => Set<AdminAiCheck>();
 
     internal string Actor => actor?.Name ?? RowActor.System;
 
@@ -126,6 +127,22 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         aiKey.Property(row => row.Email).HasMaxLength(320).ValueGeneratedNever();
         aiKey.Property(row => row.Ciphertext).HasMaxLength(1024);
         aiKey.Property(row => row.Model).HasMaxLength(100);
+
+        // AV-11, AV-21: validated results per exact draft revision; no bodies, no key.
+        var aiCheck = model.Entity<AdminAiCheck>();
+        aiCheck.ToTable("admin_ai_checks", CatalogSchema);
+        aiCheck.HasKey(row => row.Id);
+        aiCheck.Property(row => row.Id).ValueGeneratedNever();
+        aiCheck.Property(row => row.Barcode).HasMaxLength(14);
+        aiCheck.Property(row => row.Operator).HasMaxLength(320);
+        aiCheck.Property(row => row.Model).HasMaxLength(100);
+        aiCheck.Property(row => row.Outcome).HasMaxLength(16);
+        aiCheck.Property(row => row.Failure).HasMaxLength(300);
+        aiCheck.Property(row => row.CostEstimate).HasPrecision(12, 4);
+        aiCheck.Property(row => row.Result).HasColumnType("jsonb");
+        aiCheck.HasIndex(row => new { row.DraftId, row.CheckedAt });
+        aiCheck.HasIndex(row => new { row.Barcode, row.CheckedAt });
+        aiCheck.HasIndex(row => new { row.Operator, row.CheckedAt });
 
         // OB-L5: aggregate counts only; deliberately no per-request audit metadata.
         var demand = model.Entity<CatalogDemandCounter>();

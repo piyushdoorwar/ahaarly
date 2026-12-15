@@ -315,7 +315,8 @@ internal static partial class AdminViews
         </form>
         """);
 
-    internal static IResult Queue(CatalogDraftGroup[] groups, int page, ReviewFilter? filter = null)
+    internal static IResult Queue(CatalogDraftGroup[] groups, int page, ReviewFilter? filter = null,
+        IReadOnlyDictionary<string, AiQueueState>? ai = null)
     {
         filter ??= new();
         var queue = new ReviewQueueContext(filter, page);
@@ -347,17 +348,17 @@ internal static partial class AdminViews
                     """,
             };
             var origin = group.Channel switch { "android" => "Android app", "via_mcp" => "MCP", "admin" => "Admin", _ => "Unknown" };
-            return $"""<tr data-review-row="{H(group.Barcode)}"><td>{check}</td><td class="review-product"><a data-review-open href="{Link($"/admin/review/{group.Barcode}")}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a data-review-open href="{Link($"/admin/review/{group.Barcode}")}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
+            return $"""<tr data-review-row="{H(group.Barcode)}"><td>{check}</td><td class="review-product"><a data-review-open href="{Link($"/admin/review/{group.Barcode}")}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a data-review-open href="{Link($"/admin/review/{group.Barcode}")}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td>{(ai is null ? "" : $"<td data-ai-state=\"{H(ai.GetValueOrDefault(group.Barcode)?.State)}\">{AiQueueCell(ai.GetValueOrDefault(group.Barcode))}</td>")}</tr>""";
         });
         var items = groups.Length == 0 ? Notice(filter.Active ? "No drafts match these filters." : "No drafts waiting for review.", "empty") : $"""
             <form method="post" data-review-bulk action="{Link("/admin/review/bulk")}">
                 {(eligibleGroups == 0 ? "" : $"""<div class="actions review-bulk-actions" data-bulk-toolbar><div class="bulk-summary"><strong data-bulk-count>{eligibleGroups} eligible product group(s) on this page</strong><p>Select one operator draft per group.</p></div><div class="bulk-controls"><button type="button" class="text-button" data-bulk-clear hidden>Clear selection</button><button type="submit" class="primary" data-bulk-approve>Approve selected drafts</button></div></div>""")}
                 <div class="scroll"><table class="review-table"><thead><tr><th scope="col">Bulk approval</th><th scope="col">Product / brand</th><th scope="col">Barcode</th><th scope="col">Source</th><th scope="col">Drafts</th>
-                    <th scope="col">Latest submission</th></tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
+                    <th scope="col">Latest submission</th>{(ai is null ? "" : """<th scope="col">AI check</th>""")}</tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
             </form>
             """;
         return Page("Review queue", $"""
-            <div class="heading"><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p><a class="button primary" href="{Link("/admin/review/new")}">{Icon("add")}Add draft</a></div>
+            <div class="heading"><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p><span class="actions">{(ai is null ? "" : $"""<a class="button" data-next-unchecked href="{Link("/admin/review/next-unchecked")}">Next unchecked</a>""")}<a class="button primary" href="{Link("/admin/review/new")}">{Icon("add")}Add draft</a></span></div>
             <form class="filters" data-review-queue="{contextKey}" method="get" action="/admin/review">
                 <label class="search">Search by barcode, name or brand<span class="search-field">{Icon("search")}<input type="search" name="q" value="{H(filter.Query)}" maxlength="200"></span></label>
                 <label>Source<select name="source">{source}</select></label>
@@ -370,7 +371,8 @@ internal static partial class AdminViews
             """);
     }
 
-    internal static IResult Review(string barcode, CatalogDraft[] drafts, ProductVersion? current, ReviewQueueContext queue)
+    internal static IResult Review(string barcode, CatalogDraft[] drafts, ProductVersion? current, ReviewQueueContext queue,
+        AiReviewContext? ai = null)
     {
         string Link(string path) => H(queue.Link(path));
         var cards = drafts.Select(draft =>
@@ -392,6 +394,7 @@ internal static partial class AdminViews
                     <section class="comparison-section"><h3>Product and nutrient values</h3>{Facts(product, current?.Product)}</section>
                     <section class="comparison-section"><h3>Nutrition assessment</h3>{AdminNutritionPreview.Proposal(product, current, action: draft.Action)}</section>
                     {RuleChecks(product, draft.Action)}
+                    {AiCheckSection(barcode, draft, ai, queue)}
                     {(changed ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>""" : "")}
                     <form class="actions review-decision" data-admin-action-bar method="post" action="{Link($"/admin/review/{barcode}/approve/{draft.Id}")}">
                         <button class="primary" {(changed ? $"""disabled aria-describedby="approval-blocked-{draft.Id}" """ : "")}>Approve</button>
@@ -406,7 +409,7 @@ internal static partial class AdminViews
             <p>{AvailabilityBadge(current.Retired)}</p><section class="comparison-section"><h3>Product and nutrient values</h3>{Facts(current.Product, null)}</section><section class="comparison-section"><h3>Nutrition assessment</h3>{AdminNutritionPreview.Approved(current)}</section></article>
             """;
         return Page($"Review {barcode}", $"""
-            <a class="back" href="{Link("/admin/review")}">Back to review queue</a>
+            <a class="back" href="{Link("/admin/review")}">Back to review queue</a>{(ai is null ? "" : $"""<a class="button" data-next-unchecked href="{H(queue.Link("/admin/review/next-unchecked") + (queue.Link("").Contains('?') ? "&" : "?") + "after=" + barcode)}">Next unchecked</a>""")}
             <div class="review-detail-summary"><strong>{drafts.Length} pending draft(s)</strong><p>{(current is null ? "No approved catalog version yet." : "Changed fields appear first in each proposal; all values and evidence remain available.")}</p></div>
             {CopyBarcode(barcode)}
             <div class="comparisons review-workspace {(current is null ? "without-baseline" : "")}">{active}<div class="review-proposals">{string.Join("", cards)}</div></div>
@@ -659,6 +662,9 @@ internal static partial class AdminViews
             "ai-key-replaced" when path == AdminAiEndpoints.SettingsPath => Notice("API key checked and replaced.", "success"),
             "ai-key-removed" when path == AdminAiEndpoints.SettingsPath => Notice("API key removed.", "success"),
             "ai-model-saved" when path == AdminAiEndpoints.SettingsPath => Notice("Model saved.", "success"),
+            "ai-check-done" when group => Notice("AI check finished. Its result is shown on the draft.", "success"),
+            "ai-check-failed" when group => Notice("The AI check did not finish. The reason is shown on the draft.", "error"),
+            "no-unchecked" when path == "/admin/review" => Notice("No unchecked drafts in this view.", "info", "fact_check"),
             _ => "",
         };
     }

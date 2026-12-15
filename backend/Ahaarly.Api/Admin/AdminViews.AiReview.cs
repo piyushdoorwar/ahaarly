@@ -1,7 +1,17 @@
+using System.Globalization;
 using Ahaarly.Api.Catalog;
 
-
 namespace Ahaarly.Api.Admin;
+
+/// <summary>AV-06, AV-17: what the review page needs to show the AI check of each draft.</summary>
+internal sealed record AiReviewContext(bool HasKey, string? KeyProblem, int Remaining,
+    IReadOnlyDictionary<Guid, AdminAiCheck> Checks, bool HasStale);
+
+/// <summary>AV-06: the small state shown per product group in the queue.</summary>
+internal sealed record AiQueueState(string State, int Flags = 0, int Suggestions = 0)
+{
+    internal bool Unchecked => State is "none" or "stale";
+}
 
 internal static partial class AdminViews
 {
@@ -21,16 +31,96 @@ internal static partial class AdminViews
     {
         var (tone, icon) = flag.Severity switch
         {
-            "error" => ("bad", "error"),
-            "warning" => ("check", "warning"),
-            _ => ("neutral", "info"),
+            "error" => ("bad", "report"),
+            "warning" => ("check", "report"),
+            _ => ("neutral", "fact_check"),
         };
         var source = flag.Source == "rule" ? "Rule" : "Claude";
         return $"""<li data-flag-source="{H(flag.Source)}" data-flag-field="{H(flag.Field)}">{Badge(tone, icon, source)} <strong>{H(FieldName(flag.Field))}</strong> <span>{H(flag.Reason)}</span></li>""";
     }
 
+    // AV-06, AV-09, AV-12, AV-17, AV-20: the check button and the latest result for one draft
+    // revision. Everything that came from Claude or a web page is HTML-escaped data.
+    private static string AiCheckSection(string barcode, CatalogDraft draft, AiReviewContext? ai, ReviewQueueContext queue)
+    {
+        if (ai is null || draft.Action == "retire")
+            return "";
+        var check = ai.Checks.GetValueOrDefault(draft.Id);
+        var stale = check is null && ai.HasStale
+            ? Notice("An earlier AI check read a previous version of this draft. It is stale and cannot be applied. Run the check again.", "info", "schedule")
+            : "";
+        var result = check is null ? "" : check.Outcome == "ok" && AiCheckResult.Read(check.Result) is { } found
+            ? AiResult(found)
+            : Notice("The last check failed: " + (check.Failure ?? "unknown reason."), "error");
+        var meta = check is null ? "" : $"""<p class="ai-check-meta" data-ai-check-meta>{H(check.Model)} · {check.InputTokens.ToString("N0", CultureInfo.InvariantCulture)} input and {check.OutputTokens.ToString("N0", CultureInfo.InvariantCulture)} output tokens · {check.Searches} web search(es) · {(check.CostEstimate is { } cost ? "about US$" + cost.ToString("0.####", CultureInfo.InvariantCulture) : "no price configured for this model")} · {Date(check.CheckedAt)}</p>""";
+        var button = ai.KeyProblem is { } problem
+            ? $"""<p class="ai-check-key">{H(problem)} <a href="{AdminAiEndpoints.SettingsPath}">AI check settings</a></p><button type="button" disabled>Check with AI</button>"""
+            : $"""<button class="{(check is null ? "primary" : "")}" {(ai.Remaining <= 0 ? "disabled" : "")}>{(check is null ? "Check with AI" : "Check again")}</button><span class="ai-check-left">{ai.Remaining} {(ai.Remaining == 1 ? "check" : "checks")} left today</span>""";
+        return $"""
+            <section class="comparison-section ai-check" id="ai-check-{draft.Id}" data-ai-check>
+                <h3>AI check</h3>
+                {stale}{meta}{result}
+                <form class="actions" method="post" action="{H(queue.Link($"/admin/review/{barcode}/check/{draft.Id}"))}">{button}</form>
+            </section>
+            """;
+    }
+
+    private static string AiResult(AiCheckResult result)
+    {
+        var (tone, icon, label) = result.Identity.SameProduct switch
+        {
+            "yes" => ("good", "check_circle", "Same product"),
+            "no" => ("bad", "report", "Different product"),
+            _ => ("check", "report", "Not sure it is the same product"),
+        };
+        var identity = $"""<p data-ai-identity="{H(result.Identity.SameProduct)}">{Badge(tone, icon, label)} <span>{H(result.Identity.Reason)}</span></p>""";
+        var flags = result.Flags.Length == 0 ? """<p class="review-flags-empty">Claude raised no flags.</p>""" :
+            $"""<ul class="review-flags">{string.Join("", result.Flags.Select(flag => FlagItem(new ReviewFlag(flag.Field, flag.Severity, flag.Reason, "claude"))))}</ul>""";
+        var suggestions = result.Suggestions.Length == 0 ? "<p>No values from cited pages.</p>" : $"""
+            <div class="scroll"><table class="ai-suggestions"><thead><tr><th scope="col">Field</th><th scope="col">Draft</th><th scope="col">Page shows</th><th scope="col">Cited page</th></tr></thead>
+            <tbody>{string.Join("", result.Suggestions.Select(AiSuggestionRow))}</tbody></table></div>
+            """;
+        var dropped = result.Dropped == 0 ? "" :
+            $"""<p class="ai-check-dropped">{result.Dropped} item(s) from Claude were dropped because they had no searched page, no quote, an unknown field or a value out of range.</p>""";
+        return identity + flags + suggestions + dropped;
+    }
+
+    private static string AiSuggestionRow(AiSuggestion suggestion)
+    {
+        var unit = ProductRules.Nutrients.FirstOrDefault(nutrient => nutrient.Key == suggestion.Field)?.Symbol ?? "";
+        var kind = suggestion.Kind == "fill" ? Badge("neutral", "add", "Missing in draft") : Badge("check", "fact_check", "Differs");
+        var barcode = suggestion.BarcodeOnPage switch
+        {
+            "same" => "Page shows the same barcode.",
+            "different" => "Page shows a different barcode.",
+            _ => "Page does not show the barcode.",
+        };
+        var basis = suggestion.Conversion ?? suggestion.Basis.Replace("per_100", "per 100 ", StringComparison.Ordinal);
+        return $"""
+            <tr data-ai-suggestion="{H(suggestion.Field)}"><th scope="row">{H(FieldName(suggestion.Field))}</th>
+            <td>{(suggestion.Current is { } current ? H(AdminAiReview.Number(current) + " " + unit) : "Missing")}</td>
+            <td><strong>{H(AdminAiReview.Number(suggestion.Value) + " " + unit)}</strong> {kind}<small>{H(basis)}</small></td>
+            <td><a href="{H(suggestion.Url)}" target="_blank" rel="noopener noreferrer">{H(Host(suggestion.Url))}</a><q>{H(suggestion.Quote)}</q><small>{H(barcode)}</small></td></tr>
+            """;
+    }
+
+    private static string Host(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url;
+
+    private static string AiQueueCell(AiQueueState? state) => state?.State switch
+    {
+        null => "",
+        "checked" => Badge("good", "fact_check", $"Checked: {state.Flags} flag(s), {state.Suggestions} suggestion(s)"),
+        "stale" => Badge("check", "schedule", "Stale check"),
+        "failed" => Badge("bad", "report", "Check failed"),
+        _ => Badge("neutral", "schedule", "Not checked"),
+    };
+
+    internal static IResult AiCheckProblem(string message, int status, string? back = null, bool settingsLink = false) => Page("AI check",
+        Notice(message, "error") + (settingsLink ? $"""<p><a class="button" href="{AdminAiEndpoints.SettingsPath}">AI check settings</a></p>""" : "") +
+        (back is null ? "" : $"""<p><a class="back" href="{H(back)}">Back to the draft</a></p>"""), status);
+
     internal static IResult AiNotConfigured() => Page("AI check settings",
-        Notice(AdminAiSettings.NotConfigured, "info", "info"), 503);
+        Notice(AdminAiSettings.NotConfigured, "info", "fact_check"), 503);
 
     // AV-02: only whether a key is set, when, and when it was last used. Never the key.
     internal static IResult AiSettings(AdminAiKey? row, IReadOnlyList<AiModel>? models,
@@ -39,7 +129,7 @@ internal static partial class AdminViews
         var state = row is null
             ? "<p>No key saved. Checks with AI are off for your account until you save one.</p>"
             : $"""
-                <dl class="facts"><div><dt>API key</dt><dd>{Badge("good", "key", "Set")}</dd></div>
+                <dl class="facts"><div><dt>API key</dt><dd>{Badge("good", "check_circle", "Set")}</dd></div>
                 <div><dt>Set</dt><dd>{Date(row.SetAt)}</dd></div>
                 <div><dt>Last used</dt><dd>{(row.LastUsedAt is { } used ? Date(used) : "Not used yet")}</dd></div>
                 <div><dt>Model</dt><dd>{Show(row.Model)}{(row.Model is not null && !row.ModelWebSearch ? " (no web search, checks are refused)" : "")}</dd></div></dl>

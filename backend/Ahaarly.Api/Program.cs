@@ -45,6 +45,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AdminActionReceipts>();
 builder.Services.AddSingleton<AdminAiSettings>();
 builder.Services.AddSingleton<IAnthropicGateway, AnthropicSdkGateway>();
+builder.Services.AddSingleton<AdminAiLocks>();
 builder.Services.AddHostedService<AdminAiKeyCleanup>();
 builder.Services.AddSingleton<ReportRateLimit>();
 builder.Services.AddHostedService<ReportRetention>();
