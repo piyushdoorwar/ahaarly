@@ -47,6 +47,7 @@ import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
 import com.piyushdoorwar.ahaarly.core.proposal.labelProblems
+import com.piyushdoorwar.ahaarly.core.proposal.labelAssociationIssue
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
@@ -846,6 +847,12 @@ class DayChatRepository(
         } catch (e: IllegalArgumentException) {
             errors += "${RequestPlan.PROPOSAL_TOOL}: ${e.message ?: "input could not be read"}"
             emptyList()
+        }
+        // Reject before resolving rows, linking drinks, or creating packaged save actions.
+        // The existing bounded correction loop receives the typed ambiguity.
+        labelAssociationIssue(items.map { it.label })?.let { issue ->
+            return TurnOutcome(assistantId, emptyList(), emptyList(), null,
+                errors + issue.readable(), null, listOf(issue))
         }
         val requested = try {
             blocks.singleOrNull { it.isTool(RequestPlan.APP_ACTION_TOOL) }?.let {
