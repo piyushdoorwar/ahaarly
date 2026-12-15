@@ -102,3 +102,5 @@ WS-08 queue scroll/focus continuity follow-up: bounded tab-local context, surviv
 OB-L3 (Spec 21): Android consent-scoped durable onboarding milestone claims, Worker allowlist and Grafana observed stage counts added; privacy disclosures updated; CI/live acceptance pending.
 
 OB-L4 (Spec 21): consent-epoch daily foreground open, coarse age and cohort metadata, exact checkpoint return rates and coverage, Worker/Android/privacy/dashboard implementation; CI/live query acceptance pending.
+
+RSI-24/25 (Spec 33): fenced synthetic retrieval enrollment, atomic lifecycle tombstones, bounded reconciliation and post-provider rechecks implemented; real provider purge/backup validation remains planned. CI pending.

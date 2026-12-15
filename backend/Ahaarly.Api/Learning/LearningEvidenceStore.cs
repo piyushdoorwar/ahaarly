@@ -60,6 +60,7 @@ internal sealed class LearningEvidenceStore(LearningDraftDb db)
             db.Audit.Add(LearningDraftAuditRow.Evidence(candidateId, conflict));
             if (conflict)
             {
+                await LearningRecallLifecycle.MarkAsync(db, [candidateId], ct);
                 var jobs = await db.Checkpoints.Where(x => x.CandidateId == candidateId &&
                     (x.State == LearningJobState.Pending || x.State == LearningJobState.Leased)).ToListAsync(ct);
                 foreach (var job in jobs) job.Halt(db.Now());

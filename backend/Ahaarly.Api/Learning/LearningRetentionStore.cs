@@ -69,6 +69,9 @@ internal sealed class LearningRetentionStore(LearningDraftDb db)
                     !db.EvidenceWindows.Any(w => w.CandidateId == x.Id))
                 .ExecuteDeleteAsync(ct);
             if (candidates != ids.Length) return new(LearningRetentionStatus.Conflict);
+            // Atomic with the candidate/evidence purge; an offline secondary
+            // cannot make a purged source eligible or erase cleanup intent.
+            await LearningRecallLifecycle.MarkAsync(db, ids, ct);
             foreach (var id in ids) db.Audit.Add(LearningDraftAuditRow.Expired(id));
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);

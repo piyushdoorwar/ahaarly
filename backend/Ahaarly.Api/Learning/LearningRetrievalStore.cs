@@ -57,6 +57,22 @@ internal interface ILearningRecallIndex
 }
 internal sealed record LearningRecallResult(IReadOnlyList<LearningRecallEvidence> Evidence, bool UsedSecondary);
 internal readonly record struct LearningRecallWrite(bool Accepted, bool SecondarySynchronized);
+internal sealed record LearningRecallSweep(int Examined, int Invalidated, int Removed, int Pending, int? NextOffset);
+
+// Share the governance transaction: no remote calls and no independent commit.
+internal static class LearningRecallLifecycle
+{
+    internal static async Task MarkAsync(LearningDraftDb db, Guid[] ids, CancellationToken ct)
+    {
+        var enrolled = await db.RecallEnrollments.AsNoTracking()
+            .Where(x => ids.Contains(x.SourceId) &&
+                !db.RecallInvalidations.Any(t => t.SourceId == x.SourceId))
+            .Select(x => x.SourceId).ToArrayAsync(ct);
+        foreach (var id in enrolled)
+            if (!db.RecallInvalidations.Local.Any(t => t.SourceId == id))
+                db.RecallInvalidations.Add(new LearningRecallInvalidation(id));
+    }
+}
 
 internal sealed class LearningRetrievalStore(LearningDraftDb db, ILearningRecallIndex? secondary = null)
 {
@@ -79,20 +95,38 @@ internal sealed class LearningRetrievalStore(LearningDraftDb db, ILearningRecall
         var enrollment = await db.RecallEnrollments.AsNoTracking().SingleOrDefaultAsync(x => x.SourceId == sourceId, ct);
         if (enrollment is null)
         {
+            if (db.ChangeTracker.HasChanges()) throw new InvalidOperationException("Recall enrollment requires a clean context.");
+            db.ChangeTracker.Clear();
+            if (!await new LearningWorkerControlStore(db).FenceGovernanceAsync(ct)) return new(false, false);
+            // Re-read after acquiring the tracked governance fence; a concurrent
+            // review, purge or invalidation must win the version check or retry.
+            row = await EligibleSources().SingleOrDefaultAsync(x => x.Id == sourceId, ct);
+            if (row is null || LearningEvidenceProvenance.ReconstructDraft(row) is null ||
+                (await new LearningConsolidationStore(db).InspectAsync(row, ct)).BlocksEvaluation)
+            { db.ChangeTracker.Clear(); return new(false, false); }
             enrollment = new(row, db.Now().Add(ttl));
             db.RecallEnrollments.Add(enrollment);
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException)
             {
-                db.Entry(enrollment).State = EntityState.Detached;
+                db.ChangeTracker.Clear();
                 enrollment = await db.RecallEnrollments.AsNoTracking().SingleOrDefaultAsync(x => x.SourceId == sourceId, ct);
-                if (enrollment is null) throw;
+                if (enrollment is null) return new(false, false); // retry against current authority
             }
+            finally { db.ChangeTracker.Clear(); }
         }
         var current = await FindAsync(sourceId, ct);
         if (current is null) return new(false, false);
         // A retry never extends the original expiry or creates a duplicate.
-        return new(true, await OptionalAsync(index => index.RetainAsync(current, ct), ct));
+        var synchronized = await OptionalAsync(index => index.RetainAsync(current, ct), ct);
+        if (await FindAsync(sourceId, ct) is null)
+        {
+            // A provider write may have completed after retirement. Reassert the
+            // tombstone/removal even when the first provider response was lost.
+            await InvalidateAsync(sourceId, ct);
+            return new(false, false);
+        }
+        return new(true, synchronized);
     }
 
     private async Task<LearningRecallEvidence?> FindAsync(Guid id, CancellationToken ct)
@@ -102,7 +136,16 @@ internal sealed class LearningRetrievalStore(LearningDraftDb db, ILearningRecall
                           join e in db.RecallEnrollments.AsNoTracking() on row.Id equals e.SourceId
                           where row.Id == id && e.ExpiresUtcTicks > nowTicks
                           select new { row, e }).SingleOrDefaultAsync(ct);
-        return rows is null ? null : Reconstruct(rows.row, rows.e);
+        if (rows is null || Reconstruct(rows.row, rows.e) is not { } evidence ||
+            (await new LearningConsolidationStore(db).InspectAsync(rows.row, ct)).BlocksEvaluation)
+            return null;
+        // Recheck the authoritative enrollment and eligibility after inspecting
+        // related policies. Never reconstruct directly from provider evidence.
+        var recheckTicks = db.Now().UtcTicks;
+        return await EligibleSources().AnyAsync(x => x.Id == id &&
+            db.RecallEnrollments.Any(e => e.SourceId == id && e.Fingerprint == x.Fingerprint &&
+                e.Revision == x.Version && e.ExpiresUtcTicks > recheckTicks), ct)
+            ? evidence : null;
     }
 
     private LearningRecallEvidence? Reconstruct(LearningDraftRow row, LearningRecallEnrollment e)
@@ -116,7 +159,7 @@ internal sealed class LearningRetrievalStore(LearningDraftDb db, ILearningRecall
             row.CreatedAt, new DateTimeOffset(e.ExpiresUtcTicks, TimeSpan.Zero));
     }
 
-    private async Task<LearningRecallEvidence[]> BaselineAsync(LearningRecallQuery query, int limit, CancellationToken ct)
+    private async Task<(LearningRecallEvidence[] Evidence, bool Truncated)> BaselineAsync(LearningRecallQuery query, int limit, CancellationToken ct)
     {
         var scope = query.Scope;
         var term = query.Text;
@@ -131,8 +174,16 @@ internal sealed class LearningRetrievalStore(LearningDraftDb db, ILearningRecall
                               e.Revision == row.Version &&
                               (term == "" || row.Instruction.ToLower().Contains(term) || row.Rationale.ToLower().Contains(term))
                           orderby row.Id
-                          select new { row, e }).Take(MaxScan).ToArrayAsync(ct);
-        return rows.Select(x => Reconstruct(x.row, x.e)).OfType<LearningRecallEvidence>().Take(limit).ToArray();
+                          select new { row, e }).Take(MaxScan + 1).ToArrayAsync(ct);
+        var results = new List<LearningRecallEvidence>();
+        foreach (var item in rows.Take(MaxScan))
+        {
+            if (Reconstruct(item.row, item.e) is null) continue;
+            var current = await FindAsync(item.row.Id, ct);
+            if (current is not null) results.Add(current);
+            if (results.Count >= limit) break;
+        }
+        return (results.ToArray(), rows.Length > MaxScan);
     }
 
     internal async Task<LearningRecallResult> RecallAsync(LearningRecallQuery query, CancellationToken ct = default)
@@ -140,14 +191,18 @@ internal sealed class LearningRetrievalStore(LearningDraftDb db, ILearningRecall
         ct.ThrowIfCancellationRequested();
         if (!query.Valid) return new([], false);
         // Database failures propagate; there is no unverified secondary fallback.
-        var baseline = await BaselineAsync(query, MaxScan, ct);
+        var snapshot = await BaselineAsync(query, MaxScan, ct);
+        var baseline = snapshot.Evidence;
+        if (snapshot.Truncated) return new([], false);
         if (secondary is null || baseline.Length == 0) return new(baseline.Take(query.Limit).ToArray(), false);
         IReadOnlyList<Guid>? ids;
         try { ids = await secondary.RecallAsync(query, ct); }
         catch (Exception) when (!ct.IsCancellationRequested) { ids = null; }
         ct.ThrowIfCancellationRequested();
         // Re-read after provider latency. Never return provider text or an untraceable ID.
-        baseline = await BaselineAsync(query, MaxScan, ct);
+        snapshot = await BaselineAsync(query, MaxScan, ct);
+        if (snapshot.Truncated) return new([], false);
+        baseline = snapshot.Evidence;
         var byId = baseline.ToDictionary(x => x.SourceId);
         if (ids is null || ids.Count == 0 || ids.Count > query.Limit ||
             ids.Distinct().Count() != ids.Count || ids.Any(id => !byId.ContainsKey(id)))
@@ -164,14 +219,17 @@ internal sealed class LearningRetrievalStore(LearningDraftDb db, ILearningRecall
             return new(false, false);
         if (!await db.RecallInvalidations.AsNoTracking().AnyAsync(x => x.SourceId == sourceId, ct))
         {
-            var tombstone = new LearningRecallInvalidation(sourceId);
-            db.RecallInvalidations.Add(tombstone);
+            if (db.ChangeTracker.HasChanges()) throw new InvalidOperationException("Recall invalidation requires a clean context.");
+            db.ChangeTracker.Clear();
+            if (!await new LearningWorkerControlStore(db).FenceGovernanceAsync(ct)) return new(false, false);
+            await LearningRecallLifecycle.MarkAsync(db, [sourceId], ct);
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException)
             {
-                db.Entry(tombstone).State = EntityState.Detached;
-                if (!await db.RecallInvalidations.AsNoTracking().AnyAsync(x => x.SourceId == sourceId, ct)) throw;
+                db.ChangeTracker.Clear();
+                if (!await db.RecallInvalidations.AsNoTracking().AnyAsync(x => x.SourceId == sourceId, ct)) return new(false, false);
             }
+            finally { db.ChangeTracker.Clear(); }
         }
         return new(true, await OptionalAsync(index => index.RemoveAsync(sourceId, ct), ct));
     }
@@ -181,10 +239,49 @@ internal sealed class LearningRetrievalStore(LearningDraftDb db, ILearningRecall
     {
         ct.ThrowIfCancellationRequested();
         if (!scope.Valid) return new(false, false);
-        var evidence = await BaselineAsync(new(scope, LearningRecallTerm.Any, 20), MaxScan, ct);
-        // The typed synthetic corpus is small; never silently truncate an index rebuild.
-        if (evidence.Length >= MaxScan) return new(false, false);
-        return new(true, await OptionalAsync(index => index.RebuildAsync(scope, evidence, ct), ct));
+        var query = new LearningRecallQuery(scope, LearningRecallTerm.Any, 20);
+        var snapshot = await BaselineAsync(query, MaxScan, ct);
+        // Never silently truncate an index rebuild, even if some scanned rows
+        // failed canonical reconstruction and the reconstructed count is small.
+        if (snapshot.Truncated) return new(false, false);
+        var synchronized = await OptionalAsync(index => index.RebuildAsync(scope, snapshot.Evidence, ct), ct);
+        var after = await BaselineAsync(query, MaxScan, ct);
+        if (after.Truncated || !snapshot.Evidence.SequenceEqual(after.Evidence))
+        {
+            // A concurrent invalidation/expiry may have raced the rebuild.
+            // Do not report synchronized; compensate removed IDs, then retry
+            // the full scope against the latest authority if desired.
+            foreach (var old in snapshot.Evidence)
+                if (await FindAsync(old.SourceId, ct) is null) await InvalidateAsync(old.SourceId, ct);
+            return new(false, false);
+        }
+        return new(true, synchronized);
+    }
+
+    // Explicit bounded maintenance only. Immutable enrollments/tombstones remain
+    // as non-personal audit IDs after purge. No success marker can hide a later
+    // stale provider write: every full sweep reasserts all invalidated removals.
+    // Continue from NextOffset until null, then start a new pass at zero.
+    internal async Task<LearningRecallSweep> ReconcileAsync(int offset = 0, int batchSize = 100,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (offset < 0 || batchSize is < 1 or > MaxScan) throw new ArgumentOutOfRangeException();
+        var ids = await db.RecallEnrollments.AsNoTracking().OrderBy(x => x.SourceId)
+            .Skip(offset).Take(batchSize + 1).Select(x => x.SourceId).ToArrayAsync(ct);
+        var invalidated = 0;
+        var removed = 0;
+        var pending = 0;
+        foreach (var id in ids.Take(batchSize))
+        {
+            if (await FindAsync(id, ct) is not null) continue;
+            var result = await InvalidateAsync(id, ct);
+            if (result.Accepted) invalidated++;
+            if (result.SecondarySynchronized) removed++;
+            else pending++;
+        }
+        return new(Math.Min(ids.Length, batchSize), invalidated, removed, pending,
+            ids.Length > batchSize ? checked(offset + batchSize) : null);
     }
 
     internal async Task<LearningReflectionProposal?> ReflectAsync(LearningRecallQuery query, CancellationToken ct = default)

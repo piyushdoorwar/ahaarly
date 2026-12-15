@@ -137,6 +137,7 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
             return false;
         }
         db.ReviewDecisions.Add(new(item.Candidate, evaluationId, actor, action, reason));
+        await LearningRecallLifecycle.MarkAsync(db, [id], ct);
         var jobs = await db.Checkpoints.Where(x => x.CandidateId == id &&
             (x.State == LearningJobState.Pending || x.State == LearningJobState.Leased)).ToListAsync(ct);
         foreach (var job in jobs) job.Halt(db.Now());
