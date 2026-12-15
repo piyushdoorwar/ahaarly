@@ -146,7 +146,7 @@
 .settings-screen .section { margin-top: 0; padding-top: 16px; }
 .settings-screen .section + .section { margin-top: 4px; }
 .settings-screen .link-row,
-.settings-screen .switch-row { gap: 10px; padding-block: 4px; line-height: 20px; }
+.settings-screen .switch-row { gap: 12px; padding-block: 4px; line-height: 20px; }
 .settings-screen .link-row .copy,
 .settings-screen .switch-row .copy { gap: 0; }
 .settings-screen .link-row strong,
