@@ -112,7 +112,7 @@ without it; only the features that call Claude ask for a key.
 
 ## Meal planning
 
-- MP-42 Settings includes **Meal plan suggestion**, on by default. Turning it off hides the daily chat suggestion only; existing plans and manual planning remain available. The toggle is included in backups (spec 25).
+- MP-42 Settings includes **Meal plan suggestion**, on by default. Turning it off hides the contextual planning shortcut in today's chat + menu only; existing plans and manual planning remain available. The toggle is included in backups (spec 25).
 
 ## Model and effort
 
