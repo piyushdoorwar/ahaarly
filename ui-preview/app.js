@@ -2724,7 +2724,7 @@ function dispatch(action) {
       else if (V.healthSwitches[a]) {
         // LK-31: turning on asks for the permission first; either way the value changes only once saved.
         if (ui.busy) break;
-        if (!state.settings[a]) open("permission", { key: a });
+        if (!state.settings[a]) open(V.healthShareKinds.includes(a) ? "shareConsent" : "permission", { key: a });
         else saveHealthSwitch(a, false);
       }
       else if (!state.settings[a]) open("permission", { key: a });

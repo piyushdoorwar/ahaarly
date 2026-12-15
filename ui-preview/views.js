@@ -1187,12 +1187,14 @@ const Ahaarly = (() => {
         section("About AI", infoNote("Anthropic bills you directly. Basic food and water logging works without AI. Nutrition estimates are not medical advice."))
       ], {...opts,className:"settings-subpage"});
       case "health": return screen("Health Connect", [
-        statusCard(statusHeading("Nutrition access",sx.nutrition ? "Read and write access granted." : "Read and write access is off."),
+        statusCard(statusHeading("Nutrition access",sx.nutrition ? "Ahaarly can save and read nutrition records." : "Nutrition read and write access is off."),
           !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", go("healthPermissions"))),
         section("Dashboard data",t("Read data locally for your dashboard.","bodyMedium","muted"), healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
         section("Write to Health Connect", healthSwitch("syncDrinks", sx, ui)),
-        section("Share with Claude", infoNote("Optional health summaries may be sent to Anthropic when your question needs them. Dashboard reads do not enable AI sharing."),
-          disclosure("Manage AI health access",ui,"healthAI",["weight", "height", "bodyFat", "shareSteps", "activeCalories", "exercise", "history"].map(key => healthSwitch(key, sx, ui))))
+        section("Share with Claude", infoNote("Optional health summaries may be sent to Anthropic (Claude) when your chat question needs them. Dashboard reads do not enable AI sharing."),
+          // HX-01: the four kinds the app shares; body fat, exercise and older history were removed (PL-Q7).
+          disclosure("Manage AI health access",ui,"healthAI",[...healthShareKinds.map(key => healthSwitch(key, sx, ui)),
+            healthShareKinds.some(key => sx[key]) && t("Turning a kind off stops new lookups for Claude. Use Health Connect to remove the read permission.","bodySmall","muted")]))
       ], {...opts,className:"settings-subpage"});
       case "healthPermissions": return screen("Health Connect permissions",
         Object.entries(healthLabels).map(([key, label]) => toggle(label, !!sx[key], ["managePermission", key])), opts);
@@ -1292,7 +1294,8 @@ const Ahaarly = (() => {
     }
   }
 
-  const healthLabels = { nutrition: "Nutrition access", otherNutrition: "Read nutrition from other apps", otherDrinks: "Read drinks from other apps", steps: "Read steps", syncDrinks: "Write hydration records", weight: "Read weight", height: "Read height", bodyFat: "Read body fat", shareSteps: "Read steps for Claude", activeCalories: "Read active calories", exercise: "Read exercise", history: "Read older history" };
+  const healthShareKinds = ["weight", "height", "shareSteps", "activeCalories"];
+  const healthLabels = { nutrition: "Nutrition access", otherNutrition: "Read nutrition from other apps", otherDrinks: "Read drinks from other apps", steps: "Read steps", syncDrinks: "Write hydration records", weight: "Read weight", height: "Read height", shareSteps: "Read steps for Claude", activeCalories: "Read active calories" };
   const cancel = () => button("Cancel", ["close"], "text");
   const confirm = (title, description, label, action, variant = "primary") => modal(title, [t(description), row("end", cancel(), button(label, action, variant))]);
   const editAmount = (name, value) => field(name, "amount", value, "decimal");
@@ -1739,6 +1742,9 @@ const Ahaarly = (() => {
       ]);
       case "discardDraft": return modal("Discard this draft?", [t("This clears the temporary conversation and its photos."),
         row("end", button("Keep editing", ["close"], "text"), button("Discard", ui.busy ? null : ["leaveFoodChat"], "danger"))]);
+      // Same as the app: a share kind asks for consent before the Health Connect permission.
+      case "shareConsent": return confirm("Share " + healthSwitches[data.key][0].toLowerCase() + " with Claude?", "Ahaarly will read this data from Health Connect and send daily summaries to Anthropic (Claude) when a chat question needs them. The summaries are saved with that chat and can be included in its backups. You can turn off sharing in Health Connect settings in Ahaarly.",
+        "Allow sharing", open("permission", { key: data.key }, true));
       case "permission": return modal("Health Connect", [t(healthLabels[data.key] || "Allow access", "title"), t("Allow Ahaarly to use this data in Health Connect?", "bodyMedium", "muted"),
         row("end", button("Don't allow", ["denyPermission"], "text"), button("Allow", ["allowPermission", data.key]))]);
       case "keyOptions": return modal("API key", [sheetAction("Replace key",open("key",{},true),"edit"),sheetAction("Remove key",open("removeKey",{},true),"delete",{danger:true})],"sheet");
@@ -1868,9 +1874,8 @@ const Ahaarly = (() => {
   const healthSwitches = {
     otherNutrition: ["Nutrition from other apps", "nutrition from other apps"], otherDrinks: ["Drinks from other apps", "drinks from other apps"],
     steps: ["Steps", "dashboard steps"], syncDrinks: ["Sync logged drinks", "drink sync"],
-    weight: ["Weight", "weight sharing"], height: ["Height", "height sharing"], bodyFat: ["Body fat", "body fat sharing"],
-    shareSteps: ["Steps", "steps sharing"], activeCalories: ["Active calories", "active calories sharing"],
-    exercise: ["Exercise", "exercise sharing"], history: ["Older history", "older history sharing"],
+    weight: ["Weight", "weight sharing"], height: ["Height", "height sharing"],
+    shareSteps: ["Steps", "steps sharing"], activeCalories: ["Active calories burned", "active calories sharing"],
   };
   const healthSwitchError = key => "Couldn't save " + healthSwitches[key][1] + ". Try again.";
   // The switch shows the saved value, locks every switch while one saves, and keeps the value on failure.
@@ -1955,7 +1960,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

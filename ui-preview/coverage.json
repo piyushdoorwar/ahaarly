@@ -153,6 +153,7 @@
       "editDrink",
       "deleteDrink",
       "syncDrinks",
+      "shareConsent",
       "permission",
       "key",
       "removeKey",

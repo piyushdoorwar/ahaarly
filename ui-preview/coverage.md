@@ -34,7 +34,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 
 **Food, label and review (CF, FL, MF, LR, PK, BC, SC, LI, RSI)**: `localLabel`, `review`, `editItem`, `pickFood`, `serving`, `addFood`, `logOptions`, `removeFood`, `barcode`, `labelInsights`, `labelMethodology`, `webSearchFixture`, `webProductReview`, `barcodeActions`, `scanner`, `packaged`, `foodSaveRecovery`, `discardFoodSaveRecovery`, `foodEditor`, `shareCatalogProduct`, `seedAlreadyListed`, `deleteSaved`, `removeHealthRecord`.
 
-**Hydration and preferences (DH, ST, HC, UL)**: `customGlass`, `editDrink`, `deleteDrink`, `syncDrinks`, `permission`, `key`, `removeKey`, `clearUsage`.
+**Hydration and preferences (DH, ST, HC, UL)**: `customGlass`, `editDrink`, `deleteDrink`, `syncDrinks`, `shareConsent`, `permission`, `key`, `removeKey`, `clearUsage`.
 
 **Backup (BK, DS)**: `driveAuth`, `driveAccount`, `deleteDrive`, `driveMore`, `backupFile`, `importBackup`, `driveList`, `restore`.
 
