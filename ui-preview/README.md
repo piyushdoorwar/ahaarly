@@ -168,3 +168,6 @@ Play listing graphics (PL-15a) into `ui-preview/store-graphics/`, which git igno
 `store/feature-graphic.svg`, and six 1080 x 1920 phone screenshots of the seeded demo
 account. The **Play store graphics** workflow runs the same script and uploads the files as
 the `ahaarly-play-store-graphics` artifact, ready to upload in Play Console.
+
+
+WS-14 admin modernisation uses the real authenticated browser preview (`backend/tests/e2e/admin-preview.mjs`), not the Android mock. New artifacts: `admin-review-queue-light.png`, `admin-review-queue-dark.png`, `admin-review-queue-phone-dark.png`; shared overview captures also reflect the compact shell. CI/live visual acceptance pending.

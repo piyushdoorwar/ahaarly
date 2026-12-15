@@ -304,11 +304,13 @@ internal static partial class AdminViews
         var action = Option("", "All actions", filter.Action) + Option("add", "New product", filter.Action) +
             Option("update", "Correction", filter.Action) + Option("retire", "Retirement", filter.Action) +
             Option("restore", "Restore", filter.Action);
-        var rows = groups.Take(ProductCatalog.PageSize).Select(group =>
+        var visibleGroups = groups.Take(ProductCatalog.PageSize).ToArray();
+        var eligibleGroups = visibleGroups.Count(group => group.OperatorDrafts.Length > 0);
+        var rows = visibleGroups.Select(group =>
         {
             var check = group.OperatorDrafts.Length switch
             {
-                0 => "",
+                0 => """<span class="review-eligibility">Manual review</span>""",
                 1 => $"""<label class="draft-selection"><input type="checkbox" name="draft" value="{group.OperatorDrafts[0].Id}" aria-label="Select draft for {group.Barcode}"></label>""",
                 _ => $"""
                     <select name="draft" aria-label="Choose one draft for {group.Barcode}">
@@ -322,9 +324,9 @@ internal static partial class AdminViews
         });
         var items = groups.Length == 0 ? Notice(filter.Active ? "No drafts match these filters." : "No drafts waiting for review.", "empty") : $"""
             <form method="post" data-review-bulk action="{Link("/admin/review/bulk")}">
-                <div class="scroll"><table><thead><tr><th>Bulk approval</th><th>Product / brand</th><th>Barcode</th><th>Source</th><th>Drafts</th>
-                    <th>Latest submission</th></tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
-                <div class="actions"><button class="primary">Approve selected drafts</button></div>
+                <div class="scroll"><table class="review-table"><thead><tr><th scope="col">Bulk approval</th><th scope="col">Product / brand</th><th scope="col">Barcode</th><th scope="col">Source</th><th scope="col">Drafts</th>
+                    <th scope="col">Latest submission</th></tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
+                {(eligibleGroups == 0 ? "" : $"""<div class="actions review-bulk-actions"><p>{eligibleGroups} eligible product group(s) on this page. Select one draft per group.</p><button class="primary">Approve selected drafts</button></div>""")}
             </form>
             """;
         return Page("Review queue", $"""
@@ -335,7 +337,7 @@ internal static partial class AdminViews
                 <label>Action<select name="action">{action}</select></label>
                 <button>Search</button><a class="button" href="/admin/review">Clear filters</a>
             </form>
-            {(filter.Active ? "<p>Showing matching drafts. Open a barcode to see all pending versions.</p>" : "")}
+            <div class="review-queue-summary"><strong>{visibleGroups.Length} product group(s) on this page</strong><p>{(filter.Active ? "Filtered results. " : "")}Open a product to review all pending versions.</p></div>
             {items}{Pagination(page, groups.Length > ProductCatalog.PageSize, "/admin/review",
                 "&q=" + Uri.EscapeDataString(filter.Query) + "&source=" + Uri.EscapeDataString(filter.Source) + "&action=" + Uri.EscapeDataString(filter.Action))}
             """);

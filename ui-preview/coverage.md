@@ -69,3 +69,6 @@ LK-24/25/26 critical confirmation timing extension: synthetic ordinary food and 
 LK-22/40: meal actions have contextual names and stack with enlarged text; browser geometry checks verify the targets. Food Log retry actions are siblings of the edit control; unit structure check covers nested buttons. Native saved-food picker rows and meal-action geometry are covered by component smoke tests; physical-device acceptance remains pending.
 
 LK-24/25/26 additional synthetic timing coverage: saved-food deletion, API key removal and Drive backup deletion in ordinary, slow, offline and explicit failure modes, including partial remote deletion and retry. The full harness expects 41 click-to-visible-feedback samples; local history and unrelated records are retained and pending actions cannot be repeated. Actual browser CI and native-device accessibility/timing acceptance remain pending.
+
+
+WS-14a/initial WS-14b: authenticated `backend/tests/e2e/admin-preview.mjs` captures the actual shared shell and review queue in light/dark and narrow dark, checks neutral header height, separate brand, wrapping product names, flush table geometry, page count and touch targets. Existing action timing, continuity and native form tests remain. CI and live acceptance pending.

@@ -317,3 +317,8 @@ Keep full-width equal segmented period choices with outlined track and clear sel
 ### Nutrition Insights (LI-23..28, approved; planned)
 
 Use LK-11 rounded badges, not statutory-looking warning signs or logos. Red signals nutrient concern, green a nutrient strength, muted neutral a dietary fact; amber remains data uncertainty. Text and distinct icons convey meaning without colour, with contrast in light/dark and full TalkBack labels. Warnings precede strengths, then neutral information; wrap badges and never conceal a warning behind a positive. Use a 48dp accessible info target and the existing modal sheet for grouped explanations, actual values, rule basis, source/version and unavailable checks. Compact lists can show bounded labels plus an explicit more/info action; product detail shows all. Keep the experimental disclosure, display preference and draft provenance visible. One canonical preview first; no new variants or production enablement.
+
+
+### Admin operations surfaces (WS-14)
+
+Use the shared web tokens rather than a separate palette: neutral compact page header, quiet surfaces and table headings, green actions and active navigation, status semantics, compact desktop layout with responsive tables and 44px narrow/coarse-pointer targets. Separate product names, brands and provisional status; keep missing-data uncertainty and review eligibility explicit. Actual authenticated browser previews are the admin visual reference. Native forms, focus and review receipts remain authoritative.

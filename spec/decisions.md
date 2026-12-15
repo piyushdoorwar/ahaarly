@@ -1725,3 +1725,8 @@ Approved by Piyush: one iteration, update current app representations and produc
 ## 2026-12-14 Flat navigation and purposeful surfaces (LK-43..46, Approved)
 
 - Operator's Ahaarly/Uber screenshots establish a new semantic surface hierarchy: flat navigation with plain aligned icons and retained chevrons; filled borderless simple action/account cards; functional outlines and complex content boundaries retained. Group by space. One approved design and spec-first changes. No new service, data flow or terms. Implementation and acceptance tracked separately.
+
+
+## 2026-12-15 Admin operations modernisation (WS-14)
+
+Approved by Piyush: five-slice admin-only design refresh using shared theme tokens, compact layout and predictable review controls. Keep native forms, approval eligibility, queue continuity, action receipts and feedback timing; no production learning activation. Shared shell and initial review queue changes implemented; remaining page-specific refinements planned. CI/live visual acceptance pending.
