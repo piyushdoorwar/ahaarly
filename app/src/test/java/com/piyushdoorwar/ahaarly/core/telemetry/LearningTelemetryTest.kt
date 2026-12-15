@@ -4,6 +4,32 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LearningTelemetryTest {
+    @Test fun `OB-L2 final My Foods review edit is coarse and does not duplicate receipt cost`() {
+        val draft = com.piyushdoorwar.ahaarly.core.model.MyFood(name = "Synthetic", portion = 100.0,
+            unit = "g", nutrients = mapOf("kcal" to 100.0))
+        assertNull(myFoodReviewEditBucket(draft, draft))
+        assertEquals("0", myFoodReviewEditBucket(draft, draft.copy(name = "Corrected")))
+        assertEquals("10-30%", myFoodReviewEditBucket(draft, draft.copy(nutrients = mapOf("kcal" to 120.0))))
+        assertEquals("", myFoodReviewEditBucket(draft, draft.copy(portion = 200.0)))
+        assertEquals("", myFoodReviewEditBucket(draft, draft.copy(nutrients = emptyMap())))
+        assertNull(myFoodReviewEditSummary(null, "0"))
+        val store = LearningReceiptStore()
+        val key = myFoodLearningKey("synthetic")
+        store.recordTurn("turn", key, LearningSummary(skill = "my_food_draft", outcome = "proposal_ready",
+            attempts = 1, inputTokens = 100, pricedCalls = 1, knownCostMicros = 25), store.generation())
+        val receipt = requireNotNull(store.take(key))
+        assertNull(myFoodReviewEditSummary(receipt, null))
+        assertNull(myFoodReviewEditSummary(receipt, "raw calories"))
+        val edit = requireNotNull(myFoodReviewEditSummary(receipt, "10-30%"))
+        assertEquals("my_food_draft", edit.skill)
+        assertEquals("user_edited", edit.outcome)
+        assertEquals(0L, edit.inputTokens)
+        assertEquals(0L, edit.knownCostMicros)
+        assertFalse(edit.costMatched)
+        assertEquals(25L, learningReviewSummary("confirmed", null, null, false, receipt).knownCostMicros)
+        assertNull(myFoodReviewEditSummary(store.take(key), "10-30%"))
+    }
+
     @Test fun `OB-L2 My Foods draft retry costs are matched once and retain the surface skill`() {
         val store = LearningReceiptStore()
         val generation = store.generation()

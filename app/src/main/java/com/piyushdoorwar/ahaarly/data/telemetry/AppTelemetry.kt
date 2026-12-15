@@ -264,7 +264,7 @@ class AppTelemetry(
 
     /** OB-L2: only a matched, durably claimed My Foods draft emits a terminal review.
      * No unmatched/manual save is counted as an AI confirmation. */
-    internal suspend fun finishMyFoodLearning(sessionId: String, outcome: String?) =
+    internal suspend fun finishMyFoodLearning(sessionId: String, outcome: String?, editBucket: String? = null) =
         withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             preferenceMutex.withLock {
                 if (enabled && !disabledMarker.exists() &&
@@ -277,6 +277,12 @@ class AppTelemetry(
                             requireNotNull(outcome), null, null, false, receipt)
                         recordLearning(TelemetryEvent("learning", "proposal_review", screen = "my_foods",
                             durationMs = review.activeMs?.toDouble() ?: 0.0, learning = review), generation)
+                        if (outcome == "confirmed") {
+                            com.piyushdoorwar.ahaarly.core.telemetry.myFoodReviewEditSummary(receipt, editBucket)?.let { edit ->
+                                recordLearning(TelemetryEvent("learning", "proposal_review", screen = "my_foods",
+                                    learning = edit), generation)
+                            }
+                        }
                     }
                 }
             }

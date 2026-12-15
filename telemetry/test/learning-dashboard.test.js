@@ -107,6 +107,15 @@ test("OB-L2 logical outcomes and edit buckets do not mix execution denominators"
   const edit = dashboard.panels.find(p => p.id === 74).targets[0].query;
   assert.match(edit, /blob8 = 'user_edited'/);
   assert.match(edit, /blob12 IN/);
+  assert.match(edit, /GROUP BY surface, edit_bucket/);
+  assert.match(edit, /'unknown'/);
+  assert.match(q, /'action_offered'/);
+  assert.match(q, /'clarification'/);
+  assert.match(q, /'answered'/);
+  assert.match(q, /double17 = 1/);
+  assert.match(q, /measured_cache_write_tokens/);
+  assert.match(q, /measured_cache_read_tokens/);
+  assert.match(q, /GROUP BY surface, skill, outcome, initial_route/);
 });
 
 

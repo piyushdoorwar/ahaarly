@@ -590,9 +590,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    private suspend fun finishDraftLearning(sessionId: String, outcome: String?) {
+    private suspend fun finishDraftLearning(sessionId: String, outcome: String?, editBucket: String? = null) {
         // Diagnostics must not turn a committed food save into a failed user action.
-        try { container.telemetry.finishMyFoodLearning(sessionId, outcome) }
+        try { container.telemetry.finishMyFoodLearning(sessionId, outcome, editBucket) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { }
     }
@@ -613,14 +613,17 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             onError()
             return
         }
-        val hadAiTurns = sessionId != null && _session.value.turns.any { !it.localOnly }
+        val current = _session.value
+        val hadAiTurns = sessionId != null && current.turns.any { !it.localOnly }
+        val editBucket = if (sessionId != null && current.id == sessionId && !current.seeding)
+            com.piyushdoorwar.ahaarly.core.telemetry.myFoodReviewEditBucket(current.food, food) else null
         viewModelScope.launch {
             var savedLocally = false
             try {
                 val owner = container.settings.values.first().account?.id
                 val previous = withContext(sessionWrites) { sessionStore.loadReviewedSave() }
                 val requested = ReviewedFoodSave(operationId, id ?: operationId, food, original,
-                    sourceAction, sessionId, owner, turnOffSharing, catalogDraft)
+                    sourceAction, sessionId, owner, turnOffSharing, catalogDraft, editBucket)
                 val review = if (previous == null) requested else {
                     // The original target and operation identity remain fixed across corrections.
                     if (previous.ownerId != owner || previous.operationId != requested.operationId ||
@@ -637,7 +640,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                             onError()
                             return@launch
                         }
-                        previous.copy(food = food, turnOffSharing = turnOffSharing, catalogDraft = catalogDraft)
+                        previous.copy(food = food, turnOffSharing = turnOffSharing, catalogDraft = catalogDraft,
+                            aiReviewEditBucket = editBucket)
                     } else previous
                 }
                 withContext(sessionWrites) { sessionStore.saveReviewedSave(review) }
@@ -711,7 +715,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             // A reconciled operation may already have reported success before a restart.
             // Consume without reporting rather than claim a second confirmation.
             review.sessionId?.let { finishDraftLearning(it,
-                if (result == ReviewedFoodSaveResult.COMMITTED) "confirmed" else null) }
+                if (result == ReviewedFoodSaveResult.COMMITTED) "confirmed" else null,
+                review.aiReviewEditBucket) }
             // Clear the matching chat before its receipt; a process death between
             // the two cleanup steps still leaves a safe receipt to check.
             try {

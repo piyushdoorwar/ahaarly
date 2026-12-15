@@ -352,3 +352,25 @@ internal fun calorieEditBucket(before: Double, after: Double): String {
         else -> ">30%"
     }
 }
+
+/** OB-L2: compare the final review with its displayed draft, never with an older saved food.
+ * A changed reference is not a comparable calorie edit. Null means no product-value edit. */
+internal fun myFoodReviewEditBucket(
+    draft: com.piyushdoorwar.ahaarly.core.model.MyFood,
+    reviewed: com.piyushdoorwar.ahaarly.core.model.MyFood,
+): String? {
+    if (reviewed.sameProductValues(draft)) return null
+    if (draft.portion == null || draft.portion <= 0 || draft.unit.isNullOrBlank() ||
+        draft.portion != reviewed.portion || draft.unit != reviewed.unit) return ""
+    val before = draft.nutrients["kcal"] ?: return ""
+    val after = reviewed.nutrients["kcal"] ?: return ""
+    return calorieEditBucket(before, after)
+}
+
+/** An edit is a separate non-cost observation, only after a matched AI draft commits. */
+internal fun myFoodReviewEditSummary(matched: LearningSummary?, bucket: String?): LearningSummary? {
+    if (matched?.skill != "my_food_draft" || bucket == null) return null
+    return LearningSummary(skill = matched.skill, outcome = "user_edited",
+        promptVersion = matched.promptVersion, modelVersion = matched.modelVersion,
+        editBucket = bucket).sanitized()
+}

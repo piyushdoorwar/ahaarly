@@ -1057,10 +1057,10 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob5 AS surface, blob8 AS outcome, blob10 AS initial_route, SUM(_sample_interval * double1) AS outcomes, SUM(_sample_interval * if(double20 = 1, 1, 0)) AS complete_chains, SUM(_sample_interval * if(double20 = 1 AND blob13 = 'active_measured', double8, 0)) AS measured_input_tokens, SUM(_sample_interval * if(double20 = 1 AND blob13 = 'active_measured', double9, 0)) AS measured_output_tokens, SUM(_sample_interval * if(double20 = 1 AND double15 = 0 AND double14 > 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(double20 = 1 AND double15 = 0 AND double14 > 0, 1, 0)), 0) AS fully_priced_mean_cost_micros FROM ahaarly_android WHERE index1 = 'learning' AND (blob2 = 'message_outcome' OR (blob2 = 'proposal_review' AND blob8 IN ('confirmed','discarded'))) AND $timeFilter GROUP BY surface, outcome, initial_route ORDER BY outcomes DESC LIMIT 50"
+          "query": "SELECT blob5 AS surface, blob6 AS skill, multiIf(blob2 = 'message_outcome' AND blob6 = 'app_action', 'action_offered', blob2 = 'message_outcome' AND blob6 IN ('choice','my_food_choice'), 'clarification', blob2 = 'message_outcome' AND blob6 IN ('reply','my_food_reply'), 'answered', blob2 = 'message_outcome' AND blob6 = 'meal_plan', 'plan_offered', blob2 = 'message_outcome', 'reply_unclassified', blob8) AS outcome, blob10 AS initial_route, SUM(_sample_interval * double1) AS outcomes, SUM(_sample_interval * if(double20 = 1, 1, 0)) AS complete_chains, SUM(_sample_interval * if(double20 = 1, double8, 0)) AS measured_input_tokens, SUM(_sample_interval * if(double20 = 1, double9, 0)) AS measured_output_tokens, SUM(_sample_interval * if(double20 = 1, double10, 0)) AS measured_cache_write_tokens, SUM(_sample_interval * if(double20 = 1, double11, 0)) AS measured_cache_read_tokens, SUM(_sample_interval * if(double20 = 1, double4, 0)) AS provider_requests, SUM(_sample_interval * if(double20 = 1, double5, 0)) AS lookups, SUM(_sample_interval * if(double20 = 1, double6, 0)) AS corrections, SUM(_sample_interval * if(double20 = 1, double7, 0)) AS escalations, SUM(_sample_interval * if(double20 = 1 AND double15 = 0 AND double14 > 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(double20 = 1 AND double15 = 0 AND double14 > 0, 1, 0)), 0) AS fully_priced_mean_cost_micros FROM ahaarly_android WHERE index1 = 'learning' AND (blob2 = 'message_outcome' OR (blob2 = 'proposal_review' AND blob8 IN ('confirmed','discarded') AND double17 = 1)) AND $timeFilter GROUP BY surface, skill, outcome, initial_route ORDER BY outcomes DESC LIMIT 50"
         }
       ],
-      "description": "Observed Day Chat and My Foods replies and matched terminal proposal reviews. My Foods attributes the latest complete AI draft only; superseded, local-only, unreviewed and unobserved sessions are not confirmation samples. Separate from execution totals; never sum both. Missing/expired prefixes, interrupted calls and missing review receipts remain incomplete. Review outcomes are not independently validated correctness. No exact delivery deduplication; abandoned or unreviewed messages are absent."
+      "description": "Observed logical Day Chat and My Foods replies, offered actions/clarifications/plans, and matched terminal proposal reviews. An offer is not execution or approval. My Foods attributes the latest complete AI draft only. Complete-chain token/request totals do not require timing coverage. Separate from execution and edit totals; never sum them. Missing or expired prefixes and unobserved reviews are excluded from complete-chain measurements. No exact delivery deduplication; abandoned messages are absent."
     },
     {
       "id": 74,
@@ -1083,10 +1083,10 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob12 AS edit_bucket, SUM(_sample_interval * double1) AS edits FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'proposal_review' AND blob8 = 'user_edited' AND blob12 IN ('0','<10%','10-30%','>30%') AND $timeFilter GROUP BY edit_bucket ORDER BY edits DESC"
+          "query": "SELECT blob5 AS surface, if(blob12 IN ('0','<10%','10-30%','>30%'), blob12, 'unknown') AS edit_bucket, SUM(_sample_interval * double1) AS edits FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'proposal_review' AND blob8 = 'user_edited' AND $timeFilter GROUP BY surface, edit_bucket ORDER BY edits DESC"
         }
       ],
-      "description": "Per committed food-row edit, not per message. Zero baseline nonzero edits and unavailable values are unknown; no calorie values leave the device."
+      "description": "Per committed Day Chat food-row edit or matched My Foods final-review product-value edit, not per logical message. Changed reference, missing values and uncomparable calorie baselines are unknown; no calorie values leave the device. Edit observations never repeat provider cost."
     },
     {
       "type": "table",
