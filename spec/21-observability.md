@@ -306,6 +306,10 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
   submitted and pending (RP-05); deletion requests pending (GA-L2). Counts and sums only,
   never a per-account row. Lands with the features it counts; required before the open
   beta (M10c). *(test: the heartbeat payload holds only the listed totals)*
+  The same daily snapshot carries the admin AI check totals of the previous UTC day
+  (spec 35 AV-22) as a separate optional `ai_check_totals` gauge: checks run, checks
+  failed, suggestions shown, values applied, items dropped, input tokens, output tokens
+  and estimated cost in micro-US dollars. No barcode, product name or operator email.
 - OB-L11 **One overview dashboard.** Commit `telemetry/grafana/ahaarly-overview.json`, the
   operator's single place to watch Ahaarly, top to bottom: business (accounts, waitlist,
   active users, credits bought and used, revenue against Anthropic cost), work waiting

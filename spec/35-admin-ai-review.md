@@ -180,7 +180,9 @@ photos; any third-party product database or scraping (SC-01, SC-20).
 - AV-22 **Telemetry is counts only.** Checks run, failed, suggestions shown, applied and
   dropped, tokens and estimated cost, per day, with no barcode, product name or operator
   email (OB-L5 style). No check record is copied into the learning service (spec 33)
-  automatically.
+  automatically. The totals cover the previous complete UTC day and ride the daily
+  business snapshot as the `ai_check_totals` gauge (OB-L10); a restart can send the day
+  again, so dashboards read the latest sample. *(test)*
 
 ## Architecture impact (ARCH-01)
 
