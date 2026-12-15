@@ -13,6 +13,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** RSI-18/20: an in-process, comparison-only result. No certificate or omission authority escapes. */
 internal sealed interface RoomShadowComparison {
@@ -43,7 +44,7 @@ internal class RoomSavedFoodShadow(
     private val permit = controls.permitEpoch(skill, version)
     private var runner: NativeSavedFoodShadow? = null
     private var terminal: RoomShadowComparison? = null
-    private var stopped = false
+    private val stopped = AtomicBoolean(false)
     private var timeCeiling = graph.graph.budget.elapsedMs
 
     companion object {
@@ -95,7 +96,7 @@ internal class RoomSavedFoodShadow(
 
     suspend fun attempt(request: ReadCallbackRequest): RoomShadowComparison = mutex.withLock {
         currentCoroutineContext().ensureActive()
-        if (stopped) throw CancellationException("Room shadow stopped")
+        if (stopped.get()) throw CancellationException("Room shadow stopped")
         terminal?.let { return@withLock it }
         if (remaining() <= 0) return@withLock finish(ReuseFailure.BUDGET, false)
         var dispatched = false
@@ -103,7 +104,7 @@ internal class RoomSavedFoodShadow(
             withTimeout(remaining()) {
                 database.withTransaction {
                     val before = budget(current())
-                    if (before.cancelled) throw CancellationException("Room shadow stopped")
+                    if (before.cancelled || stopped.get()) throw CancellationException("Room shadow stopped")
                     if (before.scope != graph.graph.scope || GraphPermission.LOCAL_READ !in before.permissions ||
                         !settings.permitsIsolatedSavedFoodRead(before.scope.account, before.now.toEpochMilli()))
                         return@withTransaction finish(ReuseFailure.PERMISSION_CHANGED, false)
@@ -117,6 +118,7 @@ internal class RoomSavedFoodShadow(
                     shadow.update(before, library)
                     val attempts = shadow.attempts()
                     currentCoroutineContext().ensureActive()
+                    if (stopped.get()) throw CancellationException("Room shadow stopped")
                     val result = shadow.attempt(request)
                     dispatched = shadow.attempts() != attempts
                     when (val substitution = result.substitution) {
@@ -126,7 +128,7 @@ internal class RoomSavedFoodShadow(
                     }
                     val after = budget(current())
                     currentCoroutineContext().ensureActive()
-                    if (after.cancelled) throw CancellationException("Room shadow stopped")
+                    if (after.cancelled || stopped.get()) throw CancellationException("Room shadow stopped")
                     if (!settings.permitsIsolatedSavedFoodRead(after.scope.account, after.now.toEpochMilli()))
                         return@withTransaction finish(ReuseFailure.PERMISSION_CHANGED, dispatched)
                     val reason = failure(after, revisionOf(database.dayDao().foods()))
@@ -138,11 +140,13 @@ internal class RoomSavedFoodShadow(
                         }
                     if (reason != null) return@withTransaction finish(reason, dispatched)
                     shadow.update(after, library)
+                    currentCoroutineContext().ensureActive()
+                    if (stopped.get()) throw CancellationException("Room shadow stopped")
                     RoomShadowComparison.Compared(result.value)
                 }
             }
         } catch (cancelled: CancellationException) {
-            stopped = true
+            stopped.set(true)
             runner?.stop()
             throw cancelled
         } catch (_: Exception) {
@@ -150,8 +154,9 @@ internal class RoomSavedFoodShadow(
         }
     }
 
-    suspend fun stop() = mutex.withLock {
-        stopped = true
-        runner?.stop()
+    suspend fun stop() {
+        // Signal immediately, even while the attempt owns the turn mutex.
+        stopped.set(true)
+        mutex.withLock { runner?.stop() }
     }
 }
