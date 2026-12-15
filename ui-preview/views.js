@@ -1145,7 +1145,7 @@ const Ahaarly = (() => {
       case "settings": return screen("Settings", [
         node("account", { name: demo.name, email: demo.email }, [button("Sign out", open("signOut"), "danger")]),
         section("Connections", node("structured", { className: "settings-navigation" }, [
-          link("AI setup", "Your Claude key and model", go("ai"), "", "key"),
+          link("AI setup", sx.key ? "Key saved" : "Not set up", go("ai"), "", "key"),
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
           link("Usage", "Claude requests and token use", go("usage"), "", "dashboard")
