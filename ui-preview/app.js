@@ -28,7 +28,7 @@ function initialUi() {
     page: state.signed && !state.previewRequiredTermsVersion ? "day" : "signIn",
     data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
-    chatDrafts: {}, dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
+    chatDrafts: {}, remainingPhotos: [], dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
     termsGate:state.signed&&state.previewRequiredTermsVersion?V.termsGate(state,"updated"):null,
     recoveryFixture: Boolean(state.deletionReceipt), draftDesign: true,
     updateBanner: state.update === "available" && !state.installed
@@ -785,8 +785,12 @@ function composer(d) {
     capacityText,
     d.identityHint && block({type:"status",text:d.identityHint,state:"waiting",live:true,children:[]}),
     d.productChoices?.length && add(el("div","col"), [
-      el("p","muted","Keep one set. Other photos will be removed from this draft; your message stays unchanged."),
-      ...d.productChoices.map(indices=>act("button text", "Keep only photo"+(indices.length===1?" ":"s ")+indices.map(i=>i+1).join(", "), ["keepProductPhotos",indices,[...d.photos]]))
+      el("p","muted","Choose one product. Other photos stay in this draft for later. Check the message before sending."),
+      ...d.productChoices.map(indices=>act("button text", "Use photo"+(indices.length===1?" ":"s ")+indices.map(i=>i+1).join(", "), ["keepProductPhotos",indices,[...d.photos]]))
+    ]),
+    d.remainingPhotos?.length && add(el("div","col"),[
+      el("p","muted",d.remainingPhotos.length+" remaining photos kept for later."),
+      act("button text","Restore remaining photos",d.disabled?null:["restoreRemainingPhotos"])
     ]),
     add(el("div", "composer"), [attachment,
       field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send]),
@@ -1150,7 +1154,7 @@ function back(force = false) {
   if (ui.page === "foodLog") state.date = date;
   if (ui.page === "day") {
     state.date = day().date || V.today;
-    Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [] });
+    Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [], remainingPhotos: [] });
   }
   ui.error = "";
 }
@@ -1162,7 +1166,7 @@ function newChat(date = "") {
   return item;
 }
 function rememberChatDraft() {
-  if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos };
+  if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos, remainingPhotos: ui.remainingPhotos || [] };
 }
 function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.foodLogBack) {
   if (!chat) return;
@@ -1171,7 +1175,7 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   state.date = chat.date || V.today;
   ui.page = "day";
   if (!keepBack) { ui.history = []; ui.data = {}; }
-  Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [] });
+  Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [] });
   ui.error = ""; ui.labelHint="";
   ui.jumpToMessage = messageIndex;
   close(true);
@@ -1425,7 +1429,8 @@ function send(answer) {
   if (answer?.choice.savedFoodRequest) Object.assign(message, { savedFoodRequest: answer.choice.savedFoodRequest, targetId: Number(answer.values[0]) });
   if (!answer) {
     ui.composer = "";
-    ui.photos = [];
+    ui.photos = ui.page === "day" ? (ui.remainingPhotos || []) : [];
+    if(ui.page === "day") ui.remainingPhotos = [];
   }
   const messages = ui.page === "foodChat" ? ui.foodMessages : day().messages;
   if (answer) answer.choice.answer = answer.values;
@@ -2140,24 +2145,30 @@ function dispatch(action) {
       chat.messages.push({role:"user", text:"Log " + food.amount + " g of " + food.name, photos:[...ui.photos], date:V.today, time});
       chat.messages.push({role:"assistant", text:"Read from label. Review before saving.", date:V.today, time,
         proposal:{foods:[food],drinks:[]}});
-      ui.composer = ""; ui.photos = []; ui.error = "";
+      ui.composer = ""; ui.photos = ui.remainingPhotos || []; ui.remainingPhotos = []; ui.error = "";
       close(true); break;
     }
     case "setPhotos":
       ui.labelHint="";
       if (a === "profile") { ui.fields.photo = b[0]; }
-      else if (V.attachmentCapacity(ui.photos.length, false, !ui.busy).canAddPhoto)
-        ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS);
+      else if (V.attachmentCapacity(ui.photos.length+(ui.page==="day"?(ui.remainingPhotos||[]).length:0), false, !ui.busy).canAddPhoto)
+        ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS-(ui.page==="day"?(ui.remainingPhotos||[]).length:0));
       close(true); break;
     case "keepProductPhotos": {
       if (ui.page !== "day" || ui.busy || !Array.isArray(a) ||
           JSON.stringify(ui.photos) !== JSON.stringify(b) ||
           !V.productPhotoChoices(ui.photos).some(group=>JSON.stringify(group)===JSON.stringify(a))) return;
+      ui.remainingPhotos=[...ui.photos.filter((_,index)=>!a.includes(index)),...(ui.remainingPhotos||[])];
       ui.photos=ui.photos.filter((_,index)=>a.includes(index));
       ui.labelHint="";
-      notify("Selected product photos kept. Check your message and send when ready.");
+      notify("Selected product ready. Remaining photos kept for later; check your message before sending.");
       break;
     }
+    case "restoreRemainingPhotos":
+      if(ui.page==="day"&&!ui.busy){
+        ui.photos=[...ui.photos,...(ui.remainingPhotos||[])];ui.remainingPhotos=[];ui.labelHint="";
+      }
+      break;
     case "removePhoto": ui.photos = ui.photos.filter((_, index) => index !== a); ui.labelHint=""; break;
     case "removeProfilePhoto": if (!ui.busy) { ui.fields.photo = ""; close(true); } break;
     case "zoom": ui.zoom = Math.min(3, Math.max(1, (ui.zoom || 1) + a * 0.5)); break;
@@ -2812,7 +2823,7 @@ function dispatch(action) {
         state.nextId = ids.reduce((next, id) => Math.max(next, id + 1), state.nextId);
         state.bottleCapacity = ui.restore.bottleCapacity;
         ui.restore = null;
-        ui.chatDrafts = {};
+        ui.chatDrafts = {}; ui.remainingPhotos = [];
         ui.composer = "";
         ui.photos = [];
         selectChat(state.chats.find(chat => chat.date === V.today) || newChat(V.today));

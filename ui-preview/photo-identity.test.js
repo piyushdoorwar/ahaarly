@@ -34,3 +34,11 @@ test("RSI-06 explicit alternatives group only known fixture identities",()=>{
   assert.equal(composer.text,"log these");
   assert.deepEqual(composer.photos,photos);
 });
+
+test("RSI-06 composer exposes remaining photos separately from active evidence",()=>{
+  const s=V.seed(),ui={page:"day",data:{},composer:"check first",photos:[V.labelSample],remainingPhotos:[V.secondLabelSample,V.samplePhoto]};
+  const composer=V.page(s,ui).footer.find(n=>n.type==="composer");
+  assert.deepEqual(composer.photos,[V.labelSample]);
+  assert.deepEqual(composer.remainingPhotos,[V.secondLabelSample,V.samplePhoto]);
+  assert.equal(composer.text,"check first");
+});
