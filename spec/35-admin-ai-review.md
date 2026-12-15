@@ -1,7 +1,8 @@
 # 35 AI-assisted catalog review in `/admin`
 
-Status: Approved 2026-12-15 (Piyush asked for it to be built). Implementation in progress
-on main. Extends the review queue of
+Status: Approved 2026-12-15 (Piyush asked for it to be built). AV-01..AV-22 implemented
+on main 2026-12-15 (CI passed per commit; live Anthropic check, the production
+`AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY` secret and Terms review before the tag pending). Extends the review queue of
 [27 Shared food catalog](27-shared-food-catalog.md) (SC-11, SC-12, SC-12a) and keeps its
 source rule (SC-01) unchanged. AV-Q1..AV-Q4 were answered on 2026-12-15 with the
 proposed defaults ([open questions](open-questions.md)).
