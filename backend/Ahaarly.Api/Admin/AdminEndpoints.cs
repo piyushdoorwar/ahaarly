@@ -146,8 +146,10 @@ internal static class AdminEndpoints
             snapshots.Read());
     }
 
-    private static async Task<IResult> CatalogDemand(CatalogDb db, CatalogDemandStore demand, CancellationToken ct)
+    private static async Task<IResult> CatalogDemand(CatalogDb db, CatalogDemandStore demand, HttpContext http, CancellationToken ct)
     {
+        var filter = http.Request.Query["status"].ToString();
+        if (filter is not ("" or "unlisted" or "pending" or "retired")) filter = "";
         var ranking = await demand.ReadAsync(db, ct);
         var codes = ranking.Rows.Select(row => row.Barcode).ToArray();
         var active = new HashSet<string>(StringComparer.Ordinal);
@@ -166,7 +168,7 @@ internal static class AdminEndpoints
                 .Select(row => row.Barcode).Distinct().ToArrayAsync(ct);
             pending.UnionWith(drafts);
         }
-        return AdminViews.CatalogDemand(ranking, active, retired, pending);
+        return AdminViews.CatalogDemand(ranking, active, retired, pending, filter);
     }
 
     private static async Task<IResult> List(HttpContext http, ProductCatalog catalog, CancellationToken ct)

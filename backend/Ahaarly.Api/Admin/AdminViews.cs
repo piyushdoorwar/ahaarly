@@ -25,35 +25,36 @@ internal static partial class AdminViews
     {
         var counts = stats.Lookups.Outcomes;
         return Page("Overview", $"""
-            <div class="heading"><a class="button primary" href="/admin/catalog/new">{Icon("add")}Add product</a></div>
-            <section class="metrics">
+            <div class="heading"><p>Manage catalog quality, pending work and account capacity.</p><a class="button primary" href="/admin/catalog/new">{Icon("add")}Add product</a></div>
+            <section class="dashboard-section" aria-labelledby="dashboard-priorities"><h2 id="dashboard-priorities">Catalog priorities</h2><div class="metrics dashboard-priorities">
                 {Metric("Approved products", stats.ApprovedProducts, "/admin/catalog", "inventory_2")}
                 {Metric("Pending drafts", stats.PendingDrafts, "/admin/review", "fact_check")}
-            </section>
+                {Metric("No match", counts["Missing"], "/admin/catalog-demand", "barcode_scanner")}
+            </div><p class="dashboard-note">No match counts lookup events, not unique products or people.</p></section>
             <form class="filters" method="get" action="/admin/review">
                 <label class="search">Find a product<span class="search-field">{Icon("search")}<input type="search" name="q" maxlength="200" placeholder="Name, brand or barcode"></span></label>
                 <button>Search review queue</button><button formaction="/admin/catalog">Search approved catalog</button>
             </form>
-            <section class="panel"><h2>Pending drafts by source</h2><div class="metrics">
+            <section class="dashboard-section" aria-labelledby="dashboard-review"><h2 id="dashboard-review">Pending drafts by source</h2><p>Open a filtered queue to review each source.</p><div class="metrics dashboard-source">
                 {Metric("Android app", sources?.GetValueOrDefault("android") ?? 0, "/admin/review?source=android", "fact_check")}
                 {Metric("MCP", sources?.GetValueOrDefault("via_mcp") ?? 0, "/admin/review?source=via_mcp", "fact_check")}
                 {Metric("Admin", sources?.GetValueOrDefault("admin") ?? 0, "/admin/review?source=admin", "fact_check")}
             </div></section>
-            <section class="panel"><h2>Barcode lookups</h2>
-                <dl class="metrics">
+            <section class="dashboard-section" aria-labelledby="dashboard-lookups"><h2 id="dashboard-lookups">Barcode lookups</h2><p>Lookup outcome counts for the current origin snapshot.</p>
+                <div class="metrics dashboard-lookups">
                     {Metric("My Foods", counts["MyFoods"])}{Metric("Ahaarly catalog", counts["Catalog"])}
                     {Metric("No match", counts["Missing"], "/admin/catalog-demand")}{Metric("Catalog unavailable", counts["Unavailable"])}
-                </dl>
+                </div>
             </section>
-            <section class="panel"><h2>Accounts</h2>
-                <dl class="metrics">{Metric("Account cap", capacity.Cap)}
+            <section class="dashboard-section" aria-labelledby="dashboard-accounts"><h2 id="dashboard-accounts">Accounts</h2><p>Admission capacity and account activity.</p>
+                <div class="metrics dashboard-accounts">{Metric("Account cap", capacity.Cap)}
                 {Metric("Admitted active accounts", capacity.Active)}
                 {Metric("Waitlisted accounts", capacity.Waiting)}
                 {Metric("Total users", stats.TotalUsers)}
                 {Metric("Active in the last 30 days", stats.ActiveUsersLast30Days)}
-                {Metric("Active sessions", stats.ActiveSessions)}</dl>
+                {Metric("Active sessions", stats.ActiveSessions)}</div>
                 <p>Change Accounts__Cap on the VM to make more slots available. Existing admitted accounts are not displaced.</p>
-                <form method="post" action="/admin/accounts/admit" class="filters">
+                <form method="post" action="/admin/accounts/admit" class="filters account-admission">
                     <label>Admit next N<input type="number" name="count" min="1" max="100000" value="1" required></label>
                     <label class="check"><input type="checkbox" name="confirm" value="yes" required> Confirm admission within the cap</label>
                     <button>Admit next</button>
@@ -66,34 +67,56 @@ internal static partial class AdminViews
             if (label is "My Foods" or "Ahaarly catalog" or "No match" or "Catalog unavailable") icon = "barcode_scanner";
             var tile = $"""<span class="icon-tile">{Icon(icon)}</span>""";
             return href is null
-                ? $"""<div class="metric">{tile}<div><dt>{H(label)}</dt><dd>{value:N0}</dd></div></div>"""
+                ? $"""<div class="metric">{tile}<div><span>{H(label)}</span><strong>{value:N0}</strong></div></div>"""
                 : $"""<a class="metric metric-link" href="{H(href)}">{tile}<div><span>{H(label)}</span><strong>{value:N0}</strong></div><span class="metric-open">View</span></a>""";
         }
     }
 
     internal static IResult CatalogDemand(BarcodeMissRanking ranking, HashSet<string> active,
-        HashSet<string> retired, HashSet<string> pending)
+        HashSet<string> retired, HashSet<string> pending, string filter = "")
     {
         var rows = new StringBuilder();
         var unresolved = ranking.Rows.Where(row => !active.Contains(row.Barcode)).ToArray();
-        foreach (var row in unresolved.Take(100))
+        string StatusFor(string code) => retired.Contains(code) ? "retired" : pending.Contains(code) ? "pending" : "unlisted";
+        var ranked = unresolved.Select((row, index) => (Row: row, Rank: index + 1, Status: StatusFor(row.Barcode))).ToArray();
+        var matching = ranked.Where(item => filter == "" || item.Status == filter).ToArray();
+        foreach (var item in matching.Take(100))
         {
+            var row = item.Row;
             var code = H(row.Barcode);
-            var action = retired.Contains(row.Barcode)
-                ? $"""<a href="/admin/catalog/{code}">Inspect retired product</a>"""
-                : pending.Contains(row.Barcode)
-                    ? $"""<a href="/admin/review/{code}">Review existing drafts</a>"""
-                    : $"""<a href="/admin/review/new?barcode={code}">Create sourcing draft</a>""";
-            var status = retired.Contains(row.Barcode) ? "Retired" : pending.Contains(row.Barcode) ? "Pending review" : "Not listed";
-            rows.Append($"""<tr><td class="mono">{code}</td><td>{row.Requests:N0}</td><td>{status}</td><td>{action}</td></tr>""");
+            var action = item.Status switch
+            {
+                "retired" => $"""<a class="button" href="/admin/catalog/{code}">Inspect retired product</a>""",
+                "pending" => $"""<a class="button" href="/admin/review/{code}">Review existing drafts</a>""",
+                _ => $"""<a class="button primary" href="/admin/review/new?barcode={code}">Create sourcing draft</a>""",
+            };
+            var status = item.Status switch
+            {
+                "retired" => Badge("neutral", "visibility_off", "Retired"),
+                "pending" => Badge("check", "schedule", "Pending review"),
+                _ => Badge("neutral", "search", "Not listed"),
+            };
+            rows.Append($"""<tr><td class="demand-rank">{item.Rank:N0}</td><td class="mono">{code}</td><td>{row.Requests:N0}</td><td>{status}</td><td>{action}</td></tr>""");
         }
-        var table = rows.Length == 0 ? Notice("No unresolved observed catalog misses.", "empty") :
-            $"""<div class="scroll"><table><thead><tr><th>Barcode</th><th>Miss requests</th><th>Current status</th><th>Action</th></tr></thead><tbody>{rows}</tbody></table></div>""";
+        string Filter(string value, string label, int count) =>
+            $"""<a class="demand-filter" href="/admin/catalog-demand{(value == "" ? "" : "?status=" + value)}" {(filter == value ? "aria-current=\"page\"" : "")}><span>{H(label)}</span><strong>{count:N0}</strong></a>""";
+        var table = rows.Length == 0 ? Notice(filter == "" ? "No unresolved observed catalog misses." : "No unresolved products match this status.", "empty") :
+            $"""<div class="scroll"><table class="demand-table"><thead><tr><th scope="col">Rank</th><th scope="col">Barcode</th><th scope="col">Miss requests</th><th scope="col">Current status</th><th scope="col">Action</th></tr></thead><tbody>{rows}</tbody></table></div>""";
         return Page("Catalog demand", $"""
-            <section class="panel"><p>Most requested missing barcodes, up to 100 of {unresolved.Length:N0} tracked unresolved products.</p>
-            <p>Durable seven-day UTC aggregate window started {H(ranking.WindowStart.ToString("u"))}; survives origin restarts. Counts are successfully recorded miss requests, including repeats and rechecks, not people. No account or individual scan history is retained. Failed observations are not included.</p>
-            <p>Untracked miss requests due to capacity: {ranking.Dropped:N0}. Already approved active products are excluded. Verify label evidence before submitting a draft.</p></section>
+            <section class="dashboard-section" aria-labelledby="demand-priorities"><h2 id="demand-priorities">Sourcing priorities</h2><p>Most requested missing barcodes, ranked by recorded miss requests.</p>
+                <nav class="demand-filters" aria-label="Filter catalog demand by status">
+                    {Filter("", "All unresolved", ranked.Length)}
+                    {Filter("unlisted", "Not listed", ranked.Count(item => item.Status == "unlisted"))}
+                    {Filter("pending", "Pending review", ranked.Count(item => item.Status == "pending"))}
+                    {Filter("retired", "Retired", ranked.Count(item => item.Status == "retired"))}
+                </nav>
+            </section>
+            <div class="review-queue-summary"><strong>Showing {Math.Min(100, matching.Length):N0} of {matching.Length:N0} matching products</strong><p>Verify label evidence before submitting a draft.</p></div>
             {table}
+            <section class="panel demand-window"><h2>About this demand window</h2>
+                <p>Durable seven-day UTC aggregate window started {H(ranking.WindowStart.ToString("u"))}; survives origin restarts. Counts are successfully recorded miss requests, including repeats and rechecks, not people. No account or individual scan history is retained. Failed observations are not included.</p>
+                <p>Untracked miss requests due to capacity: {ranking.Dropped:N0}. Already approved active products are excluded.</p>
+            </section>
             """);
     }
 

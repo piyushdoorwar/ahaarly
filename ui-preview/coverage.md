@@ -76,3 +76,5 @@ WS-14a/initial WS-14b: authenticated `backend/tests/e2e/admin-preview.mjs` captu
 WS-14b: real catalog light/dark and selected bulk toolbar captures; browser assertions for grouped brand, page count, selection count, clear and zero-selection disabled state, existing transport recovery. CI/live acceptance pending.
 
 WS-14c: actual admin review comparison and product editor screenshots; browser checks explicit changed-first summary, baseline/proposal layout, responsive action bars and reserved submit feedback. Server integration asserts changed markers and prior value. CI/live acceptance pending.
+
+WS-14d: real admin overview priorities and demand status links, active filter, narrow layout and light/dark/phone demand screenshots; HTTP integration verifies filtered ranked demand and existing authorization/evidence behavior. CI/live acceptance pending.

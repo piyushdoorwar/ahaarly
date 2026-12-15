@@ -274,3 +274,29 @@ main:has([data-review-queue]) [data-action-receipt] { position: sticky; top: 0; 
   .product-editor :is(input, select, textarea, summary, button), .review-workspace :is(a, button, summary) { scroll-margin-bottom: 120px; }
 }
 @media (max-width: 1100px) { .review-workspace { grid-template-columns: minmax(0,1fr); } }
+
+/* WS-14d: actionable overview and bounded catalog demand. */
+.dashboard-section { margin-bottom: var(--space-l); }
+.dashboard-section > h2 { font-size: 16px; margin-bottom: var(--space-xs); }
+.dashboard-section > p { font-size: 13px; }
+.dashboard-section .metrics { margin-top: var(--space-s); margin-bottom: 0; }
+.dashboard-section .metric { margin-bottom: 0; align-items: flex-start; }
+.dashboard-section .metric > div { min-width: 0; overflow-wrap: anywhere; }
+.dashboard-section .metric strong { line-height: 1.2; margin-top: var(--space-xs); }
+.dashboard-section .metric-open { align-self: center; }
+.dashboard-priorities .metric-link { border-color: var(--border-strong); }
+.dashboard-note { margin-top: var(--space-s); }
+.dashboard-lookups { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.account-admission { margin-top: var(--space-m); }
+.demand-filters { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--space-s); margin-top: var(--space-m); }
+.demand-filter { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; padding: var(--space-m); background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; overflow-wrap: anywhere; }
+.demand-filter strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.demand-filter[aria-current="page"] { border-color: var(--accent); background: var(--primary-tint); box-shadow: inset 0 -2px var(--accent); }
+.demand-filter:hover { border-color: var(--accent); }
+.demand-table td { vertical-align: middle; }
+.demand-rank { color: var(--muted); width: 64px; }
+.demand-table .button { white-space: normal; text-align: center; }
+.demand-window { margin-top: var(--space-l); }
+@media (max-width: 1200px) { .dashboard-lookups { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 700px) { .demand-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 600px) { .dashboard-section .metrics { grid-template-columns: minmax(0,1fr); } }

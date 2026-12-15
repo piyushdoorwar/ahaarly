@@ -45,6 +45,13 @@ public sealed class CatalogAdminTests
         var html = await admin.GetStringAsync("/admin/catalog-demand");
         Assert.Contains("/admin/review/new?barcode=" + CatalogFixtures.Barcode, html);
         Assert.Contains("<td>2</td>", html);
+        Assert.Contains("Showing 1 of 1 matching products", html);
+        Assert.Contains("Filter catalog demand by status", html);
+        Assert.Contains("/admin/catalog-demand?status=unlisted", html);
+        Assert.Contains("/admin/review/new?barcode=" + CatalogFixtures.Barcode, await admin.GetStringAsync("/admin/catalog-demand?status=unlisted"));
+        Assert.Contains("No unresolved products match this status.", await admin.GetStringAsync("/admin/catalog-demand?status=pending"));
+        Assert.Contains("No unresolved products match this status.", await admin.GetStringAsync("/admin/catalog-demand?status=retired"));
+        Assert.Contains("/admin/review/new?barcode=" + CatalogFixtures.Barcode, await admin.GetStringAsync("/admin/catalog-demand?status=unknown"));
         Assert.DoesNotContain("user@example.com", html);
         var draft = await admin.GetStringAsync("/admin/review/new?barcode=" + CatalogFixtures.Barcode);
         Assert.Contains("value=\"" + CatalogFixtures.Barcode + "\"", draft);
