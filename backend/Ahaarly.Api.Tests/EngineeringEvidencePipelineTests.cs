@@ -114,6 +114,30 @@ public sealed class EngineeringEvidencePipelineTests
     }
 
     [Fact]
+    public async Task RSI_11_wire_probe_checks_serialized_response_and_classifies_failures()
+    {
+        Assert.Equal(2, EngineeringReproductionStore.FixtureVersion);
+        Assert.Equal(EngineeringProbeStatus.NotReproduced,
+            await EngineeringReproductionStore.ExecuteAsync(ProductLookupEndpoint.LookupFailure, default));
+        Assert.Equal(EngineeringProbeStatus.Reproduced,
+            await EngineeringReproductionStore.ExecuteAsync(_ => Results.Ok(new { error = "invalid_barcode" }), default));
+        Assert.Equal(EngineeringProbeStatus.Reproduced,
+            await EngineeringReproductionStore.ExecuteAsync(_ => Results.BadRequest(new { error = "wrong" }), default));
+        Assert.Equal(EngineeringProbeStatus.Reproduced,
+            await EngineeringReproductionStore.ExecuteAsync(_ => Results.BadRequest(new { error = "invalid_barcode", extra = true }), default));
+        Assert.False(await EngineeringReproductionStore.MatchesCatalogResponseAsync(
+            Results.Text("not JSON", "application/json", statusCode: 400), 400, "invalid_barcode", default));
+        Assert.False(await EngineeringReproductionStore.MatchesCatalogResponseAsync(
+            Results.Text("{\"error\":\"invalid_barcode\"}", "text/plain", statusCode: 400), 400, "invalid_barcode", default));
+        Assert.Equal(EngineeringProbeStatus.Inconclusive,
+            await EngineeringReproductionStore.ExecuteAsync(_ => throw new InvalidOperationException("fixture"), default));
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            EngineeringReproductionStore.ExecuteAsync(ProductLookupEndpoint.LookupFailure, cancelled.Token));
+    }
+
+    [Fact]
     public void RSI_11_lookup_probe_checks_actual_status_and_exact_error_payload()
     {
         Assert.True(EngineeringReproductionStore.MatchesCatalogFailure(ProductLookupEndpoint.LookupFailure(400), 400, "invalid_barcode"));
