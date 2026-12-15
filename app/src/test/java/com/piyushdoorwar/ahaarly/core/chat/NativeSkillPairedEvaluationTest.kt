@@ -88,7 +88,7 @@ class NativeSkillPairedEvaluationTest {
             HarnessSkill.FOOD_LOG -> if (ambiguous) listOf(first, second, second.copy(id = "other")) else listOf(first, second)
         }
         return (ValidatedExecutionGraph.validate(ExecutionGraph("fixture-graph", scope = scope, createdAt = now,
-            expiresAt = now.plusSeconds(30), budget = GraphBudget(2, 0, 30_000), nodes = nodes), now) as GraphValidation.Accepted).value
+            expiresAt = now.plusSeconds(30), budget = GraphBudget(maxOf(2, nodes.size), 0, 30_000), nodes = nodes), now) as GraphValidation.Accepted).value
     }
 
     /** Independent ordinary path, not the native executor or certificate runner. */
