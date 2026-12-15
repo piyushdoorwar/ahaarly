@@ -213,4 +213,141 @@ public sealed class PostgresLearningMigrationTests
             await Execute(admin, $"DROP ROLE {login}, {worker}, {reviewer}, {reader}");
         }
     }
+
+    [IsolatedPostgresFact]
+    public async Task RSI_09_13_15_reviewer_login_records_bound_decisions_and_inactive_lineage()
+    {
+        var port = int.Parse(Environment.GetEnvironmentVariable("AHAARLY_TEST_POSTGRES_PORT")!);
+        var suffix = Guid.NewGuid().ToString("N");
+        var name = "ahaarly_learning_" + suffix;
+        var worker = "learn_w_" + suffix;
+        var reviewer = "learn_r_" + suffix;
+        var reader = "learn_v_" + suffix;
+        var login = "learn_rl_" + suffix;
+        var workerLogin = "learn_wl_" + suffix;
+        var readerLogin = "learn_vl_" + suffix;
+        var mixedLogin = "learn_ml_" + suffix;
+        var cs = new NpgsqlConnectionStringBuilder { Host = "127.0.0.1", Port = port,
+            Username = "postgres", Database = "postgres", Pooling = false, Timeout = 5, CommandTimeout = 15 };
+        await using var admin = new NpgsqlConnection(cs.ConnectionString);
+        await admin.OpenAsync();
+        await Execute(admin, $"CREATE DATABASE {name}");
+        await Execute(admin, $"CREATE ROLE {worker} NOLOGIN; CREATE ROLE {reviewer} NOLOGIN; CREATE ROLE {reader} NOLOGIN; " +
+            $"CREATE ROLE {login} LOGIN IN ROLE {reviewer}; CREATE ROLE {workerLogin} LOGIN IN ROLE {worker}; " +
+            $"CREATE ROLE {readerLogin} LOGIN IN ROLE {reader}; CREATE ROLE {mixedLogin} LOGIN IN ROLE {reviewer}, {worker}");
+        cs.Database = name;
+        try
+        {
+            await using var owner = new NpgsqlConnection(cs.ConnectionString);
+            await owner.OpenAsync();
+            await LearningPostgresMigration.MigrateAsync(owner);
+            await LearningPostgresMigration.GrantAsync(owner, worker, reviewer, reader);
+            Assert.False(await LearningReviewerConnection.RestrictedAsync(owner, default));
+            string Connection(string role) => new NpgsqlConnectionStringBuilder(cs.ConnectionString)
+                { Username = role }.ConnectionString;
+            async Task CheckRole(string role, bool permitted, string? denied = null)
+            {
+                await using var conn = new NpgsqlConnection(Connection(role));
+                await conn.OpenAsync();
+                Assert.Equal(permitted, await LearningReviewerConnection.RestrictedAsync(conn, default));
+                if (denied is not null)
+                {
+                    var error = await Assert.ThrowsAsync<PostgresException>(() => Execute(conn, denied));
+                    Assert.Equal("42501", error.SqlState);
+                }
+            }
+            await CheckRole(workerLogin, false, "INSERT INTO learning.review_decisions SELECT * FROM learning.review_decisions WHERE false");
+            await CheckRole(readerLogin, false, "INSERT INTO learning.review_decisions SELECT * FROM learning.review_decisions WHERE false");
+            await CheckRole(mixedLogin, false);
+            await CheckRole(login, true, "INSERT INTO learning.evaluations SELECT * FROM learning.evaluations WHERE false");
+            await CheckRole(login, true, "INSERT INTO learning.evidence_windows SELECT * FROM learning.evidence_windows WHERE false");
+            await CheckRole(login, true, "INSERT INTO learning.engineering_reproductions SELECT * FROM learning.engineering_reproductions WHERE false");
+
+            LearningCandidate Draft(int revision, EngineeringDefectCode code = EngineeringDefectCode.BackendResponseContractMismatch)
+                => LearningCandidate.Create(LearningSkill.MyFoodEditor, LearningTrigger.SuspectedDefect,
+                    new(new DateOnly(2026, 12, 12), revision, 1), LearningEvidence.Aggregate(30, 3), code);
+            var workerOptions = new DbContextOptionsBuilder<LearningDraftDb>().UseNpgsql(Connection(workerLogin)).Options;
+            var reviewerOptions = new DbContextOptionsBuilder<LearningDraftDb>().UseNpgsql(Connection(login)).Options;
+            var first = Draft(1);
+            var other = Draft(3);
+            Guid id, rejectId;
+            await using (var db = new LearningDraftDb(workerOptions))
+            {
+                id = (await new LearningDraftStore(db).SubmitAsync(first)).CandidateId;
+                rejectId = (await new LearningDraftStore(db).SubmitAsync(other)).CandidateId;
+            }
+            await using (var db = new LearningDraftDb(reviewerOptions))
+            {
+                Assert.True(await LearningReviewerConnection.CanReviewAsync(db, default));
+                var review = new LearningReviewStore(db);
+                Assert.Equal(2, (await review.QueueAsync(1, default)).Length);
+                Assert.False(await review.RecordAsync(id, first.Fingerprint, 2, null, "fixture-reviewer",
+                    LearningReviewAction.RequestChanges, LearningReviewReason.InsufficientEvidence, default));
+                Assert.False(await review.RecordAsync(id, first.Fingerprint, 1, null, "fixture-reviewer",
+                    (LearningReviewAction)3, LearningReviewReason.InsufficientEvidence, default));
+                Assert.Empty(await db.ReviewDecisions.ToListAsync());
+                // The review receipt and governance fence must roll back together.
+                var before = (await db.WorkerControls.AsNoTracking().SingleAsync()).Version;
+                await using (var tx = await db.Database.BeginTransactionAsync())
+                {
+                    Assert.True(await review.RecordAsync(id, first.Fingerprint, 1, null, "fixture-reviewer",
+                        LearningReviewAction.RequestChanges, LearningReviewReason.InsufficientEvidence, default));
+                    await tx.RollbackAsync();
+                }
+                db.ChangeTracker.Clear();
+                Assert.Empty(await db.ReviewDecisions.ToListAsync());
+                Assert.Equal(before, (await db.WorkerControls.AsNoTracking().SingleAsync()).Version);
+            }
+            async Task<bool> Decide(Guid candidateId, string fingerprint, LearningReviewAction action)
+            {
+                await using var db = new LearningDraftDb(reviewerOptions);
+                Assert.True(await LearningReviewerConnection.CanReviewAsync(db, default));
+                return await new LearningReviewStore(db).RecordAsync(candidateId, fingerprint, 1, null,
+                    "fixture-reviewer", action, LearningReviewReason.InsufficientEvidence, default);
+            }
+            var race = await Task.WhenAll(Decide(id, first.Fingerprint, LearningReviewAction.RequestChanges),
+                Decide(id, first.Fingerprint, LearningReviewAction.RequestChanges));
+            Assert.Single(race, result => result);
+            Assert.True(await Decide(rejectId, other.Fingerprint, LearningReviewAction.Reject));
+            await using (var db = new LearningDraftDb(reviewerOptions))
+            {
+                Assert.True(await LearningReviewerConnection.CanReviewAsync(db, default));
+                var review = new LearningReviewStore(db);
+                var old = (await review.DetailAsync(id, default))!;
+                Assert.Equal(LearningLifecycle.ChangesRequested, old.Lifecycle);
+                var decision = Assert.IsType<LearningReviewDecision>(old.Decision);
+                Assert.Equal("fixture-reviewer", decision.Actor);
+                Assert.Equal(first.Fingerprint, decision.Fingerprint);
+                Assert.Equal(1, decision.CandidateVersion);
+                var revisions = new LearningRevisionStore(db);
+                Assert.Null(await revisions.CreateSuccessorAsync(id, first.Fingerprint, 1, decision.Id,
+                    Draft(2, EngineeringDefectCode.ToolContractMismatch), "fixture-reviewer"));
+                var successor = await revisions.CreateSuccessorAsync(id, first.Fingerprint, 1, decision.Id,
+                    Draft(2), "fixture-reviewer") ?? throw new InvalidOperationException("Missing successor.");
+                Assert.Null(await revisions.CreateSuccessorAsync(id, first.Fingerprint, 1, decision.Id,
+                    Draft(4), "fixture-reviewer"));
+                Assert.Equal(successor, (await review.DetailAsync(id, default))!.SuccessorId);
+                var next = (await review.DetailAsync(successor, default))!;
+                Assert.Equal(id, next.PredecessorId);
+                Assert.Equal(LearningLifecycle.EngineeringInvestigation, next.Lifecycle);
+                Assert.Null(next.Decision);
+                Assert.Null(next.Evaluation);
+                var rejected = (await review.DetailAsync(rejectId, default))!;
+                Assert.Equal(LearningLifecycle.Rejected, rejected.Lifecycle);
+                Assert.Null(await revisions.CreateSuccessorAsync(rejectId, other.Fingerprint, 1,
+                    rejected.Decision!.Id, Draft(4), "fixture-reviewer"));
+                Assert.Equal(2, await db.ReviewDecisions.CountAsync());
+                Assert.Single(await db.RevisionLinks.ToListAsync());
+                Assert.Equal(3, await db.Audit.CountAsync());
+                Assert.Empty(await db.Evaluations.ToListAsync());
+                Assert.Empty(await db.EvidenceWindows.ToListAsync());
+            }
+        }
+        finally
+        {
+            await Execute(admin, $"DROP DATABASE {name} WITH (FORCE)");
+            await Execute(admin, $"DROP ROLE {login}, {workerLogin}, {readerLogin}, {mixedLogin}, {worker}, {reviewer}, {reader}");
+        }
+    }
+
 }
