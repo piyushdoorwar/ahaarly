@@ -1853,3 +1853,11 @@ deploy delivers the new allowlist to the VM; the operator accepted this gap. The
 `Admin:AllowedEmails`, so authorisation is unchanged. Terms impact: none. Architecture
 impact: none (same Access application and trust boundary; the diagrams do not name the
 identity provider).
+
+## 2026-12-16 OAuth brand verification complete (PL-06, PL-07)
+
+Google Auth Platform branding for project `ahaarly` was verified on 2026-12-16 (app name
+Ahaarly, logo, support email, `/privacy/` and `/terms/` links, one authorised domain
+`piyushdoorwar.com`, which is verified in Search Console). The only scope beyond sign-in
+remains `drive.appdata` (PL-07). PL-08 scope re-check is still due before each Play
+submission. Terms impact: none.
