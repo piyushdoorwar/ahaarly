@@ -3,6 +3,10 @@ using Ahaarly.Api.Learning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using System.Data.Common;
+using System.Net;
+using System.Net.Http.Headers;
 
 namespace Ahaarly.Api.Tests;
 
@@ -27,6 +31,101 @@ public sealed class EngineeringEvidencePipelineTests
     private static readonly EngineeringCohortKey Key = new(LearningSkill.MyFoodEditor,
         EngineeringDefectCode.BackendResponseContractMismatch, new(new DateOnly(2026, 12, 12), 2, 1),
         new DateOnly(2026, 12, 14));
+
+    // Only the catalog product SELECT is faulted: authentication and demand
+    // storage still exercise the actual origin. A zero fault count fails the fixture.
+    private sealed class LookupFault : DbCommandInterceptor
+    {
+        internal bool Armed;
+        internal int Hits;
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (Armed && command.CommandText.Contains("FROM \"products\"", StringComparison.OrdinalIgnoreCase))
+            {
+                Hits++;
+                throw new TimeoutException("Synthetic lookup failure.");
+            }
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task RSI_06_08_11_authenticated_route_probe_executes_real_lookup_failure_and_records_v3()
+    {
+        using var issuer = new TestGoogleIssuer();
+        var fault = new LookupFault();
+        await using var origin = await TestOrigin.CreateAsync(googleIssuer: issuer, commandInterceptor: fault);
+        using var client = origin.Factory.CreateClient();
+        const string valid = "/api/v1/catalog/products/4006381333931";
+        const string invalid = "/api/v1/catalog/products/1234567890123";
+        using (var anonymous = await client.GetAsync(valid))
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await origin.SignInAsync(client, issuer));
+
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new LearningDraftDb(new DbContextOptionsBuilder<LearningDraftDb>()
+            .UseSqlite(connection).Options, new Clock());
+        await db.Database.EnsureCreatedAsync();
+        var candidate = await new EngineeringDefectIntake(new LearningDraftStore(db))
+            .SubmitAggregateAsync(Key.Skill, Key.Code, Key.BaseVersion, 30, 3);
+        var item = (await new LearningReviewStore(db).DetailAsync(candidate.CandidateId, default))!;
+        var store = new EngineeringReproductionStore(db);
+        var fingerprint = item.Candidate.Fingerprint;
+        var legacy = await store.RunAsync(candidate.CandidateId, fingerprint);
+        Assert.Equal(2, legacy.FixtureVersion);
+        var calls = 0;
+        async Task<HttpResponseMessage> Send(int status, CancellationToken ct)
+        {
+            calls++;
+            fault.Armed = status == 503;
+            try
+            {
+                var response = await client.GetAsync(status == 400 ? invalid : valid, ct);
+                if (status == 503 && fault.Hits != 1)
+                {
+                    response.Dispose();
+                    throw new InvalidOperationException("Fault injection did not reach lookup.");
+                }
+                return response;
+            }
+            finally { fault.Armed = false; }
+        }
+        var result = await store.RunRouteAsync(candidate.CandidateId, fingerprint, Send);
+        Assert.Equal(EngineeringProbeStatus.NotReproduced, result.Status);
+        Assert.Equal(3, result.FixtureVersion);
+        Assert.Equal(3, calls);
+        Assert.Equal(1, fault.Hits);
+        Assert.Equal(result, await store.RunRouteAsync(candidate.CandidateId, fingerprint, Send));
+        Assert.Equal(3, calls);
+        Assert.Equal(result, (await new LearningReviewStore(db).DetailAsync(candidate.CandidateId, default))!.EngineeringProbe!.Value);
+        Assert.Equal(2, await db.EngineeringReproductions.CountAsync());
+        Assert.Equal(3, await db.Audit.CountAsync());
+        using var recovered = await client.GetAsync(valid);
+        Assert.Equal(HttpStatusCode.NotFound, recovered.StatusCode);
+    }
+
+    [Fact]
+    public async Task RSI_11_route_verifier_rejects_wrong_wire_contract_and_does_not_claim_transport_failure()
+    {
+        static Task<HttpResponseMessage> Wrong(int _, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent("{\"error\":\"invalid_barcode\"}", System.Text.Encoding.UTF8, "application/json")
+            });
+        }
+        Assert.Equal(EngineeringProbeStatus.Reproduced, await EngineeringReproductionStore.ExecuteRouteAsync(Wrong, default));
+        Assert.Equal(EngineeringProbeStatus.Inconclusive, await EngineeringReproductionStore.ExecuteRouteAsync(
+            (_, _) => throw new HttpRequestException("Synthetic transport failure."), default));
+        using var stopped = new CancellationTokenSource();
+        stopped.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            EngineeringReproductionStore.ExecuteRouteAsync(Wrong, stopped.Token));
+    }
 
     [Fact]
     public async Task RSI_06_08_canonical_cohort_import_is_bounded_deduplicated_and_conflicts_fail_closed()
