@@ -108,6 +108,46 @@ public sealed class EngineeringEvidencePipelineTests
     }
 
     [Fact]
+    public async Task RSI_11_route_receipt_is_fenced_by_pause_and_cancellation()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<LearningDraftDb>().UseSqlite(connection).Options;
+        var clock = new Clock();
+        await using var db = new LearningDraftDb(options, clock);
+        await db.Database.EnsureCreatedAsync();
+        var receipt = await new EngineeringDefectIntake(new LearningDraftStore(db))
+            .SubmitAggregateAsync(Key.Skill, Key.Code, Key.BaseVersion, 30, 3);
+        var fingerprint = (await new LearningReviewStore(db).DetailAsync(receipt.CandidateId, default))!.Candidate.Fingerprint;
+        var store = new EngineeringReproductionStore(db);
+        using var cancelled = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            store.RunRouteAsync(receipt.CandidateId, fingerprint, (_, token) =>
+            {
+                cancelled.Cancel();
+                token.ThrowIfCancellationRequested();
+                throw new InvalidOperationException("Unreachable.");
+            }, cancelled.Token));
+        Assert.Empty(await db.EngineeringReproductions.ToListAsync());
+
+        async Task<HttpResponseMessage> Pause(int _, CancellationToken ct)
+        {
+            await using var other = new LearningDraftDb(options, clock);
+            var control = await other.WorkerControls.AsNoTracking().SingleAsync(ct);
+            if (!await new LearningWorkerControlStore(other).ChangeAsync(LearningWorkerRestriction.Paused, control.Version, ct))
+                throw new InvalidOperationException("Fixture could not pause.");
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+
+        Assert.Equal(EngineeringProbeStatus.Retry,
+            (await store.RunRouteAsync(receipt.CandidateId, fingerprint, Pause)).Status);
+        Assert.Empty(await db.EngineeringReproductions.ToListAsync());
+        Assert.Single(await db.Audit.ToListAsync());
+        Assert.Equal(EngineeringProbeStatus.Closed,
+            (await store.RunRouteAsync(receipt.CandidateId, fingerprint, Pause)).Status);
+    }
+
+    [Fact]
     public async Task RSI_11_route_verifier_rejects_wrong_wire_contract_and_does_not_claim_transport_failure()
     {
         static Task<HttpResponseMessage> Wrong(int _, CancellationToken ct)
