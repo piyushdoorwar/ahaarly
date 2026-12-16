@@ -58,6 +58,14 @@ builder.Services.AddSingleton<HostedAiConfigCache>();
 builder.Services.AddSingleton<HostedAiKeyStore>();
 builder.Services.AddSingleton<CreditsLedger>();
 builder.Services.AddHostedService<CreditsMaintenanceService>();
+builder.Services.AddSingleton<HostedAiRateLimit>();
+builder.Services.AddSingleton<HostedAiProxyOptions>();
+builder.Services.AddSingleton<IHostedAnthropicTransport, HttpHostedAnthropicTransport>();
+builder.Services.AddHttpClient(HttpHostedAnthropicTransport.HttpClientName, client =>
+{
+    client.Timeout = Timeout.InfiniteTimeSpan;
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("Ahaarly-HostedAi/1.0");
+}).RemoveAllLoggers();
 LearningWorkerRegistration.Register(builder.Services, builder.Configuration, builder.Environment.EnvironmentName);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
@@ -131,6 +139,7 @@ app.MapUserAuth();
 app.MapAiReports();
 app.MapAccountDeletion();
 app.MapProductLookup();
+app.MapHostedAiProxy();
 
 // WS-03: no indexing even for unauthorized, missing or disabled admin routes.
 app.Use((context, next) =>

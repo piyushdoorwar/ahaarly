@@ -158,8 +158,11 @@ internal sealed class TelemetryReporter : BackgroundService
     private DateTimeOffset? lastAccountSnapshotHour;
     private DateTimeOffset? lastBusinessSnapshotDay;
     private long creditsDiscrepanciesObserved;
+    private long globalAiCapAlertsObserved;
+    private int lastGlobalAiCapDayNumber;
 
     internal long CreditsDiscrepanciesObserved => Interlocked.Read(ref creditsDiscrepanciesObserved);
+    internal long GlobalAiCapAlertsObserved => Interlocked.Read(ref globalAiCapAlertsObserved);
 
     public TelemetryReporter(
         IConfiguration configuration,
@@ -245,6 +248,28 @@ internal sealed class TelemetryReporter : BackgroundService
             Status: "http_500",
             StatusCode: 500,
             ExceptionClass: "Ahaarly.Api.Credits.LedgerConsistencyDiscrepancy",
+            Frames: []);
+        errorQueue.Writer.TryWrite(payload);
+    }
+
+    internal void RecordGlobalAiCapReached(DateOnly istDay)
+    {
+        var dayNumber = istDay.DayNumber;
+        var prev = Interlocked.Exchange(ref lastGlobalAiCapDayNumber, dayNumber);
+        if (prev == dayNumber)
+            return;
+
+        Interlocked.Increment(ref globalAiCapAlertsObserved);
+        if (settings is null)
+            return;
+        var payload = new BackendServerErrorPayload(
+            Kind: "server_error",
+            Environment: settings.Environment,
+            Version: settings.Version,
+            Route: "/api/ai/v1/messages",
+            Status: "http_503",
+            StatusCode: 503,
+            ExceptionClass: "Ahaarly.Api.Credits.GlobalDailyAiCapReached",
             Frames: []);
         errorQueue.Writer.TryWrite(payload);
     }
