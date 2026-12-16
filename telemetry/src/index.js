@@ -531,6 +531,23 @@ async function handleBackendTelemetry(request, env) {
   return Response.json({ status: "accepted" }, { status: 202 });
 }
 
+/**
+ * OB-L18: a rejected Android batch is dropped by the app, so log the Worker's own machine error
+ * code (never the payload or any client field) to make the rejection diagnosable.
+ * @param {Response} response
+ */
+async function logAndroidRejection(response) {
+  if (response.status !== 400 && response.status !== 413) return;
+  let error = "unknown";
+  try {
+    const body = await response.clone().json();
+    if (typeof body?.error === "string" && /^[a-z_]{1,48}$/.test(body.error)) error = body.error;
+  } catch {
+    // Keep "unknown": the body is ours, but a log line must never throw.
+  }
+  console.warn(JSON.stringify({ type: "android_telemetry_rejected", status: response.status, error }));
+}
+
 export default {
   /**
    * @param {Request} request
@@ -559,7 +576,9 @@ export default {
       }
 
       if (url.pathname === "/telemetry/v1/android") {
-        return await handleAndroidTelemetry(request, env);
+        const response = await handleAndroidTelemetry(request, env);
+        await logAndroidRejection(response);
+        return response;
       }
 
       if (url.pathname === "/telemetry/v1/backend") {

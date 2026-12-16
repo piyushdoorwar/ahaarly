@@ -87,6 +87,30 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal((await send([{ category: "onboarding", name: "signed_in", count: 2 }])).status, 400);
     assert.equal(ctx.androidPoints.length, 7);
   });
+  it("OB-L18 logs only the Worker's error code when an Android batch is rejected", async () => {
+    const ctx = createTestEnv();
+    const installId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    const lines = [];
+    const warn = console.warn;
+    console.warn = line => lines.push(line);
+    try {
+      const rejected = await worker.fetch(jsonRequest("/telemetry/v1/android", {
+        installId, appVersion: "0.4.0", sdkInt: 35,
+        events: [{ category: "feature", name: "dashboard_opened", detail: "private@example.com" }],
+      }), ctx.env);
+      assert.equal(rejected.status, 400);
+      const accepted = await worker.fetch(jsonRequest("/telemetry/v1/android", {
+        installId, appVersion: "0.4.0", sdkInt: 35, events: [{ category: "lifecycle", name: "app_open" }],
+      }), ctx.env);
+      assert.equal(accepted.status, 202);
+    } finally {
+      console.warn = warn;
+    }
+    assert.deepEqual(lines.map(line => JSON.parse(line)), [
+      { type: "android_telemetry_rejected", status: 400, error: "invalid_event_detail" },
+    ]);
+    assert.ok(!lines.join("").includes("private@example.com") && !lines.join("").includes(installId));
+  });
   it("OB-L7 stores only bounded process-exit counts with prior build and screen", async () => {
     const ctx = createTestEnv();
     const payload = { installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", appVersion: "0.4.0", sdkInt: 35,
