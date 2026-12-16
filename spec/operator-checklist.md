@@ -41,6 +41,7 @@ banner stays after an internal-track upload, ask Play support.
 | 16 | Nutrition Insights device and TalkBack acceptance; DS-Q1 web client Drive test | 34, 32 | Open |
 | 17 | Cloudflare DNS cutover and Access confirmed (PB-08); PostgreSQL restore verified (PB-06); Tunnel health and Grafana alerts (PB-L1, PB-12) | 18, 21 | Open |
 | 18 | Closed-test testers: 16 people listed outside the repo plus 3 in reserve (2026-12-16); all on Android. Open: confirm each is on Android 14 or newer (minSdk 34), a Pixel and a 4 GB phone are not yet identified; operator accepts recruiting more only if fewer than 12 can install. | 23 PL-25 | In progress (accepted as is) |
+| 19 | RSI (spec 33): nothing blocks the Play internal test; no production learning is enabled. Operator touchpoints later: approve the privacy and Terms wording for the learning telemetry before release (part of item 13); run the pending phone acceptance checks listed in spec 33 once; at enablement, a separate operator Anthropic key with its own spend limit for the worker (RSI-09), budgets, approving drafts in `/admin` (RSI-13/14), a production migration with a verified backup, and live Grafana and PostgreSQL acceptance. RSI-22..26 stay proof of concept only. | 33 | Open (later) |
 
 ## Dependencies
 
