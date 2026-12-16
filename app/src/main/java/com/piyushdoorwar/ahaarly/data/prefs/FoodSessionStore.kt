@@ -52,9 +52,11 @@ data class SavedFoodSession(
     val catalogMiss: Boolean = false,
     val labelReader: String? = null,
     val userFacts: Set<String> = emptySet(),
+    val remainingPhotos: List<String> = emptyList(),
+    val referenceText: String = "",
 ) {
-    val photoNames: Set<String> get() = (draftPhotos + turns.flatMap { it.photos }).toSet()
-    val unfinished: Boolean get() = turns.isNotEmpty() || draftText.isNotBlank() || draftPhotos.isNotEmpty() || loggedSeed != null ||
+    val photoNames: Set<String> get() = (draftPhotos + remainingPhotos + turns.flatMap { it.photos }).toSet()
+    val unfinished: Boolean get() = turns.isNotEmpty() || draftText.isNotBlank() || draftPhotos.isNotEmpty() || remainingPhotos.isNotEmpty() || loggedSeed != null ||
         catalogBarcode != null
 }
 
@@ -110,6 +112,22 @@ class FoodSessionStore(directory: File) {
             throw IOException("Couldn't persist the reviewed save")
         }
         _reviewedSaveChanges.update { it + 1 }
+    }
+
+    /** Rotate only after the matching reviewed save is known committed. A retry of
+     * the old receipt cannot clear the independent successor session. */
+    @Synchronized
+    internal fun finishSessionIf(id: String): SavedFoodSession? {
+        val saved = load()?.takeIf { it.id == id } ?: return null
+        val next = saved.remainingPhotos.distinct().filterNot { it in saved.draftPhotos || saved.turns.any { turn -> it in turn.photos } }
+        if (next.isEmpty()) {
+            if (file.exists() && !file.delete()) throw IOException("Couldn't clear the matching food session")
+        } else {
+            save(SavedFoodSession(id = com.piyushdoorwar.ahaarly.core.model.RecordIds.new(),
+                draftPhotos = next, referenceText = saved.referenceText))
+        }
+        // Only the consumed evidence may be deleted by the caller.
+        return saved.copy(remainingPhotos = emptyList())
     }
 
     @Synchronized
