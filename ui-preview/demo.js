@@ -147,6 +147,26 @@ const PreviewDemo = (() => {
       .map(src=>photos.flatMap((photo,index)=>photo===src?[index]:[]))
       .filter(group=>group.length>0 && group.length<photos.length).sort((a,b)=>a[0]-b[0]);
   }
+  // RSI-06: local reference text is never part of the active product request.
+  function productReference(reference, composer) {
+    return [...new Set([reference,composer].filter(text=>typeof text==="string"&&text.trim()))].join("\n");
+  }
+  function selectProductEvidence(draft, indices, expected=null) {
+    const photos=draft.photos||[];
+    if (!productPhotoChoices(photos,expected).some(group=>JSON.stringify(group)===JSON.stringify(indices))) return null;
+    return {composer:"",photos:photos.filter((_,i)=>indices.includes(i)),
+      remainingPhotos:[...photos.filter((_,i)=>!indices.includes(i)),...(draft.remainingPhotos||[])],
+      referenceText:productReference(draft.referenceText,draft.composer)};
+  }
+  function restoreProductEvidence(draft) {
+    return {composer:"",photos:[...(draft.photos||[]),...(draft.remainingPhotos||[])],remainingPhotos:[],
+      referenceText:productReference(draft.referenceText,draft.composer)};
+  }
+  function nextProductSession(session) {
+    const photos=[...(session?.remainingPhotos||[])];
+    return photos.length ? {messages:[],draft:null,composer:"",photos,remainingPhotos:[],
+      referenceText:session.referenceText||"",sourceFood:null} : null;
+  }
   function labelEditor(text, photos) {
     if (photos.length !== 1 || photos[0] !== labelSample) return null;
     const input = value(text).toLowerCase();
@@ -647,7 +667,7 @@ const PreviewDemo = (() => {
   }
 
   return { labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 
