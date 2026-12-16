@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (existing behavior built; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14)
+Status: Approved (existing behavior built; DC-09 photo-remove overlay approved, implementation pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14)
 
 ## Date
 
@@ -44,6 +44,10 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   talk to Claude with text alone, photos alone, or both. If I need a key, the chat opens
   **AI setup** from its setup link and keeps the draft.
 - DC-09 Up to 4 photos per message, shown as removable thumbnails before sending.
+  Put each 48dp remove target over the thumbnail's top-right corner rather than in a
+  separate row, so removal adds no layout height. Keep the thumbnail open action
+  available outside the remove target and give both controls distinct accessible
+  names. Use this same treatment for staged photos in Day Chat and the My Foods chat.
   LK-27: at capacity, show the limit and the remove-photo recovery beside the draft and
   in the attachment sheet. Disable photo actions; leave barcode scanning available where
   supported. Removing a photo clears the reason and re-enables photo actions when idle.

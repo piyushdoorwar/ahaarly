@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved (existing behavior built; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
+Status: Approved (existing behavior built; CF-11 repeated date/time removal approved, implementation pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
@@ -18,12 +18,14 @@ Status: Approved (existing behavior built; LK-20..25 integration planned); CF-04
   sheet (CF-11). Discard deletes the proposed rows. Both close the open `tool_use` with the
   right `tool_result` on the next call (CL-08).
 - CF-11 **Review sheet: confirm before saving.** A full-height sheet titled "Save to Health
-  Connect" shows a table of exactly what will be written: one row per record with time,
-  meal, name, and every non-empty nutrient with its unit, plus a totals row. Values are
-  still editable here. Out-of-range values (HC-11) are highlighted and block saving.
+  Connect" shows one row per record with its name, meal, and every non-empty nutrient with
+  its unit, plus a totals row. Do not repeat the food date or time in the row; tapping a row
+  opens its editor, where the exact date and time remain visible and editable before saving.
+  Drink rows likewise omit date/time and open their editor when tapped. The underlying record
+  values are unchanged. Out-of-range values (HC-11) are highlighted and block saving.
   **Save** moves the items to `confirmed` and writes them (HC-07); **Back** returns to the
-  card with nothing written. *(test: the sheet's rows are built from the same mapper that
-  builds the NutritionRecords)*
+  card with nothing written. *(test: review rows omit date/time while row editors preserve
+  them; the sheet's nutrients are built from the same mapper as NutritionRecords)*
 - CF-14 **Estimate note.** Every proposal card from Claude, and the review sheet (CF-11)
   when it holds AI values, shows one quiet line in the secondary text style: "Estimates,
   not medical advice." It is not shown for rows typed by hand, saved foods, catalog

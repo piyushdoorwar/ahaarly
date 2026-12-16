@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (MN-01..03, OC-01..07 and TS-01..02 implemented;
+Status: Approved (proposal/review row date/time removal approved, implementation pending; MN-01..03, OC-01..07 and TS-01..02 implemented;
 latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-24/26 food review preparation and dismissal feedback implemented; LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
@@ -48,9 +48,12 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   use the time I sent the message, so a retry across the cutoff keeps its meaning.
   Follow-up questions and answers keep the date of the food being discussed.
 - “I had this yesterday” can create a proposal dated yesterday in the current
-  chat using the text or photo already shared. The review shows the date of each
-  entry before I save it. Different entries in a proposal can have different dates.
-  When the date matters and remains unclear, ask me to clarify it.
+  chat using the text or photo already shared. Different entries in a proposal can
+  have different dates. Proposal cards and the final review omit repeated food
+  dates and times; tapping an item opens its editor, where its exact date and time
+  remain visible and editable before saving. The chat header identifies the open
+  food day and chat messages retain their sent times. When the date matters and
+  remains unclear, ask me to clarify it.
 - Migrate each existing dated thread into that day's default chat. Preserve message,
   attachment, nutrition entry, Health Connect, and proposal identifiers and the
   original sent times. A date divider is derived from message time.

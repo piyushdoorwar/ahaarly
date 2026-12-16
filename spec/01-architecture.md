@@ -84,6 +84,12 @@ developer notifications. Trust boundaries: the phone never holds an Anthropic ke
 the cutover; the API holds one, encrypted at rest with a VM secret. Diagrams show the
 hosted-AI path as planned until deployment and live acceptance (ARCH-01).
 
+Day Chat barcode scans use the existing on-device scanner, validator and authenticated
+catalog lookup. After the user accepts a matched product and portion, the app appends a
+local proposal turn to the open chat and stores its unconfirmed proposal in Room. This
+path does not call Claude or write to Health Connect until the existing review/confirmation
+flow is completed; it adds no service or deployment component.
+
 ## Android UI design workflow
 
 Record approved UI conventions and behavior in the relevant specification and DESIGN.md first. Prototype the approved change in [the local UI preview](../ui-preview/) before implementing it in Compose. Exploratory ideas may be described in the spec as drafts, but do not introduce competing preview designs without operator approval. Walk through the flow with sample data, including the

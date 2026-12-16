@@ -1,6 +1,6 @@
 # 20 Android barcode lookup and packaged food UX
 
-Status: Approved (existing BC-04..BC-06 changes under spec 27 built; BC-05/LK-27 portion validation and BC-02/LK-27 typed barcode reason and shared DC-10 camera initialization feedback implemented, CI/device acceptance pending)
+Status: Approved (BC-07..09 scan stability, bounded zoom and Day Chat proposal flow approved, implementation pending; existing BC-04..BC-06 changes under spec 27 built; BC-05/LK-27 portion validation and BC-02/LK-27 typed barcode reason and shared DC-10 camera initialization feedback implemented, CI/device acceptance pending)
 
 Packaged foods can be found by scanning or typing a barcode in **My Foods** or in the
 food-logging chat. Barcode lookup uses the signed-in Ahaarly session ([spec 19](19-google-auth.md))
@@ -31,6 +31,19 @@ CF-11).
   Validate typed or scanned input locally with the exact GTIN-8/12/13/14 check-digit and
   canonical 14-digit rule from `PB-01` before any network request; show inline feedback
   for an incomplete or invalid code. *(test)*
+- BC-07 **Stable scan and bounded wait.** Accept a camera scan only after three
+  consecutive analyzer results each contain exactly one distinct, valid canonical GTIN
+  and all three values match. A missing decode, invalid code, multiple distinct valid
+  codes, or a different code resets the consecutive-read count; none is sent to lookup.
+  Start a 30-second scan window when camera analysis is ready. If it expires, stop
+  accepting frames and show **Try scanning again** and **Type barcode number** without
+  discarding the current screen or opener. A retry starts a fresh window. *(test:
+  three matching valid reads, reset on each ambiguous/invalid/missing result, timeout,
+  retry and manual fallback)*
+- BC-09 **Gentle zoom.** Apply ML Kit zoom suggestions gradually, in steps no larger
+  than 0.1x and no more often than once every 250 ms, capped at 2x. Keep the camera's
+  native lower and upper limits; never jump directly to an uncapped suggestion. *(test:
+  step, rate and maximum bounds)*
 
 ## Local match, authenticated lookup, and nutrient mapping
 
@@ -85,10 +98,22 @@ CF-11).
     [spec 14](14-chat-interaction.md)), and an optional **Save to My Foods** switch (off
     when already saved). If required macros are missing from the catalog entry, let me
     fill them in or jump to **Snap nutrition label for AI**. Confirming scales every
-    mapped nutrient locally by `amount / 100` and opens the standard **Health Connect
-    review table (`CF-11`)** before writing locally and syncing to Health Connect.
-    Claude chat turns, prompt assembly, and tool schemas (`spec 06`) are untouched.
-    *(test)*
+    mapped nutrient locally by `amount / 100` and adds a local, reviewable proposal to
+    the current Day Chat. The scan action does not call Claude to compose this turn and
+    does not write a confirmed food-log entry or Health Connect record. **Review and save** opens the
+    standard review table (`CF-11`); only its explicit **Save** can persist the food
+    locally or sync it to Health Connect. A committed barcode entry can use the existing
+    **Log again** action to create another proposal in chat. Claude request assembly,
+    prompt history and tool schemas (`spec 06`) are untouched. *(test: local chat
+    proposal, no Claude call or pre-confirmation write, review/save, repeat action)*
+- BC-08 **Day Chat barcode proposal.** Represent the completed scan and its matched
+  product as a local user/assistant turn in the open conversation, using the existing
+  append-only local proposal format. The assistant message identifies the product and
+  offers the usual proposal-card review action; it must not include the barcode digits.
+  Preserve the selected food day, amount, meal and any entered time in the proposed
+  record. Do not create a second proposal on duplicate activation. *(test)* Terms:
+  no change; existing terms cover on-device chat/log data and catalog barcode lookup,
+  with no new external recipient or data use.
 - BC-06 **Clear error and miss states:**
   - `404` (`product_not_found`): show "This barcode isn't in the catalog yet" with two
     clear actions: **Scan or photograph label with AI** (opening the existing photo flow)
