@@ -8,7 +8,7 @@ import kotlinx.serialization.json.Json
 /** DC-17: one chat's unsent draft as saved on the device; photos are file names in the staging folder. */
 @Serializable
 data class SavedDraft(val text: String = "", val photos: List<String> = emptyList(), val dictated: Boolean = false,
-    val remainingPhotos: List<String> = emptyList())
+    val remainingPhotos: List<String> = emptyList(), val referenceText: String = "")
 
 /**
  * DC-17: unsent chat drafts survive the app being ended in the background. The file holds no API key
