@@ -14,7 +14,7 @@ Status: Approved
 | Settings | Jetpack DataStore (Preferences) | |
 | Secret storage | DataStore + Tink AEAD, key in Android Keystore | `SessionStore` (Ahaarly session token); `ApiKeyStore` is removed with bring-your-own-key (24 HA-01); `EncryptedSharedPreferences` is deprecated |
 | Health | `androidx.health.connect:connect-client` | Stable 1.1.x |
-| Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) on the phone, pointed at the Ahaarly hosted AI proxy with the Ahaarly session (24 HA-10); the proxy forwards to Anthropic with Ahaarly's key | Built today: direct from device with the user's key, until spec 24 phase 1 ships. See R-02 |
+| Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) on the phone, pointed at the Ahaarly hosted AI proxy with the Ahaarly session (24 HA-10); the proxy forwards to Anthropic with Ahaarly's key | Android and backend code target the hosted path; deployment and live acceptance remain pending. See R-02 |
 | JSON (ours) | kotlinx.serialization | Structured backup rows, auth/catalog wire models, and tool input parsing. Backup streams envelope and images with Jackson Core. |
 | Images | Platform `ImageDecoder` / `Bitmap` | No image library needed |
 | Background | WorkManager | Drive backup (BK-12) |
@@ -68,14 +68,13 @@ RSI-17..21 adds native typed, turn-scoped guarded continuations to existing Kotl
 The app keeps request assembly, routing, tools, validators and history; only the
 transport changes. The repository contains `/api/ai/v1/messages` (session-authenticated
 streaming pass-through to Anthropic with one admin-managed key), `/api/credits` (balance,
-lots and voucher redemption) and admin pages for the key, rate card, limits, vouchers and
-users. A PostgreSQL `credits` schema holds the rate card, ledger, lots, request usage
-records, vouchers and Play purchases. The Android app still calls Anthropic directly
-with the user's key, and the hosted-AI phase is not deployed or release-ready; these
-backend components do not count as a completed product path until the Android cutover,
-deployment and live acceptance are complete. The Android app now has an authenticated
-HA-15 credits-summary read, but its credits API route is not deployed; all Claude calls
-remain on the direct-key path. Prompts, replies and images pass through
+lots and voucher redemption) and admin pages for the key, rate card, limits, vouchers,
+users, user details and service overview. A PostgreSQL `credits` schema holds the rate
+card, ledger, lots, request usage records, vouchers and Play purchases. Android code
+sends Claude requests through the hosted path and uses the authenticated HA-15 credits
+summary; the API route and credits schema are not deployed, and live acceptance is
+pending. The repository code is not yet a deployed or release-ready product path.
+Prompts, replies and images pass through
 API memory only and are never stored (HA-16). No cache service is added: the key and rate
 card are cached in process and invalidated on save, and all correctness (holds, voucher
 redemption, purchase grants) rests on PostgreSQL transactions. Phase 2 adds outbound

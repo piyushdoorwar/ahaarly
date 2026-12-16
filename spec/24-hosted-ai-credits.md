@@ -1,6 +1,6 @@
 # 24 Hosted AI and credits
 
-Status: Approved 2026-12-16 (phase 1 is not deployed or release-ready; Android remains on bring-your-own-key and live acceptance is pending. HA-15 Android authenticated credits-summary client and read-only Settings page, plus HA-41/HA-70a/b voucher UI, client and Terms consent are implemented in the repository; summary refresh after hosted replies and the full Claude cutover remain open. Backend ledger, hosted proxy, voucher redemption and credits summary, HA-61 voucher management, HA-30/31 and HA-60 key management/rotation fence are implemented in the repository (CI verified); HA-21/22/35/60 limits and rate card editor await CI; HA-62 users list has targeted tests but awaits CI). Rewritten from the earlier Draft: bring-your-own-key
+Status: Approved 2026-12-16 (phase 1 is not deployed or release-ready. The Android hosted-proxy cutover, BYOK removal, credits summary refresh after hosted replies, voucher UI/client and Terms consent are implemented in the repository. Backend ledger, proxy, vouchers, rate card and limits, HA-61..64 admin pages, and pause counters are implemented; the full backend suite passes locally, with 12 environment-dependent tests skipped. Remaining work includes the complete HA-71 low-credit UX, UI-preview migration, architecture-document synchronization, CI, live/device acceptance and deployment). Rewritten from the earlier Draft: bring-your-own-key
 is removed, every Claude call goes through the Ahaarly API, and credits come from vouchers
 first and Google Play Billing second. See `decisions.md` 2026-12-16.
 
@@ -339,10 +339,6 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   automatically. The response success is the only confirmation that redemption and any
   required Terms acceptance were recorded. *(test: unchecked gate, successful
   acceptance/redemption, invalid code does not claim consent, changed Terms version)*
-- Partial implementation boundary: the HA-15 summary read and display are additive while
-  bring-your-own-key AI setup remains. This screen does not redeem vouchers, route Claude
-  requests through the proxy or make phase 1 deployable; the end-to-end feature remains
-  not built until the cutover, deployment and live acceptance are complete.
 - HA-71 **Errors shown to the user.** `402`: a sheet "Not enough credits" with Redeem
   voucher and (Play) Buy credits; staged photos and drafts stay (DC-17) and send after
   credits arrive. `429 daily_limit`: "Daily AI limit reached. It resets at midnight."
