@@ -123,8 +123,8 @@ const PreviewDemo = (() => {
     profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "" },
     settings: { key: false, retention: "30 days", quickGlassMl:250, savePackagedFoods:true, mealPlanSuggestion:true, updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, shareSteps: false, activeCalories: false },
     drive: false, driveFiles: [], calls: [
-      { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6" },
-      { id: 14, feature: "My Foods", input: 570, output: 120, write: 0, read: 0, date: addDate(today, -2), time: "11:32", model: "Claude Sonnet 4.6" }
+      { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6", creditsMicro: 360000 },
+      { id: 14, feature: "My Foods", input: 570, output: 120, write: 0, read: 0, date: addDate(today, -2), time: "11:32", model: "Claude Sonnet 4.6", creditsMicro: null }
     ], installed: false, update: "current", askedNutrition: false
   });
 

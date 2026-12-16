@@ -2,15 +2,19 @@
 const test=require("node:test"),assert=require("node:assert/strict"),V=require("./views.js");
 const nodes=n=>n?[n,...(n.children||[]).flatMap(nodes)]:[];
 
-test("HA-15 Settings exposes Credits and its preview shows the hosted summary fields",()=>{
+test("HA-15 HA-70 Settings replaces AI setup with Credits and shows the prominent Redeem voucher button",()=>{
  const state=V.seed();
  const settings=nodes(V.page(state,{page:"settings"}));
  const credits=settings.find(node=>node.label==="Credits");
  assert.deepEqual(credits.action,["go","credits",undefined]);
+ assert.equal(settings.find(node=>node.label==="AI setup"),undefined);
 
  const page=nodes(V.page(state,{page:"credits"}));
+ const redeem=page.find(node=>node.type==="button"&&node.label==="Redeem voucher");
+ assert.ok(redeem);
+ assert.equal(redeem.variant,"primary");
  for(const label of ["Available balance","125 credits","Today's use","Approximate cost per action",
-   "Credit lots","Expires 15 Jan 2027","Usage"]) {
+   "Credit lots","Expires 15 Jan 2027","125.00 credits","Usage"]) {
    assert.ok(page.some(node=>node.text===label||node.label===label||node.title===label),`missing ${label}`);
  }
  assert.ok(page.some(node=>typeof node.text==="string"&&node.text.includes("no cash value")));

@@ -470,7 +470,7 @@ async function run(){
         catch(e){failures.push({mode,kind,error:String(e.message)});console.error(mode,kind,e);}
       }
     }
-    for(const kind of ["delete","key","drive"]){
+    for(const kind of ["delete","drive"]){
       for(const mode of ["normal","slow","offline","failure"]){
         try{await destructiveFixture(browser,mode,kind);}
         catch(e){failures.push({mode,kind,error:String(e.message)});console.error(mode,kind,e);}
@@ -486,6 +486,6 @@ async function run(){
       JSON.stringify({scope:"synthetic browser fixtures; frame opportunity, not physical paint",budgetMs,samples,failures},null,2));
   }
   assert.equal(failures.length,0,"LK-24/25 interaction timing or terminal-state regressions");
-  assert.equal(samples.length,50);
+  assert.equal(samples.length,45);
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.kill());

@@ -23,7 +23,7 @@ const PreviewNavigation = (() => {
     return {next};
   }
   function dirtyPage(state,ui) {
-    if(ui.page==="ai")return !!String(ui.fields?.apiKey||"").trim();
+    if(ui.page==="redeemVoucher")return !!String(ui.fields?.voucherCode||"").trim();
     if(ui.page==="foodChat")return !!(ui.foodMessages?.length||ui.draft||ui.composer||ui.photos?.length);
     if(ui.page!=="profile")return false;
     return Object.entries(ui.fields||{}).some(([key,value])=>{
@@ -37,7 +37,6 @@ const PreviewNavigation = (() => {
     const operation=ui.busy?.operation;
     if(ui.modal?.pending||ui.modal?.attempt?.pending)return "Wait for this action to finish.";
     if(["driveBackup","driveRestore","backupRestore","restore"].includes(operation))return "Wait for the backup to finish.";
-    if(operation==="keyTest")return "Wait for the key check to finish.";
     if(operation==="profileSave")return "Wait for your profile to finish saving.";
     if(ui.page==="foodChat"&&ui.busy?.scope===ui.foodMessages)return "Wait for the current food request to finish.";
     if(ui.page==="day"&&ui.data?.foodLogBack&&ui.busy)return "Wait for the current chat action to finish.";

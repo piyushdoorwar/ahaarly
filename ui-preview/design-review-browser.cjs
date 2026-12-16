@@ -121,7 +121,7 @@ async function run(){
     } finally {await polishPage.close();}
     await openSettings();
     const nav=app.locator(".settings-navigation .link-row");
-    assert.equal(await nav.count(),7);
+    assert.equal(await nav.count(),6);
     assert.ok((await nav.evaluateAll(rows=>rows.map(row=>({border:getComputedStyle(row).borderTopWidth,height:row.getBoundingClientRect().height,background:getComputedStyle(row).backgroundColor,icons:row.querySelectorAll(".icon").length})))).every(row=>row.border==="0px"&&row.height>=56&&row.background==="rgba(0, 0, 0, 0)"&&row.icons===2));
     assert.equal(await app.locator(".settings-navigation .link-row > .icon:first-child").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
     assert.equal(await app.locator(".account-card").evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
@@ -153,25 +153,26 @@ async function run(){
     assert.equal(await device.evaluate(e=>e.clientWidth),600);
     await select("text","large");
     await screenshot("settings-approved-600-dark-large");
-    await app.getByRole("button",{name:/AI setup/}).click();
-    // Password inputs have no implicit textbox role; locate by accessible label instead.
-    const key=app.getByLabel("API key",{exact:true});
-    await key.fill("synthetic-review-only");
-    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(60, 194, 122)");
-    await key.blur();
-    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(117, 122, 119)");
+    await app.getByRole("button",{name:/Credits/}).first().click();
+    await app.getByRole("button",{name:/Redeem voucher/}).first().click();
+    const voucher=app.getByLabel("Voucher code",{exact:true});
+    await voucher.fill("AHRL-TEST-1234-5678");
+    assert.equal((await styles("#app input[name=voucherCode]")).borderColor,"rgb(60, 194, 122)");
+    await voucher.blur();
+    assert.equal((await styles("#app input[name=voucherCode]")).borderColor,"rgb(117, 122, 119)");
     await select("theme","light");
-    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(127, 139, 132)");
-    assert.equal(await key.inputValue(),"synthetic-review-only");
+    assert.equal((await styles("#app input[name=voucherCode]")).borderColor,"rgb(127, 139, 132)");
+    assert.equal(await voucher.inputValue(),"AHRL-TEST-1234-5678");
     assert.equal((await body()).paddingLeft,"16px");
     await select("size","360");
-    await screenshot("ai-setup-approved-360-light-large");
+    await screenshot("redeem-voucher-approved-360-light-large");
     await select("text","normal");
-    assert.equal(await key.inputValue(),"synthetic-review-only");
-    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(127, 139, 132)");
+    assert.equal(await voucher.inputValue(),"AHRL-TEST-1234-5678");
+    assert.equal((await styles("#app input[name=voucherCode]")).borderColor,"rgb(127, 139, 132)");
     // LI-10..14: inspect actual independent compact control, sheet, nested method and preference.
     await app.getByRole("button",{name:"Back",exact:true}).click();
     await app.getByRole("dialog",{name:"Discard changes?"}).getByRole("button",{name:"Discard",exact:true}).click();
+    await app.getByRole("button",{name:"Back",exact:true}).click();
     await app.getByRole("button",{name:"Back",exact:true}).click();
     await app.getByRole("button",{name:"My Foods",exact:true}).click();
     await app.getByRole("button",{name:"Rolled oats",exact:true}).click();
@@ -544,55 +545,6 @@ async function run(){
       await dialog.waitFor({state:"hidden"});
       assert.equal(await opener.count(),0);
     } finally {await deletionPage.close();}
-    // ST-05b / LK-21: options-to-confirmation ownership, safe entry and
-    // distinct surviving controls after failed deletion, partial cleanup and success.
-    const keyPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
-    try {
-      await keyPage.goto(url);
-      await keyPage.evaluate(()=>{
-        const s=Ahaarly.seed();s.signed=true;s.settings.key=true;
-        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
-      });
-      await keyPage.reload();
-      const ka=keyPage.locator("#app");
-      await ka.getByRole("button",{name:"Chat menu",exact:true}).click();
-      await ka.getByRole("button",{name:"Settings",exact:true}).click();
-      await ka.getByRole("button",{name:"AI setup",exact:true}).click();
-      const options=ka.getByRole("button",{name:"API key options",exact:true});
-      const sheet=ka.getByRole("dialog",{name:"API key",exact:true});
-      const confirm=ka.getByRole("dialog",{name:"Remove API key?",exact:true});
-      const cleanup=ka.getByRole("dialog",{name:"Finish key removal",exact:true});
-      const retry=ka.getByRole("button",{name:"Retry cleanup",exact:true});
-      const setup=ka.getByRole("link",{name:"Get a key",exact:true});
-      const mode=keyPage.locator("#preview-connections");
-      const focused=async locator=>assert.equal(await locator.evaluate(el=>el===document.activeElement),true);
-      const openRemove=async()=>{
-        await options.focus();await options.press("Enter");await sheet.waitFor();
-        await sheet.getByRole("button",{name:"Remove key",exact:true}).click();
-        await confirm.waitFor();
-        await focused(confirm.getByRole("button",{name:"Cancel",exact:true}));
-      };
-      await options.focus();await options.press("Enter");await sheet.waitFor();
-      await keyPage.keyboard.press("Escape");await sheet.waitFor({state:"hidden"});await focused(options);
-      await mode.selectOption("key-removal-failure");await openRemove();
-      await confirm.getByRole("button",{name:"Remove",exact:true}).click();
-      await confirm.getByText("Couldn't remove the key. Your existing key is still saved. Try again.",{exact:true}).waitFor();
-      await focused(confirm.getByRole("button",{name:"Cancel",exact:true}));
-      await keyPage.keyboard.press("Escape");await confirm.waitFor({state:"hidden"});await focused(options);
-      await mode.selectOption("key-cleanup-failure");await openRemove();
-      await confirm.getByRole("button",{name:"Remove",exact:true}).click();
-      await cleanup.getByText("Key already removed. Couldn't clear the model cache. Retry cleanup.",{exact:true}).waitFor();
-      await focused(cleanup.getByRole("button",{name:"Cancel",exact:true}));
-      await keyPage.keyboard.press("Escape");await cleanup.waitFor({state:"hidden"});
-      await focused(retry);
-      await mode.selectOption("working");
-      await retry.focus();await retry.press("Enter");await cleanup.waitFor();
-      await focused(cleanup.getByRole("button",{name:"Cancel",exact:true}));
-      await cleanup.getByRole("button",{name:"Retry",exact:true}).click();
-      await cleanup.waitFor({state:"hidden"});
-      assert.equal(await retry.count(),0);assert.equal(await options.count(),0);
-      await focused(setup);
-    } finally {await keyPage.close();}
     // GA-06 / LK-21: non-destructive entry and return to the signed-in
     // account action on Cancel and Escape; confirmed sign-out leaves Settings.
     const signOutPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
@@ -689,15 +641,17 @@ async function run(){
     await page.keyboard.press("Escape");
     await health.waitFor();
     assert.equal(await health.evaluate(e=>e===document.activeElement),true);
-    await app.getByRole("button",{name:"AI setup",exact:true}).click();
-    await app.getByLabel("API key",{exact:true}).fill("synthetic-unsaved");
+    await app.getByRole("button",{name:/Credits/}).first().click();
+    await app.getByRole("button",{name:/Redeem voucher/}).first().click();
+    await app.getByLabel("Voucher code",{exact:true}).fill("AHRL-UNSAVED-0001");
     await page.keyboard.press("Escape");
     const discard=app.getByRole("dialog",{name:"Discard changes?",exact:true});
     await discard.getByRole("button",{name:"Keep editing",exact:true}).click();
-    assert.equal(await app.getByLabel("API key",{exact:true}).inputValue(),"synthetic-unsaved");
+    assert.equal(await app.getByLabel("Voucher code",{exact:true}).inputValue(),"AHRL-UNSAVED-0001");
     await app.getByRole("button",{name:"Back",exact:true}).click();
     await screenshot("navigation-discard-360-dark");
     await discard.getByRole("button",{name:"Discard",exact:true}).click();
+    await app.getByRole("button",{name:"Back",exact:true}).click();
     await health.waitFor();
     assert.deepEqual(failures,[]);
     // Settings parity: invalid custom value, retained preference on failure, then exact retry.

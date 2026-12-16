@@ -27,15 +27,14 @@ test("NB-05 dirty page compares committed values and retains food draft",()=>{
  const s=V.seed();
  assert.equal(V.dirtyPage(s,{page:"profile",fields:{calories:String(s.profile.calories)}}),false);
  assert.equal(V.dirtyPage(s,{page:"profile",fields:{name:"changed"}}),true);
- assert.equal(V.dirtyPage(s,{page:"ai",fields:{apiKey:" "}}),false);
- assert.equal(V.dirtyPage(s,{page:"ai",fields:{apiKey:"typed"}}),true);
+ assert.equal(V.dirtyPage(s,{page:"redeemVoucher",fields:{voucherCode:" "}}),false);
+ assert.equal(V.dirtyPage(s,{page:"redeemVoucher",fields:{voucherCode:"AHRL-1234"}}),true);
  assert.equal(V.dirtyPage(s,{page:"foodChat",photos:["sample"]}),true);
  const dialog=nodes(V.overlay(s,{modal:{id:"discardChanges"}}));
  assert.ok(dialog.some(n=>n.label==="Keep editing"));assert.ok(dialog.some(n=>n.label==="Discard"));
 });
-test("NB-06 busy guard reports meaningful reasons for writes and key tests",()=>{
+test("NB-06 busy guard reports meaningful reasons for writes",()=>{
  assert.match(V.busyReason({busy:{operation:"driveBackup"}}),/backup/);
- assert.match(V.busyReason({busy:{operation:"keyTest"}}),/key check/);
  assert.match(V.busyReason({busy:{operation:"profileSave"}}),/profile/);
  assert.equal(V.busyReason({page:"settings"}),"");
 });
@@ -55,12 +54,11 @@ test("PR-15 photo action sheet only offers removal when a photo exists",()=>{
 });
 
 test("LK-49 subpages show summaries first and retain advanced actions",()=>{
- const s=V.seed(), ui={data:{},fields:{},settingsDetails:{}};s.settings.key=true;
- const ai=nodes(V.page(s,{...ui,page:"ai"}));assert.ok(ai.some(n=>n.label==="Test connection"));assert.ok(ai.some(n=>n.label==="API key options"));assert.ok(!ai.some(n=>n.label==="Remove key"));
- const key=nodes(V.overlay(s,{...ui,modal:{id:"keyOptions",data:{}}}));assert.ok(key.some(n=>n.label==="Remove key"));assert.ok(key.some(n=>n.label==="Replace key"));
+ const s=V.seed(), ui={data:{},fields:{},settingsDetails:{}};
+ const credits=nodes(V.page(s,{...ui,page:"credits"}));assert.ok(credits.some(n=>n.label==="Redeem voucher"&&n.variant==="primary"));
  const health=nodes(V.page(s,{...ui,page:"health"}));assert.ok(health.some(n=>n.label==="Manage AI health access"&&n.expanded===false));
- const usage=nodes(V.page(s,{...ui,page:"usage"}));assert.ok(usage.some(n=>n.text==="Estimated AI cost (USD)"));assert.ok(usage.some(n=>n.label==="API call history"&&n.expanded===false));
- const expanded=nodes(V.page(s,{...ui,page:"usage",settingsDetails:{usageCalls:true}}));assert.ok(expanded.some(n=>n.text?.includes("Claude Sonnet 4.6")));
+ const usage=nodes(V.page(s,{...ui,page:"usage"}));assert.ok(usage.some(n=>n.text==="Credits used"));assert.ok(!usage.some(n=>n.text==="Estimated AI cost (USD)"));assert.ok(usage.some(n=>n.label==="API call history"&&n.expanded===false));
+ const expanded=nodes(V.page(s,{...ui,page:"usage",settingsDetails:{usageCalls:true}}));assert.ok(expanded.some(n=>n.text?.includes("Claude Sonnet 4.6")));assert.ok(expanded.some(n=>n.text==="0.36 credits"));
  const backup=nodes(V.page(s,{...ui,page:"backup"}));assert.ok(backup.some(n=>n.label==="Import backup file"));assert.ok(backup.some(n=>n.label==="Export backup file"));
 });
 
@@ -82,8 +80,8 @@ test("BK-26 contextual backup explanation follows the action and never repeats c
 });
 
 test("LK-51 provider and account share one compact heading with its overflow",()=>{
- const s=V.seed();s.drive=true;s.settings.key=true;
- for(const [page,title,subtitle,action] of [["backup","Google Drive","ananya@example.com","Google Drive options"],["ai","Key saved","Ends in …demo","API key options"],["health","Nutrition access",null,null]]){
+ const s=V.seed();s.drive=true;
+ for(const [page,title,subtitle,action] of [["backup","Google Drive","ananya@example.com","Google Drive options"],["credits","Available balance","125 credits",null],["health","Nutrition access",null,null]]){
   const view=V.page(s,{page,fields:{}});
   const heading=nodes(view).find(n=>n.className==="settings-status-heading");assert.ok(heading);
   assert.equal(heading.children[0].className,"settings-heading-copy");assert.equal(heading.children[0].children[0].text,title);

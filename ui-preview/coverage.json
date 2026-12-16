@@ -61,11 +61,6 @@
       "Browser journey"
     ],
     [
-      "ai",
-      "ST-01..19",
-      "Browser journey"
-    ],
-    [
       "health",
       "HC, LK-31",
       "Browser journey"
@@ -165,11 +160,8 @@
       "syncDrinks",
       "shareConsent",
       "permission",
-      "key",
-      "removeKey",
       "clearUsage",
-      "usageOptions",
-      "keyOptions"
+      "usageOptions"
     ],
     "Backup (BK, DS)": [
       "driveAuth",

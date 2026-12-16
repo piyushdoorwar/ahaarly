@@ -19,7 +19,8 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | foodDetail | MF, LI-10 | Browser journey |
 | foodChat | MF, LR, RSI-06 | Unit + manual journey |
 | settings | ST-20/21, LK-31, PK-19 | Browser journey |
-| ai | ST-01..19 | Browser journey |
+| credits | HA-15, HA-70 | Browser journey + parity tests |
+| redeemVoucher | HA-41, HA-70a/b | Browser journey + Terms-gate tests |
 | health | HC, LK-31 | Browser journey |
 | healthPermissions | HC-18 | Simulated device page, manual |
 | profile | PR, MP-01..04 | Browser journey |
@@ -34,7 +35,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 
 **Food, label and review (CF, FL, MF, LR, PK, BC, SC, LI, RSI)**: `localLabel`, `review`, `editItem`, `pickFood`, `serving`, `addFood`, `logOptions`, `removeFood`, `barcode`, `labelInsights`, `labelMethodology`, `webSearchFixture`, `webProductReview`, `barcodeActions`, `scanner`, `packaged`, `foodSaveRecovery`, `discardFoodSaveRecovery`, `foodEditor`, `shareCatalogProduct`, `seedAlreadyListed`, `deleteSaved`, `removeHealthRecord`.
 
-**Hydration and preferences (DH, ST, HC, UL)**: `customGlass`, `editDrink`, `deleteDrink`, `syncDrinks`, `shareConsent`, `permission`, `key`, `removeKey`, `clearUsage`.
+**Hydration and preferences (DH, ST, HC, UL)**: `customGlass`, `editDrink`, `deleteDrink`, `syncDrinks`, `shareConsent`, `permission`, `clearUsage`, `usageOptions`.
 
 **Backup (BK, DS)**: `driveAuth`, `driveAccount`, `deleteDrive`, `driveMore`, `backupFile`, `importBackup`, `driveList`, `restore`.
 

@@ -772,7 +772,7 @@ const Ahaarly = (() => {
         t(failureCopy[m.failure] || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
         row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
           button("Discard", busy ? null : ["discardReply", index, editor], "text"),
-          ["auth", "missing_key"].includes(m.failure) && button("Open Settings", busy ? null : go("ai"), "text"))),
+          ["auth", "missing_key"].includes(m.failure) && button("Open Credits", busy ? null : go("credits"), "text"))),
       m.fixtureRequest && ["retry","obsolete"].includes(m.fixtureRequest.status) && col(
         t(m.fixtureRequest.status === "obsolete" ? "This meal-plan request is obsolete. Log explicitly in chat if needed." :
           m.fixtureRequest.error || "Review preparation was interrupted. Retry the same request.", "bodyMedium", "warning"),
@@ -788,7 +788,7 @@ const Ahaarly = (() => {
     ]);
   }
   const chatStatus = (busy, problem) => busy ? statusLine("Working on your request…", "running")
-    : problem ? col(statusLine(problem, "failed"), button("Open AI setup", go("ai"), "text")) : null;
+    : problem ? col(statusLine(problem, "failed"), button("Open Credits", go("credits"), "text")) : null;
 
   function dashboard(s, ui, opts) {
     const sx = s.settings;
@@ -1017,7 +1017,7 @@ const Ahaarly = (() => {
             current.messages.map((m, i) => chatTurn(m, i, current.messages[i - 1]?.date, s, busy, false, ui.busy?.message, ui)),
             current.proposal && estimate(current.proposal, null, busy, s), turnOutcomes(current, null, s, ui, busy)
           ] : center(mark(), t("What did you eat?", "headline"), t("Tell me what you ate, or send a photo.", "bodyMedium", "muted"),
-            !sx.key && button("Set up API key", go("ai"), "text"),
+            !sx.key && button("Redeem voucher", go("credits"), "text"),
             current.date && sx.key && !ui.composer && !ui.photos.length && node("structured", { className: "starters col" },
               ["250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal"].map(starter => button(starter, ["starter", starter], "starter", true)))),
           chatStatus(busy, ui.error)
@@ -1152,11 +1152,10 @@ const Ahaarly = (() => {
       case "settings": return screen("Settings", [
         node("account", { name: demo.name, email: demo.email }, [button("Sign out", open("signOut"), "danger")]),
         section("Connections", node("structured", { className: "settings-navigation" }, [
-          link("AI setup", sx.key ? "Key saved" : "Not set up", go("ai"), "", "key"),
           link("Credits", "Hosted AI balance", go("credits"), "", "dashboard"),
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
-          link("Usage", "Claude requests and token use", go("usage"), "", "dashboard")
+          link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
         ])),
         section("Legal", node("structured", { className: "settings-navigation" }, [
           link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy"),
@@ -1195,7 +1194,7 @@ const Ahaarly = (() => {
           row("between", t("Barcode web search", "bodyMedium"), t("Not measured", "bodyMedium", "muted"))),
         section("Credit lots",
           row("between", col(t("Voucher", "bodyMedium"), t("Expires 15 Jan 2027", "bodyMedium", "muted")),
-            t("12.00 credits", "bodyMedium", "muted"))),
+            t("125.00 credits", "bodyMedium", "muted"))),
         link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
       ], {...opts, className:"settings-subpage"});
       case "redeemVoucher": {
@@ -1218,28 +1217,6 @@ const Ahaarly = (() => {
             "primary", true)
         ], {...opts, className:"settings-subpage"});
       }
-      case "ai": return screen("AI setup", [
-        // ST-16 / ST-18, as in the app: shown while no key is saved.
-        !sx.key && section("AI is optional", t("Ahaarly's nutrition figures are estimates, not medical advice."),
-          t("Use your own Anthropic API key for descriptions, photos and questions. You can still log simple entries, saved foods and water without AI."),
-          t("Anthropic bills you directly. Cost depends on use; representative daily and photo estimates are not yet available.", "bodyMedium"),
-          officialLink("Anthropic pricing (USD)", "https://platform.claude.com/docs/en/about-claude/pricing"),
-          officialLink("Get a key", "https://platform.claude.com/keys/api-keys")),
-        section("Anthropic API key", sx.key ? statusCard(
-          statusHeading("Key saved","Ends in …demo",icon("more", "API key options", ui.busy ? null : open("keyOptions"), true)),
-          row("", button(ui.busy?.operation === "keyTest" ? "Testing key…" : "Test connection", ui.busy ? null : ["testKey"], "primary", true)),
-          ui.busy?.operation === "keyTest" ? statusLine("Checking Claude connection…", "running")
-            : ui.keyTestFeedback && statusLine(ui.keyTestFeedback.text, ui.keyTestFeedback.ok ? "done" : "failed"))
-          : col(t("Not set up", "bodyMedium", "muted"),
-          s.keyCleanupPending && col(node("status",{text:"Key already removed. Model-cache cleanup is incomplete.",state:"failed",live:true}),
-             button("Retry cleanup",ui.busy ? null : open("removeKey"),"text")),
-           field("API key", "apiKey", ui.fields.apiKey || "", "password"),
-           {...t("Enter your Anthropic API key to save.", "bodyMedium", "muted"), hidden: Boolean((ui.fields.apiKey || "").trim())},
-           {...button("Save key", ["saveKey"], "primary", true), disabled: !(ui.fields.apiKey || "").trim()}, button("Use demo key", ["demoKey"], "text"))),
-        sx.key && section("Models", t("Ahaarly picks the model for each message.", "bodyMedium"),
-          row("between",t("Text messages"),t("Claude Haiku 5.5","bodyMedium","muted")), row("between",t("Photo messages"),t("Claude Sonnet 5.5","bodyMedium","muted"))),
-        section("About AI", infoNote("Basic food and water logging works without AI. Nutrition estimates are not medical advice."))
-      ], {...opts,className:"settings-subpage"});
       case "health": return screen("Health Connect", [
         statusCard(statusHeading("Nutrition access",sx.nutrition ? "Ahaarly can save and read nutrition records." : "Nutrition read and write access is off."),
           !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", go("healthPermissions"))),
@@ -1312,21 +1289,17 @@ const Ahaarly = (() => {
         const selected = buckets.find(b => b[0] === ui.usageBar);
         const shown = selected || (peak[2] ? peak : null);
         const daysWithCalls = [...new Set(calls.map(c => c.date))].sort().reverse();
-        const rates={"Claude Sonnet 4.6":[3,15,3.75,.30]};
-        const costs=calls.map(c=>rates[c.model]?.reduce((n,rate,i)=>n+rate*[c.input,c.output,c.write,c.read][i],0)/1e6).filter(Number.isFinite);
-        const unknown=calls.length-costs.length,known=costs.reduce((a,b)=>a+b,0);
-        const usd=n=>n===0?"$0.00":n<.0001?"< $0.0001":"$"+n.toFixed(n<1?4:2);
-        const mealCount=new Set(s.foodLog.filter(x=>x.date>=addDate(today,-days)&&x.date<=today).map(x=>x.date+"|"+x.meal)).size;
+        const creditedCalls = calls.filter(c => Number.isFinite(c.creditsMicro));
+        const uncreditedCalls = calls.length - creditedCalls.length;
+        const totalCreditsMicro = creditedCalls.reduce((sum, c) => sum + c.creditsMicro, 0);
+        const formatCredits = micro => (Math.trunc(micro / 10000) / 100).toFixed(2);
         return screen("Usage", [node("structured",{className:"usage-period"},["Today","7 days","30 days"].map(label=>({...chip(label,["usagePeriod",label],usagePeriod===label),check:true}))),
           statusCard(node("structured",{className:"settings-status-heading"},[
-            node("structured",{className:"settings-heading-copy"},[t("Estimated AI cost (USD)","bodyMedium","muted"),
-              unknown>0&&costs.length>0&&t("Known subtotal","label","muted"),
-              t(!calls.length?"No recorded calls":!costs.length?"Cost not known":usd(known),"headline")]),
+            node("structured",{className:"settings-heading-copy"},[t("Credits used","bodyMedium","muted"),
+              t(!calls.length?"No recorded calls":!creditedCalls.length?"—":formatCredits(totalCreditsMicro)+" credits","headline")]),
             s.calls.length>0&&icon("more","Usage options",ui.busy?null:open("usageOptions"),true)]),
-          node("structured",{className:"usage-totals"},[metrics(["Tokens",number(totalTokens)],["Calls",calls.length])]),
-          row("between",t("Average per logged meal","bodyMedium","muted"),t(costs.length&&!unknown&&mealCount?usd(known/mealCount):"—","title")),
-          unknown&&t("Cost not known for "+unknown+" call(s). Total and average unavailable.","bodyMedium","muted"),
-          t("Illustrative estimate, not an Anthropic invoice.","label","muted")),
+          uncreditedCalls>0&&t(uncreditedCalls+(uncreditedCalls===1?" call has":" calls have")+" no credit record yet.","label","muted"),
+          node("structured",{className:"usage-totals"},[metrics(["Tokens",number(totalTokens)],["Calls",calls.length])])),
           col(compactGroup(t(hourly ? "Tokens per hour" : "Tokens per day", "title"),
             t(shown ? shown[1] + " · " + number(shown[2]) + " tokens" + (selected ? "" : " (peak)") : "No usage yet", "bodyMedium", "muted")),
             node("bars", { items: buckets, selected: selected?.[0], action: "usageBar", compact: true }),
@@ -1339,9 +1312,9 @@ const Ahaarly = (() => {
           !calls.length&&t("No Claude calls in this period.","bodyMedium","muted"),
           calls.length>0&&disclosure("API call history",ui,"usageCalls",daysWithCalls.length ? daysWithCalls.map(day => col(t(day === today ? "Today" : dateLabel(day), "label", "muted"),
             calls.filter(c => c.date === day).map((c, index) => col(index > 0 && node("rule"), row("between", t(c.time + " · " + c.feature), t(number(tokens(c)), "label")),
-              t(c.model + " · in " + number(c.input) + " · out " + number(c.output) + " · cache " + number(c.read), "label", "muted")))))
+              t(c.model + " · in " + number(c.input) + " · out " + number(c.output) + " · cache " + number(c.read), "label", "muted"),
+              Number.isFinite(c.creditsMicro) && t(formatCredits(c.creditsMicro) + " credits", "label", "muted")))))
             : t("No Claude calls in this period.", "bodyMedium", "muted")),
-          disclosure("How costs are calculated",ui,"usagePricing",t("Preview uses the repository's Sonnet 4.6 fixture rates checked 2026-12-13. Average divides known total by distinct logged meal groups in the period; other models may be unknown. Anthropic's console shows what you are billed.","bodyMedium","muted"),officialLink("Anthropic pricing","https://platform.claude.com/docs/en/about-claude/pricing")),
           ui.usageCleared && node("status",{text:"Usage log cleared.",state:"done",live:true})], {...opts,className:"settings-subpage usage-screen"});
       }
       default: return screen("Ahaarly", [button("Open chat", go("day"))]);
@@ -1802,19 +1775,7 @@ const Ahaarly = (() => {
         "Allow sharing", open("permission", { key: data.key }, true));
       case "permission": return modal("Health Connect", [t(healthLabels[data.key] || "Allow access", "title"), t("Allow Ahaarly to use this data in Health Connect?", "bodyMedium", "muted"),
         row("end", button("Don't allow", ["denyPermission"], "text"), button("Allow", ["allowPermission", data.key]))]);
-      case "keyOptions": return modal("API key", [sheetAction("Replace key",open("key",{},true),"edit"),sheetAction("Remove key",open("removeKey",{},true),"delete",{danger:true})],"sheet");
       case "usageOptions": return modal("Usage options",[sheetAction("Clear usage log",open("clearUsage",{},true),"delete",{danger:true})],"sheet");
-      case "key": return modal("Anthropic API key", [field("New API key", "apiKey", "", "password"), button("Use demo key", ["demoKey"], "text"), actionFooter("Save key", ["saveKey"])]);
-      case "removeKey": {
-        const feedback = keyRemovalFeedback(s, selectedModal, Boolean(ui.busy));
-        return modal(s.keyCleanupPending && !s.settings.key ? "Finish key removal" : "Remove API key?", [
-          t(s.keyCleanupPending && !s.settings.key ? "The key has already been removed. Finish clearing the model cache."
-            : "Add a key when you’re ready to use Claude again."),
-          feedback.detail && node("status",{text:feedback.detail,state:selectedModal.pending ? "running" : selectedModal.error ? "failed" : "waiting",live:true}),
-          row("end",button("Cancel",feedback.dismissible ? ["close"] : null,"text"),
-            button(feedback.label,feedback.enabled ? ["removeKey"] : null,"danger"))
-        ]);
-      }
       case "fixtureRecovery": return confirm("Cancel request?", "Withdraw the simulated deletion request and verify account access? No real account is changed.", "Cancel request", ["confirmRecoveryFixture"]);
       case "accountDeletion": {
         const feedback = accountDeletionFeedback(s,selectedModal,Boolean(ui.busy));

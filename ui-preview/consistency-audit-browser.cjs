@@ -116,8 +116,8 @@ async function run(){
     await step("myFoods","My Foods");
     await step("foodDetail","My Foods","Rolled oats");
     await step("settings",...settings);
-    await step("ai",...settings,/AI setup/);
-    await step("keyOptions",...settings,/AI setup/,"API key options");
+    await step("credits",...settings,/^Credits/);
+    await step("redeemVoucher",...settings,/^Credits/,/Redeem voucher/);
     await step("health",...settings,/^Health Connect/);
     await step("healthPermissions",...settings,/^Health Connect/,/Manage in Health Connect/);
     await step("backup",...settings,/^Backup/);

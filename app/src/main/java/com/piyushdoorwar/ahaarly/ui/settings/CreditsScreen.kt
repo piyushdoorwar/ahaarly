@@ -4,8 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,32 +47,34 @@ internal fun CreditsScreen(
     SettingsPage("Credits", onBack, groupSpacing = AhaarlySpacing.xl) {
         item {
             when {
-                state.summary == null -> SettingsStatusCard {
-                    Text(
-                        if (state.loading) "Loading credits…" else state.error ?: "Credits are unavailable.",
-                        color = if (state.error == null) colors.muted else colors.warning,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                    if (!state.loading) TextButton(onClick = vm::refreshCredits) { Text("Retry") }
+                state.summary == null -> Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
+                    SettingsStatusCard {
+                        Text(
+                            if (state.loading) "Loading credits…" else state.error ?: "Credits are unavailable.",
+                            color = if (state.error == null) colors.muted else colors.warning,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        if (!state.loading) TextButton(onClick = vm::refreshCredits) { Text("Retry") }
+                    }
+                    Button(
+                        onClick = onRedeemVoucher,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Redeem voucher") }
                 }
-                else -> CreditsSummaryContent(state, vm::refreshCredits)
+                else -> CreditsSummaryContent(state, vm::refreshCredits, onRedeemVoucher)
             }
-        }
-        item {
-            AppNavigationRow(
-                "Redeem voucher",
-                onRedeemVoucher,
-                "Add credits using a voucher",
-                icon = AppIcons.add,
-            )
         }
         item { AppNavigationRow("Usage", onUsage, "AI requests and token use", icon = AppIcons.dashboard) }
     }
 }
 
 @Composable
-private fun CreditsSummaryContent(state: CreditsLoadState, onRefresh: () -> Unit) {
+private fun CreditsSummaryContent(
+    state: CreditsLoadState,
+    onRefresh: () -> Unit,
+    onRedeemVoucher: () -> Unit,
+) {
     val summary = checkNotNull(state.summary)
     val colors = LocalAhaarlyColors.current
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
@@ -92,8 +95,19 @@ private fun CreditsSummaryContent(state: CreditsLoadState, onRefresh: () -> Unit
                 TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Refresh") }
             }
         }
+        Button(
+            onClick = onRedeemVoucher,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text("Redeem voucher") }
         SettingsSection("Today's use", separated = false) {
-            Text("${formatCreditAmount(summary.today.usedMicro)} of ${formatCreditAmount(summary.today.dailyCapMicro)} credits")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                Text("Used", Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "${formatCreditAmount(summary.today.usedMicro)} of ${formatCreditAmount(summary.today.dailyCapMicro)} credits",
+                    color = colors.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             Text(
                 "Remaining today: ${formatCreditAmount(summary.today.remainingCapMicro)} credits · resets at ${resetTime(summary)} IST",
                 color = colors.muted,
