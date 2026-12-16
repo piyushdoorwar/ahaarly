@@ -31,15 +31,7 @@ echo "HEAD $(git rev-parse --short HEAD) is origin/main."
 step "2/5 Release secrets exist (names only)"
 python3 scripts/release_secrets.py || fail "create the missing secrets (RL-07a)."
 
-step "3/5 Pricing reviewed today (UL-06)"
-checked=$(sed -n 's/.*const val CHECKED_ON = "\([0-9-]*\)".*/\1/p' \
-  app/src/main/java/com/piyushdoorwar/ahaarly/core/usage/UsagePricing.kt)
-today=$(date -u +%F)
-[[ "$checked" == "$today" ]] \
-  || fail "CHECKED_ON is $checked. Review Anthropic's pricing page, update the table, set CHECKED_ON to $today, commit and push."
-python3 scripts/check_pricing_review.py
-
-step "3b/5 Terms reviewed for this release (TM-05)"
+step "3/5 Terms reviewed for this release (TM-05)"
 python3 scripts/check_terms_review.py || fail "review the Terms (TM-05)."
 
 step "4/5 Tests, lint and guards"

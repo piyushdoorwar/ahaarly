@@ -28,8 +28,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val settings = container.settings.values.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val usage = container.database.dayDao().observeUsage()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val loggedMealGroups = container.database.dayDao().observeLoggedMealGroups()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _credits = MutableStateFlow(CreditsLoadState())
     val credits = _credits.asStateFlow()
