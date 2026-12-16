@@ -69,7 +69,9 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   1. the working tree is clean and the local branch equals `origin/main` after a fetch;
   2. every secret `release.yml` reads exists in the repository (names only, from
      `gh secret list`, compared with the names parsed from the workflow, so the list
-     cannot drift);
+     cannot drift). A secret that a job passes to a reusable workflow (`uses:`) must exist at
+     repository level: that calling job cannot see environment secrets, so an environment-only
+     secret would arrive empty (hosted AI keys, 2026-12-16);
   3. the Terms review date (TM-05) is today, after the Terms were read against every
      change since the last tag and updated where needed (the former UL-06 pricing-date
      check is removed because the rate card lives on the server, 24 HA-21);
