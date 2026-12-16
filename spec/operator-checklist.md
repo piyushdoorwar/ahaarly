@@ -40,7 +40,7 @@ banner stays after an internal-track upload, ask Play support.
 | 15 | Drive sync device acceptance, then set DS-24 enforced (`spec/drive-sync-acceptance.json`) | 32 | Open |
 | 16 | Nutrition Insights device and TalkBack acceptance; DS-Q1 web client Drive test | 34, 32 | Open |
 | 17 | Cloudflare DNS cutover and Access confirmed (PB-08); PostgreSQL restore verified (PB-06); Tunnel health and Grafana alerts (PB-L1, PB-12) | 18, 21 | Open |
-| 18 | Recruit at least 12 closed-test testers with the device mix in PL-25 | 23 | Open |
+| 18 | Closed-test testers: 16 people listed outside the repo plus 3 in reserve (2026-12-16); all on Android. Open: confirm each is on Android 14 or newer (minSdk 34), a Pixel and a 4 GB phone are not yet identified; operator accepts recruiting more only if fewer than 12 can install. | 23 PL-25 | In progress (accepted as is) |
 
 ## Dependencies
 
