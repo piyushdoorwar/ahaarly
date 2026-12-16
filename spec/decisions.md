@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-16 Hosted AI readiness means deployed end-to-end
+
+- Spec 24 is not considered built or release-ready until phase 1 is deployed and passes
+  live acceptance. Its backend endpoints and admin functions may be implemented and
+  tested in the repository, but the Android app still uses the user's Anthropic key.
+  Keep the end-to-end architecture path planned until the Android cutover and live
+  acceptance are complete. Why: code present in the repository is not a deployed product
+  capability. Alternatives: mark phase 1 built from backend CI alone (rejected).
+
 ## 2026-12-14 Nutrition Insights core matrix finalized (LI-24, LI-28 slice 1)
 
 - Verified FSSAI Schedule I Version IV (14 Dec 2022), UK Nov 2016 guidance Annex 3 and ICMR-NIN 2020 Table 2a. Target LI-2026-2 uses 54 g fixed adult reference (adult male, higher than 45.7 g female; explicit conservative Ahaarly choice, not universal RDA), per-100 routes only, inclusive low/strength predicates and compound saturated-fat energy check. Preserve UK interim warning cutoffs and printed-serving boundaries; require compatible product classification and basis. Correct ordinary trans-fat threshold wording and exclude edible oils/fats pending separate warning research. Independent warning/strength badges coexist; a same-nutrient portion warning takes precedence over a low badge. Neutral facts and future micronutrients remain disabled pending evidence contracts, WHO full tables inaccessible. Alternatives: retain provisional 50 g indefinitely, personalize catalog badges, adopt energy/serving routes immediately, blanket single-ingredient exemptions, or guess WHO values (rejected/deferred). Core spec and synthetic acceptance cases complete; runners, executable vectors, UI and release gate unchanged. See LI-Q6..08.

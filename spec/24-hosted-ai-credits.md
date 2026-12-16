@@ -1,6 +1,6 @@
 # 24 Hosted AI and credits
 
-Status: Approved 2026-12-16 (partially implemented; backend ledger, hosted proxy, voucher redemption and credits summary, and HA-61 admin voucher management implemented (CI verified); HA-30/31 and HA-60 admin key management and rotation generation fence implemented (CI verified); HA-21/22/35/60 versioned global limits and rate card editor implemented (CI pending); HA-62 admin users list implemented (targeted tests pass; CI pending); live acceptance pending). Rewritten from the earlier Draft: bring-your-own-key
+Status: Approved 2026-12-16 (phase 1 is not deployed or release-ready; Android remains on bring-your-own-key and live acceptance is pending. Backend ledger, hosted proxy, voucher redemption and credits summary, HA-61 voucher management, HA-30/31 and HA-60 key management/rotation fence are implemented in the repository (CI verified); HA-21/22/35/60 limits and rate card editor await CI; HA-62 users list has targeted tests but awaits CI). Rewritten from the earlier Draft: bring-your-own-key
 is removed, every Claude call goes through the Ahaarly API, and credits come from vouchers
 first and Google Play Billing second. See `decisions.md` 2026-12-16.
 

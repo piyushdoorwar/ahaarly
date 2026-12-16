@@ -63,22 +63,24 @@ substitute for code tests or deployment acceptance.
 
 RSI-17..21 adds native typed, turn-scoped guarded continuations to existing Kotlin/.NET execution paths, not a new agent framework. RSI-22..26 evaluates a provider-neutral background memory adapter with PostgreSQL baseline and optional isolated Hindsight sandbox; neither introduces a foreground dependency or approved new deployment. See [spec 33](33-ai-continuous-improvement.md).
 
-## Hosted AI proxy (planned, spec 24)
+## Hosted AI proxy (phase 1 not deployed, spec 24)
 
 The app keeps request assembly, routing, tools, validators and history; only the
-transport changes. The .NET API gains `/api/ai/v1/messages` (session-authenticated
-streaming pass-through to Anthropic with one admin-managed key), `/api/credits`
-(balance, lots, voucher redemption, Play purchase verification in phase 2) and admin
-pages for the key, rate card, limits, vouchers and users. A new PostgreSQL schema
-`credits` holds the rate card, ledger, lots, request usage records, vouchers and Play
-purchases. Prompts, replies and images pass through API memory only and are never stored
-(HA-16). No cache service is added: the key and rate card are cached in process and
-invalidated on save, and all correctness (holds, voucher redemption, purchase grants)
-rests on PostgreSQL transactions. Phase 2 adds outbound calls to the Google Play
-Developer API and an authenticated route for Play real-time developer notifications.
-Trust boundaries: the phone never holds an Anthropic key; the API holds one, encrypted
-at rest with a VM secret. Diagrams show this path as planned until it is implemented
-(ARCH-01).
+transport changes. The repository contains `/api/ai/v1/messages` (session-authenticated
+streaming pass-through to Anthropic with one admin-managed key), `/api/credits` (balance,
+lots and voucher redemption) and admin pages for the key, rate card, limits, vouchers and
+users. A PostgreSQL `credits` schema holds the rate card, ledger, lots, request usage
+records, vouchers and Play purchases. The Android app still calls Anthropic directly
+with the user's key, and the hosted-AI phase is not deployed or release-ready; these
+backend components do not count as a completed product path until the Android cutover,
+deployment and live acceptance are complete. Prompts, replies and images pass through
+API memory only and are never stored (HA-16). No cache service is added: the key and rate
+card are cached in process and invalidated on save, and all correctness (holds, voucher
+redemption, purchase grants) rests on PostgreSQL transactions. Phase 2 adds outbound
+calls to the Google Play Developer API and an authenticated route for Play real-time
+developer notifications. Trust boundaries: the phone never holds an Anthropic key after
+the cutover; the API holds one, encrypted at rest with a VM secret. Diagrams show the
+hosted-AI path as planned until deployment and live acceptance (ARCH-01).
 
 ## Android UI design workflow
 
