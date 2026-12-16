@@ -1807,3 +1807,8 @@ Decided by Piyush. Terms impact: material change (24 HA-82, TM-02a).
 - **Credits expire per lot** (vouchers 30 or 60 days from redemption; packs 30, 60 or 90
   days by size), have no cash value, are not refunded except where Google Play or the law
   requires, and are forfeited on account deletion.
+- **Voucher format and Phase 1 Terms gate (clarified 2026-12-16).** Voucher codes keep the
+  16-character `AHRL-XXXX-XXXX-XXXX` shape (`AHRL` plus 12 CSPRNG Crockford base32
+  characters = 60 bits). While `GA-05b..GA-05f`'s sign-in clickwrap remains Draft, Phase 1
+  records and enforces acceptance of the updated Terms version on the first voucher
+  redemption (`HA-82`).

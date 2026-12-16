@@ -125,7 +125,6 @@ Single row, `id = 1`.
 | prompt_version | TEXT? | `PROMPT_VERSION` that made the call (CL-18); null on rows written before it |
 | request_id | TEXT? | `Ahaarly-Request-Id` of a hosted call (24 HA-10); null on older rows |
 | credits_micro | INTEGER? | Credits charged, in micro-credits, from the server after settlement (24 HA-72); null until known and on own-key rows |
-| request_id | TEXT? | For debugging with Anthropic support |
 
 ## Nutrient catalog
 

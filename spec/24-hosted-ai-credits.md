@@ -214,8 +214,9 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   creation), maximum redemptions (default 1), and an optional private note. Each account
   can redeem a given voucher once. The full code is shown once at creation; the database
   stores an HMAC-SHA-256 of the normalised code (secret `HostedAi:VoucherPepper`) and its
-  last four characters. Codes are 16 characters of Crockford base32 from a CSPRNG (80
-  bits), shown as `AHRL-XXXX-XXXX-XXXX`; input ignores case, spaces and dashes.
+  last four characters. Codes are `AHRL` followed by 12 characters of Crockford base32
+  from a CSPRNG (60 bits, 16 characters in all), shown as `AHRL-XXXX-XXXX-XXXX`; input
+  ignores case, spaces and dashes.
 - HA-41 **Redeem.** Settings > Credits has **Redeem voucher**. `POST /api/credits/vouchers/redeem`
   locks the voucher row, checks it is active, not past its redeem-by date, below its
   maximum, and not already redeemed by this account, then records the redemption,
@@ -323,7 +324,11 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   accounting and tax are kept for the legally required period without the email or
   Google subject; AI request records are deleted with the account (GA-L2).
 - HA-82 **Terms impact (TM-04).** A material Terms change, re-accepted before the first
-  redemption or purchase (GA-05d):
+  redemption or purchase (in phase 1, while `GA-05b..GA-05f` remains Draft, `GET /api/credits`
+  reports `currentTermsVersion` and whether the account has accepted it, and
+  `POST /api/credits/vouchers/redeem` requires `acceptedTermsVersion` matching the current
+  Terms version when not yet recorded on the account, returning `409` `terms_required`
+  otherwise):
   - remove the user's own Anthropic key and its charges from TM-02;
   - replace "free of charge, with any future paid feature only on new terms" with a
     credits section: what credits are, how they are charged per use with the rate card
