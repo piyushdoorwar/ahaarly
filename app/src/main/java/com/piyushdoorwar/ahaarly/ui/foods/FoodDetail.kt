@@ -291,6 +291,6 @@ private fun LabelRow(nutrient: Nutrient, value: Double, bold: Boolean, indent: D
 
 @Composable
 private fun Rule(thickness: Dp) {
-    HorizontalDivider(Modifier.padding(vertical = if (thickness > 1.dp) 4.dp else 0.dp), thickness = thickness,
+    HorizontalDivider(Modifier.padding(vertical = if (thickness > 1.dp) AhaarlySpacing.xs else 0.dp), thickness = thickness,
         color = LocalAhaarlyColors.current.ink)
 }

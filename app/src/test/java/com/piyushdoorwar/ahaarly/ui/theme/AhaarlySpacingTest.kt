@@ -20,7 +20,7 @@ class AhaarlySpacingTest {
         val relative = "src/main/java/com/piyushdoorwar/ahaarly/ui"
         val root = listOf(File(relative), File("app", relative)).firstOrNull { it.isDirectory }
             ?: error("Cannot locate Android UI sources")
-        val calls = Regex("""\b(?:padding|PaddingValues|spacedBy)\([^()]*\)""")
+        val calls = Regex("""\b(?:padding|PaddingValues|spacedBy)\((?:[^()]|\([^()]*\))*\)""")
         val literals = Regex("""\b(?:[2-9]|1[0-9]|20|24|28|32)\.dp\b""")
         val screens = listOf(
             "settings/SettingsScreen.kt", "settings/BackupScreen.kt", "settings/UsageScreen.kt",
@@ -32,6 +32,7 @@ class AhaarlySpacingTest {
             "day/LocalLabelEditorDialog.kt", "day/ReplyReportSheet.kt", "day/ChatActionCard.kt",
             "day/ChoiceCard.kt", "day/MealPlanCard.kt", "auth/SignInScreen.kt",
             "barcode/BarcodeScannerSheet.kt", "foods/CatalogSeedScreen.kt",
+            "day/ReceiptFollowUps.kt", "foods/FoodDetail.kt",
         )
         val violations = screens.flatMap { path ->
             calls.findAll(File(root, path).readText()).filter { literals.containsMatchIn(it.value) }
