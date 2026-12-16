@@ -29,6 +29,8 @@ jobs:
         run: |
           python3 scripts/test_label_insights_release.py
           python3 scripts/check_label_insights_release.py
+      - name: Android engineering evidence verifier tests (RSI-06/08/11)
+        run: python3 scripts/test_android_engineering_evidence.py
       - name: Device acceptance guard tests (DS-24)
         run: python3 scripts/test_drive_acceptance.py
       - name: UI preview interaction unit tests (LK-27)
@@ -64,7 +66,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       # Both variants write Room schemas to the same directory. Serialize tasks to avoid a concurrent schema read/write.
       - name: Build and run Android unit tests
-        run: ./gradlew --no-daemon --console=plain --max-workers=1 assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+        # Evidence must be from tests executed for this run, not restored test reports.
+        run: |
+          rm -rf app/build/test-results/testSiteDebugUnitTest app/build/test-results/testPlayDebugUnitTest
+          ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+      - name: Stage isolated Android engineering fixture reports (RSI-06/08/11)
+        run: |
+          set -eu
+          root="$RUNNER_TEMP/android-engineering-evidence"
+          mkdir -p "$root"
+          python3 -c 'import json,os; print(json.dumps({"commit":os.environ["GITHUB_SHA"],"run_id":os.environ["GITHUB_RUN_ID"],"attempt":os.environ["GITHUB_RUN_ATTEMPT"]}))' > "$root/identity.json"
+          for variant in testSiteDebugUnitTest testPlayDebugUnitTest; do
+            mkdir -p "$root/$variant"
+            for suite in core.chat.SkillValidationTest data.db.RepositoryReliabilityTest; do
+              report="TEST-com.piyushdoorwar.ahaarly.$suite.xml"
+              cp "app/build/test-results/$variant/$report" "$root/$variant/$report"
+            done
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-engineering-fixtures-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/android-engineering-evidence/
+          if-no-files-found: error
+          retention-days: 14
       - name: Ensure Room schema output exists after cached builds
         run: |
           schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
@@ -93,6 +117,27 @@ jobs:
           path: |
             app/build/outputs/apk/site/debug/app-site-debug.apk
             app/build/outputs/apk/play/debug/app-play-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+  android-engineering-evidence:
+    name: Independently verify Android engineering evidence (RSI-06/08/11)
+    needs: [changes, build]
+    if: needs.changes.outputs.android == 'true' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-engineering-fixtures-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/android-engineering-evidence/
+      - name: Verify versioned same-run fixture evidence
+        run: |
+          python3 scripts/verify_android_engineering_evidence.py "$RUNNER_TEMP/android-engineering-evidence" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/android-engineering-summary.json"
+          cat "$RUNNER_TEMP/android-engineering-summary.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-engineering-summary-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/android-engineering-summary.json
           if-no-files-found: error
           retention-days: 14
   smoke:
