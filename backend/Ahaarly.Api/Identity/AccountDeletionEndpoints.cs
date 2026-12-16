@@ -2,6 +2,7 @@ using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Credits;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -89,6 +90,8 @@ internal static class AccountDeletionEndpoints
             row.UserId = null;
             row.ReviewedAt = now;
             row.DeletedAt = now;
+            // HA-81: forfeit remaining credits, delete AI request records, and unlink accounting/ledger rows.
+            await CreditsLedger.ForfeitOnAccountDeletionInTxAsync(db, userId, now, ct);
             // FK cascade removes sessions and draft quotas, SetNull unlinks catalog drafts.
             db.Users.Remove(user);
             await db.SaveChangesAsync(ct);

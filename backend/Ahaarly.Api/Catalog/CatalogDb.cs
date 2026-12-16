@@ -1,3 +1,4 @@
+using Ahaarly.Api.Credits;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -25,6 +26,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
 {
     internal const string CatalogSchema = "catalog";
     internal const string IdentitySchema = "identity";
+    internal const string CreditsSchema = "credits";
 
     internal DbSet<CatalogProduct> Products => Set<CatalogProduct>();
     internal DbSet<CatalogRevision> Revisions => Set<CatalogRevision>();
@@ -37,6 +39,19 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
     internal DbSet<AccountDeletion> Deletions => Set<AccountDeletion>();
     internal DbSet<AdminAiKey> AiKeys => Set<AdminAiKey>();
     internal DbSet<AdminAiCheck> AiChecks => Set<AdminAiCheck>();
+    internal DbSet<HostedAiKey> HostedAiKeys => Set<HostedAiKey>();
+    internal DbSet<RateCardVersion> RateCardVersions => Set<RateCardVersion>();
+    internal DbSet<RateCardModel> RateCardModels => Set<RateCardModel>();
+    internal DbSet<HostedAiSettingsVersion> HostedAiSettingsVersions => Set<HostedAiSettingsVersion>();
+    internal DbSet<AccountCredit> AccountCredits => Set<AccountCredit>();
+    internal DbSet<CreditLot> CreditLots => Set<CreditLot>();
+    internal DbSet<CreditLedgerEntry> CreditLedgerEntries => Set<CreditLedgerEntry>();
+    internal DbSet<HostedAiRequest> HostedAiRequests => Set<HostedAiRequest>();
+    internal DbSet<CreditVoucher> CreditVouchers => Set<CreditVoucher>();
+    internal DbSet<VoucherRedemption> VoucherRedemptions => Set<VoucherRedemption>();
+    internal DbSet<PlayPurchase> PlayPurchases => Set<PlayPurchase>();
+    internal DbSet<AdminAdjustment> AdminAdjustments => Set<AdminAdjustment>();
+    internal DbSet<AccountLookupCount> AccountLookupCounts => Set<AccountLookupCount>();
 
     internal string Actor => actor?.Name ?? RowActor.System;
 
@@ -202,6 +217,149 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         deletions.HasIndex(row => row.DeletedAt);
         deletions.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // HA-30: single production Anthropic key ciphertext in the admin/catalog schema.
+        var hostedKey = model.Entity<HostedAiKey>();
+        hostedKey.ToTable("hosted_ai_keys", CatalogSchema);
+        hostedKey.HasKey(row => row.Id);
+        hostedKey.Property(row => row.Id).ValueGeneratedNever();
+        hostedKey.Property(row => row.Ciphertext).HasMaxLength(1024);
+        hostedKey.Property(row => row.SetBy).HasMaxLength(320);
+        hostedKey.Property(row => row.LastError).HasMaxLength(300);
+
+        // Spec 24: hosted AI rate card, settings, credits ledger, vouchers and Play purchases.
+        var rateCards = model.Entity<RateCardVersion>();
+        rateCards.ToTable("rate_card_versions", CreditsSchema);
+        rateCards.HasKey(row => row.Version);
+        rateCards.Property(row => row.Version).ValueGeneratedNever();
+        rateCards.Property(row => row.WebSearchUsd).HasPrecision(12, 6);
+        rateCards.Property(row => row.Operator).HasMaxLength(320);
+        rateCards.Property(row => row.Reason).HasMaxLength(500);
+        rateCards.HasMany(row => row.Models).WithOne().HasForeignKey(row => row.RateCardVersion)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        var rateModels = model.Entity<RateCardModel>();
+        rateModels.ToTable("rate_card_models", CreditsSchema);
+        rateModels.HasKey(row => new { row.RateCardVersion, row.ModelId });
+        rateModels.Property(row => row.ModelId).HasMaxLength(100);
+        rateModels.Property(row => row.Tier).HasMaxLength(16);
+        rateModels.Property(row => row.InputUsdPerMillion).HasPrecision(12, 6);
+        rateModels.Property(row => row.CacheWrite5mUsdPerMillion).HasPrecision(12, 6);
+        rateModels.Property(row => row.CacheWrite1hUsdPerMillion).HasPrecision(12, 6);
+        rateModels.Property(row => row.CacheReadUsdPerMillion).HasPrecision(12, 6);
+        rateModels.Property(row => row.OutputUsdPerMillion).HasPrecision(12, 6);
+        rateModels.Property(row => row.LongInputUsdPerMillion).HasPrecision(12, 6);
+        rateModels.Property(row => row.LongCacheWrite5mUsdPerMillion).HasPrecision(12, 6);
+        rateModels.Property(row => row.LongCacheWrite1hUsdPerMillion).HasPrecision(12, 6);
+        rateModels.Property(row => row.LongCacheReadUsdPerMillion).HasPrecision(12, 6);
+        rateModels.Property(row => row.LongOutputUsdPerMillion).HasPrecision(12, 6);
+
+        var settingsVersions = model.Entity<HostedAiSettingsVersion>();
+        settingsVersions.ToTable("settings_versions", CreditsSchema);
+        settingsVersions.HasKey(row => row.Version);
+        settingsVersions.Property(row => row.Version).ValueGeneratedNever();
+        settingsVersions.Property(row => row.Operator).HasMaxLength(320);
+        settingsVersions.Property(row => row.Reason).HasMaxLength(500);
+
+        var accountsCredit = model.Entity<AccountCredit>();
+        accountsCredit.ToTable("accounts_credit", CreditsSchema);
+        accountsCredit.HasKey(row => row.UserId);
+        accountsCredit.Property(row => row.UserId).ValueGeneratedNever();
+        accountsCredit.Property(row => row.OverrideReason).HasMaxLength(500);
+        accountsCredit.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var lots = model.Entity<CreditLot>();
+        lots.ToTable("lots", CreditsSchema);
+        lots.HasKey(row => row.Id);
+        lots.Property(row => row.Id).ValueGeneratedNever();
+        lots.Property(row => row.Source).HasMaxLength(32);
+        lots.Property(row => row.SourceId).HasMaxLength(128);
+        lots.HasIndex(row => new { row.UserId, row.ExpiresAt });
+        lots.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        var ledger = model.Entity<CreditLedgerEntry>();
+        ledger.ToTable("ledger_entries", CreditsSchema);
+        ledger.HasKey(row => row.Id);
+        ledger.Property(row => row.Id).ValueGeneratedNever();
+        ledger.Property(row => row.Kind).HasMaxLength(32);
+        ledger.Property(row => row.Direction).HasMaxLength(16);
+        ledger.Property(row => row.SourceId).HasMaxLength(128);
+        ledger.Property(row => row.Operator).HasMaxLength(320);
+        ledger.Property(row => row.Reason).HasMaxLength(500);
+        ledger.HasIndex(row => new { row.UserId, row.CreatedAt });
+        ledger.HasIndex(row => row.RequestId);
+        ledger.HasIndex(row => row.LotId);
+        ledger.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        var aiRequests = model.Entity<HostedAiRequest>();
+        aiRequests.ToTable("ai_requests", CreditsSchema);
+        aiRequests.HasKey(row => row.Id);
+        aiRequests.Property(row => row.Id).ValueGeneratedNever();
+        aiRequests.Property(row => row.Purpose).HasMaxLength(64);
+        aiRequests.Property(row => row.Model).HasMaxLength(100);
+        aiRequests.Property(row => row.Status).HasMaxLength(32);
+        aiRequests.Property(row => row.AnthropicRequestId).HasMaxLength(128);
+        aiRequests.HasIndex(row => new { row.UserId, row.ClientRequestId }).IsUnique();
+        aiRequests.HasIndex(row => new { row.UserId, row.StartedAt });
+        aiRequests.HasIndex(row => new { row.Status, row.StartedAt });
+        aiRequests.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var vouchers = model.Entity<CreditVoucher>();
+        vouchers.ToTable("vouchers", CreditsSchema);
+        vouchers.HasKey(row => row.Id);
+        vouchers.Property(row => row.Id).ValueGeneratedNever();
+        vouchers.Property(row => row.CodeHash).HasMaxLength(64);
+        vouchers.HasIndex(row => row.CodeHash).IsUnique();
+        vouchers.Property(row => row.CodeLast4).HasMaxLength(4);
+        vouchers.Property(row => row.RevokedBy).HasMaxLength(320);
+        vouchers.Property(row => row.RevokeReason).HasMaxLength(500);
+        vouchers.Property(row => row.Note).HasMaxLength(500);
+
+        var redemptions = model.Entity<VoucherRedemption>();
+        redemptions.ToTable("voucher_redemptions", CreditsSchema);
+        redemptions.HasKey(row => row.Id);
+        redemptions.Property(row => row.Id).ValueGeneratedNever();
+        redemptions.HasIndex(row => new { row.VoucherId, row.UserId }).IsUnique();
+        redemptions.HasIndex(row => new { row.UserId, row.RedeemedAt });
+        redemptions.HasOne<CreditVoucher>().WithMany().HasForeignKey(row => row.VoucherId)
+            .OnDelete(DeleteBehavior.Restrict);
+        redemptions.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        var purchases = model.Entity<PlayPurchase>();
+        purchases.ToTable("play_purchases", CreditsSchema);
+        purchases.HasKey(row => row.Id);
+        purchases.Property(row => row.Id).ValueGeneratedNever();
+        purchases.Property(row => row.ProductId).HasMaxLength(64);
+        purchases.Property(row => row.OrderId).HasMaxLength(128);
+        purchases.HasIndex(row => row.OrderId).IsUnique();
+        purchases.Property(row => row.TokenHash).HasMaxLength(64);
+        purchases.HasIndex(row => row.TokenHash).IsUnique();
+        purchases.Property(row => row.PriceAmount).HasPrecision(12, 6);
+        purchases.Property(row => row.Currency).HasMaxLength(16);
+        purchases.HasIndex(row => new { row.UserId, row.PurchasedAt });
+        purchases.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        var adjustments = model.Entity<AdminAdjustment>();
+        adjustments.ToTable("admin_adjustments", CreditsSchema);
+        adjustments.HasKey(row => row.Id);
+        adjustments.Property(row => row.Id).ValueGeneratedNever();
+        adjustments.Property(row => row.Reason).HasMaxLength(500);
+        adjustments.Property(row => row.Operator).HasMaxLength(320);
+        adjustments.HasIndex(row => new { row.UserId, row.CreatedAt });
+        adjustments.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        var lookupCounts = model.Entity<AccountLookupCount>();
+        lookupCounts.ToTable("barcode_lookup_counts", CreditsSchema);
+        lookupCounts.HasKey(row => new { row.UserId, row.Day });
+        lookupCounts.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         foreach (var entity in model.Model.GetEntityTypes().Where(entity => typeof(TrackedRow).IsAssignableFrom(entity.ClrType)))
         {

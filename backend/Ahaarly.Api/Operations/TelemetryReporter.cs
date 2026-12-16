@@ -157,6 +157,9 @@ internal sealed class TelemetryReporter : BackgroundService
     private long[] previousLookupCounts;
     private DateTimeOffset? lastAccountSnapshotHour;
     private DateTimeOffset? lastBusinessSnapshotDay;
+    private long creditsDiscrepanciesObserved;
+
+    internal long CreditsDiscrepanciesObserved => Interlocked.Read(ref creditsDiscrepanciesObserved);
 
     public TelemetryReporter(
         IConfiguration configuration,
@@ -224,6 +227,25 @@ internal sealed class TelemetryReporter : BackgroundService
 
         var route = ResolveRouteTemplate(context);
         var payload = BuildServerErrorPayload(settings, route, statusCode, exception);
+        errorQueue.Writer.TryWrite(payload);
+    }
+
+    internal void RecordCreditsDiscrepancy(int count)
+    {
+        if (count <= 0)
+            return;
+        Interlocked.Add(ref creditsDiscrepanciesObserved, count);
+        if (settings is null)
+            return;
+        var payload = new BackendServerErrorPayload(
+            Kind: "server_error",
+            Environment: settings.Environment,
+            Version: settings.Version,
+            Route: "/internal/credits/consistency",
+            Status: "http_500",
+            StatusCode: 500,
+            ExceptionClass: "Ahaarly.Api.Credits.LedgerConsistencyDiscrepancy",
+            Frames: []);
         errorQueue.Writer.TryWrite(payload);
     }
 

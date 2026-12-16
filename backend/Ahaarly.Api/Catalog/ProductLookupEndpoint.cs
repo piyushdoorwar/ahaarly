@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Ahaarly.Api.Credits;
 using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
 using Microsoft.EntityFrameworkCore;
@@ -33,7 +34,7 @@ internal static class ProductLookupEndpoint
 
         app.MapGet("/api/v1/catalog/products/{barcode}", async (
             string barcode, ProductCatalog catalog, LookupSnapshot metrics, CatalogDemandStore demand,
-            IServiceScopeFactory scopes, ILogger<CatalogDemandStore> log, HttpContext http, CancellationToken cancellation) =>
+            IServiceScopeFactory scopes, TimeProvider time, ILogger<CatalogDemandStore> log, HttpContext http, CancellationToken cancellation) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (new ProductLookupRequest(barcode).CanonicalBarcode() is not { } canonical)
@@ -53,6 +54,7 @@ internal static class ProductLookupEndpoint
 
             metrics.Record(result is null ? LookupOutcome.Missing : LookupOutcome.Catalog,
                 Stopwatch.GetElapsedTime(start));
+            await RecordAccountLookupBestEffortAsync(scopes, time, SessionAuthFilter.Require(http).User.Id, log, cancellation);
             if (result is null)
             {
                 // Demand is best-effort and must not turn a known catalog miss into an outage.
@@ -198,5 +200,45 @@ internal static class ProductLookupEndpoint
     private static bool CanSeed(IConfiguration configuration, string email) =>
         AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", email) ||
         AdminAccess.IsAllowed(configuration, "Catalog:SeederEmails", email);
+
+    /// <summary>HA-63, HA-83, RL-16: records daily barcode lookup count per account without storing any barcode value.</summary>
+    private static async Task RecordAccountLookupBestEffortAsync(
+        IServiceScopeFactory scopes, TimeProvider time, Guid userId, ILogger log, CancellationToken cancellation)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        budget.CancelAfter(TimeSpan.FromMilliseconds(300));
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var now = db.Now();
+            var day = CreditsUnits.IstDay(time.GetUtcNow());
+            if (db.Database.IsNpgsql())
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO credits.barcode_lookup_counts
+                        ("UserId", "Day", "Count", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
+                    VALUES ({userId}, {day}, 1, {now}, {RowActor.App}, {now}, {RowActor.App})
+                    ON CONFLICT ("UserId", "Day") DO UPDATE
+                    SET "Count" = credits.barcode_lookup_counts."Count" + 1,
+                        "UpdatedAt" = {now},
+                        "UpdatedBy" = {RowActor.App}
+                    """, budget.Token);
+            }
+            else
+            {
+                scope.ServiceProvider.GetRequiredService<RowActor>().Name = RowActor.App;
+                var counter = await db.AccountLookupCounts
+                    .SingleOrDefaultAsync(c => c.UserId == userId && c.Day == day, budget.Token);
+                if (counter is null)
+                    db.AccountLookupCounts.Add(new AccountLookupCount { UserId = userId, Day = day, Count = 1 });
+                else
+                    counter.Count += 1;
+                await db.SaveChangesAsync(budget.Token);
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
+        catch (Exception) { log.LogWarning("Account lookup count could not be recorded."); }
+    }
 
 }

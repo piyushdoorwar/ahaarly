@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Threading.RateLimiting;
 using Ahaarly.Api.Catalog;
 using Ahaarly.Api.Admin;
+using Ahaarly.Api.Credits;
 using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
 using Ahaarly.Api.Learning;
@@ -53,6 +54,10 @@ builder.Services.AddHostedService<DeletionRetention>();
 builder.Services.AddSingleton<AccountRateLimit>();
 builder.Services.AddSingleton<AccountAdmission>();
 builder.Services.AddHostedService<AccountAdmissionReconciliation>();
+builder.Services.AddSingleton<HostedAiConfigCache>();
+builder.Services.AddSingleton<HostedAiKeyStore>();
+builder.Services.AddSingleton<CreditsLedger>();
+builder.Services.AddHostedService<CreditsMaintenanceService>();
 LearningWorkerRegistration.Register(builder.Services, builder.Configuration, builder.Environment.EnvironmentName);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
