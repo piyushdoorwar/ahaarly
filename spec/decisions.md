@@ -1846,9 +1846,10 @@ Search Console and could stall or fail brand verification (PL-06). The Cloudflar
 needs no Google project. Alternatives considered: a separate Google project for Access
 (more work, same result); one-time PIN (works today with no deploy, kept as the fallback
 and briefly recorded here as the first choice). The Cloudflare account email differs from
-the original allowlisted email, so the Access policy and `AHAARLY_ADMIN_ALLOWED_EMAILS`
-list both addresses until the first release deploys the new allowlist to the VM; Google
-stays enabled until then. The backend still checks the `email` claim against
+the original allowlisted email, so the operator uses the Cloudflare account email as the
+only `/admin` identity: the Access policy and `AHAARLY_ADMIN_ALLOWED_EMAILS` hold that one
+address. `/admin` returns `403` from the moment the policy changes until the next API
+deploy delivers the new allowlist to the VM; the operator accepted this gap. The backend still checks the `email` claim against
 `Admin:AllowedEmails`, so authorisation is unchanged. Terms impact: none. Architecture
 impact: none (same Access application and trust boundary; the diagrams do not name the
 identity provider).
