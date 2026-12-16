@@ -173,6 +173,11 @@
 .version-row .icon-button { color: var(--muted); }
 
 .drawer .dialog { width: min(360px, 90%); }
+/* History opens from the right, beside the chat header's history icon (preview). */
+.overlay.drawer.end { justify-content: flex-end; }
+.overlay.drawer.end .dialog { border-radius: 16px 0 0 16px; }
+.history-head { padding-top: var(--space-s); }
+.history-head .title { font-size: 20px; line-height: 26px; font-weight: 600; }
 .drawer .dialog-body { padding: 8px 16px 0; gap: 0; min-height: 0; overflow: hidden; }
 .drawer .dialog-body > :not([data-filter]) { flex-shrink: 0; }
 .drawer .link-row > .icon:last-child { display: none; }
@@ -659,3 +664,24 @@ button.proposal-edit { min-height: 48px; }
 
 /* LI-26: concern red; uncertainty remains amber. */
 .insight-pill.warning { color:var(--danger); }
+
+/* Bottom tabs: five destinations, Chat in the centre (preview). */
+.app-footer > .tab-bar { margin: 8px -20px -16px; border-top: 1px solid var(--border); background: var(--surface); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px 4px max(6px, env(safe-area-inset-bottom)); }
+.tab-bar .tab-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; border: 0; background: none; color: var(--muted); font-size: 12px; line-height: 16px; font-weight: 500; border-radius: 12px; padding: 4px 2px; }
+.tab-bar .tab-item .icon { width: 22px; height: 22px; }
+.tab-bar .tab-item.active { color: var(--accent); }
+.tab-bar .tab-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tab-bar .tab-item:not(.active):hover { color: var(--ink); }
+
+/* Food log / My Foods segmented control (preview). */
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surfaceRaised); margin: 0 0 12px; }
+.segmented button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 500; font-size: 14px; }
+.segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Text setting: tab labels grow; the chat totals stay on one scrollable row (preview). */
+:root[data-preview-text="large"] #app .tab-bar .tab-item { font-size: 14px; line-height: 18px; }
+:root[data-preview-text="large"] #app .tab-bar .tab-item .icon { width: 24px; height: 24px; }
+:root[data-preview-text="large"] #app .day-totals .totals-figures { display: flex; flex-wrap: nowrap; gap: 16px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+:root[data-preview-text="large"] #app .day-totals .totals-figures > * { flex: none; }
+:root[data-preview-text="large"] #app .day-totals .totals-figures * { white-space: nowrap; }

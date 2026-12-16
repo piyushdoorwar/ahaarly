@@ -495,6 +495,27 @@ function block(d) {
       chip.setAttribute("aria-pressed", Boolean(d.selected));
       return chip;
     }
+    case "tabBar": {
+      const nav = el("nav", "tab-bar");
+      nav.setAttribute("aria-label", "Main");
+      for (const item of d.items) {
+        const tab = act("tab-item" + (item.active ? " active" : ""), item.label, item.action, [labelIcon(item.name), el("span", "", item.label)]);
+        if (item.active) tab.setAttribute("aria-current", "page");
+        nav.append(tab);
+      }
+      return nav;
+    }
+    case "segmented": {
+      const group = el("div", "segmented");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", "Food");
+      for (const item of d.items) {
+        const option = act("", item.label, item.action, [item.label]);
+        option.setAttribute("aria-pressed", String(!!item.active));
+        group.append(option);
+      }
+      return group;
+    }
     case "icon": {
       const button = act("icon-button " + (d.tone || ""), d.label, d.action, [labelIcon(d.name)]);
       if (d.tooltip) bindIconTooltip(button, d.label);
@@ -807,6 +828,7 @@ function overlayLayer(overlay, id) {
   const dialog = el("section", "dialog");
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-label", overlay.title || (overlay.kind === "drawer" ? "Chat menu" : "Actions"));
+  if (overlay.side === "end") shade.classList.add("end");
   dialog.tabIndex = -1;
   if (overlay.kind === "context") {
     dialog.style.setProperty("--menu-x", overlay.position.x + "px");
@@ -929,7 +951,7 @@ function draw() {
   if (view.band) {
     const [first, ...rest] = view.title.split(" ");
     const band = add(el("header", "page-band"), [
-      act("icon-button", "Back", ["back"], [labelIcon("back")]),
+      view.back !== false && act("icon-button", "Back", ["back"], [labelIcon("back")]),
       add(el("div", "band-copy"), [
         add(el("h1", "", first), [rest.length && el("span", "", " " + rest.join(" "))]),
         el("p", "", view.band)
@@ -1136,6 +1158,19 @@ function close(all = false) {
   if (ui.modal) pendingFocus = (all ? ui.overlayHistory[0]?.opener || ui.modal.opener : ui.modal.opener) || {};
   if (all) ui.overlayHistory.length = 0;
   ui.modal = all ? null : ui.overlayHistory.pop() || null;
+}
+// Bottom tabs replace the history stack: a tab is a destination, not a step.
+function switchTab(page, data = {}) {
+  if (page === ui.page && !ui.modal) return;
+  rememberChatDraft();
+  close(true);
+  ui.history = [];
+  ui.page = page;
+  ui.data = data || {};
+  ui.fields = {};
+  if (page === "foods") ui.query = "";
+  if (page === "foodLog") state.date = ui.data.date || V.today;
+  if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
 }
 function go(page, data = {}) {
   rememberChatDraft();
@@ -1998,6 +2033,7 @@ function dispatch(action) {
   if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive","removeKey"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
+    case "tab": switchTab(a, b); break;
     case "toggleVoucherTerms":
       if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy){ui.data.voucherTermsChecked=!!a;draw();}
       break;

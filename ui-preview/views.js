@@ -972,7 +972,34 @@ const Ahaarly = (() => {
       row("auth-links",button("Terms of Service",busy?null:open("terms"),"text"),button("Privacy Policy",busy?null:open("privacyPolicy"),"text"))
     ])],{className:"sign-in auth-draft"});
   }
+  // Five bottom tabs (Dashboard, Food log, Chat, Meal plan, Profile). Chat sits in the centre.
+  // Food log and My Foods share the Food log tab through a segmented control.
+  const tabOf = { dashboard: "dashboard", foodLog: "food", foods: "food", day: "chat", mealPlan: "plan", profile: "profile", settings: "profile" };
+  const tabItems = active => [
+    { key: "dashboard", label: "Dashboard", name: "dashboard", action: ["tab", "dashboard"] },
+    { key: "food", label: "Food log", name: "food-log", action: ["tab", "foodLog"] },
+    { key: "chat", label: "Chat", name: "chat", action: ["tab", "day"] },
+    { key: "plan", label: "Meal plan", name: "calendar", action: ["tab", "mealPlan"] },
+    { key: "profile", label: "Profile", name: "person", action: ["tab", "profile"] }
+  ].map(item => ({ ...item, active: item.key === active }));
   function page(s, ui) {
+    const view = pageContent(s, ui);
+    const active = tabOf[ui.page];
+    if (!active) return view;
+    const food = ui.page === "foodLog" || ui.page === "foods";
+    const segments = node("segmented", { items: [
+      { label: "Food log", active: ui.page === "foodLog", action: ["tab", "foodLog", { date: s.date }] },
+      { label: "My Foods", active: ui.page === "foods", action: ["tab", "foods"] }
+    ] });
+    // Tab screens are destinations: no back arrow. Chat keeps its history menu; Settings is a step inside Profile.
+    const plain = ui.page !== "day" && ui.page !== "settings";
+    return { ...view, back: ui.page === "settings" ? view.back : false, leading: plain ? undefined : view.leading,
+      children: food ? [segments, ...view.children] : view.children,
+      // Profile's header carries the gear; Settings opens from it (the body no longer repeats it).
+      actions: ui.page === "profile" ? [icon("settings", "Settings", go("settings"))] : view.actions,
+      footer: [...(view.footer || []), node("tabBar", { items: tabItems(active) })] };
+  }
+  function pageContent(s, ui) {
     const p = ui.page;
     const current = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
     const foodLog = byDate(s.foodLog, s.date);
@@ -1023,11 +1050,10 @@ const Ahaarly = (() => {
           chatStatus(busy, ui.error)
         ], {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
-          leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Chat menu", open("menu"))), actions: [
-            icon("food-log", "Food log", ["openLog", current.date || today], true), icon("list", "My Foods", go("foods"))
-          ],
+          leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("new-chat", "New chat", ["newChat"])),
+          actions: [icon("list", "History", open("menu"))],
           footer: [compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
-            t("Estimates can be wrong. Check them before you save.", "label", "muted"))]
+            t("Check estimates before you save.", "label", "muted"))]
         });
       }
       case "foodLog": {
@@ -1038,7 +1064,7 @@ const Ahaarly = (() => {
         const healthOnly = byDate(s.healthOnly || [], s.date);
         const retry = ui.foodLogRetry?.date === s.date ? ui.foodLogRetry : null;
         const retrying = !!retry?.pending;
-        return screen("Food log", [
+        return screen(foodDayLabel(s.date), [
         (unsynced.length || retrying) && col(t(unsynced.length + (unsynced.length === 1 ? " entry is" : " entries are") + " not in Health Connect", "title", "warning"),
           days.length && row("", days.map(d => button(dateLabel(d), ui.busy ? null : ["openAffectedChat", d], "text"))),
           button("Retry all", ui.busy ? null : ["retryFood", unsynced.map(f => f.id)], "text"),
@@ -1085,7 +1111,7 @@ const Ahaarly = (() => {
                 button("Remove from Health Connect",locked ? null : open("removeHealthRecord",{id:food.id}),"text")));
           })),
         sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from other apps", "bodyMedium", "muted"), t("Banana · Health Connect · 11:05 · 165 kcal"))
-      ], { ...opts, band: foodDayLabel(s.date), actions: [icon("add", "Add food", ui.busy ? null : open("addFood"), true)], preBody: [(retry || ui.foodWrites?.length > 0 || ui.foodRemovals?.length > 0) &&
+      ], { ...opts, band: "Meals and totals for the day", actions: [icon("add", "Add food", ui.busy ? null : open("addFood"), true)], preBody: [(retry || ui.foodWrites?.length > 0 || ui.foodRemovals?.length > 0) &&
         node("structured", { className: "fixed-date" }, [statusLine(retrying || !retry ? "Updating Health Connect…" : retry.message,
           retrying || !retry ? "running" : retry.remaining ? "failed" : "done")])] });
       }
@@ -1229,6 +1255,18 @@ const Ahaarly = (() => {
       ], {...opts,className:"settings-subpage"});
       case "healthPermissions": return screen("Health Connect permissions",
         Object.entries(healthLabels).map(([key, label]) => toggle(label, !!sx[key], ["managePermission", key])), opts);
+      case "mealPlan": {
+        const plans = s.chats.flatMap(chat => chat.messages.map((m, index) => ({ chat, index, plan: m.mealPlanFixture })))
+          .filter(x => x.plan && !x.plan.discarded && !x.plan.replaced)
+          .sort((a, b) => b.plan.date.localeCompare(a.plan.date));
+        return screen("Meal plan", [
+          button("Plan in chat", ["tab", "day"], "primary", true),
+          plans.length ? plans.map(({ chat, index, plan }) => card(t(dateLabel(plan.date), "title"), t(chat.title, "bodyMedium", "muted"),
+            t(plan.meals.map(meal => meal.title).join(" · ") || "No meals", "bodyMedium"),
+            button("Open in chat", ["selectChat", chat.id, index], "text")))
+          : center(t("No meal plans yet.", "title"), t("Ask in chat to plan today's meals. The plan is listed here.", "bodyMedium", "muted"))
+        ]);
+      }
       case "profile": {
         const p = { ...s.profile, ...ui.fields };
         const fields = profileFields(p);
@@ -1371,12 +1409,11 @@ const Ahaarly = (() => {
           if (offset < 0) return [];
           return [link(c.title, m.text.slice(Math.max(0, offset - 28), offset + 112), ["selectChat", c.id, index])];
         })) : [];
-        return modal("", [
-          node("drawerBrand"),
-          node("structured", { className: "drawer-actions col" }, [
-            node("drawerAction", { label: "Dashboard", name: "dashboard", destination: true, action: go("dashboard") }),
-            node("chatSearch", { value: draft.query || "", active: !!draft.searchActive }),
-            node("drawerAction", { label: "New chat", name: "new-chat", action: ["newChat"] })
+        // History sheet, opened from the chat header's right-hand icon. New chat lives on the left of the header.
+        return modal("History", [
+          node("structured", { className: "drawer-actions col history-head" }, [
+            t("History", "title"),
+            node("chatSearch", { value: draft.query || "", active: !!draft.searchActive })
           ]),
           t("Chats", "label drawer-chats-label", "muted"),
           node("filter", { key: "query" }, [
@@ -1387,10 +1424,7 @@ const Ahaarly = (() => {
             }),
             matches, !chats.length && !matches.length && t("No matching chats.")
           ])
-        ], "drawer", { footer: [
-          node("profileLink", { name: s.profile.name, label: s.profile.name || "Add your name", photo: s.profile.photo, action: go("profile") }),
-          icon("settings", "Settings", go("settings"))
-        ] });
+        ], "drawer", { side: "end" });
       }
       case "chatOptions": {
         const selected = s.chats.find(c => c.id === data.id);
