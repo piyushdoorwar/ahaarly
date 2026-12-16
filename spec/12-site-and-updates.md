@@ -245,6 +245,12 @@ document. A lawyer still reviews them before the Play production release (M11, S
   clause is void; the Supreme Court has held that consumer complaints may proceed
   despite an arbitration clause, so claiming otherwise would be unenforceable and look
   unfair. Unilateral appointment of an arbitrator has been held invalid.
+- TM-02a **Hosted AI and credits (24 HA-82, Approved 2026-12-16).** When spec 24 phase 1
+  ships, TM-02's own-key clauses go, and "free of charge, with any future paid feature
+  only on new, explicitly accepted terms" becomes the credits section of HA-82. TM-03's
+  cap becomes the greater of INR 1,000 or what the user paid Ahaarly in the 12 months
+  before the claim. This is a material change: new version and re-acceptance before the
+  first redemption or purchase (GA-05d).
 - TM-04 **The Terms stay current.** Every spec change that adds or changes user-visible
   behaviour, an AI or health-related output, a data flow, a third-party service, user
   content handling, a paid feature or an account rule states its Terms impact in the

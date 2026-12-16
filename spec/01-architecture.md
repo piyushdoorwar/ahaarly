@@ -12,9 +12,9 @@ Status: Approved
 | DI | Manual (`AppContainer`) | App is small; no Hilt |
 | Local DB | Room (KSP) | Schema exported to `app/schemas/` and committed |
 | Settings | Jetpack DataStore (Preferences) | |
-| Secret storage | DataStore + Tink AEAD, key in Android Keystore | `ApiKeyStore` (Anthropic key) and `SessionStore` (Ahaarly session token); `EncryptedSharedPreferences` is deprecated |
+| Secret storage | DataStore + Tink AEAD, key in Android Keystore | `SessionStore` (Ahaarly session token); `ApiKeyStore` is removed with bring-your-own-key (24 HA-01); `EncryptedSharedPreferences` is deprecated |
 | Health | `androidx.health.connect:connect-client` | Stable 1.1.x |
-| Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) | Direct from device with user's API key (untouched by backend), see R-02 |
+| Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) on the phone, pointed at the Ahaarly hosted AI proxy with the Ahaarly session (24 HA-10); the proxy forwards to Anthropic with Ahaarly's key | Built today: direct from device with the user's key, until spec 24 phase 1 ships. See R-02 |
 | JSON (ours) | kotlinx.serialization | Structured backup rows, auth/catalog wire models, and tool input parsing. Backup streams envelope and images with Jackson Core. |
 | Images | Platform `ImageDecoder` / `Bitmap` | No image library needed |
 | Background | WorkManager | Drive backup (BK-12) |
@@ -62,6 +62,23 @@ substitute for code tests or deployment acceptance.
 [Spec 33](33-ai-continuous-improvement.md) RSI-09..10 adds an independently enabled logical .NET background worker using the existing backend/PostgreSQL and provider abstractions. Separate deployment only if justified. Bounded jobs, no Android background wakeups, user credentials, private chat/health access, production mutation or deployment tools; no foreground chat dependency. Existing tool validation and consent remain authoritative. RSI-06 engineering-only investigations reuse the isolated candidate store and operator view; they are excluded from the lesson evaluation/promotion path. No live aggregate adapter or production registration is enabled. RSI-08/10 adds immutable daily evidence windows and conflict/retirement controls within the same isolated store; conflicting evidence halts lesson evaluation.
 
 RSI-17..21 adds native typed, turn-scoped guarded continuations to existing Kotlin/.NET execution paths, not a new agent framework. RSI-22..26 evaluates a provider-neutral background memory adapter with PostgreSQL baseline and optional isolated Hindsight sandbox; neither introduces a foreground dependency or approved new deployment. See [spec 33](33-ai-continuous-improvement.md).
+
+## Hosted AI proxy (planned, spec 24)
+
+The app keeps request assembly, routing, tools, validators and history; only the
+transport changes. The .NET API gains `/api/ai/v1/messages` (session-authenticated
+streaming pass-through to Anthropic with one admin-managed key), `/api/credits`
+(balance, lots, voucher redemption, Play purchase verification in phase 2) and admin
+pages for the key, rate card, limits, vouchers and users. A new PostgreSQL schema
+`credits` holds the rate card, ledger, lots, request usage records, vouchers and Play
+purchases. Prompts, replies and images pass through API memory only and are never stored
+(HA-16). No cache service is added: the key and rate card are cached in process and
+invalidated on save, and all correctness (holds, voucher redemption, purchase grants)
+rests on PostgreSQL transactions. Phase 2 adds outbound calls to the Google Play
+Developer API and an authenticated route for Play real-time developer notifications.
+Trust boundaries: the phone never holds an Anthropic key; the API holds one, encrypted
+at rest with a VM secret. Diagrams show this path as planned until it is implemented
+(ARCH-01).
 
 ## Android UI design workflow
 

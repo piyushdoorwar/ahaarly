@@ -123,6 +123,8 @@ Single row, `id = 1`.
 | cache_creation_tokens, cache_read_tokens | INTEGER | |
 | stop_reason | TEXT? | |
 | prompt_version | TEXT? | `PROMPT_VERSION` that made the call (CL-18); null on rows written before it |
+| request_id | TEXT? | `Ahaarly-Request-Id` of a hosted call (24 HA-10); null on older rows |
+| credits_micro | INTEGER? | Credits charged, in micro-credits, from the server after settlement (24 HA-72); null until known and on own-key rows |
 | request_id | TEXT? | For debugging with Anthropic support |
 
 ## Nutrient catalog
@@ -172,8 +174,9 @@ as text (chat totals strip, reviews, Food log, My Foods, dashboard, copied summa
 
 ## Not stored in Room
 
-- API key: `ApiKeyStore` (spec 04). Never in Room, logs, backup or crash output.
-- Selected model, effort: DataStore.
+- Ahaarly session token: `SessionStore` (spec 19). Never in Room, logs, backup or crash output.
+- Credits, lots and purchases: server only (24 HA-73), never in Room or backups.
+- Models: pinned in `core/` per tier (24 HA-03); no stored model or effort.
 - Photos: files under `filesDir/images/<date>/<uuid>.jpg`, already downscaled.
 
 ## Learning data (planned)

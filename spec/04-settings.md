@@ -2,6 +2,26 @@
 
 Status: Approved (ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28)
 
+## Hosted AI replaces the API key (spec 24, Approved 2026-12-16, not built)
+
+When spec 24 phase 1 ships, **AI setup becomes Credits** (HA-70) and these change:
+
+- ST-01..ST-05b, ST-05a, ST-07 and ST-22's key states are removed: there is no key field,
+  Test key, Replace or Remove key, and no Models API refresh (HA-01, HA-03).
+- ST-11: the Settings row is **Credits**, opening the HA-70 page (balance, lots with
+  expiry, today's use, approximate cost per action, Redeem voucher, Usage, and Buy
+  credits in the `play` build from phase 2).
+- ST-16: the one-time first-run screen keeps the estimates-not-advice line and explains
+  that AI uses credits; it offers Redeem voucher, Buy credits (`play`, phase 2) and Skip
+  for now. Get a key goes.
+- ST-17 and ST-19: "without a key" means "without usable credits" (HA-07, HA-41); the
+  sheet reads "Not enough credits" with Redeem voucher and (Play) Buy credits, and staged
+  drafts and photos still wait (DC-17).
+- ST-18: the cost note shows approximate credits per action from the server (HA-24).
+- ST-06 stays: there is no model or effort choice anywhere.
+
+Terms: changes as described in 24 HA-82.
+
 ## M2 acceptance checks
 
 - Open Settings and select **AI setup**. Save a key, restart the app, and verify that

@@ -1777,3 +1777,33 @@ entry survives revisions, edits and approval while the value stays the same, and
 label-photo draft that supplies the field drops it (AV-16). Alternatives: letting MCP
 clients send `fieldSources` (rejected: unverifiable), treating `unsure` as same product
 (rejected: too permissive).
+
+## 2026-12-16 Hosted AI replaces bring-your-own-key (spec 24 rewritten and approved)
+
+Decided by Piyush. Terms impact: material change (24 HA-82, TM-02a).
+
+- **No bring-your-own-key; every Claude call goes through the Ahaarly API with credits.**
+  Why: most users in India have no Anthropic account, and a key setup step loses them
+  before the first meal. Supersedes the earlier Draft's HA-01 (key kept as a free option)
+  and HA-06 (starter credits for every account).
+- **The proxy stays thin; the logic stays in Kotlin.** Why: Claude's tools mostly run on
+  the phone (Health Connect, My Foods, the local log), so the chat loop cannot move to
+  .NET without round-tripping every tool call, and moving it would be a large rewrite.
+  Alternative considered: server-owned prompts and routing; rejected for now.
+- **Models are pinned per tier in the app**, not resolved as the newest model. Why: a new
+  model is tested and released deliberately; the server only allows models on its rate
+  card.
+- **A credit is Ahaarly's own unit, priced through an editable, versioned rate card**
+  (100 credits per US dollar of Anthropic list cost to start), not a fixed token count.
+  Why: token prices differ by model and token kind, and the rate card lets prices change
+  without repricing packs. The ledger uses integer micro-credits.
+- **Vouchers first, Play Billing second.** Why: vouchers let the operator, friends,
+  testers and Play reviewers use hosted AI before billing is built and tested. Razorpay
+  on the site was considered and rejected: Play requires its own billing for digital
+  goods in the Play app, and a pay-on-the-web round trip loses users.
+- **No Redis.** Why: one API instance; in-process caching covers the key and rate card,
+  and voucher and credit correctness needs PostgreSQL transactions anyway. Revisit when
+  a second API instance exists.
+- **Credits expire per lot** (vouchers 30 or 60 days from redemption; packs 30, 60 or 90
+  days by size), have no cash value, are not refunded except where Google Play or the law
+  requires, and are forfeited on account deletion.

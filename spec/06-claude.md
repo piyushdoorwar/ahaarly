@@ -4,8 +4,11 @@ Status: Approved (Built except label-photo routing in MR-03 and spec 28)
 
 CL-09b has isolated opt-in older-photo omission and extractive settled-text evaluation candidates with synthetic replay and matched cost/quality tests; provider, quality, cost and latency acceptance remain pending. Production replay is unchanged. CL-19 has an opt-in turn-client candidate and lifecycle regression tests; CI, in-flight Stop and performance acceptance remain pending. Default chat continues to use one client per call.
 
-All calls go to the Messages API through the official Java SDK, with my key, from the
-phone. No proxy.
+All calls go to the Messages API through the official Java SDK on the phone. Built today:
+with the user's key, direct to Anthropic. Spec 24 (Approved) replaces this: the SDK points
+at the Ahaarly hosted AI proxy with the user's Ahaarly session, and the proxy forwards to
+Anthropic with Ahaarly's key, charging credits (HA-10..HA-17). Request assembly below is
+unchanged.
 
 ## Request assembly (chat)
 
@@ -207,7 +210,9 @@ phone. No proxy.
 - MR-01 The app chooses the model and effort for every request; the user does not.
   Routing is rules in `core/`, not a separate classifier call, so it adds no latency or
   cost and is unit-testable. *(test: routing table)*
-- MR-02 Two tiers, resolved from the cached Models API list (refreshed when a key is saved
+- MR-02 *(Replaced by 24 HA-03 when spec 24 phase 1 ships: each tier names one exact
+  pinned model id in `core/`, fast `claude-haiku-5-5` and deep `claude-sonnet-5-5`, with no
+  Models API lookup; a new model ships only through an app release.)* Two tiers, resolved from the cached Models API list (refreshed when a key is saved
   or tested, and at most daily on app start): **fast** is the newest `claude-haiku-*` model
   and **deep** the newest `claude-sonnet-*` model that support images, strict tool use, and
   `output_config.effort` (read from `capabilities`). Without a usable list, fast is

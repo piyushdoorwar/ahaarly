@@ -37,11 +37,14 @@ Status: Approved (Built except UL-07, which waits for spec 24; UL-05a implemente
   not historical invoices; five-minute cache writes, global standard Messages API.
   Haiku 5.5's long-context tier uses the sum of uncached and cached input tokens.
   *(test)*
-- UL-07 **Credit users see credits.** Calls made with credits (spec 24) show the credits
-  each one used and the balance, never dollars (HA-04). A period with both kinds shows
-  both, separately.
-- UL-08 The Set up AI cost note (ST-18) reads from the same price table and measured
-  usage, so the two never disagree.
+- UL-07 **Credits, not dollars (24 HA-72).** With spec 24 phase 1 every call is hosted:
+  each call row shows the credits it used with two decimals (`credits_micro`, filled from
+  the server after settlement), and the period headline is credits used. UL-06's dollar
+  estimate, its price table and its release guard are removed then; the rate card lives
+  on the server (HA-21). Rows from before the switch keep their tokens and show no
+  credits.
+- UL-08 The Credits page's approximate cost per action comes from the server (24 HA-24),
+  not from a table in the app.
 - UL-05 "Clear usage log" deletes all rows after a confirmation.
 - UL-05a **Reliable clear feedback (LK-19).** Keep the confirmation open while the
   local deletion is running and show "Clearing…" immediately. Disable duplicate

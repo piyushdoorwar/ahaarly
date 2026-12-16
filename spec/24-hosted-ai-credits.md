@@ -1,81 +1,372 @@
 # 24 Hosted AI and credits
 
-Status: Draft. Scheduled as milestone M10b: built and tested during the Play closed test
-(M10) and on sale from the open beta (M10c, [00 Product](00-product.md)). The design
-below is agreed; prices and billing rules (HA-Q1..HA-Q5) are settled from closed-test
-usage data (OB-L2) before release.
+Status: Approved 2026-12-16 (not built). Rewritten from the earlier Draft: bring-your-own-key
+is removed, every Claude call goes through the Ahaarly API, and credits come from vouchers
+first and Google Play Billing second. See `decisions.md` 2026-12-16.
 
-Today every Claude call goes from the phone with the user's own API key ([06](06-claude.md)).
-Later, users can buy credits in the app and use Ahaarly without an Anthropic account.
-Credits only feel worth buying if they last, so cost control comes before pricing.
+Users do not need an Anthropic account. The app keeps building every Claude request as it
+does today; instead of sending it to Anthropic with the user's key, it sends it to the
+Ahaarly API with the user's Ahaarly session. The API checks the user's credits, forwards the
+request to Anthropic with Ahaarly's own key, streams the reply back unchanged, and charges
+the credits the call actually used.
 
-## Agreed direction
+Where another spec says "the user's key", "own key", "Test key" or "without a key", read
+it as hosted AI under this spec: "without a key" means "with no usable credits" (HA-41).
+Those specs are updated when the code that implements them changes.
 
-- HA-01 **Bring your own key stays.** It remains a free option in AI setup for users who
-  have an Anthropic key. Credits are the default for everyone else.
-- HA-02 **A thin proxy, not a second copy of the logic.** The app keeps all request
-  assembly, routing (MR-01 to MR-08), skills and validators (spec 22). It builds the same
-  request either way and sends it to Anthropic with the user's key, or to
-  `POST /api/v1/ai/messages` with the user's session for credits. The proxy only:
-  - checks the request: models from the routing tiers only, Ahaarly's tool names only,
-    a cap on input size and `max_tokens`, no server tools beyond those the app uses;
-  - checks the balance and the per-user limits (HA-14) before forwarding;
-  - adds Ahaarly's Anthropic key and forwards, streaming the response back unchanged;
-  - meters the tokens from the response usage and debits the balance.
-  The phone never holds Ahaarly's key. Request and response bodies are never stored or
-  logged (CL-15); only per-request token counts, model and cost are kept with the
-  account. *(test: a request with another model, an unknown tool or an oversized body is
-  rejected with `400`)*
-- HA-03 **Google Play Billing sells credits.** Play requires its billing system for
-  digital goods bought in a Play app. Credits are consumable in-app products; the API
-  verifies each purchase token with Google before adding credits, and grants each
-  purchase once.
-  Users pay with whatever methods Google Play offers them (in India, for example UPI,
-  cards and Play balance); Ahaarly never handles payment details. Set up the Play Console
-  payments (merchant) profile early in M10, since its verification can take days, and
-  test purchases with license testers on the internal and closed tracks. The open beta
-  (M10c) starts with credits on sale.
-- HA-04 **Credits are shown per action, not per token.** The app shows estimated costs such
-  as "typed meal: 1 credit", "photo log: 3 credits", with the balance always visible in
-  AI setup and before a photo is sent when the balance is low. The API still meters actual
-  tokens; the action prices are set from OB-L2 data so the average holds.
-- HA-05 **Measure before pricing.** OB-L2 (AI cost per message) ships and runs for real
-  usage before any price is set. The closed test (M10) provides the first data.
-- HA-06 **Starter credits.** Every new account gets a small free balance, sized from
-  measured cost to cover about a week of typical use. One grant per Google account and
-  per device (a device check through the Play Integrity API; check its current terms when
-  building). Starter credits let new users try the AI before paying, and let Play
-  reviewers test it without a key: once credits are on sale in the open beta (M10c), PL-02's review key is retired.
-  A daily budget for starter grants (configuration, starting from measured cost) caps
-  what free credits can cost; when it is used up, new accounts get their starter credits
-  the next day and are told so.
-- HA-07 **Play build only at first.** Play Billing works only in the `play` flavor
-  (UP-09). The `site` build keeps bring-your-own-key and quick entries; another payment
-  provider for the site is a later decision.
-- HA-08 **Small packs first.** Offer low entry prices (in the range of ₹99 and ₹299) as
-  well as a larger pack, since a large first purchase converts poorly in India. Exact
-  amounts come from HA-05 and must cover Anthropic cost, Play's fee and taxes.
+## Phases
 
-## Cost levers, in expected order of savings
+| Phase | Scope | When |
+|---|---|---|
+| 1 | Hosted AI endpoint, credits ledger, rate card, limits, vouchers, the admin pages for key, rate card, limits, vouchers and users (HA-60..HA-64), the app's Credits page, removal of bring-your-own-key | Before the Play internal test (M8b, [00](00-product.md)) |
+| 2 | Google Play Billing credit packs (HA-50..HA-58), purchase history in the admin user view | During the closed test (M10b); on sale from the open beta (M10c) |
 
-- HA-10 Skip Claude when the answer is known: barcode catalog hits (spec 27), and quick
-  entries read by fixed rules: drinks with a volume, stated calories, and exact saved
-  food matches ([14 Logging without AI](14-chat-interaction.md#logging-without-ai)).
-- HA-11 Route by need (MR-03): the fast tier for text, the deep tier only for photos and
-  escalations.
-- HA-12 Smaller meal photos: send meal photos at a lower resolution than label and
-  packaging photos, since image tokens grow with pixel count. Measure estimate quality
-  before and after.
-- HA-13 Keep prompt caching effective (CL-01) and the replayed history short (spec 14's
-  12-exchange window; revisit the window size with OB-L2 data).
-- HA-14 Per-user daily limits on the API to cap abuse, with a clear message when reached.
+Phase 1 alone is a complete product for the site build, testers and Play reviewers.
 
-## Open for later
+## Scope decisions
+
+- HA-01 **No bring-your-own-key.** The Anthropic key field, **Test key**, `ApiKeyStore`,
+  the Models API refresh and the Set up AI key flow are removed. Every Claude call from the
+  app goes through HA-10. *(test: the app has no code path that calls `api.anthropic.com`)*
+- HA-02 **A thin proxy, not a second copy of the logic.** The app keeps request assembly,
+  routing (MR-01..MR-09), tools, skills, validators and conversation history (specs 06, 14,
+  22). The server does not build prompts, run tools or store conversations.
+- HA-03 **Models are pinned in the app.** Each routing tier names one exact model id in
+  `core/` (today fast = `claude-haiku-5-5`, deep = `claude-sonnet-5-5`), and effort stays
+  fixed per call type (MR-06). A new model is adopted only by changing those constants,
+  testing (including CL-05f live checks) and releasing the app. The server never swaps a
+  model. Replaces MR-02's newest-model lookup. *(test: routing table names exact ids)*
+- HA-04 **The server allows only models on the active rate card** (HA-21). Before an app
+  release that pins a new model, the operator adds that model to the rate card; the RL-21
+  preflight fails if a pinned model is not on the production rate card (read from
+  HA-15). A model stays on the rate card while any supported app version still pins it.
+- HA-05 **Every Claude call costs credits.** Chat, My Foods, titles, label reading on OCR
+  text or photos, packaged-food capture, barcode web search, summaries, escalations and
+  correction loops. Nothing that calls Claude is free.
+- HA-06 **No starter credits for every new account.** Free credits come only from vouchers
+  (HA-40). Whether beta users or new sign-ups get a grant later is a separate decision
+  (HA-Q2).
+- HA-07 **Without credits, nothing that skips Claude stops working**: the food log, My
+  Foods by hand, barcode catalog hits, saved-food logging, quick entries (QE-01..QE-07),
+  drinks, dashboard, Health Connect, backup and Settings (as ST-17 did without a key).
+
+## The call (phase 1)
+
+- HA-10 **Endpoint.** `POST /api/ai/v1/messages` on the Ahaarly API, with the same body
+  as Anthropic's Messages API. The app's Anthropic Java SDK points at base URL
+  `https://<site>/api/ai` and sends the Ahaarly session as `Authorization: Bearer`
+  (GA-03) in place of `x-api-key`; confirm the SDK's base URL and bearer options when
+  building. Streaming and non-streaming requests both work. The app sends:
+  - `Ahaarly-Request-Id`: a new UUID per HTTP attempt;
+  - `Ahaarly-Purpose`: one of the usage purposes (UL-01, LR-10), for counts only.
+- HA-11 **Checks before forwarding**, in this order. Each failure returns before any cost:
+  1. session valid (`401`); account active and hosted AI not blocked for it (`403`
+     `ai_blocked`);
+  2. hosted AI switched on and the global daily cap not reached (`503` `ai_paused`);
+  3. request id not seen before for this account (`409` `duplicate_request`);
+  4. body within the size cap, `model` on the active rate card, `max_tokens` at most the
+     cap (16,000, CL-04), every client tool name on Ahaarly's allowlist, and server tools
+     only `web_search` (and only with the purpose that uses it, SC-06); otherwise `400`
+     `invalid_request` with a short reason;
+  5. fewer than the per-user concurrency limit in flight (default 2; `429`
+     `too_many_requests`);
+  6. the user's daily credit cap not reached (`429` `daily_limit`, `Retry-After` until
+     local midnight IST);
+  7. available balance at least the minimum to start (default 1 credit; `402`
+     `insufficient_credits` with the balance).
+  *(test: one case per check)*
+- HA-12 **Hold.** The server records a hold for the estimated cost: the body's input at
+  the uncached input rate plus an output allowance (admin setting, default 4,000 tokens)
+  at the output rate, capped at the available balance. Holds and the balance update in
+  one SQL transaction with a row lock on the account's balance, so parallel requests
+  cannot overspend. *(test: two concurrent requests on a small balance)*
+- HA-13 **Forward and stream.** The server forwards the body to Anthropic's Messages API
+  with Ahaarly's key (HA-30), the `anthropic-version` header and only allowlisted
+  `anthropic-beta` values, and streams Anthropic's bytes back unchanged. It reads the
+  stream only to take `usage` from `message_start` and the final `message_delta`
+  (including `server_tool_use.web_search_requests`). Region is always `global`.
+- HA-14 **Settle.** When the reply ends, the server prices the actual usage with the rate
+  card version that was active when the request started (HA-22) and replaces the hold
+  with a debit. The debit may exceed the hold; the balance may then go below zero
+  (HA-33). Settlement and the request record are one transaction.
+  - Anthropic error before any output: release the hold; no charge. Anthropic's error
+    status and JSON are passed through (no key, no body echo).
+  - App disconnects or Stop: the server cancels the upstream request and charges the
+    input from `message_start` plus output estimated from the streamed bytes, rounded up.
+  - No upstream byte for 120 seconds: cancel and settle the same way.
+  - Server restart with holds open: holds older than 15 minutes are settled at their
+    estimate by a sweeper and marked `abandoned`.
+  *(test: complete, upstream error, client cancel, idle timeout, sweeper)*
+- HA-15 **Credits summary.** `GET /api/credits` returns the balance (micro-credits and the
+  whole-credit display value), each unexpired lot with its remaining amount, source and
+  expiry, today's use against the daily cap, the approximate credits per action
+  (HA-24), and the active rate card's model ids. The app refreshes it after each reply,
+  on opening Credits, and on app start.
+- HA-16 **Nothing about the conversation is stored or logged.** Request and response
+  bodies, images, prompts and tool inputs are never written to the database, logs,
+  telemetry or error reports (CL-15). Per request the server stores only: request id,
+  account, purpose, model, status, token counts by kind, web search count, rate card
+  version, credits held and charged, Anthropic's request id, start time and duration.
+  *(test: no body text appears in logs for a request that fails at every stage)*
+- HA-17 **Rate limits stay.** The per-account limits of PB-10 apply to this endpoint in
+  addition to HA-11.
+
+## Credits, rate card and ledger
+
+- HA-20 **Unit.** One credit is Ahaarly's own unit, never shown as money. The ledger
+  stores whole micro-credits (1 credit = 1,000,000 micro-credits) as 64-bit integers.
+  No floating point anywhere in the ledger.
+- HA-21 **Rate card.** One rate card for the whole service, edited in admin. It has:
+  - credits per US dollar of Anthropic cost (starting value 100);
+  - per model: Anthropic's list price in USD per million tokens for input, 5-minute
+    cache write, 1-hour cache write, cache read and output, and an optional prompt-length
+    threshold above which a second set of prices applies (Haiku 5.5's long-context tier
+    counts uncached input, cache writes and cache reads together);
+  - web search price in USD per search;
+  - each model's tier label (fast or deep), for display and reporting only.
+  The credit rate for each token kind is USD price × credits per USD; credits per
+  million tokens equals micro-credits per token. A request's charge is the sum over
+  token kinds, rounded up to a whole micro-credit. *(test: worked examples below)*
+- HA-22 **Rate card history.** Every change creates a new version with effective time,
+  operator, and a required reason; versions are never edited or deleted. A request is
+  priced by the version active when it started, recorded on the request.
+- HA-23 **Starting rate card (version 1).** Anthropic list prices checked on 2026-12-16
+  from the official pricing page; re-check on the day it is loaded.
+
+  | Setting | Value |
+  |---|---|
+  | Credits per US dollar | 100 |
+  | Web search | $0.01 per search = 1 credit |
+  | Region | global (no `inference_geo`) |
+
+  | Model | Tier | Input | Cache write 5m | Cache write 1h | Cache read | Output |
+  |---|---|---|---|---|---|---|
+  | claude-haiku-5-5, prompt up to 100,000 tokens | fast | $0.10 = 10 | $0.125 = 12.5 | $0.20 = 20 | $0.01 = 1 | $0.50 = 50 |
+  | claude-haiku-5-5, prompt over 100,000 tokens | fast | $0.50 = 50 | $0.625 = 62.5 | $1 = 100 | $0.05 = 5 | $2.50 = 250 |
+  | claude-sonnet-5-5 | deep | $2 = 200 | $2.50 = 250 | $4 = 400 | $0.10 = 10 | $10 = 1000 |
+
+  Prices are USD per million tokens = credits per million tokens. Worked example: a
+  Haiku call with 2,000 input, 15,000 cache read and 1,500 output tokens costs
+  2,000×10 + 15,000×1 + 1,500×50 = 110,000 micro-credits = 0.11 credits.
+- HA-24 **Approximate cost per action.** The app shows credits per typical action (typed
+  meal, meal photo, barcode web search) from measured averages over the last 30 days of
+  hosted requests per purpose, computed by the server and returned by HA-15. Until 30
+  days of data exist, it shows "Costs depend on use" and no figures. Never written from
+  memory.
+- HA-25 **Lots.** Each grant (voucher, purchase, admin adjustment) creates a lot with an
+  amount, remaining amount, source, grant time and expiry. Debits take from the lot that
+  expires first; lots with equal expiry are taken oldest first. *(test)*
+- HA-26 **Expiry.** A lot expires at the end of its validity in IST (23:59:59 on the last
+  day). Expired remaining credits are written off with an `expired` ledger entry by a
+  daily job and stop counting toward the balance at the expiry instant. Validity:
+  vouchers 30 or 60 days from redemption (chosen when the voucher is created); Play packs
+  30, 60 or 90 days from purchase (HA-51). *(test)*
+- HA-27 **Ledger.** An append-only table records every change: `grant`, `hold`,
+  `release`, `debit`, `expired`, `refund_clawback`, `adjustment`, `debt_repaid`, with
+  amount, lot, request or source id, operator for manual entries, and time. The balance
+  is the sum of unexpired lot remainders minus open holds and debt, and a consistency
+  check recomputes it from the ledger daily and alerts on any difference. *(test)*
+- HA-28 **Display.** The app shows the balance as a whole number rounded down (never more
+  than the user has). Usage shows each call's credits with two decimals. Lots show
+  "N credits, expire 12 Feb".
+
+## Ahaarly's Anthropic key (phase 1)
+
+- HA-30 **One production key, managed in admin.** `/admin/settings/hosted-ai` stores one
+  Anthropic API key for hosted AI, separate from operators' review keys (spec 35). It is
+  stored only as AES-256-GCM ciphertext with a VM secret `HostedAi:KeyEncryptionKey`
+  delivered like AV-01's, never shown again, never in a URL, log, audit text, telemetry,
+  export or backup (AV-02 rules). Saving makes one inexpensive authenticated check; a
+  `401` rejects the key without storing it.
+- HA-31 **Changes apply within seconds, no deployment.** The API caches the decrypted key
+  in memory for at most 5 minutes and drops the cache immediately when an operator saves
+  or removes it. If Anthropic answers `401` or `403` for the key, the API stops using it,
+  pauses hosted AI (`503` `ai_paused`), and admin shows "Key rejected" with the time.
+- HA-32 **Spend backstop outside Ahaarly.** The key belongs to an Anthropic workspace used
+  only for hosted AI, with a monthly spend limit set in the Anthropic Console. The limit
+  and workspace are recorded in `decisions.md` by date, never the key.
+- HA-33 **Debt.** A settled debit larger than the remaining balance leaves debt, which the
+  next grant repays first (`debt_repaid`). With debt, the user cannot start a request.
+  Concurrency (HA-11) bounds debt to about two requests.
+
+## Limits and switches (phase 1, editable in admin)
+
+- HA-35 Starting values, each a versioned admin setting with reason:
+
+  | Setting | Default |
+  |---|---|
+  | Hosted AI on | On |
+  | Global daily cap (credits, IST day) | 500 |
+  | Per-user daily cap (credits) | 25 |
+  | Per-user concurrent requests | 2 |
+  | Minimum balance to start | 1 credit |
+  | Output allowance for holds | 4,000 tokens |
+  | Request body cap | 20 MB |
+
+  An operator can override the daily cap or block hosted AI for one account, with a
+  reason. Reaching the global cap pauses hosted AI until midnight IST and alerts the
+  operator (OB-L6).
+
+## Vouchers (phase 1)
+
+- HA-40 **Create.** In admin, an operator creates a voucher with: credits (whole, 1 to
+  1,000), validity after redemption (30 or 60 days), redeem-by date (default 90 days from
+  creation), maximum redemptions (default 1), and an optional private note. Each account
+  can redeem a given voucher once. The full code is shown once at creation; the database
+  stores an HMAC-SHA-256 of the normalised code (secret `HostedAi:VoucherPepper`) and its
+  last four characters. Codes are 16 characters of Crockford base32 from a CSPRNG (80
+  bits), shown as `AHRL-XXXX-XXXX-XXXX`; input ignores case, spaces and dashes.
+- HA-41 **Redeem.** Settings > Credits has **Redeem voucher**. `POST /api/credits/vouchers/redeem`
+  locks the voucher row, checks it is active, not past its redeem-by date, below its
+  maximum, and not already redeemed by this account, then records the redemption,
+  increments the count, and grants the lot in one transaction. A unique (voucher,
+  account) constraint backs the check. The response gives the credits added and the
+  expiry. Errors: not found, expired, used up, already redeemed, all as one generic
+  "This code can't be used" to the user, with the specific reason only in admin.
+  *(test: double redemption from two parallel requests grants once)*
+- HA-42 **Abuse limits.** At most 5 failed redemptions per account per hour and 20 per
+  client IP per hour (`429`). Failures are counted per voucher prefix in admin; a spike
+  alerts the operator.
+- HA-43 **Revoke.** An operator can revoke an unredeemed or partly redeemed voucher; credits
+  already granted stay. Every create, revoke and redemption is in the admin audit log.
+- HA-44 **Reviewers.** Play review uses one voucher with a maximum of 10 redemptions and
+  30-day validity, created per review round, placed only in the Play Console App access
+  notes (never the repo, app, CI or logs), and revoked after the round (PL-02..PL-05).
+
+## Google Play Billing (phase 2)
+
+- HA-50 **Play build only.** Billing exists only in the `play` flavor (UP-09). The `site`
+  build shows the balance, lots and Redeem voucher, with no purchase option.
+- HA-51 **Packs.** Consumable in-app products:
+
+  | Product id | Price (INR, tax included) | Credits | Validity |
+  |---|---|---|---|
+  | `credits_trial_30` | 100 | 30 | 30 days |
+  | `credits_200` | 500 | 200 | 60 days |
+  | `credits_500` | 1000 | 500 | 90 days |
+
+  Credits and expiry are shown on each pack before purchase. Final prices are confirmed
+  from Play's current India fees and taxes and closed-test cost data (HA-Q1).
+- HA-52 **Purchase flow.** The app starts the billing flow with
+  `obfuscatedAccountId` = an HMAC of the Ahaarly account id, then sends the purchase token
+  and product id to `POST /api/credits/play/purchases`. The server verifies the token
+  with the Google Play Developer API: product id, state purchased, matching obfuscated
+  account id, and the order id. It grants the lot once (unique purchase token and order
+  id), then consumes the purchase through the API. Only then does the app show the new
+  balance. *(test: replayed token grants once; mismatched account rejected)*
+- HA-53 **Pending payments.** A pending purchase (for example UPI awaiting approval)
+  grants nothing until Play reports it purchased.
+- HA-54 **Acknowledge in time.** A purchase not consumed within 3 days is refunded by Play.
+  A server job retries verification and consumption for unconsumed purchases, and the
+  app resends unconfirmed tokens from `queryPurchasesAsync` on start.
+- HA-55 **Real-time notifications.** Play's real-time developer notifications (Pub/Sub
+  push to an authenticated API route) update purchase state; a daily Voided Purchases
+  API poll catches missed events.
+- HA-56 **Refunds and voids.** When Play reports a purchase refunded or voided, the server
+  claws back that lot's remaining credits; credits already spent become debt (HA-33).
+  Ahaarly does not refund credits itself (HA-71).
+- HA-57 **Testing.** Play license testers on the internal and closed tracks test every
+  path before the open beta: success, pending then success, pending then cancelled,
+  refund, replayed token, app killed before the server call, server down during
+  purchase. The Play Console payments profile is set up early in M10, since
+  verification can take days.
+- HA-58 **Purchase records.** Each purchase stores account, product, order id, a hash of
+  the token, price and currency as Play reports them, purchase, consume and void times.
+
+## Admin (phase 1, purchase fields in phase 2)
+
+All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest of
+`/admin`. Every change is in the audit log with operator, time and reason.
+
+- HA-60 **Hosted AI settings:** key status (set, set at, last used, last error), on/off
+  switch, limits (HA-35), rate card versions (HA-22) with an editor that creates a new
+  version.
+- HA-61 **Vouchers:** create (HA-40), list with status, redemptions and remaining uses,
+  revoke.
+- HA-62 **Users list:** search by email; columns: email, joined, last active, balance,
+  credits used in 30 days, AI calls in 30 days, last payment, blocked state.
+- HA-63 **User detail:** account dates and status; balance, debt, lots with expiry; the
+  ledger; vouchers redeemed; AI requests by day with purpose, model, tokens and credits
+  (never content); barcode lookup count by day (count only, no barcode values, RL-16);
+  caps hit; per-user cap override and hosted AI block; manual adjustment with required
+  reason (a positive grant creates a lot with chosen validity, a negative one debits).
+  Phase 2 adds: purchases (count, total, last payment date, each purchase and its
+  state), refunds and voids.
+- HA-64 **Service overview:** per day: credits granted by source, used, expired, clawed
+  back; Anthropic cost in USD at list price against credits charged; requests, errors
+  and pauses by reason; active users with AI calls.
+
+## App (phase 1)
+
+- HA-70 **Settings > Credits** replaces AI setup: balance (HA-28), lots with expiry,
+  today's use against the cap, approximate cost per action (HA-24), **Redeem voucher**,
+  link to Usage, and in the `play` build **Buy credits** (phase 2). First run (ST-16)
+  explains that AI estimates use credits, that estimates are not medical advice, and
+  offers Redeem voucher or (Play) Buy credits, or Skip.
+- HA-71 **Errors shown to the user.** `402`: a sheet "Not enough credits" with Redeem
+  voucher and (Play) Buy credits; staged photos and drafts stay (DC-17) and send after
+  credits arrive. `429 daily_limit`: "Daily AI limit reached. It resets at midnight."
+  `503 ai_paused`: "AI is paused right now. Logging without AI still works." `403`:
+  "AI is not available for this account." The balance falls below 5 credits: a quiet
+  line on the composer's AI actions.
+- HA-72 **Usage.** Each call row shows credits with two decimals; the period headline is
+  credits used. UL-06's dollar estimate is removed.
+- HA-73 **Backups and sync** never contain credits, lots or purchases; they live only on
+  the server and follow the account.
+
+## Account, Terms and privacy
+
+- HA-80 **No cash value.** Credits have no cash value, cannot be transferred, sold or
+  exchanged, and are not refunded, except where Google Play's own refund process or the
+  law requires it. A Play refund claws back credits (HA-56).
+- HA-81 **Account deletion** forfeits all credits. Purchase and ledger records needed for
+  accounting and tax are kept for the legally required period without the email or
+  Google subject; AI request records are deleted with the account (GA-L2).
+- HA-82 **Terms impact (TM-04).** A material Terms change, re-accepted before the first
+  redemption or purchase (GA-05d):
+  - remove the user's own Anthropic key and its charges from TM-02;
+  - replace "free of charge, with any future paid feature only on new terms" with a
+    credits section: what credits are, how they are charged per use with the rate card
+    able to change for future requests, lots and expiry shown at purchase or redemption,
+    no cash value, no transfer, no refunds except where Google Play or the law requires,
+    clawback on refund, daily limits and pauses, forfeiture on account deletion or
+    termination for breach, vouchers are promotional and revocable before redemption;
+  - liability cap becomes the greater of INR 1,000 or what the user paid Ahaarly in the
+    12 months before the claim;
+  - Anthropic is Ahaarly's service provider for hosted AI.
+  Arbitration, severability and the TM-03 carve-outs stay as they are.
+- HA-83 **Privacy Policy and Data safety.** Chat text, photos and health context sent for
+  AI pass through Ahaarly's server to Anthropic and are not stored by Ahaarly;
+  Anthropic's own retention terms apply. Ahaarly stores per-request usage records, credit
+  balances, voucher redemptions, purchase history (phase 2) and per-account barcode
+  lookup counts, and the operator can see an account's email and these records. Data
+  safety adds purchase history and app interactions as collected and linked to the
+  account (re-read Play's definitions when filling in the form, PL-Q18).
+
+## Server data (schema `credits`, PB-13)
+
+`rate_card_versions`, `rate_card_models`, `settings_versions`, `accounts_credit` (balance
+cache, debt, lock row), `lots`, `ledger_entries`, `ai_requests`, `vouchers`,
+`voucher_redemptions`, `play_purchases`, `admin_adjustments`; hosted key ciphertext in the
+admin schema. EF Core migrations as PB-04. Money-like amounts are `bigint` micro-credits;
+USD prices are `numeric(12,6)`.
+
+## Acceptance
+
+- Phase 1: on the closed track and the site build, a tester with no Anthropic account
+  redeems a voucher, logs a typed meal and a meal photo, sees the balance drop and each
+  call's credits in Usage; a second redemption of a single-use code fails; the operator
+  replaces the key in admin and the next request uses it without a deployment; the global
+  cap pauses AI and quick entries still work.
+- Phase 2 (M10b): a license tester buys each pack, logs a meal, sees the balance drop;
+  a refunded test purchase claws back its credits.
+
+## Open
 
 | ID | Question |
 |---|---|
-| HA-Q1 | Credit packs and prices (HA-08), and the size of the starter grant (HA-06). |
-| HA-Q2 | Whether a subscription with a monthly credit allowance is offered next to packs. |
-| HA-Q3 | Refund and expiry rules for unused credits, consistent with Play's policies. |
-| HA-Q4 | Answered by HA-02: requests pass through the proxy without being stored or logged. |
-| HA-Q5 | Privacy policy and Data safety changes for server-side AI processing. |
+| HA-Q1 | Final pack prices after checking Play's current India service fee and how GST applies, and closed-test cost per meal. Operator checks GST registration. |
+| HA-Q2 | Free credits for beta users or new sign-ups, and how much. |
+| HA-Q3 | Whether Play's policies allow expiring consumable credits as specified; confirm before phase 2. |
+| HA-Q4 | Retention period for purchase and ledger records after account deletion (HA-81). |
+| HA-Q5 | A subscription with a monthly allowance next to packs. Later. |

@@ -30,6 +30,10 @@ and are listed here.
 
 - PL-01 Play reviewers sign in with any verified Google account (GA-01); no special
   reviewer account exists in Ahaarly. The Play Console **App access** notes say so.
+- PL-02..PL-05 are replaced by 24 HA-44 when spec 24 phase 1 ships: reviewers get one
+  reviewer voucher (up to 10 redemptions, 30-day validity) in the App access notes only,
+  created per review round and revoked after it; the steps become sign in, Settings >
+  Credits > Redeem voucher, then log a meal. The text below applies until then.
 - PL-02 Reviewers get an Anthropic API key from a separate Anthropic workspace used only
   for Play review, with a low monthly spend limit set in the Anthropic Console. The key
   appears only in the Play Console App access notes: never in the repo, the app, CI,
@@ -112,11 +116,12 @@ Re-read each Play Console form when filling it in; the questions change.
   > - Simple entries such as "250 ml water" or "lunch 600 kcal" work without AI.
   > - Back up to your own Google Drive.
   >
-  > AI estimates use Claude, by Anthropic. Buy credits in the app, or use your own
-  > Anthropic API key. New accounts get free starter credits.
+  > AI estimates use Claude, by Anthropic, paid for with credits you buy in the app.
+  > No Anthropic account needed.
   >
-  > Your meals, chats and photos stay on your phone. Ahaarly's server keeps only your
-  > account and basic profile.
+  > Your meals, chats and photos stay on your phone. What you send for an AI estimate
+  > passes through Ahaarly's server to Anthropic and is not stored by Ahaarly. The server
+  > keeps your account, basic profile, credit balance and usage counts.
   >
   > Nutrition figures are estimates, not medical advice. Ahaarly is for adults (18+).
 
@@ -176,9 +181,10 @@ Re-read each Play Console form when filling it in; the questions change.
     shared**. With the user's own key, the user starts each transfer to a provider they
     chose; with credits, Anthropic is Ahaarly's service provider. Re-read Play's
     definition of sharing and its exceptions when filling in the form; if they no longer
-    fit, that is a spec change before submitting. When credits ship (spec 24), check
-    whether the proxy's traffic also counts as processed ephemerally (HA-02 stores
-    nothing).
+    fit, that is a spec change before submitting. With hosted AI (spec 24) all of it
+    passes through Ahaarly's server, which stores none of it (HA-16): check whether
+    that counts as processed ephemerally, and add purchase history and per-account usage
+    counts as collected and linked (HA-83).
   - Audio is declared (row above) even though the phone's speech service, not Ahaarly,
     handles it. Why: over-declaring costs a line on the listing; under-declaring can cost
     a rejection.

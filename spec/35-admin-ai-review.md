@@ -28,6 +28,11 @@ automatically.
 
 ## Scope
 
+Hosted AI (spec 24, Approved 2026-12-16) adds a separate production Anthropic key for user
+requests (HA-30). Operator checks keep using each operator's own key as specified here and
+never charge user credits; whether checks may use the hosted key later is a separate
+decision.
+
 In: storing one Anthropic API key per allowlisted operator on the server, a per-draft AI
 check from the draft detail page, per-field suggestions with citations, applying the
 selected suggestions as a new draft revision, field-level source records for the values

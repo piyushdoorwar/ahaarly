@@ -11,9 +11,10 @@ describes or photographs food, Claude estimates it ([spec 06](06-claude.md)), th
 reviews every figure, and Confirm writes `NutritionRecord`s (and optional
 `HydrationRecord`s). Nothing reaches Health Connect without that review (CF-11).
 
-Claude is called directly from the phone with the user's own Anthropic API key. From
-the open beta (M10c), Play users can instead buy credits, and their requests go through a thin
-Ahaarly proxy ([24](24-hosted-ai-credits.md)).
+Users need no Anthropic account. The app builds every Claude request on the phone and
+sends it through a thin Ahaarly proxy, which charges the user's credits and forwards it to
+Anthropic with Ahaarly's key ([24](24-hosted-ai-credits.md)). Credits come from vouchers
+first and, in the Play build, from Google Play Billing packs.
 
 Users sign in with a verified Google account ([spec 19](19-google-auth.md)). A small
 first-party backend on AWS Lightsail + PostgreSQL ([spec 18](18-packaged-food-backend.md))
@@ -32,7 +33,7 @@ same code; the Play build drops the in-app updater (UP-09).
 | ID | Feature | Spec |
 |---|---|---|
 | P-01 | Health Connect nutrition write, idempotent | 03 |
-| P-02 | Settings: API key (encrypted); the app routes each request to a fast or deep model (06 MR) | 04, 06 |
+| P-02 | Settings: Credits (balance, lots, vouchers); the app routes each request to a pinned fast or deep model (06 MR, 24 HA-03) | 04, 06, 24 |
 | P-03 | Date picker; one chat thread per date; text and photos | 05 |
 | P-04 | Claude returns structured food proposals through tool use | 06 |
 | P-05 | Editable confirmation card; Confirm writes to Health Connect | 07 |
@@ -49,14 +50,14 @@ same code; the Play build drops the in-app updater (UP-09).
 | P-16 | First-party backend, VM, DB, and Android usage/crash observability via Cloudflare and Grafana | 21 |
 | P-17 | Shared catalog of packaged products from label photos, seeding, and admin review | 27 |
 | P-18 | Publishing on Google Play: Play build, store listing and policy forms, account deletion, closed test, production | 11 RL-14..RL-17, 12 UP-09, 19 GA-L1..GA-L3, new 23 |
-| P-19 | Hosted AI credits through Google Play Billing, next to bring-your-own-key (built in M10b, on sale from the open beta, M10c) | 24 |
+| P-19 | Hosted AI through the Ahaarly API with credits: vouchers and admin first (M8b), Google Play Billing packs next (built in M10b, on sale from the open beta, M10c). No bring-your-own-key | 24 |
 | P-20 | Controlled AI continuous learning: telemetry, recovery, reusable lessons, evaluation and approval | 33, 21, 22, 29 |
 
 ## Out of scope
 
 Storing chat threads, meal logs, or photos in PostgreSQL (they stay on-device and back up to
-Google Drive, P-11). Routing Claude API requests through the Ahaarly backend for users on their own key
-([spec 06](06-claude.md)); only credit users go through the proxy (24). Third-party product databases or
+Google Drive, P-11). Storing prompts, replies or images on the Ahaarly server: the hosted AI
+proxy forwards them and keeps only usage counts (24 HA-16). Bring-your-own Anthropic key (24 HA-01). Third-party product databases or
 lookup APIs, and scraping retailer apps ([spec 27](27-shared-food-catalog.md)). Widgets,
 push notifications, live multi-device sync, and localisation (UI is English only).
 
@@ -87,11 +88,12 @@ passing.
 | M6b | Google Drive backup | Daily backup appears under Restore from Drive in the app. Reinstall and restore brings back the exported data. |
 | M7 | First usable release | Tag `v0.1.0` after M6, release notes describe the features |
 | M8 | Play readiness | Spec 23 is Approved with the PL questions answered; the `play` build without the updater (UP-09), account deletion (GA-L1..GA-L3), first run without an API key, terms and health disclaimer are built; the RL-26..RL-29 tests pass; the AAB passes Play's pre-launch report |
+| M8b | Hosted AI with vouchers (spec 24 phase 1) | The app has no Anthropic key path; a tester with no Anthropic account redeems a voucher, logs a typed meal and a photo, and sees the credits used; the operator changes the key, rate card, limits and vouchers in admin without a deployment |
 | M9 | Play internal test | CI uploads the `play` AAB to the internal track; the store listing, Data safety, content rating and Health Connect declaration are submitted |
 | M10 | Play closed test | At least 12 testers opted in for 14 consecutive days (the Play rule for new personal developer accounts; check the current wording before starting); crashes and ANRs from the test are fixed |
-| M10b | Hosted AI credits, built during the closed test | Spec 24 Approved with prices from closed-test usage; the Play payments profile is set up; on the closed track, a license tester with no API key buys a credit pack, logs a meal through the proxy, and sees the balance drop; starter credits are granted once per account and device |
-| M10c | Open beta in India | Open testing on Play, available in India only, with a tester cap; the server account cap and waitlist (GA-09..GA-11) live; credits and starter credits on sale (M10b) with the starter budget cap (HA-06); the load test (PB-11), alerts (PB-12) and Cloudflare Tunnel health alerts (PB-L1) done; the review key retired |
-| M11 | Play production | Moved to production once the open beta shows the VM, review time and budget can take more users; the account cap stays as a safety valve; the site keeps serving the APK build with bring-your-own-key |
+| M10b | Play Billing credit packs (spec 24 phase 2), built during the closed test | Pack prices confirmed (HA-Q1); the Play payments profile is set up; on the closed track, a license tester buys each pack, logs a meal, and sees the balance drop; a refunded test purchase claws back its credits (HA-57) |
+| M10c | Open beta in India | Open testing on Play, available in India only, with a tester cap; the server account cap and waitlist (GA-09..GA-11) live; credit packs on sale (M10b); the load test (PB-11), alerts (PB-12) and Cloudflare Tunnel health alerts (PB-L1) done |
+| M11 | Play production | Moved to production once the open beta shows the VM, review time and budget can take more users; the account cap stays as a safety valve; the site keeps serving the APK build, which uses vouchers only (HA-50) |
 
 ## Risks
 
@@ -113,11 +115,11 @@ passing.
   background.
 - **R-05 Play review.** Health Connect permissions each need a justification, AI features
   fall under Play's AI-generated content policy, and reviewers must get past Google sign-in
-  and see the AI work without their own key (PL-Q3, PL-Q6, PL-Q7). A rejection delays M9
+  and see the AI work without paying, through a reviewer voucher (PL-Q3, PL-Q6, PL-Q7, HA-44). A rejection delays M9
   to M11, so these are settled in spec 23 before M9.
-- **R-06 New users need an Anthropic API key.** Most public users have none and do not
-  know what it costs. Without a clear first run (PL-Q2) and cost estimate (PL-Q16), many
-  will leave before logging a meal. Hosted credits (spec 24) are the long-term answer.
+- **R-06 AI costs the operator money.** With hosted AI every call is paid from Ahaarly's
+  key. The rate card, per-user and global daily caps, the Anthropic workspace spend limit
+  and the cost levers in specs 06 and 14 bound it (24 HA-21, HA-32, HA-35).
 
 ## Glossary
 

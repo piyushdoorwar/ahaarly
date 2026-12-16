@@ -96,6 +96,7 @@ flowchart TB
         Identity["Account, session, admission, report and deletion services"]
         Catalog["Barcode lookup · reviewed catalog and draft intake"]
         Admin["Protected admin · catalog review / accounts / reports / MCP"]
+        HostedAI["Planned · hosted AI proxy, credits, vouchers (spec 24)"]
         PG[("PostgreSQL 17 · identity and catalog schemas · sealed operator AI keys / AI check records")]
         Tunnel --> API
         API --> Identity
@@ -104,12 +105,17 @@ flowchart TB
         Identity --> PG
         Catalog --> PG
         Admin --> PG
+        API -.-> HostedAI
+        HostedAI -.->|"Planned · credits schema: ledger, rate card, vouchers"| PG
     end
 
     Edge -->|"Public and app API routes"| Tunnel
     Access -->|"Authenticated operator routes"| Tunnel
     Identity -->|"Verify Google ID tokens"| Google
     Admin -.->|"Admin-only AI check · product data only · operator key (setup pending)"| Claude
+    Core -.->|"Planned · same SDK request, Ahaarly session (replaces user key)"| Edge
+    HostedAI -.->|"Planned · forwarded stream, Ahaarly key, nothing stored"| Claude
+    HostedAI -.->|"Planned phase 2 · verify and consume Play purchases"| PlayBilling["Google Play Billing"]
     API -->|"Authenticated backend / VM / DB metrics"| Worker
     Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
     Edge -.->|"Web / HTTP analytics query definitions"| Grafana
@@ -303,7 +309,7 @@ unavailable without the isolated context. There is no foreground dependency on l
 | Accounts and catalog | Google sessions, admission/waitlist, reviewed products, protected admin, MCP, reply reports and account deletion | Account/capacity and rollout checks follow the specs. |
 | Observability | Edge diagnostics, backend metrics, anonymous AI summaries, dashboard definitions | New audience/learning dashboards and live data sources require their documented acceptance; no trusted learning cohort adapter. |
 | Controlled AI improvement | Isolated draft lifecycle, offline evaluation, review, worker restrictions, retention, monitoring and guarded execution foundations | Default-off; no production learning, autonomous prompt promotion or remote registry. |
-| Hosted AI and credits | Separate design in spec 24 | Draft; direct device-to-Claude path remains authoritative. |
+| Hosted AI and credits | Not built. Spec 24 approved 2026-12-16: the app's SDK calls a session-authenticated .NET pass-through to Anthropic with one admin-managed key; credits ledger, rate card, limits and vouchers in PostgreSQL (`credits` schema); Play Billing in phase 2 | Planned (dashed in the Mermaid reference); the direct device-to-Claude path with the user's key remains the built path until phase 1 ships. No Redis. |
 
 ### Architecture references
 
