@@ -99,20 +99,23 @@ data class OrphanRecord(val recordId: String, val name: String, val time: ZonedD
 private data class ChoiceAnswer(val text: String, val values: List<String>)
 
 data class ChatDraft(val text: String = "", val photos: List<File> = emptyList(), val dictated: Boolean = false,
-    val remainingPhotos: List<File> = emptyList()) {
+    val remainingPhotos: List<File> = emptyList(), val referenceText: String = "") {
     val allPhotos: List<File> get() = photos + remainingPhotos
 
     // RSI-06: keep the selected evidence isolated, never discard the other staged photos.
     internal fun selectEvidence(indices: List<Int>): ChatDraft {
         require(indices.isNotEmpty() && indices.distinct().size == indices.size && indices.all { it in photos.indices })
-        return copy(photos = photos.filterIndexed { index, _ -> index in indices },
-            remainingPhotos = photos.filterIndexed { index, _ -> index !in indices } + remainingPhotos)
+        return copy(text = "", dictated = false,
+            photos = photos.filterIndexed { index, _ -> index in indices },
+            remainingPhotos = photos.filterIndexed { index, _ -> index !in indices } + remainingPhotos,
+            referenceText = listOf(referenceText, text).filter(String::isNotBlank).distinct().joinToString("\n"))
     }
 
-    internal fun restoreEvidence(): ChatDraft = copy(photos = allPhotos, remainingPhotos = emptyList())
+    internal fun restoreEvidence(): ChatDraft = copy(text = "", dictated = false, photos = allPhotos, remainingPhotos = emptyList(),
+        referenceText = listOf(referenceText, text).filter(String::isNotBlank).distinct().joinToString("\n"))
 
     // Subsequent products need their own text/portion; never replay the first product's message.
-    internal fun afterCommitted(): ChatDraft? = remainingPhotos.takeIf { it.isNotEmpty() }?.let { ChatDraft(photos = it) }
+    internal fun afterCommitted(): ChatDraft? = remainingPhotos.takeIf { it.isNotEmpty() }?.let { ChatDraft(photos = it, referenceText = referenceText) }
 }
 
 data class ChatAction(
@@ -197,7 +200,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         viewModelScope.launch(draftWrites) {
             val saved = draftStore.load().mapValues { (_, draft) ->
                 ChatDraft(draft.text, draft.photos.map(photos::draftPhoto).filter(File::isFile), draft.dictated,
-                    draft.remainingPhotos.map(photos::draftPhoto).filter(File::isFile))
+                    draft.remainingPhotos.map(photos::draftPhoto).filter(File::isFile), draft.referenceText)
             }
             _drafts.value = saved + _drafts.value
             // The My Foods session (MF-Q11) shares the staging folder; keep its photos too.
@@ -208,7 +211,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     private fun setDrafts(value: Map<String, ChatDraft>) {
         _drafts.value = value
-        val snapshot = value.mapValues { (_, draft) -> SavedDraft(draft.text, draft.photos.map(File::getName), draft.dictated, draft.remainingPhotos.map(File::getName)) }
+        val snapshot = value.mapValues { (_, draft) -> SavedDraft(draft.text, draft.photos.map(File::getName), draft.dictated, draft.remainingPhotos.map(File::getName), draft.referenceText) }
         viewModelScope.launch(draftWrites) {
             try {
                 draftStore.save(snapshot)
@@ -243,7 +246,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
         setDrafts(_drafts.value + (chatId to selection.draft.selectEvidence(indices)))
         dismissProductPhotoSelection()
-        _action.value = ChatAction(labelHint = "Selected product ready. Remaining photos kept for later. Check your message before sending.")
+        _action.value = ChatAction(labelHint = "Selected product ready. Enter only this product’s amount or details. Other photos and original text are kept separately.")
     }
 
     internal fun restoreRemainingPhotos(chatId: String, expected: ChatDraft) {
