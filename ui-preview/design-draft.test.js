@@ -30,6 +30,12 @@ test("LK-36 approved shared scale and default gutter use the specified tokens",(
   assert.match(css,/--touch-target: 48px/);
   assert.match(css,/\.page-band \{\s*margin: var\(--space-s\) 0 0;/);
 });
+test("LK-33 dashboard groups use xl spacing and weekly cards use m spacing",()=>{
+  const views=read("views.js");
+  assert.match(views,/className:"dashboard-screen"\s*\+\s*\(week \? " dashboard-week" : ""\)/);
+  assert.match(css,/\.dashboard-screen \.body \{gap:var\(--space-xl\);\}/);
+  assert.match(css,/\.dashboard-screen\.dashboard-week \.body \{gap:var\(--space-m\);\}/);
+});
 test("LK-25 one approved design, with independent device and text controls",()=>{
   const html=read("index.html"), app=read("app.js");
   assert.doesNotMatch(html,/id="preview-(design|composer)"/);

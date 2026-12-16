@@ -928,7 +928,7 @@ const Ahaarly = (() => {
             ui.stepsRefreshing?node("status",{text:"Refreshing steps…",state:"running",live:true}):stepRead.detail&&node("status",{text:stepRead.detail,state:stepRead.failed?"failed":"waiting",live:true})
           ]), stat(steps, "No step data"))
       ]
-    ], { ...opts, className:"dashboard-screen", band: "Nutrition, hydration and activity", preBody: [node("structured", { className: "dashboard-period" }, [period])] });
+    ], { ...opts, className:"dashboard-screen" + (week ? " dashboard-week" : ""), band: "Nutrition, hydration and activity", preBody: [node("structured", { className: "dashboard-period" }, [period])] });
   }
 
   const privacy = [

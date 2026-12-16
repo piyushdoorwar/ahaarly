@@ -64,6 +64,9 @@ internal enum class DashboardPeriod(val label: String) {
     WEEK("Last 7 days"),
 }
 
+internal fun dashboardSectionSpacing(detail: DashboardSource?, period: DashboardPeriod) =
+    if (detail == null && period == DashboardPeriod.WEEK) AhaarlySpacing.m else AhaarlySpacing.xl
+
 internal enum class DashboardMetric(val label: String, val unit: String, val source: DashboardSource) {
     CALORIES("Calories", "kcal", DashboardSource.NUTRITION),
     PROTEIN("Protein", "g", DashboardSource.NUTRITION),
@@ -191,7 +194,7 @@ internal fun DashboardScreen(
                     Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(),
                     state = list,
                     contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
+                    verticalArrangement = Arrangement.spacedBy(dashboardSectionSpacing(detail, period)),
                 ) {
                     if (detail == null) {
                         pageBand("Dashboard", "Nutrition, hydration and activity", goBack)
