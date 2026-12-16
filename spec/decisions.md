@@ -1933,3 +1933,11 @@ the operator). Terms impact: none.
   (rejected for phase 1: settlement is asynchronous after the turn, and changing telemetry
   units requires coordinated Worker and Grafana dashboard updates).
   Terms impact: none.
+
+## 2026-12-16 Credits keeps a prominent primary Redeem voucher button (HA-70a, LK-25)
+
+- **Place **Redeem voucher** as a full-width primary button directly below the Available balance card on Settings > Credits (matching `ui-preview/`), rather than a navigation row at the bottom.**
+  Why: in phase 1 (before Play Billing), redeeming a voucher is the primary action users take
+  when opening Credits, especially on first run or after hitting `402`. Keeping it prominent
+  at the top of Credits matches the canonical browser preview (`LK-25`).
+  Terms impact: none.

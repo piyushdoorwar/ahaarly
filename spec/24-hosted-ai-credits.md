@@ -317,8 +317,9 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   link to Usage, and in the `play` build **Buy credits** (phase 2). First run (ST-16)
   explains that AI estimates use credits, that estimates are not medical advice, and
   offers Redeem voucher or (Play) Buy credits, or Skip.
-- HA-70a **Voucher redemption screen.** Credits has one **Redeem voucher** action that
-  opens a dedicated subpage with a code field and **Redeem** action. Accept the voucher
+- HA-70a **Voucher redemption screen.** Credits has one prominent primary **Redeem voucher**
+  button below the balance summary card that opens a dedicated subpage with a code field
+  and **Redeem** action. Accept the voucher
   code as entered; the server normalizes case, spaces and dashes (HA-40). Do not persist,
   log or include voucher codes in diagnostics. Lock submission and navigation dismissal
   while the request is pending. On success, clear the code, show the credits added and
