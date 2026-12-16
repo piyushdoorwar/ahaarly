@@ -76,11 +76,14 @@ internal static class CreditsEndpoints
 
         var approximate = await ComputeApproximateActionCostsAsync(db, rateCard, now, cancellation);
 
-        var recentRequests = (await db.HostedAiRequests.AsNoTracking()
-                .Where(r => r.UserId == user.Id && r.Status != "held")
-                .ToListAsync(cancellation))
-            .OrderByDescending(r => r.StartedAt)
-            .Take(50)
+        // Every summary refresh runs this, so take the latest 50 in SQL on PostgreSQL; SQLite (tests)
+        // cannot order a DateTimeOffset, so it orders in memory.
+        var settledRequests = db.HostedAiRequests.AsNoTracking()
+            .Where(r => r.UserId == user.Id && r.Status != "held");
+        var latestRequests = db.Database.IsNpgsql()
+            ? await settledRequests.OrderByDescending(r => r.StartedAt).Take(50).ToListAsync(cancellation)
+            : (await settledRequests.ToListAsync(cancellation)).OrderByDescending(r => r.StartedAt).Take(50).ToList();
+        var recentRequests = latestRequests
             .Select(r => new
             {
                 requestId = r.ClientRequestId,
