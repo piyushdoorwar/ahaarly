@@ -67,8 +67,13 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   3. request id not seen before for this account (`409` `duplicate_request`);
   4. body within the size cap, `model` on the active rate card, `max_tokens` at most the
      cap (16,000, CL-04), every client tool name on Ahaarly's allowlist, and server tools
-     only `web_search` (and only with the purpose that uses it, SC-06); otherwise `400`
-     `invalid_request` with a short reason;
+     only `web_search` (and only with the purpose that uses it, SC-06), and only
+     top-level request fields on an allowlist (`model`, `max_tokens`, `messages`, `system`,
+     `stream`, `tools`, `tool_choice`, `output_config`, `cache_control`, `fallbacks`,
+     `thinking`, `metadata`, `temperature`, `top_p`, `top_k`, `stop_sequences`); any other
+     field, such as `service_tier`, `speed`, `mcp_servers` or `container`, is refused
+     because it can change Anthropic's price or reach beyond Ahaarly's tools; otherwise
+     `400` `invalid_request` with a short reason (`disallowed_field` for a refused field);
   5. fewer than the per-user concurrency limit in flight (default 2; `429`
      `too_many_requests`);
   6. the user's daily credit cap not reached (`429` `daily_limit`, `Retry-After` until
@@ -81,6 +86,9 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   at the output rate, capped at the available balance. Holds and the balance update in
   one SQL transaction with a row lock on the account's balance, so parallel requests
   cannot overspend. *(test: two concurrent requests on a small balance)*
+  The daily totals the checks need (HA-11 checks 2 and 6) are SQL sums over today's
+  requests, not rows loaded into memory, so a request start costs the same however many
+  requests the day has.
 - HA-13 **Forward and stream.** The server forwards the body to Anthropic's Messages API
   with Ahaarly's key (HA-30), the `anthropic-version` header and only allowlisted
   `anthropic-beta` values, and streams Anthropic's bytes back unchanged. It reads the
