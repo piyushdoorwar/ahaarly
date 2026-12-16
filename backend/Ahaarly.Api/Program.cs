@@ -58,6 +58,8 @@ builder.Services.AddSingleton<HostedAiConfigCache>();
 builder.Services.AddSingleton<HostedAiKeyStore>();
 builder.Services.AddSingleton<CreditsLedger>();
 builder.Services.AddHostedService<CreditsMaintenanceService>();
+builder.Services.AddSingleton<VoucherAbuseTracker>();
+builder.Services.AddSingleton<VoucherService>();
 builder.Services.AddSingleton<HostedAiRateLimit>();
 builder.Services.AddSingleton<HostedAiProxyOptions>();
 builder.Services.AddSingleton<IHostedAnthropicTransport, HttpHostedAnthropicTransport>();
@@ -140,6 +142,7 @@ app.MapAiReports();
 app.MapAccountDeletion();
 app.MapProductLookup();
 app.MapHostedAiProxy();
+app.MapCreditsEndpoints();
 
 // WS-03: no indexing even for unauthorized, missing or disabled admin routes.
 app.Use((context, next) =>

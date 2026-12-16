@@ -78,6 +78,8 @@ internal sealed class AccountCredit : TrackedRow
     public string? OverrideReason { get; set; }
     public int DailyCapHits { get; set; }
     public DateTimeOffset? LastCapHitAt { get; set; }
+    public string? AcceptedTermsVersion { get; set; }
+    public DateTimeOffset? AcceptedTermsAt { get; set; }
 }
 
 /// <summary>HA-25, HA-26: one credit grant lot with IST expiry. UserId becomes null on account deletion (HA-81).</summary>

@@ -160,9 +160,11 @@ internal sealed class TelemetryReporter : BackgroundService
     private long creditsDiscrepanciesObserved;
     private long globalAiCapAlertsObserved;
     private int lastGlobalAiCapDayNumber;
+    private long voucherSpikeAlertsObserved;
 
     internal long CreditsDiscrepanciesObserved => Interlocked.Read(ref creditsDiscrepanciesObserved);
     internal long GlobalAiCapAlertsObserved => Interlocked.Read(ref globalAiCapAlertsObserved);
+    internal long VoucherSpikeAlertsObserved => Interlocked.Read(ref voucherSpikeAlertsObserved);
 
     public TelemetryReporter(
         IConfiguration configuration,
@@ -270,6 +272,23 @@ internal sealed class TelemetryReporter : BackgroundService
             Status: "http_503",
             StatusCode: 503,
             ExceptionClass: "Ahaarly.Api.Credits.GlobalDailyAiCapReached",
+            Frames: []);
+        errorQueue.Writer.TryWrite(payload);
+    }
+
+    internal void RecordVoucherFailureSpike()
+    {
+        Interlocked.Increment(ref voucherSpikeAlertsObserved);
+        if (settings is null)
+            return;
+        var payload = new BackendServerErrorPayload(
+            Kind: "server_error",
+            Environment: settings.Environment,
+            Version: settings.Version,
+            Route: "/api/credits/vouchers/redeem",
+            Status: "http_429",
+            StatusCode: 429,
+            ExceptionClass: "Ahaarly.Api.Credits.VoucherRedemptionFailureSpike",
             Frames: []);
         errorQueue.Writer.TryWrite(payload);
     }

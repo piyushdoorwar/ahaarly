@@ -266,6 +266,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         accountsCredit.HasKey(row => row.UserId);
         accountsCredit.Property(row => row.UserId).ValueGeneratedNever();
         accountsCredit.Property(row => row.OverrideReason).HasMaxLength(500);
+        accountsCredit.Property(row => row.AcceptedTermsVersion).HasMaxLength(32);
         accountsCredit.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
