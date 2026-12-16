@@ -67,7 +67,7 @@ Submission uses `POST /api/v1/catalog/drafts`. Browser approval uses
 `POST /admin/review/{barcode}/approve/{draftId}`.
 
 Cover `/admin` and its descendants with the same Cloudflare Access application and
-limit access to the operator's Google email. In the GitHub `production` environment,
+limit access to the operator's email, using the one-time PIN login method. In the GitHub `production` environment,
 set the secret `AHAARLY_ADMIN_ALLOWED_EMAILS` (comma-separated, no spaces) and the
 variables `AHAARLY_ACCESS_ISSUER` (`https://<team>.cloudflareaccess.com`) and
 `AHAARLY_ACCESS_AUDIENCE` (the application's AUD tag). The API deploy checks and

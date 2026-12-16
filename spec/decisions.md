@@ -1833,3 +1833,17 @@ key reset to the `ahaarly-upload` certificate was requested the same day and tak
 18 Dec 2026 12:25. Spec 23 PL-09 gains one sentence: after enrolling the existing key as
 the app signing key, register the separate upload key in Play Console before the first CI
 upload. Terms impact: none.
+
+## 2026-12-16 Cloudflare Access uses one-time PIN, not Google (SC-11)
+
+Decided by Piyush. `/admin` stays behind Cloudflare Access with an Allow policy for the
+operator's email, but the identity provider changes from Google to Cloudflare's one-time
+PIN. Why: the Google client "Cloudflare Access admin" lived in the same Google Cloud
+project as Ahaarly's sign-in, and Google adds each redirect URI's domain
+(`cloudflareaccess.com`, not ours) to the consent screen's authorised domains. That
+domain cannot be verified in Search Console and could stall or fail brand verification
+(PL-06). A one-time PIN needs no Google project and has fewer parts. Alternative
+considered: a separate Google project for Access (rejected as more work for the same
+result). The backend still checks the `email` claim against `Admin:AllowedEmails`, so
+authorisation is unchanged. Terms impact: none. Architecture impact: none (same Access
+application and trust boundary; the diagrams do not name the identity provider).

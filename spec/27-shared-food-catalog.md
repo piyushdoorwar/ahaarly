@@ -171,8 +171,9 @@ businesses only.
 
 ## Admin and review
 
-- SC-11 `/admin` stays behind Cloudflare Access with Google as the identity provider and an
-  Allow policy for the operator's email only. The backend also reads the `email` claim
+- SC-11 `/admin` stays behind Cloudflare Access with the one-time PIN identity provider (the
+  code goes to the operator's email; changed from Google 2026-12-16, see `decisions.md`)
+  and an Allow policy for the operator's email only. The backend also reads the `email` claim
   from the validated Access token (`Cf-Access-Jwt-Assertion`) and returns `403` unless it
   matches `Admin:AllowedEmails` (a GitHub secret the API deploy delivers to the VM, PB-07;
   never in the repo). An empty or
