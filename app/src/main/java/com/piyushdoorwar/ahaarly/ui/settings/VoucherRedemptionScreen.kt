@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
@@ -110,9 +111,13 @@ internal fun VoucherRedemptionScreen(
                         label = { Text("Voucher code") },
                         singleLine = true,
                         enabled = !pending && redemption.receipt == null,
+                        // HA-70a: a voucher code is never kept. Turning autocorrect off stops the keyboard from
+                        // learning it as a word.
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Characters,
+                            autoCorrectEnabled = false,
                             keyboardType = KeyboardType.Ascii,
+                            imeAction = ImeAction.Done,
                         ),
                     )
                     Text(
