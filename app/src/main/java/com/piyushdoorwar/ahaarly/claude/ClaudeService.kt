@@ -21,10 +21,10 @@ import com.anthropic.models.beta.messages.MessageCreateParams
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
-import com.piyushdoorwar.ahaarly.core.chat.ClaudeModel
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.Route
 import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
+import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -52,18 +52,36 @@ data class ClaudeReply(
 
 class ClaudeService internal constructor(
     private val loadTool: (String) -> String,
-    private val connect: (String) -> AnthropicClient,
+    private val connect: (String, String) -> AnthropicClient,
     private val closeStreamingClient: (AnthropicClient) -> Unit = { it.close() },
 ) {
     constructor(context: Context) : this(
         loadTool = { name -> context.assets.open("$name.json").bufferedReader().use { it.readText() } },
-        connect = ::client,
+        connect = { token, purpose -> client(token, purpose) },
     )
 
+    internal constructor(
+        loadTool: (String) -> String,
+        connect: (String) -> AnthropicClient,
+        closeStreamingClient: (AnthropicClient) -> Unit = { it.close() },
+    ) : this(loadTool, { token, _ -> connect(token) }, closeStreamingClient)
+
     companion object {
-        /** The client the app uses; CL-05f's live check uses the same one. */
-        internal fun client(key: String): AnthropicClient =
-            AnthropicOkHttpClient.builder().apiKey(key).logLevel(LogLevel.OFF).build()
+        internal const val DEFAULT_PURPOSE = "chat"
+
+        /** The client sends the Ahaarly session only to the hosted proxy, never to Anthropic. */
+        internal fun client(
+            sessionToken: String,
+            purpose: String = DEFAULT_PURPOSE,
+            baseUrl: String = "${AuthConfig.BASE_URL}/api/ai",
+        ): AnthropicClient = AnthropicOkHttpClient.builder()
+            .baseUrl(baseUrl)
+            .authToken(sessionToken)
+            .putHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+            .putHeader("Ahaarly-Purpose", purpose)
+            .maxRetries(0)
+            .logLevel(LogLevel.OFF)
+            .build()
     }
 
     // CL-19: the opt-in experiment owns a client only for this sequential chat turn.
@@ -74,10 +92,10 @@ class ClaudeService internal constructor(
         var client: AnthropicClient? = null
     }
 
-    internal suspend fun <T> withTurnClient(key: String, reuse: Boolean = false, block: suspend () -> T): T {
+    internal suspend fun <T> withTurnClient(sessionToken: String, reuse: Boolean = false, block: suspend () -> T): T {
         // Keep the existing production baseline until lifecycle and latency acceptance.
         if (!reuse) return block()
-        val scope = TurnClient(this, key)
+        val scope = TurnClient(this, sessionToken)
         try {
             return withContext(scope) { block() }
         } finally {
@@ -98,38 +116,26 @@ class ClaudeService internal constructor(
         logTools + mapper.readValue(RequestPlan.labelPhotoChatSchema(loadTool(RequestPlan.LABEL_PHOTO_TOOL)), BetaToolUnion::class.java)
     }
 
-    suspend fun models(key: String): List<ClaudeModel> = withContext(Dispatchers.IO) {
-        val client = connect(key)
-        try {
-            client.models().list().autoPager().map { info ->
-                // MR-02: usable only with images, strict tools (structured outputs) and effort.
-                val usable = info.capabilities().map { it.imageInput().supported() && it.structuredOutputs().supported() &&
-                    it.effort().supported() }.orElse(null)
-                ClaudeModel(info.id(), info.displayName(), usable)
-            }
-        } finally {
-            client.close()
-        }
-    }
-
     suspend fun reply(
-        key: String,
+        sessionToken: String,
         route: Route,
         messages: List<JsonObjectMessage>,
         onText: (String) -> Unit = {},
         system: JsonArray = RequestPlan.system(),
         labelPhotoFallback: Boolean = false,
+        purpose: String = DEFAULT_PURPOSE,
         onComplete: suspend (ClaudeReply) -> Unit = {},
-    ): ClaudeReply = tagged(route) { streamingReply(key, route, messages, onText, system,
-        if (labelPhotoFallback) labelChatTools else logTools, onComplete) }
+    ): ClaudeReply = tagged(route) { streamingReply(sessionToken, route, messages, onText, system,
+        if (labelPhotoFallback) labelChatTools else logTools, purpose, onComplete) }
 
     suspend fun foodReply(
-        key: String, route: Route, messages: List<JsonObjectMessage>,
+        sessionToken: String, route: Route, messages: List<JsonObjectMessage>,
+        purpose: String = "my_food",
         onComplete: suspend (ClaudeReply) -> Unit = {}, onText: (String) -> Unit,
-    ) = tagged(route) { streamingReply(key, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools, onComplete) }
+    ) = tagged(route) { streamingReply(sessionToken, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools, purpose, onComplete) }
 
     /** SC-06: isolated one-shot server search. Never attach chat, profile, photos or log. */
-    internal suspend fun searchBarcode(key: String, route: Route, barcode: String,
+    internal suspend fun searchBarcode(sessionToken: String, route: Route, barcode: String,
         onComplete: suspend (ClaudeReply) -> Unit = {}): MyFood? = tagged(route) {
         withContext(Dispatchers.IO) {
             val request = CitedProductSearch.request(barcode)
@@ -141,7 +147,7 @@ class ClaudeService internal constructor(
                 .tools(listOf(mapper.readValue(CitedProductSearch.tool, BetaToolUnion::class.java)))
                 .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
                 .build()
-            val client = connect(key)
+            val client = connect(sessionToken, "barcode_web_search")
             try {
                 val raw = client.beta().messages().withRawResponse().create(params)
                 val reply = raw.parse()
@@ -163,8 +169,8 @@ class ClaudeService internal constructor(
 
     /** Spec 14, MR-06: a short chat title on the fast tier, low effort, no tools. */
     suspend fun title(
-        key: String, route: Route, transcript: String, onComplete: suspend (ClaudeReply) -> Unit = {},
-    ): ClaudeReply = tagged(route) { titleCall(key, route, transcript, onComplete) }
+        sessionToken: String, route: Route, transcript: String, onComplete: suspend (ClaudeReply) -> Unit = {},
+    ): ClaudeReply = tagged(route) { titleCall(sessionToken, route, transcript, onComplete) }
 
     /** OB-06a: failed calls carry the route's tier so telemetry can report it. */
     private suspend fun <T> tagged(route: Route, call: suspend () -> T): T = try {
@@ -176,7 +182,7 @@ class ClaudeService internal constructor(
     }
 
     private suspend fun titleCall(
-        key: String, route: Route, transcript: String, onComplete: suspend (ClaudeReply) -> Unit,
+        sessionToken: String, route: Route, transcript: String, onComplete: suspend (ClaudeReply) -> Unit,
     ): ClaudeReply = withContext(Dispatchers.IO) {
         val params = MessageCreateParams.builder()
             .model(route.model)
@@ -185,7 +191,7 @@ class ClaudeService internal constructor(
             .addUserMessage(transcript)
             .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
             .build()
-        val client = connect(key)
+        val client = connect(sessionToken, "title")
         try {
             val raw = client.beta().messages().withRawResponse().create(params)
             val reply = raw.parse()
@@ -206,8 +212,8 @@ class ClaudeService internal constructor(
     }
 
     private suspend fun streamingReply(
-        key: String, route: Route, messages: List<JsonObjectMessage>, onText: (String) -> Unit,
-        system: JsonArray, tools: List<BetaToolUnion>, onComplete: suspend (ClaudeReply) -> Unit,
+        sessionToken: String, route: Route, messages: List<JsonObjectMessage>, onText: (String) -> Unit,
+        system: JsonArray, tools: List<BetaToolUnion>, purpose: String, onComplete: suspend (ClaudeReply) -> Unit,
     ): ClaudeReply =
         withContext(Dispatchers.IO) {
             val params = MessageCreateParams.builder()
@@ -224,8 +230,8 @@ class ClaudeService internal constructor(
                 .fallbacks(BetaFallbacksParam.ofDefault())
                 .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
                 .build()
-            val scope = coroutineContext[TurnClient]?.takeIf { it.owner === this@ClaudeService && it.credential == key }
-            val client = scope?.client ?: connect(key).also { if (scope != null) scope.client = it }
+            val scope = coroutineContext[TurnClient]?.takeIf { it.owner === this@ClaudeService && it.credential == sessionToken }
+            val client = scope?.client ?: connect(sessionToken, purpose).also { if (scope != null) scope.client = it }
             try {
                 runInterruptible { client.beta().messages().withRawResponse().createStreaming(params) }.use { raw ->
                     val accumulator = BetaMessageAccumulator.create()

@@ -160,7 +160,7 @@ class SkillValidationTest {
     }
 
     @Test fun `RSI-05 unchanged invalid inputs stop even with new tool IDs and reordered fields`() {
-        val route = ModelRouting.chat(emptyList(), newPhotos = false)
+        val route = ModelRouting.chat(newPhotos = false)
         val budget = SkillLimits.CorrectionBudget()
         val issues = listOf(SkillIssue("exclusive_volume", "drinks[0]", "choose one"))
         fun call(id: String, args: String) = listOf(Json.decodeFromString<JsonObject>(
@@ -180,7 +180,7 @@ class SkillValidationTest {
     }
 
     @Test fun `RSI-05 uncertainty and denial stop without asserting an unverified write outcome`() {
-        val route = ModelRouting.chat(emptyList(), newPhotos = false)
+        val route = ModelRouting.chat(newPhotos = false)
         for (code in listOf("uncertain_mutation", "definitive_denial", "contract_defect")) {
             val issues = listOf(SkillIssue(code, "operation", "fixture"))
             val decision = SkillLimits.CorrectionBudget().reject(route, issues = issues)
@@ -197,7 +197,7 @@ class SkillValidationTest {
         // Exercise the same pure validator, result builder and budget used by Day Chat.
         val replies = listOf(water, water.copy(volume_ml = 250.0)).iterator()
         val budget = SkillLimits.CorrectionBudget()
-        val route = ModelRouting.chat(emptyList(), newPhotos = true)
+        val route = ModelRouting.chat(newPhotos = true)
         val blocks = mutableListOf<JsonObject>()
         val proposals = mutableListOf<ValidatedDrink>()
         var usage = 0

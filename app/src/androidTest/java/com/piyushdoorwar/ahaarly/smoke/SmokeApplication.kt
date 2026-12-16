@@ -32,7 +32,7 @@ import kotlinx.serialization.json.Json
 class SmokeApplication : AhaarlyApp() {
     internal val exportedFile get() = File(cacheDir, "navigation-smoke-backup.json")
     private val user = RemoteUserSummary("00000000-0000-0000-0000-000000000001",
-        "smoke@example.invalid", "Smoke User", seenNotices = listOf(AuthConfig.NOTICE_AI_SETUP,
+        "smoke@example.invalid", "Smoke User", seenNotices = listOf(AuthConfig.NOTICE_HOSTED_AI,
             AuthConfig.NOTICE_QUICK_ENTRY, AuthConfig.NOTICE_NUTRITION_PROMPT), googleSubjectHash = "0".repeat(64))
     private val sessionValue = "invented-smoke-session"
     override fun createContainer(): AppContainer {

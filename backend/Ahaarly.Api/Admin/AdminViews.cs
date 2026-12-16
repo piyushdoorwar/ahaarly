@@ -150,7 +150,7 @@ internal static partial class AdminViews
     internal static IResult HostedAiUsers(IReadOnlyList<HostedAiUserRow> users, string query, int page, int total, bool hasNext)
     {
         var rows = string.Join("", users.Select(user => $"""
-            <tr><td>{H(user.Email)}</td><td>{Date(user.JoinedAt)}</td><td>{Date(user.LastActiveAt)}</td>
+            <tr><td><a href="/admin/users/{user.Id}">{H(user.Email)}</a></td><td>{Date(user.JoinedAt)}</td><td>{Date(user.LastActiveAt)}</td>
             <td>{CreditsUnits.FormatTwoDecimals(user.BalanceMicro)}</td>
             <td>{CreditsUnits.FormatTwoDecimals(user.CreditsUsed30DaysMicro)}</td><td>{user.AiCalls30Days:N0}</td>
             <td>{(user.LastPaymentAt is { } paid ? Date(paid) : "—")}</td>
@@ -544,7 +544,8 @@ internal static partial class AdminViews
             var db = http.RequestServices.GetRequiredService<CatalogDb>();
             var pending = await db.Drafts.AsNoTracking().CountAsync(row => row.ReviewedAt == null, http.RequestAborted);
             var path = http.Request.Path;
-            var current = path.StartsWithSegments("/admin/catalog-demand") ? "demand"
+            var current = path.StartsWithSegments("/admin/hosted-ai/overview") ? "hosted-ai-overview"
+                : path.StartsWithSegments("/admin/catalog-demand") ? "demand"
                 : path.StartsWithSegments("/admin/catalog") ? "catalog"
                 : path.StartsWithSegments("/admin/review") ? "review"
                 : path.StartsWithSegments("/admin/learning") ? "learning"
@@ -570,6 +571,7 @@ internal static partial class AdminViews
                 "vouchers" => "Create and manage hosted AI credit vouchers.",
                 "users" => "Review account balances and hosted AI usage.",
                 "hosted-ai" => "Manage the production Anthropic credential for hosted AI.",
+                "hosted-ai-overview" => "Review hosted AI credit, request and provider cost totals.",
                 "ai" => "Manage your own key for checking drafts with AI.",
                 "deletions" => "Manage verified account deletion requests.",
                 _ => "Manage packaged foods available to barcode scans.",
@@ -599,6 +601,7 @@ internal static partial class AdminViews
                     {Nav("reports", "/admin/reports", "Reports", "report")}
                     {Nav("ai", "/admin/settings/ai", "AI check settings", "key")}
                     {Nav("hosted-ai", "/admin/settings/hosted-ai", "Hosted AI settings", "key")}
+                    {Nav("hosted-ai-overview", AdminHostedAiOverviewEndpoints.Path, "Hosted AI overview", "analytics")}
                     {Nav("vouchers", "/admin/vouchers", "Vouchers", "key")}
                     {Nav("users", "/admin/users", "Hosted AI users", "group")}
                     {Nav("deletions", "/admin/account-deletions", "Account deletions", "delete")}

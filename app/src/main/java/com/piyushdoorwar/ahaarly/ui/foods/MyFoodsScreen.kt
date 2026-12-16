@@ -98,7 +98,8 @@ fun MyFoodsScreen(
     openChat: (FoodReference?, MyFood?, Boolean, Boolean) -> Unit,
     resumeChat: () -> Unit = {},
     openSeeding: () -> Unit = {},
-    needsApiKey: Boolean = false,
+    creditBalance: Long? = null,
+    onViewCredits: (() -> Unit)? = null,
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val catalogReceipts by vm.catalogReceipts.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -134,8 +135,6 @@ fun MyFoodsScreen(
     var barcodeActions by rememberSaveable { mutableStateOf(false) }
     val bandBarcode = remember { FocusRequester() }
     val pinnedBarcode = remember { FocusRequester() }
-    val bandAdd = remember { FocusRequester() }
-    val pinnedAdd = remember { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
     var recheck by remember { mutableStateOf<FoodReference?>(null) }
     var match by remember { mutableStateOf<BarcodeMatch?>(null) }
@@ -165,7 +164,7 @@ fun MyFoodsScreen(
         .sortedBy { it.food.name?.lowercase() }
     val selected = foods.firstOrNull { it.id == selectedId }
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
-        onDelete = { vm.requestDeletion(selected) }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false, false) } },
+        onDelete = { vm.requestDeletion(selected) }, onUpdate = { selectedId = null; openChat(selected, null, false, false) },
         barcodeMatch = selected.id == matchedSavedId,
         catalogStatus = catalogReceipts.firstOrNull { it.foodId == selected.id }?.state,
         onShareCatalog = if (vm.canReviewSavedCatalog(selected.food)) ({ vm.shareReviewedSavedFood(selected) }) else null,
@@ -185,16 +184,12 @@ fun MyFoodsScreen(
         val actions: @Composable () -> Unit = {
             val band = LocalHeaderIconColor.current != null
             val barcodeOpener = if (band) bandBarcode else pinnedBarcode
-            val addOpener = if (band) bandAdd else pinnedAdd
             HeaderIcon(AppIcons.packagedFood, "Barcode", Modifier.focusRequester(barcodeOpener)) {
                 modalFocus.capture(barcodeOpener, if (band) pinnedBarcode else bandBarcode)
                 if (canSeed) barcodeActions = true else barcodeOpen = true
             }
-            HeaderIcon(AppIcons.add, "Add food", Modifier.focusRequester(addOpener)) {
-                if (needsApiKey) {
-                    modalFocus.capture(addOpener, if (band) pinnedAdd else bandAdd)
-                    addManually = true
-                } else openChat(null, null, false, false)
+            HeaderIcon(AppIcons.add, "Add food") {
+                openChat(null, null, false, false)
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -427,8 +422,8 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
 fun FoodEditorChatScreen(
     vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit,
     onSeedSubmitted: (alreadyListed: Boolean) -> Unit = {},
-    needsApiKey: Boolean = false,
-    onAiForDraft: () -> Unit = openAiSetup,
+    creditBalance: Long? = null,
+    onViewCredits: (() -> Unit)? = null,
 ) {
     val session by vm.session.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -453,7 +448,6 @@ fun FoodEditorChatScreen(
     var sharing by remember(session.id) { mutableStateOf<Pair<MyFood, CatalogDraftReview>?>(null) }
     var reviewedFood by remember(session.id) { mutableStateOf<MyFood?>(null) }
     val reviewOpener = remember(session.id) { FocusRequester() }
-    val manualOpener = remember(session.id) { FocusRequester() }
     val reviewFocus = rememberModalFocusOwner()
     reviewFocus.RestoreWhenClosed(review || sharing != null || saving)
     var submittingSeed by remember(session.id) { mutableStateOf(false) }
@@ -493,11 +487,6 @@ fun FoodEditorChatScreen(
     val showLabelGuidance = session.captureMode && !session.hasProposal
     val pendingSend = session.action.pendingSend?.takeIf { it.visibleIn(session.id, turns.map(FoodTurn::id)) }
     val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance, pendingSend != null).count { it }
-    if (needsApiKey && session.action.needsKey) AlertDialog(
-        onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
-        text = { Text("Your text and photos will stay in the draft. You can also enter food details manually.") },
-        confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); onAiForDraft() }) { Text("Set up AI") } },
-        dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
     val follow = !list.canScrollForward
 
     fun close() {
@@ -623,9 +612,8 @@ fun FoodEditorChatScreen(
                     ?: "Share a label, food photo, or nutrition details. A barcode is optional.", color = colors.muted)
             }
         }
-        if (needsApiKey && !session.seeding && !session.hasProposal) TextButton(enabled = !session.action.busy && !saving,
-            modifier = Modifier.focusRequester(manualOpener),
-            onClick = { reviewFocus.capture(manualOpener); review = true }) { Text("Enter food details manually") }
+        if (!session.seeding && !session.hasProposal) TextButton(enabled = !session.action.busy && !saving,
+            onClick = { review = true }) { Text("Enter food details manually") }
         val captureSelection by vm.capturePhotoSelection.collectAsStateWithLifecycle()
         captureSelection?.takeIf { it.sessionId == session.id && it.draft == session.draft && !session.action.busy }?.let { selection ->
             ProductPhotoSelectionDialog(selection.draft, selection.choices, vm::dismissCapturePhotoSelection) { indices ->
@@ -639,7 +627,8 @@ fun FoodEditorChatScreen(
         ChatComposer(if (pendingSend?.fromComposer == true) ChatDraft() else session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
-            focusRequester = composerFocus, canStopReply = session.action.canStopReply && !saving, needsApiKey = needsApiKey)
+            focusRequester = composerFocus, canStopReply = session.action.canStopReply && !saving,
+            creditBalance = creditBalance, onViewCredits = onViewCredits)
     }
     attachDraftBarcode?.let { expected ->
         BarcodeAssociationSheet(expected.label, onClose = { attachDraftBarcode = null },

@@ -43,6 +43,8 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
+import com.piyushdoorwar.ahaarly.claude.claudeFailure
 import com.piyushdoorwar.ahaarly.data.db.recordUsage
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.barcode.MissAction
@@ -95,16 +97,23 @@ internal fun BarcodeLookup(
     LaunchedEffect(searchRequest) {
         val barcode = searchRequest ?: return@LaunchedEffect
         try {
-            val key = app.container.keys.useSaved()
-            if (key == null) { error = "Add an Anthropic API key in Settings to search the web."; return@LaunchedEffect }
-            val route = ModelRouting.chat(app.container.settings.values.first().models, newPhotos = false)
-            val food = app.container.claude.searchBarcode(key, route, barcode,
+            val session = app.container.sessions.useSaved()
+            if (session == null) { error = "Sign in again to search the web."; return@LaunchedEffect }
+            val route = ModelRouting.chat(newPhotos = false)
+            val food = app.container.claude.searchBarcode(session, route, barcode,
                 app.container.database.dayDao().recordUsage("barcode_web_search", route))
             if (food == null) error = "No matching cited product with complete nutrition was found. Photograph the label or enter details manually."
             else latestMatch(BarcodeMatch(food, webResult = true))
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { error = "Web search could not complete. Try again, photograph the label or enter details manually." }
-        finally { searchRequest = null }
+        catch (e: Exception) {
+            val failure = claudeFailure(e)
+            if (ReplyFailure.needsCredits(failure.reason)) app.container.requestInsufficientCreditsPrompt()
+            error = if (ReplyFailure.needsCredits(failure.reason)) ReplyFailure.message(failure.reason)
+                else "Web search could not complete. Try again, photograph the label or enter details manually."
+        } finally {
+            app.container.requestCreditsRefresh()
+            searchRequest = null
+        }
     }
 
     LaunchedEffect(request) {
@@ -194,7 +203,7 @@ internal fun BarcodeLookup(
 
     if (confirmSearch) {
         AlertDialog(onDismissRequest = { confirmSearch = false }, title = { Text("Search the web?") },
-            text = { Text("Claude will search for this barcode using your own API key, up to three searches plus token charges. Only the barcode and product research instructions are sent. Verify the source before saving.") },
+            text = { Text("Claude will search for this barcode using credits. Only the barcode and product research instructions are sent. Verify the source before saving.") },
             confirmButton = { TextButton(onClick = { confirmSearch = false; error = null; searchRequest = code }) { Text("Search the web") } },
             dismissButton = {
                 val cancelFocus = rememberModalEntryFocus()

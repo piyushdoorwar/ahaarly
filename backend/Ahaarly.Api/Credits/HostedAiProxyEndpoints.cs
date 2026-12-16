@@ -127,19 +127,28 @@ internal static partial class HostedAiProxyEndpoints
         // HA-17 / PB-10: per-account AI rate limit in addition to general AccountRateLimit.
         using var aiLease = aiRateLimit.Acquire(user.Id);
         if (!aiLease.IsAcquired)
+        {
+            await RecordPauseCountAsync(db, CreditsUnits.IstDay(db.Now()), "too_many_requests", cancellation);
             return AccountRateLimit.Rejected(http.Response, aiLease);
+        }
 
         // HA-11 check 1: account active and hosted AI not blocked for it (before global pause check).
         var accountRow = await db.AccountCredits.AsNoTracking()
             .SingleOrDefaultAsync(a => a.UserId == user.Id, cancellation);
         if (accountRow is { AiBlocked: true })
+        {
+            await RecordPauseCountAsync(db, CreditsUnits.IstDay(db.Now()), "ai_blocked", cancellation);
             return ProxyError(403, "ai_blocked", "AI is not available for this account.");
+        }
 
         // HA-11 check 2: hosted AI switched on, active key present, and global daily cap not reached.
         var (rateCard, settings) = await configCache.GetActiveAsync(db, cancellation);
         var activeKey = await keyStore.ReadCredentialAsync(db, cancellation);
         if (!settings.HostedAiOn || activeKey is null)
+        {
+            await RecordPauseCountAsync(db, CreditsUnits.IstDay(db.Now()), "ai_paused", cancellation);
             return ProxyError(503, "ai_paused", "AI is paused right now.");
+        }
 
         var now = db.Now();
         var dayStart = CreditsUnits.IstDayStart(CreditsUnits.IstDay(now));
@@ -147,6 +156,7 @@ internal static partial class HostedAiProxyEndpoints
         if (globalTodayMicro >= settings.GlobalDailyCapMicro)
         {
             telemetry.RecordGlobalAiCapReached(CreditsUnits.IstDay(now));
+            await RecordPauseCountAsync(db, CreditsUnits.IstDay(now), "ai_paused", cancellation);
             return ProxyError(503, "ai_paused", "AI is paused right now.");
         }
 
@@ -194,10 +204,23 @@ internal static partial class HostedAiProxyEndpoints
 
         if (!holdAttempt.Succeeded)
         {
+            var pauseReason = holdAttempt.Rejection switch
+            {
+                HoldRejectionKind.AiBlocked => "ai_blocked",
+                HoldRejectionKind.GlobalCapReached => "ai_paused",
+                HoldRejectionKind.TooManyRequests => "too_many_requests",
+                HoldRejectionKind.DailyLimitReached => "daily_limit",
+                HoldRejectionKind.InsufficientCredits => "insufficient_credits",
+                _ => null,
+            };
+            if (pauseReason is not null)
+                await RecordPauseCountAsync(db, CreditsUnits.IstDay(now), pauseReason, cancellation);
+            if (holdAttempt.Rejection == HoldRejectionKind.GlobalCapReached)
+                telemetry.RecordGlobalAiCapReached(CreditsUnits.IstDay(now));
             return holdAttempt.Rejection switch
             {
                 HoldRejectionKind.AiBlocked => ProxyError(403, "ai_blocked", "AI is not available for this account."),
-                HoldRejectionKind.GlobalCapReached => RecordPauseAndReturn(telemetry, CreditsUnits.IstDay(now)),
+                HoldRejectionKind.GlobalCapReached => ProxyError(503, "ai_paused", "AI is paused right now."),
                 HoldRejectionKind.DuplicateRequest => ProxyError(409, "duplicate_request", "Duplicate request id."),
                 HoldRejectionKind.TooManyRequests => ProxyError(429, "too_many_requests", "Too many concurrent AI requests."),
                 HoldRejectionKind.DailyLimitReached => DailyLimitError(http, holdAttempt.RetryAfterSeconds ?? 60),
@@ -692,10 +715,30 @@ internal static partial class HostedAiProxyEndpoints
         return allowed;
     }
 
-    private static IResult RecordPauseAndReturn(TelemetryReporter telemetry, DateOnly istDay)
+    private static async Task RecordPauseCountAsync(CatalogDb db, DateOnly day, string reason,
+        CancellationToken cancellation)
     {
-        telemetry.RecordGlobalAiCapReached(istDay);
-        return ProxyError(503, "ai_paused", "AI is paused right now.");
+        var now = db.Now();
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO credits.daily_pause_counts
+                    ("Day", "Reason", "Count", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
+                VALUES ({day}, {reason}, 1, {now}, {db.Actor}, {now}, {db.Actor})
+                ON CONFLICT ("Day", "Reason") DO UPDATE
+                SET "Count" = credits.daily_pause_counts."Count" + 1,
+                    "UpdatedAt" = {now}, "UpdatedBy" = {db.Actor}
+                """, cancellation);
+            return;
+        }
+
+        var aggregate = await db.HostedAiPauseCounts.SingleOrDefaultAsync(
+            row => row.Day == day && row.Reason == reason, cancellation);
+        if (aggregate is null)
+            db.HostedAiPauseCounts.Add(new HostedAiPauseCount { Day = day, Reason = reason, Count = 1 });
+        else
+            aggregate.Count++;
+        await db.SaveChangesAsync(cancellation);
     }
 
     private static IResult DailyLimitError(HttpContext http, int retryAfterSeconds)

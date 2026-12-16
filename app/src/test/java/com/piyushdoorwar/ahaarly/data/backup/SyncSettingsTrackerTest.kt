@@ -10,7 +10,7 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 
 class SyncSettingsTrackerTest {
-    private val initial = Settings(emptyList(), null, 30)
+    private val initial = Settings(photoDays = 30)
 
     @Test fun DS_01_backed_up_preferences_and_profile_are_projected() {
         val before = backedUpSettings(initial).associateBy { it.id }

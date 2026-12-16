@@ -206,3 +206,11 @@ internal sealed class AccountLookupCount : TrackedRow
     public DateOnly Day { get; init; }
     public int Count { get; set; }
 }
+
+/// <summary>HA-64: bounded daily aggregate of hosted-AI requests rejected or paused by reason.</summary>
+internal sealed class HostedAiPauseCount : TrackedRow
+{
+    public DateOnly Day { get; init; }
+    public required string Reason { get; init; }
+    public long Count { get; set; }
+}

@@ -51,7 +51,7 @@ class RepositoryReliabilityTest {
     private lateinit var health: FakeHealth
     private lateinit var drinks: DrinkRepository
     private lateinit var sync: EntrySyncRepository
-    private val settings = MutableStateFlow(Settings(emptyList(), null, 7, hydrationSync = true))
+    private val settings = MutableStateFlow(Settings(photoDays = 7, hydrationSync = true))
     private val date = LocalDate.parse("2026-12-10")
     private val zone = ZoneOffset.UTC
     private val time = date.atTime(12, 0).toInstant(zone).toEpochMilli()

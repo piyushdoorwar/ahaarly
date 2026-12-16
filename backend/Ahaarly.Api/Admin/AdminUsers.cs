@@ -1,6 +1,8 @@
 using System.Globalization;
 using Ahaarly.Api.Catalog;
 using Ahaarly.Api.Credits;
+using Ahaarly.Api.Identity;
+using Ahaarly.Api.Operations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ahaarly.Api.Admin;
@@ -21,8 +23,13 @@ internal static class AdminUserEndpoints
     private const int PageSize = 50;
     private const int MaxPage = 100_000;
 
-    internal static void MapAdminUsers(this RouteGroupBuilder admin) =>
+    internal static void MapAdminUsers(this RouteGroupBuilder admin)
+    {
         admin.MapGet("/users", List);
+        admin.MapGet("/users/{id:guid}", Detail);
+        admin.MapPost("/users/{id:guid}/adjust", Adjust);
+        admin.MapPost("/users/{id:guid}/access", UpdateAccess);
+    }
 
     private static async Task<IResult> List(HttpContext http, CatalogDb db, TimeProvider time, CancellationToken ct)
     {
@@ -53,7 +60,7 @@ internal static class AdminUserEndpoints
         var hasNext = users.Length > PageSize;
         var visibleUsers = users.Take(PageSize).ToArray();
         var userIds = visibleUsers.Select(user => user.Id).ToArray();
-        if (userIds.Length == 0) return AdminViews.HostedAiUsers([], search, page, total, hasNext);
+        if (userIds.Length == 0)         return AdminViews.HostedAiUsers([], search, page, total, hasNext);
 
         var credits = await db.AccountCredits.AsNoTracking()
             .Where(row => userIds.Contains(row.UserId))
@@ -93,5 +100,97 @@ internal static class AdminUserEndpoints
                 credit?.AiBlocked ?? false);
         }).ToArray();
         return AdminViews.HostedAiUsers(rows, search, page, total, hasNext);
+    }
+
+    private static async Task<IResult> Detail(Guid id, CatalogDb db, HostedAiConfigCache config,
+        TimeProvider time, CancellationToken ct)
+    {
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
+        if (user is null) return AdminViews.Problem("Account not found.", 404);
+        var credit = await db.AccountCredits.AsNoTracking().SingleOrDefaultAsync(row => row.UserId == id, ct);
+        var (_, activeLimits) = await config.GetActiveAsync(db, ct);
+        var lots = await db.CreditLots.AsNoTracking().Where(row => row.UserId == id)
+            .OrderByDescending(row => row.GrantedAt).Take(100).ToArrayAsync(ct);
+        var ledger = await db.CreditLedgerEntries.AsNoTracking().Where(row => row.UserId == id)
+            .OrderByDescending(row => row.CreatedAt).Take(200).ToArrayAsync(ct);
+        var vouchers = await db.VoucherRedemptions.AsNoTracking().Where(row => row.UserId == id)
+            .OrderByDescending(row => row.RedeemedAt).Take(100).ToArrayAsync(ct);
+        var since = time.GetUtcNow() - TimeSpan.FromDays(90);
+        var requests = await db.HostedAiRequests.AsNoTracking()
+            .Where(row => row.UserId == id && row.StartedAt >= since)
+            .OrderByDescending(row => row.StartedAt).Take(500).ToArrayAsync(ct);
+        var lookupCounts = await db.AccountLookupCounts.AsNoTracking()
+            .Where(row => row.UserId == id && row.Day >= DateOnly.FromDateTime(since.UtcDateTime))
+            .OrderByDescending(row => row.Day).Take(100).ToArrayAsync(ct);
+        var adjustments = await db.AdminAdjustments.AsNoTracking().Where(row => row.UserId == id)
+            .OrderByDescending(row => row.CreatedAt).Take(100).ToArrayAsync(ct);
+        return AdminViews.HostedAiUserDetail(user, credit, lots, ledger, vouchers, requests,
+            lookupCounts, adjustments, credit?.DailyCapOverrideMicro ?? activeLimits.PerUserDailyCapMicro);
+    }
+
+    private static async Task<IResult> Adjust(Guid id, HttpContext http, CatalogDb db, CreditsLedger ledger,
+        CancellationToken ct)
+    {
+        if (!await db.Users.AnyAsync(row => row.Id == id, ct)) return AdminViews.Problem("Account not found.", 404);
+        var form = await AdminForm.Read(http, ct);
+        var raw = form.Get("credits")?.Trim() ?? "";
+        var reason = form.Get("reason")?.Trim() ?? "";
+        if (!decimal.TryParse(raw, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var credits) ||
+            credits is 0 or < -1_000_000 or > 1_000_000 || decimal.Round(credits, 6) != credits ||
+            reason.Length is < 1 or > 300 || ReportRules.HasCredential(reason))
+            return AdminViews.Problem("Enter a non-zero adjustment of at most 1,000,000 credits (six decimals) and a reason.", 400);
+        int? validity = null;
+        if (credits > 0)
+        {
+            if (!int.TryParse(form.Get("validityDays"), NumberStyles.None, CultureInfo.InvariantCulture, out var days) ||
+                days is < 1 or > 3650)
+                return AdminViews.Problem("Positive grants need a validity from 1 to 3650 days.", 400);
+            validity = days;
+        }
+        await ledger.ApplyAdminAdjustmentAsync(db, id, (long)(credits * CreditsUnits.MicroPerCredit),
+            validity, AdminAccess.Actor(http), reason, ct);
+        return AdminViews.RedirectNotice($"/admin/users/{id}", "credit-adjusted");
+    }
+
+    private static async Task<IResult> UpdateAccess(Guid id, HttpContext http, CatalogDb db,
+        CreditsLedger ledger, CancellationToken ct)
+    {
+        if (!await db.Users.AnyAsync(row => row.Id == id, ct)) return AdminViews.Problem("Account not found.", 404);
+        var form = await AdminForm.Read(http, ct);
+        var blocked = form.Get("aiBlocked") switch { "yes" => true, "no" => false, _ => (bool?)null };
+        var capText = form.Get("dailyCap")?.Trim() ?? "";
+        var reason = form.Get("reason")?.Trim() ?? "";
+        long? capMicro = null;
+        if (capText.Length > 0)
+        {
+            if (!decimal.TryParse(capText, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var credits) ||
+                credits is <= 0 or > 1_000_000 || decimal.Round(credits, 6) != credits)
+                return AdminViews.Problem("The daily cap must be blank or a positive amount up to 1,000,000 credits.", 400);
+            capMicro = (long)(credits * CreditsUnits.MicroPerCredit);
+        }
+        if (blocked is null || reason.Length is < 1 or > 300 || ReportRules.HasCredential(reason))
+            return AdminViews.Problem("Choose an access state and enter a reason.", 400);
+        var blockedValue = blocked.Value;
+        await ledger.RunWithAccountLockAsync(db, id, (credit, now) =>
+        {
+            credit.AiBlocked = blockedValue;
+            credit.DailyCapOverrideMicro = capMicro;
+            credit.OverrideReason = reason;
+            db.Audit.Add(new CatalogAudit
+            {
+                Action = "hosted_ai_user_access_updated",
+                Channel = "admin",
+                Reason = reason,
+                After = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    userId = id,
+                    aiBlocked = blockedValue,
+                    dailyCapOverrideMicro = capMicro,
+                }),
+            });
+            return Task.FromResult(true);
+        }, ct);
+        return AdminViews.RedirectNotice($"/admin/users/{id}", "user-access-updated");
     }
 }

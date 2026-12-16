@@ -558,7 +558,7 @@ class DayChatRepository(
         } else "${library.size} saved foods, not listed here. Call search_my_foods to find one."
         val system = RequestPlan.system(profile = settings.aboutMe.promptText(), myFoods = savedContext, stableFoods = true)
         // MR-03: photos in the new turn go to the deep tier; everything else to fast.
-        var route = ModelRouting.chat(settings.models, newPhotos = waiting.apiImagePaths().isNotEmpty())
+        var route = ModelRouting.chat(newPhotos = waiting.apiImagePaths().isNotEmpty())
         var labelRequested = DayLabelRouting.attempted(pending)
         var releasedLabel = false
         val labelTool = withheld.isNotEmpty() || completed.any { RequestPlan.LABEL_PHOTO_TOOL in it.api_content }
@@ -590,7 +590,13 @@ class DayChatRepository(
                 it.recordRoute(route.reason)
                 it.promptVersion = com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
             }
-            reply = claude.reply(key, route, plan + extra, { chunk -> learning?.observeText(chunk); onText(chunk) }, system, labelPhotoFallback = labelTool, onComplete = { completedReply ->
+            val purpose = when {
+                releasedLabel -> "chat_label_image"
+                withheld.isNotEmpty() -> "chat_label_text"
+                else -> "chat"
+            }
+            reply = claude.reply(key, route, plan + extra, { chunk -> learning?.observeText(chunk); onText(chunk) }, system,
+                labelPhotoFallback = labelTool, purpose = purpose, onComplete = { completedReply ->
                 learning?.let {
                     it.input += completedReply.inputTokens
                     it.output += completedReply.outputTokens
@@ -598,11 +604,6 @@ class DayChatRepository(
                     it.cacheRead += completedReply.cacheRead
                     it.recordCost(completedReply.model, completedReply.inputTokens, completedReply.outputTokens,
                         completedReply.cacheWrite, completedReply.cacheRead)
-                }
-                val purpose = when {
-                    releasedLabel -> "chat_label_image"
-                    withheld.isNotEmpty() -> "chat_label_text"
-                    else -> "chat"
                 }
                 dao.recordUsage(purpose, route, day)(completedReply)
             })
@@ -632,7 +633,7 @@ class DayChatRepository(
                 if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
                 if (decision.escalate) {
                     learning?.let { it.escalations++ }
-                    route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
+                    route = ModelRouting.chat(newPhotos = false, escalation = true)
                 }
                 onStatus("Checking the details…")
                 answer(reply, calls, SkillLimits.errorResult(contract.errors.map { it.readable() },
@@ -667,7 +668,7 @@ class DayChatRepository(
                         hidden += ChatMessage(RecordIds.new(), day.toString(), "user", null,
                             image_paths = Json.encodeToString(withheld), api_content = results.toString(),
                             created_at = System.currentTimeMillis(), chat_id = chat)
-                        route = ModelRouting.chat(settings.models, newPhotos = true)
+                        route = ModelRouting.chat(newPhotos = true)
                         onStatus("Reading the original label…")
                         continue
                     }
@@ -766,7 +767,7 @@ class DayChatRepository(
             if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
             if (decision.escalate) {
                     learning?.let { it.escalations++ }
-                    route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
+                    route = ModelRouting.chat(newPhotos = false, escalation = true)
                 }
             onStatus("Checking the details…")
             answer(reply, calls, SkillLimits.errorResult(outcome.errors, stop = decision.stop,
@@ -1069,7 +1070,7 @@ class DayChatRepository(
         val messages = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
             .mapNotNull { message -> message.text?.let { (message.role == "user") to it } }
         if (messages.isEmpty()) return null
-        val route = ModelRouting.title(settings.models)
+        val route = ModelRouting.title()
         val reply = claude.title(key, route, ChatTitle.transcript(messages), onComplete = dao.recordUsage("title", route))
         val text = reply.blocks.map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.content == "text" }
             .joinToString(" ") { it["text"]?.jsonPrimitive?.content.orEmpty() }

@@ -58,7 +58,7 @@ import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsScreen
 import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsViewModel
 import com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity
 import com.piyushdoorwar.ahaarly.ui.settings.ProfileScreen
-import com.piyushdoorwar.ahaarly.ui.settings.AiSetupScreen
+import com.piyushdoorwar.ahaarly.ui.settings.HostedAiIntroScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupRecoveryScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupStartup
@@ -151,6 +151,24 @@ class MainActivity : ComponentActivity() {
                 val signedIn = authState as AuthGateState.SignedIn
                 LaunchedEffect(signedIn.account.id) { settings.refreshCredits() }
                 val nav = rememberNavController()
+                var showInsufficientCredits by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
+                LaunchedEffect(signedIn.account.id) {
+                    (application as AhaarlyApp).container.insufficientCreditsRequests.collect {
+                        showInsufficientCredits = true
+                    }
+                }
+                if (showInsufficientCredits) AlertDialog(
+                    onDismissRequest = { showInsufficientCredits = false },
+                    title = { Text("Not enough credits") },
+                    text = { Text("Your message and photos are saved. Redeem a voucher in Credits, then retry the message.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showInsufficientCredits = false
+                            nav.navigate("credits")
+                        }) { Text("Redeem voucher") }
+                    },
+                    dismissButton = { TextButton(onClick = { showInsufficientCredits = false }) { Text("Later") } },
+                )
                 val pendingFood by foods.pending.collectAsStateWithLifecycle()
                 var resumeFoodDraft by rememberSaveable { mutableStateOf(false) }
                 val openEntryFood: (String, String?) -> Unit = { entryId, actionId ->
@@ -169,19 +187,34 @@ class MainActivity : ComponentActivity() {
                     dismissButton = { TextButton({ resumeFoodDraft = false }) { Text("Cancel") } },
                 )
                 val preferences by settings.settings.collectAsStateWithLifecycle()
-                val aiKey by settings.key.collectAsStateWithLifecycle()
+                val credits by settings.credits.collectAsStateWithLifecycle()
                 var onboardingError by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
+                var openCreditsAfterIntro by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
                 if (preferences?.account?.id != signedIn.account.id || preferences == null) {
                     Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
                     return@AhaarlyTheme
                 }
-                if (preferences?.aiSetupSeen == false) {
-                    val finish = { settings.markAiSetupSeen(signedIn.account.id, auth::syncLocalProfile) { onboardingError = true } }
-                    AiSetupScreen(settings, firstRun = true, onVerifiedSaved = finish, onBack = finish)
+                if (preferences?.hostedAiIntroSeen == false) {
+                    val finish = { settings.markHostedAiIntroSeen(signedIn.account.id, auth::syncLocalProfile) { onboardingError = true } }
+                    HostedAiIntroScreen(
+                        onRedeemVoucher = {
+                            settings.markHostedAiIntroSeen(signedIn.account.id, {
+                                openCreditsAfterIntro = true
+                                auth.syncLocalProfile()
+                            }) { onboardingError = true }
+                        },
+                        onSkip = finish,
+                    )
                     if (onboardingError) AlertDialog(onDismissRequest = { onboardingError = false },
-                        title = { Text("Couldn't save your choice") }, text = { Text("Try again. Your API key and food data are unchanged.") },
+                        title = { Text("Couldn't save your choice") }, text = { Text("Try again. Your account and food data are unchanged.") },
                         confirmButton = { TextButton(onClick = { onboardingError = false }) { Text("Close") } })
                     return@AhaarlyTheme
+                }
+                LaunchedEffect(openCreditsAfterIntro, preferences?.hostedAiIntroSeen) {
+                    if (openCreditsAfterIntro && preferences?.hostedAiIntroSeen == true) {
+                        nav.navigate("credits")
+                        openCreditsAfterIntro = false
+                    }
                 }
                 val healthAvailable = settings.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
                 var askForNutrition by rememberSaveable { mutableStateOf(false) }
@@ -230,7 +263,6 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(Unit) {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("day_chat")
                         }
-                        val key by settings.key.collectAsStateWithLifecycle()
                         val offerDriveRestore by backup.offerDriveRestore.collectAsStateWithLifecycle()
                         val returnChat by entry.savedStateHandle.getStateFlow<String?>("return_to_log_chat", null)
                             .collectAsStateWithLifecycle()
@@ -248,18 +280,17 @@ class MainActivity : ComponentActivity() {
                             openSettings = { nav.navigate("settings") },
                             openProfile = { nav.navigate("profile") },
                             requestNutritionPermission = { askForNutrition = true },
-                            openAiSetup = { nav.navigate("ai_setup") },
-                            onAiForDraft = { nav.navigate("ai_setup_day_draft") },
+                            openAiSetup = { nav.navigate("credits") },
                             openFoods = { nav.navigate("my_foods") },
                             openDashboard = { nav.navigate("dashboard") },
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
                             calorieTarget = { date -> preferences?.dashboard?.targetsOn(date)?.calories },
                             retentionDays = preferences?.photoDays ?: PhotoPolicy.DEFAULT_RETENTION_DAYS,
-                            needsApiKey = !key.busy && key.ending == null,
+                            creditBalance = credits.summary?.balanceCredits,
                             glassMl = preferences?.dashboard?.quickGlassMl ?: 250.0,
                             bottleMl = preferences?.dashboard?.bottleMl,
-                            showQuickNotice = preferences?.quickNoticeSeen == false && !key.busy && key.ending == null,
+                            showQuickNotice = preferences?.quickNoticeSeen == false,
                             onQuickNoticeSeen = { settings.markQuickNoticeSeen(auth::syncLocalProfile) },
                             profileName = preferences?.profileName.orEmpty(),
                             profilePhoto = preferences?.profilePhoto?.let(settings::profilePhoto),
@@ -319,13 +350,15 @@ class MainActivity : ComponentActivity() {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("my_foods")
                         }
                         MyFoodsScreen(foods, updates, { nav.popFrom(entry) }, auth::rejectSession,
+                            creditBalance = credits.summary?.balanceCredits,
+                            onViewCredits = { nav.navigate("credits") },
                             openChat = { ref, seed, labelPhoto, confirmedMiss ->
                                 foods.start(ref, seed, labelPhoto, catalogMiss = confirmedMiss)
                                 nav.navigate("food_editor_chat")
                             },
                             resumeChat = { nav.navigate("food_editor_chat") },
                             openSeeding = { nav.navigate("catalog_seed") },
-                            needsApiKey = !aiKey.busy && aiKey.ending == null)
+                            )
                     }
                     composable("catalog_seed") { entry ->
                         CatalogSeedScreen(updates, auth::rejectSession, onDone = { nav.popFrom(entry) }, onLabel = { code ->
@@ -334,9 +367,9 @@ class MainActivity : ComponentActivity() {
                         })
                     }
                     composable("food_editor_chat") { entry ->
-                        FoodEditorChatScreen(foods, { nav.popFrom(entry) }, { nav.navigate("ai_setup") },
-                            needsApiKey = !aiKey.busy && aiKey.ending == null,
-                            onAiForDraft = { nav.navigate("ai_setup_food_draft") },
+                        FoodEditorChatScreen(foods, { nav.popFrom(entry) }, { nav.navigate("credits") },
+                            creditBalance = credits.summary?.balanceCredits,
+                            onViewCredits = { nav.navigate("credits") },
                             onSeedSubmitted = { alreadyListed ->
                                 val message = if (alreadyListed) "Already in the catalog" else "Draft submitted for review"
                                 android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
@@ -360,7 +393,6 @@ class MainActivity : ComponentActivity() {
                             onRequestDeletion = auth::requestDeletion,
                             onDismissDeletion = auth::dismissDeletionConfirmation,
                             onBack = { nav.popFrom(entry) },
-                            onAiSetup = { nav.navigate("ai_setup") },
                             onCredits = { nav.navigate("credits") },
                             onHealthConnect = { nav.navigate("health_connect") },
                             onBackup = { nav.navigate("backup") },
@@ -369,19 +401,6 @@ class MainActivity : ComponentActivity() {
                             onUsage = { nav.navigate("usage") },
                             openIntent = ::startActivity,
                         )
-                    }
-                    composable("ai_setup") { entry ->
-                        AiSetupScreen(settings) { nav.popFrom(entry) }
-                    }
-                    composable("ai_setup_day_draft") { entry ->
-                        AiSetupScreen(settings, onVerifiedSaved = {
-                            if (nav.popFrom(entry)) day.send()
-                        }) { nav.popFrom(entry) }
-                    }
-                    composable("ai_setup_food_draft") { entry ->
-                        AiSetupScreen(settings, onVerifiedSaved = {
-                            if (nav.popFrom(entry)) foods.send()
-                        }) { nav.popFrom(entry) }
                     }
                     composable("health_connect") { entry ->
                         HealthConnectScreen(settings, { nav.popFrom(entry) }, ::startActivity)
@@ -482,7 +501,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val settingsBackRoutes = setOf("settings", "ai_setup", "ai_setup_day_draft", "ai_setup_food_draft", "health_connect")
+private val settingsBackRoutes = setOf("settings", "credits", "voucher_redemption", "health_connect")
 
 /** NB-07: pop only when the page asking is still the top of the back stack. A page that is
  *  already leaving stays drawn and takes taps during its exit transition; a second tap on its

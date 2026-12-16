@@ -117,10 +117,11 @@ fun ChatComposer(
     onBarcode: (() -> Unit)? = null, requestLabelPhoto: Boolean = false, onLabelPhotoRequested: (() -> Unit)? = null,
     focusRequester: FocusRequester = remember(draftId) { FocusRequester() },
     canStopReply: Boolean = false,
-    needsApiKey: Boolean = false,
     barcodeFlowActive: Boolean = false,
     mealPlanAction: String? = null,
     onMealPlan: (() -> Unit)? = null,
+    creditBalance: Long? = null,
+    onViewCredits: (() -> Unit)? = null,
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
     val attachmentOpener = remember(draftId) { FocusRequester() }
@@ -175,6 +176,19 @@ fun ChatComposer(
             }
             capacity.reason?.let { Text(it, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+            if (creditBalance != null && creditBalance < 5) Row(
+                Modifier.fillMaxWidth().padding(start = AhaarlySpacing.m, end = AhaarlySpacing.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${creditBalance.coerceAtLeast(0)} credits remaining. AI uses credits.",
+                    Modifier.weight(1f),
+                    color = colors.muted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (onViewCredits != null) TextButton(onClick = onViewCredits) { Text("View credits") }
+            }
             DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m))
             // Empty drafts use the mic; an active reply uses Stop. Neither needs a Send warning.
             if (control == ComposerControl.SEND && sendReason != null) {
@@ -263,7 +277,7 @@ fun ChatComposer(
     val closeAttachments: () -> Unit = { attachmentSheet = null }
     when (attachmentSheet) {
         AttachmentSheet.Actions -> CaptureSheet("Add attachment", closeAttachments) {
-            if (needsApiKey) Text("Meal photos need AI. Labels can be read without AI once on-device label reading is available.",
+            Text("Photos and descriptions use AI credits. Some labels can be read on your device.",
                 color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodyMedium)
             capacity.reason?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
             AttachmentAction("Take photo", AppIcons.camera, enabled = capacity.canAddPhoto, reason = capacity.reason) {

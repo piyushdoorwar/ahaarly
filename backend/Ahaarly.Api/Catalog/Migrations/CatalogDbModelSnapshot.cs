@@ -1009,6 +1009,39 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.ToTable("hosted_ai_keys", "catalog");
                 });
 
+            modelBuilder.Entity("Ahaarly.Api.Credits.HostedAiPauseCount", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("Count")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.HasKey("Day", "Reason");
+
+                    b.ToTable("daily_pause_counts", "credits");
+                });
+
             modelBuilder.Entity("Ahaarly.Api.Credits.HostedAiRequest", b =>
                 {
                     b.Property<Guid>("Id")

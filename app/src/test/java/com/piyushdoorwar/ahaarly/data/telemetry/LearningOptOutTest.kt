@@ -54,7 +54,7 @@ class LearningOptOutTest {
             }
             assertEquals(1, claims.count { it })
             assertFalse(SettingsStore(context).claimOnboarding("signed_in"))
-            assertTrue(settings.claimOnboarding("key_saved"))
+            assertTrue(settings.claimOnboarding("hosted_ai_intro_seen"))
             assertFalse(settings.claimOnboarding("private@example.com"))
             assertEquals(id, settings.getOrCreateTelemetryInstallId())
             settings.setDiagnosticsEnabled(false)

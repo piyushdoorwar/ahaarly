@@ -14,6 +14,7 @@ import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.claude.claudeFailure
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
+import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
@@ -122,7 +123,6 @@ data class ChatAction(
     val busy: Boolean = false,
     val sending: Boolean = false,
     val error: String? = null,
-    val needsKey: Boolean = false,
     val replyText: String = "",
     val status: String? = null,
     val turnId: String? = null,
@@ -370,8 +370,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun suggestTitle(id: String, onResult: (title: String?, error: String?) -> Unit) {
         viewModelScope.launch {
             try {
-                val key = container.keys.useSaved() ?: return@launch onResult(null, "Add an API key to suggest a title.")
-                val title = container.chat.suggestTitle(id, key, container.settings.values.first())
+                val session = container.sessions.useSaved() ?: return@launch onResult(null, "Sign in again to suggest a title.")
+                val title = container.chat.suggestTitle(id, session, container.settings.values.first())
                 onResult(title, if (title == null) "Couldn't suggest a title for this chat." else null)
             } catch (e: CancellationException) {
                 throw e
@@ -557,8 +557,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         actionJob?.cancel()
     }
 
-    fun dismissAiRequired() { if (_action.value.needsKey && !_action.value.busy) _action.value = ChatAction() }
-
     override fun send() = send(turnId = null, choice = null)
 
     fun retryReply(id: String) = send(turnId = id, choice = null)
@@ -666,24 +664,24 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     return@runAction
                 }
             }
-            val key = container.keys.useSaved()
+            val sessionToken = container.sessions.useSaved()
             val localHint = singleLabel?.reading?.let { label ->
-                com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry.hint(draft.text, label, key != null)
+                com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry.hint(draft.text, label, sessionToken != null)
             }
             if (turnId == null && choice == null && plannedMeal == null && !nudge && localHint != null) {
                 _action.value = ChatAction(labelHint = localHint)
                 return@runAction
             }
-            if (key == null) {
+            if (sessionToken == null) {
                 if (quick != null) {
                     container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
                     consumeComposerDraft(chat.id, draft)
                     return@runAction
                 }
-                if (turnId != null) dao.failReply(turnId, ReplyFailure.MISSING_KEY)
+                if (turnId != null) dao.failReply(turnId, ClaudeErrorReason.AUTH)
                 else _action.value = ChatAction(error = if (draft.photos.isNotEmpty())
-                    "This photo needs AI to continue. Your photo stays in the draft."
-                    else "Add an Anthropic API key to chat.", needsKey = true)
+                    "Sign in again to use AI. Your photo stays in the draft."
+                    else "Sign in again to use AI.")
                 return@runAction
             }
             val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values,
@@ -710,7 +708,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             }
             val error = try {
                 val text = StringBuilder()
-                container.chat.complete(chat.id, requestId, key, settings, now, onText = { chunk ->
+                container.chat.complete(chat.id, requestId, sessionToken, settings, now, onText = { chunk ->
                     _action.value = _action.value.copy(replyText = text.append(chunk).toString(), status = null)
                 }, onStatus = { status ->
                     // LT-02: name the lookup while it runs; the next reply streams fresh.
@@ -726,16 +724,26 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 container.telemetry.recordClaudeError("day_chat", e, failure)
                 if (ReplyFailure.showsDetail(failure.reason)) _failureDetails.update { it + (requestId to claudeError(e)) }
                 failure.reason
+            } finally {
+                container.requestCreditsRefresh()
             }
             if (error == null) _failureDetails.update { it - requestId }
-            if (error != null) dao.failReply(requestId, error)
+            if (error != null) {
+                dao.failReply(requestId, error)
+                if (ReplyFailure.needsCredits(error)) container.requestInsufficientCreditsPrompt()
+            }
             // Spec 14: titling runs on its own and never blocks or fails the chat.
             if (error == null) viewModelScope.launch {
                 try {
-                    container.chat.autoTitleIfDue(chat.id, key, settings)
+                    container.chat.autoTitleIfDue(chat.id, sessionToken, settings)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    if (ReplyFailure.needsCredits(claudeFailure(e).reason)) {
+                        container.requestInsufficientCreditsPrompt()
+                    }
+                } finally {
+                    container.requestCreditsRefresh()
                 }
             }
         }

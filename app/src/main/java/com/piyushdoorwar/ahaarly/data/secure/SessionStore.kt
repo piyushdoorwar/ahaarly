@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.core.edit
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.RegistryConfiguration
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 private val Context.authSessionStore by preferencesDataStore("auth_session")
+private val Context.legacySecretsStore by preferencesDataStore("secrets")
 
 /** GA-05: Tink-encrypted Ahaarly bearer session token wrapped by Android Keystore; excluded from backups. */
 class SessionStore internal constructor(
@@ -77,7 +79,20 @@ class SessionStore internal constructor(
 
     private fun masterKey(): Aead = readWrappingKey()
 
-    private companion object {
+    internal companion object {
         const val MASTER_URI = "android-keystore://ahaarly-session-key"
+
+        suspend fun clearLegacyApiKey(context: Context) {
+            clearLegacyApiKey(context.legacySecretsStore)
+        }
+
+        internal suspend fun clearLegacyApiKey(preferences: DataStore<Preferences>) {
+            val ciphertext = stringPreferencesKey("key_ciphertext")
+            val keyset = stringPreferencesKey("keyset_ciphertext")
+            preferences.edit {
+                it.remove(ciphertext)
+                it.remove(keyset)
+            }
+        }
     }
 }

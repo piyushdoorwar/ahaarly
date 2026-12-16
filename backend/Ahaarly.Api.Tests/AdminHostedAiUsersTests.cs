@@ -109,4 +109,85 @@ public sealed class AdminHostedAiUsersTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("200 characters or fewer", await response.Content.ReadAsStringAsync());
     }
+
+    [Fact]
+    public async Task HA_63_admin_user_detail_shows_lots_ledger_requests_and_access_controls_without_content()
+    {
+        using var access = new CatalogAdminTests.AccessIssuer();
+        await using var origin = await AdminAiReviewTests.OriginAsync(access);
+        using var admin = AdminAiReviewTests.Admin(origin, access.Token());
+        var now = DateTimeOffset.UtcNow;
+        var user = new UserAccount
+        {
+            GoogleSub = "ha63-user-one",
+            Email = "detail@example.com",
+            DisplayName = "Detail User",
+            LastSeenAt = now.AddHours(-1),
+        };
+        await using (var scope = origin.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            db.Users.Add(user);
+            db.AccountCredits.Add(new AccountCredit
+            {
+                UserId = user.Id,
+                BalanceMicro = 7_000_000,
+                DebtMicro = 1_000_000,
+                DailyCapOverrideMicro = 20_000_000,
+                AiBlocked = true,
+                OverrideReason = "fixture access reason",
+            });
+            db.CreditLots.Add(new CreditLot
+            {
+                UserId = user.Id,
+                InitialMicro = 8_000_000,
+                RemainingMicro = 7_000_000,
+                Source = "voucher",
+                GrantedAt = now.AddDays(-1),
+                ExpiresAt = now.AddDays(29),
+            });
+            db.HostedAiRequests.Add(new HostedAiRequest
+            {
+                UserId = user.Id,
+                ClientRequestId = Guid.NewGuid(),
+                Purpose = "chat",
+                Model = "fixture-model",
+                Status = "completed",
+                InputTokens = 100,
+                OutputTokens = 20,
+                ChargedMicro = 1_000_000,
+                StartedAt = now.AddHours(-2),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var response = await admin.GetAsync($"/admin/users/{user.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("detail@example.com", html);
+        Assert.Contains("Credit lots", html);
+        Assert.Contains("Credit ledger", html);
+        Assert.Contains("Recent AI requests", html);
+        Assert.Contains("chat", html);
+        Assert.Contains("fixture access reason", html);
+        Assert.Contains("Manual credit adjustment", html);
+        Assert.Contains("AI access and daily cap", html);
+        Assert.DoesNotContain("private body", html);
+    }
+
+    [Fact]
+    public async Task HA_64_hosted_ai_overview_is_admin_only_and_renders_empty_state()
+    {
+        using var access = new CatalogAdminTests.AccessIssuer();
+        await using var origin = await AdminAiReviewTests.OriginAsync(access);
+        using var admin = AdminAiReviewTests.Admin(origin, access.Token());
+        using var outsider = AdminAiReviewTests.Admin(origin, access.Token("outsider@example.com"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync("/admin/hosted-ai/overview")).StatusCode);
+        using var response = await admin.GetAsync("/admin/hosted-ai/overview");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Hosted AI overview", await response.Content.ReadAsStringAsync());
+    }
 }

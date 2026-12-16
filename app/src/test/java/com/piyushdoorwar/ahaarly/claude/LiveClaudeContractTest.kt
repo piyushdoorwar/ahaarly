@@ -21,34 +21,27 @@ import org.junit.Test
 
 /**
  * CL-05f: sends the app's real request shapes to the real API. Local only: skipped unless
- * AHAARLY_LIVE_CLAUDE_KEY is set (see scripts/live_claude_check.sh). Uses invented foods and
- * prints only stop reasons and API error messages, never bodies or the key (CL-15).
+ * AHAARLY_LIVE_SESSION_TOKEN is set (see scripts/live_claude_check.sh). Uses invented foods
+ * and prints only stop reasons and safe error categories, never bodies or the token (CL-15).
  */
 class LiveClaudeContractTest {
     companion object {
-        private val key: String? = System.getenv("AHAARLY_LIVE_CLAUDE_KEY")?.takeIf(String::isNotBlank)
-        private lateinit var routes: Map<String, Route>
-
-        @BeforeClass @JvmStatic fun routes() {
-            if (key == null) return
-            val models = runBlocking { service.models(key) }
-            routes = mapOf(
-                "fast" to ModelRouting.chat(models, newPhotos = false),
-                "deep" to ModelRouting.chat(models, newPhotos = true),
-                "escalation" to ModelRouting.chat(models, newPhotos = false, escalation = true),
-            )
-            println("CL-05f routes: " + routes.entries.joinToString { "${it.key}=${it.value.model}/${it.value.effort}" })
-        }
+        private val sessionToken: String? = System.getenv("AHAARLY_LIVE_SESSION_TOKEN")?.takeIf(String::isNotBlank)
+        private val routes = mapOf(
+            "fast" to ModelRouting.chat(newPhotos = false),
+            "deep" to ModelRouting.chat(newPhotos = true),
+            "escalation" to ModelRouting.chat(newPhotos = false, escalation = true),
+        )
 
         private val service = ClaudeService(
             loadTool = { File("src/main/assets/$it.json").readText() },
-            connect = ClaudeService::client,
+            connect = { token, purpose -> ClaudeService.client(token, purpose) },
         )
     }
 
     private fun live(): String {
-        assumeTrue("Set AHAARLY_LIVE_CLAUDE_KEY to run the live check", key != null)
-        return key!!
+        assumeTrue("Set AHAARLY_LIVE_SESSION_TOKEN to run the live check", sessionToken != null)
+        return sessionToken!!
     }
 
     private fun user(text: String) = JsonObjectMessage(
@@ -159,7 +152,7 @@ class LiveClaudeContractTest {
     @Test fun `CL-05f chat title request is accepted`() {
         val key = live()
         val reply = accepted("title") {
-            service.title(key, ModelRouting.title(emptyList()), "User: I had an invented lentil bowl for lunch.")
+            service.title(key, ModelRouting.title(), "User: I had an invented lentil bowl for lunch.")
         }
         assertEquals("end_turn", reply.stopReason)
     }

@@ -6,8 +6,9 @@ Guidance for working in the Ahaarly codebase.
 
 A public Android app, first for India, distributed from the Ahaarly site and on Google Play, that logs food,
 with every nutrient Health Connect accepts, into Health Connect. Each food day has a default chat,
-and older conversations can continue across days. Claude uses the user's own API key to estimate
-what was eaten. The user reviews the proposal before Ahaarly writes `NutritionRecord`s.
+and older conversations can continue across days. Claude estimates what was eaten through
+Ahaarly's hosted AI service; the user reviews the proposal before Ahaarly writes
+`NutritionRecord`s.
 Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
 
 ## Spec-first (SDD): the hard rule
@@ -33,7 +34,8 @@ Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
   and [diagram maintenance](docs/architecture/README.md). No diagram change is needed for
   an internal-only refactor with no architectural impact.
 
-- **Never log, print, persist outside `ApiKeyStore`, back up, or put in a URL the API key.**
+- **Never log, print, back up, or put in a URL an Anthropic API key.** The app does not
+  store an Anthropic key; the hosted key is server-side and encrypted at rest.
   Never log request/response bodies or images (CL-15).
 - **No real personal data in the repo**: no food logs, backups, screenshots with real data,
   API responses, keystores. Fixtures use invented foods. Run the public guard before commits.

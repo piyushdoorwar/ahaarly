@@ -52,6 +52,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
     internal DbSet<PlayPurchase> PlayPurchases => Set<PlayPurchase>();
     internal DbSet<AdminAdjustment> AdminAdjustments => Set<AdminAdjustment>();
     internal DbSet<AccountLookupCount> AccountLookupCounts => Set<AccountLookupCount>();
+    internal DbSet<HostedAiPauseCount> HostedAiPauseCounts => Set<HostedAiPauseCount>();
 
     internal string Actor => actor?.Name ?? RowActor.System;
 
@@ -361,6 +362,11 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         lookupCounts.HasKey(row => new { row.UserId, row.Day });
         lookupCounts.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        var pauseCounts = model.Entity<HostedAiPauseCount>();
+        pauseCounts.ToTable("daily_pause_counts", CreditsSchema);
+        pauseCounts.HasKey(row => new { row.Day, row.Reason });
+        pauseCounts.Property(row => row.Reason).HasMaxLength(64);
 
         foreach (var entity in model.Model.GetEntityTypes().Where(entity => typeof(TrackedRow).IsAssignableFrom(entity.ClrType)))
         {

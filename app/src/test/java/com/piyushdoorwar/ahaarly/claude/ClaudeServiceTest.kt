@@ -2,8 +2,6 @@ package com.piyushdoorwar.ahaarly.claude
 
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 
-import com.anthropic.client.okhttp.AnthropicOkHttpClient
-import com.anthropic.core.LogLevel
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ChatPayload
 import com.sun.net.httpserver.HttpExchange
@@ -34,7 +32,7 @@ class ClaudeServiceTest {
             response = { _, _ -> streamFixture() },
             onConnect = { opened.incrementAndGet() }, onClose = { closed.incrementAndGet() },
         ) { service ->
-            val route = ModelRouting.chat(emptyList(), newPhotos = false)
+            val route = ModelRouting.chat(newPhotos = false)
             val turns = listOf(JsonObjectMessage("""{"role":"user","content":"Invented meal"}"""))
             service.withTurnClient("fixture") {
                 repeat(2) { service.reply("fixture", route, turns) }
@@ -69,7 +67,7 @@ class ClaudeServiceTest {
             },
             onConnect = { opened.incrementAndGet() }, onClose = { closed.incrementAndGet() },
         ) { service ->
-            val route = ModelRouting.chat(emptyList(), newPhotos = false)
+            val route = ModelRouting.chat(newPhotos = false)
             val turns = listOf(JsonObjectMessage("""{"role":"user","content":"Invented meal"}"""))
             val error = runCatching {
                 service.withTurnClient("fixture", reuse = true) {
@@ -111,7 +109,7 @@ class ClaudeServiceTest {
                 else -> lookup.replace("\"stop_reason\":\"tool_use\"", "\"stop_reason\":\"max_tokens\"")
             }
         }) { service ->
-            val route = ModelRouting.chat(emptyList(), newPhotos = false)
+            val route = ModelRouting.chat(newPhotos = false)
             val turns = listOf(JsonObjectMessage("""{"role":"user","content":"Describe today's invented log"}"""))
             val recorded = mutableListOf<ClaudeReply>()
             val capture: suspend (ClaudeReply) -> Unit = { recorded.add(it) }
@@ -134,7 +132,7 @@ class ClaudeServiceTest {
             streamFixture("request_label_photo", """{"reason":"Unclear carbs"}""")
         }) { service ->
             val text = JsonObjectMessage("""{"role":"user","content":[{"type":"text","text":"App withheld the label photo. Energy 100 kcal"}]}""")
-            val first = service.reply("fixture", ModelRouting.chat(emptyList(), newPhotos = false), listOf(text),
+            val first = service.reply("fixture", ModelRouting.chat(newPhotos = false), listOf(text),
                 labelPhotoFallback = true)
             val initial = Json.parseToJsonElement(requireNotNull(requests.poll(5, TimeUnit.SECONDS))).jsonObject
             val initialTools = initial.getValue("tools").jsonArray.map { it.jsonObject }
@@ -144,7 +142,7 @@ class ClaudeServiceTest {
                 .none { it.jsonObject.getValue("type").jsonPrimitive.content == "image" })
             val prior = JsonObjectMessage("""{"role":"assistant","content":${first.blocks}}""")
             val fallback = JsonObjectMessage("""{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_fixture","content":"Original attached"},{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"AA=="}}]}""")
-            service.reply("fixture", ModelRouting.chat(emptyList(), newPhotos = true), listOf(text, prior, fallback),
+            service.reply("fixture", ModelRouting.chat(newPhotos = true), listOf(text, prior, fallback),
                 labelPhotoFallback = true)
             val second = Json.parseToJsonElement(requireNotNull(requests.poll(5, TimeUnit.SECONDS))).jsonObject
             val messages = second.getValue("messages").jsonArray
@@ -161,7 +159,7 @@ class ClaudeServiceTest {
             requests.add(exchange.requestHeaders.getFirst("anthropic-beta") to body)
             streamFixture()
         }) { service ->
-            val data = ModelRouting.chat(emptyList(), newPhotos = false)
+            val data = ModelRouting.chat(newPhotos = false)
             val turns = listOf(
                 JsonObjectMessage("""{"role":"user","content":[{"type":"text","text":"An invented bowl"}]}"""),
                 JsonObjectMessage("""{"role":"assistant","content":[{"type":"thinking","thinking":"example","signature":"fixture"},{"type":"tool_use","id":"toolu_earlier","name":"propose_food_entries","input":{"items":[]}}]}"""),
@@ -201,7 +199,7 @@ class ClaudeServiceTest {
         withServer("/v1/messages", contentType = "text/event-stream", response = { _, _ ->
             streamFixture().substringBefore("event: message_stop")
         }) { service ->
-            val data = ModelRouting.chat(emptyList(), newPhotos = false)
+            val data = ModelRouting.chat(newPhotos = false)
             val turns = listOf(JsonObjectMessage("""{"role":"user","content":"An invented meal"}"""))
             val error = runCatching { service.reply("fixture", data, turns) }.exceptionOrNull()
             assertTrue((error as ClaudeCallException).cause is InterruptedReply)
@@ -216,7 +214,7 @@ class ClaudeServiceTest {
             request.add(exchange.requestBody.bufferedReader().use { it.readText() })
             streamFixture("draft_my_food", input)
         }) { service ->
-            val data = ModelRouting.chat(emptyList(), newPhotos = false)
+            val data = ModelRouting.chat(newPhotos = false)
             val result = service.foodReply("fixture", data, listOf(JsonObjectMessage("""{"role":"user","content":"An invented label"}"""))) {}
             val tools = Json.parseToJsonElement(requireNotNull(request.poll(5, TimeUnit.SECONDS))).jsonObject
                 .getValue("tools").jsonArray.map { it.jsonObject }
@@ -235,7 +233,7 @@ class ClaudeServiceTest {
         withServer("/v1/messages", status = 400, response = { _, _ ->
             """{"type":"error","error":{"type":"invalid_request_error","message":"messages.0.content.1: invented problem"}}"""
         }) { service ->
-            val data = ModelRouting.chat(emptyList(), newPhotos = false)
+            val data = ModelRouting.chat(newPhotos = false)
             val error = runCatching {
                 service.foodReply("fixture", data, listOf(JsonObjectMessage("""{"role":"user","content":"An invented label"}"""))) {}
             }.exceptionOrNull() as Exception
@@ -246,31 +244,31 @@ class ClaudeServiceTest {
 
     @Test fun `spec 14 title uses the summary model at low effort with no tools`() = runBlocking {
         val request = LinkedBlockingQueue<String>()
+        val requestHeaders = LinkedBlockingQueue<List<String>>()
         withServer("/v1/messages", response = { _, exchange ->
             request.add(exchange.requestBody.bufferedReader().use { it.readText() })
             """{"id":"msg_title","type":"message","role":"assistant","model":"claude-haiku-5-5",
                 "content":[{"type":"text","text":"Invented oat breakfast"}],"stop_reason":"end_turn","stop_sequence":null,
                 "usage":{"input_tokens":20,"output_tokens":5}}""".trimIndent()
+        }, onRequest = { exchange ->
+            requestHeaders.add(listOf(
+                exchange.requestHeaders.getFirst("Authorization").orEmpty(),
+                exchange.requestHeaders.getFirst("Ahaarly-Request-Id").orEmpty(),
+                exchange.requestHeaders.getFirst("Ahaarly-Purpose").orEmpty(),
+            ))
         }) { service ->
-            val data = ModelRouting.title(emptyList())
+            val data = ModelRouting.title()
             val reply = service.title("fixture", data, "User: an invented oat bowl")
+            val headers = requireNotNull(requestHeaders.poll(5, TimeUnit.SECONDS))
+            assertEquals("Bearer fixture", headers[0])
+            java.util.UUID.fromString(headers[1])
+            assertEquals("title", headers[2])
             val body = Json.parseToJsonElement(requireNotNull(request.poll(5, TimeUnit.SECONDS))).jsonObject
             assertEquals("claude-haiku-5-5", body.getValue("model").jsonPrimitive.content)
             assertTrue("tools" !in body)
             assertEquals("low", body.getValue("output_config").jsonObject.getValue("effort").jsonPrimitive.content)
             assertEquals("Invented oat breakfast", reply.blocks[0].jsonObject.getValue("text").jsonPrimitive.content)
             assertEquals(5L, reply.outputTokens)
-        }
-    }
-
-    @Test fun `ST-06 SDK fetches every Models API page in API order`() = runBlocking {
-        withServer("/v1/models", response = { _, exchange ->
-            val first = !exchange.requestURI.query.orEmpty().contains("after_id")
-            val id = if (first) "first" else "second"
-            """{"data":[{"type":"model","id":"$id","display_name":"Model $id","created_at":"2026-12-01T00:00:00Z"}],
-                "has_more":$first,"first_id":"$id","last_id":"$id"}""".trimIndent()
-        }) { service ->
-            assertEquals(listOf("first", "second"), service.models("fixture").map { it.id })
         }
     }
 
@@ -281,11 +279,13 @@ class ClaudeServiceTest {
         response: (String, HttpExchange) -> String,
         onConnect: () -> Unit = {},
         onClose: () -> Unit = {},
+        onRequest: (HttpExchange) -> Unit = {},
         check: suspend (ClaudeService) -> Unit,
     ) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext(path) { exchange ->
             exchange.use {
+                onRequest(exchange)
                 val data = response(exchange.requestMethod, exchange).encodeToByteArray()
                 exchange.responseHeaders.add("Content-Type", contentType)
                 exchange.responseHeaders.add("request-id", "req_fixture")
@@ -297,14 +297,9 @@ class ClaudeServiceTest {
         try {
             val service = ClaudeService(
                 loadTool = { File("src/main/assets/$it.json").readText() },
-                connect = { key ->
+                connect = { token, purpose ->
                     onConnect()
-                    AnthropicOkHttpClient.builder()
-                        .baseUrl("http://127.0.0.1:${server.address.port}")
-                        .apiKey(key)
-                        .maxRetries(0)
-                        .logLevel(LogLevel.OFF)
-                        .build()
+                    ClaudeService.client(token, purpose, "http://127.0.0.1:${server.address.port}")
                 },
                 closeStreamingClient = { client ->
                     client.close()

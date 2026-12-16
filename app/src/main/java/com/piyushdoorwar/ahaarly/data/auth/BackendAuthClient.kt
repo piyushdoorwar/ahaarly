@@ -32,10 +32,6 @@ import kotlinx.serialization.json.jsonPrimitive
 internal suspend fun AppContainer.sendReplyReport(payload: ReplyReportPayload): String? {
     if (!payload.valid()) return "Choose a reason and remove any credentials from the report."
     return try {
-        val key = keys.useSaved()
-        if (payload.containsCredential(key)) {
-            return "This report contains your API key and cannot be sent."
-        }
         val session = sessions.useSaved() ?: return "Sign in again before sending this report."
         if (payload.containsCredential(session)) return "This report contains your session credential and cannot be sent."
         authClient.submitReplyReport(session, payload)

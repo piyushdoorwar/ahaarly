@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
-import com.piyushdoorwar.ahaarly.core.chat.ClaudeModel
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 
 import android.content.Context
@@ -34,8 +33,6 @@ import kotlinx.serialization.json.Json
 private val Context.settingsStore by preferencesDataStore("settings")
 
 data class Settings(
-    val models: List<ClaudeModel>,
-    val fetchedAt: Long?,
     val photoDays: Int,
     val aboutMe: AboutMe = AboutMe(),
     val sharedKinds: Set<HealthKind> = emptySet(),
@@ -53,7 +50,7 @@ data class Settings(
     val shareCatalogProducts: Boolean = true,
     val catalogSharingNoticeSeen: Boolean = false,
     val quickNoticeSeen: Boolean = false,
-    val aiSetupSeen: Boolean = false,
+    val hostedAiIntroSeen: Boolean = false,
     val dismissedBarcodeNudges: Set<String> = emptySet(),
     val savePackagedFoods: Boolean = true,
     val mealPlanSuggestion: Boolean = true,
@@ -65,8 +62,6 @@ data class Settings(
 
 class SettingsStore(private val context: Context) {
     private val photoDays = intPreferencesKey("photo_retention_days")
-    private val models = stringPreferencesKey("models")
-    private val fetchedAt = longPreferencesKey("models_fetched_at")
     private val aboutMe = stringPreferencesKey("about_me")
     // Previous Health Connect grants or sharing switches do not record this disclosure.
     private val shared = stringSetPreferencesKey("shared_health_kinds_anthropic")
@@ -97,7 +92,7 @@ class SettingsStore(private val context: Context) {
     private val retentionFirstDay = longPreferencesKey("telemetry_retention_first_day")
     private val retentionLastDay = longPreferencesKey("telemetry_retention_last_day")
     private val quickNoticeAccounts = stringSetPreferencesKey("quick_notice_accounts")
-    private val aiSetupAccounts = stringSetPreferencesKey("ai_setup_accounts")
+    private val hostedAiIntroAccounts = stringSetPreferencesKey("hosted_ai_intro_accounts")
 
     private fun readDashboard(value: String?) =
         value?.let { Json.decodeFromString<DashboardPreferences>(it) } ?: DashboardPreferences()
@@ -106,8 +101,6 @@ class SettingsStore(private val context: Context) {
 
     val values = context.settingsStore.data.map {
         Settings(
-            models = it[models]?.let { saved -> Json.decodeFromString<List<ClaudeModel>>(saved) }.orEmpty(),
-            fetchedAt = it[fetchedAt],
             photoDays = it[photoDays] ?: PhotoPolicy.DEFAULT_RETENTION_DAYS,
             aboutMe = it[aboutMe]?.let { saved -> runCatching { Json.decodeFromString<AboutMe>(saved) }.getOrNull() } ?: AboutMe(),
             sharedKinds = it[shared].orEmpty().mapNotNull(HealthKind::of).toSet(),
@@ -133,9 +126,9 @@ class SettingsStore(private val context: Context) {
             mealPlanSuggestion = it[mealPlanSuggestion] ?: true,
             mealPlanDismissedDay = it[mealPlanDismissedDay],
             catalogSharingNoticeSeen = it[catalogSharingNoticeSeen] ?: false,
-            aiSetupSeen = it[signedInAccount]?.let { encoded ->
+            hostedAiIntroSeen = it[signedInAccount]?.let { encoded ->
                 runCatching { Json.decodeFromString<SignedInAccount>(encoded) }.getOrNull()?.let { account ->
-                    com.piyushdoorwar.ahaarly.core.auth.AiSetupPolicy.seen(account, it[aiSetupAccounts].orEmpty())
+                    com.piyushdoorwar.ahaarly.core.auth.HostedAiIntroPolicy.seen(account, it[hostedAiIntroAccounts].orEmpty())
                 }
             } ?: false,
             quickNoticeSeen = it[signedInAccount]?.let { encoded ->
@@ -146,16 +139,6 @@ class SettingsStore(private val context: Context) {
             } ?: false,
             dismissedBarcodeNudges = it[dismissedBarcodeNudges].orEmpty(),
         )
-    }
-
-    suspend fun cacheModels(list: List<ClaudeModel>) = context.settingsStore.edit {
-        it[models] = Json.encodeToString(list)
-        it[fetchedAt] = System.currentTimeMillis()
-    }
-
-    suspend fun clearModels() = context.settingsStore.edit {
-        it.remove(models)
-        it.remove(fetchedAt)
     }
 
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
@@ -190,14 +173,14 @@ class SettingsStore(private val context: Context) {
         it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).copy(glassMl = value))
     }
 
-    suspend fun markAiSetupSeen(accountId: String): Boolean = context.settingsStore.edit { prefs ->
+    suspend fun markHostedAiIntroSeen(accountId: String): Boolean = context.settingsStore.edit { prefs ->
         val account = prefs[signedInAccount]?.let { Json.decodeFromString<SignedInAccount>(it) } ?: return@edit
         if (account.id != accountId) return@edit
-        if (accountId !in prefs[aiSetupAccounts].orEmpty()) {
-            prefs[aiSetupAccounts] = prefs[aiSetupAccounts].orEmpty() + accountId
+        if (accountId !in prefs[hostedAiIntroAccounts].orEmpty()) {
+            prefs[hostedAiIntroAccounts] = prefs[hostedAiIntroAccounts].orEmpty() + accountId
             prefs[profileSyncVersion] = UUID.randomUUID().toString()
         }
-    }[aiSetupAccounts].orEmpty().contains(accountId)
+    }[hostedAiIntroAccounts].orEmpty().contains(accountId)
 
     suspend fun markQuickNoticeSeen() = context.settingsStore.edit { prefs ->
         val account = prefs[signedInAccount]?.let { Json.decodeFromString<SignedInAccount>(it) } ?: return@edit

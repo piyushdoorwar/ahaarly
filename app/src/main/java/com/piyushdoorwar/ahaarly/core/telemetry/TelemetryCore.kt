@@ -144,7 +144,7 @@ object TelemetryScrubber {
 
     val eventsByCategory: Map<String, Set<String>> = mapOf(
         "lifecycle" to setOf("app_open"),
-        "onboarding" to setOf("signed_in", "key_saved", "first_message", "first_log_confirmed",
+        "onboarding" to setOf("signed_in", "hosted_ai_intro_seen", "first_message", "first_log_confirmed",
             "hc_permission_granted", "first_drink", "first_my_food"),
         "learning" to setOf("turn_execution", "proposal_review", "message_outcome", "harness_execution", "write_audit"),
         "feature" to setOf(

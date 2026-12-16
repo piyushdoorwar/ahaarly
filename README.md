@@ -67,7 +67,6 @@ flowchart TB
     end
 
     User --> UI
-    Core <-->|"Direct SDK · user API key"| Claude["Anthropic Claude API"]
     Core <-->|"Permissioned reads and confirmed writes"| HC["Android Health Connect"]
     UI <-->|"Google identity"| Google["Google sign-in"]
     Sync <-->|"Opt-in segments, snapshots and photos"| Drive["User's Google Drive appDataFolder"]
@@ -114,8 +113,8 @@ flowchart TB
     Access -->|"Authenticated operator routes"| Tunnel
     Identity -->|"Verify Google ID tokens"| Google
     Admin -.->|"Admin-only AI check · product data only · operator key (setup pending)"| Claude
-    Core -.->|"Planned · same SDK request, Ahaarly session (replaces user key)"| Edge
-    HostedAI -.->|"Planned · forwarded stream, Ahaarly key, nothing stored"| Claude
+    Core -.->|"Implemented in Android · Ahaarly session; route pending deployment"| Edge
+    HostedAI -.->|"Proxy stream · Ahaarly key; pending deployment"| Claude
     HostedAI -.->|"Planned phase 2 · verify and consume Play purchases"| PlayBilling["Google Play Billing"]
     API -->|"Authenticated backend / VM / DB metrics"| Worker
     Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
@@ -310,7 +309,7 @@ unavailable without the isolated context. There is no foreground dependency on l
 | Accounts and catalog | Google sessions, admission/waitlist, reviewed products, protected admin, MCP, reply reports and account deletion | Account/capacity and rollout checks follow the specs. |
 | Observability | Edge diagnostics, backend metrics, anonymous AI summaries, dashboard definitions | New audience/learning dashboards and live data sources require their documented acceptance; no trusted learning cohort adapter. |
 | Controlled AI improvement | Isolated draft lifecycle, offline evaluation, review, worker restrictions, retention, monitoring and guarded execution foundations | Default-off; no production learning, autonomous prompt promotion or remote registry. |
-| Hosted AI and credits | Not deployed or release-ready. Backend ledger, proxy, summary and voucher endpoints are partially implemented in the repository; Android HA-15 summary and HA-41 voucher UI/client with Terms acceptance are implemented, while Claude still uses the user's key | Phase 1 remains planned (dashed in the Mermaid reference) until Android cutover, route deployment and live acceptance. Post-reply refresh and Play Billing are not built. No Redis. |
+| Hosted AI and credits | Android proxy cutover, post-reply summary refresh and HA-71 low-credit UX are implemented; backend ledger, proxy, vouchers, rate card, limits and HA-61..64 admin pages are in the repository. Not deployed or release-ready. | UI-preview alignment, deployment, live endpoint and device acceptance are pending. Phase 2 Play Billing is not built. No Redis. |
 
 ### Architecture references
 

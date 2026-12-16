@@ -110,6 +110,10 @@ class TelemetryCoreTest {
         assertEquals("invalid_request", ClaudeErrorReason.of(400, "invalid_request_error", "messages.0: an invented problem"))
         assertEquals("model_not_found", ClaudeErrorReason.of(404, "not_found_error", "model: invented-model"))
         assertEquals("auth", ClaudeErrorReason.of(401, "authentication_error", null))
+        assertEquals("insufficient_credits", ClaudeErrorReason.of(402, "insufficient_credits", "Not enough credits."))
+        assertEquals("daily_limit", ClaudeErrorReason.of(429, "daily_limit", "Daily AI limit reached."))
+        assertEquals("ai_paused", ClaudeErrorReason.of(503, "ai_paused", "AI is paused right now."))
+        assertEquals("ai_blocked", ClaudeErrorReason.of(403, "ai_blocked", "AI is not available for this account."))
         assertEquals("rate_limited", ClaudeErrorReason.of(429, null, null))
         assertEquals("overloaded", ClaudeErrorReason.of(529, "overloaded_error", null))
         assertEquals("server_error", ClaudeErrorReason.of(500, "api_error", null))
@@ -178,7 +182,7 @@ class TelemetryCoreTest {
         assertEquals(scheduled, TelemetryConfig.nextUploadAt(lastAttemptMs = null, scheduledMs = scheduled, errorPending = true))
     }
     @Test fun `OB-L3 accepts fixed names and strips all unrelated fields`() {
-        val names = setOf("signed_in", "key_saved", "first_message", "first_log_confirmed",
+        val names = setOf("signed_in", "hosted_ai_intro_seen", "first_message", "first_log_confirmed",
             "hc_permission_granted", "first_drink", "first_my_food")
         assertEquals(names, TelemetryScrubber.eventsByCategory["onboarding"])
         names.forEach { name ->

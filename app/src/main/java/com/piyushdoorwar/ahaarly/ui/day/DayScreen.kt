@@ -183,7 +183,6 @@ fun DayScreen(
     openFoodLogFor: (String) -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
-    needsApiKey: Boolean,
     profileName: String,
     profilePhoto: java.io.File?,
     healthAvailable: Boolean,
@@ -199,7 +198,7 @@ fun DayScreen(
     bottleMl: Double? = null,
     showQuickNotice: Boolean = false,
     onQuickNoticeSeen: () -> Unit = {},
-    onAiForDraft: () -> Unit = openAiSetup,
+    creditBalance: Long? = null,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
@@ -345,20 +344,15 @@ fun DayScreen(
     }
     val starterDay = DayBoundary.dayOf(starterNow.toInstant(), starterNow.zone)
     val history by remember(starterDay) { vm.starterHistory(starterDay) }.collectAsStateWithLifecycle(initialValue = null)
-    val quickExamples = remember(savedFoods, glassMl, bottleMl, history, starterNow, needsApiKey) {
+    val quickExamples = remember(savedFoods, glassMl, bottleMl, history, starterNow) {
         history?.let { QuickEntry.examples(savedFoods.filter { it.food.issues().isEmpty() },
-            glassMl, bottleMl, it, starterNow, hasKey = !needsApiKey) }.orEmpty()
+            glassMl, bottleMl, it, starterNow, hasKey = true) }.orEmpty()
     }
     if (showQuickNotice) AlertDialog(onDismissRequest = onQuickNoticeSeen,
         title = { Text("Log without AI") },
-        text = { Text("Without an AI key, you can log simple entries like 250 ml water, lunch 600 kcal or 2 roti from My Foods. Photos, descriptions and questions need AI.") },
-        confirmButton = { TextButton(onClick = { onQuickNoticeSeen(); openAiSetup() }) { Text("Set up AI") } },
+        text = { Text("Simple entries, saved foods and water can be logged without AI credits. Photos, descriptions and questions use credits.") },
+        confirmButton = { TextButton(onClick = { onQuickNoticeSeen(); openAiSetup() }) { Text("View credits") } },
         dismissButton = { TextButton(onClick = onQuickNoticeSeen) { Text("Got it") } })
-    if (needsApiKey && action.needsKey && draft.photos.isNotEmpty()) AlertDialog(
-        onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
-        text = { Text("Your text and photos will stay in the draft. Meal photos and unclear nutrition labels need AI; clear labels can be read on your device.") },
-        confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); onAiForDraft() }) { Text("Set up AI") } },
-        dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
     val followUpsEnabled = !action.busy && reviewing == null && editing == null && editingDrink == null &&
         editingEquivalent == null && editingCardFood == null && packagedDetails == null && packagedComparison == null && !barcodeOpen
     val changeFromCard: (List<String>, String?) -> Unit = { ids, name ->
@@ -507,7 +501,7 @@ fun DayScreen(
                 ) {
                     if (messages.isEmpty() && pendingSend == null) item {
                         val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
-                        ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty,
+                        ConversationPrompt(openAiSetup, empty,
                             showDriveRestore = showDriveRestore && chat.daily == today,
                             onDriveRestore = onDriveRestore,
                             onDismissDriveRestore = onDismissDriveRestore,
@@ -595,7 +589,7 @@ fun DayScreen(
                                     }
                                 } else if (!message.isQuickReply() || message.isLocalBarcodeReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
                                 if (message.isLocalHelp()) {
-                                    TextButton(onClick = openAiSetup) { Text("Set up AI") }
+                                    TextButton(onClick = openAiSetup) { Text("View credits") }
                                     val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
                                     if (prior?.text != null) TextButton(enabled = draft.text.isBlank() && draft.photos.isEmpty(), onClick = {
                                         vm.type(prior.text.orEmpty()); composerFocus.requestFocus(); keyboard?.show()
@@ -828,7 +822,9 @@ fun DayScreen(
                 onLabelPhotoRequested = { labelPhoto = false },
                 mealPlanAction = suggestion,
                 onMealPlan = { vm.sendPlanSuggestion(today, hasLoggedForPlan) },
-                focusRequester = composerFocus, canStopReply = action.canStopReply, needsApiKey = needsApiKey,
+                focusRequester = composerFocus, canStopReply = action.canStopReply,
+                creditBalance = creditBalance,
+                onViewCredits = openAiSetup,
             )
             if (messages.isEmpty()) Row(
                 Modifier.widthIn(max = ScreenContentWidth).padding(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.s),
@@ -1069,7 +1065,7 @@ private fun pickerDay(utc: Long): LocalDate = Instant.ofEpochMilli(utc).atOffset
 
 @Composable
 private fun ConversationPrompt(
-    needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier,
+    openAiSetup: () -> Unit, modifier: Modifier = Modifier,
     showDriveRestore: Boolean,
     onDriveRestore: () -> Unit,
     onDismissDriveRestore: () -> Unit,
@@ -1085,7 +1081,7 @@ private fun ConversationPrompt(
         ) {
             AppMark(size = 60.dp, filled = false)
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
-            Text(if (needsApiKey) "Log simple entries without AI, or set up AI for descriptions and photos." else "Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
+            Text("Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
             Column(
                 Modifier.widthIn(max = 372.dp).fillMaxWidth(),
@@ -1098,9 +1094,6 @@ private fun ConversationPrompt(
                             color = colors.ink, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-            }
-            if (needsApiKey) {
-                TextButton(onClick = openAiSetup) { Text("Set up API key") }
             }
             if (showDriveRestore) {
                 TextButton(onClick = onDriveRestore) { Text("Restore from Google Drive") }
@@ -1159,7 +1152,6 @@ internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
         } else {
             action.labelHint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.body) }
             action.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED, style = MaterialTheme.typography.bodyMedium) }
-            if (action.needsKey) TextButton(onClick = openAiSetup) { Text("Open AI setup") }
         }
     }
 }
@@ -1180,7 +1172,7 @@ internal fun FailedReply(
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             if (ReplyFailure.canRetry(reason)) TextButton(enabled = enabled, onClick = onRetry) { Text("Retry") }
             TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
-            if (ReplyFailure.needsKey(reason)) TextButton(enabled = enabled, onClick = openAiSetup) { Text("Open Settings") }
+            if (ReplyFailure.needsCredits(reason)) TextButton(enabled = enabled, onClick = openAiSetup) { Text("Redeem voucher") }
         }
     }
 }

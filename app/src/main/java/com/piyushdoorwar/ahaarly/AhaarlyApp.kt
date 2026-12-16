@@ -25,7 +25,6 @@ import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
-import com.piyushdoorwar.ahaarly.data.secure.ApiKeyStore
 import com.piyushdoorwar.ahaarly.data.secure.SessionStore
 import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
@@ -35,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 open class AhaarlyApp : Application() {
     val container by lazy { createContainer() }
@@ -59,13 +59,22 @@ class AppContainer internal constructor(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
 ) {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val creditsRefreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    internal val insufficientCreditsRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    internal fun requestCreditsRefresh() {
+        creditsRefreshRequests.tryEmit(Unit)
+    }
+
+    internal fun requestInsufficientCreditsPrompt() {
+        insufficientCreditsRequests.tryEmit(Unit)
+    }
 
     val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
         .addMigrations(conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
             usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app), promptVersionMigration(app),
             syncOutboxMigration(app), com.piyushdoorwar.ahaarly.data.db.myFoodCatalogMigration(app)).addCallback(syncOutboxCallback(app)).build()
     val photos = PhotoStore(app)
-    val keys = ApiKeyStore(app)
     val sessions = sessionStore ?: SessionStore(app)
     val versionName = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
     val backendVersion = BackendVersionGate(versionName)
@@ -89,6 +98,7 @@ class AppContainer internal constructor(
         telemetry::startNutritionWriteAudit)
 
     init {
+        background.launch { SessionStore.clearLegacyApiKey(app) }
         if (startBackground) {
             background.launch { syncSettings.observe() }
             background.launch { driveScheduler.observe() }

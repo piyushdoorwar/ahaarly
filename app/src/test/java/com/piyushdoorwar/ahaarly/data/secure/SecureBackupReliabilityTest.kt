@@ -4,6 +4,8 @@ import android.app.Application
 import android.graphics.Bitmap
 import androidx.room.Room
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,7 +45,6 @@ class SecureBackupReliabilityTest {
         return KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, RegistryConfiguration.get())
             .getPrimitive(RegistryConfiguration.get(), Aead::class.java)
     }
-    private val apiValue = "invented-api-fixture-" + "0123456789"
     private val sessionValue = "invented-session-fixture-" + "9876543210"
 
     @Test fun `GA-L2a deletion recovery marker survives auth cleanup and ordinary account refresh`() = runBlocking {
@@ -65,39 +66,34 @@ class SecureBackupReliabilityTest {
         }
     }
 
-    @Test fun `RL-29 ST-02 GA-05 encrypted stores persist ciphertext round trip and clear`() = runBlocking {
-        val apiMaster = wrappingKey()
+    @Test fun `HA-01 clears legacy API key preferences while session ciphertext remains encrypted`() = runBlocking {
         val sessionMaster = wrappingKey()
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         val dir = File(context.cacheDir, "secure-test-" + UUID.randomUUID()).apply { mkdirs() }
-        val apiFile = File(dir, "secrets.preferences_pb")
+        val legacyFile = File(dir, "secrets.preferences_pb")
         val sessionFile = File(dir, "auth_session.preferences_pb")
-        val apiPrefs = PreferenceDataStoreFactory.create(scope = scope) { apiFile }
+        val legacyPrefs = PreferenceDataStoreFactory.create(scope = scope) { legacyFile }
         val sessionPrefs = PreferenceDataStoreFactory.create(scope = scope) { sessionFile }
-        fun api() = ApiKeyStore(apiPrefs, { apiMaster }, { apiMaster })
         fun session() = SessionStore(sessionPrefs, { sessionMaster }, { sessionMaster })
         try {
-            api().save(apiValue); session().save(sessionValue)
-            assertEquals(apiValue, api().useSaved())
-            assertEquals("6789", api().ending())
+            legacyPrefs.edit {
+                it[stringPreferencesKey("key_ciphertext")] = "invented-encrypted-value"
+                it[stringPreferencesKey("keyset_ciphertext")] = "invented-encrypted-keyset"
+                it[stringPreferencesKey("unrelated")] = "retained"
+            }
+            SessionStore.clearLegacyApiKey(legacyPrefs)
+            session().save(sessionValue)
             assertEquals(sessionValue, session().useSaved())
-            assertEquals(setOf("key_ciphertext", "keyset_ciphertext"), apiPrefs.data.first().asMap().keys.map { it.name }.toSet())
+            assertEquals(setOf("unrelated"), legacyPrefs.data.first().asMap().keys.map { it.name }.toSet())
             assertEquals(setOf("session_ciphertext", "session_keyset"), sessionPrefs.data.first().asMap().keys.map { it.name }.toSet())
-            for (file in listOf(apiFile, sessionFile)) {
+            for (file in listOf(legacyFile, sessionFile)) {
                 assertTrue("Missing persisted preferences: " + file.name, file.isFile && file.length() > 0)
                 val persisted = file.readBytes().toString(Charsets.ISO_8859_1)
-                assertFalse(persisted.contains(apiValue))
                 assertFalse(persisted.contains(sessionValue))
-                assertFalse(persisted.contains(java.util.Base64.getEncoder().encodeToString(apiValue.encodeToByteArray())))
                 assertFalse(persisted.contains(java.util.Base64.getEncoder().encodeToString(sessionValue.encodeToByteArray())))
             }
-            // Authentication lifecycle clears SessionStore; BYOK has its own explicit remove action.
             session().clear()
             assertNull(session().useSaved())
-            assertEquals(apiValue, api().useSaved())
-            api().clear()
-            assertNull(api().useSaved())
-            assertTrue(apiPrefs.data.first().asMap().isEmpty())
             assertTrue(sessionPrefs.data.first().asMap().isEmpty())
         } finally { scope.cancel(); dir.deleteRecursively() }
     }
@@ -105,7 +101,6 @@ class SecureBackupReliabilityTest {
 
     @Test fun `RL-26 GA-03 authoritative sign out clears credentials but preserves actual local stores`() = runBlocking {
         val master = wrappingKey()
-        val api = ApiKeyStore(context, { master }, { master })
         val session = SessionStore(context, { master }, { master })
         val settings = SettingsStore(context)
         val db = Room.inMemoryDatabaseBuilder(context, AhaarlyDatabase::class.java).build()
@@ -121,7 +116,6 @@ class SecureBackupReliabilityTest {
             proposal_message_id = message.id, status = "synced", hc_record_id = "fixture-hc",
             hc_version = 3, created_at = 1, updated_at = 2)
         try {
-            api.save(apiValue)
             session.save(sessionValue)
             settings.saveProfile("Fixture profile", AboutMe(goal = "maintain"), null, null)
             assertTrue(settings.claimLocalLibrary(owner))
@@ -147,7 +141,6 @@ class SecureBackupReliabilityTest {
                 assertEquals(before.profileName, after.profileName)
                 assertEquals(before.aboutMe, after.aboutMe)
                 assertEquals(before.profileSyncVersion, after.profileSyncVersion)
-                assertEquals(apiValue, api.useSaved())
                 assertEquals(chat, dao.conversation(chat.id))
                 assertEquals(message, dao.message(message.id))
                 assertEquals(food, dao.entry(food.id))
@@ -155,12 +148,11 @@ class SecureBackupReliabilityTest {
                 assertFalse(settings.claimLocalLibrary(UUID.randomUUID().toString()))
                 assertTrue(settings.claimLocalLibrary(owner))
             }
-        } finally { db.close(); api.clear(); session.clear(); settings.clearAccount() }
+        } finally { db.close(); session.clear(); settings.clearAccount() }
     }
 
     @Test fun `RL-29 BK-03 BK-05 BK-06 manual restore preserves domain rows photos and secrets`() = runBlocking {
         val master = wrappingKey()
-        val api = ApiKeyStore(context, { master }, { master })
         val session = SessionStore(context, { master }, { master })
         val settings = SettingsStore(context)
         val photos = PhotoStore(context)
@@ -183,8 +175,8 @@ class SecureBackupReliabilityTest {
             return target.readBytes()
         }
         try {
-            api.clear(); session.clear()
-            api.save(apiValue); session.save(sessionValue)
+            session.clear()
+            session.save(sessionValue)
             val chatBytes = jpeg(photos.file(imagePath))
             val profileBytes = jpeg(photos.profilePhoto(profileName))
             settings.saveProfile("Invented profile", AboutMe(), null, null)
@@ -211,7 +203,6 @@ class SecureBackupReliabilityTest {
             val originalUsage = tables.usage()
             val backup = BackupRepository(context, db, settings, photos)
             backup.export(file)
-            assertFalse(file.readText().contains(apiValue))
             assertFalse(file.readText().contains(sessionValue))
             tables.clearActions(); tables.clearMessages(); tables.clearConversations()
             tables.clearEntries(); tables.clearFoods(); dao.clearUsage(); db.drinkDao().clear()
@@ -232,13 +223,12 @@ class SecureBackupReliabilityTest {
             val prefs = settings.values.first()
             assertEquals("Invented profile", prefs.profileName)
             assertArrayEquals(profileBytes, photos.profilePhoto(requireNotNull(prefs.profilePhoto)).readBytes())
-            assertEquals(apiValue, api.useSaved())
             assertEquals(sessionValue, session.useSaved())
             assertFalse(backup.hasPendingRestore())
             // Restore has no Health Connect dependency; the original synced ID/version are unchanged.
             assertEquals(food, dao.entry(food.id))
         } finally {
-            file.delete(); db.close(); api.clear(); session.clear()
+            file.delete(); db.close(); session.clear()
         }
     }
 }

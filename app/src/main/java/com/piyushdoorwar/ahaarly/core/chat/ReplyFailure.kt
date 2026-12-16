@@ -4,7 +4,6 @@ import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
 
 /** FR-04: persist only reason codes and derive safe copy on display. */
 object ReplyFailure {
-    const val MISSING_KEY = "missing_key"
     const val STOPPED = "stopped"
     const val REFUSED = "refused"
     const val CUT_OFF = "cut_off"
@@ -16,7 +15,7 @@ object ReplyFailure {
 
     fun canRetry(reason: String?) = reason !in setOf(PLAN_MEAL_OBSOLETE, AMBIGUOUS_PRODUCT)
 
-    fun needsKey(reason: String?) = reason == ClaudeErrorReason.AUTH || reason == MISSING_KEY
+    fun needsCredits(reason: String?) = reason == ClaudeErrorReason.INSUFFICIENT_CREDITS
 
     /** CL-12: request problems and app failures also show the diagnosable detail line. */
     fun showsDetail(reason: String?) = reason in setOf(
@@ -31,8 +30,12 @@ object ReplyFailure {
     }
 
     fun message(reason: String?): String = when (reason) {
-        ClaudeErrorReason.AUTH -> "Key rejected. Check your Anthropic API key in Settings."
-        MISSING_KEY -> "Add an Anthropic API key in Settings, then retry."
+        ClaudeErrorReason.AUTH -> "Your sign-in has expired. Sign in again, then retry."
+        ClaudeErrorReason.INSUFFICIENT_CREDITS -> "Not enough credits. Redeem a voucher to continue."
+        ClaudeErrorReason.DAILY_LIMIT -> "Daily AI limit reached. It resets at midnight."
+        ClaudeErrorReason.AI_PAUSED -> "AI is paused right now. Logging without AI still works."
+        ClaudeErrorReason.AI_BLOCKED -> "AI is not available for this account."
+        ClaudeErrorReason.TOO_MANY_REQUESTS -> "Too many AI requests are running. Try again shortly."
         ClaudeErrorReason.RATE_LIMITED -> "Claude's rate limit was reached. Retry in a moment."
         ClaudeErrorReason.OVERLOADED, ClaudeErrorReason.SERVER_ERROR -> "Claude is busy. Retry in a moment."
         ClaudeErrorReason.NETWORK -> "Check your internet connection, then retry."

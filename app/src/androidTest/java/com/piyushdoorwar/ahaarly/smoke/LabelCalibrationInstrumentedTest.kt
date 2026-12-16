@@ -20,7 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /** LR-10 operator-only debug instrumentation. No catalog/log/profile writes.
- * Exactly two independent paid provider attempts per fixture, no fallback or retries in this harness. */
+ * Exactly two independent hosted-credit attempts per fixture, no fallback or retries in this harness. */
 @RunWith(AndroidJUnit4::class)
 class LabelCalibrationInstrumentedTest {
     @Test fun compareFirst50SeedingPacks() = runBlocking {
@@ -38,11 +38,10 @@ class LabelCalibrationInstrumentedTest {
         }
         val output = File(dir, "results.jsonl")
         require(output.createNewFile()) { "Move previous results before starting a new paid run" }
-        val keyFile = File(dir, "provider.key")
-        val key = keyFile.readText().trim()
-        require(key.isNotBlank()) { "Missing benchmark credential" }
+        val sessionFile = File(dir, "hosted.session")
+        val session = sessionFile.readText().trim()
+        require(session.isNotBlank()) { "Missing hosted-AI session credential" }
         val service = ClaudeService(context)
-        val models = service.models(key)
         for (fixture in fixtures) {
             val file = photos.getValue(fixture.id)
             val start = System.nanoTime()
@@ -76,7 +75,9 @@ class LabelCalibrationInstrumentedTest {
                     val request = JsonObjectMessage(buildJsonObject {
                         put("role", "user"); put("content", JsonArray(blocks))
                     }.toString())
-                    val reply = service.foodReply(key, ModelRouting.chat(models, newPhotos = image), listOf(request),
+                    val purpose = if (image) "my_food_label_image" else "my_food_label_text"
+                    val reply = service.foodReply(session, ModelRouting.chat(newPhotos = image), listOf(request),
+                        purpose = purpose,
                         onComplete = { r -> usage = CalibrationUsage(r.model, r.inputTokens, r.outputTokens,
                             r.cacheRead, r.cacheWrite, r.promptVersion) }, onText = {})
                     val calls = reply.blocks.map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" }

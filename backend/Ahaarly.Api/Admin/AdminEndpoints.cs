@@ -73,6 +73,7 @@ internal static class AdminEndpoints
         admin.MapAdminVouchers();
         admin.MapAdminHostedAi();
         admin.MapAdminUsers();
+        admin.MapAdminHostedAiOverview();
         admin.MapGet("/reports", async (HttpContext http, CatalogDb db, CancellationToken ct) =>
         {
             var page = Page(http);

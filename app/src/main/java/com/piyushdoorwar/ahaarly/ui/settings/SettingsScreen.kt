@@ -49,7 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
-import com.piyushdoorwar.ahaarly.core.auth.AiSetupPolicy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,11 +97,10 @@ internal fun SettingsScreen(
     deletionRequest: DeletionRequestFeedback, onOpenDeletion: () -> Unit,
     onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
     onBack: () -> Unit,
-    onAiSetup: () -> Unit, onCredits: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
+    onCredits: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
     onPrivacy: () -> Unit, onTerms: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val key by vm.key.collectAsStateWithLifecycle()
     val credits by vm.credits.collectAsStateWithLifecycle()
     val preferences by vm.preferenceWrites.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
@@ -151,7 +149,6 @@ internal fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.m),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
                 SettingsSection("Connections", separated = false) {
-                    AppNavigationRow("AI setup", onAiSetup, if (key.ending == null) "Not set up" else "Key saved", icon = AppIcons.key)
                     AppNavigationRow(
                         "Credits",
                         onCredits,
@@ -370,212 +367,21 @@ internal fun PreferenceFeedbackRow(state: PreferenceWriteFeedback, key: Preferen
 }
 
 @Composable
-fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
-    onVerifiedSaved: (() -> Unit)? = null, onBack: () -> Unit) {
-    val key by vm.key.collectAsStateWithLifecycle()
-    val settings by vm.settings.collectAsStateWithLifecycle()
-    val colors = LocalAhaarlyColors.current
-    val input = remember { TextFieldState() }
-    val suffix = key.ending
-    var replacing by remember { mutableStateOf(false) }
-    var keyOptions by rememberSaveable { mutableStateOf(false) }
-    val removal by vm.keyRemoval.collectAsStateWithLifecycle()
-    val keyOptionsOpener = remember { FocusRequester() }
-    val unreadableKeyOpener = remember { FocusRequester() }
-    // This target follows the surviving recovery action, not the deleted key.
-    val recoveryOpener = remember { FocusRequester() }
-    val keyModalFocus = rememberModalFocusOwner()
-    val cleanupAvailable = removal.keyDeleted && !removal.completed && !removal.dialogOpen
-    keyModalFocus.RestoreWhenClosed(
-        keyOptions || removal.dialogOpen || removal.busy || key.busy,
-        preferFallback = removal.completed,
-    )
-    LaunchedEffect(removal.completed) {
-        if (removal.completed) {
-            replacing = false
-            input.edit { replace(0, length, "") }
-        }
-    }
-    var awaitingSaveId by rememberSaveable { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-    var linkError by remember { mutableStateOf(false) }
-    LaunchedEffect(key.verifiedSaveId, awaitingSaveId) {
-        if (AiSetupPolicy.resumeAfterSave(awaitingSaveId, key.verifiedSaveId)) {
-            awaitingSaveId = null
-            onVerifiedSaved?.invoke()
-        }
-    }
-    BackHandler(enabled = firstRun) { if (!key.busy) onBack() }
-
-    SettingsPage(if (firstRun) "Set up AI" else "AI setup", { if (!key.busy) onBack() }, groupSpacing = AhaarlySpacing.xl) {
-        if (suffix == null || replacing || firstRun) item {
-            SettingsSection("AI is optional", separated = false) {
-                Text("Ahaarly's nutrition figures are estimates, not medical advice.")
-                Text("Use your own Anthropic API key for descriptions, photos and questions. You can still log simple entries, saved foods and water without AI.")
-                AiSetupCostNote()
-                TextButton(enabled = !key.busy,
-                    modifier = if (!cleanupAvailable) Modifier.focusRequester(recoveryOpener) else Modifier,
-                    onClick = {
-                    linkError = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, AiSetupPolicy.API_KEYS_URL.toUri())) }.isFailure
-                }) { Text("Get a key") }
-                if (linkError) Text("Open the Claude Console in your browser to create a key.", color = colors.warning)
+fun HostedAiIntroScreen(onRedeemVoucher: () -> Unit, onSkip: () -> Unit) {
+    SettingsPage("AI with credits", onSkip, groupSpacing = AhaarlySpacing.xl) {
+        item {
+            SettingsSection("AI estimates", separated = false) {
+                Text("Claude estimates use credits. Credits are charged for AI requests; limits may apply and AI may be paused.")
+                SettingsInfoNote("Nutrition estimates are not medical advice. You can still log simple entries, saved foods and water without AI.")
             }
         }
         item {
-            SettingsSection("Anthropic API key", separated = false) {
-                val cannotRead = key.message == "Couldn't access the encrypted API key."
-                if (suffix == null || replacing) {
-                    // ST-05a: the password field appears only when adding or replacing a key.
-                    if (suffix == null) Text("Not set up", color = colors.muted,
-                        style = MaterialTheme.typography.bodyMedium)
-                    OutlinedSecureTextField(
-                        state = input,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(if (suffix == null) "API key" else "New API key") },
-                        enabled = !key.busy,
-                        shape = MaterialTheme.shapes.medium,
-                        colors = ahaarlyOutlinedFieldColors(),
-                    )
-                    if (!key.busy && input.text.isBlank()) Text("Enter your Anthropic API key to save.",
-                        color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                    PrimaryButton(enabled = !key.busy && input.text.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
-                        val entered = input.text.toString()
-                        if (entered.isNotBlank()) {
-                            input.edit { replace(0, length, "") }
-                            replacing = false
-                            awaitingSaveId = vm.saveKey(entered)
-                        }
-                    }) { Text(if (key.busy) "Working…" else "Save key") }
-                    if (replacing) TextButton(enabled = !key.busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                        input.edit { replace(0, length, "") }
-                        replacing = false
-                    }) { Text("Cancel") }
-                    key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-                    if (suffix == null && cannotRead) {
-                        TooltipIconButton(AppIcons.delete, "Remove key", tint = colors.danger, enabled = !key.busy,
-                            modifier = Modifier.focusRequester(unreadableKeyOpener)) {
-                            keyModalFocus.capture(unreadableKeyOpener, recoveryOpener)
-                            vm.requestKeyRemoval()
-                        }
-                    }
-                    if (cleanupAvailable) {
-                        TextButton(onClick = { keyModalFocus.capture(recoveryOpener); vm.requestKeyRemoval() },
-                            enabled = !key.busy, modifier = Modifier.focusRequester(recoveryOpener)) {
-                            Text("Retry model cleanup")
-                        }
-                    }
-                } else {
-                    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceRaised) {
-                        Column(Modifier.fillMaxWidth().padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(painterResource(AppIcons.key), null, Modifier.size(20.dp), tint = colors.accent)
-                                SettingsHeadingText("Key saved", "Ends in ...$suffix", Modifier.weight(1f))
-                                TooltipIconButton(AppIcons.more, "API key options", tint = colors.muted, enabled = !key.busy,
-                                    modifier = Modifier.focusRequester(keyOptionsOpener)) {
-                                    keyModalFocus.capture(keyOptionsOpener, recoveryOpener)
-                                    keyOptions = true
-                                }
-                            }
-                            PrimaryButton(onClick = vm::testKey, enabled = !key.busy, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (key.busy) "Checking key…" else "Test connection")
-                            }
-                            (key.message ?: if (key.busy) "Checking Claude connection…" else null)?.let {
-                                Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                            }
-                        }
-                    }
-                }
-            }
+            AppNavigationRow("Redeem voucher", onRedeemVoucher, "Add credits to use hosted AI", icon = AppIcons.add)
         }
-        if (firstRun) item {
-            TextButton(enabled = !key.busy, modifier = Modifier.fillMaxWidth(), onClick = onBack) {
-                Text(if (suffix == null) "Skip for now" else "Continue")
-            }
-        }
-        val value = settings
-        if (suffix != null && value != null) {
-            item {
-                SettingsSection("Models", action = {
-                    if (key.busy) {
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            ActivityProgress(Modifier.size(22.dp))
-                        }
-                    } else HeaderIcon(AppIcons.refresh, "Refresh models", Modifier, tint = colors.muted, onClick = vm::testKey)
-                }) {
-                    // ST-06, MR-02: shown for transparency; the app routes each message itself.
-                    fun name(tier: ModelTier) = ModelRouting.model(value.models, tier).let { id ->
-                        value.models.find { it.id == id }?.name ?: id
-                    }
-                    Text("Ahaarly picks the model for each message.", style = MaterialTheme.typography.bodyMedium)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                        Text("Text messages", Modifier.weight(1f))
-                        Text(name(ModelTier.FAST), Modifier.weight(1f), color = colors.muted)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                        Text("Photo messages", Modifier.weight(1f))
-                        Text(name(ModelTier.DEEP), Modifier.weight(1f), color = colors.muted)
-                    }
-                }
-            }
-        }
-        if (suffix != null && !replacing && !firstRun) item {
-            SettingsSection("About AI", separated = false) {
-                SettingsInfoNote("Basic food and water logging works without AI. Nutrition estimates are not medical advice.")
-                AiSetupCostNote()
-            }
+        item {
+            TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
         }
     }
-    if (keyOptions) ActionSheet(onDismiss = { keyOptions = false }, title = "API key") {
-        ActionSheetRow("Replace key", icon = AppIcons.edit, enabled = !key.busy) {
-            keyOptions = false
-            replacing = true
-        }
-        ActionSheetRow("Remove key", icon = AppIcons.delete, danger = true, enabled = !key.busy) {
-            keyOptions = false
-            vm.requestKeyRemoval()
-        }
-    }
-    if (removal.dialogOpen) KeyRemovalDialog(removal, key.busy, vm::removeKey, vm::cancelKeyRemoval)
-}
-
-/** ST-05b / LK-21: focus the safe action again when a failed operation becomes cancellable. */
-@Composable
-internal fun KeyRemovalDialog(
-    removal: KeyRemovalFeedback, keyBusy: Boolean, onRemove: () -> Unit, onCancel: () -> Unit,
-) {
-    val colors = LocalAhaarlyColors.current
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(if (removal.keyDeleted) "Finish key removal" else "Remove API key?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text(if (removal.keyDeleted) "Your API key has been removed. Finish clearing the cached models."
-                    else "Ahaarly can't talk to Claude until you add a key again.")
-                if (removal.busy) Text("Removing…",
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                removal.error?.let {
-                    Text(it, color = colors.warning,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onRemove, enabled = !keyBusy && !removal.busy) {
-                Text(when {
-                    removal.busy -> "Removing…"
-                    removal.error != null -> "Retry"
-                    else -> "Remove"
-                }, color = colors.danger)
-            }
-        },
-        dismissButton = {
-            val enabled = !removal.busy
-            val modifier = if (enabled) Modifier.focusRequester(rememberModalEntryFocus()) else Modifier
-            TextButton(onClick = onCancel, enabled = enabled, modifier = modifier) { Text("Cancel") }
-        },
-    )
 }
 
 @Composable

@@ -922,10 +922,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         job?.cancel()
     }
 
-    fun dismissAiRequired() {
-        if (_session.value.action.needsKey && !_session.value.action.busy) update { it.copy(action = ChatAction()) }
-    }
-
     override fun send() = sendTurn(null)
 
     fun retryReply(id: String) = sendTurn(id)
@@ -1013,10 +1009,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     }
                 }
             }
-            val key = container.keys.useSaved()
-            if (key == null) {
-                if (retry != null) failReply(retry.id, ReplyFailure.MISSING_KEY)
-                else update { it.copy(action = ChatAction(needsKey = true, error = "Add an Anthropic API key to chat.")) }
+            val sessionToken = container.sessions.useSaved()
+            if (sessionToken == null) {
+                if (retry != null) failReply(retry.id, ClaudeErrorReason.AUTH)
+                else update { it.copy(action = ChatAction(error = "Sign in again to use AI.")) }
                 return@work
             }
             val completed = before.turns.filterNot { it.unanswered || it.localOnly }
@@ -1087,7 +1083,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 else state.copy(action = action, catalogLabelPhoto = labelPhoto)
             }
             // MR-03: a turn that adds photos goes to the deep tier.
-            var route = ModelRouting.chat(container.settings.values.first().models, newPhotos = turn.apiPhotos().isNotEmpty())
+            var route = ModelRouting.chat(newPhotos = turn.apiPhotos().isNotEmpty())
             // SK-04, SK-05, SK-07a: a rejected draft goes back to Claude with the reasons.
             val correction = SkillLimits.CorrectionBudget()
             val requested = (completed + turn).toMutableList()
@@ -1123,7 +1119,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         before.captureMode || evidence.any { it.reading.isLabel } -> "my_food_label_image"
                         else -> "my_food"
                     }
-                    container.claude.foodReply(key, route, plan, onComplete = { completedReply ->
+                    container.claude.foodReply(sessionToken, route, plan, purpose = purpose, onComplete = { completedReply ->
                         learning.input += completedReply.inputTokens
                         learning.output += completedReply.outputTokens
                         learning.cacheWrite += completedReply.cacheWrite
@@ -1144,8 +1140,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     qualityOutcome = "provider_failure"
                     qualityError = failure.reason
                     container.telemetry.recordClaudeError("my_foods", e, failure)
+                    if (ReplyFailure.needsCredits(failure.reason)) container.requestInsufficientCreditsPrompt()
                     failReply(turn.id, failure.reason, claudeError(e).takeIf { ReplyFailure.showsDetail(failure.reason) })
                     return@work
+                } finally {
+                    container.requestCreditsRefresh()
                 }
                 if (reply.stopReason !in setOf("end_turn", "tool_use")) {
                     qualityError = ReplyFailure.fromStop(reply.stopReason)
@@ -1183,7 +1182,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     update { state -> state.copy(turns = state.turns.map {
                         if (it.id == turn.id) it.copy(photoFallbackUsed = true) else it
                     }, action = state.action.copy(replyText = "", status = "Reading the original label…")) }
-                    route = ModelRouting.chat(container.settings.values.first().models, newPhotos = true)
+                    route = ModelRouting.chat(newPhotos = true)
                     continue
                 }
                 // The image may have been withheld by LR-06; app-generated OCR text
@@ -1276,7 +1275,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     }
                     if (decision.escalate) {
                         learning.escalations++
-                        route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
+                        route = ModelRouting.chat(newPhotos = false, escalation = true)
                     }
                     val content = SkillLimits.errorResult(
                         issues.takeIf { it.isNotEmpty() }?.map { it.readable() } ?: problem.message.orEmpty().split("; "),

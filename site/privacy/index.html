@@ -76,7 +76,7 @@
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-shield" /></svg>In short</h2>
             <ul>
               <li>Your food and drink logs stay on your phone. You can opt in to backups in your own Google Drive.</li>
-              <li>AI requests go to Anthropic directly with your key in the current app, or through Ahaarly's API when hosted AI is available.</li>
+              <li>AI requests go through Ahaarly's API to Anthropic. Ahaarly manages the provider key; you do not need to supply one.</li>
               <li>Nutrition you confirm is written to Health Connect on your phone.</li>
               <li>Once a day the app reads a small version file from this website to check for updates. You can turn this off.</li>
               <li>The app has no ads or third-party tracking SDKs. Anonymous diagnostics and feature usage counts are on by default and can be turned off in Settings. This website counts visits with cookieless Cloudflare Web Analytics.</li>
@@ -90,8 +90,9 @@
             the app's private storage. Photos are deleted after 30 days by default (you can change
             this). Android system backup is turned off for the app; you can export a backup file
             yourself.</p>
-            <p>Your Anthropic API key, when used, is encrypted with a key held in the Android
-            Keystore. It is never logged, never put in backups and is sent only to Anthropic.</p>
+            <p>Your Ahaarly sign-in token is stored securely on your phone. You do not provide
+            an Anthropic API key. Ahaarly's provider key is held by the service and is never
+            included in your phone or backups.</p>
           </section>
 
           <section class="prose-card">
@@ -112,7 +113,7 @@
             on your phone. Hosted AI requests pass through Ahaarly's server to Anthropic but
             the request and response content is not stored or logged. The server keeps only
             usage metadata such as request purpose, model, status, token counts, credits and
-            timing. The current app's Anthropic API key stays out of Ahaarly's server.</p>
+            timing. The service uses a provider key managed by Ahaarly; you do not supply one.</p>
             <p><a class="danger-link" href="/delete-account/">Request account deletion</a> in the app or on this website. Your account is suspended pending review; local and Drive data remain under your control. After deletion, a minimal hashed Google identity, reference and dates are kept for 90 days.</p>
           </section>
 
@@ -129,7 +130,7 @@
 
           <section class="prose-card">
             <h2>Catalog contributions</h2>
-            <p>If you explicitly choose Search the web after a barcode catalog miss or outage, only the barcode and product research instructions are sent to Anthropic using your API key. Search and token charges may apply. A cited source URL is included when you choose to share a web result.</p>
+            <p>If you explicitly choose Search the web after a barcode catalog miss or outage, the barcode and product research instructions are sent through Ahaarly's hosted AI service to Anthropic. Search may use credits. A cited source URL is included when you choose to share a web result.</p>
             <p>After you confirm a food log, a complete packaged product read from its label is saved
             to My Foods automatically. Turn off Save packaged foods to My Foods in Settings
             if you prefer to save products manually from the receipt.</p>
@@ -158,7 +159,7 @@
             backup. The first automatic snapshot waits for unmetered data; Back up now can use
             mobile data. Photos follow your in-app retention setting, although existing restore
             points can retain copies until they expire. Ahaarly adds no encryption to these
-            copies. Backups exclude your Anthropic API key, sign-in tokens and Health Connect
+            copies.             Backups exclude sign-in tokens and Health Connect
             records and device-specific synchronization state.</p>
             <p>Disconnecting stops new backups. To remove the copies, use Delete backups from
             Drive in Backup settings.</p>
@@ -166,12 +167,11 @@
 
           <section class="prose-card">
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-chat" /></svg>Sent to Anthropic</h2>
-            <p>In the current app, when you send a message, the app sends recent messages of that
-            chat (text and photos), what you entered under About me, and your saved foods (or,
-            with a large library, only the ones Claude searches for) directly to Anthropic's API,
-            using your own API key, so Claude can estimate the nutrition. When hosted AI is
-            available, the same request is sent to Ahaarly's API with your Ahaarly session and
-            forwarded to Anthropic using a key managed by Ahaarly. Ahaarly does not store or log
+            <p>When you send a message, the app sends recent messages of that chat (text and
+            photos), what you entered under About me, and your saved foods (or, with a large
+            library, only the ones Claude searches for) to Ahaarly's API with your Ahaarly
+            session. The service forwards the request to Anthropic using a key managed by
+            Ahaarly, so Claude can estimate nutrition. Ahaarly does not store or log
             the request or response content; it stores only per-request usage metadata. When Claude needs more, the app answers its lookups from your
             phone: your food log for up to 14 days, and body and activity data you chose to share. Photos are resized and stripped of EXIF
             data, including location, before they are stored or sent. Anthropic's handling of that
@@ -216,10 +216,10 @@
             diagnostics also include the device maker and model, app language (not region), and
             whether the device is a phone or tablet.</p>
             <p>Food and drink names, chat messages, photos, barcodes, Health Connect measurements,
-            profile notes, your Google account email or ID, session tokens, and your Anthropic API
-            key are never included. Turning Diagnostics and usage off stops collection immediately,
+            profile notes, your Google account email or ID, session tokens, and Ahaarly's
+            Anthropic provider key are never included. Turning Diagnostics and usage off stops collection immediately,
             deletes any queued events on your phone, and resets the anonymous install ID and onboarding milestone claims.</p>
-            <p>Enabled diagnostics also record fixed onboarding milestones (sign-in, key saved, first message, first food log, Health Connect permission observed, first drink and first saved food) using the same anonymous install ID, not account details or the key itself. Each milestone is claimed once locally per diagnostics consent period.</p>
+            <p>Enabled diagnostics also record fixed onboarding milestones (sign-in, hosted-AI introduction seen, first message, first food log, Health Connect permission observed, first drink and first saved food) using the same anonymous install ID, not account details or credentials. Each milestone is claimed once locally per diagnostics consent period.</p>
             <p>App-open diagnostics include a coarse age bucket since the first enabled open, its UTC cohort week and an exact day 1, 7 or 30 return marker when applicable. One open is claimed per UTC day; the exact first-open date stays on the device and the local age checkpoint is cleared when diagnostics are turned off.</p>
             <p>Enabled diagnostics also report counts of Android-recorded app exits due to an unresponsive app (ANR) or low memory, by prior app version and last known screen area when available. No process ID, raw exit time, system trace, description or memory measurements are sent. Turning diagnostics off clears the local exit checkpoint and stops reporting these counts.</p>
             <p>Separately from optional app diagnostics, the server reports only global aggregate counts of accounts, new registrations and accounts active in the last 1, 7 and 30 days to the existing telemetry service. No account identifier, individual activity record, installation link or location is included in those counts.</p>

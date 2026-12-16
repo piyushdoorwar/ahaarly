@@ -218,7 +218,7 @@ fun BackupScreen(
                 AppNavigationRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                     detail = "Restore from a file", icon = AppIcons.backup, enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
                 if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                SettingsInfoNote("Your API key stays on this device. Ahaarly adds no encryption to backups.")
+                SettingsInfoNote("Your hosted AI credentials are managed by Ahaarly and are not included in backups. Ahaarly adds no encryption to backups.")
             }
         }
         if (state.busy && !state.driveBackup && state.counts == null && driveAction == null) item {
@@ -414,7 +414,7 @@ internal fun BackupFileOptions(canRestore: Boolean, onDismiss: () -> Unit,
     val colors = LocalAhaarlyColors.current
     ActionSheet(onDismiss = onDismiss) {
         Column(Modifier.padding(horizontal = AhaarlySpacing.xl), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-            Text("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.",
+            Text("Chats, saved foods, entries, and profile in one JSON file. Hosted AI credentials are not included.",
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             PrimaryButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
             OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth(), enabled = canRestore) { Text("Import backup") }

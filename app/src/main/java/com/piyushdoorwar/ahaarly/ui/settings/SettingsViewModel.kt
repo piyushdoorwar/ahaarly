@@ -8,7 +8,6 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
-import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
 import kotlinx.coroutines.CancellationException
@@ -21,8 +20,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class KeyState(val ending: String? = null, val busy: Boolean = false, val message: String? = null,
-    val verifiedSaveId: String? = null)
 data class ProfileAction(val busy: Boolean = false, val error: String? = null, val pending: String? = null)
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
@@ -34,15 +31,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val loggedMealGroups = container.database.dayDao().observeLoggedMealGroups()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _key = MutableStateFlow(KeyState())
-    val key = _key.asStateFlow()
     private val _credits = MutableStateFlow(CreditsLoadState())
     val credits = _credits.asStateFlow()
     private val _voucherRedemption = MutableStateFlow(VoucherRedemptionState())
     val voucherRedemption = _voucherRedemption.asStateFlow()
     private var creditsRefreshRequestId = 0L
-    private val _keyRemoval = MutableStateFlow(KeyRemovalFeedback())
-    val keyRemoval = _keyRemoval.asStateFlow()
     private val _permissions = MutableStateFlow<Set<String>>(emptySet())
     val permissions = _permissions.asStateFlow()
     private val _profileAction = MutableStateFlow(ProfileAction())
@@ -55,7 +48,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { container.settings.initializeDashboard() }
-        runKeyAction { it.copy(ending = container.keys.ending()) }
+        viewModelScope.launch {
+            container.creditsRefreshRequests.collect { refreshCredits(force = true) }
+        }
     }
 
     fun refreshPermissions() {
@@ -188,79 +183,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun saveKey(text: String): String? {
-        if (_key.value.busy || _keyRemoval.value.dialogOpen) return null
-        _keyRemoval.value = KeyRemovalFeedback()
-        val saveId = java.util.UUID.randomUUID().toString()
-        runKeyAction {
-            val value = text.trim()
-            container.keys.save(value)
-            container.telemetry.recordOnboarding("key_saved")
-            val saved = it.copy(ending = value.takeLast(4))
-            _key.value = saved.copy(busy = true)
-            // ST-07: retain the previous model list if refresh fails.
-            refreshModels(value, saved, saveId)
-        }
-        return saveId
-    }
-
-    fun testKey() = runKeyAction {
-        val saved = container.keys.useSaved() ?: return@runKeyAction it.copy(message = "Save a key first.")
-        refreshModels(saved, it)
-    }
-
-    private suspend fun refreshModels(saved: String, state: KeyState, saveId: String? = null): KeyState {
-        _key.value = state.copy(busy = true, message = "Loading models…")
-        return try {
-            val models = container.claude.models(saved)
-            container.settings.cacheModels(models)
-            state.copy(message = "Key accepted.", verifiedSaveId = saveId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            state.copy(message = claudeError(e, testing = true))
-        }
-    }
-
-    fun requestKeyRemoval() {
-        if (!_key.value.busy) _keyRemoval.value = _keyRemoval.value.open()
-    }
-
-    fun cancelKeyRemoval() {
-        _keyRemoval.value = _keyRemoval.value.dismiss()
-    }
-
-    fun removeKey() {
-        val before = _keyRemoval.value
-        val started = before.start()
-        if (_key.value.busy || started == before) return
-        _keyRemoval.value = started
-        val original = _key.value.copy(verifiedSaveId = null)
-        _key.value = original.copy(busy = true)
-        viewModelScope.launch {
-            try {
-                // Idempotent, including retries after the ciphertext was already removed.
-                container.keys.clear()
-                _keyRemoval.value = _keyRemoval.value.deleted()
-                _key.value = original.copy(ending = null, busy = true, message = null)
-                container.settings.clearModels()
-                _key.value = KeyState(message = "Key removed")
-                _keyRemoval.value = _keyRemoval.value.succeed()
-            } catch (e: CancellationException) {
-                finishKeyRemovalFailure(original)
-                throw e
-            } catch (_: Exception) {
-                finishKeyRemovalFailure(original)
-            }
-        }
-    }
-
-    private fun finishKeyRemovalFailure(original: KeyState) {
-        val failed = _keyRemoval.value.fail()
-        _key.value = if (failed.keyDeleted) KeyState(message = failed.error) else original
-        _keyRemoval.value = failed
-    }
-
     fun profilePhoto(filename: String) = container.photos.profilePhoto(filename)
 
     fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.", "Saving your profile…") {
@@ -310,10 +232,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         container.settings.setGlassSize(ml)
     }
 
-    fun markAiSetupSeen(accountId: String, onSaved: () -> Unit, onError: () -> Unit) {
+    fun markHostedAiIntroSeen(accountId: String, onSaved: () -> Unit, onError: () -> Unit) {
         viewModelScope.launch {
             try {
-                if (container.settings.markAiSetupSeen(accountId)) onSaved() else onError()
+                if (container.settings.markHostedAiIntroSeen(accountId)) {
+                    container.telemetry.recordOnboarding("hosted_ai_intro_seen")
+                    onSaved()
+                } else onError()
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { onError() }
         }
@@ -412,18 +337,4 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun runKeyAction(run: suspend (KeyState) -> KeyState) {
-        val state = _key.value.copy(verifiedSaveId = null)
-        if (state.busy || _keyRemoval.value.dialogOpen) return
-        _key.value = state.copy(busy = true, message = null)
-        viewModelScope.launch {
-            _key.value = try {
-                run(state).copy(busy = false)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _key.value.copy(busy = false, message = "Couldn't access the encrypted API key.")
-            }
-        }
-    }
 }
