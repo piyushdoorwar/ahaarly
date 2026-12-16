@@ -59,7 +59,9 @@ Status: Approved (Built and live: the backend API, PostgreSQL schema, container 
   Keep a previously healthy API image for rollback. Database credentials live on the
   VM. The API deploy provisions the backend telemetry secret from GitHub Actions
   (OB-03), and also the `/admin` settings when they are set in the `production`
-  environment: the `AHAARLY_ADMIN_ALLOWED_EMAILS` secret (SC-11) and the
+  environment (values are read back exactly, including a trailing `=` of base64, so a 32-byte
+  key stays 44 characters; a test fails if the deploy script trims it): the
+  `AHAARLY_ADMIN_ALLOWED_EMAILS` secret (SC-11) and the
   `AHAARLY_ACCESS_ISSUER` and `AHAARLY_ACCESS_AUDIENCE` variables, plus the
   `AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY` secret (spec 35 AV-01: 32 random bytes, base64,
   for example `openssl rand -base64 32`). The runner checks
