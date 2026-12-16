@@ -365,8 +365,34 @@ USD prices are `numeric(12,6)`.
 
 | ID | Question |
 |---|---|
-| HA-Q1 | Final pack prices after checking Play's current India service fee and how GST applies, and closed-test cost per meal. Operator checks GST registration. |
+| HA-Q1 | Final pack prices after checking Play's current India service fee and how GST applies, and closed-test cost per meal. GST findings (2026-12-16, research, not tax advice) are below; a CA confirms them before phase 2. |
 | HA-Q2 | Free credits for beta users or new sign-ups, and how much. |
 | HA-Q3 | Whether Play's policies allow expiring consumable credits as specified; confirm before phase 2. |
 | HA-Q4 | Retention period for purchase and ledger records after account deletion (HA-81). |
 | HA-Q5 | A subscription with a monthly allowance next to packs. Later. |
+
+### HA-Q1 GST findings (researched 2026-12-16, not tax advice)
+
+- **Google's role for developers located in India:** the developer determines and pays
+  GST on sales to Indian users. Google, as the e-commerce operator, collects GST TCS
+  (CGST Act section 52) and deducts income tax at source. A GSTIN is needed only by
+  developers whom GST law requires to register; PAN (Aadhaar-linked for individuals) is
+  required from everyone. Source: Google Payments Center "India tax information".
+- **Registration threshold:** services suppliers register above ₹20 lakh aggregate
+  turnover a year (₹10 lakh in special category states). Notification 65/2017-Central
+  Tax waives compulsory registration for services supplied through an e-commerce
+  operator below that threshold; app credits are not among the section 9(5) services
+  it excludes. Turnover counts all supplies under the operator's PAN, probably the gross
+  amount users pay rather than Google's payout.
+- **Open risk, reverse charge:** Google says the developer pays any tax on the Play
+  service fee but does not name the charging entity. If a foreign Google entity charges
+  it, GST may be payable under reverse charge, and section 24(iii) then makes
+  registration compulsory regardless of turnover. The same question applies to Anthropic
+  and AWS charges for the service.
+- **Pricing effect:** while unregistered, no GST comes out of a pack price (₹100 leaves
+  about ₹85 after a 15% Play fee); once registered, 18% does. Income tax applies from
+  the first rupee either way; Google's TDS counts toward it.
+- **Questions for the CA before phase 2:** the Notification 65/2017 exemption below
+  ₹20 lakh; reverse charge on Google's service fee and whether it forces registration
+  from day one; the same for Anthropic and AWS; claiming Google's TCS and TDS; which
+  turnover figure counts toward the threshold.
