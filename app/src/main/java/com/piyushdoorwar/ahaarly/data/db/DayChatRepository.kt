@@ -46,6 +46,7 @@ import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
+import com.piyushdoorwar.ahaarly.core.proposal.activeLabelProblems
 import com.piyushdoorwar.ahaarly.core.proposal.labelProblems
 import com.piyushdoorwar.ahaarly.core.proposal.labelAssociationIssue
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
@@ -694,7 +695,8 @@ class DayChatRepository(
             }
             outcome = evaluate(reply, history, day, sentAt, library, settings, equivalentOffers::add,
                 product, withheld.isNotEmpty() || waiting.apiImagePaths().any { photos.file(it).isFile },
-                if (withheld.isNotEmpty() && !releasedLabel) "claude_text" else "claude_image")
+                if (withheld.isNotEmpty() && !releasedLabel) "claude_text" else "claude_image",
+                reads.values.mapNotNull { it?.reading?.capture })
             val planCall = calls.singleOrNull()?.takeIf { it.isTool(MealPlanning.PLAN_TOOL) }
             if (planCall != null) {
                 val parsed = MealPlanning.parse(requireNotNull(planCall["input"]).toString())
@@ -836,6 +838,7 @@ class DayChatRepository(
         reply: ClaudeReply, history: List<ChatMessage>, day: LocalDate, sentAt: ZonedDateTime,
         library: List<FoodReference>, settings: Settings, onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
         photoProduct: PhotoProductLookup?, hasLabelPhoto: Boolean, labelReader: String,
+        activeCaptures: List<com.piyushdoorwar.ahaarly.core.barcode.ProductCapture>,
     ): TurnOutcome {
         val blocks = reply.blocks.map { it.jsonObject }
         val assistantId = RecordIds.new()
@@ -897,8 +900,9 @@ class DayChatRepository(
                         folded(candidate) == folded(it.name.orEmpty())
                     }
                 }
-                val rejected = labelProblems(label, entry.quantity, entry.unit, entry.foodItem().allValues(),
-                    fixed, hasLabelPhoto).map { (field, reason) -> SkillIssue("invalid_label", "items[$index].$field", reason) }
+                val rejected = (labelProblems(label, entry.quantity, entry.unit, entry.foodItem().allValues(),
+                    fixed, hasLabelPhoto) + activeLabelProblems(label, photoProduct?.barcode?.value,
+                    MyFoodMatcher.resolve(library, item.myFoodId)?.food, activeCaptures)).distinct().map { (field, reason) -> SkillIssue("invalid_label", "items[$index].$field", reason) }
                 if (rejected.isNotEmpty()) {
                     issues += rejected
                     return@mapIndexed null to rejected.joinToString("; ") { it.readable() }
