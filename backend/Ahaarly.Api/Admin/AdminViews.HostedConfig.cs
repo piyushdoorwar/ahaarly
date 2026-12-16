@@ -16,6 +16,15 @@ internal static partial class AdminViews
         $"""<label>{H(label)}<input type="number" name="{H(name)}" value="{H(value)}" min="{min}" max="{max}" step="{step}" {(required ? "required" : "")}></label>""";
     private static string ConfigReason() => """<label>Reason<input name="reason" maxlength="300" required></label>""";
 
+    // One tab bar for the Hosted AI settings pages (key, limits, rate card).
+    private static string HostedAiTabs(string current)
+    {
+        string Current(string key) => current == key ? " aria-current=\"page\"" : "";
+        return $"""
+            <nav class="tabs" aria-label="Hosted AI settings sections"><a href="{AdminHostedAiEndpoints.Path}"{Current("hosted-ai")}>Key</a><a href="{AdminHostedAiConfigEndpoints.LimitsPath}"{Current("limits")}>Limits</a><a href="{AdminHostedAiConfigEndpoints.RatesPath}"{Current("rate-card")}>Rate card</a></nav>
+            """;
+    }
+
     internal static IResult HostedLimits(HostedAiSettingsSnapshot s, int current)
     {
         const string path = AdminHostedAiConfigEndpoints.LimitsPath;
@@ -29,39 +38,73 @@ internal static partial class AdminViews
             {ConfigField("bodyMiB", "Request body cap (MiB)", Exact((decimal)s.RequestBodyCapBytes / (1024 * 1024)), "1", "100", "1")}
             """;
         return Page("Hosted AI limits", $"""
+            {HostedAiTabs("limits")}
             {HistoryNav(path, s.Version, current)}
             <section class="panel"><h2>Global controls</h2>
             <p>Version {s.Version} · {Date(s.EffectiveAt)} · {H(s.Operator)} · {H(s.Reason)}</p>
             <p>Pausing stops new requests; in-flight requests settle normally. Daily usage resets at midnight IST. Caps are not an exact external Anthropic spending guarantee.</p>
             {(s.Version == current ? $"""
                 <form method="post" action="{path}"><input type="hidden" name="version" value="{s.Version}">
-                {fields}{ConfigReason()}<div class="actions" data-admin-action-bar><button class="primary">Save new settings version</button></div></form>
-                """ : $"""<fieldset disabled>{fields}</fieldset>""")}
+                <div class="form-grid">{fields}{ConfigReason()}</div><div class="actions" data-admin-action-bar><button class="primary">Save new settings version</button></div></form>
+                """ : $"""<fieldset disabled><div class="form-grid">{fields}</div></fieldset>""")}
             </section>
             """);
     }
 
-    private static string ModelFields(ModelRateSnapshot? m, int i)
+    // Model prices are one table: a row per model, a column per price kind. Field names
+    // (m{i}.id, tier, input, write5, ...) are unchanged, so the save contract is too.
+    private static string PriceCell(int i, string name, string column, string model, decimal? value, bool required = false) =>
+        $"""<td><input type="number" name="m{i}.{name}" value="{(value is { } n ? Exact(n) : "")}" min="0" max="1000" step="0.000001" aria-label="{H(column)} for {H(model)}" {(required ? "required" : "")}></td>""";
+
+    private static string ModelRow(ModelRateSnapshot? m, int i)
     {
-        string F(string name, string label, decimal? value, bool required = true) =>
-            ConfigField($"m{i}.{name}", label, value is { } n ? Exact(n) : "", "0", "1000", "0.000001", required && m is not null);
+        var model = m?.ModelId ?? "new model";
+        var required = m is not null;
+        var idCell = m is null
+            ? $"""<th scope="row"><input name="m{i}.id" maxlength="100" aria-label="Exact model ID for the new model" placeholder="New model ID"></th>"""
+            : $"""<th scope="row"><input type="hidden" name="m{i}.id" value="{H(m.ModelId)}"><code>{H(m.ModelId)}</code></th>""";
         return $"""
-            <fieldset><legend>{(m is null ? "Add a model (optional)" : H(m.ModelId))}</legend>
-            {(m is null ? $"""<label>Exact model ID<input name="m{i}.id" maxlength="100"></label>""" : $"""<input type="hidden" name="m{i}.id" value="{H(m.ModelId)}">""")}
-            <label>Tier<select name="m{i}.tier"><option value="fast" {(m?.Tier != "deep" ? "selected" : "")}>Fast</option><option value="deep" {(m?.Tier == "deep" ? "selected" : "")}>Deep</option></select></label>
-            {F("input", "Input", m?.InputUsdPerMillion)}
-            {F("write5", "Cache write 5m", m?.CacheWrite5mUsdPerMillion)}
-            {F("write1", "Cache write 1h", m?.CacheWrite1hUsdPerMillion)}
-            {F("read", "Cache read", m?.CacheReadUsdPerMillion)}
-            {F("output", "Output", m?.OutputUsdPerMillion)}
-            <h3>Optional long-context prices</h3>
-            {ConfigField($"m{i}.threshold", "Prompt threshold (tokens)", m?.PromptThresholdTokens?.ToString(CultureInfo.InvariantCulture) ?? "", "1", "10000000", "1", false)}
-            {F("longInput", "Long input", m?.LongInputUsdPerMillion, false)}
-            {F("longWrite5", "Long cache write 5m", m?.LongCacheWrite5mUsdPerMillion, false)}
-            {F("longWrite1", "Long cache write 1h", m?.LongCacheWrite1hUsdPerMillion, false)}
-            {F("longRead", "Long cache read", m?.LongCacheReadUsdPerMillion, false)}
-            {F("longOutput", "Long output", m?.LongOutputUsdPerMillion, false)}
-            </fieldset>
+            <tr>{idCell}
+            <td><select name="m{i}.tier" aria-label="Tier for {H(model)}"><option value="fast" {(m?.Tier != "deep" ? "selected" : "")}>Fast</option><option value="deep" {(m?.Tier == "deep" ? "selected" : "")}>Deep</option></select></td>
+            {PriceCell(i, "input", "Input", model, m?.InputUsdPerMillion, required)}
+            {PriceCell(i, "write5", "Cache write 5m", model, m?.CacheWrite5mUsdPerMillion, required)}
+            {PriceCell(i, "write1", "Cache write 1h", model, m?.CacheWrite1hUsdPerMillion, required)}
+            {PriceCell(i, "read", "Cache read", model, m?.CacheReadUsdPerMillion, required)}
+            {PriceCell(i, "output", "Output", model, m?.OutputUsdPerMillion, required)}
+            </tr>
+            """;
+    }
+
+    private static string LongRow(ModelRateSnapshot? m, int i)
+    {
+        var model = m?.ModelId ?? "new model";
+        return $"""
+            <tr><th scope="row">{(m is null ? "Model added above" : H(m.ModelId))}</th>
+            <td><input type="number" name="m{i}.threshold" value="{H(m?.PromptThresholdTokens?.ToString(CultureInfo.InvariantCulture) ?? "")}" min="1" max="10000000" step="1" aria-label="Prompt threshold (tokens) for {H(model)}"></td>
+            {PriceCell(i, "longInput", "Long input", model, m?.LongInputUsdPerMillion)}
+            {PriceCell(i, "longWrite5", "Long cache write 5m", model, m?.LongCacheWrite5mUsdPerMillion)}
+            {PriceCell(i, "longWrite1", "Long cache write 1h", model, m?.LongCacheWrite1hUsdPerMillion)}
+            {PriceCell(i, "longRead", "Long cache read", model, m?.LongCacheReadUsdPerMillion)}
+            {PriceCell(i, "longOutput", "Long output", model, m?.LongOutputUsdPerMillion)}
+            </tr>
+            """;
+    }
+
+    private static string RateTables(IReadOnlyList<ModelRateSnapshot> rows, bool editable)
+    {
+        var standard = string.Concat(rows.Select((m, i) => ModelRow(m, i)));
+        var longPrices = string.Concat(rows.Select((m, i) => LongRow(m, i)));
+        if (editable)
+        {
+            standard += ModelRow(null, rows.Count);
+            longPrices += LongRow(null, rows.Count);
+        }
+        return $"""
+            <h3>Model prices (USD per million tokens)</h3>
+            <div class="scroll"><table class="rate-table"><thead><tr><th scope="col">Model</th><th scope="col">Tier</th><th scope="col">Input</th><th scope="col">Cache write 5m</th><th scope="col">Cache write 1h</th><th scope="col">Cache read</th><th scope="col">Output</th></tr></thead><tbody>{standard}</tbody></table></div>
+            <h3>Optional long-context prices (USD per million tokens)</h3>
+            <p>Used for requests whose prompt is over the threshold. Leave a row empty if the model has no long-context price.</p>
+            <div class="scroll"><table class="rate-table"><thead><tr><th scope="col">Model</th><th scope="col">Prompt threshold (tokens)</th><th scope="col">Long input</th><th scope="col">Long cache write 5m</th><th scope="col">Long cache write 1h</th><th scope="col">Long cache read</th><th scope="col">Long output</th></tr></thead><tbody>{longPrices}</tbody></table></div>
             """;
     }
 
@@ -72,18 +115,17 @@ internal static partial class AdminViews
         var fields = $"""
             {ConfigField("creditsPerUsd", "Credits per USD", rate.CreditsPerUsd.ToString(CultureInfo.InvariantCulture), "1", "100000", "1")}
             {ConfigField("webSearch", "Web search (USD per search)", Exact(rate.WebSearchUsd), "0", "1000", "0.000001")}
-            <h3>Model prices (USD per million tokens)</h3>
-            {string.Join("", rows.Select((m, i) => ModelFields(m, i)))}
             """;
         return Page("Hosted AI rate card", $"""
+            {HostedAiTabs("rate-card")}
             {HistoryNav(path, rate.Version, current)}
             <section class="panel"><h2>Rate card</h2>
             <p>Version {rate.Version} · {Date(rate.EffectiveAt)} · {H(rate.Operator)} · {H(rate.Reason)}</p>
             <p>New requests use the new version; in-flight requests retain their original price. Add new pinned model IDs here before shipping the app. Existing models are retained.</p>
             {(rate.Version == current ? $"""
             <form method="post" action="{path}"><input type="hidden" name="version" value="{rate.Version}"><input type="hidden" name="count" value="{rows.Length}">
-            {fields}{ModelFields(null, rows.Length)}{ConfigReason()}<div class="actions" data-admin-action-bar><button class="primary">Save new rate card version</button></div></form>
-            """ : $"""<fieldset disabled>{fields}</fieldset>""")}
+            <div class="form-grid">{fields}</div>{RateTables(rows, editable: true)}<div class="form-grid">{ConfigReason()}</div><div class="actions" data-admin-action-bar><button class="primary">Save new rate card version</button></div></form>
+            """ : $"""<fieldset disabled><div class="form-grid">{fields}</div>{RateTables(rows, editable: false)}</fieldset>""")}
             </section>
             """);
     }

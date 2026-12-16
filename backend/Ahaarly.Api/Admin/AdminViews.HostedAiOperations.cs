@@ -77,7 +77,7 @@ internal static partial class AdminViews
                 <div><dt>Cap hits</dt><dd>{accountCredit.DailyCapHits:N0} · last {(accountCredit.LastCapHitAt is { } hit ? Date(hit) : "never")}</dd></div>
                 <div><dt>AI access</dt><dd>{(accountCredit.AiBlocked ? Badge("bad", "block", "Blocked") : Badge("good", "check_circle", "Allowed"))}</dd></div>
             </dl></section>
-            <section class="panel"><h2>Manual credit adjustment</h2>
+            <div class="settings-split"><section class="panel"><h2>Manual credit adjustment</h2>
             <p>Positive amounts create a new expiring lot. Negative amounts debit available lots. Each adjustment requires a reason.</p>
             <form method="post" action="/admin/users/{id}/adjust">
                 <label>Credits (positive grant, negative debit)<input name="credits" inputmode="decimal" required></label>
@@ -92,9 +92,9 @@ internal static partial class AdminViews
                 <p>Current override reason: {Show(accountCredit.OverrideReason)}</p>
                 <label>Reason for this change<input name="reason" maxlength="300" required></label>
                 <div class="actions" data-admin-action-bar><button class="primary">Save access and cap</button></div>
-            </form></section>
-            {Table("Credit lots", "<th>Granted</th><th>Source</th><th>Initial</th><th>Remaining</th><th>Expires</th>", lotRows, "No credit lots.")}
-            {Table("Credit ledger", "<th>Time</th><th>Kind</th><th>Amount</th><th>Direction</th><th>Reason / source</th>", ledgerRows, "No ledger entries.")}
+            </form></section></div>
+            <div class="two-up">{Table("Credit lots", "<th>Granted</th><th>Source</th><th>Initial</th><th>Remaining</th><th>Expires</th>", lotRows, "No credit lots.")}
+            {Table("Credit ledger", "<th>Time</th><th>Kind</th><th>Amount</th><th>Direction</th><th>Reason / source</th>", ledgerRows, "No ledger entries.")}</div>
             {Table("Voucher redemptions", "<th>Redeemed</th><th>Voucher reference</th><th>Credits</th><th>Lot</th>", voucherRows, "No vouchers redeemed.")}
             {Table("Recent AI requests", "<th>Time</th><th>Purpose</th><th>Model</th><th>Status</th><th>Input tokens</th><th>Output tokens</th><th>Credits</th>", requestRows, "No AI requests in the last 90 days.")}
             {Table("Barcode lookups by day", "<th>IST day</th><th>Count</th>", lookupRows, "No recorded barcode lookups.")}

@@ -433,3 +433,19 @@ if (voucherCode) {
   window.addEventListener("pagehide", clearVoucherCode);
   window.addEventListener("pageshow", event => { if (event.persisted) clearVoucherCode(); });
 }
+
+// Account menu (header avatar): the native disclosure works without script; this only
+// closes it on an outside click or Escape, and returns focus to the avatar on Escape.
+const accountMenu = document.querySelector(".account");
+if (accountMenu) {
+  const accountToggle = accountMenu.querySelector("summary");
+  document.addEventListener("click", event => {
+    if (accountMenu.open && !accountMenu.contains(event.target)) accountMenu.open = false;
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && accountMenu.open) {
+      accountMenu.open = false;
+      accountToggle.focus();
+    }
+  });
+}

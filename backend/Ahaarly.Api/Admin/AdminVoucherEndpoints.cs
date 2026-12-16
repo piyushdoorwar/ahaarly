@@ -26,7 +26,8 @@ internal static class AdminVoucherEndpoints
         var rows = await db.CreditVouchers.AsNoTracking()
             .OrderByDescending(v => v.CreatedAt).ThenByDescending(v => v.Id)
             .Skip((page - 1) * 50).Take(51).ToArrayAsync(ct);
-        return AdminViews.Vouchers(rows, page, db.Now(), vouchers.Configured, abuse.GetPrefixStats());
+        return AdminViews.Vouchers(rows, page, db.Now(), vouchers.Configured, abuse.GetPrefixStats(),
+            http.Request.Query["tab"].ToString());
     }
 
     private static async Task<IResult> Create(HttpContext http, CatalogDb db, VoucherService vouchers,
@@ -62,7 +63,7 @@ internal static class AdminVoucherEndpoints
         var outcome = await vouchers.RevokeAsync(db, id, AdminAccess.Actor(http), form.Get("reason"), ct);
         return outcome switch
         {
-            VoucherRevokeOutcome.Revoked => AdminViews.RedirectNotice(Path, "voucher-revoked"),
+            VoucherRevokeOutcome.Revoked => AdminViews.RedirectNotice(Path + "?tab=issued", "voucher-revoked"),
             VoucherRevokeOutcome.NotFound => AdminViews.VoucherProblem("Voucher not found.", 404),
             VoucherRevokeOutcome.InvalidReason => AdminViews.VoucherProblem("Enter a reason of 1 to 500 characters.", 400),
             _ => AdminViews.VoucherProblem("This voucher is already revoked or fully redeemed.", 409),

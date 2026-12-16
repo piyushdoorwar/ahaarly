@@ -58,7 +58,7 @@ public sealed class AdminVoucherTests
             Assert.DoesNotContain(code, audit.After ?? "");
         }
 
-        var listed = await admin.GetStringAsync(path);
+        var listed = await admin.GetStringAsync(path + "?tab=issued"); // HA-61: the list is the Issued tab
         Assert.Contains(code[^4..], listed);
         Assert.Contains("Review &lt;round&gt;", listed);
         Assert.DoesNotContain(code, listed);
@@ -70,7 +70,7 @@ public sealed class AdminVoucherTests
         Assert.Equal(HttpStatusCode.Found, revoked.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict,
             (await AdminAiReviewTests.PostForm(admin, revoke, new() { ["reason"] = "Duplicate" })).StatusCode);
-        listed = await admin.GetStringAsync(path);
+        listed = await admin.GetStringAsync(path + "?tab=issued");
         Assert.Contains("Revoked", listed);
         Assert.DoesNotContain(code, listed);
         using (var scope = origin.Factory.Services.CreateScope())

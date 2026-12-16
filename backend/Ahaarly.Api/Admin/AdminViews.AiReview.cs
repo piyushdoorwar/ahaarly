@@ -168,11 +168,13 @@ internal static partial class AdminViews
             {(error is null ? "" : Notice(error, "error"))}
             <section class="panel"><h2>Your Anthropic API key</h2>
             <p>Checks with AI use your own key. Only product fields of the draft are sent to Anthropic.</p>
-            {state}
-            <form method="post" action="/admin/settings/ai" autocomplete="off"><input type="hidden" name="intent" value="save">
+            <div class="settings-split">
+            <div>{state}{modelForm}</div>
+            <div><form method="post" action="/admin/settings/ai" autocomplete="off"><input type="hidden" name="intent" value="save">
                 <label>{(row is null ? "API key" : "Replace API key")}<input name="apiKey" type="password" autocomplete="off" spellcheck="false" required maxlength="500"></label>
                 <div class="actions"><button class="primary">{(row is null ? "Save key" : "Replace key")}</button></div></form>
-            {modelForm}{remove}
+            {remove}</div>
+            </div>
             </section>
             """, status);
     }

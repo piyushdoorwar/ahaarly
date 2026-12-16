@@ -123,20 +123,25 @@ internal static partial class AdminViews
 
     internal static IResult AccountDeletions(IReadOnlyList<AccountDeletionReview> pending)
     {
+        // Review list (spec 29): one compact row per request; the reference and delete form open below it.
         var rows = new StringBuilder();
         foreach (var row in pending)
             rows.Append($"""
-                <article class="panel operations-card deletion-card"><header class="operations-card-heading"><div><small>Verified email</small><h2>{H(row.Email)}</h2></div>{Badge("check", "schedule", "Pending deletion")}</header>
-                <dl class="operations-meta"><div><dt>Requested (UTC)</dt><dd>{H(row.RequestedAt.ToString("u"))}</dd></div><div><dt>Request reference</dt><dd><code>{row.Id}</code></dd></div></dl>
+                <details class="review-row deletion-row"><summary>
+                    <span class="report-cell"><small>Requested (UTC)</small>{H(row.RequestedAt.ToString("u"))}</span>
+                    <span class="report-cell"><small>Verified email</small><strong>{H(row.Email)}</strong></span>
+                    <span class="report-cell">{Badge("check", "schedule", "Pending deletion")}</span></summary>
+                <div class="report-body">
+                <dl class="operations-meta"><div><dt>Request reference</dt><dd><code>{row.Id}</code></dd></div></dl>
                 <section class="destructive-zone"><h3>Permanent account deletion</h3><p>Deletion is irreversible. Copy the verified email for the confirmation message.</p>
                 <form action="/admin/account-deletions/{row.Id}" method="post">
                     <label>Type the request reference<input name="confirmReference" required></label>
                     <div class="actions" data-admin-action-bar><button class="danger" type="submit">Delete account</button></div>
-                </form></section></article>
+                </form></section></div></details>
                 """);
         return Page("Account deletion requests", $"""
             <section class="operations-summary"><h2>Deletion requests</h2><p>{pending.Count} pending request(s) shown · oldest first, up to 100.</p></section>
-            {(rows.Length == 0 ? Notice("No pending requests.", "empty") : rows.ToString())}
+            {(rows.Length == 0 ? Notice("No pending requests.", "empty") : $"""<div class="review-list">{rows}</div>""")}
             """);
     }
 
@@ -518,18 +523,25 @@ internal static partial class AdminViews
 
     internal static IResult Reports(AiReplyReport[] reports, int page)
     {
+        // Review list (spec 29 "Review lists"): one compact row per report; opening it shows the full text and form.
         var cards = reports.Take(50).Select(row => $"""
-            <article class="panel operations-card report-card"><header class="operations-card-heading"><div><small>Reported reason</small><h2>{H(row.Reason)}</h2></div>{Badge("check", "schedule", "Pending review")}</header>
-            <dl class="operations-meta"><div><dt>Reference</dt><dd><code>{row.Id}</code></dd></div><div><dt>Reported</dt><dd>{Date(row.CreatedAt)}</dd></div><div><dt>Model</dt><dd>{Show(row.Model)}</dd></div><div><dt>Prompt</dt><dd>{Show(row.PromptVersion)}</dd></div><div><dt>App</dt><dd>{H(row.AppVersion)}</dd></div></dl>
+            <details class="review-row"><summary>
+                <span class="report-cell"><small>Reported</small>{Date(row.CreatedAt)}</span>
+                <span class="report-cell"><small>Reason</small><strong title="{H(row.Reason)}">{H(row.Reason)}</strong></span>
+                <span class="report-cell"><small>Model</small>{Show(row.Model)}</span>
+                <span class="report-cell"><small>App</small>{H(row.AppVersion)}</span>
+                <span class="report-cell report-preview">{H(row.Reply)}</span></summary>
+            <div class="report-body">
+            <dl class="operations-meta"><div><dt>Reference</dt><dd><code>{row.Id}</code></dd></div><div><dt>Prompt</dt><dd>{Show(row.PromptVersion)}</dd></div></dl>
             <section class="report-evidence"><h3>Reported assistant reply</h3><pre>{H(row.Reply)}</pre><h3>Reporter comment</h3><p>{Show(row.Comment)}</p></section>
             <form method="post" action="/admin/reports/{row.Id}">
                 <label>Review note<textarea name="note" maxlength="500" required rows="3"></textarea><small>Record the review outcome without credentials.</small></label>
                 <div class="actions" data-admin-action-bar><button class="primary">Mark reviewed</button></div>
-            </form></article>
+            </form></div></details>
             """);
         return Page("AI reply reports", $"""
             <section class="operations-summary"><h2>Pending reports</h2><p>{Math.Min(50, reports.Length)} report(s) on this page · oldest first.</p></section>
-            {(reports.Length == 0 ? Notice("No pending reports.", "empty") : string.Join("", cards))}
+            {(reports.Length == 0 ? Notice("No pending reports.", "empty") : $"""<div class="review-list">{string.Join("", cards)}</div>""")}
             {Pagination(page, reports.Length > 50, "/admin/reports")}
             """);
     }
@@ -596,20 +608,23 @@ internal static partial class AdminViews
                     {Nav("catalog", "/admin/catalog", "Product catalog", "inventory_2")}
                     {Nav("review", "/admin/review", "Review queue", "fact_check", count)}
                     {Nav("demand", "/admin/catalog-demand", "Catalog demand", "barcode_scanner")}
-                    <span class="nav-label">Operations</span>
-                    {Nav("learning", "/admin/learning", "AI learning", "fact_check")}
-                    {Nav("reports", "/admin/reports", "Reports", "report")}
                     {Nav("ai", "/admin/settings/ai", "AI check settings", "key")}
-                    {Nav("hosted-ai", "/admin/settings/hosted-ai", "Hosted AI settings", "key")}
+                    <span class="nav-label">Reports</span>
+                    {Nav("reports", "/admin/reports", "AI reply reports", "report")}
+                    {Nav("learning", "/admin/learning", "AI learning", "fact_check")}
+                    <span class="nav-label">Hosted AI</span>
                     {Nav("hosted-ai-overview", AdminHostedAiOverviewEndpoints.Path, "Hosted AI overview", "analytics")}
-                    {Nav("vouchers", "/admin/vouchers", "Vouchers", "key")}
                     {Nav("users", "/admin/users", "Hosted AI users", "group")}
+                    {Nav("vouchers", "/admin/vouchers", "Vouchers", "key")}
+                    {Nav("hosted-ai", "/admin/settings/hosted-ai", "Hosted AI settings", "key")}
+                    <span class="nav-label">Accounts</span>
                     {Nav("deletions", "/admin/account-deletions", "Account deletions", "delete")}
-                    </nav><div class="sidebar-foot"><a href="/">{Icon("arrow_back")}Back to site</a>
-                    <a href="/cdn-cgi/access/logout">{Icon("logout")}Sign out</a></div>
+                    </nav>
                 </aside>
                 <header class="band"><div><h1>{heading}</h1><p>{H(description)}</p></div>
-                    <span class="avatar" role="img" aria-label="{H(email)}" title="{H(email)}">{H(initials)}</span></header>
+                    <details class="account"><summary class="avatar" aria-label="Account menu for {H(email)}" title="{H(email)}">{H(initials)}</summary>
+                    <div class="account-menu"><a href="/">{Icon("arrow_back")}Back to site</a>
+                    <a href="/cdn-cgi/access/logout">{Icon("logout")}Sign out</a></div></details></header>
                 <main id="content" tabindex="-1"><div class="content">{(ResultNotice(http) is { Length: > 0 } receipt ? $"<div data-action-receipt>{receipt}</div>" : "")}{body}</div></main>
                 <footer class="status-bar" title="Ahaarly Admin · API {H(version)}">Ahaarly Admin <span aria-hidden="true">·</span> API {H(version)}</footer>
                 </div></body></html>
