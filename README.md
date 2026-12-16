@@ -2,7 +2,7 @@
 
 Ahaarly is a local-first Android nutrition, hydration and meal-planning assistant. Log food or drinks in chat, attach a meal photo, scan a barcode or capture a nutrition label, review the proposed entries, and optionally sync them to Health Connect. The app also provides My Foods, daily and seven-day dashboards, meal plans, and food preferences.
 
-The phone owns the personal food log and chat history. Google sign-in authenticates access to the shared catalog and account services; opt-in Google Drive backup preserves personal data in the user's own Drive. Claude currently runs directly from the device using the user's API key. Hosted-AI and credits components exist in backend code, and the app has a credits-summary screen, but phase 1 is not deployed or release-ready. The backend is not a personal nutrition database.
+The phone owns the personal food log and chat history. Google sign-in authenticates access to the shared catalog, account, and hosted AI services; opt-in Google Drive backup preserves personal data in the user's own Drive. On `main`, every Claude call routes through Ahaarly's hosted AI proxy with the user's Ahaarly session and credits (spec 24 phase 1; deployment, operator key/voucher setup, Terms review and live acceptance pending). The backend is not a personal nutrition database.
 
 This README describes the architecture in `main`. The [release manifest](https://ahaarly.piyushdoorwar.com/latest.json) identifies the publicly offered Android version; new code in `main` is not necessarily deployed or device-accepted. See the [specification index](spec/README.md) for feature-level acceptance status.
 
