@@ -313,8 +313,9 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   expiry in IST, and refresh the summary. Preserve the code on a retryable failure.
   Invalid, expired, used-up and already-redeemed codes all show the same generic
   "This code can't be used" message (HA-41). A 429 gives a safe rate-limit message and
-  retry timing; a 503 shows the server's safe unavailable message. Never automatically
-  retry a redemption.
+  retry timing; a 503 shows the server's safe unavailable message; a 404 shows
+  "Voucher redemption isn't available yet." Preserve the code on all failures. Never
+  automatically retry a redemption.
 - HA-70b **Terms re-acceptance.** The credits summary contract's `currentTermsVersion`
   and `termsAccepted` fields govern the voucher screen. If the account has not accepted
   that version, show a required, initially unchecked **I agree to the updated Terms of
