@@ -70,14 +70,15 @@ internal sealed class EngineeringReproductionRow : LearningDraftMetadata
     public EngineeringDefectCode Code { get; private set; }
     public EngineeringProbeStatus Result { get; private set; }
     private EngineeringReproductionRow() { }
-    internal EngineeringReproductionRow(LearningDraftRow candidate, EngineeringProbeStatus result)
+    internal EngineeringReproductionRow(LearningDraftRow candidate, EngineeringProbeStatus result,
+        int fixtureVersion = EngineeringReproductionStore.FixtureVersion)
         => (CandidateId, Fingerprint, FixtureVersion, Code, Result) =
-            (candidate.Id, candidate.Fingerprint, EngineeringReproductionStore.FixtureVersion,
+            (candidate.Id, candidate.Fingerprint, fixtureVersion,
                 candidate.DefectCode!.Value, result);
 }
 
 internal readonly record struct EngineeringProbeObservation(EngineeringProbeStatus Status,
-    DateTimeOffset? RecordedAt = null);
+    DateTimeOffset? RecordedAt = null, int? FixtureVersion = null);
 
 // RSI-06/11: explicit offline probes only. Version 2 executes the actual
 // ASP.NET Core result into a synthetic HTTP response. Android tool-schema and
@@ -85,6 +86,7 @@ internal readonly record struct EngineeringProbeObservation(EngineeringProbeStat
 internal sealed class EngineeringReproductionStore(LearningDraftDb db)
 {
     internal const int FixtureVersion = 2;
+    internal const int RouteFixtureVersion = 3;
     internal static bool Supports(EngineeringDefectCode code) =>
         code == EngineeringDefectCode.BackendResponseContractMismatch;
 
@@ -145,23 +147,69 @@ internal sealed class EngineeringReproductionStore(LearningDraftDb db)
         catch (Exception) { return EngineeringProbeStatus.Inconclusive; }
     }
 
+    // Trusted isolated harness only: the caller owns the authenticated test host and
+    // fault injection. No HTTP request, external receipt or production adapter can invoke this.
+    internal static async Task<EngineeringProbeStatus> ExecuteRouteAsync(
+        Func<int, CancellationToken, Task<HttpResponseMessage>> send, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var (status, error) in new[] { (400, "invalid_barcode"),
+                (404, "product_not_found"), (503, "product_lookup_unavailable") })
+            {
+                ct.ThrowIfCancellationRequested();
+                using var response = await send(status, ct);
+                ct.ThrowIfCancellationRequested();
+                if ((int)response.StatusCode != status || response.Headers.CacheControl?.NoStore != true ||
+                    response.Content.Headers.ContentType?.MediaType != "application/json")
+                    return EngineeringProbeStatus.Reproduced;
+                await using var body = await response.Content.ReadAsStreamAsync(ct);
+                var buffer = new byte[4097];
+                var count = await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: ct);
+                if (count is 0 or > 4096) return EngineeringProbeStatus.Reproduced;
+                try
+                {
+                    using var json = JsonDocument.Parse(buffer.AsMemory(0, count));
+                    var root = json.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 1 ||
+                        !root.TryGetProperty("error", out var field) || field.ValueKind != JsonValueKind.String ||
+                        field.GetString() != error) return EngineeringProbeStatus.Reproduced;
+                }
+                catch (JsonException) { return EngineeringProbeStatus.Reproduced; }
+            }
+            return EngineeringProbeStatus.NotReproduced;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { return EngineeringProbeStatus.Inconclusive; }
+    }
+
     private static bool Recorded(EngineeringProbeStatus result) => result is
         EngineeringProbeStatus.NotReproduced or EngineeringProbeStatus.Reproduced or EngineeringProbeStatus.Inconclusive;
 
-    internal async Task<EngineeringProbeObservation> ObserveAsync(LearningDraftRow draft, CancellationToken ct)
+    internal async Task<EngineeringProbeObservation> ObserveAsync(LearningDraftRow draft, CancellationToken ct, int? fixtureVersion = null)
     {
         if (LearningEvidenceProvenance.ReconstructDraft(draft)?.DefectCode is not { } code)
             return new(EngineeringProbeStatus.Invalid);
         if (!Supports(code)) return new(EngineeringProbeStatus.Unsupported);
-        var row = await db.EngineeringReproductions.AsNoTracking().SingleOrDefaultAsync(x =>
-            x.CandidateId == draft.Id && x.FixtureVersion == FixtureVersion, ct);
+        var rows = db.EngineeringReproductions.AsNoTracking().Where(x => x.CandidateId == draft.Id);
+        rows = fixtureVersion is { } version ? rows.Where(x => x.FixtureVersion == version) :
+            rows.Where(x => x.FixtureVersion == FixtureVersion || x.FixtureVersion == RouteFixtureVersion);
+        var row = await rows.OrderByDescending(x => x.FixtureVersion).FirstOrDefaultAsync(ct);
         if (row is null) return new(EngineeringProbeStatus.NotRun);
         return row.Fingerprint == draft.Fingerprint && row.Code == code && Recorded(row.Result) &&
             row.CreatedAt >= draft.CreatedAt && row.CreatedAt <= db.Now()
-            ? new(row.Result, row.CreatedAt) : new(EngineeringProbeStatus.Invalid);
+            ? new(row.Result, row.CreatedAt, row.FixtureVersion) : new(EngineeringProbeStatus.Invalid);
     }
 
-    internal async Task<EngineeringProbeObservation> RunAsync(Guid id, string fingerprint, CancellationToken ct = default)
+    internal Task<EngineeringProbeObservation> RunAsync(Guid id, string fingerprint, CancellationToken ct = default)
+        => RunFixtureAsync(id, fingerprint, FixtureVersion, token => ExecuteAsync(ProductLookupEndpoint.LookupFailure, token), ct);
+
+    internal Task<EngineeringProbeObservation> RunRouteAsync(Guid id, string fingerprint,
+        Func<int, CancellationToken, Task<HttpResponseMessage>> send, CancellationToken ct = default)
+        => RunFixtureAsync(id, fingerprint, RouteFixtureVersion, token => ExecuteRouteAsync(send, token), ct);
+
+    private async Task<EngineeringProbeObservation> RunFixtureAsync(Guid id, string fingerprint, int fixtureVersion,
+        Func<CancellationToken, Task<EngineeringProbeStatus>> execute, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (db.ChangeTracker.HasChanges()) throw new InvalidOperationException("Probe requires a clean context.");
@@ -178,16 +226,16 @@ internal sealed class EngineeringReproductionStore(LearningDraftDb db)
             if (await db.ReviewDecisions.AnyAsync(x => x.CandidateId == id, ct) ||
                 await new LearningEvidenceStore(db).HasConflictAsync(id, ct))
                 return new(EngineeringProbeStatus.Closed);
-            var previous = await ObserveAsync(draft, ct);
+            var previous = await ObserveAsync(draft, ct, fixtureVersion);
             if (previous.Status != EngineeringProbeStatus.NotRun) return previous;
             ct.ThrowIfCancellationRequested();
-            var result = await ExecuteAsync(ProductLookupEndpoint.LookupFailure, ct);
+            var result = await execute(ct);
             ct.ThrowIfCancellationRequested();
-            var row = new EngineeringReproductionRow(draft, result);
+            var row = new EngineeringReproductionRow(draft, result, fixtureVersion);
             db.EngineeringReproductions.Add(row);
             db.Audit.Add(LearningDraftAuditRow.EngineeringProbe(id));
             await db.SaveChangesAsync(ct);
-            return new(result, row.CreatedAt);
+            return new(result, row.CreatedAt, fixtureVersion);
         }
         catch (DbUpdateConcurrencyException) { return new(EngineeringProbeStatus.Retry); }
         catch (DbUpdateException) { return new(EngineeringProbeStatus.Retry); }
