@@ -28,7 +28,7 @@ function initialUi() {
     page: state.signed && !state.previewRequiredTermsVersion ? "day" : "signIn",
     data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
-    chatDrafts: {}, remainingPhotos: [], dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
+    chatDrafts: {}, remainingPhotos: [], referenceText: "", dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
     termsGate:state.signed&&state.previewRequiredTermsVersion?V.termsGate(state,"updated"):null,
     recoveryFixture: Boolean(state.deletionReceipt), draftDesign: true,
     updateBanner: state.update === "available" && !state.installed
@@ -770,7 +770,7 @@ function composer(d) {
   update();
   field.addEventListener("input", () => { ui.composer = field.value; update(); });
   field.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!send.disabled) dispatch(["send"]); } });
-  const capacity = V.attachmentCapacity(d.photos.length, !d.editor, !d.disabled);
+  const capacity = V.attachmentCapacity(d.photos.length+(d.remainingPhotos||[]).length, !d.editor, !d.disabled);
   const attachment = act("icon-button", d.editor ? "Attach photo" : "Add attachment",
     capacity.canOpen ? ["open", "attachments", { editor: d.editor }] : null, [labelIcon("add")]);
   const capacityText = el("p", "t label muted", capacity.reason);
@@ -785,12 +785,13 @@ function composer(d) {
     capacityText,
     d.identityHint && block({type:"status",text:d.identityHint,state:"waiting",live:true,children:[]}),
     d.productChoices?.length && add(el("div","col"), [
-      el("p","muted","Choose one product. Other photos stay in this draft for later. Check the message before sending."),
+      el("p","muted","Choose one product. Other photos stay in this draft for later. Your original instructions are kept as a reference. Enter only this product’s own details."),
       ...d.productChoices.map(indices=>act("button text", "Use photo"+(indices.length===1?" ":"s ")+indices.map(i=>i+1).join(", "), ["keepProductPhotos",indices,[...d.photos]]))
     ]),
+    d.referenceText && add(el("details","col"),[el("summary","muted","Original instructions (reference only)"),el("p","muted",d.referenceText)]),
     d.remainingPhotos?.length && add(el("div","col"),[
       el("p","muted",d.remainingPhotos.length+" remaining photos kept for later."),
-      act("button text","Restore remaining photos",d.disabled?null:["restoreRemainingPhotos"])
+      !d.editor && act("button text","Restore remaining photos",d.disabled?null:["restoreRemainingPhotos"])
     ]),
     add(el("div", "composer"), [attachment,
       field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send]),
@@ -1086,8 +1087,8 @@ function persist() {
   try {
     if (ui.page === "foodChat") {
       const { foodMessages: messages, draft, composer, photos, sourceFood } = ui;
-      state.foodSession = messages.length || draft || composer || photos.length
-        ? { id: ui.data.id, messages, draft, composer, photos, sourceFood, sourceAction: ui.data.sourceAction,
+      state.foodSession = messages.length || draft || composer || photos.length || ui.remainingPhotos?.length
+        ? { id: ui.data.id, messages, draft, composer, photos, sourceFood, remainingPhotos:ui.remainingPhotos||[], referenceText:ui.referenceText||"", sourceAction: ui.data.sourceAction,
           catalogBarcode: ui.data.catalogBarcode, catalogPhotoReady: ui.data.catalogPhotoReady, seeding: ui.data.seeding } : null;
     }
     localStorage.setItem(storageKey, JSON.stringify(state));
@@ -1152,7 +1153,7 @@ function back(force = false) {
     if(!ui.history.length)return;
   }
   if (ui.page === "foodChat" && ui.busy?.scope === ui.foodMessages) return;
-  if (ui.page === "foodChat" && (ui.foodMessages.length || ui.draft || ui.composer || ui.photos.length) && !force) { open("discardDraft"); return; }
+  if (ui.page === "foodChat" && (ui.foodMessages.length || ui.draft || ui.composer || ui.photos.length || ui.remainingPhotos?.length) && !force) { open("discardDraft"); return; }
   if (ui.page === "day" && ui.data.foodLogBack && ui.busy) return;
   rememberChatDraft();
   close(true);
@@ -1163,7 +1164,7 @@ function back(force = false) {
   if (ui.page === "foodLog") state.date = date;
   if (ui.page === "day") {
     state.date = day().date || V.today;
-    Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [], remainingPhotos: [] });
+    Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [], remainingPhotos: [], referenceText:"" });
   }
   ui.error = "";
 }
@@ -1175,7 +1176,7 @@ function newChat(date = "") {
   return item;
 }
 function rememberChatDraft() {
-  if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos, remainingPhotos: ui.remainingPhotos || [] };
+  if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos, remainingPhotos: ui.remainingPhotos || [], referenceText:ui.referenceText||"" };
 }
 function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.foodLogBack) {
   if (!chat) return;
@@ -1184,7 +1185,7 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   state.date = chat.date || V.today;
   ui.page = "day";
   if (!keepBack) { ui.history = []; ui.data = {}; }
-  Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [] });
+  Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [], referenceText:"" });
   ui.error = ""; ui.labelHint="";
   ui.jumpToMessage = messageIndex;
   close(true);
@@ -1439,7 +1440,7 @@ function send(answer) {
   if (!answer) {
     ui.composer = "";
     ui.photos = ui.page === "day" ? (ui.remainingPhotos || []) : [];
-    if(ui.page === "day") ui.remainingPhotos = [];
+    if(ui.page === "day") { ui.remainingPhotos = []; if(!ui.photos.length)ui.referenceText=""; }
   }
   const messages = ui.page === "foodChat" ? ui.foodMessages : day().messages;
   if (answer) answer.choice.answer = answer.values;
@@ -1590,7 +1591,7 @@ function beginFoodDraft(id, draft = null) {
   if (ui.page === "foodDetail") back(true);
   rememberChatDraft();
   go("foodChat", { id });
-  Object.assign(ui, { draft, foodMessages: [], composer: "", photos: [], error: "", labelHint:"", sourceFood: null });
+  Object.assign(ui, { draft, foodMessages: [], composer: "", photos: [], remainingPhotos:[], referenceText:"", error: "", labelHint:"", sourceFood: null });
 }
 function entryFoodDraft(source, input = "") {
   const physical = /^(g|ml)$/i.test(source.unit);
@@ -1616,10 +1617,11 @@ function beginFromEntry(source, origin = {}) {
   ui.foodMessages.push({ role: "assistant", text: draft ? "Review the reference portion and scaled nutrients."
     : "What is the weight or volume of the logged portion?" });
 }
-function leaveFoodDraft() {
+function leaveFoodDraft(saved=false) {
+  const next=saved?V.nextProductSession(ui):null;
   back(true);
-  state.foodSession = null;
-  Object.assign(ui, { foodMessages: [], draft: null, composer: "", photos: [], error: "", sourceFood: null });
+  state.foodSession = next;
+  Object.assign(ui, { foodMessages: [], draft: null, composer: "", photos: [], remainingPhotos:[], referenceText:"", error: "", sourceFood: null });
   if (ui.page === "day") Object.assign(ui, ui.chatDrafts[state.dayChat]);
 }
 function snapshot() {
@@ -1802,7 +1804,7 @@ function startCatalogFixtureSave(modal, food, seed, choice) {
         localStorage.setItem(storageKey,JSON.stringify(result.next));
         state = result.next;
         close(true);
-        if (ui.page === "foodChat") leaveFoodDraft();
+        if (ui.page === "foodChat") leaveFoodDraft(!seed);
         if (seed) open("scanner",{origin:"foods",seed:true});
         notify(result.message);
       } catch (_) {
@@ -2162,28 +2164,30 @@ function dispatch(action) {
       chat.messages.push({role:"user", text:"Log " + food.amount + " g of " + food.name, photos:[...ui.photos], date:V.today, time});
       chat.messages.push({role:"assistant", text:"Read from label. Review before saving.", date:V.today, time,
         proposal:{foods:[food],drinks:[]}});
-      ui.composer = ""; ui.photos = ui.remainingPhotos || []; ui.remainingPhotos = []; ui.error = "";
+      ui.composer = ""; ui.photos = ui.remainingPhotos || []; ui.remainingPhotos = []; if(!ui.photos.length)ui.referenceText=""; ui.error = "";
       close(true); break;
     }
     case "setPhotos":
       ui.labelHint="";
       if (a === "profile") { ui.fields.photo = b[0]; }
-      else if (V.attachmentCapacity(ui.photos.length+(ui.page==="day"?(ui.remainingPhotos||[]).length:0), false, !ui.busy).canAddPhoto)
-        ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS-(ui.page==="day"?(ui.remainingPhotos||[]).length:0));
+      else if (V.attachmentCapacity(ui.photos.length+(ui.remainingPhotos||[]).length, false, !ui.busy).canAddPhoto)
+        ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS-(ui.remainingPhotos||[]).length);
       close(true); break;
     case "keepProductPhotos": {
-      if (ui.page !== "day" || ui.busy || !Array.isArray(a) ||
-          JSON.stringify(ui.photos) !== JSON.stringify(b) ||
-          !V.productPhotoChoices(ui.photos).some(group=>JSON.stringify(group)===JSON.stringify(a))) return;
-      ui.remainingPhotos=[...ui.photos.filter((_,index)=>!a.includes(index)),...(ui.remainingPhotos||[])];
-      ui.photos=ui.photos.filter((_,index)=>a.includes(index));
+      const editor=ui.page==="foodChat";
+      if (ui.busy || !Array.isArray(a) || JSON.stringify(ui.photos)!==JSON.stringify(b) ||
+          !(ui.page==="day" || editor && !ui.data.seeding && !ui.sourceFood &&
+          (ui.data.catalogBarcode || !ui.data.id && !ui.draft && !ui.foodMessages.length))) return;
+      const selected=V.selectProductEvidence(ui,a,editor?ui.data.catalogBarcode:null);
+      if(!selected)return;
+      Object.assign(ui,selected);
       ui.labelHint="";
-      notify("Selected product ready. Remaining photos kept for later; check your message before sending.");
+      notify("Selected product ready. Enter only its own amount or details.");
       break;
     }
     case "restoreRemainingPhotos":
       if(ui.page==="day"&&!ui.busy){
-        ui.photos=[...ui.photos,...(ui.remainingPhotos||[])];ui.remainingPhotos=[];ui.labelHint="";
+        Object.assign(ui,V.restoreProductEvidence(ui));ui.labelHint="";
       }
       break;
     case "removePhoto": ui.photos = ui.photos.filter((_, index) => index !== a); ui.labelHint=""; break;
@@ -2603,7 +2607,7 @@ function dispatch(action) {
       ui.data.catalogBarcode = saved.catalogBarcode;
       ui.data.catalogPhotoReady = saved.catalogPhotoReady;
       ui.data.seeding = saved.seeding;
-      Object.assign(ui, { foodMessages: saved.messages, composer: saved.composer, photos: saved.photos, sourceFood: saved.sourceFood });
+      Object.assign(ui, { foodMessages: saved.messages, composer: saved.composer, photos: saved.photos, remainingPhotos:saved.remainingPhotos||[], referenceText:saved.referenceText||"", sourceFood: saved.sourceFood });
       break;
     }
     case "discardFoodSession": state.foodSession = null; break;
@@ -2619,7 +2623,7 @@ function dispatch(action) {
       }
       if (result === "ready") upsert(state.foods, review.food);
       state.foodSaveRecovery = null;
-      if (review.sessionId && state.foodSession?.id === review.sessionId) state.foodSession = null;
+      if (review.sessionId && state.foodSession?.id === review.sessionId) state.foodSession = V.nextProductSession(state.foodSession);
       close();
       notify(result === "saved" ? "Food was already saved." : "Saved to My Foods");
       break;
@@ -2692,7 +2696,7 @@ function dispatch(action) {
         if (suggestion) suggestion.done = true;
       }
       close(true);
-      if (data.draft && ui.page === "foodChat") leaveFoodDraft();
+      if (data.draft && ui.page === "foodChat") leaveFoodDraft(true);
       notify("Saved to My Foods"); break;
     }
     case "saveCatalogProduct": {
@@ -2845,7 +2849,7 @@ function dispatch(action) {
         state.nextId = ids.reduce((next, id) => Math.max(next, id + 1), state.nextId);
         state.bottleCapacity = ui.restore.bottleCapacity;
         ui.restore = null;
-        ui.chatDrafts = {}; ui.remainingPhotos = [];
+        ui.chatDrafts = {}; ui.remainingPhotos = []; ui.referenceText="";
         ui.composer = "";
         ui.photos = [];
         selectChat(state.chats.find(chat => chat.date === V.today) || newChat(V.today));
