@@ -140,10 +140,12 @@ const PreviewDemo = (() => {
     if (expected && codes.some(code=>code!==canonicalBarcode(expected))) return "The photo shows a different barcode. Keep a photo of the intended pack or scan again.";
     return codes.length>1 ? "These photos show different product barcodes. Keep photos of just one product and send the other products separately." : "";
   }
-  function productPhotoChoices(photos) {
-    if (!photoIdentityIssue(photos)) return [];
-    return [labelSample,secondLabelSample].map(src=>photos.flatMap((photo,index)=>photo===src?[index]:[]))
-      .filter(group=>group.length>0).sort((a,b)=>a[0]-b[0]);
+  function productPhotoChoices(photos, expected=null) {
+    if (!photoIdentityIssue(photos,expected)) return [];
+    const codes = {[labelSample]:"4006381333931",[secondLabelSample]:"96385074"};
+    return [labelSample,secondLabelSample].filter(src=>!expected || canonicalBarcode(codes[src])===canonicalBarcode(expected))
+      .map(src=>photos.flatMap((photo,index)=>photo===src?[index]:[]))
+      .filter(group=>group.length>0 && group.length<photos.length).sort((a,b)=>a[0]-b[0]);
   }
   function labelEditor(text, photos) {
     if (photos.length !== 1 || photos[0] !== labelSample) return null;
