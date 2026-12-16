@@ -17,7 +17,7 @@ object AuthConfig {
 }
 
 object AuthUrls {
-    /** GA-05: auth and app API calls only target https://ahaarly.piyushdoorwar.com/api/v1/... without tokens in URLs. */
+    /** GA-05: app API calls target the Ahaarly HTTPS origin without credentials in URLs. */
     fun isAllowedApiUrl(url: String): Boolean = runCatching {
         val uri = URI(url)
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
@@ -25,7 +25,8 @@ object AuthUrls {
         if (!uri.host.equals(AuthConfig.ORIGIN_HOST, ignoreCase = true)) return false
         if (uri.port != -1 && uri.port != 443) return false
         val rawPath = uri.rawPath ?: return false
-        if (!rawPath.startsWith("/api/v1/") || rawPath.contains("..") || rawPath.contains("%2e", ignoreCase = true)) {
+        val allowedPath = rawPath.startsWith("/api/v1/") || rawPath == "/api/credits"
+        if (!allowedPath || rawPath.contains("..") || rawPath.contains("%2e", ignoreCase = true)) {
             return false
         }
         val query = uri.rawQuery

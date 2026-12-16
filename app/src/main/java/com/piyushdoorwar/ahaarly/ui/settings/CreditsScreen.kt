@@ -1,0 +1,157 @@
+package com.piyushdoorwar.ahaarly.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.core.credits.CreditLot
+import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
+import com.piyushdoorwar.ahaarly.core.credits.formatCreditAmount
+import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
+import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable
+internal fun CreditsScreen(vm: SettingsViewModel, onBack: () -> Unit, onUsage: () -> Unit) {
+    val state by vm.credits.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshCredits() }
+    val colors = LocalAhaarlyColors.current
+
+    SettingsPage("Credits", onBack, groupSpacing = AhaarlySpacing.xl) {
+        item {
+            when {
+                state.summary == null -> SettingsStatusCard {
+                    Text(
+                        if (state.loading) "Loading credits…" else state.error ?: "Credits are unavailable.",
+                        color = if (state.error == null) colors.muted else colors.warning,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    if (!state.loading) TextButton(onClick = vm::refreshCredits) { Text("Retry") }
+                }
+                else -> CreditsSummaryContent(state, vm::refreshCredits)
+            }
+        }
+        item { AppNavigationRow("Usage", onUsage, "AI requests and token use", icon = AppIcons.dashboard) }
+    }
+}
+
+@Composable
+private fun CreditsSummaryContent(state: CreditsLoadState, onRefresh: () -> Unit) {
+    val summary = checkNotNull(state.summary)
+    val colors = LocalAhaarlyColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
+        SettingsStatusCard {
+            Text("Available balance", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            Text("${summary.balanceCredits} credits", style = MaterialTheme.typography.headlineMedium)
+            SettingsInfoNote("Credits are Ahaarly's unit and have no cash value.")
+            if (state.loading) Text(
+                "Refreshing credits…",
+                color = colors.muted,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (state.error != null) {
+                Text(state.error, color = colors.warning, style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onRefresh) { Text("Retry") }
+            } else {
+                TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Refresh") }
+            }
+        }
+        SettingsSection("Today's use", separated = false) {
+            Text("${formatCreditAmount(summary.today.usedMicro)} of ${formatCreditAmount(summary.today.dailyCapMicro)} credits")
+            Text(
+                "Remaining today: ${formatCreditAmount(summary.today.remainingCapMicro)} credits · resets at ${resetTime(summary)} IST",
+                color = colors.muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        SettingsSection("Approximate cost per action", separated = false) {
+            val costs = summary.approximateCosts
+            if (costs.available) {
+                CreditCostRow("Typed meal", costs.typedMealMicro)
+                CreditCostRow("Meal photo", costs.mealPhotoMicro)
+                CreditCostRow("Barcode web search", costs.barcodeWebSearchMicro)
+            } else {
+                Text(costs.note ?: "Costs depend on use.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        SettingsSection("Credit lots", separated = false) {
+            if (summary.lots.isEmpty()) {
+                Text("No active credits.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                summary.lots.forEachIndexed { index, lot ->
+                    if (index > 0) BetweenRowsDivider(index)
+                    CreditLotRow(lot)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreditCostRow(label: String, microCredits: Long?) {
+    val colors = LocalAhaarlyColors.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+        Text(label, Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            microCredits?.let { "${formatCreditAmount(it)} credits" } ?: "Not measured",
+            color = colors.muted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun CreditLotRow(lot: CreditLot) {
+    val colors = LocalAhaarlyColors.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+        CompactInfoGroup(Modifier.weight(1f)) {
+            Text(lot.source.creditLotLabel(), color = colors.ink, style = MaterialTheme.typography.bodyMedium)
+            Text("Expires ${expiryDate(lot)}", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        }
+        Text(
+            "${formatCreditAmount(lot.remainingMicro)} credits",
+            color = colors.ink,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+private fun String.creditLotLabel(): String = when (this) {
+    "voucher" -> "Voucher"
+    "play" -> "Google Play"
+    "admin" -> "Ahaarly grant"
+    else -> replace('_', ' ').replaceFirstChar(Char::uppercase)
+}
+
+private fun expiryDate(lot: CreditLot): String =
+    DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+        .withZone(ZoneId.of("Asia/Kolkata"))
+        .format(Instant.parse(lot.expiresAt))
+
+private fun resetTime(summary: CreditsSummary): String =
+    DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+        .withZone(ZoneId.of("Asia/Kolkata"))
+        .format(Instant.parse(summary.today.resetsAt))

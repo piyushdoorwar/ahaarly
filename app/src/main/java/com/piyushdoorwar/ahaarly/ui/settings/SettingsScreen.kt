@@ -98,11 +98,12 @@ internal fun SettingsScreen(
     deletionRequest: DeletionRequestFeedback, onOpenDeletion: () -> Unit,
     onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
     onBack: () -> Unit,
-    onAiSetup: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
+    onAiSetup: () -> Unit, onCredits: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
     onPrivacy: () -> Unit, onTerms: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val key by vm.key.collectAsStateWithLifecycle()
+    val credits by vm.credits.collectAsStateWithLifecycle()
     val preferences by vm.preferenceWrites.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
@@ -151,6 +152,12 @@ internal fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
                 SettingsSection("Connections", separated = false) {
                     AppNavigationRow("AI setup", onAiSetup, if (key.ending == null) "Not set up" else "Key saved", icon = AppIcons.key)
+                    AppNavigationRow(
+                        "Credits",
+                        onCredits,
+                        credits.summary?.let { "${it.balanceCredits} credits" } ?: credits.error ?: "Hosted AI balance",
+                        icon = AppIcons.dashboard,
+                    )
                     AppNavigationRow("Health Connect", onHealthConnect, "What Ahaarly reads and writes", icon = AppIcons.link)
                     AppNavigationRow("Backup", onBackup, "Google Drive and backup files", icon = AppIcons.backup)
                     AppNavigationRow("Usage", onUsage, "Claude requests and token use", icon = AppIcons.dashboard)

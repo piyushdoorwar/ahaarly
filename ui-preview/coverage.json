@@ -86,6 +86,11 @@
       "Browser journey + unit recovery"
     ],
     [
+      "credits",
+      "HA-15",
+      "Preview parity test"
+    ],
+    [
       "usage",
       "UL-05a",
       "Browser journey + clear tests"

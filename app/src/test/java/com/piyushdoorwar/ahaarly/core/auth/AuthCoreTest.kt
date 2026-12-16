@@ -30,6 +30,8 @@ class AuthCoreTest {
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/auth/google"))
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/me"))
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/products/01234567890128"))
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/credits"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/credits/other"))
         assertFalse(AuthUrls.isAllowedApiUrl("http://ahaarly.piyushdoorwar.com/api/v1/auth/google"))
         assertFalse(AuthUrls.isAllowedApiUrl("https://evil.example/api/v1/auth/google"))
         assertFalse(AuthUrls.isAllowedApiUrl("https://user@ahaarly.piyushdoorwar.com/api/v1/me"))

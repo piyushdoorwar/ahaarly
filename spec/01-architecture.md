@@ -73,7 +73,9 @@ users. A PostgreSQL `credits` schema holds the rate card, ledger, lots, request 
 records, vouchers and Play purchases. The Android app still calls Anthropic directly
 with the user's key, and the hosted-AI phase is not deployed or release-ready; these
 backend components do not count as a completed product path until the Android cutover,
-deployment and live acceptance are complete. Prompts, replies and images pass through
+deployment and live acceptance are complete. The Android app now has an authenticated
+HA-15 credits-summary read, but its credits API route is not deployed; all Claude calls
+remain on the direct-key path. Prompts, replies and images pass through
 API memory only and are never stored (HA-16). No cache service is added: the key and rate
 card are cached in process and invalidated on save, and all correctness (holds, voucher
 redemption, purchase grants) rests on PostgreSQL transactions. Phase 2 adds outbound

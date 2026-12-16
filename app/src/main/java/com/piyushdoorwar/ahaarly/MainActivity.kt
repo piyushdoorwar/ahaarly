@@ -64,6 +64,7 @@ import com.piyushdoorwar.ahaarly.ui.settings.BackupScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupStartup
 import com.piyushdoorwar.ahaarly.ui.settings.BackupViewModel
 import com.piyushdoorwar.ahaarly.ui.settings.HealthConnectScreen
+import com.piyushdoorwar.ahaarly.ui.settings.CreditsScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
 import com.piyushdoorwar.ahaarly.ui.settings.UsageScreen
@@ -147,6 +148,7 @@ class MainActivity : ComponentActivity() {
                     is AuthGateState.SignedIn -> Unit
                 }
                 val signedIn = authState as AuthGateState.SignedIn
+                LaunchedEffect(signedIn.account.id) { settings.refreshCredits() }
                 val nav = rememberNavController()
                 val pendingFood by foods.pending.collectAsStateWithLifecycle()
                 var resumeFoodDraft by rememberSaveable { mutableStateOf(false) }
@@ -358,6 +360,7 @@ class MainActivity : ComponentActivity() {
                             onDismissDeletion = auth::dismissDeletionConfirmation,
                             onBack = { nav.popFrom(entry) },
                             onAiSetup = { nav.navigate("ai_setup") },
+                            onCredits = { nav.navigate("credits") },
                             onHealthConnect = { nav.navigate("health_connect") },
                             onBackup = { nav.navigate("backup") },
                             onPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
@@ -381,6 +384,9 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("health_connect") { entry ->
                         HealthConnectScreen(settings, { nav.popFrom(entry) }, ::startActivity)
+                    }
+                    composable("credits") { entry ->
+                        CreditsScreen(settings, { nav.popFrom(entry) }, { nav.navigate("usage") })
                     }
                     composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
                     composable("profile") { entry ->

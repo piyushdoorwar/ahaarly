@@ -12,6 +12,7 @@ import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
+import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
 import com.piyushdoorwar.ahaarly.core.update.AppVersion
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import java.io.ByteArrayOutputStream
@@ -88,6 +89,15 @@ class BackendAuthClient internal constructor(
             jsonBody = null,
         )
         AuthCodec.decodeUserSummary(response)
+    }
+
+    suspend fun fetchCreditsSummary(sessionToken: String): CreditsSummary = withContext(Dispatchers.IO) {
+        CreditsSummary.decode(request(
+            method = "GET",
+            path = "/api/credits",
+            bearerToken = sessionToken,
+            jsonBody = null,
+        ))
     }
 
     suspend fun updateProfile(sessionToken: String, update: UpdateProfilePayload): RemoteUserSummary =

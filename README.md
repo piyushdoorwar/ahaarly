@@ -2,7 +2,7 @@
 
 Ahaarly is a local-first Android nutrition, hydration and meal-planning assistant. Log food or drinks in chat, attach a meal photo, scan a barcode or capture a nutrition label, review the proposed entries, and optionally sync them to Health Connect. The app also provides My Foods, daily and seven-day dashboards, meal plans, and food preferences.
 
-The phone owns the personal food log and chat history. Google sign-in authenticates access to the shared catalog and account services; opt-in Google Drive backup preserves personal data in the user's own Drive. Claude runs directly from the device using the user's API key. The backend serves the public site, account and catalog APIs, protected operator tools and diagnostics — it is not a hosted AI proxy or a personal nutrition database.
+The phone owns the personal food log and chat history. Google sign-in authenticates access to the shared catalog and account services; opt-in Google Drive backup preserves personal data in the user's own Drive. Claude currently runs directly from the device using the user's API key. Hosted-AI and credits components exist in backend code, and the app has a credits-summary screen, but phase 1 is not deployed or release-ready. The backend is not a personal nutrition database.
 
 This README describes the architecture in `main`. The [release manifest](https://ahaarly.piyushdoorwar.com/latest.json) identifies the publicly offered Android version; new code in `main` is not necessarily deployed or device-accepted. See the [specification index](spec/README.md) for feature-level acceptance status.
 
@@ -85,6 +85,7 @@ flowchart TB
     end
 
     Core <-->|"Session-authenticated account / catalog APIs"| Edge
+    UI -.->|"HA-15 credits summary · API route not deployed"| Edge
     UI -->|"Explicit reply reports"| Edge
     UI -->|"Scrubbed app diagnostics and anonymous AI summaries"| Worker
     Visitor --> Edge
@@ -96,7 +97,7 @@ flowchart TB
         Identity["Account, session, admission, report and deletion services"]
         Catalog["Barcode lookup · reviewed catalog and draft intake"]
         Admin["Protected admin · catalog review / accounts / reports / MCP"]
-        HostedAI["Planned · hosted AI proxy, credits, vouchers (spec 24)"]
+        HostedAI["Hosted AI / credits code · not deployed (spec 24)"]
         PG[("PostgreSQL 17 · identity and catalog schemas · sealed operator AI keys / AI check records")]
         Tunnel --> API
         API --> Identity
@@ -106,7 +107,7 @@ flowchart TB
         Catalog --> PG
         Admin --> PG
         API -.-> HostedAI
-        HostedAI -.->|"Planned · credits schema: ledger, rate card, vouchers"| PG
+        HostedAI -.->|"Credits schema: ledger, rate card, vouchers · not deployed"| PG
     end
 
     Edge -->|"Public and app API routes"| Tunnel
@@ -309,7 +310,7 @@ unavailable without the isolated context. There is no foreground dependency on l
 | Accounts and catalog | Google sessions, admission/waitlist, reviewed products, protected admin, MCP, reply reports and account deletion | Account/capacity and rollout checks follow the specs. |
 | Observability | Edge diagnostics, backend metrics, anonymous AI summaries, dashboard definitions | New audience/learning dashboards and live data sources require their documented acceptance; no trusted learning cohort adapter. |
 | Controlled AI improvement | Isolated draft lifecycle, offline evaluation, review, worker restrictions, retention, monitoring and guarded execution foundations | Default-off; no production learning, autonomous prompt promotion or remote registry. |
-| Hosted AI and credits | Not built. Spec 24 approved 2026-12-16: the app's SDK calls a session-authenticated .NET pass-through to Anthropic with one admin-managed key; credits ledger, rate card, limits and vouchers in PostgreSQL (`credits` schema); Play Billing in phase 2 | Planned (dashed in the Mermaid reference); the direct device-to-Claude path with the user's key remains the built path until phase 1 ships. No Redis. |
+| Hosted AI and credits | Not deployed or release-ready. Backend ledger, proxy, summary and voucher endpoints are partially implemented in the repository; the Android HA-15 credits-summary client and screen are implemented, while Claude still uses the user's key | Phase 1 remains planned (dashed in the Mermaid reference) until Android cutover, deployment and live acceptance. Voucher redemption and Play Billing are not built. No Redis. |
 
 ### Architecture references
 

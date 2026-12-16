@@ -2,9 +2,14 @@
 
 Status: Approved (ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28)
 
-## Hosted AI replaces the API key (spec 24, Approved 2026-12-16, not built)
+## Hosted AI replaces the API key (spec 24, Approved 2026-12-16; phase 1 not deployed, HA-15 summary page partial)
 
 When spec 24 phase 1 ships, **AI setup becomes Credits** (HA-70) and these change:
+
+The current HA-15 implementation adds an authenticated, read-only Credits summary page
+alongside the existing AI setup. Voucher redemption, hosted Claude requests and replacing
+the API-key flow remain unimplemented; this additive page is not the phase 1 release
+behavior. Terms: no additional change beyond spec 24 HA-82.
 
 - ST-01..ST-05b, ST-05a, ST-07 and ST-22's key states are removed: there is no key field,
   Test key, Replace or Remove key, and no Models API refresh (HA-01, HA-03).

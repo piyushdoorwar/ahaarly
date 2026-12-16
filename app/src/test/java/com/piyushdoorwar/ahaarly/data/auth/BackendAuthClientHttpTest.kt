@@ -145,6 +145,33 @@ class BackendAuthClientHttpTest {
         assertEquals("/api/v1/auth/logout", request().path)
     }
 
+    @Test fun `HA-15 credits summary uses authenticated read-only endpoint`() = runBlocking {
+        replies.add(Response(200, """{
+          "balanceMicro":12500000,"balanceCredits":12,"openHoldsMicro":500000,"debtMicro":0,
+          "minBalanceToStartMicro":1000000,"aiBlocked":false,"hostedAiAvailable":true,
+          "currentTermsVersion":"2026-12-16","termsAccepted":true,"activeModels":["fast-model"],
+          "rateCardVersion":1,
+          "lots":[{"id":"lot-1","source":"voucher","initialMicro":20000000,
+            "remainingMicro":12000000,"remainingCredits":12,"grantedAt":"2026-12-16T00:00:00Z",
+            "expiresAt":"2027-01-15T18:29:59Z"}],
+          "today":{"usedMicro":3500000,"dailyCapMicro":10000000,
+            "remainingCapMicro":6500000,"resetsAt":"2026-12-16T18:30:00Z"},
+          "approximateCosts":{"available":true,"note":null,"typedMealMicro":120000,
+            "mealPhotoMicro":450000,"barcodeWebSearchMicro":null},
+          "recentRequests":[]
+        }""".trimIndent()))
+
+        val result = client.fetchCreditsSummary(session)
+
+        assertEquals(12L, result.balanceCredits)
+        assertEquals(12_000_000L, result.lots.single().remainingMicro)
+        val sent = request()
+        assertEquals("GET", sent.method)
+        assertEquals("/api/credits", sent.path)
+        assertEquals("Bearer $session", sent.authorization)
+        assertEquals("", sent.body)
+    }
+
     @Test fun `RL-26 SC-09 daily quota is terminal but transient failures retry the identical draft`() = runBlocking {
         val draft = """{"name":"Invented food"}"""
         for ((status, code) in listOf(400 to "invalid_product_fields", 401 to "session_expired",

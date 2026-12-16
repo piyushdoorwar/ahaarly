@@ -36,6 +36,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _key = MutableStateFlow(KeyState())
     val key = _key.asStateFlow()
+    private val _credits = MutableStateFlow(CreditsLoadState())
+    val credits = _credits.asStateFlow()
     private val _keyRemoval = MutableStateFlow(KeyRemovalFeedback())
     val keyRemoval = _keyRemoval.asStateFlow()
     private val _permissions = MutableStateFlow<Set<String>>(emptySet())
@@ -62,6 +64,27 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (_: Exception) {
                 _permissions.value = emptySet()
+            }
+        }
+    }
+
+    fun refreshCredits() {
+        if (_credits.value.loading) return
+        _credits.value = _credits.value.refreshing()
+        viewModelScope.launch {
+            try {
+                val session = container.sessions.useSaved()
+                if (session.isNullOrBlank()) {
+                    _credits.value = _credits.value.failed("Sign in again to view credits.")
+                    return@launch
+                }
+                _credits.value = _credits.value.loaded(container.authClient.fetchCreditsSummary(session))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
+                _credits.value = _credits.value.failed(creditsLoadError(e.statusCode))
+            } catch (_: Exception) {
+                _credits.value = _credits.value.failed(creditsLoadError(null))
             }
         }
     }

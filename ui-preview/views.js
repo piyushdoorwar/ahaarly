@@ -1153,6 +1153,7 @@ const Ahaarly = (() => {
         node("account", { name: demo.name, email: demo.email }, [button("Sign out", open("signOut"), "danger")]),
         section("Connections", node("structured", { className: "settings-navigation" }, [
           link("AI setup", sx.key ? "Key saved" : "Not set up", go("ai"), "", "key"),
+          link("Credits", "Hosted AI balance", go("credits"), "", "dashboard"),
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
           link("Usage", "Claude requests and token use", go("usage"), "", "dashboard")
@@ -1179,6 +1180,21 @@ const Ahaarly = (() => {
         section("Account management", t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
+      case "credits": return screen("Credits", [
+        statusCard(statusHeading("Available balance", "125 credits"),
+          infoNote("Credits are Ahaarly's unit and have no cash value.")),
+        section("Today's use",
+          row("between", t("Used", "bodyMedium"), t("3.50 of 10.00 credits", "bodyMedium", "muted")),
+          t("Remaining today: 6.50 credits · resets at 12:00 AM IST", "bodyMedium", "muted")),
+        section("Approximate cost per action",
+          row("between", t("Typed meal", "bodyMedium"), t("0.12 credits", "bodyMedium", "muted")),
+          row("between", t("Meal photo", "bodyMedium"), t("0.45 credits", "bodyMedium", "muted")),
+          row("between", t("Barcode web search", "bodyMedium"), t("Not measured", "bodyMedium", "muted"))),
+        section("Credit lots",
+          row("between", col(t("Voucher", "bodyMedium"), t("Expires 15 Jan 2027", "bodyMedium", "muted")),
+            t("12.00 credits", "bodyMedium", "muted"))),
+        link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
+      ], {...opts, className:"settings-subpage"});
       case "ai": return screen("AI setup", [
         // ST-16 / ST-18, as in the app: shown while no key is saved.
         !sx.key && section("AI is optional", t("Ahaarly's nutrition figures are estimates, not medical advice."),
