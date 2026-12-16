@@ -10,6 +10,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FoodSessionStoreTest {
+    @Test fun `RSI-06 confirmed save rotates only deferred photos into an independent session`() {
+        val dir = Files.createTempDirectory("independent-packs").toFile()
+        try {
+            val store = FoodSessionStore(dir)
+            val old = SavedFoodSession("first", draftText = "first 20 g", turns = listOf(
+                SavedFoodTurn(1, true, "First pack", "[]", listOf("first.jpg"))),
+                food = MyFood(name = "First", barcode = "04006381333931"), hasProposal = true,
+                catalogBarcode = "04006381333931", catalogLabelPhoto = "first.jpg", catalogLabelReady = true,
+                userFacts = setOf("pack_size"), remainingPhotos = listOf("second.jpg"), referenceText = "Two packs")
+            store.save(old)
+            assertEquals(setOf("first.jpg"), store.finishSessionIf("first")?.photoNames)
+            val next = requireNotNull(FoodSessionStore(dir).load())
+            assertTrue(next.id != old.id)
+            assertEquals(listOf("second.jpg"), next.draftPhotos)
+            assertEquals("Two packs", next.referenceText)
+            assertEquals("", next.draftText)
+            assertEquals(MyFood(), next.food)
+            assertNull(next.catalogBarcode)
+            assertFalse(next.catalogLabelReady)
+            assertTrue(next.turns.isEmpty() && next.userFacts.isEmpty())
+            assertNull(store.finishSessionIf("first"))
+            assertEquals(next, store.load())
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun `RSI-05 MF-17 exact reviewed save survives restart independently of an AI draft`() {
         val dir = Files.createTempDirectory("reviewed-food-save").toFile()
         try {
