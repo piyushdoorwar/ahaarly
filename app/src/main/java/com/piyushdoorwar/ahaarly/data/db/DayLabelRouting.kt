@@ -82,6 +82,18 @@ internal object DayLabelRouting {
         return choices.filter { it.size < reads.size }.sortedBy { it.first() }
     }
 
+    /** A fixed product may select only a group explicitly decoded as that product.
+     * Do not attach an unidentified panel to a previous capture by inference. */
+    fun captureChoices(expected: String?, reads: List<PhotoLabelRead>): List<List<Int>> {
+        if (captureIdentityIssue(expected, reads) == null) return emptyList()
+        val decoded = reads.map { it.barcodes }
+        return productChoices(reads, decoded).filter { group ->
+            expected == null || group.all { index ->
+                decoded[index].mapNotNull(::canonicalBarcode).toSet() == setOf(canonicalBarcode(expected))
+            }
+        }
+    }
+
     fun blocks(reads: List<PhotoLabelRead?>): List<JsonObject> {
         val labels = reads.mapIndexedNotNull { index, read ->
             read?.takeIf { it.reading.isLabel && it.text.isNotBlank() }?.let { index to it }
