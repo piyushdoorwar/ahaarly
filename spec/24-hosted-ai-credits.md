@@ -141,7 +141,12 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   million tokens equals micro-credits per token. A request's charge is the sum over
   token kinds, rounded up to a whole micro-credit. *(test: worked examples below)*
 - HA-22 **Rate card history.** Every change creates a new version with effective time,
-  operator, and a required reason; versions are never edited or deleted. A request is
+  operator, and a required reason; versions are never edited or deleted. In the operator
+  console the model prices are one table: one row per model with its tier, and one column
+  per price kind (input, cache write 5m, cache write 1h, cache read, output), in USD per
+  million tokens. Optional long-context prices are a second table with the same rows, so
+  a price's column always means the same thing. The layout is display only: the stored
+  values, validation and save contract are unchanged. A request is
   priced by the version active when it started, recorded on the request.
 - HA-23 **Starting rate card (version 1).** Anthropic list prices checked on 2026-12-16
   from the official pricing page; re-check on the day it is loaded.
@@ -294,9 +299,18 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
 
 - HA-60 **Hosted AI settings:** key status (set, set at, last used, last error), on/off
   switch, limits (HA-35), rate card versions (HA-22) with an editor that creates a new
-  version.
+  version. The key, limits and rate card pages share one tab bar, **Key**, **Limits** and
+  **Rate card**, so the key page no longer has a panel of links to the other two. Limits
+  fields sit in a compact three-column grid. The spend-backstop note stays on the key page.
+  Layout only: routes, validation, versioning and the save contract are unchanged.
 - HA-61 **Vouchers:** create (HA-40), list with status, redemptions and remaining uses,
-  revoke.
+  revoke. The page is one panel with three tabs, **Create voucher**, **Issued vouchers**
+  and **Redemption failures**; only the selected tab's content is shown, so the page does
+  not stack three long panels. Each tab is a link with `aria-current="page"`, selected by a
+  `tab` query value (`create`, `issued`, `failures`); the default is **Create voucher**. The
+  create form is compact: credits, validity and redeem-by share one row of three columns,
+  maximum redemptions and private note share the next row, and the button sits below. The
+  layout is display only; field names, validation and the one-time code rule are unchanged.
 - HA-62 **Users list:** search by email; columns: email, joined, last active, balance,
   credits used in 30 days, AI calls in 30 days, last payment, blocked state.
 - HA-63 **User detail:** account dates and status; balance, debt, lots with expiry; the

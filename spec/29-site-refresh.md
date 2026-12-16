@@ -146,13 +146,18 @@ Implementation note: server-rendered shell, shared tokens and locally served lic
     above the band and its navigation becomes one row that scrolls sideways.
   - **Sidebar.** A `surface` card with a 1px `border` and 12px radius. At the top: the Ahaarly
     mark (34px), "Ahaarly" in 16px semibold `ink`, and "Admin" below it in 11px `muted`; this
-    block links to `/admin`. Then a small `muted` section label ("Catalog") and the navigation:
-    Overview, Product catalog, Review queue, each with its icon. Items are at least 40px high,
+    block links to `/admin`. Then the navigation in four groups, each with a small `muted`
+    label: **Catalog** (Overview, Product catalog, Review queue, Catalog demand, AI check
+    settings), **Reports** (AI reply reports, AI learning), **Hosted AI** (Hosted AI overview,
+    Hosted AI users, Vouchers, Hosted AI settings) and **Accounts** (Account deletions).
+    Items show their icon. Full names are kept so that no two links share an accessible name. Group labels
+    are not links and are hidden on narrow windows, where the navigation is one scrolling row.
+    Items are at least 40px high,
     8px radius, 14px text. The current page has `aria-current="page"` and is filled with
     `primary` in `onPrimary` medium text, with its icon in `primaryTint`. Other items are `ink`,
     and on hover or focus take a `primaryTint` fill with `accent` text and icon. A pending-draft
-    count, when above zero, is a small pill after "Review queue". At the foot of the sidebar:
-    "Back to site" (to `/`), and "Sign out", which goes to Cloudflare Access's logout.
+    count, when above zero, is a small pill after "Review queue". The sidebar has no footer:
+    it ends with the navigation, so the account actions live in the avatar menu (below).
   - **Header band.** A 16px-radius band with 24px horizontal padding, filled with a
     120-degree gradient between two deep shades of `primary`
     (`color-mix(in srgb, var(--primary) 60%, black)` to `color-mix(in srgb, var(--primary) 45%,
@@ -168,11 +173,30 @@ Implementation note: server-rendered shell, shared tokens and locally served lic
     below it one line in `onPrimary` at 85% saying what the page is for (hidden on very narrow
     windows). On the right, the signed-in operator's avatar: their initials from the Cloudflare
     Access email in the profile-avatar style (`primaryTint` with `accent` initials), 36px, with
-    a thin ring of the `accent` green and the full email as its accessible name. The page's
+    a thin ring of the `accent` green. The avatar is a button that opens an account menu (a
+    native disclosure, so it works without script; a click outside or Escape closes it). Its
+    accessible name is "Account menu for" plus the full email. The menu is a `surface` card
+    with a 1px `border`, 12px radius and a soft shadow, anchored under the avatar on the right,
+    with two items at least 40px high, 14px text and the icons in `ink`: "Back to site" (to
+    `/`, `arrow_back`) and "Sign out" (to Cloudflare Access's logout, `logout`). Hover and focus
+    use the same `primaryTint` fill and `accent` text as the sidebar. The page's
     main action ("Add product") sits at the top right of the content, not in the band.
   - **Cards.** Content groups are `surface` cards with a 1px `border` and 12px radius, 20px
     padding, and a 14px semibold `ink` title. There are no shadows except that a linked tile
     gains a 3px inset `accent` underline on hover or focus.
+  - **Review lists.** Queues of many small items (AI reply reports, account deletions) are
+    a list of compact rows, not one tall card each. A row shows its key facts on one line:
+    date, reason or subject, model or app, and a one-line preview. The row is a native
+    disclosure; opening it shows the full text and the action form, so the review action,
+    its field names and the CSRF/receipt flow are unchanged. Rows collapse to two columns on
+    narrow windows. *(test: each reported item renders its form action and note field)*
+  - **Two-column settings.** A short settings page puts its current status on the left and
+    its change forms on the right, in two columns that stack below 760px. Field names,
+    validation and POST targets are unchanged. Applies to AI check settings.
+  - **Detail pages.** A detail page pairs related forms side by side (manual credit
+    adjustment with AI access and daily cap), and puts short related tables side by side on
+    windows 1100px and wider (credit lots with credit ledger). Each panel keeps its heading,
+    form and table; nothing is removed. Layout only.
   - **Overview tiles.** Each metric (approved products, pending drafts, lookups by outcome,
     accounts) is a tile: a 36px square of 8px radius in `primaryTint` with the `accent` icon,
     then the label in 13px `body` and the value in 23px semibold `ink` with tabular figures.
