@@ -1,6 +1,6 @@
 # 24 Hosted AI and credits
 
-Status: Approved 2026-12-16 (phase 1 is not deployed or release-ready. The Android hosted-proxy cutover, BYOK removal, credits summary refresh after hosted replies, voucher UI/client and Terms consent are implemented in the repository. Backend ledger, proxy, vouchers, rate card and limits, HA-61..64 admin pages, and pause counters are implemented; the full backend suite passes locally, with 12 environment-dependent tests skipped. Remaining work includes the complete HA-71 low-credit UX, UI-preview migration, architecture-document synchronization, CI, live/device acceptance and deployment). Rewritten from the earlier Draft: bring-your-own-key
+Status: Approved 2026-12-16 (phase 1 is not deployed or release-ready. The Android hosted-proxy cutover, BYOK removal, credits summary refresh after hosted calls, HA-71 low-credit UX, voucher UI/client and Terms consent are implemented in the repository. Backend ledger, proxy, vouchers, rate card and limits, HA-61..64 admin pages, and pause counters are implemented; the full backend suite passes locally, with 12 environment-dependent tests skipped. Remaining work includes UI-preview migration, CI, live/device acceptance and deployment). Rewritten from the earlier Draft: bring-your-own-key
 is removed, every Claude call goes through the Ahaarly API, and credits come from vouchers
 first and Google Play Billing second. See `decisions.md` 2026-12-16.
 

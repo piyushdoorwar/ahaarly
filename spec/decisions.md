@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-16 Hosted AI cutover status corrected
+
+- The Android repository now routes Claude requests through the authenticated Ahaarly
+  proxy and removes the app's Anthropic key UI and store. The previous readiness entry
+  still described direct-key traffic, so update the architecture and settings specs to
+  reflect repository behavior while preserving the not-deployed/not-release-ready
+  boundary. Remaining HA-71 UX, preview parity, live/device acceptance and deployment
+  are not implied complete. Why: implementation status must not contradict source code or
+  imply that a repository change is a live capability. No service is declared deployed.
+
 ## 2026-12-16 Hosted AI readiness means deployed end-to-end
 
 - Spec 24 is not considered built or release-ready until phase 1 is deployed and passes

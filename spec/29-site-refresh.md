@@ -96,11 +96,11 @@ Implementation note: server-rendered shell, shared tokens and locally served lic
   - Hero and features: chat and photo logging, barcode scanning with the Ahaarly catalog
     and label photos, My Foods, drinks and the dashboard, the food log, health context, every
     Health Connect nutrient, review before saving, backup, self-update.
-  - Privacy in short: what stays on the phone, what goes to Anthropic with the user's key,
+  - Privacy in short: what stays on the phone, what Ahaarly sends to Anthropic through its hosted service,
     what the Ahaarly server holds (account, profile, product sharing that can be turned off,
     diagnostics), and Health Connect, consistent with the privacy policy (RL-16).
-  - Install: Android 14 or newer, download, allow the install, sign in with Google, add an
-    Anthropic key, connect Health Connect.
+  - Install: Android 14 or newer, download, allow the install, sign in with Google, view
+    Credits or redeem a voucher to use hosted AI, connect Health Connect.
   - The phone mock-ups use invented foods and match the current app screens (spec 16 header,
     spec 7 review table).
   - The terms page (SU-02, PL-Q5) ships on its own, before the Play closed test (PL-28),

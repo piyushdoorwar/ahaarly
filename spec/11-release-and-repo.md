@@ -238,7 +238,7 @@ official release pages for the current stable version and pin it in
   `RepositoryReliabilityTest` runs the production Room DAOs in memory under Robolectric
   with a fake write-side `HealthSyncGateway` and controlled settings. It also covers
   water-only duplicate review and transaction rollback when a linked drink disagrees.
-- RL-29 **The secure stores and restore are tested.** `ApiKeyStore` and `SessionStore`
+- RL-29 **The secure stores and restore are tested.** `SessionStore`
   round-trip a value, clear it on sign-out and account deletion, and never write it in plain
   text to preferences, files or the database (CL-15, GA-05). Their encryption is injected so
   tests run without Android Keystore. A manual import through `BackupRepository` of an
