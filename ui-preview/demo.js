@@ -217,6 +217,21 @@ const PreviewDemo = (() => {
     return result;
   }
 
+  function barcodeChatTurn(food, quantity, date, time, meal, saveFood, id, saved = false) {
+    const proposalFood = {
+      ...scaleFood(food, quantity, food.unit), id, source: saved ? "my_food" : "barcode",
+      myFoodId: saved ? food.id : undefined, date, time, meal
+    };
+    delete proposalFood.code;
+    delete proposalFood.webResult;
+    delete proposalFood.sourceUrl;
+    return [
+      { role: "user", text: "Scanned barcode: " + food.name, date, time },
+      { role: "assistant", text: "Scanned " + food.name + ". Review this item before saving.", date, time,
+        proposal: { foods: [proposalFood], drinks: [], saveFood } }
+    ];
+  }
+
   const editableFields = ["name", "amount", "unit", "date", "time", "meal", ...nutrients.map(([key]) => key)];
   const logChanges = (before, after) => editableFields.filter(key => before[key] !== after[key]);
   const changedLogTarget = (food, rows) => {
@@ -667,7 +682,7 @@ const PreviewDemo = (() => {
   }
 
   return { labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 

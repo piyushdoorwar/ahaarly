@@ -736,7 +736,7 @@ class UiSmokeTest {
         }
     }
 
-    @Test fun LK_22_attachment_open_and_remove_targets_are_separate() {
+    @Test fun LK_22_attachment_remove_target_overlays_photo_without_opening_it() {
         var opens = 0
         var removals = 0
         val file = File(context.cacheDir, "invented-preview-photo.jpg")
@@ -747,9 +747,13 @@ class UiSmokeTest {
         }
         val open = compose.onNodeWithContentDescription("Open photo 1")
         val remove = compose.onNodeWithContentDescription("Remove photo 1")
-        open.assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        open.assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(68.dp)
         remove.assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
-        assertTrue(open.getUnclippedBoundsInRoot().bottom <= remove.getUnclippedBoundsInRoot().top)
+        val photoBounds = open.getUnclippedBoundsInRoot()
+        val removeBounds = remove.getUnclippedBoundsInRoot()
+        assertEquals(photoBounds.top, removeBounds.top)
+        assertEquals(photoBounds.right, removeBounds.right)
+        assertTrue(removeBounds.bottom < photoBounds.bottom)
         open.performClick()
         assertEquals(1, opens)
         assertEquals(0, removals)

@@ -38,7 +38,7 @@ class EntrySyncRepository internal constructor(
         zone: ZoneId,
         canRead: (LocalDate) -> Boolean,
         linkedDrinks: List<DrinkEntry> = emptyList(),
-        onLocalSaved: () -> Unit = {},
+        onLocalSaved: suspend () -> Unit = {},
     ): Boolean = mutex.withLock {
         val messageId = (reviewed.firstOrNull()?.proposal_message_id ?: drinkRows.firstOrNull()?.proposalMessageId)
             ?: return@withLock false

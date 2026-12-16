@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved (existing behavior built; CF-11 repeated date/time removal approved, implementation pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
+Status: Approved (existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small

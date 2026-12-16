@@ -493,6 +493,16 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    internal fun addBarcodeProposal(row: FoodEntry, onSaved: (FoodEntry) -> Unit) {
+        val chat = _selected.value
+        runAction(status = "Adding scan to chat…") {
+            val saved = container.chat.saveBarcodeProposal(
+                chat.id, chat.daily, row, container.settings.values.first(), ZonedDateTime.now(),
+            )
+            onSaved(saved)
+        }
+    }
+
     override fun appendDictation(draftId: String, transcript: String) {
         updateDraft(draftId) { draft ->
             val separator = if (draft.text.isNotEmpty() && !draft.text.last().isWhitespace()) " " else ""
@@ -862,12 +872,28 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>, onLocalSaved: () -> Unit = {}) {
+    internal fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>,
+        saveFood: MyFood? = null,
+        catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null,
+        onLocalSaved: () -> Unit = {}) {
         val chat = _selected.value.id
         runAction(status = "Saving on this device…") {
+            var newlySaved = false
+            var libraryFailed = false
             val messageId = entries.firstOrNull()?.proposal_message_id ?: drinkRows.firstOrNull()?.proposalMessageId
             val origin = messageId?.let { dao.message(it) }
             if (!container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead, linked) {
+                if (saveFood != null) {
+                    try {
+                        newlySaved = container.database.withTransaction {
+                            if (saveFood.barcode?.let { foodRepository.findByBarcode(it) } == null) {
+                                foodRepository.save(saveFood); true
+                            } else false
+                        }
+                        if (newlySaved) container.savedFoodFeedback.committed()
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { libraryFailed = true }
+                }
                 _action.value = _action.value.copy(status = "Syncing…")
                 onLocalSaved()
             }) {
@@ -893,8 +919,23 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     "proposal_confirmed", "day_chat", detail = "drink", secondary = drinkRows.size.toDouble(),
                 )
             }
+            if (newlySaved && saveFood != null) container.telemetry.recordFeature(
+                "my_food_saved", "barcode", detail = "barcode", secondary = 1.0,
+            )
             val additions = entries.filter { it.edit_snapshot == null && dao.action(packagedSaveId(it.id)) == null }
             if (additions.isNotEmpty()) chatActions.suggest(chat, additions, foodRepository.snapshot())
+            if (libraryFailed) showError("Food logged. Couldn't save it to My Foods.")
+            if (newlySaved && catalogDraft != null) {
+                try {
+                    val settings = container.settings.values.first()
+                    val owner = settings.account?.id
+                    if (settings.shareCatalogProducts && owner != null) {
+                        CatalogDraftWorker.enqueue(getApplication(), owner, catalogDraft)
+                        if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { showError("Food saved. Sharing couldn't be queued.") }
+            }
         }
     }
 

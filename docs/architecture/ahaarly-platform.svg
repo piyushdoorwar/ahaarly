@@ -59,7 +59,7 @@
 <rect x="64" y="294" width="392" height="92" rx="10" fill="#FFFFFF" stroke="#7952B3" stroke-width="1.5" /><rect x="76" y="306" width="38" height="38" rx="7" fill="#F2ECFC"/>
 <g transform="translate(83 313)"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="#7952B3" d="M24 24H0V0h24L12 12Z"/></svg></g>
 <text x="122" y="328" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="start">Kotlin skills &amp; tools</text>
-<text x="76" y="353" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Barcode / OCR · typed validators · proposals</text>
+<text x="76" y="353" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Barcode -&gt; local chat proposals · OCR · typed validators</text>
 <text x="76" y="369" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Review and explicit confirmation</text>
 <rect x="64" y="414" width="185" height="92" rx="10" fill="#FFFFFF" stroke="#16803D" stroke-width="1.5" /><rect x="76" y="426" width="38" height="38" rx="7" fill="#EAF7EF"/>
 <g transform="translate(83 433)"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#16803D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></g></svg></g>

@@ -27,7 +27,7 @@ internal const val DRINK_DELETING = "pending_delete"
 fun DrinkEntry.isLoggedDrink(): Boolean = status != DRINK_PROPOSED && status != DRINK_DELETING
 
 /** LK-19 / DH-16: notify the UI after Room commits, before any Health Connect work. */
-internal suspend fun afterDrinkLocalCommit(onCommitted: () -> Unit, sync: suspend () -> Unit) {
+internal suspend fun afterDrinkLocalCommit(onCommitted: suspend () -> Unit, sync: suspend () -> Unit) {
     onCommitted()
     sync()
 }
@@ -127,7 +127,7 @@ class DrinkRepository internal constructor(
 
     /** DH-13: commit both parts of a drink in one local transaction before any sync. */
     internal suspend fun <T> approveWithFood(
-        entries: List<DrinkEntry>, edits: List<ReviewedFoodEdit>, onCommitted: () -> Unit = {}, commitFood: suspend () -> T,
+        entries: List<DrinkEntry>, edits: List<ReviewedFoodEdit>, onCommitted: suspend () -> Unit = {}, commitFood: suspend () -> T,
     ): T = mutex.withLock {
         val enabled = preferences.first().hydrationSync
         val (result, approved) = database.withTransaction {

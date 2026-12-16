@@ -338,7 +338,7 @@ fun ReviewSheet(
                     Column(Modifier.horizontalScroll(scroll).width((152 + nutrients.size * 102).dp)) {
                         Row(Modifier.background(colors.primaryTint).padding(vertical = AhaarlySpacing.s),
                             verticalAlignment = Alignment.CenterVertically) {
-                            ColumnLabel("Item / time / meal", Modifier.width(152.dp))
+                            ColumnLabel("Item / meal", Modifier.width(152.dp))
                             nutrients.forEach { ColumnLabel("${it.label} (${it.unit.symbol})", Modifier.width(102.dp).padding(end = AhaarlySpacing.s)) }
                         }
                         records.forEachIndexed { i, record ->
@@ -350,7 +350,6 @@ fun ReviewSheet(
                                         FoodSourceIcon(rows[i])
                                         Text(record.name, style = MaterialTheme.typography.labelLarge)
                                     }
-                                    Text("${rows[i].date} · ${record.time.format(clockFormat)}", style = MaterialTheme.typography.labelMedium)
                                     Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(painterResource(record.meal.icon()), null, Modifier.size(16.dp), tint = colors.muted)
                                         Text(record.meal.label, style = MaterialTheme.typography.labelMedium)
@@ -377,9 +376,7 @@ fun ReviewSheet(
                     Text(if (hydrationSync) "Drinks · Sync to Health Connect" else "Drinks · Save to Ahaarly",
                         style = MaterialTheme.typography.titleSmall)
                     (drinks + revisedDrinks).forEach { row ->
-                        val time = Instant.ofEpochMilli(row.consumedAt)
-                            .atOffset(ZoneOffset.ofTotalSeconds(row.offsetSeconds)).format(clockFormat)
-                        val summary = "${row.label} · ${d(row.volumeMl, "mL")} mL · ${row.date} at $time"
+                        val summary = "${row.label} · ${d(row.volumeMl, "mL")} mL"
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                             Icon(painterResource(AppIcons.drink), null, Modifier.size(18.dp), tint = colors.muted)
                             if (onEditDrink == null || row in revisedDrinks) Text(summary, Modifier.padding(vertical = AhaarlySpacing.s))

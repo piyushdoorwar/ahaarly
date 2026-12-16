@@ -99,7 +99,8 @@ class DayChatRepository(
 
     internal suspend fun saveLocalTurn(chat: String, daily: LocalDate?, text: String, read: QuickRead,
         settings: Settings, now: ZonedDateTime, userId: String = RecordIds.new(),
-        localLabelPaths: List<String> = emptyList()) {
+        localLabelPaths: List<String> = emptyList(), localProposalRows: List<FoodEntry>? = null,
+        localReply: String? = null): List<FoodEntry> {
         val at = now.toInstant().toEpochMilli()
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val foodDay = daily ?: day
@@ -107,10 +108,13 @@ class DayChatRepository(
         val library = if (read.complete) emptyList() else foods.usable()
         val label = localLabelPaths.isNotEmpty()
         require(!label || read.complete && read.items.singleOrNull() is QuickItem.Food)
-        val reply = if (label) LOCAL_LABEL_REPLY else if (read.complete) QUICK_REPLY else QuickEntry.help(read,
+        require(localProposalRows == null || read.complete && localProposalRows.isNotEmpty())
+        val reply = localReply ?: if (label) LOCAL_LABEL_REPLY else if (read.complete) QUICK_REPLY else QuickEntry.help(read,
             QuickEntry.examples(library, settings.dashboard.quickGlassMl, settings.dashboard.bottleMl,
                 dao.observeStarterHistory(day.minusDays(29).toString(), day.toString()).first(), now))
-        val rows = if (read.complete) read.items.filterIsInstance<QuickItem.Food>().map { food ->
+        val rows = if (!read.complete) emptyList() else localProposalRows?.map {
+            it.copy(proposal_message_id = assistant, status = "proposed", created_at = at, updated_at = at)
+        } ?: read.items.filterIsInstance<QuickItem.Food>().map { food ->
             val values = food.values
             val missing = listOf("protein_g", "carbs_g", "fat_g").filterNot { it in values }
             val eatenAt = food.loggedAt(foodDay, now)
@@ -125,7 +129,7 @@ class DayChatRepository(
                 source = if (food.saved == null) "manual" else "my_food", my_food_id = food.saved?.id,
                 proposal_message_id = assistant, created_at = at, updated_at = at,
                 product_size = food.saved?.food?.size)
-        } else emptyList()
+        }
         val drinks = if (read.complete) read.items.filterIsInstance<QuickItem.Water>().map {
             val consumedAt = it.loggedAt(foodDay, now)
             DrinkEntry(RecordIds.new(), foodDay.toString(), consumedAt.toInstant().toEpochMilli(), consumedAt.offset.totalSeconds,
@@ -149,6 +153,10 @@ class DayChatRepository(
                             put("protein_g", row.protein_g); put("carbs_g", row.carbs_g); put("fat_g", row.fat_g)
                             row.fiber_g?.let { put("fiber_g", it) }
                             put("confidence", "high"); put("food_date", row.date)
+                            put("eaten_at_local", Instant.ofEpochMilli(row.eaten_at)
+                                .atOffset(ZoneOffset.ofTotalSeconds(row.eaten_at_offset)).toLocalTime().toString())
+                            row.brand?.let { put("brand", it) }
+                            row.product_size?.let { put("product_size", it) }
                             row.my_food_id?.let { put("my_food_id", it) }
                             row.note?.let { put("note", it) }
                             put("extra_nutrients", JsonArray(Json.decodeFromString<Map<String, Double>>(row.nutrients).map { (key, value) ->
@@ -174,6 +182,17 @@ class DayChatRepository(
             dao.titleConversation(chat, title)
             dao.touchConversation(chat, at + 1)
         }
+        return rows
+    }
+
+    internal suspend fun saveBarcodeProposal(chat: String, daily: LocalDate?, row: FoodEntry,
+        settings: Settings, now: ZonedDateTime, userId: String = RecordIds.new()): FoodEntry {
+        require(row.status == "proposed" && row.proposal_message_id == null)
+        check(dao.entry(row.id) == null) { "Barcode proposal was already added to chat." }
+        val saved = saveLocalTurn(chat, daily, "Scanned barcode: ${row.name}", QuickRead(emptyList(), true),
+            settings, now, userId, localProposalRows = listOf(row),
+            localReply = "Scanned ${row.name}. Review this item before saving.")
+        return saved.single()
     }
 
     /** LR-05: send only a uniquely decoded barcode to the approved catalog, never the photo.
@@ -1301,6 +1320,9 @@ internal const val QUICK_REPLY = "Read without AI"
 internal const val LOCAL_LABEL_REPLY = "Read from label"
 private const val LOCAL_LABEL_PHOTO_MARKER = "App local label review: OCR processed on device; original photo not sent."
 internal fun ChatMessage.isQuickReply(): Boolean = role == "assistant" && text in setOf(QUICK_REPLY, LOCAL_LABEL_REPLY) && api_content.contains("toolu_local_")
+internal fun ChatMessage.isLocalBarcodeReply(): Boolean = role == "assistant" &&
+    text?.startsWith("Scanned ") == true && text.endsWith(". Review this item before saving.") && api_content.contains("toolu_local_")
 internal fun ChatMessage.isLocalHelp(): Boolean = role == "assistant" && api_content == "[]"
 /** RP-01: quick entries, Log again copies (FU-04) and local help were not written by AI. */
-internal fun ChatMessage.isReportableAiReply(): Boolean = role == "assistant" && !isQuickReply() && !isLocalHelp() && !isCopiedReply()
+internal fun ChatMessage.isReportableAiReply(): Boolean = role == "assistant" && !isQuickReply() &&
+    !isLocalBarcodeReply() && !isLocalHelp() && !isCopiedReply()

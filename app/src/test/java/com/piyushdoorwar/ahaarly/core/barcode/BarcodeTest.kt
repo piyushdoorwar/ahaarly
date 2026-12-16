@@ -8,6 +8,54 @@ import org.junit.Test
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 
 class BarcodeTest {
+    @Test fun `BC-07 accepts only three consecutive matching valid reads`() {
+        val code = "01234567890128"
+        val stability = BarcodeReadStability()
+        assertNull(stability.observe(listOf(code)))
+        assertNull(stability.observe(listOf(code)))
+        assertEquals(code, stability.observe(listOf(code)))
+    }
+
+    @Test fun `BC-07 missing invalid ambiguous or changed reads reset stability`() {
+        val code = "01234567890128"
+        val other = "00000096385074"
+        val stability = BarcodeReadStability()
+        assertNull(stability.observe(listOf(code)))
+        assertNull(stability.observe(emptyList()))
+        assertNull(stability.observe(listOf(code)))
+        assertNull(stability.observe(listOf("not-a-gtin")))
+        assertNull(stability.observe(listOf(code)))
+        assertNull(stability.observe(listOf(code, other)))
+        assertNull(stability.observe(listOf(code)))
+        assertNull(stability.observe(listOf(other)))
+        assertNull(stability.observe(listOf(code)))
+        assertNull(stability.observe(listOf(null)))
+        assertNull(stability.observe(listOf(code)))
+        assertNull(stability.observe(listOf(code)))
+        assertEquals(code, stability.observe(listOf(code)))
+    }
+
+    @Test fun `BC-07 scan timeout is thirty seconds and retry gets a new window`() {
+        val first = BarcodeScanWindow(100L)
+        assertEquals(1L, first.remaining(30_099L))
+        assertTrue(!first.expired(30_099L))
+        assertTrue(first.expired(30_100L))
+        assertEquals(30_000L, BarcodeScanWindow(30_100L).remaining(30_100L))
+    }
+
+    @Test fun `BC-09 zoom changes are gradual rate-limited and capped at two times`() {
+        val smoother = BarcodeZoomSmoother(1f, 8f)
+        assertEquals(1.1f, smoother.next(1f, 8f, 0L)!!, 0.0001f)
+        assertNull(smoother.next(1.1f, 8f, 249L))
+        assertEquals(1.2f, smoother.next(1.1f, 8f, 250L)!!, 0.0001f)
+        var zoom = 1.2f
+        repeat(8) { index ->
+            zoom = requireNotNull(smoother.next(zoom, 8f, 500L + index * 250L))
+        }
+        assertEquals(2f, zoom, 0.0001f)
+        assertNull(smoother.next(zoom, 8f, 2_500L))
+    }
+
     @Test fun `BC-02 validates retail lengths and preserves canonical leading zeroes`() {
         assertEquals("00000096385074", canonicalBarcode("96385074"))
         assertEquals("00012345600012", canonicalBarcode("012345600012"))

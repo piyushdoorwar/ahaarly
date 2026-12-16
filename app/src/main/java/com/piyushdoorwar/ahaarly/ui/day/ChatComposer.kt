@@ -384,13 +384,21 @@ private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> U
 internal fun ComposerPhotoActions(file: File, number: Int, enabled: Boolean,
     onOpen: () -> Unit, onRemove: () -> Unit) {
     val colors = LocalAhaarlyColors.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.size(68.dp)) {
         PhotoThumbnail(file, Modifier.size(68.dp).semantics {
             contentDescription = "Open photo $number"
         }, onClick = onOpen)
-        IconButton(enabled = enabled, onClick = onRemove, modifier = Modifier.size(48.dp)
-            .semantics { contentDescription = "Remove photo $number" }) {
-            Icon(painterResource(AppIcons.close), null, modifier = Modifier.size(20.dp), tint = colors.muted)
+        Box(Modifier.align(Alignment.TopEnd).size(48.dp), contentAlignment = Alignment.Center) {
+            Surface(
+                modifier = Modifier.size(28.dp),
+                shape = CircleShape,
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
+            ) {}
+            IconButton(enabled = enabled, onClick = onRemove, modifier = Modifier.size(48.dp)
+                .semantics { contentDescription = "Remove photo $number" }) {
+                Icon(painterResource(AppIcons.close), null, modifier = Modifier.size(20.dp), tint = colors.muted)
+            }
         }
     }
 }

@@ -56,12 +56,12 @@ flowchart TB
 
     subgraph Device["Android · local-first trust boundary"]
         UI["Compose UI · chat, My Foods, dashboard, meal planner"]
-        Core["Kotlin skills · tool validation, OCR / barcode, proposals and review"]
+        Core["Kotlin skills · OCR / barcode, local chat proposals, tool validation and review"]
         Data["Room · private log, chats, foods, plans / preferences, usage"]
         Keys["DataStore · Tink / Android Keystore"]
         Sync["WorkManager · incremental Drive backup"]
         UI <--> Core
-        Core <--> Data
+        Core <-->|"Local proposals, including no-AI barcode scans"| Data
         UI --> Keys
         Data <--> Sync
     end
@@ -303,7 +303,7 @@ unavailable without the isolated context. There is no foreground dependency on l
 
 | Area | Implemented in the repository | Boundaries / remaining acceptance |
 | --- | --- | --- |
-| Android logging and dashboard | Local food/drink entries, chat review, My Foods, hydration, activity and Health Connect retry | New UX and device checks follow the individual specs. |
+| Android logging and dashboard | Local food/drink entries, barcode-to-chat proposals, chat review, My Foods, hydration, activity and Health Connect retry | Barcode scans remain proposals until explicit review; no Claude or Health Connect write occurs during scanning. New UX and device checks follow the individual specs. |
 | Meal planning | Structured preferences, planning engine, today/tomorrow chat, linked meal review and dashboard suggestions | Live Claude and physical-device acceptance remain feature-specific. |
 | Label capture and insights | CameraX / ML Kit barcode and OCR, rules-first label reading, Claude text/photo fallback; shared Kotlin/.NET nutrient insight rules | Real-pack OCR calibration pending; Android insight display is debug-only pending release acceptance. |
 | Drive backup | Phase 1 incremental outbox, segments, restore points and deduplicated photos, enabled on main | Physical-device acceptance pending; multi-device sync and web app remain draft. |

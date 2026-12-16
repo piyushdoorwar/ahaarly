@@ -320,6 +320,36 @@ class RepositoryReliabilityTest {
         assertTrue(db.drinkDao().loggedIds().isEmpty())
     }
 
+    @Test fun `BC-08 barcode scan creates a local chat proposal without confirming or writing health data`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val scanned = row().copy(name = "Invented oat drink", source = "barcode", proposal_message_id = null,
+            eaten_at = time + 3_600_000)
+        val proposal = chat.saveBarcodeProposal("chat", date, scanned, settings.value, now)
+        val messages = dao.messages("chat")
+
+        assertEquals(listOf("user", "assistant"), messages.map { it.role })
+        assertEquals("Scanned barcode: Invented oat drink", messages.first().text)
+        assertEquals("Scanned Invented oat drink. Review this item before saving.", messages.last().text)
+        assertTrue(messages.last().isLocalBarcodeReply())
+        assertFalse(messages.last().isQuickReply())
+        assertFalse(messages.last().isReportableAiReply())
+        assertNull(messages.last().ai_model)
+        assertEquals(messages.last().id, proposal.proposal_message_id)
+        assertEquals("barcode", dao.entry(proposal.id)?.source)
+        assertEquals("proposed", dao.entry(proposal.id)?.status)
+        assertTrue(messages.last().api_content.contains("2026-12-10"))
+        assertTrue(messages.last().api_content.contains("13:00"))
+        assertTrue(db.backupDao().loggedFoodIds().isEmpty())
+        assertTrue(health.food.isEmpty())
+        assertTrue(health.hydration.isEmpty())
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { chat.saveBarcodeProposal("chat", date, scanned, settings.value, now) }
+        }
+        assertEquals(2, dao.messages("chat").size)
+    }
+
     @Test fun `LR-05 catalog prefill creates only a local label proposal after explicit quantity`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val store = PhotoStore(context)

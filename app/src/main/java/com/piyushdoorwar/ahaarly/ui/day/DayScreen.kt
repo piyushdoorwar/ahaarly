@@ -64,6 +64,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
 import com.piyushdoorwar.ahaarly.data.db.isQuickReply
+import com.piyushdoorwar.ahaarly.data.db.isLocalBarcodeReply
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalHelp
 import androidx.compose.material3.DrawerValue
@@ -90,6 +91,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -208,8 +210,7 @@ fun DayScreen(
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
     var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
-    var barcodeReview by remember(chat.id) { mutableStateOf<BarcodeReviewDraft?>(null) }
-    var editBarcodeEntry by remember(chat.id) { mutableStateOf(false) }
+    val barcodeReviews = remember(chat.id) { mutableStateMapOf<String, BarcodeReviewDraft>() }
     var webContributionReview by remember(chat.id) { mutableStateOf(false) }
     LifecycleResumeEffect(today) {
         vm.showDay(today)
@@ -592,7 +593,7 @@ fun DayScreen(
                                             Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
-                                } else if (!message.isQuickReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
+                                } else if (!message.isQuickReply() || message.isLocalBarcodeReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
                                 if (message.isLocalHelp()) {
                                     TextButton(onClick = openAiSetup) { Text("Set up AI") }
                                     val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
@@ -704,8 +705,11 @@ fun DayScreen(
                                                         (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
                                                     onEdit = { openFoodEditor(it) },
                                                     onReview = { reviewing = message.id },
-                                                    readWithoutAi = message.isQuickReply(),
-                                                    onDiscard = { vm.discard(message.id) },
+                                                    readWithoutAi = message.isQuickReply() || message.isLocalBarcodeReply(),
+                                                    onDiscard = {
+                                                        barcodeReviews.remove(message.id)
+                                                        vm.discard(message.id)
+                                                    },
                                                     drinks = presentation.drinks, onEditDrink = { openDrinkEditor(it) },
                                                     resolution = resolution(message),
                                                     onSaveFood = { openFoodFromEntry(it.id, null) },
@@ -820,7 +824,7 @@ fun DayScreen(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
-                barcodeFlowActive = barcodeOpen || barcodeMatch != null || barcodeReview != null || labelPhoto,
+                barcodeFlowActive = barcodeOpen || barcodeMatch != null || labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
                 mealPlanAction = suggestion,
                 onMealPlan = { vm.sendPlanSuggestion(today, hasLoggedForPlan) },
@@ -860,54 +864,48 @@ fun DayScreen(
                 val unit = match.food.unit.orEmpty()
                 val entry = vm.manualEntry(match.food, match.savedId, date, amount, unit, meal, time)
                 if (entry != null) {
-                    barcodeMatch = null
-                    barcodeReview = BarcodeReviewDraft(entry, if (save) match.food else null, match.webResult)
-                    webContributionReview = false
-                    editBarcodeEntry = false
+                    vm.addBarcodeProposal(entry) { saved ->
+                        barcodeMatch = null
+                        saved.proposal_message_id?.let { messageId ->
+                            barcodeReviews[messageId] = BarcodeReviewDraft(saved, if (save) match.food else null, match.webResult)
+                        }
+                    }
                 }
             },
         )
     }
-    barcodeReview?.let { review ->
-        val (entry, saveFood) = review
-        // LK-19 / BC-05: only a committed local save may dismiss the reviewed input.
-        val onLocalSaved = {
-            if (barcodeReview?.entry?.id == entry.id) {
-                webContributionReview = false
-                editBarcodeEntry = false
-            }
-            barcodeReview = barcodeReview?.afterLocalSave(entry.id)
-        }
-        if (webContributionReview && saveFood != null) {
-            com.piyushdoorwar.ahaarly.ui.barcode.WebContributionReview(saveFood,
-                onBack = { webContributionReview = false }, busy = action.busy,
-                saveError = action.error, onSave = { draft ->
-                    vm.approveManual(entry, saveFood, draft, onLocalSaved = onLocalSaved)
-                })
-        } else if (editBarcodeEntry) {
-            FoodEditor(entry, onDismiss = { editBarcodeEntry = false }, onSave = {
-                barcodeReview = review.edited(it)
-                editBarcodeEntry = false
+    val activeBarcodeReview = reviewing?.let(barcodeReviews::get)
+    if (webContributionReview && activeBarcodeReview?.saveFood != null) {
+        com.piyushdoorwar.ahaarly.ui.barcode.WebContributionReview(activeBarcodeReview.saveFood,
+            onBack = { webContributionReview = false }, busy = action.busy,
+            saveError = action.error, onSave = { draft ->
+                val messageId = reviewing
+                vm.approve(reviewRows, reviewDrinks, reviewLinked, saveFood = activeBarcodeReview.saveFood,
+                    catalogDraft = draft) {
+                    webContributionReview = false
+                    reviewing = null
+                    if (messageId != null) {
+                        barcodeReviews.remove(messageId)
+                        saveFeedback = messageId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
+                    }
+                }
             })
-        } else {
-            ReviewSheet(listOf(entry), onDismiss = { barcodeReview = null },
-                onEdit = { _ -> editBarcodeEntry = true },
-                onApprove = {
-                    if (review.needsWebConfirmation) webContributionReview = true
-                    else vm.approveManual(entry, saveFood, onLocalSaved = onLocalSaved)
-                },
-                enabled = !action.busy, saving = action.savingLocally, saveError = action.error)
-        }
-    }
-    if (reviewRows.isNotEmpty() || reviewDrinks.isNotEmpty()) ReviewSheet(
+    } else if (reviewRows.isNotEmpty() || reviewDrinks.isNotEmpty()) ReviewSheet(
         rows = reviewRows,
         onDismiss = { if (editing == null && editingDrink == null && !editFeedback.busy) reviewing = null },
         onEdit = { openFoodEditor(it) },
         onApprove = {
             val messageId = reviewing
-            vm.approve(reviewRows, reviewDrinks, reviewLinked) {
-                reviewing = null
-                if (messageId != null) saveFeedback = messageId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
+            if (activeBarcodeReview?.needsWebConfirmation == true && activeBarcodeReview.saveFood != null) {
+                webContributionReview = true
+            } else {
+                vm.approve(reviewRows, reviewDrinks, reviewLinked, saveFood = activeBarcodeReview?.saveFood) {
+                    reviewing = null
+                    if (messageId != null) {
+                        barcodeReviews.remove(messageId)
+                        saveFeedback = messageId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
+                    }
+                }
             }
         },
         enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null && selectedEquivalent == null &&
@@ -921,7 +919,9 @@ fun DayScreen(
             reviewOriginals.isNotEmpty() && (targets == null || linked == null) -> "Checking the original entries. Try again when the check finishes."
             else -> null
         },
-        readWithoutAi = thread.firstOrNull { it.id == reviewing }?.isQuickReply() == true,
+        readWithoutAi = thread.firstOrNull { it.id == reviewing }?.let {
+            it.isQuickReply() || it.isLocalBarcodeReply()
+        } == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
     packagedDetails?.let { (entryId, food) ->

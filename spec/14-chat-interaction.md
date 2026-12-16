@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (proposal/review row date/time removal approved, implementation pending; MN-01..03, OC-01..07 and TS-01..02 implemented;
+Status: Approved (proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented;
 latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-24/26 food review preparation and dismissal feedback implemented; LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat

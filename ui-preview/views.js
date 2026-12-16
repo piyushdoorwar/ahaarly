@@ -302,7 +302,7 @@ const Ahaarly = (() => {
           : "Editing " + edits + " logged " + (edits === 1 ? "entry" : "entries"), "title")]) : t("Nutrition estimate", "title"),
       proposal.foods.map((f, i) => [node("proposal", { food: f, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
         f.source !== "my_food" && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food")]),
-      proposal.drinks.map((d, i) => link(d.name, number(d.amount) + " mL · " + d.date, busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }), "", "drink")),
+      proposal.drinks.map((d, i) => link(d.name, number(d.amount) + " mL", busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }), "", "drink")),
       row("between", t("Total", "title"), t(number(sum(proposal.foods, "kcal")) + " kcal", "title")),
       readonly ? t("Replaced by the proposal below", "label", "muted") : [
         stale && t("This entry changed since Claude proposed this", "label", "warning"),
@@ -1523,7 +1523,7 @@ const Ahaarly = (() => {
           foods.length > 0 && t("Tap an item to edit it. Scroll across to see all nutrients.", "bodyMedium", "muted"),
           foods.length > 0 && node("review", { foods, source: data.source, message: data.message, pending }),
           drinks.length > 0 && section(s.settings.syncDrinks ? "Drinks · Sync to Health Connect" : "Drinks · Save to Ahaarly",
-            drinks.map((d, index) => link(d.name, number(d.amount) + " mL · " + d.time, pending ? null : open("editDrink", { proposal: true, index, message: data.message }), "", "drink"))),
+            drinks.map((d, index) => link(d.name, number(d.amount) + " mL", pending ? null : open("editDrink", { proposal: true, index, message: data.message }), "", "drink"))),
           review?.saveFood && foodChanges(s.foods, review.saveFood),
           data.source === "chat" && !pending && equivalentButtons(s, chat.messages[data.message]?.equivalentOffers, false),
           selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),

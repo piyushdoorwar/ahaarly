@@ -63,9 +63,9 @@
 .chat-message { display: flex; flex-direction: column; gap: 10px; }
 .chat-message .photo-strip { display: flex; flex-wrap: wrap; gap: 8px; align-self: flex-end; }
 .photo-strip > .look { width: auto; }
-.photo-attachment { display: flex; flex-direction: column; align-items: center; gap: 0; width: 68px; flex: 0 0 68px; }
+.photo-attachment { position: relative; width: 68px; height: 68px; flex: 0 0 68px; }
 .photo-attachment > .look { display: grid; place-items: center; width: 68px; height: 68px; }
-.photo-attachment > .icon-button { position: static; width: 48px; height: 48px; background: transparent; }
+.photo-attachment > .icon-button { position: absolute; top: 0; right: 0; z-index: 1; width: 48px; height: 48px; background: radial-gradient(circle, var(--surface) 0 12px, transparent 13px); }
 .photo-attachment .icon { width: 18px; height: 18px; }
 .photo-view.overlay { padding: 0; background: #000; }
 .photo-view .dialog { height: 100%; max-height: none; border-radius: 0; }

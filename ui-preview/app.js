@@ -729,11 +729,10 @@ function block(d) {
 
 function reviewTable(d) {
   const columns = V.nutrients.filter(([key]) => d.foods.some(food => food[key] != null));
-  const header = add(el("tr"), ["Item / time / meal", ...columns.map(([, name, unit]) => name + " (" + unit + ")")].map(label => el("th", "", label)));
+  const header = add(el("tr"), ["Item / meal", ...columns.map(([, name, unit]) => name + " (" + unit + ")")].map(label => el("th", "", label)));
   const rows = d.foods.map((f, index) => add(el("tr"), [
     add(el("td"), [act("row nowrap", "Edit " + f.name, d.pending ? null : ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }],
       [V.foodSourceIcon(f) && labelIcon(V.foodSourceIcon(f)), f.name]),
-      el("div", "muted", f.date + " · " + f.time),
       add(el("div", "muted row nowrap"), [labelIcon(V.mealIcon(f.meal)), el("span", "", f.meal)])]),
     columns.map(([key, label, , max]) => {
       const after = f[key] == null ? "—" : V.number(f[key]);
@@ -2367,8 +2366,8 @@ function dispatch(action) {
       const pending = a === "chat" ? proposalAt(day(), b) : ui.review;
       const blocked = V.reviewSaveReason(pending, state.foodLog, Boolean(ui.busy), day());
       if (blocked) { m.error = blocked; draw(); return; }
-      if (a === "manual" && pending.saveFood?.webResult) {
-        open("webProductReview", {food:pending.saveFood,origin:"day"});
+      if (pending.saveFood?.webResult) {
+        open("webProductReview", {food:pending.saveFood,origin:a === "chat" ? "chat" : "day",message:b});
         break;
       }
       m.pending = true;
@@ -2568,6 +2567,12 @@ function dispatch(action) {
           if (a && !shareNow) m.error = "Sharing is no longer available. Choose Save locally.";
           else if (ui.review?.saveFood !== data.food) m.error = "This review changed. Go back and review it again.";
           else saveReview("manual",undefined,Boolean(shareNow));
+        } else if (data.origin === "chat") {
+          const pending = proposalAt(day(), data.message);
+          const shareNow = a && state.settings.shareCatalogProducts !== false && data.food.webResult;
+          if (a && !shareNow) m.error = "Sharing is no longer available. Choose Save locally.";
+          else if (pending?.saveFood !== data.food) m.error = "This review changed. Go back and review it again.";
+          else saveReview("chat",data.message,Boolean(shareNow));
         } else {
           const previous = structuredClone(state);
           if (a && (state.settings.shareCatalogProducts === false || !data.food.webResult)) {
@@ -2608,13 +2613,25 @@ function dispatch(action) {
       break;
     }
     case "reviewPackaged": {
+      if (m.id !== "packaged" || ui.busy) break;
       const f = data.food;
       const quantity = draft.amount ?? V.packagedAmount(f);
       const date = draft.date ?? data.date ?? day().date ?? V.today;
       const reason = V.packagedReviewReason(f, quantity, date, draft.time ?? "");
       if (reason) { notify(reason); break; }
       const time = draft.time ? draft.time.padStart(5, "0") : new Date().toTimeString().slice(0, 5);
-      review([{ ...scaleFood(f, amount(quantity), f.unit), id: undefined, myFoodId:data.saved?f.id:undefined, date, time, meal: draft.meal || "Other" }], [], !data.saved&&(draft.add??V.packagedSaveDefault(state.settings)) ? f : undefined); break;
+      const saveFood = !data.saved && (draft.add ?? V.packagedSaveDefault(state.settings)) ? f : undefined;
+      if (data.origin === "day") {
+        const chat = day();
+        chat.messages.push(...V.barcodeChatTurn(f, amount(quantity), date, time, draft.meal || "Other",
+          saveFood, nextId(), Boolean(data.saved)));
+        close(true);
+        persist();
+        draw();
+        notify("Barcode scan added to chat.");
+      } else review([{ ...scaleFood(f, amount(quantity), f.unit), id: nextId(), myFoodId:data.saved?f.id:undefined,
+        source:data.saved?"my_food":"barcode", date, time, meal:draft.meal||"Other" }], [], saveFood);
+      break;
     }
     case "draftFood": beginFoodDraft(a, state.foods.find(f => f.id === a) || null); break;
     case "resumeFoodChat": {
