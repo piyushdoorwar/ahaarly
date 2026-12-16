@@ -441,6 +441,16 @@ has the Android version and app version but no country or device model.
   language and whether it is a phone or tablet" to the list of what Diagnostics and usage
   collects. Turning Diagnostics and usage off stops these too.
 
+- OB-L18 **Rejected app batches are visible.** When the Worker answers an Android telemetry
+  request with `400` or `413`, it writes one structured line to Workers Logs,
+  `{"type":"android_telemetry_rejected","status":<code>,"error":"<fixed error code>"}`, using only
+  the Worker's own machine error code (for example `invalid_event_detail`). It never logs the
+  payload, install ID, version, event names or any other client field. The app still drops a
+  permanently rejected batch (OB-02), so this makes that loss diagnosable instead of silent.
+  Terms impact: none; no new data is collected. Architecture impact: none (one log line in the
+  existing Worker, Workers Logs already enabled by OB-01). *(test: a rejected payload logs the
+  error code and nothing the client sent)*
+
 ### RSI-21 harness telemetry contract (partial)
 
 Within the existing learning index, harness_execution uses blob6 skill, blob7 graph version,
