@@ -109,8 +109,12 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
 - HA-15 **Credits summary.** `GET /api/credits` returns the balance (micro-credits and the
   whole-credit display value), each unexpired lot with its remaining amount, source and
   expiry, today's use against the daily cap, the approximate credits per action
-  (HA-24), and the active rate card's model ids. The app refreshes it after each reply,
-  on opening Credits, and on app start.
+  (HA-24), the active rate card's model ids, and `recentRequests` (the latest 50 settled
+  hosted requests for the account, each with `requestId`, `anthropicRequestId`,
+  `chargedMicro`, `status`, and `startedAt`). The app refreshes it after each reply,
+  on opening Credits or Usage, and on app start, and matches each `recentRequests`
+  entry's `anthropicRequestId` to `usage_log.request_id` to store `credits_micro` on
+  the local row (UL-07).
 - HA-16 **Nothing about the conversation is stored or logged.** Request and response
   bodies, images, prompts and tool inputs are never written to the database, logs,
   telemetry or error reports (CL-15). Per request the server stores only: request id,
@@ -348,7 +352,9 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
 - HA-72 **Usage.** Each call row shows credits with two decimals; the period headline is
   credits used. UL-06's dollar estimate is removed.
 - HA-73 **Backups and sync** never contain credits, lots or purchases; they live only on
-  the server and follow the account.
+  the server and follow the account. Local `usage_log.credits_micro` (UL-07) is
+  device-local only and is excluded from local backups and Google Drive sync (see
+  `decisions.md` 2026-12-16).
 
 ## Account, Terms and privacy
 

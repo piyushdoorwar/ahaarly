@@ -39,10 +39,14 @@ Status: Approved (Built except UL-07, which waits for spec 24; UL-05a implemente
   *(test)*
 - UL-07 **Credits, not dollars (24 HA-72).** With spec 24 phase 1 every call is hosted:
   each call row shows the credits it used with two decimals (`credits_micro`, filled from
-  the server after settlement), and the period headline is credits used. UL-06's dollar
-  estimate, its price table and its release guard are removed then; the rate card lives
-  on the server (HA-21). Rows from before the switch keep their tokens and show no
-  credits.
+  the server after settlement), and the period headline is credits used (two decimals).
+  `GET /api/credits` (24 HA-15) returns `recentRequests` entries with `anthropicRequestId`
+  and `chargedMicro`; on each summary refresh the app matches `anthropicRequestId` to
+  `usage_log.request_id` and stores `credits_micro` locally. `credits_micro` is
+  device-local and excluded from local backups and Google Drive sync (24 HA-73). UL-06's
+  dollar estimate is removed from Usage; the rate card lives on the server (HA-21). Rows
+  from before the switch (or before settlement arrives) keep their tokens and show no
+  credits. *(test: period credit totals, settlement matching, backup/sync exclusion)*
 - UL-08 The Credits page's approximate cost per action comes from the server (24 HA-24),
   not from a table in the app.
 - UL-05 "Clear usage log" deletes all rows after a confirmation.

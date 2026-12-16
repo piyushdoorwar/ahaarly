@@ -1901,3 +1901,18 @@ kept. Why an exception to RL-25: the trailer is attribution the operator does no
 public history, and no tag points at the affected range. A commit-msg hook now refuses these
 lines. Alternative considered: leaving the history and only blocking new trailers (rejected by
 the operator). Terms impact: none.
+
+## 2026-12-16 Usage credits_micro is device-local and matched by anthropicRequestId (HA-15, HA-72, HA-73, UL-07)
+
+- **Match settled charges via `recentRequests[].anthropicRequestId` -> `usage_log.request_id`, and keep `credits_micro` device-local.**
+  Why: `usage_log.request_id` already stores Anthropic's `request-id` response header (forwarded
+  unchanged by the hosted proxy), and the server stores `AnthropicRequestId` on each
+  `ai_requests` row. Returning `anthropicRequestId` in `GET /api/credits` `recentRequests` lets
+  the app fill `usage_log.credits_micro` after settlement without adding a new endpoint or
+  changing the streaming protocol. Resolving HA-73 ("backups and sync never contain credits")
+  against UL-07 (local per-call credits in Usage): `credits_micro` is marked transient for
+  backup/Drive serialization and omitted from `sync_usage_log_update` triggers, just like
+  Health Connect sync metadata on `food_entry`. A restored device keeps all token counts and
+  refills recent rows on the next credits summary refresh; older rows simply show no credits.
+  Alternative considered: syncing `credits_micro` in backups (rejected: violates HA-73).
+  Terms impact: none (no new server storage or external data flow).

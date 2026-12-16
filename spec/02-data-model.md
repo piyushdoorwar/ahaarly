@@ -123,8 +123,8 @@ Single row, `id = 1`.
 | cache_creation_tokens, cache_read_tokens | INTEGER | |
 | stop_reason | TEXT? | |
 | prompt_version | TEXT? | `PROMPT_VERSION` that made the call (CL-18); null on rows written before it |
-| request_id | TEXT? | `Ahaarly-Request-Id` of a hosted call (24 HA-10); null on older rows |
-| credits_micro | INTEGER? | Credits charged, in micro-credits, from the server after settlement (24 HA-72); null until known and on own-key rows |
+| request_id | TEXT? | Anthropic `request-id` response header (forwarded by the hosted proxy, 24 HA-13); matched against `GET /api/credits` `recentRequests[].anthropicRequestId` to fill `credits_micro`; null on older rows |
+| credits_micro | INTEGER? | Credits charged, in micro-credits, from the server after settlement (24 HA-72, UL-07); null until matched and on pre-hosted rows; device-local only, excluded from backup and Drive sync (24 HA-73) |
 
 ## Nutrient catalog
 
