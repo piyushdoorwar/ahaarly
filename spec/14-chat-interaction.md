@@ -60,12 +60,13 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 
 ## Chat menu, history, and search
 
-- Center the Ahaarly wordmark in the chat header, with a three-dot menu on the left.
-  The menu shows **Dashboard**, **Search chats**, **New chat**, then the list of all
-  conversations, starting with the most recently used. Selecting a chat opens it and
-  lets me continue it. The **Food log** opens from the chat header on the open chat's
-  day ([26 Food log](26-food-log.md), FL-01 to FL-03). The menu's footer holds my profile and the Settings icon
-  ([16 Profile and navigation](16-profile-and-navigation.md), PR-02 to PR-04).
+- Center the Ahaarly wordmark in the chat header. **New chat** is on the left and
+  **History** on the right ([16 Profile and navigation](16-profile-and-navigation.md),
+  NV-03). History opens a sheet from the right with **Search chats** and the list of all
+  conversations, starting with the most recently used (NV-04). Selecting a chat opens it
+  and lets me continue it. The Food log and My Foods are bottom tabs (NV-05), not chat
+  header icons ([26 Food log](26-food-log.md), FL-01 superseded). The three-dot menu and
+  its footer are removed (NV-03, PR-02 to PR-04 superseded).
 - Use a consistent icon for each menu action. A default
   daily chat has a calendar icon showing its day of the month, such as `6`. A chat I
   started manually has a chat icon. Show each chat's creation date in the list so

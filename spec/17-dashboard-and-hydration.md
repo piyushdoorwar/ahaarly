@@ -8,10 +8,9 @@ against my own targets today and how those same measures changed over the past s
 
 ## Screens and navigation
 
-- DH-01 Add **Dashboard** as the first action below the brand heading in the left chat
-  menu (the Food log moved to the chat header, FL-03).
-  Opening it closes the menu. Back returns to the same conversation and draft. The dashboard
-  opens on **Today** and follows the current food day even when opened from an older chat.
+- DH-01 **Dashboard** is the first bottom tab (NV-01, NV-08). The dashboard opens on
+  **Today** and follows the current food day even when opened from an older chat. Leaving
+  it switches tabs and keeps the chat draft (NV-02).
 - DH-02 **Today** shows four figures in three groups. **Nutrition** shows calories and protein
   against their targets, plus logged carbs, fat and fiber. **Hydration** shows total fluids
   against the target and **Add drink**; the plain-water subtotal (DH-11) is on **View

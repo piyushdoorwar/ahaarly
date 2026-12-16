@@ -1941,3 +1941,14 @@ the operator). Terms impact: none.
   when opening Credits, especially on first run or after hitting `402`. Keeping it prominent
   at the top of Credits matches the canonical browser preview (`LK-25`).
   Terms impact: none.
+
+## 2026-12-16 Bottom tabs and chat header (NV-01..11)
+
+- Replaced the three-dot chat menu and its footer with five bottom tabs (Dashboard, Food
+  log, Chat, Meal plan, Profile) and a chat header with New chat on the left and History on
+  the right. Food log and My Foods are one tab with a two-option switch. Settings opens from
+  the gear in the Profile header. Chosen in the UI preview first, then written here.
+  Why: four or five fixed destinations are easier to reach than a menu behind three dots,
+  and five keeps Chat in the centre. Alternatives: keep the drawer (rejected: hides the main
+  destinations), four tabs (rejected: Chat off-centre), My Foods as its own tab (deferred:
+  it belongs with the food log). Terms impact: none.

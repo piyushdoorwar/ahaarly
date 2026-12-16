@@ -1,13 +1,55 @@
 # 16 Profile and navigation
 
-Status: Approved (PR-09 implementation updated; device visual acceptance pending); NB-01..12 back navigation and transitions Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13)
+Status: NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 (not yet built in Android; device acceptance pending). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13).
 
-A small profile (name and photo) sits at the bottom of the chat menu, next to the way into
-Settings. The chat header keeps only what I use while logging. These requirements govern
-navigation where they overlap [04 Settings](04-settings.md), [13 My Foods](13-my-foods.md),
-and [14 Chat interaction](14-chat-interaction.md).
+These requirements govern navigation where they overlap [04 Settings](04-settings.md),
+[13 My Foods](13-my-foods.md), [14 Chat interaction](14-chat-interaction.md),
+[17 Dashboard](17-dashboard-and-hydration.md) and [26 Food log](26-food-log.md).
 
-## Chat header
+## Bottom tabs and chat header (NV)
+
+- NV-01 **Five bottom tabs.** Dashboard, Food log, Chat, Meal plan and Profile sit in a
+  bar at the foot of every top-level screen, below the composer on Chat. The order is
+  fixed. Chat is the centre tab and the screen the app opens on. Five tabs keep Chat in
+  the centre. The menu and the three-dot chat menu are removed.
+- NV-02 **Tab behaviour.** Each tab is a destination. Switching tabs replaces the current
+  screen and does not add a back step. The active tab has `aria-current="page"`, the accent
+  colour and its label. Each tab is at least 48dp high, with an icon (Material Symbols,
+  outlined) above a text label. Labels are always shown and grow with the Text setting,
+  from 12sp at default to 14sp at large text; they do not truncate.
+- NV-03 **Chat header.** New chat is on the left, a 48dp icon button labelled "New chat".
+  The Ahaarly wordmark and the day label are centred. History is on the right, a 48dp
+  icon button labelled "History". The header has no three-dot menu. Food log and My Foods
+  icons are removed from the header (FL-01 and PR-01 are superseded). Back to Food log
+  stays on the left when the chat was opened from the log (FL-02).
+- NV-04 **History.** History opens as a sheet from the right edge, titled "History", with
+  the search field (MN-02) and the conversation list (MN-04 rules for scrolling and
+  focus). It has no footer and no Dashboard or New chat row; New chat is in the header
+  (NV-03). Selecting a conversation opens it and closes the sheet.
+- NV-05 **Food log tab.** The tab opens today's log (FL-02 applies to the day shown). The
+  header title is the day label ("Today", "Yesterday" or `Sat, 5 Dec`), with the subtitle
+  "Meals and totals for the day". A two-option switch sits at the top, **Food log** and
+  **My Foods**, and is the way between the two screens. Add food stays on the header's
+  right. Switching between the two options replaces the screen and adds no back step.
+- NV-06 **Profile tab.** Profile shows identity and About me (PR-05). Settings opens from a
+  48dp gear icon button on the right of the Profile header, labelled "Settings". There is
+  no Settings row in the body. Settings has a Back header and returns to Profile (ST-13).
+- NV-07 **Meal plan tab (placeholder).** For this pass the tab lists the meal plans found
+  in my conversations, newest first, with **Open in chat** for each, and a **Plan in chat**
+  action that opens Chat. It is not the final design. Its planning flow and day view are
+  open (see [open questions](open-questions.md), NV-Q1). Meal planning itself stays in
+  [25 Meal planner](25-meal-planner.md).
+- NV-08 **Dashboard tab.** The tab opens the dashboard on **Today** (DH-01), with no back
+  arrow. **Last 7 days** keeps its place in the screen.
+- NV-09 **Composer and totals on Chat.** The day totals stay on one row. At large text the
+  row scrolls sideways rather than wrapping. The empty-chat note reads "Check estimates
+  before you save." on one line.
+- NV-10 **Profile and Settings reuse.** Settings keeps the sections in [04 Settings](04-settings.md)
+  and its back gesture (ST-13). Nothing in Settings changes for this pass.
+- NV-11 **Terms impact: none.** Navigation only. No data, consent or AI behaviour changes.
+  The Terms review date still applies to any release.
+
+## Chat header (superseded in part by NV-03)
 
 - PR-01 The chat header has the three-dot chat menu on the left, the Ahaarly wordmark in
   the centre, and on the right the Food log icon (plate, [26](26-food-log.md) FL-01)

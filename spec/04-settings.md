@@ -67,8 +67,8 @@ Terms: changes as described in 24 HA-82.
 
 - ST-11 The Settings landing page has an **AI setup** row. API key controls appear on that
   destination. Photo retention stays in Settings.
-- ST-12 Settings opens from the gear in the chat menu's footer (PR-04), not from the chat
-  header. About me moved to the Profile page (PR-08).
+- ST-12 Settings opens from the gear icon in the Profile header (NV-06). It is not in the
+  chat header or the History sheet. About me moved to the Profile page (PR-08).
 - ST-13 System back from Settings, AI setup, or Health Connect follows the horizontal gesture. The
   current page slides left at full size to reveal the previous page. Releasing a
   completed gesture returns to that page. Cancelling it restores the current page.

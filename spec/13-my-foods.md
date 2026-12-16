@@ -9,9 +9,9 @@ These requirements govern My Foods when they overlap the folded [08 Memory](08-m
 
 ## Open My Foods
 
-- A list icon on the right of the chat header (PR-01) opens **My Foods**. The screen has
-  a searchable list of saved foods and an **Add food** plus icon at the right of its
-  header.
+- **My Foods** is the second option of the Food log tab's switch (NV-05), not a chat
+  header icon. The screen has a searchable list of saved foods and an **Add food** plus
+  icon at the right of its header.
 - Each compact row puts the food name first, with the optional brand and product size
   in smaller text below. Calories sit at the trailing edge, with their saved reference
   serving directly beneath them. For example, `162.75 kcal` above `1 pack` describes

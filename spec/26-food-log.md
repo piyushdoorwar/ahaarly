@@ -4,7 +4,8 @@ Status: Approved (FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry s
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
-log opens from the chat header, on the open chat's day, instead of from the chat menu.
+log is a bottom tab on today's day (NV-05), and the chat's own day opens the same log
+from a chat (FL-02).
 This spec governs where it overlaps [03 Health Connect](03-health-connect.md) (HC-13 to
 HC-20), [07 Confirmation](07-confirmation.md) (CF-09, CF-10, CF-12),
 [14 Chat interaction](14-chat-interaction.md), [16 Profile and navigation](16-profile-and-navigation.md)
@@ -12,17 +13,16 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
 
 ## Opening it
 
-- FL-01 The chat header has a **Food log** icon button (the plate icon, two concentric
-  circles) on the right, beside the My Foods icon (PR-01). It has a 48dp target, the
-  content description and tooltip "Food log", and opens the Food log.
+- FL-01 **Superseded by NV-05 (2026-12-16).** The Food log is the **Food log** bottom tab
+  (plate icon, two concentric circles). The tab has a 48dp target, the label "Food log", and
+  opens today's log. The chat header no longer has a Food log icon.
 - FL-02 The log opens on the open chat's food day: the default chat's own day, or, in a
   chat I started manually, the current food day. The log belongs to that day and has no
   date picker, previous/next arrows or other way to change the date. The header shows
   the day as a fixed label under the title ("Today", "Yesterday" or `Sat, 5 Dec`).
   To see another day, I open that day's chat. Back returns to the same chat, scroll
   position and draft. *(test: no date control is shown)*
-- FL-03 The chat menu no longer has a **Food log** item. The menu reads **Dashboard**,
-  **Search chats**, **New chat**, then the conversations.
+- FL-03 The History sheet has no Food log item (NV-04). Food log is reached from its tab.
 - FL-04 Other ways in stay: the dashboard's **Open food log** (DH-03) and `open_screen`
   `food_log` from chat (SK-21). Each opens the log fixed to the day it names, with the
   same fixed label and no date control (FL-02).
