@@ -1,5 +1,9 @@
 package com.piyushdoorwar.ahaarly.core.proposal
 
+import com.piyushdoorwar.ahaarly.core.barcode.Captured
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureBasis
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureSource
+import com.piyushdoorwar.ahaarly.core.barcode.ProductCapture
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import org.junit.Assert.*
 import org.junit.Test
@@ -11,6 +15,18 @@ class ProposalLabelTest {
     private val fixed = MyFood(name = "Example drink", brand = "Example", size = "0.5 L", portion = 100.0,
         unit = "ml", nutrients = label.values())
     private val eaten = label.values().mapValues { it.value * 2.5 }
+
+    @Test fun `RSI-06 reject a different saved product and another label's scaled nutrients`() {
+        val active = ProductCapture(basis = Captured(CaptureBasis.ML, CaptureSource.OCR_RULES),
+            per100 = mapOf("kcal" to Captured(40.0, CaptureSource.OCR_RULES)))
+        val selected = fixed.copy(barcode = "04006381333931")
+        assertTrue(activeLabelProblems(label, "4006381333931", selected, listOf(active)).isEmpty())
+        assertTrue(activeLabelProblems(label, "96385074", selected, listOf(active)).any { it.first == "my_food_id" })
+        val different = label.copy(per_100 = listOf(LabelNutrient("kcal", 80.0)))
+        assertTrue(activeLabelProblems(different, "4006381333931", selected, listOf(active)).any { it.first == "label.per_100.kcal" })
+        assertTrue(activeLabelProblems(label.copy(basis = "g"), null, null, listOf(active)).any { it.first == "label.basis" })
+        assertTrue(activeLabelProblems(label, null, null, emptyList()).isEmpty())
+    }
 
     @Test fun `RSI-06 permits ordinary meals and one isolated label row`() {
         assertNull(labelAssociationIssue(emptyList()))
