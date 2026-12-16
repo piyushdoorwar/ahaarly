@@ -1812,3 +1812,14 @@ Decided by Piyush. Terms impact: material change (24 HA-82, TM-02a).
   characters = 60 bits). While `GA-05b..GA-05f`'s sign-in clickwrap remains Draft, Phase 1
   records and enforces acceptance of the updated Terms version on the first voucher
   redemption (`HA-82`).
+
+## 2026-12-16 Play developer account and trader status
+
+Decided by Piyush. The Play developer account is a personal account, paid and verified.
+Trader status is declared as **trader**, because Ahaarly will sell credits (spec 24 phase 2).
+Why: declaring non-trader and then selling would breach Play policy. Consequence: the
+operator's name, address, email and phone are shown publicly on the listing worldwide
+(App support). Each app also needs its own trader confirmation and a Terms link on the
+App content page (PL-28). A dormant-account notice shows until an app is published or
+updated; deadline 11 Feb 2027. Terms impact: none. Tracked in
+[operator-checklist.md](operator-checklist.md).
