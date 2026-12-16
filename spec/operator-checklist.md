@@ -62,7 +62,13 @@ track. Spec 24's status says phase 1 is not release-ready; this is what remains.
 | R8 | In `/admin`: confirm the rate card and limits, then create about 20 tester vouchers of 100 credits and one reviewer voucher (HA-44) | Operator (item 11) | Open, after R3 deploys |
 | R9 | Live acceptance of phase 1 on the phone: redeem, typed meal, photo meal, credits drop, key rotation, global cap pause (spec 24 Acceptance) | Operator | Open, after R1 |
 | R10 | Play gates: DS-24 device evidence and `enforced: true` (item 15), upload key valid from 18 Dec 12:25 (item 3), App content forms and listing (item 14), preflight with the Anthropic key (RL-21), first upload may need to be manual (PL-10) | Operator | Open |
-| R11 | Clear all CI red, then run `scripts/release_preflight.sh` and tag (RL-21..RL-22) | Dev then Operator | CI green on `main` (2026-12-16); Operator to run `scripts/release_preflight.sh` and tag after R4, R5, R7..R10 |
+| R11 | Clear CI, preflight, tag. Done 2026-12-16: preflight passed on `2ebff9b3` (including the live Claude check); `v0.18.0` tagged and released; all release jobs and Verify live release passed; the Play internal upload was skipped because DS-24 is not enforced | Dev then Operator | Done for the site and backend |
+
+Release state 2026-12-16: v0.18.0 is live on the site and backend (hosted AI proxy, credits, vouchers).
+Hosted AI answers "paused" until the operator enters the hosted Anthropic key in `/admin` and switches it on
+(R7), then creates vouchers (R8) and runs one real meal on a phone (R9). Still open before Play: the Terms
+and privacy reading by the operator (R4, R5), DS-24 device test and `enforced: true`, the upload key
+becoming valid on 18 Dec 12:25, and the Play Console forms.
 
 ## Dependencies
 
