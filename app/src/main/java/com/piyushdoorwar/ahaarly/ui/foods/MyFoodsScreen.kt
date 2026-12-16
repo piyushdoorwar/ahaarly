@@ -73,6 +73,8 @@ import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.barcode.catalogNote
 import com.piyushdoorwar.ahaarly.ui.day.ChatComposer
 import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
+import com.piyushdoorwar.ahaarly.ui.day.ProductPhotoSelectionDialog
+import com.piyushdoorwar.ahaarly.ui.day.ProductInstructionReference
 import com.piyushdoorwar.ahaarly.ui.day.PendingSendBubble
 import com.piyushdoorwar.ahaarly.ui.day.ChatMarkdown
 import com.piyushdoorwar.ahaarly.ui.day.ChatStatus
@@ -471,7 +473,7 @@ fun FoodEditorChatScreen(
             savingConsent = true
             saveAttempt = saveAttempt.begin(food)
         }
-        vm.store(food, session.foodId, { vm.end(); onBack() }, {
+        vm.store(food, session.foodId, { onBack() }, {
             // The consent dialog (if present) and the reviewed input remain retryable.
             savingConsent = false
             saveAttempt = saveAttempt.failed()
@@ -500,7 +502,7 @@ fun FoodEditorChatScreen(
 
     fun close() {
         if (saving || submittingSeed || savingConsent) return
-        if (session.turns.isEmpty() && session.draft.text.isBlank() && session.draft.photos.isEmpty() &&
+        if (session.turns.isEmpty() && session.draft.text.isBlank() && session.draft.allPhotos.isEmpty() &&
             session.catalogBarcode == null) {
             vm.end()
             onBack()
@@ -624,6 +626,16 @@ fun FoodEditorChatScreen(
         if (needsApiKey && !session.seeding && !session.hasProposal) TextButton(enabled = !session.action.busy && !saving,
             modifier = Modifier.focusRequester(manualOpener),
             onClick = { reviewFocus.capture(manualOpener); review = true }) { Text("Enter food details manually") }
+        val captureSelection by vm.capturePhotoSelection.collectAsStateWithLifecycle()
+        captureSelection?.takeIf { it.sessionId == session.id && it.draft == session.draft && !session.action.busy }?.let { selection ->
+            ProductPhotoSelectionDialog(selection.draft, selection.choices, vm::dismissCapturePhotoSelection) { indices ->
+                vm.selectCapturePhotos(selection, indices)
+            }
+        }
+        if (session.draft.referenceText.isNotBlank()) ProductInstructionReference(session.draft.referenceText)
+        if (session.draft.remainingPhotos.isNotEmpty()) Text(
+            "${session.draft.remainingPhotos.size} photos kept for the next independent product",
+            modifier = Modifier.padding(horizontal = AhaarlySpacing.l), style = MaterialTheme.typography.bodySmall)
         ChatComposer(if (pendingSend?.fromComposer == true) ChatDraft() else session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
