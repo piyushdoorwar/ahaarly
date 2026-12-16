@@ -104,6 +104,10 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   `origin/main` and fast-forward `main` to it; do not rewrite commits that are already
   pushed. Why: on 2026-12-11 a spec commit staged with `git add spec/` swept in another
   session's unfinished Drive sync spec, and that commit was pushed before it could be split.
+  One exception, decided 2026-12-16: removing `Co-authored-by` trailers that an assistant added
+  against the commit rule in CLAUDE.md. That rewrite changes messages only (the tree stays
+  identical), keeps a backup branch, is pushed with `--force-with-lease` while no other session
+  is working, and the commit-msg hook (`.githooks/commit-msg`) refuses the lines from then on.
 
 ## Google Play readiness (later, but not blocked now)
 

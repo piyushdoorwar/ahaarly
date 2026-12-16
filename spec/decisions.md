@@ -1880,3 +1880,14 @@ operator's control. Estimate for sizing, not a promise: at about 3 credits a cal
 app's price table and the 7-day usage in open-questions, one credit being one US cent)
 100 credits is roughly 30 calls, which light use can spend in about a week, so expect to
 top some testers up. Terms impact: none beyond HA-82.
+
+## 2026-12-16 One-time history rewrite to remove Copilot co-author trailers (RL-25 exception)
+
+Decided by Piyush. Five commits on `main` (`9071ccd8`, `b47e0209`, `65a2efc4`, `c243840f`,
+`4f687a4a`) carried `Co-authored-by: Copilot`, against the rule that commits carry only the
+operator's name. Their messages were rewritten (19 commits from `9071ccd8` change hash; file
+contents verified identical) and force-pushed with `--force-with-lease`, with a backup branch
+kept. Why an exception to RL-25: the trailer is attribution the operator does not want on a
+public history, and no tag points at the affected range. A commit-msg hook now refuses these
+lines. Alternative considered: leaving the history and only blocking new trailers (rejected by
+the operator). Terms impact: none.
