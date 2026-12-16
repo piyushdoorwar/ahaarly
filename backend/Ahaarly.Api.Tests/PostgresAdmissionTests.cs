@@ -32,7 +32,7 @@ public sealed class IsolatedPostgresFactAttribute : FactAttribute
 public sealed class PostgresAdmissionTests(ITestOutputHelper output)
 {
     [IsolatedPostgresFact]
-    public async Task HA_30_HA_31_two_origins_serialize_key_creation_and_ignore_stale_rejection()
+    public async Task HA_30_HA_31_HA_35_two_origins_serialize_key_and_config_updates_and_ignore_stale_rejection()
     {
         var port = int.Parse(Environment.GetEnvironmentVariable("AHAARLY_TEST_POSTGRES_PORT")!);
         var name = "ahaarly_ha_" + Guid.NewGuid().ToString("N");
@@ -77,6 +77,17 @@ public sealed class PostgresAdmissionTests(ITestOutputHelper output)
             Assert.Null((await storeA.GetStatusAsync(dbA, default)).RejectedAt);
             await storeA.RecordUsedAsync(dbA, old, default);
             Assert.Null((await storeA.GetStatusAsync(dbA, default)).LastUsedAt);
+            var configA = scopeA.ServiceProvider.GetRequiredService<HostedAiConfigCache>();
+            Assert.True((await configA.GetActiveAsync(dbA, default)).Settings.HostedAiOn);
+            var updates = await Task.WhenAll(
+                AdminAiReviewTests.PostForm(a, AdminHostedAiConfigTests.Limits, AdminHostedAiConfigTests.LimitForm()),
+                AdminAiReviewTests.PostForm(b, AdminHostedAiConfigTests.Limits, AdminHostedAiConfigTests.LimitForm()));
+            Assert.Single(updates, response => response.StatusCode == HttpStatusCode.Found);
+            Assert.Single(updates, response => response.StatusCode == HttpStatusCode.Conflict);
+            Assert.False((await configA.GetActiveAsync(dbA, default)).Settings.HostedAiOn);
+            Assert.Equal(2, await dbA.HostedAiSettingsVersions.CountAsync());
+            Assert.Equal(1, await dbA.Audit.CountAsync(audit => audit.Action == "hosted_ai_settings_version_created"));
+
         }
         finally
         {

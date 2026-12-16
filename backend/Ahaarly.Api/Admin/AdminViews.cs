@@ -664,6 +664,8 @@ internal static partial class AdminViews
             "drafts-approved" when path == "/admin/review" => Notice("Selected drafts approved.", "success"),
             "group-rejected" when path == "/admin/review" => Notice("Group rejected.", "success", "block"),
             "learning-reviewed" when path == "/admin/learning" => Notice("Learning review recorded. No runtime change was made.", "success"),
+            "hosted-limits-saved" when path == AdminHostedAiConfigEndpoints.LimitsPath => Notice("New settings version saved.", "success"),
+            "hosted-rates-saved" when path == AdminHostedAiConfigEndpoints.RatesPath => Notice("New rate card version saved.", "success"),
             "hosted-key-saved" when path == AdminHostedAiEndpoints.Path => Notice("Hosted AI key verified and saved.", "success"),
             "hosted-key-removed" when path == AdminHostedAiEndpoints.Path => Notice("Hosted AI key removed. Hosted AI is paused.", "success"),
             "hosted-key-absent" when path == AdminHostedAiEndpoints.Path => Notice("No hosted AI key was set.", "info"),

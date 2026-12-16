@@ -256,48 +256,38 @@ internal sealed class HostedAiConfigCache(TimeProvider time)
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
     private readonly SemaphoreSlim _mutex = new(1, 1);
     private RateCardSnapshot? _rateCard;
-    private HostedAiSettingsSnapshot? _settings;
     private DateTimeOffset _expiresAt;
 
-    internal void Invalidate()
-    {
-        _expiresAt = DateTimeOffset.MinValue;
-        _rateCard = null;
-        _settings = null;
-    }
+    internal void Invalidate() => Interlocked.Exchange(ref _rateCard, null);
 
     internal async Task<(RateCardSnapshot RateCard, HostedAiSettingsSnapshot Settings)> GetActiveAsync(
         CatalogDb db, CancellationToken cancellation)
     {
-        var now = time.GetUtcNow();
-        if (_rateCard is { } cachedCard && _settings is { } cachedSettings && now < _expiresAt)
-            return (cachedCard, cachedSettings);
-
         await _mutex.WaitAsync(cancellation);
         try
         {
-            now = time.GetUtcNow();
-            if (_rateCard is { } card && _settings is { } settings && now < _expiresAt)
-                return (card, settings);
-
-            await EnsureSeededAsync(db, cancellation);
-
-            var latestCard = await db.RateCardVersions
-                .AsNoTracking()
-                .Include(r => r.Models)
-                .OrderByDescending(r => r.Version)
-                .FirstAsync(cancellation);
-            var latestSettings = await db.HostedAiSettingsVersions
-                .AsNoTracking()
-                .OrderByDescending(s => s.Version)
-                .FirstAsync(cancellation);
-
-            var cardSnapshot = RateCardSnapshot.FromEntity(latestCard);
-            var settingsSnapshot = HostedAiSettingsSnapshot.FromEntity(latestSettings);
-            _rateCard = cardSnapshot;
-            _settings = settingsSnapshot;
-            _expiresAt = now + CacheTtl;
-            return (cardSnapshot, settingsSnapshot);
+            // Version checks are authoritative across origins; never cache the global pause.
+            var settings = await db.HostedAiSettingsVersions.AsNoTracking()
+                .OrderByDescending(s => s.Version).FirstOrDefaultAsync(cancellation);
+            var version = await db.RateCardVersions.AsNoTracking()
+                .OrderByDescending(r => r.Version).Select(r => (int?)r.Version).FirstOrDefaultAsync(cancellation);
+            if (settings is null || version is null)
+            {
+                await EnsureSeededAsync(db, cancellation);
+                settings = await db.HostedAiSettingsVersions.AsNoTracking()
+                    .OrderByDescending(s => s.Version).FirstAsync(cancellation);
+                version = await db.RateCardVersions.AsNoTracking().MaxAsync(r => r.Version, cancellation);
+            }
+            var now = time.GetUtcNow();
+            if (_rateCard is not { } card || card.Version != version || now >= _expiresAt)
+            {
+                var row = await db.RateCardVersions.AsNoTracking().Include(r => r.Models)
+                    .SingleAsync(r => r.Version == version, cancellation);
+                card = RateCardSnapshot.FromEntity(row);
+                _rateCard = card;
+                _expiresAt = now + CacheTtl;
+            }
+            return (card, HostedAiSettingsSnapshot.FromEntity(settings));
         }
         finally
         {

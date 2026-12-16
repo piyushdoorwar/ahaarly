@@ -29,6 +29,7 @@ internal static partial class AdminViews
             """;
         return Page("Hosted AI settings", $"""
             {(error is null ? "" : Notice(error, "error"))}
+            <section class="panel"><h2>Limits and pricing</h2><div class="actions"><a class="button" href="{AdminHostedAiConfigEndpoints.LimitsPath}">Global switch and limits</a><a class="button" href="{AdminHostedAiConfigEndpoints.RatesPath}">Rate card and history</a></div></section>
             <section class="panel"><h2>Production Anthropic key</h2>
             <p>This key serves all hosted AI requests. It does not replace the separate AI check settings for catalog review.</p>
             <dl class="facts">
