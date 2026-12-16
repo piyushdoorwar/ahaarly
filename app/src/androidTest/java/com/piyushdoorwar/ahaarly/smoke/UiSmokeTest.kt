@@ -63,7 +63,7 @@ class UiSmokeTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var db: AhaarlyDatabase
-    private val preferences = MutableStateFlow(Settings(emptyList(), null, 7))
+    private val preferences = MutableStateFlow(Settings(photoDays = 7))
     private val fake = NoExternalHealth()
 
     @Before fun open() {
