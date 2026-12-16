@@ -324,7 +324,10 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   retry timing; a 503 shows the server's safe unavailable message; a 404 shows
   "Voucher redemption isn't available yet." Preserve the code on all failures. Never
   automatically retry a redemption.
-- HA-70b **Terms re-acceptance.** The credits summary contract's `currentTermsVersion`
+- HA-70b **Terms re-acceptance.** The server's current Terms version (`HostedAi:TermsVersion`,
+  default in code) is the ISO date shown as the version on the published Terms page
+  (`site/terms/`); a backend test fails when they differ, so a Terms change cannot ship
+  without invalidating earlier acceptances. The credits summary contract's `currentTermsVersion`
   and `termsAccepted` fields govern the voucher screen. If the account has not accepted
   that version, show a required, initially unchecked **I agree to the updated Terms of
   Service** checkbox and a link that opens the current Terms. Keep **Redeem** disabled
