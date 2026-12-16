@@ -59,7 +59,12 @@ start_api() {
     local AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY
     local AHAARLY_HOSTED_AI_VOUCHER_PEPPER key value
     if [[ -f $directory/admin.env ]]; then
-        while IFS='=' read -r key value; do
+        # Split at the first '=' only: `IFS='=' read` would drop the trailing '=' of a base64 value and
+        # turn a 44-character key into an undecodable 43-character one.
+        while IFS= read -r line || [[ -n $line ]]; do
+            [[ $line == *=* ]] || continue
+            key=${line%%=*}
+            value=${line#*=}
             case $key in
                 AHAARLY_ADMIN_ALLOWED_EMAILS|CLOUDFLARE_ACCESS_ISSUER|CLOUDFLARE_ACCESS_AUDIENCE|AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY|AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY|AHAARLY_HOSTED_AI_VOUCHER_PEPPER)
                     printf -v "$key" '%s' "$value"

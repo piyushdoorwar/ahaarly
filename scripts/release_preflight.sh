@@ -40,6 +40,7 @@ python3 scripts/test_drive_acceptance.py
 python3 scripts/public_guard.py --history
 python3 scripts/test_conversation_migration.py
 python3 scripts/test_release_secrets.py
+python3 scripts/test_apply_admin_env.py
 python3 scripts/test_terms_review.py
 python3 scripts/test_label_insights_release.py
 python3 scripts/check_label_insights_release.py
