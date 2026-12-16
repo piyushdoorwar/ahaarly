@@ -799,9 +799,12 @@ fun DayScreen(
             }
             val productSelection by vm.productPhotoSelection.collectAsStateWithLifecycle()
             productSelection?.takeIf { it.chatId == chat.id && it.draft == draft && !action.busy }?.let { selection ->
-                ProductPhotoSelectionDialog(selection, vm::dismissProductPhotoSelection) { indices ->
+                ProductPhotoSelectionDialog(selection.draft, selection.choices, vm::dismissProductPhotoSelection) { indices ->
                     vm.selectProductPhotos(selection, indices)
                 }
+            }
+            if (draft.referenceText.isNotBlank()) {
+                ProductInstructionReference(draft.referenceText)
             }
             if (draft.remainingPhotos.isNotEmpty()) {
                 Row(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l),
@@ -1183,10 +1186,23 @@ internal fun FailedReply(
 }
 
 
+/** Original mixed instructions are visible but never included in a product request. */
+@Composable
+internal fun ProductInstructionReference(text: String) {
+    var expanded by remember(text) { mutableStateOf(false) }
+    Column(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l)) {
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(if (expanded) "Hide original instructions" else "Original instructions (reference only)")
+        }
+        if (expanded) Text(text, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 /** RSI-06: show the actual evidence and let the user narrow the draft explicitly. */
 @Composable
 internal fun ProductPhotoSelectionDialog(
-    selection: DayViewModel.ProductPhotoSelection,
+    draft: ChatDraft,
+    choices: List<List<Int>>,
     onDismiss: () -> Unit,
     onSelect: (List<Int>) -> Unit,
 ) {
@@ -1196,13 +1212,13 @@ internal fun ProductPhotoSelectionDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text("Choose one product. Other photos stay in this draft for later. Check the message before sending; each product needs its own portion and review.")
-                selection.choices.forEach { indices ->
+                Text("Choose one product. Other photos stay in this draft for later. Your original text is kept as a reference, not sent. Enter only the selected product’s amount and details.")
+                choices.forEach { indices ->
                     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                         indices.chunked(2).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                                 pair.forEach { index ->
-                                    PhotoThumbnail(selection.draft.photos[index], Modifier.size(80.dp))
+                                    PhotoThumbnail(draft.photos[index], Modifier.size(80.dp))
                                 }
                             }
                         }
