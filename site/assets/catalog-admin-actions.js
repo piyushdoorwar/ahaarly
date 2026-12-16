@@ -425,3 +425,11 @@ for (const form of document.querySelectorAll("form[data-ai-apply]")) {
   tick.addEventListener("change", sync);
   sync();
 }
+
+// HA-40: do not restore a revealed voucher code from browser history.
+const voucherCode = document.querySelector("[data-voucher-code]");
+if (voucherCode) {
+  const clearVoucherCode = () => { voucherCode.textContent = "Code no longer available"; };
+  window.addEventListener("pagehide", clearVoucherCode);
+  window.addEventListener("pageshow", event => { if (event.persisted) clearVoucherCode(); });
+}

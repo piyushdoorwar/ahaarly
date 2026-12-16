@@ -521,6 +521,7 @@ internal static partial class AdminViews
                 : path.StartsWithSegments("/admin/review") ? "review"
                 : path.StartsWithSegments("/admin/learning") ? "learning"
                 : path.StartsWithSegments("/admin/reports") ? "reports"
+                : path.StartsWithSegments("/admin/vouchers") ? "vouchers"
                 : path.StartsWithSegments("/admin/settings/ai") ? "ai"
                 : path.StartsWithSegments("/admin/account-deletions") ? "deletions" : "home";
             var email = AdminAccess.Actor(http);
@@ -536,6 +537,7 @@ internal static partial class AdminViews
                 "review" => "Review submitted product changes against the current catalog.",
                 "learning" => "Review inactive AI learning proposals and evaluation evidence.",
                 "reports" => "Review reported assistant replies.",
+                "vouchers" => "Create and manage hosted AI credit vouchers.",
                 "ai" => "Manage your own key for checking drafts with AI.",
                 "deletions" => "Manage verified account deletion requests.",
                 _ => "Manage packaged foods available to barcode scans.",
@@ -564,6 +566,7 @@ internal static partial class AdminViews
                     {Nav("learning", "/admin/learning", "AI learning", "fact_check")}
                     {Nav("reports", "/admin/reports", "Reports", "report")}
                     {Nav("ai", "/admin/settings/ai", "AI check settings", "key")}
+                    {Nav("vouchers", "/admin/vouchers", "Vouchers", "key")}
                     {Nav("deletions", "/admin/account-deletions", "Account deletions", "delete")}
                     </nav><div class="sidebar-foot"><a href="/">{Icon("arrow_back")}Back to site</a>
                     <a href="/cdn-cgi/access/logout">{Icon("logout")}Sign out</a></div>
@@ -658,6 +661,7 @@ internal static partial class AdminViews
             "drafts-approved" when path == "/admin/review" => Notice("Selected drafts approved.", "success"),
             "group-rejected" when path == "/admin/review" => Notice("Group rejected.", "success", "block"),
             "learning-reviewed" when path == "/admin/learning" => Notice("Learning review recorded. No runtime change was made.", "success"),
+            "voucher-revoked" when path == AdminVoucherEndpoints.Path => Notice("Voucher revoked. Previously granted credits are unchanged.", "success"),
             "report-reviewed" when path == "/admin/reports" => Notice("Report marked reviewed.", "success"),
             "ai-key-saved" when path == AdminAiEndpoints.SettingsPath => Notice("API key checked and saved.", "success"),
             "ai-key-replaced" when path == AdminAiEndpoints.SettingsPath => Notice("API key checked and replaced.", "success"),

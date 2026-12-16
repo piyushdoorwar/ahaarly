@@ -1,6 +1,6 @@
 # 24 Hosted AI and credits
 
-Status: Approved 2026-12-16 (not built). Rewritten from the earlier Draft: bring-your-own-key
+Status: Approved 2026-12-16 (partially implemented; backend ledger, hosted proxy, voucher redemption and credits summary, and HA-61 admin voucher management implemented; CI and live acceptance pending). Rewritten from the earlier Draft: bring-your-own-key
 is removed, every Claude call goes through the Ahaarly API, and credits come from vouchers
 first and Google Play Billing second. See `decisions.md` 2026-12-16.
 

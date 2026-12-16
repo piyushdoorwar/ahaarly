@@ -361,7 +361,7 @@ internal sealed class VoucherService(
         {
             Action = "voucher_created",
             Channel = "admin",
-            Reason = trimmedNote,
+            Reason = trimmedNote ?? "Voucher created",
             After = JsonSerializer.Serialize(new
             {
                 voucherId = voucher.Id,
@@ -387,32 +387,47 @@ internal sealed class VoucherService(
         if (string.IsNullOrEmpty(trimmedReason) || trimmedReason.Length > 500)
             return VoucherRevokeOutcome.InvalidReason;
 
-        var voucher = await db.CreditVouchers.SingleOrDefaultAsync(v => v.Id == voucherId, cancellation);
-        if (voucher is null)
-            return VoucherRevokeOutcome.NotFound;
-        if (voucher.RevokedAt is not null)
-            return VoucherRevokeOutcome.AlreadyRevoked;
-        if (voucher.RedemptionCount >= voucher.MaxRedemptions)
-            return VoucherRevokeOutcome.FullyRedeemed;
-
-        voucher.RevokedAt = db.Now();
-        voucher.RevokedBy = operatorEmail;
-        voucher.RevokeReason = trimmedReason;
-
-        db.Audit.Add(new CatalogAudit
+        // Serialize against redemption locally and take the same voucher row lock on PostgreSQL.
+        await _redeemGate.WaitAsync(cancellation);
+        try
         {
-            Action = "voucher_revoked",
-            Channel = "admin",
-            Reason = trimmedReason,
-            After = JsonSerializer.Serialize(new
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellation);
+            var voucher = db.Database.IsNpgsql()
+                ? await db.CreditVouchers.FromSqlInterpolated(
+                    $"SELECT * FROM credits.vouchers WHERE \"Id\" = {voucherId} FOR UPDATE")
+                    .SingleOrDefaultAsync(cancellation)
+                : await db.CreditVouchers.SingleOrDefaultAsync(v => v.Id == voucherId, cancellation);
+            if (voucher is null)
+                return VoucherRevokeOutcome.NotFound;
+            if (voucher.RevokedAt is not null)
+                return VoucherRevokeOutcome.AlreadyRevoked;
+            if (voucher.RedemptionCount >= voucher.MaxRedemptions)
+                return VoucherRevokeOutcome.FullyRedeemed;
+
+            voucher.RevokedAt = db.Now();
+            voucher.RevokedBy = operatorEmail;
+            voucher.RevokeReason = trimmedReason;
+
+            db.Audit.Add(new CatalogAudit
             {
-                voucherId = voucher.Id,
-                last4 = voucher.CodeLast4,
-                redemptions = voucher.RedemptionCount,
-            }),
-        });
-        await db.SaveChangesAsync(cancellation);
-        return VoucherRevokeOutcome.Revoked;
+                Action = "voucher_revoked",
+                Channel = "admin",
+                Reason = trimmedReason,
+                After = JsonSerializer.Serialize(new
+                {
+                    voucherId = voucher.Id,
+                    last4 = voucher.CodeLast4,
+                    redemptions = voucher.RedemptionCount,
+                }),
+            });
+            await db.SaveChangesAsync(cancellation);
+            await tx.CommitAsync(cancellation);
+            return VoucherRevokeOutcome.Revoked;
+        }
+        finally
+        {
+            _redeemGate.Release();
+        }
     }
 
     internal async Task<VoucherRedeemResult> RedeemAsync(
