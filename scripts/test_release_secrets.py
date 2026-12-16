@@ -56,6 +56,24 @@ class ReleaseSecretsTests(unittest.TestCase):
         self.assertNotIn("tracks: production", play)
         self.assertIn(".enforced == true", workflow)
 
+    def test_rl_21_reusable_workflow_callers_need_repository_level_secrets(self):
+        fixture = """
+jobs:
+  build:
+    environment: production
+    env:
+      A: ${{ secrets.ONLY_IN_BUILD }}
+  api:
+    uses: ./.github/workflows/deploy.yml
+    secrets:
+      PASSED: ${{ secrets.PASSED_TO_CALLEE }}
+"""
+        self.assertEqual({"PASSED_TO_CALLEE"}, MOD.caller_secrets(fixture))
+        real = MOD.caller_secrets((ROOT / ".github/workflows/release.yml").read_text())
+        self.assertIn("AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY", real)
+        self.assertIn("AHAARLY_HOSTED_AI_VOUCHER_PEPPER", real)
+        self.assertNotIn("AHAARLY_KEYSTORE_BASE64", real)
+
     def test_rl_21_reports_only_absent_names_in_order(self):
         self.assertEqual(["B", "C"], MOD.missing({"C", "A", "B"}, {"A", "D"}))
         self.assertEqual([], MOD.missing({"A"}, {"A", "B"}))

@@ -26,6 +26,17 @@ def required(workflow_text: str) -> set[str]:
     return {name for name in _REFERENCE.findall(workflow_text) if name not in BUILT_IN}
 
 
+def caller_secrets(workflow_text: str) -> set[str]:
+    """Secrets a job passes to a reusable workflow. That calling job has no environment, so only
+    repository-level secrets reach it; an environment-only secret arrives empty."""
+    names: set[str] = set()
+    blocks = re.split(r"^  (?=[A-Za-z_][\w-]*:\s*$)", workflow_text, flags=re.MULTILINE)
+    for block in blocks:
+        if re.search(r"^\s+uses:\s*\./", block, re.MULTILINE):
+            names |= {name for name in _REFERENCE.findall(block) if name not in BUILT_IN}
+    return names
+
+
 def environments(workflow_text: str) -> set[str]:
     """Deployment environments whose secrets the workflow can also read."""
     return set(re.findall(r"^\s*environment:\s*([A-Za-z0-9_-]+)\s*$", workflow_text, re.MULTILINE))
@@ -70,6 +81,12 @@ def main() -> int:
     if enabled and PLAY_SECRET in needed and PLAY_SECRET not in existing("production"):
         present.discard(PLAY_SECRET)
     gaps = missing(needed, present)
+    repository = existing()
+    misplaced = sorted(name for name in caller_secrets(text) & needed if name not in repository)
+    if misplaced and not gaps:
+        print("Set these at repository level (a job that calls a reusable workflow cannot read environment",
+              "secrets, so they would reach the server empty):", ", ".join(misplaced))
+        return 1
     if gaps:
         print("Missing secrets that release.yml reads:", ", ".join(gaps))
         print("Create them first (README, Releases; scripts/create_*_keystore.sh).")
