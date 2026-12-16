@@ -305,6 +305,28 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   link to Usage, and in the `play` build **Buy credits** (phase 2). First run (ST-16)
   explains that AI estimates use credits, that estimates are not medical advice, and
   offers Redeem voucher or (Play) Buy credits, or Skip.
+- HA-70a **Voucher redemption screen.** Credits has one **Redeem voucher** action that
+  opens a dedicated subpage with a code field and **Redeem** action. Accept the voucher
+  code as entered; the server normalizes case, spaces and dashes (HA-40). Do not persist,
+  log or include voucher codes in diagnostics. Lock submission and navigation dismissal
+  while the request is pending. On success, clear the code, show the credits added and
+  expiry in IST, and refresh the summary. Preserve the code on a retryable failure.
+  Invalid, expired, used-up and already-redeemed codes all show the same generic
+  "This code can't be used" message (HA-41). A 429 gives a safe rate-limit message and
+  retry timing; a 503 shows the server's safe unavailable message. Never automatically
+  retry a redemption.
+- HA-70b **Terms re-acceptance.** The credits summary contract's `currentTermsVersion`
+  and `termsAccepted` fields govern the voucher screen. If the account has not accepted
+  that version, show a required, initially unchecked **I agree to the updated Terms of
+  Service** checkbox and a link that opens the current Terms. Keep **Redeem** disabled
+  until the user checks it. Send `acceptedTermsVersion` with that redemption attempt;
+  the server records consent only in the same transaction that successfully grants the
+  voucher. A failed or invalid redemption does not show consent as recorded. If the server
+  returns `409 terms_required`, refresh the summary, retain the code, clear consent, and
+  require the user to review and accept the current version again; do not retry
+  automatically. The response success is the only confirmation that redemption and any
+  required Terms acceptance were recorded. *(test: unchecked gate, successful
+  acceptance/redemption, invalid code does not claim consent, changed Terms version)*
 - Partial implementation boundary: the HA-15 summary read and display are additive while
   bring-your-own-key AI setup remains. This screen does not redeem vouchers, route Claude
   requests through the proxy or make phase 1 deployable; the end-to-end feature remains
