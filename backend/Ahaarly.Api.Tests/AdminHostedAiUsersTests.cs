@@ -1,0 +1,112 @@
+using System.Net;
+using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Credits;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ahaarly.Api.Tests;
+
+public sealed class AdminHostedAiUsersTests
+{
+    [Fact]
+    public async Task HA_62_admin_users_search_shows_bounded_usage_payment_and_block_state()
+    {
+        using var access = new CatalogAdminTests.AccessIssuer();
+        await using var origin = await AdminAiReviewTests.OriginAsync(access);
+        using var admin = AdminAiReviewTests.Admin(origin, access.Token());
+        using var outsider = AdminAiReviewTests.Admin(origin, access.Token("outsider@example.com"));
+        using var anonymous = origin.Factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/admin/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync("/admin/users")).StatusCode);
+
+        var now = DateTimeOffset.UtcNow;
+        var user = new UserAccount
+        {
+            GoogleSub = "ha62-user-one",
+            Email = "tester@example.com",
+            DisplayName = "Tester",
+            LastSeenAt = now.AddHours(-2),
+        };
+        var noUsageUser = new UserAccount
+        {
+            GoogleSub = "ha62-user-two",
+            Email = "other@example.com",
+            DisplayName = "Other",
+            LastSeenAt = now.AddDays(-2),
+        };
+        await using (var scope = origin.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            db.Users.AddRange(user, noUsageUser);
+            db.AccountCredits.Add(new AccountCredit
+            {
+                UserId = user.Id,
+                BalanceMicro = 12_345_678,
+                AiBlocked = true,
+            });
+            db.HostedAiRequests.AddRange(
+                new HostedAiRequest
+                {
+                    UserId = user.Id,
+                    ClientRequestId = Guid.NewGuid(),
+                    Purpose = "chat",
+                    Model = "fixture-model",
+                    Status = "completed",
+                    StartedAt = now.AddDays(-10),
+                    ChargedMicro = 2_500_000,
+                },
+                new HostedAiRequest
+                {
+                    UserId = user.Id,
+                    ClientRequestId = Guid.NewGuid(),
+                    Purpose = "chat",
+                    Model = "fixture-model",
+                    Status = "completed",
+                    StartedAt = now.AddDays(-31),
+                    ChargedMicro = 9_000_000,
+                });
+            db.PlayPurchases.Add(new PlayPurchase
+            {
+                UserId = user.Id,
+                ProductId = "fixture-pack",
+                OrderId = "fixture-order",
+                TokenHash = "fixture-token-hash",
+                Currency = "INR",
+                PurchasedAt = now.AddDays(-3),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var response = await admin.GetAsync("/admin/users?q=TESTER%40EXAMPLE.COM");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("tester@example.com", html);
+        Assert.Contains("12.35", html);
+        Assert.Contains("2.50", html);
+        Assert.Contains(">1</td>", html);
+        Assert.Contains("AI blocked", html);
+        Assert.Contains(now.AddDays(-3).ToString("dd MMM yyyy HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture), html);
+        Assert.DoesNotContain("9.00", html);
+        Assert.DoesNotContain("other@example.com", html);
+
+        using var emptyBalance = await admin.GetAsync("/admin/users?q=other%40example.com");
+        var emptyHtml = await emptyBalance.Content.ReadAsStringAsync();
+        Assert.Contains("0.00", emptyHtml);
+        Assert.Contains("Not blocked", emptyHtml);
+    }
+
+    [Fact]
+    public async Task HA_62_admin_users_rejects_overlong_email_search()
+    {
+        using var access = new CatalogAdminTests.AccessIssuer();
+        await using var origin = await AdminAiReviewTests.OriginAsync(access);
+        using var admin = AdminAiReviewTests.Admin(origin, access.Token());
+
+        using var response = await admin.GetAsync("/admin/users?q=" + new string('a', 201));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("200 characters or fewer", await response.Content.ReadAsStringAsync());
+    }
+}

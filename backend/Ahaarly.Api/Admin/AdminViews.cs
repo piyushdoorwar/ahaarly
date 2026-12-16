@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Credits;
 using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
 using Microsoft.EntityFrameworkCore;
@@ -145,6 +146,33 @@ internal static partial class AdminViews
         <p class="confirmed-email">{H(email)}</p><p>The address is not retained in the deletion record.</p>
         <div class="actions"><a class="button" href="/admin/account-deletions">Return to requests</a></div></section>
         """);
+
+    internal static IResult HostedAiUsers(IReadOnlyList<HostedAiUserRow> users, string query, int page, int total, bool hasNext)
+    {
+        var rows = string.Join("", users.Select(user => $"""
+            <tr><td>{H(user.Email)}</td><td>{Date(user.JoinedAt)}</td><td>{Date(user.LastActiveAt)}</td>
+            <td>{CreditsUnits.FormatTwoDecimals(user.BalanceMicro)}</td>
+            <td>{CreditsUnits.FormatTwoDecimals(user.CreditsUsed30DaysMicro)}</td><td>{user.AiCalls30Days:N0}</td>
+            <td>{(user.LastPaymentAt is { } paid ? Date(paid) : "—")}</td>
+            <td>{(user.AiBlocked ? Badge("bad", "block", "AI blocked") : Badge("neutral", "check_circle", "Not blocked"))}</td></tr>
+            """));
+        var table = rows.Length == 0 ? Notice("No accounts match this email search.", "empty") : $"""
+            <div class="scroll"><table class="catalog-table">
+            <thead><tr><th scope="col">Email</th><th scope="col">Joined</th><th scope="col">Last active</th>
+            <th scope="col">Balance (credits)</th><th scope="col">Used in 30 days</th><th scope="col">AI calls in 30 days</th>
+            <th scope="col">Last payment</th><th scope="col">AI access</th></tr></thead><tbody>{rows}</tbody></table></div>
+            """;
+        var queryString = "&q=" + Uri.EscapeDataString(query);
+        return Page("Hosted AI users", $"""
+            <form class="filters" method="get" action="/admin/users">
+                <label class="search">Search by email<span class="search-field">{Icon("search")}<input type="search" name="q" value="{H(query)}" maxlength="200"></span></label>
+                <button>Search</button><a class="button" href="/admin/users">Clear</a>
+            </form>
+            <div class="review-queue-summary"><strong>{users.Count:N0} account(s) on this page</strong><p>{total:N0} matching account(s); usage covers the last 30 days.</p></div>
+            {table}
+            {Pagination(page, hasNext, "/admin/users", queryString)}
+            """);
+    }
 
     internal static IResult List(CatalogPage result, string query, int page, bool retired)
     {
@@ -522,6 +550,7 @@ internal static partial class AdminViews
                 : path.StartsWithSegments("/admin/learning") ? "learning"
                 : path.StartsWithSegments("/admin/reports") ? "reports"
                 : path.StartsWithSegments("/admin/vouchers") ? "vouchers"
+                : path.StartsWithSegments("/admin/users") ? "users"
                 : path.StartsWithSegments("/admin/settings/hosted-ai") ? "hosted-ai"
                 : path.StartsWithSegments("/admin/settings/ai") ? "ai"
                 : path.StartsWithSegments("/admin/account-deletions") ? "deletions" : "home";
@@ -539,6 +568,7 @@ internal static partial class AdminViews
                 "learning" => "Review inactive AI learning proposals and evaluation evidence.",
                 "reports" => "Review reported assistant replies.",
                 "vouchers" => "Create and manage hosted AI credit vouchers.",
+                "users" => "Review account balances and hosted AI usage.",
                 "hosted-ai" => "Manage the production Anthropic credential for hosted AI.",
                 "ai" => "Manage your own key for checking drafts with AI.",
                 "deletions" => "Manage verified account deletion requests.",
@@ -570,6 +600,7 @@ internal static partial class AdminViews
                     {Nav("ai", "/admin/settings/ai", "AI check settings", "key")}
                     {Nav("hosted-ai", "/admin/settings/hosted-ai", "Hosted AI settings", "key")}
                     {Nav("vouchers", "/admin/vouchers", "Vouchers", "key")}
+                    {Nav("users", "/admin/users", "Hosted AI users", "group")}
                     {Nav("deletions", "/admin/account-deletions", "Account deletions", "delete")}
                     </nav><div class="sidebar-foot"><a href="/">{Icon("arrow_back")}Back to site</a>
                     <a href="/cdn-cgi/access/logout">{Icon("logout")}Sign out</a></div>

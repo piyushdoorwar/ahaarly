@@ -59,6 +59,10 @@ immediately. Open **Review queue** to create a draft, save an edit, delete an in
 draft, or approve a revision. Android label contributions enter this queue. An edit
 creates a new pending ID so an earlier review cannot approve a newer revision.
 
+Open **Hosted AI users** in `/admin` to search accounts by email and review their current
+credit balance, 30-day usage and call counts, last payment date, and hosted-AI access
+block. The page shows usage metadata only, not conversation content.
+
 The MCP tools at `/admin/mcp` search and read approved products and pending drafts.
 `add_product`, `update_product`, and `retire_product` stage changes for approval.
 Use `update_draft` to correct a pending draft, then `approve_draft` with its new ID
