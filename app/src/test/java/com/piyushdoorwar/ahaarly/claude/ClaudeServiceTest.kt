@@ -28,9 +28,15 @@ class ClaudeServiceTest {
     @Test fun `CL-19 baseline and candidate isolate client lifecycle across turns`() = runBlocking {
         val opened = AtomicInteger()
         val closed = AtomicInteger()
+        val requestIds = LinkedBlockingQueue<String>()
+        val purposes = LinkedBlockingQueue<String>()
         withServer("/v1/messages", contentType = "text/event-stream",
             response = { _, _ -> streamFixture() },
             onConnect = { opened.incrementAndGet() }, onClose = { closed.incrementAndGet() },
+            onRequest = { exchange ->
+                requestIds.add(exchange.requestHeaders.getFirst("Ahaarly-Request-Id").orEmpty())
+                purposes.add(exchange.requestHeaders.getFirst("Ahaarly-Purpose").orEmpty())
+            },
         ) { service ->
             val route = ModelRouting.chat(newPhotos = false)
             val turns = listOf(JsonObjectMessage("""{"role":"user","content":"Invented meal"}"""))
@@ -40,7 +46,8 @@ class ClaudeServiceTest {
             assertEquals(2, opened.get())
             assertEquals(2, closed.get())
             service.withTurnClient("fixture", reuse = true) {
-                repeat(2) { service.reply("fixture", route, turns) }
+                service.reply("fixture", route, turns, purpose = "chat")
+                service.reply("fixture", route, turns, purpose = "chat_label_text")
                 assertEquals(3, opened.get())
                 assertEquals(2, closed.get())
                 service.reply("different-fixture", route, turns)
@@ -53,6 +60,13 @@ class ClaudeServiceTest {
             }
             assertEquals(5, opened.get())
             assertEquals(5, closed.get())
+            // HA-10 + CL-19: every HTTP request gets a distinct UUID even on a reused client,
+            // and each call carries its own Ahaarly-Purpose header.
+            val ids = List(6) { requireNotNull(requestIds.poll(5, TimeUnit.SECONDS)) }
+            ids.forEach { java.util.UUID.fromString(it) }
+            assertEquals(6, ids.toSet().size)
+            val seenPurposes = List(6) { requireNotNull(purposes.poll(5, TimeUnit.SECONDS)) }
+            assertEquals(listOf("chat", "chat", "chat", "chat_label_text", "chat", "chat"), seenPurposes)
         }
     }
 

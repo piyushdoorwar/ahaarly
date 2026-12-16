@@ -77,8 +77,6 @@ class ClaudeService internal constructor(
         ): AnthropicClient = AnthropicOkHttpClient.builder()
             .baseUrl(baseUrl)
             .authToken(sessionToken)
-            .putHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
-            .putHeader("Ahaarly-Purpose", purpose)
             .maxRetries(0)
             .logLevel(LogLevel.OFF)
             .build()
@@ -140,6 +138,8 @@ class ClaudeService internal constructor(
         withContext(Dispatchers.IO) {
             val request = CitedProductSearch.request(barcode)
             val params = MessageCreateParams.builder()
+                .putAdditionalHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+                .putAdditionalHeader("Ahaarly-Purpose", "barcode_web_search")
                 .model(route.model)
                 .maxTokens(4096)
                 .system(CitedProductSearch.instructions)
@@ -185,6 +185,8 @@ class ClaudeService internal constructor(
         sessionToken: String, route: Route, transcript: String, onComplete: suspend (ClaudeReply) -> Unit,
     ): ClaudeReply = withContext(Dispatchers.IO) {
         val params = MessageCreateParams.builder()
+            .putAdditionalHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+            .putAdditionalHeader("Ahaarly-Purpose", "title")
             .model(route.model)
             .maxTokens(1024)
             .system(ChatTitle.instructions)
@@ -217,6 +219,8 @@ class ClaudeService internal constructor(
     ): ClaudeReply =
         withContext(Dispatchers.IO) {
             val params = MessageCreateParams.builder()
+                .putAdditionalHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+                .putAdditionalHeader("Ahaarly-Purpose", purpose)
                 .model(route.model)
                 .maxTokens(16000)
                 .tools(tools)
