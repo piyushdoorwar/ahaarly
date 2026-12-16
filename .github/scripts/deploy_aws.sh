@@ -48,6 +48,18 @@ case "$RELEASE_STAGE" in
             printf 'AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY=%s\n' "$AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY" >> "$payload/admin.env"
         fi
         unset AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY
+        # HA-30/40: independent stable random secrets for hosted key sealing and voucher HMAC.
+        for secret_name in AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY AHAARLY_HOSTED_AI_VOUCHER_PEPPER; do
+            secret_value=${!secret_name:-}
+            if [[ -n $secret_value ]]; then
+                if [[ ! $secret_value =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+                    echo "::error::Set $secret_name to 32 random bytes in base64 (openssl rand -base64 32)." >&2
+                    exit 1
+                fi
+                printf '%s=%s\n' "$secret_name" "$secret_value" >> "$payload/admin.env"
+            fi
+            unset "$secret_name" secret_value
+        done
         if [[ -n ${AHAARLY_ACCESS_ISSUER:-} ]]; then
             if [[ ! $AHAARLY_ACCESS_ISSUER =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com$ ]]; then
                 echo "::error::Set AHAARLY_ACCESS_ISSUER to https://<team>.cloudflareaccess.com." >&2

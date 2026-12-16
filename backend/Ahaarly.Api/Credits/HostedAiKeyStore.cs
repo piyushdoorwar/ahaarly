@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using Ahaarly.Api.Admin;
@@ -7,6 +8,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Ahaarly.Api.Credits;
 
 internal enum HostedKeySaveOutcome { Saved, NotConfigured, Rejected, Unavailable }
+
+// A request retains the exact encrypted generation it was forwarded with. This type
+// deliberately has no generated ToString containing the secret.
+internal sealed class HostedAiCredential(string key, byte[] generation)
+{
+    internal string Key { get; } = key;
+    internal byte[] Generation { get; } = generation;
+}
 
 internal sealed record HostedKeyStatus(
     bool Configured,
@@ -28,8 +37,8 @@ internal sealed class HostedAiKeyStore(IConfiguration configuration, TimeProvide
     private const int NonceSize = 12;
     private const int TagSize = 16;
 
-    private readonly Lock _cacheLock = new();
-    private string? _cachedKey;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private HostedAiCredential? _cachedKey;
     private bool _hasCachedState;
     private DateTimeOffset _cacheExpiresAt;
 
@@ -54,14 +63,13 @@ internal sealed class HostedAiKeyStore(IConfiguration configuration, TimeProvide
 
     internal bool Configured => EncryptionKey is not null;
 
-    internal void InvalidateCache()
+    // All cache fills and mutations hold the same gate. A read started before a
+    // rotation cannot repopulate the cache after that rotation commits.
+    private void InvalidateCache()
     {
-        lock (_cacheLock)
-        {
-            _cachedKey = null;
-            _hasCachedState = false;
-            _cacheExpiresAt = DateTimeOffset.MinValue;
-        }
+        _cachedKey = null;
+        _hasCachedState = false;
+        _cacheExpiresAt = DateTimeOffset.MinValue;
     }
 
     internal async Task<HostedKeyStatus> GetStatusAsync(CatalogDb db, CancellationToken cancellation)
@@ -74,36 +82,36 @@ internal sealed class HostedAiKeyStore(IConfiguration configuration, TimeProvide
                 row.LastError, row.LastErrorAt, row.RejectedAt);
     }
 
-    /// <summary>HA-30, HA-31: returns the active decrypted key, or null when unset, unconfigured or rejected.</summary>
-    internal async Task<string?> ReadActiveKeyAsync(CatalogDb db, CancellationToken cancellation)
+    /// <summary>HA-30, HA-31: returns the active key and its encrypted generation, or null.</summary>
+    internal async Task<HostedAiCredential?> ReadCredentialAsync(CatalogDb db, CancellationToken cancellation)
     {
         if (EncryptionKey is not { } sealKey)
             return null;
 
-        var now = time.GetUtcNow();
-        lock (_cacheLock)
+        await _gate.WaitAsync(cancellation);
+        try
         {
-            if (_hasCachedState && now < _cacheExpiresAt)
+            if (_hasCachedState && time.GetUtcNow() < _cacheExpiresAt)
                 return _cachedKey;
-        }
 
-        var row = await db.HostedAiKeys.AsNoTracking()
-            .SingleOrDefaultAsync(k => k.Id == HostedAiKey.SingletonId, cancellation);
-        string? opened = null;
-        if (row is { RejectedAt: null })
-            opened = Open(sealKey, row.Ciphertext);
-
-        lock (_cacheLock)
-        {
-            _cachedKey = opened;
+            var row = await db.HostedAiKeys.AsNoTracking()
+                .SingleOrDefaultAsync(k => k.Id == HostedAiKey.SingletonId, cancellation);
+            _cachedKey = row is { RejectedAt: null } && Open(sealKey, row.Ciphertext) is { } key
+                ? new HostedAiCredential(key, SHA256.HashData(row.Ciphertext)) : null;
             _hasCachedState = true;
             _cacheExpiresAt = time.GetUtcNow() + CacheTtl;
+            return _cachedKey;
         }
-        return opened;
+        finally
+        {
+            _gate.Release();
+        }
     }
 
-    /// <summary>HA-30: validates the candidate key via an inexpensive authenticated check, seals it,
-    /// audits the change without any key material, and drops the memory cache immediately.</summary>
+    internal async Task<string?> ReadActiveKeyAsync(CatalogDb db, CancellationToken cancellation) =>
+        (await ReadCredentialAsync(db, cancellation))?.Key;
+
+    /// <summary>HA-30: validate before storing, atomically audit, and invalidate after commit.</summary>
     internal async Task<HostedKeySaveOutcome> SaveKeyAsync(
         CatalogDb db, IAnthropicGateway gateway, string operatorEmail, string candidate, string reason,
         CancellationToken cancellation)
@@ -111,97 +119,118 @@ internal sealed class HostedAiKeyStore(IConfiguration configuration, TimeProvide
         if (EncryptionKey is not { } sealKey)
             return HostedKeySaveOutcome.NotConfigured;
 
-        var check = await gateway.ListModelsAsync(candidate, cancellation);
-        if (check.Outcome == KeyCheck.Rejected)
+        var check = await gateway.CheckHostedKeyAsync(candidate, cancellation);
+        if (check == KeyCheck.Rejected)
             return HostedKeySaveOutcome.Rejected;
-        if (check.Outcome != KeyCheck.Ok)
+        if (check != KeyCheck.Ok)
             return HostedKeySaveOutcome.Unavailable;
 
-        var now = db.Now();
-        var ciphertext = Seal(sealKey, candidate);
-        var row = await db.HostedAiKeys.SingleOrDefaultAsync(k => k.Id == HostedAiKey.SingletonId, cancellation);
-        if (row is null)
+        return await MutateAsync(db, row =>
         {
-            db.HostedAiKeys.Add(new HostedAiKey
+            var now = db.Now();
+            var ciphertext = Seal(sealKey, candidate);
+            if (row is null)
             {
-                Id = HostedAiKey.SingletonId,
-                Ciphertext = ciphertext,
-                SetAt = now,
-                SetBy = operatorEmail,
+                db.HostedAiKeys.Add(new HostedAiKey
+                {
+                    Id = HostedAiKey.SingletonId,
+                    Ciphertext = ciphertext,
+                    SetAt = now,
+                    SetBy = operatorEmail,
+                });
+            }
+            else
+            {
+                row.Ciphertext = ciphertext;
+                row.SetAt = now;
+                row.SetBy = operatorEmail;
+                row.LastUsedAt = null;
+                row.RejectedAt = null;
+                row.LastError = null;
+                row.LastErrorAt = null;
+            }
+
+            db.Audit.Add(new CatalogAudit
+            {
+                Action = "hosted_ai_key_saved",
+                Channel = "admin",
+                Reason = reason,
             });
+            return HostedKeySaveOutcome.Saved;
+        }, invalidate: true, cancellation);
+    }
+
+    internal Task<bool> RemoveKeyAsync(CatalogDb db, string reason, CancellationToken cancellation) =>
+        MutateAsync(db, row =>
+        {
+            if (row is null)
+                return false;
+            db.HostedAiKeys.Remove(row);
+            db.Audit.Add(new CatalogAudit
+            {
+                Action = "hosted_ai_key_removed",
+                Channel = "admin",
+                Reason = reason,
+            });
+            return true;
+        }, invalidate: true, cancellation);
+
+    /// <summary>HA-31: reject only the credential actually used by the failing request.</summary>
+    internal Task MarkRejectedAsync(CatalogDb db, HostedAiCredential used, CancellationToken cancellation) =>
+        RecordAsync(db, used, row =>
+        {
+            row.RejectedAt = db.Now();
+            row.LastError = "Key rejected";
+            row.LastErrorAt = row.RejectedAt;
+        }, invalidate: true, cancellation);
+
+    internal Task RecordUsedAsync(CatalogDb db, HostedAiCredential used, CancellationToken cancellation) =>
+        RecordAsync(db, used, row => row.LastUsedAt = db.Now(), invalidate: false, cancellation);
+
+    internal Task RecordErrorAsync(CatalogDb db, HostedAiCredential used, string safeError, CancellationToken cancellation) =>
+        RecordAsync(db, used, row =>
+        {
+            // A parallel non-auth error must not overwrite the rejection diagnosis.
+            if (row.RejectedAt is not null)
+                return;
+            row.LastError = safeError.Length <= 300 ? safeError : safeError[..300];
+            row.LastErrorAt = db.Now();
+        }, invalidate: false, cancellation);
+
+    private Task RecordAsync(CatalogDb db, HostedAiCredential used, Action<HostedAiKey> change,
+        bool invalidate, CancellationToken cancellation) =>
+        MutateAsync(db, row =>
+        {
+            if (row is not null &&
+                CryptographicOperations.FixedTimeEquals(used.Generation, SHA256.HashData(row.Ciphertext)))
+                change(row);
+            return true;
+        }, invalidate, cancellation);
+
+    private async Task<T> MutateAsync<T>(CatalogDb db, Func<HostedAiKey?, T> change,
+        bool invalidate, CancellationToken cancellation)
+    {
+        await _gate.WaitAsync(cancellation);
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellation);
+            // Serialize across origin processes too, including creation when no singleton row exists.
+            if (db.Database.IsNpgsql())
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(24, 30)", cancellation);
+            if (db.HostedAiKeys.Local.SingleOrDefault(k => k.Id == HostedAiKey.SingletonId) is { } tracked)
+                await db.Entry(tracked).ReloadAsync(cancellation);
+            var row = await db.HostedAiKeys.SingleOrDefaultAsync(k => k.Id == HostedAiKey.SingletonId, cancellation);
+            var result = change(row);
+            await db.SaveChangesAsync(cancellation);
+            await tx.CommitAsync(cancellation);
+            if (invalidate)
+                InvalidateCache();
+            return result;
         }
-        else
+        finally
         {
-            row.Ciphertext = ciphertext;
-            row.SetAt = now;
-            row.SetBy = operatorEmail;
-            row.RejectedAt = null;
-            row.LastError = null;
-            row.LastErrorAt = null;
+            _gate.Release();
         }
-
-        db.Audit.Add(new CatalogAudit
-        {
-            Action = "hosted_ai_key_saved",
-            Channel = "admin",
-            Reason = reason,
-        });
-        await db.SaveChangesAsync(cancellation);
-        InvalidateCache();
-        return HostedKeySaveOutcome.Saved;
-    }
-
-    internal async Task<bool> RemoveKeyAsync(CatalogDb db, string reason, CancellationToken cancellation)
-    {
-        var row = await db.HostedAiKeys.SingleOrDefaultAsync(k => k.Id == HostedAiKey.SingletonId, cancellation);
-        if (row is null)
-            return false;
-
-        db.HostedAiKeys.Remove(row);
-        db.Audit.Add(new CatalogAudit
-        {
-            Action = "hosted_ai_key_removed",
-            Channel = "admin",
-            Reason = reason,
-        });
-        await db.SaveChangesAsync(cancellation);
-        InvalidateCache();
-        return true;
-    }
-
-    /// <summary>HA-31: when Anthropic answers 401 or 403, stop using the key immediately and record "Key rejected".</summary>
-    internal async Task MarkRejectedAsync(CatalogDb db, CancellationToken cancellation)
-    {
-        InvalidateCache();
-        var row = await db.HostedAiKeys.SingleOrDefaultAsync(k => k.Id == HostedAiKey.SingletonId, cancellation);
-        if (row is null)
-            return;
-
-        var now = db.Now();
-        row.RejectedAt = now;
-        row.LastError = "Key rejected";
-        row.LastErrorAt = now;
-        await db.SaveChangesAsync(cancellation);
-        InvalidateCache();
-    }
-
-    internal async Task RecordUsedAsync(CatalogDb db, CancellationToken cancellation)
-    {
-        var row = await db.HostedAiKeys.SingleOrDefaultAsync(k => k.Id == HostedAiKey.SingletonId, cancellation);
-        if (row is null)
-            return;
-        row.LastUsedAt = db.Now();
-        await db.SaveChangesAsync(cancellation);
-    }
-
-    internal async Task RecordErrorAsync(CatalogDb db, string safeError, CancellationToken cancellation)
-    {
-        var row = await db.HostedAiKeys.SingleOrDefaultAsync(k => k.Id == HostedAiKey.SingletonId, cancellation);
-        if (row is null)
-            return;
-        row.LastError = safeError.Length <= 300 ? safeError : safeError[..300];
-        row.LastErrorAt = db.Now();
-        await db.SaveChangesAsync(cancellation);
     }
 
     internal static byte[] Seal(byte[] encryptionKey, string plaintext)

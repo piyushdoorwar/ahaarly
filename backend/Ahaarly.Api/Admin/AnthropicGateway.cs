@@ -21,6 +21,10 @@ internal interface IAnthropicGateway
     /// <summary>AV-03, AV-05: the inexpensive authenticated check, and the model choices.</summary>
     Task<ModelsResult> ListModelsAsync(string apiKey, CancellationToken cancellation);
 
+    /// <summary>HA-30: one inexpensive authenticated check without model discovery.</summary>
+    async Task<KeyCheck> CheckHostedKeyAsync(string apiKey, CancellationToken cancellation) =>
+        (await ListModelsAsync(apiKey, cancellation)).Outcome;
+
     /// <summary>AV-08: one Messages API request. Returns the parts the server uses, or throws
     /// <see cref="AdminAiFailure"/> with a plain reason that never holds the key or a body.</summary>
     Task<AiReply> ReviewAsync(string apiKey, JsonObject request, CancellationToken cancellation);
@@ -28,6 +32,29 @@ internal interface IAnthropicGateway
 
 internal sealed class AnthropicSdkGateway(AdminAiSettings settings) : IAnthropicGateway
 {
+    public async Task<KeyCheck> CheckHostedKeyAsync(string apiKey, CancellationToken cancellation)
+    {
+        try
+        {
+            using var client = Client(apiKey, TimeSpan.FromSeconds(20), maxRetries: 0);
+            _ = await client.Models.List(new ModelListParams { Limit = 1 }, cancellation);
+            return KeyCheck.Ok;
+        }
+        catch (AnthropicUnauthorizedException)
+        {
+            return KeyCheck.Rejected;
+        }
+        catch (AnthropicForbiddenException)
+        {
+            return KeyCheck.Rejected;
+        }
+        catch (Exception failure) when (failure is AnthropicException or HttpRequestException or TaskCanceledException
+            && !cancellation.IsCancellationRequested)
+        {
+            return KeyCheck.Unavailable;
+        }
+    }
+
     public async Task<ModelsResult> ListModelsAsync(string apiKey, CancellationToken cancellation)
     {
         try
@@ -103,10 +130,10 @@ internal sealed class AnthropicSdkGateway(AdminAiSettings settings) : IAnthropic
         }
     }
 
-    private AnthropicClient Client(string key, TimeSpan timeout) => new(new ClientOptions
+    private AnthropicClient Client(string key, TimeSpan timeout, int maxRetries = 1) => new(new ClientOptions
     {
         ApiKey = key,
-        MaxRetries = 1,
+        MaxRetries = maxRetries,
         Timeout = timeout < settings.Timeout ? timeout : settings.Timeout,
     });
 }

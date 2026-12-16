@@ -130,8 +130,8 @@ internal static partial class HostedAiProxyEndpoints
 
         // HA-11 check 2: hosted AI switched on, active key present, and global daily cap not reached.
         var (rateCard, settings) = await configCache.GetActiveAsync(db, cancellation);
-        var activeKey = await keyStore.ReadActiveKeyAsync(db, cancellation);
-        if (!settings.HostedAiOn || string.IsNullOrEmpty(activeKey))
+        var activeKey = await keyStore.ReadCredentialAsync(db, cancellation);
+        if (!settings.HostedAiOn || activeKey is null)
             return ProxyError(503, "ai_paused", "AI is paused right now.");
 
         var now = db.Now();
@@ -221,7 +221,7 @@ internal static partial class HostedAiProxyEndpoints
         IHostedAnthropicTransport transport,
         HostedAiProxyOptions proxyOptions,
         HostedAiRequest heldRequest,
-        string activeKey,
+        HostedAiCredential activeKey,
         byte[] bodyBytes,
         bool isStreaming,
         string anthropicVersion,
@@ -246,7 +246,7 @@ internal static partial class HostedAiProxyEndpoints
                 try
                 {
                     upstream = await transport.SendAsync(new HostedUpstreamRequest(
-                        bodyBytes, activeKey, anthropicVersion, anthropicBetas, isStreaming, betaQuery),
+                        bodyBytes, activeKey.Key, anthropicVersion, anthropicBetas, isStreaming, betaQuery),
                         connectIdleCts.Token);
                 }
                 catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
@@ -441,11 +441,11 @@ internal static partial class HostedAiProxyEndpoints
             settleScope.ServiceProvider.GetRequiredService<RowActor>().Name = RowActor.App;
 
             if (markKeyRejected)
-                await keyStore.MarkRejectedAsync(settleDb, CancellationToken.None);
+                await keyStore.MarkRejectedAsync(settleDb, activeKey, CancellationToken.None);
             else if (safeKeyError is not null)
-                await keyStore.RecordErrorAsync(settleDb, safeKeyError, CancellationToken.None);
+                await keyStore.RecordErrorAsync(settleDb, activeKey, safeKeyError, CancellationToken.None);
             else if (markKeyUsed)
-                await keyStore.RecordUsedAsync(settleDb, CancellationToken.None);
+                await keyStore.RecordUsedAsync(settleDb, activeKey, CancellationToken.None);
 
             await ledger.SettleRequestAsync(
                 settleDb, heldRequest.Id, terminalStatus, finalUsage,

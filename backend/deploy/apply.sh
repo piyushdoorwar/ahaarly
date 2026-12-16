@@ -54,13 +54,14 @@ start_api() {
         export TELEMETRY_BACKEND_SECRET AHAARLY_TELEMETRY_ENDPOINT AHAARLY_VERSION
     fi
     # PB-07: /admin settings delivered with this release override runtime.env. Only these
-    # four names are read; the file is data, never sourced.
+    # allowlisted names are read; the file is data, never sourced.
     local AHAARLY_ADMIN_ALLOWED_EMAILS CLOUDFLARE_ACCESS_ISSUER CLOUDFLARE_ACCESS_AUDIENCE
-    local AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY key value
+    local AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY
+    local AHAARLY_HOSTED_AI_VOUCHER_PEPPER key value
     if [[ -f $directory/admin.env ]]; then
         while IFS='=' read -r key value; do
             case $key in
-                AHAARLY_ADMIN_ALLOWED_EMAILS|CLOUDFLARE_ACCESS_ISSUER|CLOUDFLARE_ACCESS_AUDIENCE|AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY)
+                AHAARLY_ADMIN_ALLOWED_EMAILS|CLOUDFLARE_ACCESS_ISSUER|CLOUDFLARE_ACCESS_AUDIENCE|AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY|AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY|AHAARLY_HOSTED_AI_VOUCHER_PEPPER)
                     printf -v "$key" '%s' "$value"
                     export "${key?}"
                     ;;

@@ -403,13 +403,15 @@ public sealed class HostedAiCreditsLedgerTests
         }
 
         var okGateway = new StubGateway(KeyCheck.Ok);
+        HostedAiCredential firstCredential;
         const string firstCandidate = "hosted-prod-candidate-one";
         const string secondCandidate = "hosted-prod-candidate-two";
         using (var db = fixture.CreateDb("op@example.com"))
         {
             var saved = await store.SaveKeyAsync(db, okGateway, "op@example.com", firstCandidate, "Initial key", default);
             Assert.Equal(HostedKeySaveOutcome.Saved, saved);
-            Assert.Equal(firstCandidate, await store.ReadActiveKeyAsync(db, default));
+            firstCredential = (await store.ReadCredentialAsync(db, default))!;
+            Assert.Equal(firstCandidate, firstCredential.Key);
 
             var auditText = System.Text.Json.JsonSerializer.Serialize(await db.Audit.AsNoTracking().ToListAsync());
             Assert.DoesNotContain(firstCandidate, auditText);
@@ -419,10 +421,19 @@ public sealed class HostedAiCreditsLedgerTests
         using (var db = fixture.CreateDb("op@example.com"))
         {
             await store.SaveKeyAsync(db, okGateway, "op@example.com", secondCandidate, "Rotate key", default);
+            var secondCredential = (await store.ReadCredentialAsync(db, default))!;
+            Assert.Equal(secondCandidate, secondCredential.Key);
+            await store.MarkRejectedAsync(db, firstCredential, default);
+            await store.RecordErrorAsync(db, firstCredential, "Delayed upstream error", default);
+            await store.RecordUsedAsync(db, firstCredential, default);
+            var rotatedStatus = await store.GetStatusAsync(db, default);
+            Assert.Null(rotatedStatus.RejectedAt);
+            Assert.Null(rotatedStatus.LastUsedAt);
+            Assert.Null(rotatedStatus.LastError);
             Assert.Equal(secondCandidate, await store.ReadActiveKeyAsync(db, default));
 
             // Simulate Anthropic returning 401/403 in production: key stops being used immediately.
-            await store.MarkRejectedAsync(db, default);
+            await store.MarkRejectedAsync(db, secondCredential, default);
             Assert.Null(await store.ReadActiveKeyAsync(db, default));
 
             var status = await store.GetStatusAsync(db, default);

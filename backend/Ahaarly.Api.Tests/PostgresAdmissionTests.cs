@@ -7,6 +7,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Admin;
+using Ahaarly.Api.Credits;
 using Ahaarly.Api.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -29,6 +31,60 @@ public sealed class IsolatedPostgresFactAttribute : FactAttribute
 
 public sealed class PostgresAdmissionTests(ITestOutputHelper output)
 {
+    [IsolatedPostgresFact]
+    public async Task HA_30_HA_31_two_origins_serialize_key_creation_and_ignore_stale_rejection()
+    {
+        var port = int.Parse(Environment.GetEnvironmentVariable("AHAARLY_TEST_POSTGRES_PORT")!);
+        var name = "ahaarly_ha_" + Guid.NewGuid().ToString("N");
+        var connection = new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1", Port = port, Username = "postgres", Database = "postgres",
+            Pooling = false, Timeout = 5, CommandTimeout = 15,
+        };
+        await using var owner = new NpgsqlConnection(connection.ConnectionString);
+        await owner.OpenAsync();
+        await using (var create = new NpgsqlCommand($"CREATE DATABASE {name}", owner))
+            await create.ExecuteNonQueryAsync();
+        connection.Database = name;
+        try
+        {
+            using var access = new CatalogAdminTests.AccessIssuer();
+            var config = new Dictionary<string, string?>
+            {
+                ["HostedAi:KeyEncryptionKey"] = Convert.ToBase64String(new byte[32]),
+            };
+            var gateway = new AdminAiReviewTests.FakeAnthropic();
+            await using var first = await AdminAiReviewTests.OriginAsync(access, config, gateway.Register, connection.ConnectionString);
+            await using var second = await AdminAiReviewTests.OriginAsync(access, config, gateway.Register, connection.ConnectionString);
+            using var a = AdminAiReviewTests.Admin(first, access.Token());
+            using var b = AdminAiReviewTests.Admin(second, access.Token());
+            const string path = "/admin/settings/hosted-ai";
+            Dictionary<string, string> Save(string key) => new() { ["intent"] = "save", ["apiKey"] = key, ["reason"] = "Test rotation" };
+            var results = await Task.WhenAll(
+                AdminAiReviewTests.PostForm(a, path, Save("fixture-hosted-first-origin")),
+                AdminAiReviewTests.PostForm(b, path, Save("fixture-hosted-second-origin")));
+            Assert.All(results, response => Assert.Equal(HttpStatusCode.Found, response.StatusCode));
+            using var scopeA = first.Factory.Services.CreateScope();
+            var dbA = scopeA.ServiceProvider.GetRequiredService<CatalogDb>();
+            var storeA = scopeA.ServiceProvider.GetRequiredService<HostedAiKeyStore>();
+            Assert.Single(await dbA.HostedAiKeys.AsNoTracking().ToListAsync());
+            Assert.Equal(2, await dbA.Audit.CountAsync(audit => audit.Action == "hosted_ai_key_saved"));
+            var old = (await storeA.ReadCredentialAsync(dbA, default))!;
+            const string replacement = "fixture-hosted-key-replacement";
+            Assert.Equal(HttpStatusCode.Found, (await AdminAiReviewTests.PostForm(b, path, Save(replacement))).StatusCode);
+            await storeA.MarkRejectedAsync(dbA, old, default);
+            Assert.Equal(replacement, await storeA.ReadActiveKeyAsync(dbA, default));
+            Assert.Null((await storeA.GetStatusAsync(dbA, default)).RejectedAt);
+            await storeA.RecordUsedAsync(dbA, old, default);
+            Assert.Null((await storeA.GetStatusAsync(dbA, default)).LastUsedAt);
+        }
+        finally
+        {
+            await using var drop = new NpgsqlCommand($"DROP DATABASE {name} WITH (FORCE)", owner);
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
     [IsolatedPostgresFact]
     public async Task AV_11_18_two_origins_serialize_quota_key_lifecycle_and_atomic_application()
     {

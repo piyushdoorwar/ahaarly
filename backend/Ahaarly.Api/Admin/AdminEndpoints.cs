@@ -71,6 +71,7 @@ internal static class AdminEndpoints
         admin.MapPost("/review/bulk", BulkApprove);
         admin.MapAdminAi();
         admin.MapAdminVouchers();
+        admin.MapAdminHostedAi();
         admin.MapGet("/reports", async (HttpContext http, CatalogDb db, CancellationToken ct) =>
         {
             var page = Page(http);

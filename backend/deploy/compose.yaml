@@ -9,6 +9,8 @@ services:
       CloudflareAccess__Audience: ${CLOUDFLARE_ACCESS_AUDIENCE:-}
       Admin__AllowedEmails: ${AHAARLY_ADMIN_ALLOWED_EMAILS:-}
       AdminAi__KeyEncryptionKey: ${AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY:-}
+      HostedAi__KeyEncryptionKey: ${AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY:-}
+      HostedAi__VoucherPepper: ${AHAARLY_HOSTED_AI_VOUCHER_PEPPER:-}
       AdminAi__DefaultModel: ${AHAARLY_ADMIN_AI_DEFAULT_MODEL:-}
       AdminAi__DailyChecks: ${AHAARLY_ADMIN_AI_DAILY_CHECKS:-50}
       Catalog__DailyDraftLimit: ${AHAARLY_CATALOG_DAILY_DRAFT_LIMIT:-20}

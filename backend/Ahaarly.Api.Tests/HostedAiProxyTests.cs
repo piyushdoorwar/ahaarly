@@ -548,6 +548,67 @@ public sealed class HostedAiProxyTests
     }
 
     [Fact]
+    public async Task HA_31_delayed_auth_failure_for_rotated_key_does_not_pause_replacement()
+    {
+        var (origin, transport, _, bearer) = await CreateHarnessAsync();
+        await using var disposeOrigin = origin;
+        using var client = origin.Factory.CreateClient();
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var ledger = scope.ServiceProvider.GetRequiredService<CreditsLedger>();
+            await ledger.GrantCreditsAsync(db, (await db.Users.SingleAsync()).Id, 5_000_000, 30,
+                "voucher", "v-rotate", null, null, "grant", default);
+        }
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.Handler = async (_, ct) =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(ct);
+            return new HostedUpstreamResponse
+            {
+                StatusCode = HttpStatusCode.Unauthorized,
+                ContentType = "application/json",
+                BodyStream = new MemoryStream("{}"u8.ToArray()),
+            };
+        };
+        var pending = client.SendAsync(BuildProxyPost(bearer, ValidChatJson(), Guid.NewGuid()));
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            using var scope = origin.Factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var store = scope.ServiceProvider.GetRequiredService<HostedAiKeyStore>();
+            var gateway = scope.ServiceProvider.GetRequiredService<IAnthropicGateway>();
+            Assert.Equal(HostedKeySaveOutcome.Saved, await store.SaveKeyAsync(db, gateway,
+                "op@example.com", "hosted-upstream-credential-replacement", "Rotate", default));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        using var oldResponse = await pending;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, oldResponse.StatusCode);
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var store = scope.ServiceProvider.GetRequiredService<HostedAiKeyStore>();
+            Assert.Null((await store.GetStatusAsync(db, default)).RejectedAt);
+            Assert.Equal("hosted-upstream-credential-replacement", await store.ReadActiveKeyAsync(db, default));
+        }
+        transport.Handler = (_, _) => Task.FromResult(new HostedUpstreamResponse
+        {
+            StatusCode = (HttpStatusCode)529,
+            ContentType = "application/json",
+            BodyStream = new MemoryStream("{}"u8.ToArray()),
+        });
+        using var next = await client.SendAsync(BuildProxyPost(bearer, ValidChatJson(), Guid.NewGuid()));
+        Assert.Equal((HttpStatusCode)529, next.StatusCode);
+        Assert.Equal("hosted-upstream-credential-replacement", transport.Received.Last().ApiKey);
+    }
+
+    [Fact]
     public async Task HA_14_idle_timeout_and_client_cancel_cancel_upstream_and_settle_input_plus_estimated_output()
     {
         var (origin, transport, _, bearer) = await CreateHarnessAsync(idleTimeout: TimeSpan.FromMilliseconds(150));

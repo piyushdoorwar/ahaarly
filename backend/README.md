@@ -82,6 +82,19 @@ the repo or the database. Losing or changing it means operators save their keys 
 Access application for compatible MCP clients. The origin validates the signed
 `Cf-Access-Jwt-Assertion` on each request.
 
+For **Hosted AI** (spec 24), configure two independent, stable 32-byte base64 secrets
+in the GitHub `production` environment (or the VM's `runtime.env`):
+`AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY` for AES-GCM key sealing and
+`AHAARLY_HOSTED_AI_VOUCHER_PEPPER` for voucher hashes. Generate each separately
+with `openssl rand -base64 32`. Never commit either value. Do not rotate the voucher
+pepper casually: existing voucher hashes would no longer match, and replacing the
+encryption secret requires saving the hosted key again. The API deploy carries them
+through the existing private admin configuration path; unset inputs keep the VM
+configuration. After deployment, open `/admin/settings/hosted-ai` and verify/save the
+production Anthropic key there, not in CI secrets. Set the dedicated Anthropic
+workspace's monthly spend limit in the Anthropic Console (HA-32) and record the
+workspace and limit in the project decisions without any credentials.
+
 Android uses the signed-in catalog capability to show **Add products**. Operators
 in the admin allowlist can seed immediately. Set `AHAARLY_CATALOG_SEEDER_EMAILS` in
 `runtime.env` to invite other verified Google accounts (comma-separated). Seeding
