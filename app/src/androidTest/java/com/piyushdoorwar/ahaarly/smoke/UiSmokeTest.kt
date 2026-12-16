@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.smoke
 
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
@@ -13,7 +14,9 @@ import com.piyushdoorwar.ahaarly.ui.components.CaptureSheet
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.net.Uri
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -742,7 +745,11 @@ class UiSmokeTest {
         val file = File(context.cacheDir, "invented-preview-photo.jpg")
         compose.setContent {
             AhaarlyTheme(darkTheme = false) {
-                ComposerPhotoActions(file, 1, true, onOpen = { opens++ }, onRemove = { removals++ })
+                // The test root imposes tight screen-size constraints; the composer's real parent
+                // (a Row) is loose, so relax them or the 68 dp box would stretch to the screen.
+                Box(Modifier.wrapContentSize(Alignment.TopStart)) {
+                    ComposerPhotoActions(file, 1, true, onOpen = { opens++ }, onRemove = { removals++ })
+                }
             }
         }
         val open = compose.onNodeWithContentDescription("Open photo 1")
