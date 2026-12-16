@@ -17,6 +17,7 @@ class CreditsSummaryTest {
                 "remainingCapMicro":6500000,"resetsAt":"2026-12-16T18:30:00Z"},
               "approximateCosts":{"available":true,"note":null,"typedMealMicro":120000,
                 "mealPhotoMicro":450000,"barcodeWebSearchMicro":null},
+              "currentTermsVersion":"2026-12-16","termsAccepted":false,
               "hostedAiAvailable":false
             }""".trimIndent(),
         )
@@ -27,6 +28,8 @@ class CreditsSummaryTest {
         assertEquals(3_500_000L, summary.today.usedMicro)
         assertEquals(120_000L, summary.approximateCosts.typedMealMicro)
         assertEquals(null, summary.approximateCosts.barcodeWebSearchMicro)
+        assertEquals("2026-12-16", summary.currentTermsVersion)
+        assertEquals(false, summary.termsAccepted)
     }
 
     @Test

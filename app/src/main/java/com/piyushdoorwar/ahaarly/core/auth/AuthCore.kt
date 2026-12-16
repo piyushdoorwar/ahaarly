@@ -25,7 +25,9 @@ object AuthUrls {
         if (!uri.host.equals(AuthConfig.ORIGIN_HOST, ignoreCase = true)) return false
         if (uri.port != -1 && uri.port != 443) return false
         val rawPath = uri.rawPath ?: return false
-        val allowedPath = rawPath.startsWith("/api/v1/") || rawPath == "/api/credits"
+        val allowedPath = rawPath.startsWith("/api/v1/") ||
+            rawPath == "/api/credits" ||
+            rawPath == "/api/credits/vouchers/redeem"
         if (!allowedPath || rawPath.contains("..") || rawPath.contains("%2e", ignoreCase = true)) {
             return false
         }

@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.settings
 import com.piyushdoorwar.ahaarly.core.credits.ApproximateCreditCosts
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
 import com.piyushdoorwar.ahaarly.core.credits.DailyCreditUse
+import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,6 +15,8 @@ class CreditsLoadStateTest {
         lots = emptyList(),
         today = DailyCreditUse(0, 1_000_000, 1_000_000, "2026-12-17T18:30:00Z"),
         approximateCosts = ApproximateCreditCosts(available = false, note = "Costs depend on use"),
+        currentTermsVersion = "2026-12-16",
+        termsAccepted = false,
     )
 
     @Test
@@ -51,5 +54,40 @@ class CreditsLoadStateTest {
         assertEquals("Sign in again to view credits.", creditsLoadError(403))
         assertEquals("Couldn't load credits. Check your connection and retry.", creditsLoadError(500))
         assertEquals("Couldn't load credits. Check your connection and retry.", creditsLoadError(null))
+    }
+
+    @Test
+    fun `HA-41 redemption outcomes preserve receipt and require renewed consent after a version conflict`() {
+        val receipt = VoucherRedemptionReceipt(
+            creditsAdded = 100,
+            creditsAddedMicro = 100_000_000,
+            expiresAt = "2027-02-14T18:29:59Z",
+            debtRepaidMicro = 0,
+            balanceMicro = 100_000_000,
+            balanceCredits = 100,
+            acceptedTermsVersion = "2026-12-16",
+        )
+        val success = VoucherRedemptionState().withCode("AHRL-1234-5678-9ABC").started().succeeded(receipt)
+        val conflict = VoucherRedemptionState().withCode("AHRL-1234-5678-9ABC").started()
+            .failed("Review the current Terms again.", termsVersionConflict = true)
+
+        assertFalse(success.submitting)
+        assertEquals(receipt, success.receipt)
+        assertEquals("", success.code)
+        assertTrue(conflict.termsVersionConflict)
+        assertEquals(null, conflict.receipt)
+        assertEquals("AHRL-1234-5678-9ABC", conflict.code)
+    }
+
+    @Test
+    fun `HA-41 redemption errors are generic and include safe rate-limit timing`() {
+        assertEquals("This code can't be used", voucherRedemptionError(400, "voucher_invalid", null))
+        assertEquals("Voucher redemption isn't available yet.", voucherRedemptionError(404, "not_found", null))
+        assertEquals("Voucher redemption is unavailable right now.", voucherRedemptionError(503, "service_unavailable", null))
+        assertEquals("Too many requests. Try again in 2 minutes.", voucherRedemptionError(429, "rate_limited", 61))
+        assertEquals(
+            "Couldn't redeem the voucher. Your code is still here; retry when online.",
+            voucherRedemptionError(500, "secret_server_detail", null),
+        )
     }
 }

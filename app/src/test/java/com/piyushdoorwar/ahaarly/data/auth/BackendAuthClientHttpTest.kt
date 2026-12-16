@@ -172,6 +172,39 @@ class BackendAuthClientHttpTest {
         assertEquals("", sent.body)
     }
 
+    @Test fun `HA-41 voucher redemption sends entered code and accepted Terms only to authenticated route`() = runBlocking {
+        replies.add(Response(200, """{
+          "creditsAdded":100,"creditsAddedMicro":100000000,
+          "expiresAt":"2027-02-14T18:29:59Z","debtRepaidMicro":0,
+          "balanceMicro":100000000,"balanceCredits":100,
+          "acceptedTermsVersion":"2026-12-16"
+        }"""))
+
+        val receipt = client.redeemVoucher(session, " ahrl 1234 5678 9abc ", "2026-12-16")
+
+        assertEquals(100, receipt.creditsAdded)
+        assertEquals("2026-12-16", receipt.acceptedTermsVersion)
+        val sent = request()
+        assertEquals("POST", sent.method)
+        assertEquals("/api/credits/vouchers/redeem", sent.path)
+        assertEquals("Bearer $session", sent.authorization)
+        val body = Json.parseToJsonElement(sent.body).jsonObject
+        assertEquals(" ahrl 1234 5678 9abc ", body.getValue("code").jsonPrimitive.content)
+        assertEquals("2026-12-16", body.getValue("acceptedTermsVersion").jsonPrimitive.content)
+    }
+
+    @Test fun `HA-70b Terms conflict exposes only the authoritative current Terms version`() = runBlocking {
+        replies.add(Response(409,
+            """{"error":"terms_required","currentTermsVersion":"2026-12-17"}"""))
+
+        val error = failure { client.redeemVoucher(session, "AHRL-1234-5678-9ABC", "2026-12-16") }
+
+        assertEquals(409, error.statusCode)
+        assertEquals("terms_required", error.errorCode)
+        assertEquals("2026-12-17", error.currentTermsVersion)
+        assertEquals("/api/credits/vouchers/redeem", request().path)
+    }
+
     @Test fun `RL-26 SC-09 daily quota is terminal but transient failures retry the identical draft`() = runBlocking {
         val draft = """{"name":"Invented food"}"""
         for ((status, code) in listOf(400 to "invalid_product_fields", 401 to "session_expired",

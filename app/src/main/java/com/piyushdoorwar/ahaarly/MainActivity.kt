@@ -65,6 +65,7 @@ import com.piyushdoorwar.ahaarly.ui.settings.BackupStartup
 import com.piyushdoorwar.ahaarly.ui.settings.BackupViewModel
 import com.piyushdoorwar.ahaarly.ui.settings.HealthConnectScreen
 import com.piyushdoorwar.ahaarly.ui.settings.CreditsScreen
+import com.piyushdoorwar.ahaarly.ui.settings.VoucherRedemptionScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
 import com.piyushdoorwar.ahaarly.ui.settings.UsageScreen
@@ -386,7 +387,27 @@ class MainActivity : ComponentActivity() {
                         HealthConnectScreen(settings, { nav.popFrom(entry) }, ::startActivity)
                     }
                     composable("credits") { entry ->
-                        CreditsScreen(settings, { nav.popFrom(entry) }, { nav.navigate("usage") })
+                        CreditsScreen(
+                            settings,
+                            { nav.popFrom(entry) },
+                            { nav.navigate("usage") },
+                            {
+                                settings.clearVoucherRedemption()
+                                nav.navigate("voucher_redemption")
+                            },
+                        )
+                    }
+                    composable("voucher_redemption") { entry ->
+                        VoucherRedemptionScreen(
+                            settings,
+                            onBack = { nav.popFrom(entry) },
+                            onOpenTerms = {
+                                startActivity(Intent(
+                                    Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://ahaarly.piyushdoorwar.com/terms/"),
+                                ))
+                            },
+                        )
                     }
                     composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
                     composable("profile") { entry ->

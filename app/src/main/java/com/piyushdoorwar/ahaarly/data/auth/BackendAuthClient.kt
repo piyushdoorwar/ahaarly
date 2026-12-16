@@ -13,6 +13,8 @@ import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
+import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
+import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionRequest
 import com.piyushdoorwar.ahaarly.core.update.AppVersion
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import java.io.ByteArrayOutputStream
@@ -61,7 +63,8 @@ class BackendAuthClient internal constructor(
     constructor(version: String?, versionGate: BackendVersionGate, baseUrl: String = AuthConfig.BASE_URL) :
         this(version, versionGate, baseUrl, { it.openConnection() as HttpURLConnection })
     class AuthHttpException(val statusCode: Int, val errorCode: String?, val deletion: DeletionNotice? = null,
-        val retryAfterSeconds: Long? = null, val waitlist: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt? = null) :
+        val retryAfterSeconds: Long? = null, val waitlist: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt? = null,
+        val currentTermsVersion: String? = null) :
         IOException("HTTP $statusCode") {
         fun retryMessage(): String = com.piyushdoorwar.ahaarly.core.auth.RateLimitMessage.text(retryAfterSeconds)
     }
@@ -97,6 +100,20 @@ class BackendAuthClient internal constructor(
             path = "/api/credits",
             bearerToken = sessionToken,
             jsonBody = null,
+        ))
+    }
+
+    suspend fun redeemVoucher(
+        sessionToken: String,
+        code: String,
+        acceptedTermsVersion: String?,
+    ): VoucherRedemptionReceipt = withContext(Dispatchers.IO) {
+        val body = Json.encodeToString(VoucherRedemptionRequest(code, acceptedTermsVersion))
+        VoucherRedemptionReceipt.decode(request(
+            method = "POST",
+            path = "/api/credits/vouchers/redeem",
+            bearerToken = sessionToken,
+            jsonBody = body,
         ))
     }
 
@@ -203,11 +220,18 @@ class BackendAuthClient internal constructor(
                 return conn.inputStream.use { it.readBoundedString() }
             }
             val errorText = conn.errorStream?.use { it.readBoundedString() }
+            val errorCode = AuthCodec.decodeErrorCode(errorText)
+            val currentTermsVersion = if (code == HttpURLConnection.HTTP_CONFLICT && errorCode == "terms_required") {
+                runCatching {
+                    Json.parseToJsonElement(errorText.orEmpty()).jsonObject["currentTermsVersion"]?.jsonPrimitive?.content
+                }.getOrNull()
+            } else null
             val retryAfter = if (code == 429) com.piyushdoorwar.ahaarly.core.auth.RateLimitMessage
                 .seconds(conn.getHeaderField("Retry-After")) else null
-            throw AuthHttpException(code, AuthCodec.decodeErrorCode(errorText),
+            throw AuthHttpException(code, errorCode,
                 AuthCodec.decodeDeletionNotice(errorText), retryAfter,
-                if (code == 403) AuthCodec.decodeWaitlist(errorText) else null)
+                if (code == 403) AuthCodec.decodeWaitlist(errorText) else null,
+                currentTermsVersion)
         } finally {
             conn.disconnect()
         }

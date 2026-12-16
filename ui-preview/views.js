@@ -1183,6 +1183,9 @@ const Ahaarly = (() => {
       case "credits": return screen("Credits", [
         statusCard(statusHeading("Available balance", "125 credits"),
           infoNote("Credits are Ahaarly's unit and have no cash value.")),
+        button("Redeem voucher", ["go", "redeemVoucher", {
+          termsAccepted: false, currentTermsVersion: "2026-12-16"
+        }], "primary", true),
         section("Today's use",
           row("between", t("Used", "bodyMedium"), t("3.50 of 10.00 credits", "bodyMedium", "muted")),
           t("Remaining today: 6.50 credits · resets at 12:00 AM IST", "bodyMedium", "muted")),
@@ -1195,6 +1198,26 @@ const Ahaarly = (() => {
             t("12.00 credits", "bodyMedium", "muted"))),
         link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
       ], {...opts, className:"settings-subpage"});
+      case "redeemVoucher": {
+        const data = ui.data || {};
+        const needsTerms = !data.termsAccepted;
+        const checked = Boolean(data.voucherTermsChecked);
+        const error = data.voucherError;
+        return screen("Redeem voucher", [
+          t("Enter your voucher code.", "bodyMedium", "muted"),
+          {...field("Voucher code", "voucherCode", ui.fields?.voucherCode || ""),
+            disabled: Boolean(data.voucherBusy)},
+          needsTerms && node("voucherTermsConsent", {
+            checked, disabled: Boolean(data.voucherBusy)
+          }),
+          needsTerms && link("Read the updated Terms of Service", "", open("terms"), "", "info"),
+          error && t(error, "bodyMedium", "warning"),
+          data.voucherSuccess && statusLine(data.voucherSuccess, "done"),
+          button(data.voucherBusy ? "Redeeming…" : "Redeem",
+            data.voucherBusy || (needsTerms && !checked) ? null : ["redeemVoucher"],
+            "primary", true)
+        ], {...opts, className:"settings-subpage"});
+      }
       case "ai": return screen("AI setup", [
         // ST-16 / ST-18, as in the app: shown while no key is saved.
         !sx.key && section("AI is optional", t("Ahaarly's nutrition figures are estimates, not medical advice."),

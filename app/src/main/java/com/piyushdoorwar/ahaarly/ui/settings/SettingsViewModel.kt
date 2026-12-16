@@ -38,6 +38,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val key = _key.asStateFlow()
     private val _credits = MutableStateFlow(CreditsLoadState())
     val credits = _credits.asStateFlow()
+    private val _voucherRedemption = MutableStateFlow(VoucherRedemptionState())
+    val voucherRedemption = _voucherRedemption.asStateFlow()
+    private var creditsRefreshRequestId = 0L
     private val _keyRemoval = MutableStateFlow(KeyRemovalFeedback())
     val keyRemoval = _keyRemoval.asStateFlow()
     private val _permissions = MutableStateFlow<Set<String>>(emptySet())
@@ -68,24 +71,104 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun refreshCredits() {
-        if (_credits.value.loading) return
+    fun refreshCredits(force: Boolean = false) {
+        if (_credits.value.loading && !force) return
+        val requestId = ++creditsRefreshRequestId
         _credits.value = _credits.value.refreshing()
         viewModelScope.launch {
             try {
                 val session = container.sessions.useSaved()
                 if (session.isNullOrBlank()) {
-                    _credits.value = _credits.value.failed("Sign in again to view credits.")
+                    if (requestId == creditsRefreshRequestId) {
+                        _credits.value = _credits.value.failed("Sign in again to view credits.")
+                    }
                     return@launch
                 }
-                _credits.value = _credits.value.loaded(container.authClient.fetchCreditsSummary(session))
+                val summary = container.authClient.fetchCreditsSummary(session)
+                if (requestId == creditsRefreshRequestId) _credits.value = _credits.value.loaded(summary)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
-                _credits.value = _credits.value.failed(creditsLoadError(e.statusCode))
+                if (requestId == creditsRefreshRequestId) {
+                    _credits.value = _credits.value.failed(creditsLoadError(e.statusCode))
+                }
             } catch (_: Exception) {
-                _credits.value = _credits.value.failed(creditsLoadError(null))
+                if (requestId == creditsRefreshRequestId) _credits.value = _credits.value.failed(creditsLoadError(null))
             }
+        }
+    }
+
+    fun clearVoucherRedemption() {
+        if (!_voucherRedemption.value.submitting) _voucherRedemption.value = VoucherRedemptionState()
+    }
+
+    fun updateVoucherCode(code: String) {
+        _voucherRedemption.value = _voucherRedemption.value.withCode(code)
+    }
+
+    fun redeemVoucher(acceptedTermsVersion: String?) {
+        val currentRedemption = _voucherRedemption.value
+        val code = currentRedemption.code
+        if (currentRedemption.submitting || currentRedemption.receipt != null) return
+        if (code.isBlank()) {
+            _voucherRedemption.value = currentRedemption.failed("Enter a voucher code.")
+            return
+        }
+        _voucherRedemption.value = currentRedemption.started()
+        viewModelScope.launch {
+            try {
+                val session = container.sessions.useSaved()
+                if (session.isNullOrBlank()) {
+                    _voucherRedemption.value = _voucherRedemption.value.failed("Sign in again to redeem a voucher.")
+                    return@launch
+                }
+                val receipt = container.authClient.redeemVoucher(session, code, acceptedTermsVersion)
+                _voucherRedemption.value = _voucherRedemption.value.succeeded(receipt)
+                _credits.value = _credits.value.copy(
+                    summary = _credits.value.summary?.copy(
+                        balanceCredits = receipt.balanceCredits,
+                        currentTermsVersion = receipt.acceptedTermsVersion,
+                        termsAccepted = true,
+                    ),
+                    loading = false,
+                    error = null,
+                )
+                refreshCredits(force = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
+                if (e.statusCode == 409 && e.errorCode == "terms_required") {
+                    val latestVersion = e.currentTermsVersion
+                    if (!latestVersion.isNullOrBlank()) {
+                        _credits.value = _credits.value.copy(
+                            summary = _credits.value.summary?.copy(
+                                currentTermsVersion = latestVersion,
+                                termsAccepted = false,
+                            ),
+                            error = null,
+                        )
+                    }
+                    _voucherRedemption.value = _voucherRedemption.value.failed(
+                        "The Terms changed. Review and accept the current version before redeeming.",
+                        termsVersionConflict = true,
+                    )
+                    refreshCredits(force = true)
+                } else {
+                    _voucherRedemption.value = _voucherRedemption.value.failed(
+                        voucherRedemptionError(e.statusCode, e.errorCode, e.retryAfterSeconds),
+                    )
+                }
+            } catch (_: Exception) {
+                _voucherRedemption.value = _voucherRedemption.value.failed(
+                    "Couldn't redeem the voucher. Your code is still here; retry when online.",
+                )
+            }
+        }
+    }
+
+    fun clearVoucherRedemptionError() {
+        if (!_voucherRedemption.value.submitting && _voucherRedemption.value.receipt == null) {
+            _voucherRedemption.value = _voucherRedemption.value.copy(error = null, termsVersionConflict = false)
         }
     }
 

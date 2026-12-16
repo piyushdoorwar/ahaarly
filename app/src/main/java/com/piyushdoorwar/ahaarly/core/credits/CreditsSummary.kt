@@ -6,17 +6,41 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
+private val creditsJson = Json { ignoreUnknownKeys = true }
+
 @Serializable
 data class CreditsSummary(
     val balanceCredits: Long,
     val lots: List<CreditLot>,
     val today: DailyCreditUse,
     val approximateCosts: ApproximateCreditCosts,
+    val currentTermsVersion: String,
+    val termsAccepted: Boolean,
 ) {
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        fun decode(raw: String): CreditsSummary = creditsJson.decodeFromString(raw)
+    }
+}
 
-        fun decode(raw: String): CreditsSummary = json.decodeFromString(raw)
+@Serializable
+data class VoucherRedemptionRequest(
+    val code: String,
+    val acceptedTermsVersion: String? = null,
+)
+
+@Serializable
+data class VoucherRedemptionReceipt(
+    val creditsAdded: Int,
+    val creditsAddedMicro: Long,
+    val expiresAt: String,
+    val debtRepaidMicro: Long,
+    val balanceMicro: Long,
+    val balanceCredits: Long,
+    val acceptedTermsVersion: String,
+) {
+    companion object {
+        fun decode(raw: String): VoucherRedemptionReceipt =
+            creditsJson.decodeFromString(raw)
     }
 }
 

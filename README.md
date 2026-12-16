@@ -85,7 +85,7 @@ flowchart TB
     end
 
     Core <-->|"Session-authenticated account / catalog APIs"| Edge
-    UI -.->|"HA-15 credits summary · API route not deployed"| Edge
+    UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes not deployed"| Edge
     UI -->|"Explicit reply reports"| Edge
     UI -->|"Scrubbed app diagnostics and anonymous AI summaries"| Worker
     Visitor --> Edge
@@ -310,7 +310,7 @@ unavailable without the isolated context. There is no foreground dependency on l
 | Accounts and catalog | Google sessions, admission/waitlist, reviewed products, protected admin, MCP, reply reports and account deletion | Account/capacity and rollout checks follow the specs. |
 | Observability | Edge diagnostics, backend metrics, anonymous AI summaries, dashboard definitions | New audience/learning dashboards and live data sources require their documented acceptance; no trusted learning cohort adapter. |
 | Controlled AI improvement | Isolated draft lifecycle, offline evaluation, review, worker restrictions, retention, monitoring and guarded execution foundations | Default-off; no production learning, autonomous prompt promotion or remote registry. |
-| Hosted AI and credits | Not deployed or release-ready. Backend ledger, proxy, summary and voucher endpoints are partially implemented in the repository; the Android HA-15 credits-summary client and screen are implemented, while Claude still uses the user's key | Phase 1 remains planned (dashed in the Mermaid reference) until Android cutover, deployment and live acceptance. Voucher redemption and Play Billing are not built. No Redis. |
+| Hosted AI and credits | Not deployed or release-ready. Backend ledger, proxy, summary and voucher endpoints are partially implemented in the repository; Android HA-15 summary and HA-41 voucher UI/client with Terms acceptance are implemented, while Claude still uses the user's key | Phase 1 remains planned (dashed in the Mermaid reference) until Android cutover, route deployment and live acceptance. Post-reply refresh and Play Billing are not built. No Redis. |
 
 ### Architecture references
 

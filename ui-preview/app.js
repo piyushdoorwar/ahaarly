@@ -483,6 +483,11 @@ function block(d) {
       input.addEventListener("change",()=>dispatch(["togglePreviewTerms",input.checked]));
       return add(label,[input,el("span","","I am 18 or older and I agree to the Terms of Service and Privacy Policy")]);
     }
+    case "voucherTermsConsent": {
+      const label=el("label","terms-check");const input=el("input");input.type="checkbox";input.checked=d.checked;input.disabled=d.disabled;
+      input.addEventListener("change",()=>dispatch(["toggleVoucherTerms",input.checked]));
+      return add(label,[input,el("span","","I agree to the updated Terms of Service")]);
+    }
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
     case "chip": {
       const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action,
@@ -1984,6 +1989,7 @@ function dispatch(action) {
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
+  if(ui.page==="redeemVoucher"&&ui.data?.voucherBusy&&["back","close","go"].includes(id))return;
   if(ui.busy?.operation==="profileSave"){if(id==="back"||id==="close")notify(V.busyReason(ui));return;}
   if(ui.termsGate?.pending){if(id==="back"||id==="close")notify("Wait for agreement to finish.");return;}
   if(ui.termsGate&&!["togglePreviewTerms","acceptPreviewTerms","declinePreviewTerms","open","close","back","signOut","demoAccountDeletion"].includes(id))return;
@@ -1993,6 +1999,18 @@ function dispatch(action) {
   if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive","removeKey"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
+    case "toggleVoucherTerms":
+      if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy){ui.data.voucherTermsChecked=!!a;draw();}
+      break;
+    case "redeemVoucher":
+      if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy&&
+        (ui.data?.termsAccepted||ui.data?.voucherTermsChecked)){
+        const owner=ui.data;owner.voucherBusy=true;owner.voucherError="";draw();
+        setTimeout(()=>{if(ui.page==="redeemVoucher"&&ui.data===owner){
+          owner.voucherBusy=false;owner.voucherError="This code can't be used";draw();
+        }},350);
+      }
+      break;
     case "back": back(); break;
     case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
     case "togglePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)ui.termsGate.checked=!!a;break;

@@ -6,19 +6,20 @@ Status: Approved (ST-21 preference feedback, LI-14 label insights preference, ST
 
 When spec 24 phase 1 ships, **AI setup becomes Credits** (HA-70) and these change:
 
-The current HA-15 implementation adds an authenticated, read-only Credits summary page
-alongside the existing AI setup. Voucher redemption, hosted Claude requests and replacing
-the API-key flow remain unimplemented; this additive page is not the phase 1 release
-behavior. Terms: no additional change beyond spec 24 HA-82.
+The HA-15 implementation adds an authenticated, read-only Credits summary page alongside
+the existing AI setup. The HA-41/HA-70a/b voucher UI, authenticated client and Terms
+consent gate are also implemented in the repository. Neither credits route is deployed;
+hosted Claude requests and replacing the API-key flow remain unimplemented, so this is not
+the phase 1 release behavior. Terms and Privacy Policy have been updated for HA-82/HA-83.
 
-The next HA-41/HA-70a/b slice adds a dedicated voucher subpage. It keeps the entered code
+The voucher subpage keeps the entered code
 only in memory, displays the same generic invalid-code result for every unusable voucher,
 and shows a success receipt before refreshing the balance and lots. When HA-15 says the
 current Terms version is not accepted, the subpage requires an unchecked consent checkbox
 and a current Terms link before enabling Redeem. Consent is sent with the redemption and
 is confirmed only when the server confirms the transaction. A Terms-version conflict
 retains the code but clears consent and requires review again. See [spec 24](24-hosted-ai-credits.md#app-phase-1).
-The implementation must update the Terms and Privacy Policy as required by HA-82/HA-83.
+Repository implementation is not deployed or live-accepted.
 
 - ST-01..ST-05b, ST-05a, ST-07 and ST-22's key states are removed: there is no key field,
   Test key, Replace or Remove key, and no Models API refresh (HA-01, HA-03).

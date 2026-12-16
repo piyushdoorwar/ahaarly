@@ -33,7 +33,12 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-internal fun CreditsScreen(vm: SettingsViewModel, onBack: () -> Unit, onUsage: () -> Unit) {
+internal fun CreditsScreen(
+    vm: SettingsViewModel,
+    onBack: () -> Unit,
+    onUsage: () -> Unit,
+    onRedeemVoucher: () -> Unit,
+) {
     val state by vm.credits.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshCredits() }
     val colors = LocalAhaarlyColors.current
@@ -52,6 +57,14 @@ internal fun CreditsScreen(vm: SettingsViewModel, onBack: () -> Unit, onUsage: (
                 }
                 else -> CreditsSummaryContent(state, vm::refreshCredits)
             }
+        }
+        item {
+            AppNavigationRow(
+                "Redeem voucher",
+                onRedeemVoucher,
+                "Add credits using a voucher",
+                icon = AppIcons.add,
+            )
         }
         item { AppNavigationRow("Usage", onUsage, "AI requests and token use", icon = AppIcons.dashboard) }
     }

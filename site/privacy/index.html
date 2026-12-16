@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Ahaarly privacy policy. How Ahaarly handles Google sign-in, your local food log, barcode lookups, optional Drive backups, and Health Connect." />
+    <meta name="description" content="Ahaarly privacy policy. How Ahaarly handles Google sign-in, local nutrition data, hosted AI credits, barcode lookups, Drive backups, and Health Connect." />
     <meta name="author" content="Piyush Doorwar" />
     <meta name="application-name" content="Ahaarly" />
     <meta name="robots" content="index, follow" />
@@ -66,7 +66,7 @@
             Ahaarly keeps your food log on your phone and asks for a verified Google account
             to sign in. This policy covers the app and its download site.
           </p>
-          <p class="updated">Last updated 15 December 2026</p>
+          <p class="updated">Last updated 16 December 2026</p>
         </div>
       </section>
 
@@ -76,7 +76,7 @@
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-shield" /></svg>In short</h2>
             <ul>
               <li>Your food and drink logs stay on your phone. You can opt in to backups in your own Google Drive.</li>
-              <li>Text and photos you send go to Anthropic's API, with your own API key, so Claude can estimate nutrition.</li>
+              <li>AI requests go to Anthropic directly with your key in the current app, or through Ahaarly's API when hosted AI is available.</li>
               <li>Nutrition you confirm is written to Health Connect on your phone.</li>
               <li>Once a day the app reads a small version file from this website to check for updates. You can turn this off.</li>
               <li>The app has no ads or third-party tracking SDKs. Anonymous diagnostics and feature usage counts are on by default and can be turned off in Settings. This website counts visits with cookieless Cloudflare Web Analytics.</li>
@@ -90,8 +90,8 @@
             the app's private storage. Photos are deleted after 30 days by default (you can change
             this). Android system backup is turned off for the app; you can export a backup file
             yourself.</p>
-            <p>Your Anthropic API key is encrypted with a key held in the Android Keystore. It is
-            never logged, never put in backups and never sent anywhere except to Anthropic.</p>
+            <p>Your Anthropic API key, when used, is encrypted with a key held in the Android
+            Keystore. It is never logged, never put in backups and is sent only to Anthropic.</p>
           </section>
 
           <section class="prose-card">
@@ -101,10 +101,18 @@
             details you choose to add, including birth year, sex, goals, daily targets and diet
             notes. The server records which setup prompts you've seen, how often you've signed
             in, and when you last used your account. It stores a hash of each session token.
+            If hosted credits are enabled, it also records your accepted Terms version and
+            time, credit balance, voucher redemption records and AI request usage details.
+            When you redeem a voucher, its code is sent to the server for validation; the
+            server stores a keyed hash of issued codes and records the account's redemption,
+            but does not store the code you entered as plain text.
             This installation's food log is tied to the first verified account that signs in.
             Signing out revokes the session when the app can reach the server.</p>
-            <p>Your chat history, food and drink logs, photos, Health Connect records and
-            Anthropic API key stay out of Ahaarly's server.</p>
+            <p>Your chat history, food and drink logs, photos and Health Connect records stay
+            on your phone. Hosted AI requests pass through Ahaarly's server to Anthropic but
+            the request and response content is not stored or logged. The server keeps only
+            usage metadata such as request purpose, model, status, token counts, credits and
+            timing. The current app's Anthropic API key stays out of Ahaarly's server.</p>
             <p><a class="danger-link" href="/delete-account/">Request account deletion</a> in the app or on this website. Your account is suspended pending review; local and Drive data remain under your control. After deletion, a minimal hashed Google identity, reference and dates are kept for 90 days.</p>
           </section>
 
@@ -158,10 +166,13 @@
 
           <section class="prose-card">
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-chat" /></svg>Sent to Anthropic</h2>
-            <p>When you send a message, the app sends recent messages of that chat (text and photos),
-            what you entered under About me, and your saved foods (or, with a large library, only the
-            ones Claude searches for) to Anthropic's API, using your own API key, so Claude can
-            estimate the nutrition. When Claude needs more, the app answers its lookups from your
+            <p>In the current app, when you send a message, the app sends recent messages of that
+            chat (text and photos), what you entered under About me, and your saved foods (or,
+            with a large library, only the ones Claude searches for) directly to Anthropic's API,
+            using your own API key, so Claude can estimate the nutrition. When hosted AI is
+            available, the same request is sent to Ahaarly's API with your Ahaarly session and
+            forwarded to Anthropic using a key managed by Ahaarly. Ahaarly does not store or log
+            the request or response content; it stores only per-request usage metadata. When Claude needs more, the app answers its lookups from your
             phone: your food log for up to 14 days, and body and activity data you chose to share. Photos are resized and stripped of EXIF
             data, including location, before they are stored or sent. Anthropic's handling of that
             data is covered by your agreement with Anthropic and their privacy policy.</p>

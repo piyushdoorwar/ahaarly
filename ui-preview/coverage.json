@@ -91,6 +91,11 @@
       "Preview parity test"
     ],
     [
+      "redeemVoucher",
+      "HA-41, HA-70a/b",
+      "Voucher and Terms-gate preview tests"
+    ],
+    [
       "usage",
       "UL-05a",
       "Browser journey + clear tests"
