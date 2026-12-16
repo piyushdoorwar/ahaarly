@@ -1916,3 +1916,20 @@ the operator). Terms impact: none.
   refills recent rows on the next credits summary refresh; older rows simply show no credits.
   Alternative considered: syncing `credits_micro` in backups (rejected: violates HA-73).
   Terms impact: none (no new server storage or external data flow).
+
+## 2026-12-16 Retire UL-06 USD estimate UI and release guard; keep minimal internal table for telemetry
+
+- **Remove the USD estimate from Usage and remove `scripts/check_pricing_review.py` from RL-21 and `release.yml`, while keeping a minimal `UsagePricing.cost()` table for `LearningSummary` telemetry and offline replay experiments.**
+  Why: with hosted AI (spec 24), Usage shows authoritative server-settled credits (HA-72,
+  UL-07) and the rate card lives on the server (HA-21). Keeping a user-facing USD estimate
+  would conflict with HA-20 ("never shown as money") and require a daily pricing-page check
+  on every tag. However, `LearningExecution` (`core/telemetry/LearningSummary.kt`) computes
+  `knownCostMicros` synchronously at turn completion before `GET /api/credits` settlement
+  arrives, and existing Cloudflare Worker and Grafana telemetry contracts expect micro-USD.
+  Keeping a minimal internal `UsagePricing.cost()` lookup (with no UI formatting, meal
+  averages, console links, or `CHECKED_ON` release blocker) preserves learning telemetry
+  and offline replay tests without leaking USD into the app UI.
+  Alternative considered: replacing `LearningSummary.knownCostMicros` with server credits
+  (rejected for phase 1: settlement is asynchronous after the turn, and changing telemetry
+  units requires coordinated Worker and Grafana dashboard updates).
+  Terms impact: none.

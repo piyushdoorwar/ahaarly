@@ -1,6 +1,6 @@
 # 10 Usage log
 
-Status: Approved (Built except UL-07, which waits for spec 24; UL-05a implemented including LK-25 preview parity and LK-21 modal focus, CI/device/browser acceptance pending)
+Status: Approved (UL-07 implemented, UL-06 retired; UL-05a implemented including LK-25 preview parity and LK-21 modal focus, CI/device/browser acceptance pending)
 
 - UL-01 Every completed API response writes one `usage_log` row from its `usage` and
   `model` (spec 02), with purpose `chat`, `my_food`, or `title`. That includes each request
@@ -18,25 +18,11 @@ Status: Approved (Built except UL-07, which waits for spec 24; UL-05a implemente
   time, purpose, model and input/output tokens. *(test: period totals and buckets)*
 - UL-03 Cache read tokens are shown separately so I can see prompt caching working.
 - ~~UL-04~~ Replaced by UL-06 and UL-07 (PL-Q16): no money amounts in v1.
-- UL-06 **Estimated cost for own-key users (PL-Q16).** For calls made with the user's own
-  key, Usage adds an estimated cost in US dollars for the period, and the average per
-  logged meal, beside the token headline. The estimate multiplies each row's input,
-  output, cache write and cache read tokens by that model's prices from a price table
-  shipped with the app (`core/`, pure Kotlin, with tests). The table is copied from
-  Anthropic's pricing page when a release is built and refreshed every release, never
-  written from memory, and records the date it was checked. The release fails when that
-  date is older than the tagged commit, so the pricing page is reviewed on the day of
-  tagging, as part of the RL-21 preflight. A model missing from the
-  table shows "cost not known" for its rows rather than a guess. The figure is labelled
-  "Estimate. Anthropic's console shows what you are billed", with a link. No other
-  currency is shown. A meal is one distinct food-day/meal-type group of confirmed
-  food entries (including local/sync-failed entries); repeated snacks of the same type
-  on one day count as one group. The average divides all period spend by these groups,
-  including non-AI meals, not a per-request meal attribution. With unknown prices show
-  a known subtotal and no average. With zero meals show no average. Current list rates,
-  not historical invoices; five-minute cache writes, global standard Messages API.
-  Haiku 5.5's long-context tier uses the sum of uncached and cached input tokens.
-  *(test)*
+- ~~UL-06~~ Replaced by UL-07 (24 HA-72): the user-facing USD estimate, average per logged
+  meal, `CostPricingNote` and release pricing-date guard (`scripts/check_pricing_review.py`)
+  are removed. A minimal internal reference table remains in `core/usage/UsagePricing.kt`
+  solely for `LearningSummary` telemetry cost totals (`knownCostMicros`) and offline
+  replay experiments (see `decisions.md` 2026-12-16).
 - UL-07 **Credits, not dollars (24 HA-72).** With spec 24 phase 1 every call is hosted:
   each call row shows the credits it used with two decimals (`credits_micro`, filled from
   the server after settlement), and the period headline is credits used (two decimals).

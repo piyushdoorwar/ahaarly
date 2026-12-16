@@ -70,9 +70,9 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   2. every secret `release.yml` reads exists in the repository (names only, from
      `gh secret list`, compared with the names parsed from the workflow, so the list
      cannot drift);
-  3. the pricing review date (UL-06) is today, after the pricing page was checked;
-  3a. the Terms review date (TM-05) is today, after the Terms were read against every
-     change since the last tag and updated where needed;
+  3. the Terms review date (TM-05) is today, after the Terms were read against every
+     change since the last tag and updated where needed (the former UL-06 pricing-date
+     check is removed because the rate card lives on the server, 24 HA-21);
   4. unit tests for both flavors, lint, `public_guard.py --history`, the SQLite upgrade and
      sync-schema tests, release generator tests and DS-24 acceptance evidence check pass.
      `scripts/check_drive_acceptance.py` verifies the recorded device acceptance against
