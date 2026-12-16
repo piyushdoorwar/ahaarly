@@ -307,6 +307,7 @@ public sealed partial class VoucherAndCreditsEndpointsTests
                 {
                     UserId = userId,
                     ClientRequestId = settledClientReqId,
+                    AnthropicRequestId = "req_fixture_settled_01",
                     Purpose = "chat",
                     Model = "claude-haiku-5-5",
                     Status = "completed",
@@ -354,6 +355,7 @@ public sealed partial class VoucherAndCreditsEndpointsTests
         var recent = updated.GetProperty("recentRequests").EnumerateArray().ToList();
         Assert.Contains(recent, r =>
             r.GetProperty("requestId").GetGuid() == settledClientReqId &&
+            r.GetProperty("anthropicRequestId").GetString() == "req_fixture_settled_01" &&
             r.GetProperty("chargedMicro").GetInt64() == 110_000L);
     }
 }

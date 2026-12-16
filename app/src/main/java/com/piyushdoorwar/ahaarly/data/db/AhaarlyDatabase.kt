@@ -112,6 +112,8 @@ data class UsageRow(
     val prompt_version: String? = null,
     /** DS-02: independent of the device-local auto-incrementing primary key. */
     @ColumnInfo(defaultValue = "''") val uid: String = java.util.UUID.randomUUID().toString(),
+    /** HA-72, UL-07, HA-73: settled charge in micro-credits; device-local and excluded from backup and Drive sync. */
+    @kotlinx.serialization.Transient val credits_micro: Long? = null,
 )
 
 @Entity(tableName = "backup_restore")
@@ -272,6 +274,9 @@ interface DayDao {
     @Query("SELECT * FROM usage_log ORDER BY created_at DESC, id DESC")
     fun observeUsage(): Flow<List<UsageRow>>
 
+    @Query("UPDATE usage_log SET credits_micro = :creditsMicro WHERE request_id = :requestId AND (credits_micro IS NULL OR credits_micro != :creditsMicro)")
+    suspend fun updateUsageCredits(requestId: String, creditsMicro: Long): Int
+
     @Query("SELECT DISTINCT date, meal_type FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed') ORDER BY date")
     fun observeLoggedMealGroups(): Flow<List<LoggedMealGroup>>
 
@@ -284,7 +289,7 @@ data class LoggedMealGroup(val date: String, val meal_type: String)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
     StoredFood::class, ChatActionRow::class, PendingBackupRestore::class,
-    SyncChange::class, SyncClock::class, SyncSetting::class, MyFoodCatalogReceipt::class], version = 10)
+    SyncChange::class, SyncClock::class, SyncSetting::class, MyFoodCatalogReceipt::class], version = 11)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao

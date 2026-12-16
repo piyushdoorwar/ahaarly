@@ -73,7 +73,8 @@ class AppContainer internal constructor(
     val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
         .addMigrations(conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
             usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app), promptVersionMigration(app),
-            syncOutboxMigration(app), com.piyushdoorwar.ahaarly.data.db.myFoodCatalogMigration(app)).addCallback(syncOutboxCallback(app)).build()
+            syncOutboxMigration(app), com.piyushdoorwar.ahaarly.data.db.myFoodCatalogMigration(app),
+            com.piyushdoorwar.ahaarly.data.db.usageCreditsMigration(app)).addCallback(syncOutboxCallback(app)).build()
     val photos = PhotoStore(app)
     val sessions = sessionStore ?: SessionStore(app)
     val versionName = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()

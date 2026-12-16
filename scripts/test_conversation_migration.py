@@ -21,6 +21,23 @@ def create(db, version):
 
 
 class ConversationMigrationTest(unittest.TestCase):
+    def test_ul_07_schema_11_adds_device_local_credits_micro(self):
+        with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
+            create(database, 10)
+            database.executescript((ROOT / "app/src/main/assets/sync_triggers.sql").read_text())
+            create(expected, 11)
+            usage = (1, 100, "chat", "2026-12-16", "claude-haiku-5-5", 10, 20, 30, 40,
+                     "end_turn", "req_ant_01", "text", "v1", "uid-1")
+            database.execute("INSERT INTO usage_log VALUES (" + ",".join("?" for _ in usage) + ")", usage)
+            database.execute("DELETE FROM sync_outbox")
+            database.executescript((ROOT / "app/src/main/assets/migration_10_11.sql").read_text())
+            self.assertEqual(database.execute("SELECT * FROM usage_log").fetchone(), usage + (None,))
+            self.assertEqual(database.execute("PRAGMA table_info('usage_log')").fetchall(),
+                             expected.execute("PRAGMA table_info('usage_log')").fetchall())
+            database.execute("UPDATE usage_log SET credits_micro = 110000 WHERE request_id = 'req_ant_01'")
+            self.assertEqual(database.execute("SELECT credits_micro FROM usage_log WHERE id = 1").fetchone(), (110000,))
+            self.assertEqual(database.execute("SELECT COUNT(*) FROM sync_outbox").fetchone()[0], 0)
+
     def test_ds_01_to_04_outbox_upgrade_clock_and_health_connect_exclusion(self):
         with sqlite3.connect(":memory:") as db:
             create(db, 8)

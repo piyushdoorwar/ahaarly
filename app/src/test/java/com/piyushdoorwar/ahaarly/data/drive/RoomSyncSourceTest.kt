@@ -42,11 +42,12 @@ class RoomSyncSourceTest {
     @Test fun DS_02_usage_wire_identity_is_not_the_local_integer_key() {
         val row = UsageRow(id = 12, created_at = 1, purpose = "chat", date = null, model = "fixture",
             input_tokens = 2, output_tokens = 3, cache_creation_tokens = 0, cache_read_tokens = 0,
-            stop_reason = null, request_id = null)
+            stop_reason = null, request_id = "req_ant_01", credits_micro = 110_000L)
         val wire = usageSyncRow(row)
         assertFalse("id" in wire)
+        assertFalse("credits_micro" in wire)
         assertEquals(row.uid, wire.getValue("uid").jsonPrimitive.content)
-        assertEquals(wire, usageSyncRow(row.copy(id = 17)))
+        assertEquals(wire, usageSyncRow(row.copy(id = 17, credits_micro = 999_000L)))
     }
 
     @Test fun DS_09_identical_photo_bytes_have_one_name_regardless_of_local_path() {

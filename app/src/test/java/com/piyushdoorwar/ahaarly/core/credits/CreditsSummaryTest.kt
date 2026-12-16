@@ -18,7 +18,9 @@ class CreditsSummaryTest {
               "approximateCosts":{"available":true,"note":null,"typedMealMicro":120000,
                 "mealPhotoMicro":450000,"barcodeWebSearchMicro":null},
               "currentTermsVersion":"2026-12-16","termsAccepted":false,
-              "hostedAiAvailable":false
+              "hostedAiAvailable":false,
+              "recentRequests":[{"requestId":"req-client-1","anthropicRequestId":"req_ant_01",
+                "chargedMicro":110000,"status":"completed","startedAt":"2026-12-16T01:00:00Z"}]
             }""".trimIndent(),
         )
 
@@ -30,6 +32,8 @@ class CreditsSummaryTest {
         assertEquals(null, summary.approximateCosts.barcodeWebSearchMicro)
         assertEquals("2026-12-16", summary.currentTermsVersion)
         assertEquals(false, summary.termsAccepted)
+        assertEquals("req_ant_01", summary.recentRequests.single().anthropicRequestId)
+        assertEquals(110_000L, summary.recentRequests.single().chargedMicro)
     }
 
     @Test

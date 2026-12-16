@@ -80,6 +80,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val summary = container.authClient.fetchCreditsSummary(session)
+                reconcileUsageCredits(summary.recentRequests)
                 if (requestId == creditsRefreshRequestId) _credits.value = _credits.value.loaded(summary)
             } catch (e: CancellationException) {
                 throw e
@@ -90,6 +91,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) {
                 if (requestId == creditsRefreshRequestId) _credits.value = _credits.value.failed(creditsLoadError(null))
             }
+        }
+    }
+
+    private suspend fun reconcileUsageCredits(recentRequests: List<com.piyushdoorwar.ahaarly.core.credits.RecentCreditRequest>) {
+        if (recentRequests.isEmpty()) return
+        try {
+            val dao = container.database.dayDao()
+            recentRequests.forEach { request ->
+                val anthropicId = request.anthropicRequestId?.takeIf { it.isNotBlank() } ?: return@forEach
+                dao.updateUsageCredits(anthropicId, request.chargedMicro)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Keep credits summary visible even if local usage reconciliation fails.
         }
     }
 

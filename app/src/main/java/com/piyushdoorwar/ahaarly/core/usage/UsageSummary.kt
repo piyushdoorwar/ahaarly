@@ -5,11 +5,12 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** One API call's token counts (UL-01), independent of Room. */
+/** One API call's token counts (UL-01) and settled credits (UL-07), independent of Room. */
 data class UsageCall(
     val at: Long, val purpose: String, val model: String,
     val input: Long, val output: Long, val cacheWrite: Long, val cacheRead: Long,
     val id: Long = 0,
+    val creditsMicro: Long? = null,
 ) {
     val total: Long get() = input + output + cacheWrite + cacheRead
 }
@@ -33,6 +34,11 @@ class UsageSummary(all: List<UsageCall>, val period: UsagePeriod, today: LocalDa
 
     val mix: UsageMix = UsageMix(calls.sumOf { it.input }, calls.sumOf { it.output },
         calls.sumOf { it.cacheWrite }, calls.sumOf { it.cacheRead })
+
+    /** UL-07, HA-72: total settled credits in this period; pre-hosted/unsettled rows have null creditsMicro. */
+    val creditsMicro: Long = calls.sumOf { it.creditsMicro ?: 0L }
+    val creditedCalls: Int = calls.count { it.creditsMicro != null }
+    val uncreditedCalls: Int = calls.size - creditedCalls
 
     /** Per hour for Today, per food day otherwise, oldest first, empty buckets included. */
     val buckets: List<UsageBucket> = if (period == UsagePeriod.TODAY) {

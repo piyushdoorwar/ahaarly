@@ -91,7 +91,7 @@ jobs:
           retention-days: 14
       - name: Ensure Room schema output exists after cached builds
         run: |
-          schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+          schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/11.json
           if [ ! -s "$schema" ]; then
             # KSP cache hits can restore generated sources without the external schema output.
             # Regenerate from actual Room entities, never synthesize a schema from migration SQL.
@@ -104,7 +104,7 @@ jobs:
         if: always()
         with:
           name: room-schema-review
-          path: app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+          path: app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/11.json
           if-no-files-found: warn
           retention-days: 14
       - name: Check distribution manifests and identity

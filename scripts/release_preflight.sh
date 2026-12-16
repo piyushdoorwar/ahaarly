@@ -53,7 +53,7 @@ python3 scripts/test_label_insights_release.py
 python3 scripts/check_label_insights_release.py
 (cd .github/scripts && python3 -m unittest test_release_generator)
 ./gradlew --no-daemon --console=plain --max-workers=1 testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
-schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/11.json
 if [[ ! -s "$schema" ]]; then
   ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache --rerun-tasks :app:kspPlayDebugKotlin
 fi

@@ -142,7 +142,7 @@ jobs:
         run: ./gradlew --no-daemon --max-workers=1 testSiteDebugUnitTest testPlayDebugUnitTest assembleSiteRelease bundlePlayRelease
       - name: Verify generated Room schema against migration
         run: |
-          schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+          schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/11.json
           if [ ! -s "$schema" ]; then
             ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache --rerun-tasks :app:kspPlayDebugKotlin
           fi

@@ -87,6 +87,7 @@ internal static class CreditsEndpoints
             .Select(r => new
             {
                 requestId = r.ClientRequestId,
+                anthropicRequestId = r.AnthropicRequestId,
                 chargedMicro = r.ChargedMicro,
                 status = r.Status,
                 startedAt = r.StartedAt,

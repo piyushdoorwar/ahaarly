@@ -31,4 +31,21 @@ class UsageSummaryTest {
         assertEquals(24, day.buckets.size)
         assertEquals(20L, day.buckets[5].tokens) // 09:00 is the sixth hour after 04:00
     }
+
+    @Test fun `UL-07 period credit totals sum settled rows and keep pre-switch rows without credits`() {
+        val calls = listOf(
+            UsageCall(at(6, 9), "chat", "claude-haiku-5-5", 100, 50, 0, 0, id = 1, creditsMicro = 110_000L),
+            UsageCall(at(5, 13), "chat", "claude-sonnet-5-5", 200, 100, 0, 0, id = 2, creditsMicro = 850_000L),
+            UsageCall(at(4, 13), "chat", "claude-haiku-4-5", 300, 100, 0, 0, id = 3, creditsMicro = null),
+        )
+        val week = UsageSummary(calls, UsagePeriod.WEEK, today, zone)
+        assertEquals(960_000L, week.creditsMicro)
+        assertEquals(2, week.creditedCalls)
+        assertEquals(1, week.uncreditedCalls)
+
+        val preSwitchOnly = UsageSummary(listOf(calls[2]), UsagePeriod.WEEK, today, zone)
+        assertEquals(0L, preSwitchOnly.creditsMicro)
+        assertEquals(0, preSwitchOnly.creditedCalls)
+        assertEquals(1, preSwitchOnly.uncreditedCalls)
+    }
 }

@@ -49,14 +49,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.core.credits.formatCreditAmount
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.usage.UsageBucket
 import com.piyushdoorwar.ahaarly.core.usage.UsageCall
 import com.piyushdoorwar.ahaarly.core.usage.UsagePeriod
 import com.piyushdoorwar.ahaarly.core.usage.UsageSummary
-import com.piyushdoorwar.ahaarly.core.usage.UsagePricing
-import com.piyushdoorwar.ahaarly.core.usage.MealGroup
-import java.time.LocalDate
 import com.piyushdoorwar.ahaarly.ui.components.SegmentedBar
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
@@ -87,17 +85,16 @@ private fun purposeLabel(purpose: String) = when (purpose) {
     else -> purpose.replace('_', ' ').replaceFirstChar(Char::uppercase)
 }
 
-/** UL-02: period selector, headline totals, tokens over time, token mix, purpose, then the calls. */
+/** UL-02, UL-07, HA-72: period selector, headline credits and tokens, tokens over time, token mix, purpose, then the calls. */
 @Composable
 fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val rows by vm.usage.collectAsStateWithLifecycle()
-    val mealRows by vm.loggedMealGroups.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val clearFeedback by vm.usageClear.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshCredits() }
     var period by rememberSaveable { mutableStateOf(UsagePeriod.WEEK) }
     var showFeatures by rememberSaveable { mutableStateOf(false) }
     var showCalls by rememberSaveable { mutableStateOf(false) }
-    var showPricing by rememberSaveable { mutableStateOf(false) }
     var usageOptions by rememberSaveable { mutableStateOf(false) }
     var clearRequested by remember { mutableStateOf(false) }
     val usageOpener = remember { FocusRequester() }
@@ -113,15 +110,9 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val today = DayBoundary.dayOf(Instant.now(), zone)
     val all = remember(rows) {
         rows.map { UsageCall(it.created_at, it.purpose, it.model, it.input_tokens, it.output_tokens,
-            it.cache_creation_tokens, it.cache_read_tokens, it.id) }
+            it.cache_creation_tokens, it.cache_read_tokens, it.id, it.credits_micro) }
     }
     val summary = remember(all, period, today, zone) { UsageSummary(all, period, today, zone) }
-    val cost = remember(summary, mealRows, today) {
-        val groups = mealRows.mapNotNull { row ->
-            runCatching { MealGroup(LocalDate.parse(row.date), row.meal_type) }.getOrNull()
-        }
-        UsagePricing.estimate(summary.calls, groups, today.minusDays(period.days - 1), today)
-    }
     val time = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH) }
 
@@ -153,15 +144,14 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         item {
             SettingsStatusCard {
                 val amount = when {
-                    cost.knownCalls == 0 && cost.unknownCalls == 0 -> "No recorded calls"
-                    cost.knownCalls == 0 -> "Cost not known"
-                    else -> UsagePricing.usd(cost.knownCost)
+                    summary.calls.isEmpty() -> "No recorded calls"
+                    summary.creditedCalls == 0 -> "—"
+                    else -> "${formatCreditAmount(summary.creditsMicro)} credits"
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                     CompactInfoGroup(Modifier.weight(1f)) {
-                        Text("Estimated AI cost (USD)", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                        if (cost.knownCalls > 0 && cost.unknownCalls > 0) Text("Known subtotal", color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                        Text("Credits used", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         Text(amount, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
                     }
                     if (rows.isNotEmpty()) TooltipIconButton(AppIcons.more, "Usage options", tint = colors.muted,
@@ -171,16 +161,17 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         usageOptions = true
                     }
                 }
-                if (cost.unknownCalls > 0) Text("Cost not known for ${cost.unknownCalls} call(s). Total and average unavailable.", color = colors.muted)
+                if (summary.uncreditedCalls > 0) {
+                    Text(
+                        "${summary.uncreditedCalls} ${if (summary.uncreditedCalls == 1) "call has" else "calls have"} no credit record yet.",
+                        color = colors.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
                     Column(Modifier.weight(1f)) { Headline("Tokens", tokens(summary.mix.total)) }
                     Column(Modifier.weight(1f)) { Headline("Calls", summary.calls.size.toString()) }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Average per logged meal", Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                    Text(cost.averagePerMeal?.let(UsagePricing::usd) ?: "—", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
-                }
-                Text(UsagePricing.ESTIMATE_NOTE, color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         item { TokenBars(summary.buckets, period, zone) }
@@ -229,16 +220,11 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     }
                     Text("${call.model} · in ${tokens(call.input)} · out ${tokens(call.output)} · cache ${tokens(call.cacheRead)}",
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                    Text(UsagePricing.cost(call)?.let(UsagePricing::usd) ?: "Cost not known",
-                        color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    call.creditsMicro?.let { credits ->
+                        Text("${formatCreditAmount(credits)} credits",
+                            color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
+                    }
                 }
-            }
-        }
-        item {
-            SettingsDisclosure("How costs are calculated", showPricing) { showPricing = !showPricing }
-            if (showPricing) {
-                Text("${cost.mealCount} meal groups in this period (food day and meal type; repeated snacks grouped). Includes all API calls and non-AI meals.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                CostPricingNote()
             }
         }
         if (clearFeedback.cleared) item {

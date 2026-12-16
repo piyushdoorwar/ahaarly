@@ -15,6 +15,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -66,12 +67,17 @@ class BackupCodecTest {
     }
 
     @Test fun `BK-03 writes only backed up settings and profile fields`() {
-        val json = encode(snapshot()).decodeToString()
+        val withCredits = snapshot().let { snap ->
+            snap.copy(usage = snap.usage.map { it.copy(credits_micro = 250_000L) })
+        }
+        val json = encode(withCredits).decodeToString()
         listOf("api_key", "tink_keyset", "shared_health_kinds", "older_health_history", "health_records",
             "dashboard_sources", "hydration_sync", "signed_in_account", "verified_local_owner", "session_ciphertext",
-            "drive_backup").forEach {
-            assertFalse(json.contains("\"$it\""))
+            "drive_backup", "credits_micro").forEach {
+            assertFalse("Unexpected field $it in backup", json.contains("\"$it\""))
         }
+        val restored = BackupCodec.read(json.byteInputStream(), temporary.newFolder())
+        assertTrue(restored.usage.all { it.credits_micro == null })
     }
 
     @Test fun `BK-22 unsupported photo retention falls back to 30 days`() {

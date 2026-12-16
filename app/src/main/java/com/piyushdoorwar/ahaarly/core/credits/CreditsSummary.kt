@@ -16,6 +16,7 @@ data class CreditsSummary(
     val approximateCosts: ApproximateCreditCosts,
     val currentTermsVersion: String,
     val termsAccepted: Boolean,
+    val recentRequests: List<RecentCreditRequest> = emptyList(),
 ) {
     companion object {
         fun decode(raw: String): CreditsSummary = creditsJson.decodeFromString(raw)
@@ -67,6 +68,15 @@ data class ApproximateCreditCosts(
     val typedMealMicro: Long? = null,
     val mealPhotoMicro: Long? = null,
     val barcodeWebSearchMicro: Long? = null,
+)
+
+@Serializable
+data class RecentCreditRequest(
+    val requestId: String,
+    val anthropicRequestId: String? = null,
+    val chargedMicro: Long,
+    val status: String,
+    val startedAt: String,
 )
 
 fun formatCreditAmount(microCredits: Long): String =

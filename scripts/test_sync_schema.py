@@ -32,4 +32,23 @@ with sqlite3.connect(":memory:") as migrated, sqlite3.connect(":memory:") as fre
     assert migrated.execute(f"PRAGMA table_info('{table}')").fetchall() == fresh.execute(f"PRAGMA table_info('{table}')").fetchall()
     assert migrated.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
 
-print("DS-01..04 and SC-12b: migrations match generated schema")
+# UL-07, HA-73: compare v10 -> v11 usage_log.credits_micro migration to the Room-generated v11 schema
+# and verify updating device-local credits_micro does not enqueue a Drive sync change.
+with sqlite3.connect(":memory:") as migrated, sqlite3.connect(":memory:") as fresh:
+    create(migrated, 10)
+    migrated.executescript((ASSETS / "sync_triggers.sql").read_text())
+    migrated.execute(
+        "INSERT INTO usage_log (id, created_at, purpose, date, model, input_tokens, output_tokens, "
+        "cache_creation_tokens, cache_read_tokens, stop_reason, request_id, route, prompt_version, uid) "
+        "VALUES (1, 100, 'chat', '2026-12-16', 'claude-haiku-5-5', 10, 5, 0, 0, 'end_turn', 'req_1', 'text', 'v1', 'uid-1')"
+    )
+    migrated.execute("DELETE FROM sync_outbox")
+    migrated.executescript((ASSETS / "migration_10_11.sql").read_text())
+    create(fresh, 11)
+    assert migrated.execute("PRAGMA table_info('usage_log')").fetchall() == fresh.execute("PRAGMA table_info('usage_log')").fetchall()
+    assert migrated.execute("SELECT credits_micro FROM usage_log WHERE id = 1").fetchone() == (None,)
+    migrated.execute("UPDATE usage_log SET credits_micro = 110000 WHERE request_id = 'req_1'")
+    assert migrated.execute("SELECT credits_micro FROM usage_log WHERE id = 1").fetchone() == (110000,)
+    assert migrated.execute("SELECT COUNT(*) FROM sync_outbox").fetchone()[0] == 0
+
+print("DS-01..04, SC-12b and UL-07: migrations match generated schema")
