@@ -108,6 +108,15 @@ class DayLabelRoutingTest {
             com.piyushdoorwar.ahaarly.core.chat.ReplyFailure.AMBIGUOUS_PRODUCT))
     }
 
+    @Test fun `RSI-06 recovery cannot select another fixed product or unidentified label`() {
+        val first = label.copy(barcodes = setOf("4006381333931"))
+        val second = label.copy(barcodes = setOf("96385074"))
+        val reads = listOf(first, second, label)
+        assertEquals(listOf(listOf(0), listOf(1), listOf(2)), DayLabelRouting.captureChoices(null, reads))
+        assertEquals(listOf(listOf(0)), DayLabelRouting.captureChoices("04006381333931", reads))
+        assertTrue(DayLabelRouting.captureChoices("04006381333931", listOf(second, label)).isEmpty())
+    }
+
     @Test fun `LR-08 fallback requires available withheld photo and one valid reason`() {
         val turn = message(DayLabelRouting.blocks(listOf(label, meal)))
         val valid = request("""{"reason":"missing carbs"}""")
