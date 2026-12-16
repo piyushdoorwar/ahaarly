@@ -130,6 +130,23 @@ async function run(){
     assert.equal((await body()).paddingTop,"0px");
     assert.equal((await styles("#app .section")).borderWidth,"0px");
     await screenshot("settings-approved-360-light");
+    // LK-25, HA-70, HA-70a/b: preview-first review of the Credits and Redeem voucher screens.
+    await app.getByRole("button",{name:/Credits/}).first().click();
+    await app.getByRole("heading",{name:"Credits",exact:true}).first().waitFor();
+    assert.equal(await app.getByText("Available balance",{exact:true}).isVisible(),true);
+    assert.equal(await app.getByText("Credits are Ahaarly's unit and have no cash value.",{exact:true}).isVisible(),true);
+    assert.ok((await app.getByRole("button",{name:/Redeem voucher/}).first().boundingBox()).height>=48);
+    assert.equal(await app.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+    await screenshot("credits-360-light");
+    await app.getByRole("button",{name:/Redeem voucher/}).first().click();
+    await app.getByRole("heading",{name:"Redeem voucher",exact:true}).first().waitFor();
+    assert.equal(await app.getByRole("button",{name:"Redeem",exact:true}).isDisabled(),true);
+    assert.equal(await app.getByText("I agree to the updated Terms of Service",{exact:true}).isVisible(),true);
+    assert.equal(await app.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+    await screenshot("voucher-360-light");
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("heading",{name:"Settings",exact:true}).first().waitFor();
     await select("theme","dark");
     await screenshot("settings-approved-360-dark");
     await select("size","600");
