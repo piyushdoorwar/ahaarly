@@ -3,6 +3,8 @@ package com.piyushdoorwar.ahaarly.smoke
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.test.performTextInput
@@ -761,7 +763,9 @@ class UiSmokeTest {
         assertEquals(photoBounds.top, removeBounds.top)
         assertEquals(photoBounds.right, removeBounds.right)
         assertTrue(removeBounds.bottom < photoBounds.bottom)
-        open.performClick()
+        // The 48 dp remove target covers the thumbnail's centre by design (DC-09), so tap the
+        // unobscured bottom-left corner; performClick() would hit the remove target instead.
+        open.performTouchInput { click(bottomLeft + Offset(8.dp.toPx(), -8.dp.toPx())) }
         assertEquals(1, opens)
         assertEquals(0, removals)
         remove.performClick()
