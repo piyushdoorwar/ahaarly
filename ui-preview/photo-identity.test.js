@@ -42,3 +42,33 @@ test("RSI-06 composer exposes remaining photos separately from active evidence",
   assert.deepEqual(composer.remainingPhotos,[V.secondLabelSample,V.samplePhoto]);
   assert.equal(composer.text,"check first");
 });
+
+test("RSI-06 selection keeps mixed instructions as reference only and rejects other fixed pack",()=>{
+  const initial={composer:"first 20 g and second 60 g",photos:[V.labelSample,V.secondLabelSample],remainingPhotos:[]};
+  assert.equal(V.selectProductEvidence(initial,[1],"4006381333931"),null);
+  const selected=V.selectProductEvidence(initial,[0],"4006381333931");
+  assert.equal(selected.composer,"");
+  assert.equal(selected.referenceText,initial.composer);
+  assert.deepEqual(selected.photos,[V.labelSample]);
+  assert.deepEqual(selected.remainingPhotos,[V.secondLabelSample]);
+  const restored=V.restoreProductEvidence({...selected,composer:"20 g"});
+  assert.equal(restored.composer,"");
+  assert.match(restored.referenceText,/20 g/);
+  assert.deepEqual(restored.photos,initial.photos);
+});
+test("RSI-06 successor My Foods draft has no previous identity, quantity or authority",()=>{
+  const next=V.nextProductSession({id:7,draft:{code:"4006381333931",amount:20},catalogBarcode:"4006381333931",
+    catalogPhotoReady:true,composer:"20 g",remainingPhotos:[V.secondLabelSample],referenceText:"two products"});
+  assert.deepEqual(next,{messages:[],draft:null,composer:"",photos:[V.secondLabelSample],remainingPhotos:[],
+    referenceText:"two products",sourceFood:null});
+  assert.equal(V.nextProductSession(next),null);
+});
+test("RSI-06 My Foods composer exposes compatible choices without merging draft text",()=>{
+  const ui={page:"foodChat",data:{catalogBarcode:"4006381333931"},foodMessages:[],draft:null,composer:"both packs",
+    photos:[V.labelSample,V.secondLabelSample],labelHint:"Choose one",referenceText:"original"};
+  const composer=V.page(V.seed(),ui).footer.find(n=>n.type==="composer");
+  assert.deepEqual(composer.productChoices,[[0]]);
+  assert.equal(composer.referenceText,"original");
+  ui.data.seeding=true;
+  assert.deepEqual(V.page(V.seed(),ui).footer.find(n=>n.type==="composer").productChoices,[]);
+});
