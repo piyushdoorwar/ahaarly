@@ -65,7 +65,7 @@ and are listed here.
 
 - PL-09 The `play` flavor (UP-09) is the Play build. Its signing follows RL-14: the
   existing release key is Play's app signing key, and a separate upload key signs the
-  AAB. Enrolling the existing key happens once, when the app is created in Play Console.
+  AAB. Enrolling the existing key happens once, when the app is created in Play Console. Play then registers that key as the upload key too, so request an upload key reset to the separate upload key's certificate (it takes effect in about two days) before the first CI upload.
 - PL-10 Before the first upload, set the DS-24 gate to enforced with passing evidence
   (DS-24a). On each release tag, the release workflow uploads the signed `play` AAB to Play's
   **internal testing** track through the Google Play Developer API, using a Play Console

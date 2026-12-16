@@ -10,9 +10,9 @@ Status: Open, In progress, Done.
 | # | Item | Needs | Status |
 |---|---|---|---|
 | 1 | Play developer account: personal account paid and verified, email and phone verified, trader status declared (2026-12-16). Dormant-account notice (act by 11 Feb 2027) clears when an app is published or updated on a Play track; ask Play support whether an internal-track release counts. | 23, PL-09 | Done, except the dormant notice (see 3 to 5) |
-| 2 | Ahaarly app in Play Console: draft exists (`com.piyushdoorwar.ahaarly`). Enrol the existing release key as Play app signing key (PL-09, irreversible). Per-app trader confirmation and Terms of Service link on the App content page. | 23 PL-09 | In progress |
-| 3 | Upload keystore: run `scripts/create_upload_keystore.sh`; set the four upload secrets (RL-06, RL-14) | 11 | Open |
-| 4 | Play service account with release rights; set `AHAARLY_PLAY_SERVICE_ACCOUNT_JSON` in the `production` environment (PL-10) | 23 | Open |
+| 2 | Ahaarly app in Play Console: draft exists (`com.piyushdoorwar.ahaarly`). Play app signing key is the existing release key (fingerprints matched 2026-12-16). Still to do: per-app trader confirmation and Terms of Service link on the App content page. | 23 PL-09 | In progress (signing done) |
+| 3 | Upload key: `ahaarly-upload` created and its four secrets exist in the repository. Play had registered the release key as the upload key too; a reset to the `ahaarly-upload` certificate was requested 2026-12-16 and becomes valid 18 Dec 2026 12:25. Then confirm the Upload key card shows the `ahaarly-upload` SHA-256. | 11 RL-06, 23 PL-09 | In progress (waiting on Play) |
+| 4 | Play service account: `AHAARLY_PLAY_SERVICE_ACCOUNT_JSON` exists in the `production` environment (name only checked). Not yet verified: the account is invited in Play Console with release rights for Ahaarly only. | 23 PL-10 | In progress (verify access) |
 | 5 | Set missing release secret `AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY` (`scripts/release_secrets.py` reports it missing 2026-12-16) | 11 RL-07a, 18 PB-07 | Open |
 | 6 | Google OAuth consent screen brand verification and `piyushdoorwar.com` in Search Console (PL-06) | 23 | Open |
 | 7 | Play payments profile; PAN, bank details, GST position (HA-57, HA-Q1) | 24 | Open |

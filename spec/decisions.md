@@ -1823,3 +1823,13 @@ operator's name, address, email and phone are shown publicly on the listing worl
 App content page (PL-28). A dormant-account notice shows until an app is published or
 updated; deadline 11 Feb 2027. Terms impact: none. Tracked in
 [operator-checklist.md](operator-checklist.md).
+
+## 2026-12-16 Play app signing key and upload key (PL-09)
+
+The Play app signing key for Ahaarly is the existing release key; SHA-256 and SHA-1 were
+compared with `ahaarly-release.jks` and matched. Play had also registered that same key as
+the upload key, so CI's separate `ahaarly-upload` key would have been rejected. An upload
+key reset to the `ahaarly-upload` certificate was requested the same day and takes effect
+18 Dec 2026 12:25. Spec 23 PL-09 gains one sentence: after enrolling the existing key as
+the app signing key, register the separate upload key in Play Console before the first CI
+upload. Terms impact: none.
