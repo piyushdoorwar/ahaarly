@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.proposal
 
+import com.piyushdoorwar.ahaarly.core.barcode.ProductCapture
+import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.folded
@@ -48,6 +50,27 @@ internal fun labelAssociationIssue(labels: List<ProposalLabel?>): com.piyushdoor
         "ambiguous_product", "items.label",
         "The attached evidence cannot be assigned to multiple product labels. Ask which pack and amount to review first; review other packs separately. Do not turn unresolved label facts into estimates.")
 }
+
+/** RSI-04/06: a label claim must not contradict the active pack's decoded identity
+ * or readable local facts, even when the model's eaten amounts scale correctly. */
+internal fun activeLabelProblems(label: ProposalLabel, barcode: String?, selected: MyFood?,
+    captures: List<ProductCapture>): List<Pair<String, String>> = buildList {
+    val expected = barcode?.let(::canonicalBarcode)
+    val chosen = selected?.barcode?.let(::canonicalBarcode)
+    if (expected != null && chosen != null && expected != chosen)
+        add("my_food_id" to "the selected saved food has a different barcode from the attached product")
+    captures.forEach { capture ->
+        val basis = capture.basis?.value?.unit
+        if (basis != null && label.basis != null && basis != label.basis)
+            add("label.basis" to "contradicts the active photo's readable nutrition basis")
+        if (basis != null && label.basis == basis) label.values().forEach { (key, value) ->
+            capture.per100[key]?.let { observed ->
+                if (!withinRounding(key, observed.value, value))
+                    add("label.per_100.$key" to "contradicts the active photo's readable nutrition; review this product separately")
+            }
+        }
+    }
+}.distinct()
 
 /** PK-06: an invalid block is rejected before any proposal reaches the review card. */
 internal fun labelProblems(label: ProposalLabel, quantity: Double, unit: String, eaten: Map<String, Double>,
