@@ -1834,16 +1834,21 @@ key reset to the `ahaarly-upload` certificate was requested the same day and tak
 the app signing key, register the separate upload key in Play Console before the first CI
 upload. Terms impact: none.
 
-## 2026-12-16 Cloudflare Access uses one-time PIN, not Google (SC-11)
+## 2026-12-16 Cloudflare Access uses the Cloudflare login, not Google (SC-11)
 
 Decided by Piyush. `/admin` stays behind Cloudflare Access with an Allow policy for the
-operator's email, but the identity provider changes from Google to Cloudflare's one-time
-PIN. Why: the Google client "Cloudflare Access admin" lived in the same Google Cloud
-project as Ahaarly's sign-in, and Google adds each redirect URI's domain
-(`cloudflareaccess.com`, not ours) to the consent screen's authorised domains. That
-domain cannot be verified in Search Console and could stall or fail brand verification
-(PL-06). A one-time PIN needs no Google project and has fewer parts. Alternative
-considered: a separate Google project for Access (rejected as more work for the same
-result). The backend still checks the `email` claim against `Admin:AllowedEmails`, so
-authorisation is unchanged. Terms impact: none. Architecture impact: none (same Access
-application and trust boundary; the diagrams do not name the identity provider).
+operator's emails, but the identity provider changes from Google to Cloudflare's own
+(sign-in with the operator's Cloudflare account, restricted to account members). Why: the
+Google client "Cloudflare Access admin" lived in the same Google Cloud project as
+Ahaarly's sign-in, and Google adds each redirect URI's domain (`cloudflareaccess.com`,
+not ours) to the consent screen's authorised domains. That domain cannot be verified in
+Search Console and could stall or fail brand verification (PL-06). The Cloudflare login
+needs no Google project. Alternatives considered: a separate Google project for Access
+(more work, same result); one-time PIN (works today with no deploy, kept as the fallback
+and briefly recorded here as the first choice). The Cloudflare account email differs from
+the original allowlisted email, so the Access policy and `AHAARLY_ADMIN_ALLOWED_EMAILS`
+list both addresses until the first release deploys the new allowlist to the VM; Google
+stays enabled until then. The backend still checks the `email` claim against
+`Admin:AllowedEmails`, so authorisation is unchanged. Terms impact: none. Architecture
+impact: none (same Access application and trust boundary; the diagrams do not name the
+identity provider).
