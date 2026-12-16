@@ -64,7 +64,7 @@ track. Spec 24's status says phase 1 is not release-ready; this is what remains.
 | R10 | Play gates: DS-24 device evidence and `enforced: true` (item 15), upload key valid from 18 Dec 12:25 (item 3), App content forms and listing (item 14), preflight with the Anthropic key (RL-21), first upload may need to be manual (PL-10) | Operator | Open |
 | R11 | Clear CI, preflight, tag. Done 2026-12-16: preflight passed on `2ebff9b3` (including the live Claude check); `v0.18.0` tagged and released; all release jobs and Verify live release passed; the Play internal upload was skipped because DS-24 is not enforced | Dev then Operator | Done for the site and backend |
 
-Release state 2026-12-16: v0.18.0 is live on the site and backend (hosted AI proxy, credits, vouchers).
+Release state 2026-12-16: v0.18.1 is live (v0.18.0 reached the server without the three hosted AI keys because they were environment secrets; v0.18.1 delivers them from repository secrets; the Android build needed one re-run after a Maven Central download error). v0.18.0 was live on the site and backend (hosted AI proxy, credits, vouchers).
 Hosted AI answers "paused" until the operator enters the hosted Anthropic key in `/admin` and switches it on
 (R7), then creates vouchers (R8) and runs one real meal on a phone (R9). Still open before Play: the Terms
 and privacy reading by the operator (R4, R5), DS-24 device test and `enforced: true`, the upload key
