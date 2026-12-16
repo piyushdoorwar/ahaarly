@@ -67,7 +67,14 @@ builder.Services.AddHttpClient(HttpHostedAnthropicTransport.HttpClientName, clie
 {
     client.Timeout = Timeout.InfiniteTimeSpan;
     client.DefaultRequestHeaders.UserAgent.ParseAdd("Ahaarly-HostedAi/1.0");
-}).RemoveAllLoggers();
+}).RemoveAllLoggers()
+  // The request carries Ahaarly's Anthropic key in a custom header, which .NET does not strip on a
+  // redirect, so never follow one.
+  .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+  {
+      AllowAutoRedirect = false,
+      PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+  });
 LearningWorkerRegistration.Register(builder.Services, builder.Configuration, builder.Environment.EnvironmentName);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =

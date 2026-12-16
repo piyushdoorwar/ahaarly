@@ -311,6 +311,19 @@ public sealed class HostedAiProxyTests
         using (var rRegion = await client.SendAsync(BuildProxyPost(bearer, nonGlobalRegion, Guid.NewGuid())))
             Assert.Equal(HttpStatusCode.BadRequest, rRegion.StatusCode);
 
+        // HA-11.4: fields that change price or reach (service_tier, speed, mcp_servers) are refused.
+        foreach (var extra in new[] { "\"service_tier\":\"priority\"", "\"speed\":\"fast\"", "\"mcp_servers\":[]" })
+        {
+            using var rField = await client.SendAsync(BuildProxyPost(bearer, ValidChatJson(extraJson: extra), Guid.NewGuid()));
+            Assert.Equal(HttpStatusCode.BadRequest, rField.StatusCode);
+            Assert.Contains("disallowed_field", await rField.Content.ReadAsStringAsync());
+        }
+
+        // The fields the app really sends pass validation (and then stop at the balance check).
+        var appFields = ValidChatJson(extraJson: "\"output_config\":{\"effort\":\"low\"},\"cache_control\":{\"type\":\"ephemeral\"},\"fallbacks\":\"default\"");
+        using (var rAppFields = await client.SendAsync(BuildProxyPost(bearer, appFields, Guid.NewGuid())))
+            Assert.Equal(HttpStatusCode.PaymentRequired, rAppFields.StatusCode);
+
         // Check 7: valid request, 0 balance -> 402 insufficient_credits with balance.
         using (var r402 = await client.SendAsync(BuildProxyPost(bearer, ValidChatJson(), Guid.NewGuid())))
         {

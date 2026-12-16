@@ -266,14 +266,10 @@ internal sealed class CreditsLedger(TimeProvider time)
                 var dayStart = CreditsUnits.IstDayStart(istToday);
                 var nextMidnight = CreditsUnits.IstNextMidnight(now);
 
-                // HA-11.2: global daily cap in IST day (settled charges + active holds).
-                var todayRequests = await db.HostedAiRequests.AsNoTracking()
+                // HA-11.2: global daily cap in IST day (settled charges + active holds), summed in SQL.
+                var globalUsedMicro = await db.HostedAiRequests.AsNoTracking()
                     .Where(r => r.StartedAt >= dayStart)
-                    .Select(r => new { r.UserId, r.Status, r.HeldMicro, r.ChargedMicro })
-                    .ToListAsync(cancellation);
-
-                var globalUsedMicro = todayRequests
-                    .Sum(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro);
+                    .SumAsync(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro, cancellation);
                 if (globalUsedMicro >= settings.GlobalDailyCapMicro)
                     return new HoldAttemptResult(HoldRejectionKind.GlobalCapReached, BalanceMicro: account.BalanceMicro);
 
@@ -291,9 +287,9 @@ internal sealed class CreditsLedger(TimeProvider time)
 
                 // HA-11.6: user's daily credit cap in IST day.
                 var userCapMicro = account.DailyCapOverrideMicro ?? settings.PerUserDailyCapMicro;
-                var userTodayMicro = todayRequests
-                    .Where(r => r.UserId == userId)
-                    .Sum(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro);
+                var userTodayMicro = await db.HostedAiRequests.AsNoTracking()
+                    .Where(r => r.UserId == userId && r.StartedAt >= dayStart)
+                    .SumAsync(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro, cancellation);
                 if (userTodayMicro >= userCapMicro)
                 {
                     account.DailyCapHits += 1;

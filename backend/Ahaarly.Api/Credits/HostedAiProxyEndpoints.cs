@@ -89,6 +89,13 @@ internal static partial class HostedAiProxyEndpoints
         "interleaved-thinking-2025-05-14",
     };
 
+    private static readonly HashSet<string> AllowedTopLevelFields = new(StringComparer.Ordinal)
+    {
+        "model", "max_tokens", "messages", "system", "stream", "tools", "tool_choice", "output_config",
+        "cache_control", "fallbacks", "thinking", "metadata", "temperature", "top_p", "top_k",
+        "stop_sequences", "inference_geo",
+    };
+
     [GeneratedRegex(@"sk-ant-[A-Za-z0-9_-]{8,}", RegexOptions.CultureInvariant)]
     private static partial Regex AnthropicKeyPattern();
 
@@ -472,6 +479,14 @@ internal static partial class HostedAiProxyEndpoints
             if (root.ValueKind != JsonValueKind.Object)
                 return (null, "invalid_json_root");
 
+            // HA-11.4: only fields the app sends. Others (service_tier, speed, mcp_servers, container...)
+            // can change Anthropic's price or reach beyond Ahaarly's tools.
+            foreach (var property in root.EnumerateObject())
+            {
+                if (!AllowedTopLevelFields.Contains(property.Name))
+                    return (null, "disallowed_field");
+            }
+
             if (!root.TryGetProperty("model", out var modelEl) || modelEl.ValueKind != JsonValueKind.String ||
                 string.IsNullOrWhiteSpace(modelEl.GetString()))
                 return (null, "missing_model");
@@ -589,11 +604,9 @@ internal static partial class HostedAiProxyEndpoints
     private static async Task<long> ComputeGlobalTodayMicroAsync(
         CatalogDb db, DateTimeOffset istDayStartUtc, CancellationToken cancellation)
     {
-        var rows = await db.HostedAiRequests.AsNoTracking()
+        return await db.HostedAiRequests.AsNoTracking()
             .Where(r => r.StartedAt >= istDayStartUtc)
-            .Select(r => new { r.Status, r.HeldMicro, r.ChargedMicro })
-            .ToListAsync(cancellation);
-        return rows.Sum(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro);
+            .SumAsync(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro, cancellation);
     }
 
     private static async Task<byte[]?> ReadBoundedBodyAsync(Stream body, long maxBytes, CancellationToken cancellation)
