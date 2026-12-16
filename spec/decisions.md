@@ -1861,3 +1861,13 @@ Ahaarly, logo, support email, `/privacy/` and `/terms/` links, one authorised do
 `piyushdoorwar.com`, which is verified in Search Console). The only scope beyond sign-in
 remains `drive.appdata` (PL-07). PL-08 scope re-check is still due before each Play
 submission. Terms impact: none.
+
+## 2026-12-16 Beta testers get 100-credit vouchers (HA-Q2)
+
+Decided by Piyush. No automatic starter credits for any account (HA-06 stands). Each
+closed-test tester gets one voucher of 100 credits, valid 60 days from redemption; the
+operator can issue more as top-ups. Why: vouchers keep the Anthropic bill under the
+operator's control. Estimate for sizing, not a promise: at about 3 credits a call (the
+app's price table and the 7-day usage in open-questions, one credit being one US cent)
+100 credits is roughly 30 calls, which light use can spend in about a week, so expect to
+top some testers up. Terms impact: none beyond HA-82.

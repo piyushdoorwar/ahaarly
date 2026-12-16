@@ -32,8 +32,8 @@ banner stays after an internal-track upload, ask Play support.
 | 7 | Play payments profile: existing Individual profile linked to the developer account; public merchant profile set (business name Ahaarly, Computer Software, statement name AHAARLY); Google created an India-only and a cross-border payments account (2026-12-16). Enrolled in the 15% service fee programme (2026-12-16), which HA-Q1 pricing should use. Still open: the cross-border merchant verification emailed from the payments partner (only needed for sales outside India); the India-only account's tax (PAN) and bank payout details; whether GST registration is required (CA, HA-Q1). | 24 HA-57, HA-Q1 | Partly done; finish the open parts before M10b (credit packs), because bank and PAN verification take days. Not needed for internal or closed testing. |
 | 8 | Dedicated Anthropic workspace, hosted AI key and monthly spend limit; key entered in `/admin` only (HA-30) | 24 | Open |
 | 9 | Provisioning path for VM secrets `HostedAi:KeyEncryptionKey` and `HostedAi:VoucherPepper`: not described in 18 PB-07; spec change, then generate | 24, 18 | Open (spec gap) |
-| 10 | HA-Q2: free credits for beta users | 24 | Open |
-| 11 | Vouchers to create: reviewer voucher and tester vouchers (HA-44) | 24 | Open |
+| 10 | HA-Q2 decided 2026-12-16: no automatic starter credits; 100-credit vouchers (60-day validity) for closed-test testers | 24 HA-06 | Done |
+| 11 | Create vouchers in `/admin` once phase 1 ships: about 20 tester vouchers of 100 credits and one reviewer voucher (up to 10 redemptions, 30-day validity, HA-44) | 24 | Open (waits for the admin pages) |
 | 12 | HA-Q1, HA-Q3, HA-Q4: pack prices with a CA's GST view, Play policy on expiring credits, record retention | 24 | Open |
 | 13 | Terms and privacy wording approved (TM-05, PL-28); lawyer review before production | 12 | Open |
 | 14 | Listing text and graphics approved (PL-12..PL-15) | 23 | Open |

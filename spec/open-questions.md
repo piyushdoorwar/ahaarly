@@ -57,7 +57,7 @@ start date drives the launch date.
 ## Hosted AI and credits (raised 2026-12-16)
 
 Tracked in [24](24-hosted-ai-credits.md#open): HA-Q1 final pack prices (Play India fee, GST,
-closed-test cost), HA-Q2 free credits for beta users, HA-Q3 Play policy on expiring
+closed-test cost), HA-Q3 Play policy on expiring
 consumables, HA-Q4 retention of purchase and ledger records after deletion, HA-Q5 a
 subscription later.
 
@@ -65,6 +65,7 @@ subscription later.
 
 | ID | Answer | Landed in |
 |---|---|---|
+| HA-Q2 | No automatic starter credits. Each closed-test tester gets one voucher of 100 credits, valid 60 days from redemption; further vouchers top up. | [24](24-hosted-ai-credits.md) HA-06 |
 | UL-Q1 | Moot: the dollar estimate goes with bring-your-own-key; the server rate card prices web search per search (1 credit) and tokens together. | [24](24-hosted-ai-credits.md) HA-21, HA-23 |
 
 ## Answered (2026-12-15)

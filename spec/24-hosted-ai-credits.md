@@ -44,8 +44,9 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   text or photos, packaged-food capture, barcode web search, summaries, escalations and
   correction loops. Nothing that calls Claude is free.
 - HA-06 **No starter credits for every new account.** Free credits come only from vouchers
-  (HA-40). Whether beta users or new sign-ups get a grant later is a separate decision
-  (HA-Q2).
+  (HA-40). Decided 2026-12-16 (HA-Q2): beta testers get no automatic grant either; each closed-test
+  tester receives one voucher of 100 credits valid 60 days from redemption (the operator may
+  issue another voucher to top up).
 - HA-07 **Without credits, nothing that skips Claude stops working**: the food log, My
   Foods by hand, barcode catalog hits, saved-food logging, quick entries (QE-01..QE-07),
   drinks, dashboard, Health Connect, backup and Settings (as ST-17 did without a key).
@@ -371,7 +372,6 @@ USD prices are `numeric(12,6)`.
 | ID | Question |
 |---|---|
 | HA-Q1 | Final pack prices after checking Play's current India service fee and how GST applies, and closed-test cost per meal. GST findings (2026-12-16, research, not tax advice) are below; a CA confirms them before phase 2. |
-| HA-Q2 | Free credits for beta users or new sign-ups, and how much. |
 | HA-Q3 | Whether Play's policies allow expiring consumable credits as specified; confirm before phase 2. |
 | HA-Q4 | Retention period for purchase and ledger records after account deletion (HA-81). |
 | HA-Q5 | A subscription with a monthly allowance next to packs. Later. |
