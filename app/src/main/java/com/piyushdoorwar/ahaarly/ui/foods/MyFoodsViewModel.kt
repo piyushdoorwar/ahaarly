@@ -350,7 +350,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             catalogBarcode = saved.catalogBarcode, catalogLabelPhoto = saved.catalogLabelPhoto,
             catalogLabelReady = saved.catalogLabelReady, seeding = saved.seeding, catalogMiss = saved.catalogMiss,
             labelReader = saved.labelReader, userFacts = saved.userFacts,
-            draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
+            draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile),
+                remainingPhotos = saved.remainingPhotos.map(photos::draftPhoto).filter(File::isFile), referenceText = saved.referenceText),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
                     turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden,
@@ -386,6 +387,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             catalogBarcode = session.catalogBarcode, catalogLabelPhoto = session.catalogLabelPhoto,
             catalogLabelReady = session.catalogLabelReady, seeding = session.seeding, catalogMiss = session.catalogMiss,
             labelReader = session.labelReader, userFacts = session.userFacts,
+            remainingPhotos = session.draft.remainingPhotos.map(File::getName), referenceText = session.draft.referenceText,
         )
         viewModelScope.launch(sessionWrites) {
             try {
@@ -465,7 +467,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         update { state -> state.copy(food = food, hasProposal = true, turns = state.turns + turn,
             userFacts = state.userFacts + key,
             catalogLabelReady = state.catalogLabelReady && !CaptureQuestions.hasManualNutrition(state.userFacts + key),
-            draft = if (fromComposer) ChatDraft() else state.draft, action = ChatAction()) }
+            draft = if (fromComposer) state.draft.copy(text = "", photos = emptyList(), dictated = false) else state.draft, action = ChatAction()) }
         return true
     }
 
@@ -614,7 +616,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun end(discarded: Boolean = false) {
         job?.cancel()
         val previous = _session.value
-        (previous.draft.photos + previous.turns.flatMap(FoodTurn::photos)).forEach(File::delete)
+        (previous.draft.allPhotos + previous.turns.flatMap(FoodTurn::photos)).forEach(File::delete)
         _session.value = FoodSession()
         viewModelScope.launch(sessionWrites) {
             sessionStore.save(null)
@@ -755,12 +757,15 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             // the two cleanup steps still leaves a safe receipt to check.
             try {
                 val saved = withContext(sessionWrites) {
-                    val session = review.sessionId?.let(sessionStore::clearSessionIf)
+                    val session = review.sessionId?.let(sessionStore::finishSessionIf)
                     sessionStore.saveReviewedSave(null)
-                    session
+                    session to sessionStore.load()
                 }
-                if (review.sessionId != null && _pending.value?.id == review.sessionId) _pending.value = null
-                saved?.photoNames?.map(container.photos::draftPhoto)?.forEach(File::delete)
+                if (review.sessionId != null) {
+                    _pending.value = saved.second
+                    if (_session.value.id == review.sessionId) _session.value = FoodSession()
+                }
+                saved.first?.photoNames?.map(container.photos::draftPhoto)?.forEach(File::delete)
                 _saveRecovery.value = null
                 _saveRecoveryError.value = null
             } catch (e: CancellationException) { throw e }
@@ -793,8 +798,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     ReviewedFoodSaveResult.CONFLICT ->
                         _saveRecoveryError.value = "The saved food or source action changed. Review the current record before trying again."
                 }
-                if (result != ReviewedFoodSaveResult.CONFLICT && review.sessionId != null &&
-                    _session.value.id == review.sessionId) end()
+                // Matching session cleanup (including deferred evidence) is owned by completeReviewedSave.
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { _saveRecoveryError.value = "Couldn't finish checking the save. Try again." }
@@ -848,6 +852,19 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    internal data class CapturePhotoSelection(val sessionId: String, val draft: ChatDraft, val choices: List<List<Int>>)
+    private val _capturePhotoSelection = MutableStateFlow<CapturePhotoSelection?>(null)
+    internal val capturePhotoSelection = _capturePhotoSelection.asStateFlow()
+    internal fun dismissCapturePhotoSelection() { _capturePhotoSelection.value = null }
+    internal fun selectCapturePhotos(selection: CapturePhotoSelection, indices: List<Int>) {
+        val current = _session.value
+        if (current.action.busy || _capturePhotoSelection.value != selection ||
+            current.id != selection.sessionId || current.draft != selection.draft || indices !in selection.choices) return
+        dismissCapturePhotoSelection()
+        update { it.copy(draft = it.draft.selectEvidence(indices),
+            action = ChatAction(labelHint = "Selected pack. Enter only its own details; other evidence is kept separately.")) }
+    }
+
     override fun type(text: String) = update { it.copy(draft = it.draft.copy(text = text)) }
 
     override fun appendDictation(draftId: String, transcript: String) {
@@ -881,8 +898,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         work {
             try {
                 // Spec 13: a My Foods session holds at most 6 photos.
-                val inSession = (current.draft.photos + current.turns.flatMap(FoodTurn::photos)).distinct().size
-                val slots = minOf(PhotoPolicy.MAX_ATTACHMENTS - current.draft.photos.size, SESSION_PHOTOS - inSession)
+                val inSession = (current.draft.allPhotos + current.turns.flatMap(FoodTurn::photos)).distinct().size
+                val slots = minOf(PhotoPolicy.MAX_ATTACHMENTS - current.draft.allPhotos.size, SESSION_PHOTOS - inSession)
                 if (slots <= 0) {
                     showError("A food session holds up to $SESSION_PHOTOS photos. Remove one first.")
                     return@work
@@ -960,7 +977,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 // Fresh sends keep the composer and fixed facts untouched. A persisted
                 // invalid turn cannot be retried unchanged after this local check.
                 if (retry != null) failReply(retry.id, ReplyFailure.AMBIGUOUS_PRODUCT)
-                else showError(identityIssue.reason + " Your draft is unchanged.")
+                else {
+                    val choices = if (before.loggedSeed == null && !before.seeding &&
+                        (expected != null || before.foodId == null && !before.hasProposal && before.turns.isEmpty()))
+                        DayLabelRouting.captureChoices(expected, evidence) else emptyList()
+                    if (choices.isNotEmpty() && _session.value.id == before.id && _session.value.draft == original)
+                        _capturePhotoSelection.value = CapturePhotoSelection(before.id, original, choices)
+                    showError(identityIssue.reason + " Your draft is unchanged.")
+                }
                 return@work
             }
             // LR-05: only use a single unambiguous label, never silently ignore a typed instruction.
@@ -981,7 +1005,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         finishDraftLearning(before.id, "superseded")
                         val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(emptyList()),
                             original.photos, id = requireNotNull(pending).id, localOnly = true)
-                        update { state -> state.copy(food = food, hasProposal = true, draft = ChatDraft(),
+                        update { state -> state.copy(food = food, hasProposal = true, draft = state.draft.copy(text = "", photos = emptyList(), dictated = false),
                             turns = state.turns + turn, catalogBarcode = expected ?: decoded,
                             catalogLabelPhoto = original.photos.single().name, catalogLabelReady = false,
                             labelReader = "ocr_rules", action = ChatAction()) }
@@ -1057,7 +1081,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val labelPhoto = state.catalogLabelPhoto ?: turn.photos.singleOrNull()?.name
                     ?.takeIf { code != null }
                 if (retry == null) state.copy(turns = state.turns + turn,
-                    draft = if (picked == null) ChatDraft() else state.draft,
+                    draft = if (picked == null) state.draft.copy(text = "", photos = emptyList(), dictated = false) else state.draft,
                     action = action, catalogLabelPhoto = labelPhoto,
                     food = fixed.applyTo(state.food), catalogBarcode = state.catalogBarcode ?: code.takeIf { withhold })
                 else state.copy(action = action, catalogLabelPhoto = labelPhoto)
