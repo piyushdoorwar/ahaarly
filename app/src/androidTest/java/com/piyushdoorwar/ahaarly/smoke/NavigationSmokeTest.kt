@@ -72,7 +72,8 @@ class NavigationSmokeTest {
 
         clickIcon("My Foods")
         clickIcon("Add food")
-        waitText("Add food manually")
+        clickText("Enter food details manually")
+        waitText("Save to My Foods")
         fun field(label: String, text: String) {
             compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(text)
         }
