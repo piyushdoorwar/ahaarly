@@ -43,6 +43,27 @@ banner stays after an internal-track upload, ask Play support.
 | 18 | Closed-test testers: 16 people listed outside the repo plus 3 in reserve (2026-12-16); all on Android. Open: confirm each is on Android 14 or newer (minSdk 34), a Pixel and a 4 GB phone are not yet identified; operator accepts recruiting more only if fewer than 12 can install. | 23 PL-25 | In progress (accepted as is) |
 | 19 | RSI (spec 33): nothing blocks the Play internal test; no production learning is enabled. Operator touchpoints later: approve the privacy and Terms wording for the learning telemetry before release (part of item 13); run the pending phone acceptance checks listed in spec 33 once; at enablement, a separate operator Anthropic key with its own spend limit for the worker (RSI-09), budgets, approving drafts in `/admin` (RSI-13/14), a production migration with a verified backup, and live Grafana and PostgreSQL acceptance. RSI-22..26 stay proof of concept only. | 33 | Open (later) |
 
+
+## Hosted AI release path (operator goal 2026-12-16: one release with hosted AI, Terms and Play)
+
+Goal: the next version ships hosted AI phase 1 (spec 24) to the site and to the Play internal
+track. Spec 24's status says phase 1 is not release-ready; this is what remains. Owner
+"Dev" means the development work (any session), "Operator" means you.
+
+| # | What | Owner | State 2026-12-16 |
+|---|---|---|---|
+| R1 | Android cutover: every Claude call goes through `POST /api/ai/v1/messages` with the Ahaarly session; remove `ApiKeyStore`, the key field, Test key and Models API refresh (HA-01..HA-04); pin one model id per tier | Dev | Open, the largest piece |
+| R2 | App flows: summary refresh after hosted replies (HA-15), `402` and pause errors (HA-71), Usage in credits (HA-72), first-run offer of Redeem voucher or Skip (HA-70, ST-16), quick entries work with no credits (HA-07) | Dev | Partly (summary page, voucher UI done) |
+| R3 | Admin: user detail (HA-63) and service overview (HA-64); users list (HA-62) and limits and rate-card editors awaiting CI | Dev | Partly |
+| R4 | Terms for credits (HA-82): clauses 9 and 15 were drafted by the dev session and the review date set to 2026-12-16 without the operator reading them (TM-05 requires a human reading). After R1, remove the remaining own-key wording (clause 9 transition text, liability cap wording) | Dev drafts, Operator reads and approves | Draft exists, not approved |
+| R5 | Privacy policy, in-app privacy page, RL-16 and Data safety for hosted AI (HA-83, PL-16) | Dev drafts, Operator approves | Open |
+| R6 | Architecture diagrams and README for the new data path Android, Ahaarly API, Anthropic (ARCH-01) | Dev, same change as R1 | Open |
+| R7 | Hosted Anthropic key in a dedicated workspace with a monthly spend limit, entered in `/admin` (HA-30) | Operator (item 8) | Open |
+| R8 | In `/admin`: confirm the rate card and limits, then create about 20 tester vouchers of 100 credits and one reviewer voucher (HA-44) | Operator (item 11) | Open, after R3 deploys |
+| R9 | Live acceptance of phase 1 on the phone: redeem, typed meal, photo meal, credits drop, key rotation, global cap pause (spec 24 Acceptance) | Operator | Open, after R1 |
+| R10 | Play gates: DS-24 device evidence and `enforced: true` (item 15), upload key valid from 18 Dec 12:25 (item 3), App content forms and listing (item 14), preflight with the Anthropic key (RL-21), first upload may need to be manual (PL-10) | Operator | Open |
+| R11 | Clear all CI red, then run `scripts/release_preflight.sh` and tag (RL-21..RL-22) | Dev then Operator | CI fixed 2026-12-16, rerun pending |
+
 ## Dependencies
 
 The dormant-account deadline (11 Feb 2027) makes the first Play upload urgent: 2 to 5 and 15
