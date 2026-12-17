@@ -44,8 +44,9 @@ third-party service changes.
 
 - UC-04 **Menus open above everything and say who is signed in.** The admin account menu
   (WS-07) is drawn above page content, sticky receipts, action bars and fields. It opens
-  with the signed-in email as a small heading, then "Back to site", a divider and "Sign out"
-  last. The avatar lines up with the page title in the header band. Outside click and
+  with "Signed in as" on its own line and the full email below it (the menu is wide enough,
+  280px, for a normal address on one line), then "Back to site" and "Sign out" stacked
+  under a full-width divider line (never a dot). The avatar lines up with the page title in the header band. Outside click and
   Escape close it (Escape returns focus to the avatar); items are at least 40px (44px on
   touch).
 
@@ -91,4 +92,9 @@ third-party service changes.
   The Terms of Service and the privacy policy may name the service where the law or
   accuracy needs it. *(test: a unit test scans app and preview string literals for
   "hosted ai", case-insensitively, with the Terms and privacy pages excluded)*
+- UC-10 **A release is never hidden by a cached admin page.** Cloudflare and the browser keep
+  `.css`, `.js` and `.svg` files for hours, so the admin pages link their stylesheet,
+  script and icon sprite with a `?v=` stamp taken from the served file's modified time. A
+  new release changes the stamp, so the edge fetches the new file at once. *(test: the admin
+  pages reference each of the three assets with a `v` value)*
 
