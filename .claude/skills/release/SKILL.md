@@ -16,6 +16,11 @@ worked out in step 1, and the name of the environment variable that holds the An
 for the live check (default `ANTHROPIC_API_KEY`). Never ask for, print, echo or log the key
 value; only check that the variable is non-empty (`[[ -n "${!VAR:-}" ]]`).
 
+The key lives in the git-ignored `.env.local` at the repo root (standing operator approval,
+2026-12-17). If the variable is empty in the shell, load it from there and run the live check
+without asking: `set -a; . ./.env.local; set +a` in the same command that runs the preflight.
+Ask only if `.env.local` is missing or the variable is still empty after loading it.
+
 Keep a task list with one step per section below. Stop and ask the operator at every point
 marked **Ask**; never guess past one.
 
@@ -120,10 +125,12 @@ operator's answer, then the next.
 
 ## 5. Preflight and live check (RL-21)
 
-Confirm the key variable is set (without printing it), the tree is clean and
-`HEAD == origin/main`, then run in the background (it takes several minutes):
+Confirm the key variable is set (without printing it; load it from `.env.local` if not, see
+the top of this skill), the tree is clean and `HEAD == origin/main`, then run in the
+background (it takes several minutes). Export `JAVA_HOME` too if `java` is not on PATH:
 
 ```bash
+set -a; . ./.env.local; set +a   # only if the variable is not already set
 scripts/release_preflight.sh KEY_ENV_VAR
 ```
 
