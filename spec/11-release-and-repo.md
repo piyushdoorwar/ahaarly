@@ -322,3 +322,12 @@ official release pages for the current stable version and pin it in
 For LK-20..25 and WS-08/09, require a preview-first interaction review and real device/browser acceptance evidence before marking implementation Built: light/dark where supported, narrow/wide, large text, keyboard/TalkBack, reduced motion, delayed/offline/failed requests, duplicate activation and input-to-visible-feedback measurements. Do not expand the existing public release approval or require a framework migration. CI tests should cover state/semantics and regression contracts; visual and measured acceptance may require manual checks.
 
 Extend the LK-25 UI acceptance gate to LK-26..32 / WS-10: preview and real device/browser checks cover stable button states, clipboard feedback, visible disabled reasons, error correction, persisted toggle failure, contextual menu focus/dismissal and no-JS admin/public fallback. Optional gesture or visual prototypes require separate acceptance before implementation, including equivalent non-gesture interaction, cancellation, contrast and performance. No build status change merely from documenting these requirements.
+- RL-31 **The release build finds the unit-test dependencies in the Gradle cache.** The
+  release `android` job reads the Gradle cache and never writes it (RL-04). With no cache
+  of its own it restores the newest Gradle home cache written by any CI job on `main`. Only
+  the CI job that resolves the full unit-test classpath ("Android build, tests and lint")
+  writes that cache; the emulator smoke job reads it but does not write, so the release
+  cannot land on a cache that lacks the Robolectric artifacts and then depend on a live
+  Maven Central download (which answered `429` on 2026-12-17). A `429` from Maven Central is
+  an outage under RL-23: re-run the failed jobs.
+
