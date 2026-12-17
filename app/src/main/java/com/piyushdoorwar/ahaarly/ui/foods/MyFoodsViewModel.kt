@@ -237,7 +237,34 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
 
+    /**
+     * PK-17a: once per account, share labels saved before automatic OCR sharing existed. Later saves
+     * decide at capture time (SC-18 blocks must not be bypassed), so this sweep never repeats.
+     */
+    private suspend fun shareSavedFoodsOnce() {
+        val settings = container.settings.values.first()
+        val owner = settings.account?.id ?: return
+        val version = container.versionName ?: return
+        if (!settings.shareCatalogProducts || !settings.catalogSharingNoticeSeen || settings.catalogBackfillOwner == owner) return
+        for (ref in repository.snapshot()) {
+            if (ref.food.barcode == null || ref.food.source != MyFoodSource.LABEL_PHOTO) continue
+            if (container.database.myFoodCatalog().get(ref.id) != null) continue
+            val draft = CatalogDraftSubmission.fromSavedLabel(ref.food, version) ?: continue
+            if (repository.queueReviewedProduct(ref, owner, draft)) {
+                container.database.myFoodCatalog().get(ref.id)?.let {
+                    com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker.enqueue(getApplication(), it)
+                }
+            }
+        }
+        container.settings.markCatalogBackfillDone(owner)
+    }
+
     init {
+        viewModelScope.launch {
+            try { shareSavedFoodsOnce() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* retried on the next My Foods open */ }
+        }
         viewModelScope.launch(sessionWrites) {
             if (_session.value.turns.isEmpty()) _pending.value = sessionStore.load()
         }

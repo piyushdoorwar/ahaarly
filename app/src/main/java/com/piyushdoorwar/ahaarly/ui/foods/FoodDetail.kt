@@ -126,28 +126,19 @@ internal fun FoodDetailPage(
 private fun SavedCatalogContribution(food: MyFood, state: String?, onShare: (() -> Unit)?) {
     if (state == null && onShare == null && food.barcode == null) return
     val colors = LocalAhaarlyColors.current
-    val confirm = remember(food) { androidx.compose.runtime.mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         Text("Shared catalog", style = MaterialTheme.typography.titleSmall)
         Text(state?.let { com.piyushdoorwar.ahaarly.data.catalog.myFoodCatalogStatus(it) }
             ?: when {
-                onShare != null -> "No catalog submission recorded on this device."
+                onShare != null -> "Waiting to send. Sharing happens automatically while it is on in Settings."
                 food.source != MyFoodSource.LABEL_PHOTO -> "Not shared: no verified label-derived product data."
                 else -> "Not shared: check brand, pack size and complete label nutrition."
             }, color = colors.muted)
         if (onShare != null && state !in setOf("pending", "submitted", "already_listed")) {
-            androidx.compose.material3.TextButton(onClick = { confirm.value = true }) {
-                Text(if (state == null) "Submit saved product" else "Review and retry")
-            }
+            // PK-17a: no confirmation step; a failed send is retried with one tap.
+            androidx.compose.material3.TextButton(onClick = { onShare() }) { Text(if (state == null) "Share now" else "Try again") }
         }
     }
-    if (confirm.value && onShare != null) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirm.value = false },
-        title = { Text("Share this saved product?") },
-        text = { Text("Confirm that the barcode, brand, pack size and saved nutrition values match the printed label. Only product facts are shared for review, not your meals, photos or account details.") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm.value = false; onShare() }) { Text("Submit for review") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm.value = false }) { Text("Cancel") } },
-    )
 }
 
 @Composable

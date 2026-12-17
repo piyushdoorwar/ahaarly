@@ -161,13 +161,15 @@ and [28 Label reading](28-label-reading.md).
      are never shared" (spec 28), because every draft is reviewed in `/admin` before anyone
      sees it (SC-10) and the pending LR-10 calibration is a review-quality concern, not a
      reason to withhold data. Seeding (SC-17) stays Claude-read only.
-  2. **Saved foods are shared without a button.** A food already saved from a label with
-     a barcode, complete facts (`CaptureQuestions.complete`) and no catalog receipt is
-     queued as a draft automatically, on opening My Foods and after any save, while the
-     switch is on, the user is signed in and the note has been answered. A food with an
-     existing receipt (pending, submitted, listed, failed) is never re-queued by this
-     sweep, so a rejected or failing draft does not loop. The draft carries no reader or
-     capture (unknown for old foods), as for the former reviewed path.
+  2. **Saved foods are shared without a button, once.** When My Foods opens, a one-time
+     sweep per account (recorded in settings) queues every food already saved from a label
+     with a barcode, complete facts (`CaptureQuestions.complete`) and no catalog receipt,
+     provided the switch is on, the user is signed in and the note has been answered (until
+     then the sweep waits and retries on the next open). A food with an existing receipt
+     is skipped. The sweep never repeats for the same account: foods saved later decide at
+     capture time, so a capture blocked by SC-18 or an identity check is not shared by a
+     later sweep. The draft carries no reader or capture (unknown for old foods), as for
+     the former reviewed path.
   3. **No confirmation dialog.** The food detail "Shared catalog" row is a status line
      ("Shared with Ahaarly", "Waiting to send", "Already in the catalog", "Not shared:
      ..." with the reason). The only action is **Try again** for a failed send, one tap, no

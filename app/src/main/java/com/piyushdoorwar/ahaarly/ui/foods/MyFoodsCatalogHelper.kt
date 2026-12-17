@@ -31,8 +31,9 @@ internal class MyFoodsCatalogHelper(private val container: AppContainer) {
         if (CaptureQuestions.hasManualNutrition(snapshot.userFacts)) {
             return if (snapshot.seeding) CatalogDraftReview.Blocked("Typed nutrition needs verified label values before seeding.", retake = false) else null
         }
-        if (snapshot.labelReader == "ocr_rules") {
-            return if (snapshot.seeding) CatalogDraftReview.Blocked("OCR capture is not yet enabled for seeding.") else null
+        // PK-17a: local OCR reads share automatically; seeding stays Claude-read until LR-10 calibration.
+        if (snapshot.labelReader == "ocr_rules" && snapshot.seeding) {
+            return CatalogDraftReview.Blocked("OCR capture is not yet enabled for seeding.")
         }
         val barcode = snapshot.catalogBarcode
         if (snapshot.seeding && !CatalogCapturePolicy.seedReady(food, barcode, snapshot.labelReader, snapshot.userFacts)) {

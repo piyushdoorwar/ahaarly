@@ -73,7 +73,9 @@ class CatalogDraftSubmissionTest {
         assertNull(draft(complete.copy(barcode = null)))
         assertNull(draft(complete.copy(nutrients = complete.nutrients - "fat_g")))
         assertNull(draft(complete, LabelBarcodeMatch.MISMATCH))
-        assertNull(draft(complete, reader = "ocr_rules"))
+        // PK-17a: local OCR reads are eligible and recorded as such.
+        assertEquals("ocr_rules", requireNotNull(draft(complete, reader = "ocr_rules")).labelReader)
+        assertNull(draft(complete, reader = "other"))
         assertNull(draft(complete, channel = "other"))
     }
 }

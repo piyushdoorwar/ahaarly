@@ -46,11 +46,11 @@ internal data class CatalogDraftSubmission(
     }
 
     companion object {
-        /** PK-17: only complete label-derived product facts qualify for automatic contribution. */
+        /** PK-17/PK-17a: only complete label-derived product facts qualify; local OCR reads are eligible. */
         fun automaticLabel(food: MyFood, barcode: String, match: LabelBarcodeMatch,
             version: String, reader: String?, capture: String): CatalogDraftSubmission? {
             if (capture !in setOf("chat", "my_foods", "seeding") ||
-                reader !in setOf("claude_text", "claude_image") || !CaptureQuestions.complete(food)) return null
+                reader !in setOf("ocr_rules", "claude_text", "claude_image") || !CaptureQuestions.complete(food)) return null
             val checked = fromLabel(food, barcode, match, version) ?: return null
             if (checked.brand == null || checked.quantity == null) return null
             return checked.copy(labelReader = reader, capture = capture)
