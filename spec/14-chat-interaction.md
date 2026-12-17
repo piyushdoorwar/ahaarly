@@ -60,13 +60,14 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 
 ## Chat menu, history, and search
 
-- Center the Ahaarly wordmark in the chat header. **New chat** is on the left and
-  **History** on the right ([16 Profile and navigation](16-profile-and-navigation.md),
-  NV-03). History opens a sheet from the right with **Search chats** and the list of all
-  conversations, starting with the most recently used (NV-04). Selecting a chat opens it
-  and lets me continue it. The Food log and My Foods are bottom tabs (NV-05), not chat
-  header icons ([26 Food log](26-food-log.md), FL-01 superseded). The three-dot menu and
-  its footer are removed (NV-03, PR-02 to PR-04 superseded).
+- Center the Ahaarly wordmark in the chat header. **Menu** is on the left and the
+  credits ring on the right ([16 Profile and navigation](16-profile-and-navigation.md),
+  NV-03, NV-12). Menu opens the chat drawer from the left with **Search chats**, **New
+  chat** and the list of all conversations, starting with the most recently used (NV-04).
+  Selecting a chat opens it and lets me continue it. The Food log and My Foods are bottom
+  tabs (NV-05), not chat header icons ([26 Food log](26-food-log.md), FL-01 superseded).
+  The three-dot menu and the drawer's footer are removed (NV-03, PR-02 to PR-04
+  superseded), and the drawer has no Dashboard row (NV-04).
 - Use a consistent icon for each menu action. A default
   daily chat has a calendar icon showing its day of the month, such as `6`. A chat I
   started manually has a chat icon. Show each chat's creation date in the list so
@@ -100,10 +101,10 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   title or date opens the chat. A matching message shows its chat title and an
   excerpt and opens the chat at that message. *(test: a full date selects exactly
   its day and includes both daily and manually started chats shown on that date)*
-- MN-04 **Pinned drawer controls and aligned history.** The Ahaarly heading, Dashboard,
+- MN-04 **Pinned drawer controls and aligned history.** The Ahaarly heading,
   Search chats, New chat and Chats label stay fixed above the independently scrollable
-  chat history (including matching message results); the profile/settings footer stays
-  fixed below it. History uses natural scrolling without a visible scrollbar (LK-41); the preview hides scrollbar chrome without disabling scroll. The history viewport takes the remaining height, including when search
+  chat history (including matching message results). Since NV-04 (2026-12-17) the drawer
+  has no Dashboard row and no profile/settings footer. History uses natural scrolling without a visible scrollbar (LK-41); the preview hides scrollbar chrome without disabling scroll. The history viewport takes the remaining height, including when search
   opens the keyboard. Centre all leading glyphs in a 40dp slot with a 12dp label gap;
   use the same search geometry before and after activation. Search has a filled resting
   surface, no resting border and a 2dp accent focus outline. New chat is borderless like

@@ -73,8 +73,10 @@ before it is built in Compose.
 
 ## Chat menu
 
-- LK-05 **The chat menu reads like the site's sidebar.** Its contents (spec 14) and footer
-  (PR-02 to PR-04) stay; their look changes:
+- LK-05 **The chat menu reads like the site's sidebar.** Its contents (spec 14) stay; their
+  look changes. Since NV-04 (2026-12-17) the drawer has no Dashboard row and no footer, so
+  the Dashboard and Footer items below no longer apply; New chat follows Search chats
+  directly:
   - **Top.** The Ahaarly mark in a 36dp tile and "Ahaarly" in `titleMedium` `ink` form
     a plain heading without an enclosing border or action. Its label lines up with
     the controls and chat names below it.
@@ -98,9 +100,8 @@ before it is built in Compose.
     in every row. The open chat's `primary` fill
     spans the full row, including the space reserved for its options button. Its text
     uses `onPrimary` at medium weight and its calendar or chat icon uses `primaryTint`.
-  - **Footer.** Pinned profile and gear, centred vertically per PR-09. When hosted AI credits (spec 24) are built, a
-    meter (LK-11) of this month's credits sits above it, with "N% of this month's credits
-    used" in `labelMedium` `muted`. With my own key there is no meter.
+  - **Footer.** Superseded by NV-04 (no footer). The planned credits meter is replaced by
+    the chat header's credits ring (NV-12).
 
 ## Cards, tiles and starters
 

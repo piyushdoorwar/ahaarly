@@ -2063,3 +2063,19 @@ short text; spec 30 still had the two-sentence version. Same meaning, no Terms i
   The change touches covered DS-24 files, so the device acceptance is recorded on the build
   that contains it. Terms impact: none.
 
+## 2026-12-17 Chat drawer back on the left, credits ring on the right (NV-03, NV-04, NV-12)
+
+- The owner asked for the left-side drawer back in Chat, holding New chat, Search and the
+  chat list, and for a small ring on the right showing the share of credits left that
+  opens Credits. The bottom tabs already cover Dashboard, Profile and Settings, so the
+  drawer drops its Dashboard row and footer. The Menu icon is the standard `menu` glyph;
+  the owner said "three dots", but the overflow glyph means "more actions", not a drawer.
+- The percentage has to have a base. The server already returns the balance after holds
+  and debt and each unexpired lot's initial amount, so the ring uses balance over the
+  granted total of the lots that still hold credit, with no API change. A spent lot drops
+  out once empty, so a new voucher reads 100. Alternatives: share of all credits ever
+  granted (rejected: an old voucher would make a fresh one read low), a plain balance
+  number (rejected: the owner asked for a percentage, and the number is on Credits).
+- Colour alone never carries the state (danger at none left, warning at 10% or less);
+  the number and the label do. Terms impact: none (NV-13).
+

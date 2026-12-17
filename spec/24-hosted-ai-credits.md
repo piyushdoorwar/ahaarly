@@ -329,7 +329,7 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
 
 ## App (phase 1)
 
-- HA-70 **Settings > Credits** replaces AI setup: balance (HA-28), lots with expiry,
+- HA-70 **Settings > Credits** (also opened from the chat header's credits ring, NV-12) replaces AI setup: balance (HA-28), lots with expiry,
   today's use against the cap, approximate cost per action (HA-24), **Redeem voucher**,
   link to Usage, and in the `play` build **Buy credits** (phase 2). The page refreshes the
   summary when it opens; a **Refresh credits** icon at the top right of the header refreshes

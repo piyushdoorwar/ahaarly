@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17 (device acceptance pending: the History sheet's swipe from the right edge, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13).
+Status: NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17. NV-03 and NV-04 revised and NV-12..13 added on 2026-12-17 (Menu drawer from the left and the credits ring, requested by the owner; build in progress) (device acceptance pending: the drawer's swipe from the start edge, the ring at large text, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13).
 
 These requirements govern navigation where they overlap [04 Settings](04-settings.md),
 [13 My Foods](13-my-foods.md), [14 Chat interaction](14-chat-interaction.md),
@@ -21,15 +21,21 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   are not replayed. The bar also shows on Settings, which counts as part of the Profile tab
   (as in the UI preview); pages opened from a tab screen, such as Credits, Backup or a food
   editor, hide it.
-- NV-03 **Chat header.** New chat is on the left, a 48dp icon button labelled "New chat".
-  The Ahaarly wordmark and the day label are centred. History is on the right, a 48dp
-  icon button labelled "History". The header has no three-dot menu. Food log and My Foods
-  icons are removed from the header (FL-01 and PR-01 are superseded). Back to Food log
-  stays on the left when the chat was opened from the log (FL-02).
-- NV-04 **History.** History opens as a sheet from the right edge, titled "History", with
-  the search field (MN-02) and the conversation list (MN-04 rules for scrolling and
-  focus). It has no footer and no Dashboard or New chat row; New chat is in the header
-  (NV-03). Selecting a conversation opens it and closes the sheet.
+- NV-03 **Chat header.** Revised 2026-12-17: **Menu** is on the left, a 48dp icon button
+  with the Material Symbols `menu` icon, labelled "Menu", which opens the chat drawer
+  (NV-04). The Ahaarly wordmark and the day label are centred. The credits ring (NV-12) is
+  on the right. The header has no three-dot menu and no separate New chat or History
+  buttons; both are in the drawer. Food log and My Foods icons are removed from the header
+  (FL-01 and PR-01 are superseded). When the chat was opened from the Food log, **Back to
+  Food log** sits to the left of Menu (FL-02).
+- NV-04 **Chat drawer.** Revised 2026-12-17: Menu, or a swipe from the start edge, opens the
+  chat drawer from the start (left) edge, as before the bottom tabs. From the top it holds
+  the Ahaarly heading with the app mark, **Search chats** (MN-02), **New chat**, the
+  "Chats" label and the conversation list, with MN-01, MN-02 and MN-04 unchanged for
+  search, scrolling and focus. It has no Dashboard row and no profile or settings footer,
+  because those are bottom tabs (NV-01, NV-06). New chat and selecting a conversation
+  open the chat and close the drawer. Back, the scrim and a swipe close it, and focus
+  returns to Menu. The bottom bar sits under the scrim while the drawer is open.
 - NV-05 **Food log tab.** The tab opens today's log (FL-02 applies to the day shown). The
   header title is the day label ("Today", "Yesterday" or `Sat, 5 Dec`), with the subtitle
   "Meals and totals for the day". A two-option switch sits at the top, **Food log** and
@@ -59,6 +65,33 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   and its back gesture (ST-13). Nothing in Settings changes for this pass.
 - NV-11 **Terms impact: none.** Navigation only. No data, consent or AI behaviour changes.
   The Terms review date still applies to any release.
+- NV-12 **Credits ring.** Added 2026-12-17. A 48dp button on the right of the chat header
+  shows how much of my credits is left as a ring: a 28dp circle with a 3dp track in
+  `border`, a progress arc drawn clockwise from the top, and the whole-number percentage
+  inside it without a % sign. The number is an icon annotation at a fixed size, like the
+  calendar day (MN-01); the full meaning is in the button's label and tooltip, which follow
+  the Text setting.
+  - **Percentage left** is the balance (HA-27, `balanceMicro` from HA-15, after holds and
+    debt) divided by the total granted in the unexpired lots that still hold credit
+    (each lot's `initialMicro`), rounded down and kept between 0 and 100. A new voucher
+    therefore shows 100, and a fully spent lot stops counting once it is empty. It
+    uses the summary the app already refreshes on start, after each reply and on opening
+    Credits or Usage (HA-15); the ring adds no request of its own. *(test)*
+  - **States.** Not known yet (no summary loaded this session, signed out, or the first
+    load failed): the track alone, with no number or arc, labelled "Credits, not loaded.
+    Open Credits". While a refresh runs, the ring keeps the last value, with no spinner.
+    None left (no lots, or a balance of 0 or less): the number 0 and the track in
+    `danger`, labelled "Credits: none left. Open Credits". Running low (10% or less): the
+    arc and number in `warning`, labelled "Credits: N% left, running low. Open Credits".
+    Otherwise the arc is `accent`, labelled "Credits: N% left. Open Credits". Colour is
+    never the only signal: the number and the label carry the state. *(test)*
+  - **Tap** opens Settings > Credits (HA-70) as a step from Chat: it has a Back arrow that
+    returns to Chat and hides the bottom bar (NV-02). Credits shows the balance, lots and
+    the link to Usage. A long press or hover shows the label as a tooltip (TooltipIconButton).
+  - The ring replaces the drawer-footer credits meter planned in spec 30 (LK-11 note),
+    since the drawer no longer has a footer.
+- NV-13 **Terms impact of NV-03, NV-04 and NV-12: none.** The ring shows the balance the
+  Credits page already shows; no new data, request, AI output or third-party service.
 
 ## Chat header (superseded in part by NV-03)
 
