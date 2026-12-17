@@ -18,7 +18,8 @@ internal sealed record GoogleIdentity(
 /// <summary>X-3: short-lived single-use nonces bound to Google ID tokens to block token replay.</summary>
 internal sealed class AuthNonceStore(TimeProvider time)
 {
-    private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(5);
+    // Long enough for a person to read the deletion confirmation before signing in with Google.
+    private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(15);
     private const int MaxEntries = 10_000;
     private readonly ConcurrentDictionary<string, DateTimeOffset> _active = new(StringComparer.Ordinal);
 
@@ -26,7 +27,12 @@ internal sealed class AuthNonceStore(TimeProvider time)
     {
         var now = time.GetUtcNow();
         if (_active.Count >= MaxEntries)
+        {
             Prune(now);
+            // Still full of live nonces: drop the one that expires first so memory stays bounded.
+            if (_active.Count >= MaxEntries && _active.MinBy(pair => pair.Value) is { Key: { } oldest })
+                _active.TryRemove(oldest, out _);
+        }
         var nonce = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
         _active[nonce] = now + Ttl;
         return nonce;
