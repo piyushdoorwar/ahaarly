@@ -83,3 +83,12 @@ third-party service changes.
 - UC-08 **New screens are checked against this list** before they are built: header
   actions, primary button, copy for codes, menu layering, table frame and alignment, and
   icons present.
+- UC-09 **The app and the site speak of "AI" and "credits", not "hosted AI".** "Hosted AI"
+  is an internal name for the server-side proxy (spec 24, GitHub, `/admin`, the operator
+  checklist). Screens, notes and buttons in the Android app, the UI preview and the
+  marketing pages do not use it, and do not explain where credentials live when no screen
+  asks for it (for example, the backup notes must not mention AI credentials at all).
+  The Terms of Service and the privacy policy may name the service where the law or
+  accuracy needs it. *(test: a unit test scans app and preview string literals for
+  "hosted ai", case-insensitively, with the Terms and privacy pages excluded)*
+
