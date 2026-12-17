@@ -2151,3 +2151,16 @@ spins in its own slot, as the dashboard's step refresh does, and the values upda
 place. Today's use also repeated the same fact twice ("used of cap" and "remaining"), so
 it is now one used-of-cap row, a meter and a reset time. The backend field
 `remainingCapMicro` is unchanged; the app no longer shows it. Terms impact: none.
+
+## 2026-12-17 Meal planning moves out of chat into a fixed plan with its own small chat (MP-60..69)
+
+Plan cards in the food chat mixed planning into the food log history, one card per
+change. The Meal plan tab now holds one plan table with slot tabs (the meals chosen in
+Profile) and a short planner chat that Claude uses only to edit that table, slot by
+slot. The planner chat is not in chat history. **Add to today's log** appends a message
+and a proposal to today's chat built from the plan's own estimates, with no AI call and
+no credits, and the review table still gates every write (CF-11). Chosen over
+migrating old plans (nothing converts; old cards stay read-only) and over plans for
+several dates (one plan, no date). Rest-of-day and tomorrow planning are dropped;
+the user asks Claude for the slots they want. Terms impact: none new (MP-69).
+

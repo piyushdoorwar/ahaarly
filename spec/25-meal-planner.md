@@ -185,6 +185,75 @@ Approved chat implementation: only today's active plan exposes Log this. Sending
   **Log this** message are confirmed. Deleting those entries clears it.
   *(test: logged state follows confirm and delete)*
 
+## Meal plan tab: a fixed plan with its own small chat (MP-60..69, approved 2026-12-17; not built)
+
+Requested by the owner to keep planning out of the food chat. This section supersedes the
+chat activation described in MP-20 to MP-27a, MP-12 and MP-40 where they differ; the
+validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back guide
+(MP-30..32) and the digest (MP-10, MP-11) are unchanged.
+
+- MP-60 **One fixed plan.** The Meal plan tab (NV-07) holds exactly one plan. The top of
+  the screen is fixed: slot tabs (MP-61) and the table for the selected slot (title, items
+  with portions, calories, protein, and a day total against my targets in spec 17's neutral
+  wording, plus **Estimates, not medical advice.**). Below it is a small chat (MP-62). The
+  plan has no date and no Replaced or Discarded history; it is one table that Claude
+  edits. **Clear plan** empties it after a confirmation.
+- MP-61 **Slot tabs follow my meals.** The tabs are the meals I chose in Profile > Food
+  preferences, a new **Meals I plan** chip group (breakfast, lunch, snack, dinner; at least
+  one; default all four; stable IDs in `PreferenceCatalog`, kept in backups). An empty slot
+  shows **Nothing planned**. Removing a meal from Profile hides its tab but keeps its saved
+  items until I clear them.
+- MP-62 **Planner chat.** A short chat under the table, kept apart from food chats: it is
+  one conversation of kind `meal_plan`, never listed in chat history or search, not
+  backed up as a food day, and replayed inside the usual window (CL-09, append-only).
+  Claude answers in at most two sentences and calls `propose_meal_plan`; the numbers appear
+  only in the table, never as a card in the chat. The first message of an empty plan
+  starts from the digest (MP-12), and the composer shows prompt chips such as **Plan my
+  day** and **Swap dinner for something lighter**.
+- MP-63 **Edits touch only what changed.** `propose_meal_plan` loses `food_date` and
+  `scope`; `meals` lists only the slots that change (1 to 4 objects, a slot appears once),
+  each replacing that slot in the stored plan, and an empty `items` array clears it. The
+  app merges them, runs MP-21 and MP-21a on the merged plan, and then updates the table
+  in place. A rejected call follows SK-03 to SK-05 and leaves the table as it was. The
+  calorie floor (MP-31) is checked only when every chosen slot has items.
+- MP-64 **Stable while it updates.** The table keeps its size and the selected tab; a slot
+  that Claude changed shows a short **Updated** mark, with no card growing into the chat
+  and no layout shift (HA-70c, LK-20). While Claude works, the table shows its previous
+  values and a progress state on the chat send control.
+- MP-65 **Add to today's log, no AI.** Each slot with items has **Add to today's log**. It
+  needs no Claude call: the app appends one message to today's default food chat,
+  "Had lunch as planned: dal, 2 rotis, salad", with a proposal built from the plan's items
+  (name, portion, calories, protein, carbohydrate, fat, fiber) for that slot, and opens
+  it for the review table (CF-11); nothing is written until I confirm. Nutrients the plan
+  does not carry stay unknown, not zero, and the review labels the rows **From your meal
+  plan**. The plan's slot maps to the same food-log meal slot. Credits are not used.
+- MP-66 **Logged state.** A slot shows **Review pending** while its proposal is open and
+  **Logged** once entries from it are confirmed; deleting them clears it (MP-27, MP-27a
+  projection from the linked rows, no stored flag). While pending or logged, **Add to
+  today's log** is disabled with that state as its label, so a slot is not added twice by
+  accident. A slot whose items I changed after logging can be added again after I
+  clear its Logged state by deleting the entries.
+- MP-67 **Other entry points.** The composer + menu shortcut (MP-40), the dashboard
+  **Today's plan** panel (MP-38) and the plan suggestion chip (MP-41) open the Meal plan
+  tab; Today's plan shows the slot table read-only with **Open meal plan**. The food chat
+  no longer exposes `propose_meal_plan`; typed planning requests in it answer with one
+  line pointing to the Meal plan tab.
+- MP-68 **Existing plan cards.** Plan cards already in food chats stay visible and
+  read-only (their old actions are removed). Nothing is migrated: the new plan starts
+  empty, and **Plan my day** builds it. Old typed actions stay in backups and are ignored
+  on read. Backups gain the fixed plan and the planner chat (spec 09, additive, older
+  backups restore with an empty plan).
+- MP-69 **Terms impact.** None new: the same AI-estimated plan content, shown in a new
+  place; the planner chat is another Claude request path using credits (spec 24), so the
+  Terms' AI-output and credits clauses already cover it. Review at the next tag as usual.
+  Architecture impact: a `meal_plan` conversation kind and a plan store; update the
+  data-model diagram (ARCH-01) with the implementation.
+
+*(tests: slot tabs follow Profile; merge replaces only the listed slots; a rejected call
+leaves the table; empty `items` clears a slot; Add to today's log makes a review with
+no AI call and no Health Connect write until confirm; Logged/Review pending follow the
+linked rows; planner chat absent from history and search; old plan cards read-only.)*
+
 ## Easing back after a heavy few days
 
 - MP-30 Guide: when the digest shows the last 3 completed days net over the calorie target

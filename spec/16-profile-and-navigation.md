@@ -51,11 +51,11 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   changes by a tab or by system back asks first, with the same keep editing or discard
   choice as PR-14. Settings opened from chat (`open_screen` `settings`) also returns to
   Profile.
-- NV-07 **Meal plan tab (placeholder).** For this pass the tab lists the meal plans found
-  in my conversations, newest first, with **Open in chat** for each, and a **Plan in chat**
-  action that opens Chat. It is not the final design. Its planning flow and day view are
-  open (see [open questions](open-questions.md), NV-Q1). Meal planning itself stays in
-  [25 Meal planner](25-meal-planner.md).
+- NV-07 **Meal plan tab.** A fixed plan table with slot tabs and a small planner chat
+  below it, kept out of the food chat; **Add to today's log** copies a slot to today's
+  chat without AI. Defined in [25 Meal planner](25-meal-planner.md) MP-60..69 (approved
+  2026-12-17, not built). Until it is built, the tab lists the plans found in my
+  conversations, newest first, with **Open in chat** for each and **Plan in chat**.
 - NV-08 **Dashboard tab.** The tab opens the dashboard on **Today** (DH-01), with no back
   arrow. **Last 7 days** keeps its place in the screen.
 - NV-09 **Composer and totals on Chat.** The day totals stay on one row. At large text the
