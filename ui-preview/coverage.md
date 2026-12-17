@@ -13,7 +13,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | day | DC, CS, SK, CF, MP | Browser journey |
 | foodLog | FL, HC-19 | Browser journey + recovery tests |
 | dashboard | ND, DH, MP-38 | Browser journey |
-| mealPlan | MP (bottom tab draft; spec pending) | Browser journey |
+| mealPlan | MP-60..69 (fixed plan, slot tabs, planner chat) | Browser journey |
 | nutrition | ND-01..04 | Manual review |
 | drinks | DH-10..20 | Unit + manual review |
 | foods | MF, BC | Browser journey |

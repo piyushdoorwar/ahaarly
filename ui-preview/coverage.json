@@ -129,6 +129,7 @@
       "chooseEntry",
       "discardChanges",
       "discardDraft",
+      "clearPlan",
       "profileCountry",
       "profilePhotoActions",
       "finishExistingFood"

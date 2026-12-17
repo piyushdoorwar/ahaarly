@@ -690,3 +690,12 @@ button.proposal-edit { min-height: 48px; }
 :root[data-preview-text="large"] #app .day-totals .totals-figures { display: flex; flex-wrap: nowrap; gap: 16px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
 :root[data-preview-text="large"] #app .day-totals .totals-figures > * { flex: none; }
 :root[data-preview-text="large"] #app .day-totals .totals-figures * { white-space: nowrap; }
+
+/* MP-60..64: the plan table keeps its size so edits never shift the page. */
+.plan-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.plan-fixed { display: flex; flex-direction: column; gap: 8px; padding: 12px 20px 8px; flex: none; border-bottom: 1px solid var(--border); }
+.plan-table { border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; background: var(--surface); gap: 6px; height: 160px; overflow: auto; flex: none; }
+.plan-updated { font-weight: 600; }
+.planner-msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; }
+.planner-msg.user { align-self: flex-end; background: var(--primaryTint); }
+.planner-msg.assistant { align-self: flex-start; background: var(--surfaceRaised); }

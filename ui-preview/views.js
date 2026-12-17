@@ -124,7 +124,7 @@ const Ahaarly = (() => {
     section("Dashboard targets", {...field("Fluids per day", "fluids", p.fluids, "number"),suffix:"mL"}, field("Steps per day", "steps", p.steps, "number"))
   ];
   function preferenceGroup(p,key,label,busy) {
-    const selected=key==="diet"?[p.diet]:p[key]||[];
+    const selected=key==="diet"?[p.diet]:key==="mealSlots"?D.planSlots(p):p[key]||[];
     return col(t(label,"titleSmall"),row("preference-chips",Object.entries(D.preferenceCatalog[key]).map(([id,name])=>
       chip(name,busy?null:["profileChoice",key,id],selected.includes(id)))),
       selected.filter(id=>id&&!Object.hasOwn(D.preferenceCatalog[key],id)).map(id=>t("Previously saved: "+id,"label","muted")),
@@ -1278,16 +1278,45 @@ const Ahaarly = (() => {
       case "healthPermissions": return screen("Health Connect permissions",
         Object.entries(healthLabels).map(([key, label]) => toggle(label, !!sx[key], ["managePermission", key])), opts);
       case "mealPlan": {
-        const plans = s.chats.flatMap(chat => chat.messages.map((m, index) => ({ chat, index, plan: m.mealPlanFixture })))
-          .filter(x => x.plan && !x.plan.discarded && !x.plan.replaced)
-          .sort((a, b) => b.plan.date.localeCompare(a.plan.date));
-        return screen("Meal plan", [
-          button("Plan in chat", ["tab", "day"], "primary", true),
-          plans.length ? plans.map(({ chat, index, plan }) => card(t(dateLabel(plan.date), "title"), t(chat.title, "bodyMedium", "muted"),
-            t(plan.meals.map(meal => meal.title).join(" · ") || "No meals", "bodyMedium"),
-            button("Open in chat", ["selectChat", chat.id, index], "text")))
-          : center(t("No meal plans yet.", "title"), t("Ask in chat to plan today's meals. The plan is listed here.", "bodyMedium", "muted"))
+        // MP-60..69: one fixed plan, slot tabs and a small planner chat; nothing here is a chat card.
+        const plan = s.mealPlan || { slots: {}, chat: [] };
+        const slots = D.planSlots(s.profile);
+        const slot = slots.includes(ui.planSlot) ? ui.planSlot : slots[0];
+        const entry = plan.slots[slot];
+        const projection = D.planSlotProjection(s, slot);
+        const planning = ui.busy?.operation === "planner";
+        const updated = (ui.planUpdated || []).includes(slot);
+        const kcalTarget = Number(s.profile.calories), proteinTarget = Number(s.profile.protein);
+        const dayKcal = D.planDayTotal(plan, slots, "kcal"), dayProtein = D.planDayTotal(plan, slots, "p");
+        const hasPlan = slots.some(id => plan.slots[id]);
+        const addLabel = projection.state === "logged" ? "Logged" : projection.state === "pending" ? "Review pending in chat" : "Add to today's log";
+        const addAction = !entry || planning ? null : projection.state === "pending" ? ["tab", "day"] : projection.state === "available" ? ["planAdd", slot] : null;
+        const table = node("structured", { className: "plan-table col" }, [
+          row("between nowrap", t(entry ? entry.title : D.planSlotLabel(slot), "title"),
+            { ...t("Updated", "label", "accent"), className: "plan-updated", hidden: !updated }),
+          entry ? [
+            entry.items.map(i => row("between nowrap", t(i.name + " · " + i.portion, "bodyMedium"),
+              t(number(i.kcal) + " kcal", "bodyMedium", "muted"))),
+            t(number(D.planItemsTotal(entry.items, "kcal")) + " kcal · " + number(D.planItemsTotal(entry.items, "p")) + " g protein", "label", "muted")
+          ] : [t("Nothing planned", "bodyMedium", "muted"), t("Ask below to plan this meal.", "label", "muted")]
         ]);
+        return screen("Meal plan", [
+          plan.chat.length ? plan.chat.map(m => node("structured", { className: "planner-msg " + m.role }, [t(m.text, "bodyMedium", m.role === "user" ? "" : "muted")]))
+            : t("Ask Claude to plan your meals. Only the table above changes.", "bodyMedium", "muted"),
+          planning && statusLine("Updating your plan…", "running"),
+          ui.planError && col(t(ui.planError, "bodyMedium", "warning"), button("Retry", ["planRetry"], "text")),
+          hasPlan && button("Clear plan", planning ? null : open("clearPlan"), "text")
+        ], { ...opts, className: "plan-screen",
+          preBody: [node("structured", { className: "plan-fixed" }, [
+            row("plan-tabs", slots.map(id => chip(D.planSlotLabel(id), ["planSlot", id], id === slot))),
+            table,
+            t(dayKcal ? "Planned today: " + number(dayKcal) + (kcalTarget ? " of " + number(kcalTarget) : "") + " kcal · " +
+              number(dayProtein) + (proteinTarget ? " of " + number(proteinTarget) : "") + " g protein. Estimates, not medical advice."
+              : "Estimates, not medical advice.", "label", "muted"),
+            button(addLabel, addAction, projection.state === "available" ? "primary" : "secondary", true)
+          ])],
+          footer: [row("preference-chips", ["Plan my day", "Swap dinner for something lighter"].map(text => chip(text, planning ? null : ["planPrompt", text], false))),
+            node("plannerComposer", { text: ui.planText || "", disabled: planning })] });
       }
       case "profile": {
         const p = { ...s.profile, ...ui.fields };
@@ -1299,6 +1328,7 @@ const Ahaarly = (() => {
           section("Personal information", fields[0], t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"), node("structured",{className:"profile-pair"},[fields[1],fields[2]]),fields[3]),
           section("Daily nutrition goals", fields[4]),
           section("Food preferences",t("Optional. Allergies and dietary restrictions are for meal planning, not a guarantee that food is safe. Check ingredients yourself.","bodyMedium","muted"),
+            preferenceGroup(p,"mealSlots","Meals I plan",ui.busy),
             preferenceGroup(p,"allergies","Allergies",ui.busy),preferenceGroup(p,"diet","Diet",ui.busy),
             preferenceGroup(p,"addOns","Diet restrictions",ui.busy),preferenceGroup(p,"focus","Focus",ui.busy),
             link("Country",D.countryLabel(p.country),ui.busy?null:open("profileCountry")),
@@ -1825,6 +1855,8 @@ const Ahaarly = (() => {
       case "finishExistingFood": return modal("You have an unfinished food draft", [
         button("Resume draft", ["resumeFoodChat"], "text"), cancel()
       ]);
+      case "clearPlan": return modal("Clear your meal plan?", [t("This empties every meal in the plan. Food you already logged stays."),
+        row("end", button("Keep plan", ["close"], "text"), button("Clear plan", ["planClear"], "danger"))]);
       case "discardDraft": return modal("Discard this draft?", [t("This clears the temporary conversation and its photos."),
         row("end", button("Keep editing", ["close"], "text"), button("Discard", ui.busy ? null : ["leaveFoodChat"], "danger"))]);
       // Same as the app: a share kind asks for consent before the Health Connect permission.

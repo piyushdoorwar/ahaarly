@@ -742,6 +742,7 @@ function block(d) {
     }
     case "review": return reviewTable(d);
     case "composer": return composer(d);
+    case "plannerComposer": return plannerComposer(d);
     case "viewfinder": {
       const frame = el("div", "viewfinder " + (d.photo ? "camera-viewfinder" : "barcode-viewfinder"));
       if (d.photo) {
@@ -782,6 +783,22 @@ function reviewTable(d) {
     block({ type: "tableHeading", label: "Nutrition", name: "meal-unknown", count: d.foods.length, children: [] }),
     add(el("div", "table"), [add(el("table"), [add(el("thead"), [header]), add(el("tbody"), [rows, total])])])
   ]);
+}
+// MP-62: the planner chat has its own small composer: text only, no photos or dictation.
+function plannerComposer(d) {
+  const field = el("textarea");
+  field.value = d.text || "";
+  field.rows = 1;
+  field.name = "planner";
+  field.placeholder = "Ask to plan or change a meal";
+  field.setAttribute("aria-label", "Message the meal planner");
+  field.disabled = d.disabled;
+  const send = act("icon-button send", "Send", ["planSend"], [labelIcon("send")]);
+  const update = () => { send.disabled = d.disabled || !field.value.trim(); };
+  update();
+  field.addEventListener("input", () => { ui.planText = field.value; update(); });
+  field.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!send.disabled) dispatch(["planSend"]); } });
+  return add(el("div", "col"), [add(el("div", "composer"), [field, send])]);
 }
 function composer(d) {
   const field = el("textarea");
@@ -1281,6 +1298,25 @@ function saveHealthSwitch(key, wanted) {
     if (online) {state.settings[key] = wanted;if(key==="steps"&&!wanted){delete ui.stepRead;delete ui.stepRefreshToken;ui.stepsRefreshing=false;}}
     else ui.healthSwitchErrors[key] = V.healthSwitchError(key);
   }, { key });
+}
+// MP-62..64: a canned planner turn; only the listed slots change and the table keeps its place.
+function planSend(retryText) {
+  if (ui.busy) return;
+  const text = retryText || value(ui.planText);
+  if (!text) return;
+  state.mealPlan ||= { slots: {}, chat: [] };
+  const slots = V.planSlots(state.profile);
+  ui.planLast = text; ui.planText = ""; ui.planError = "";
+  if (!retryText) state.mealPlan.chat.push({ role: "user", text });
+  simulate("planner", online => {
+    if (!online) { ui.planError = "Couldn't update the plan. Try again."; return; }
+    const turn = V.plannerTurn(text, slots);
+    state.mealPlan = { ...V.mergePlan(state.mealPlan, turn.changes), chat: [...state.mealPlan.chat, { role: "assistant", text: turn.reply }] };
+    ui.planUpdated = Object.keys(turn.changes);
+    delete ui.planLast;
+    setTimeout(() => { if (ui.page === "mealPlan") scrollToLatest(); });
+  });
+  draw();
 }
 function simulate(operation, complete, scope = null) {
   if (ui.busy) return;
@@ -2946,6 +2982,26 @@ function dispatch(action) {
       break;
     case "deleteDrive": startDriveActionFixture(m,id); return;
     case "exportBackup": exportBackup(); break;
+    case "planSlot": ui.planSlot = a; break;
+    case "planPrompt": ui.planText = a; planSend(); return;
+    case "planSend": planSend(); return;
+    case "planRetry": if (ui.planLast) planSend(ui.planLast); return;
+    case "planAdd": {
+      // MP-65: no AI call. A message and a proposal are added to today's chat; CF-11 still gates the write.
+      if (ui.busy || V.planSlotProjection(state, a).state !== "available") break;
+      const built = V.planSlotProposal(state, a);
+      if (!built) break;
+      const chat = V.planTodayChat(state);
+      chat.messages.push({ role: "user", text: built.text, date: V.today, time: new Date().toTimeString().slice(0, 5) },
+        { role: "assistant", text: "From your meal plan. Review before saving.", proposal: built.proposal });
+      persist();
+      notify("Added to today's chat. Review and save.");
+      break;
+    }
+    case "planClear":
+      state.mealPlan = { ...(state.mealPlan || {}), slots: {} };
+      ui.planUpdated = [];
+      close(); notify("Plan cleared"); break;
     case "refreshCredits":
       simulate("credits", online => notify(online ? "Credits updated" : "Couldn't refresh credits"));
       break;
