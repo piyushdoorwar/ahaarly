@@ -2094,3 +2094,11 @@ short text; spec 30 still had the two-sentence version. Same meaning, no Terms i
   has 16 people who may enable backup); let CI refuse promotion (impossible, promotion is a
   manual Play Console step, so it stays a rule the operator follows). Terms impact: none.
 
+
+## 2026-12-17: the version gate covers AI, credits and reports without locking out older apps (UP-10, RL-24)
+
+Commit 5eddba54 extended the minimum-version gate to `/api/ai`, `/api/credits` and
+`/api/v1/reports`, but v0.18.2 sends no version on those calls, so setting any
+`min_supported` would have returned `426` to every installed v0.18.2 AI request.
+UP-10 now lists the routes and lets a request with no version through on those three
+routes only; a present version below the minimum is still refused.

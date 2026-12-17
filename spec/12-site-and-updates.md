@@ -159,8 +159,10 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 - UP-10 The release workflow publishes the optional `AHAARLY_MIN_SUPPORTED_VERSION`
   repository variable as `latest.json`'s `min_supported`. The minimum must be a release
   version no higher than the APK shipped with that manifest. The API reads the active
-  manifest to apply the same minimum to sign-in, account refresh, profile sync, and
-  catalog requests. Without a minimum, existing clients continue as before. Android sends its
+  manifest to apply the same minimum to sign-in, account refresh, profile sync,
+  catalog, hosted AI (`/api/ai`), credits and AI report requests. Because v0.18.2 and older
+  send no version on the AI, credits and report routes, a request with no version on those
+  three routes is not refused (RL-24); a version below the minimum still is. Without a minimum, existing clients continue as before. Android sends its
   release version in `X-Ahaarly-Version`. For older app builds that only send
   `User-Agent: Ahaarly/<version>`, compare that version. A version below the minimum
   or a request without a recognizable version receives `426 Upgrade Required` with
