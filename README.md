@@ -88,7 +88,7 @@ flowchart TB
     Core <-->|"Session-authenticated account / catalog APIs"| Edge
     UI -->|"POST /api/v1/auth/nonce before Google sign-in, also web delete-account page"| Edge
     MailRt -->|"Forward inbound mail"| Mailbox
-    UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes not deployed"| Edge
+    UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes deployed, hosted AI paused until the key is set"| Edge
     UI -->|"Explicit reply reports"| Edge
     UI -->|"Scrubbed app diagnostics and anonymous AI summaries"| Worker
     Visitor --> Edge
@@ -101,7 +101,7 @@ flowchart TB
         Caches["In-process caches · auth nonces, voucher / catalog draft / admin form idempotency, health probe 5s"]
         Catalog["Barcode lookup · reviewed catalog and draft intake"]
         Admin["Protected admin · catalog review / accounts / reports / MCP"]
-        HostedAI["Hosted AI / credits code · not deployed (spec 24)"]
+        HostedAI["Hosted AI / credits · deployed, paused until the hosted key is set (spec 24)"]
         PG[("PostgreSQL 17 · identity and catalog schemas · sealed operator AI keys / AI check records")]
         Tunnel --> API
         API --> Identity
@@ -112,15 +112,15 @@ flowchart TB
         Catalog --> PG
         Admin --> PG
         API -.-> HostedAI
-        HostedAI -.->|"Credits schema: ledger, rate card, vouchers · not deployed"| PG
+        HostedAI -.->|"Credits schema: ledger, rate card, vouchers · deployed"| PG
     end
 
     Edge -->|"Public and app API routes"| Tunnel
     Access -->|"Authenticated operator routes"| Tunnel
     Identity -->|"Verify Google ID tokens"| Google
     Admin -.->|"Admin-only AI check · product data only · operator key (setup pending)"| Claude
-    Core -.->|"Implemented in Android · Ahaarly session; route pending deployment"| Edge
-    HostedAI -.->|"Streaming proxy · 504 on upstream timeout · Ahaarly key; pending deployment"| Claude
+    Core -.->|"Implemented in Android · Ahaarly session; route deployed, paused until the hosted key is set"| Edge
+    HostedAI -.->|"Streaming proxy · 504 on upstream timeout · Ahaarly key; paused until the key is set"| Claude
     HostedAI -.->|"Planned phase 2 · verify and consume Play purchases"| PlayBilling["Google Play Billing"]
     API -->|"Authenticated backend / VM / DB metrics"| Worker
     Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
