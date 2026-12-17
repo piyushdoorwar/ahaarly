@@ -16,6 +16,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -47,7 +49,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch { container.settings.initializeDashboard() }
         viewModelScope.launch {
-            container.creditsRefreshRequests.collect { refreshCredits(force = true) }
+            @OptIn(FlowPreview::class)
+            container.creditsRefreshRequests.debounce(500).collect { refreshCredits(force = true) }
         }
     }
 
@@ -69,8 +72,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val requestId = ++creditsRefreshRequestId
         _credits.value = _credits.value.refreshing()
         viewModelScope.launch {
+            var sessionToken: String? = null
             try {
                 val session = container.sessions.useSaved()
+                sessionToken = session
                 if (session.isNullOrBlank()) {
                     if (requestId == creditsRefreshRequestId) {
                         _credits.value = _credits.value.failed("Sign in again to view credits.")
@@ -83,6 +88,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
+                sessionToken?.let { container.reportUnauthorizedSession(e.statusCode, it) }
                 if (requestId == creditsRefreshRequestId) {
                     _credits.value = _credits.value.failed(creditsLoadError(e.statusCode))
                 }
@@ -125,8 +131,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
         _voucherRedemption.value = currentRedemption.started()
         viewModelScope.launch {
+            var sessionToken: String? = null
             try {
                 val session = container.sessions.useSaved()
+                sessionToken = session
                 if (session.isNullOrBlank()) {
                     _voucherRedemption.value = _voucherRedemption.value.failed("Sign in again to redeem a voucher.")
                     return@launch
@@ -148,6 +156,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
+                sessionToken?.let { container.reportUnauthorizedSession(e.statusCode, it) }
                 if (e.statusCode == 409 && e.errorCode == "terms_required") {
                     val latestVersion = e.currentTermsVersion
                     if (!latestVersion.isNullOrBlank()) {
