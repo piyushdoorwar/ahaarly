@@ -2079,3 +2079,18 @@ short text; spec 30 still had the two-sentence version. Same meaning, no Terms i
 - Colour alone never carries the state (danger at none left, warning at 10% or less);
   the number and the label do. Terms impact: none (NV-13).
 
+## 2026-12-17 Play internal testing may start before the Drive device acceptance passes (DS-24a, PL-10)
+
+- **The DS-24 gate now blocks promotion from internal testing to closed testing, not the
+  first internal upload.** `spec/drive-sync-acceptance.json` gains
+  `internal_track_before_acceptance`; with it `true` the release workflow uploads the AAB to
+  the internal track while `enforced` is `false`. Enforcing remains irreversible.
+  Why: the internal track reaches only the operator and a few chosen testers, Drive backup is
+  opt-in and holds no one else's data, and the remaining checks need a day-old backup, an old
+  build and a second account, so waiting for them would delay the Play pipeline by days with
+  little risk reduction. The checks still guard what they were written for: real users'
+  backups, which first appear in closed testing. Alternatives considered: keep the gate before
+  any upload (rejected for the delay above); drop the gate entirely (rejected: closed testing
+  has 16 people who may enable backup); let CI refuse promotion (impossible, promotion is a
+  manual Play Console step, so it stays a rule the operator follows). Terms impact: none.
+

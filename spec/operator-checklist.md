@@ -37,7 +37,7 @@ banner stays after an internal-track upload, ask Play support.
 | 12 | HA-Q1, HA-Q3, HA-Q4: pack prices with a CA's GST view, Play policy on expiring credits, record retention | 24 | Open |
 | 13 | Terms and privacy wording approved (TM-05, PL-28); lawyer review before production | 12 | Open |
 | 14 | Listing text and graphics approved (PL-12..PL-15) | 23 | Open |
-| 15 | Drive sync device acceptance, then set DS-24 enforced (`spec/drive-sync-acceptance.json`) | 32 | Open |
+| 15 | Drive sync device acceptance on the build with the BK-14 fix, then set DS-24 enforced (`spec/drive-sync-acceptance.json`). Internal testing may go first (DS-24a relaxed 2026-12-17); closed testing waits for this. Done so far: checks 1 and 2 observed on v0.18.2; checks 3 to 7 open (check 4 needs a day-old backup, 6 an old build, 7 a second account) | 32 | In progress |
 | 16 | Nutrition Insights device and TalkBack acceptance; DS-Q1 web client Drive test | 34, 32 | Open |
 | 17 | Cloudflare DNS cutover and Access confirmed (PB-08); PostgreSQL restore verified (PB-06); Tunnel health and Grafana alerts (PB-L1, PB-12) | 18, 21 | Open |
 | 18 | Closed-test testers: 16 people listed outside the repo plus 3 in reserve (2026-12-16); all on Android. Open: confirm each is on Android 14 or newer (minSdk 34), a Pixel and a 4 GB phone are not yet identified; operator accepts recruiting more only if fewer than 12 can install. | 23 PL-25 | In progress (accepted as is) |

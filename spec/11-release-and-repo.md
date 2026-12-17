@@ -81,7 +81,7 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
      a fingerprint of the tested sync implementation; the tagged release prepare job
      independently applies the same guard before any deployment. Missing or stale
      evidence blocks promotion once the gate is enforced; until the first Play upload it
-     only warns (DS-24a);
+     only warns until promotion beyond internal testing (DS-24a);
   5. the CL-05f live Claude check passes on this exact commit; a run that skipped its
      tests, or ran none, fails (06 CL-05f).
   It prints what it checked, never secret values. *(test: secret names parsed from the

@@ -66,20 +66,21 @@ and are listed here.
 - PL-09 The `play` flavor (UP-09) is the Play build. Its signing follows RL-14: the
   existing release key is Play's app signing key, and a separate upload key signs the
   AAB. Enrolling the existing key happens once, when the app is created in Play Console. Play then registers that key as the upload key too, so request an upload key reset to the separate upload key's certificate (it takes effect in about two days) before the first CI upload.
-- PL-10 Before the first upload, set the DS-24 gate to enforced with passing evidence
-  (DS-24a). On each release tag, the release workflow uploads the signed `play` AAB to Play's
+- PL-10 Internal testing may start before DS-24 passes (DS-24a, relaxed 2026-12-17, with
+  `internal_track_before_acceptance` in the evidence file); the gate must be enforced with
+  passing evidence before promotion to closed testing (PL-11). On each release tag, the release workflow uploads the signed `play` AAB to Play's
   **internal testing** track through the Google Play Developer API, using a Play Console
   service account with release rights for Ahaarly only. Its key is a GitHub secret in the
   `production` environment, never in the repo or logs. Release notes come from the same
   text as the site release (SU-05). Check the current API and any upload action's
   release page before choosing; pin it in the workflow.
-  Implementation: release.yml checks DS-24 on the tagged revision and skips Play while
-  enforcement is explicitly false. After site verification it checks the signed AAB
+  Implementation: release.yml checks DS-24 on the tagged revision and skips Play unless
+  the gate is enforced or the internal-track flag is set. After site verification it checks the signed AAB
   checksum, reuses the website release notes (limited to 500 characters per locale),
   and uses the pinned upload action v1.1.5 for the internal track only. Configure
   `AHAARLY_PLAY_SERVICE_ACCOUNT_JSON` in the production environment after Play Console
-  app creation, signing enrollment and any required first manual upload; the same DS-24
-  gate applies to that manual upload. CI cannot certify a live Play upload without
+  app creation, signing enrollment and any required first manual upload; the internal-track
+  rule above applies to that manual upload too. CI cannot certify a live Play upload without
   operator setup. No automatic promotion.
 - PL-11 Promotion from internal to closed testing and to production is a manual step in
   Play Console. CI never promotes. The site release and the internal upload use the same

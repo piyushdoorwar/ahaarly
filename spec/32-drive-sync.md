@@ -3,8 +3,9 @@
 Status: Approved 2026-12-11 for phase 1 (DS-01 to DS-24). Phase 2 (DS-30 to DS-37,
 other devices and the `/app` website) is Draft. Phase 1 implementation (DS-01 to DS-23)
 is enabled on main. DS-24 physical-device acceptance is deferred for site releases
-(DS-24a) and remains a prerequisite for the first Play upload; do not mark the phase
-Built until it passes. The Play Data safety
+(DS-24a). It is not required for Play internal testing (relaxed 2026-12-17) but remains a
+prerequisite for promoting to closed testing or wider; do not mark the phase Built until
+it passes. The Play Data safety
 answers are updated in the draft, not submitted to Play Console.
 Shared-photo cleanup is conservative when multiple device histories exist; cross-device
 garbage collection is deferred to phase 2.
@@ -162,13 +163,20 @@ local storage, offline included. Drive holds the user's data; PostgreSQL never d
   only after observing its result. Commit the evidence. RL-21 preflight and the
   tagged release's prepare job refuse missing, incomplete or stale evidence.
   Changes to the covered sync implementation require a new acceptance run.
-- DS-24a **Gate deferred until the first Play upload.** `spec/drive-sync-acceptance.json`
-  carries `enforced`. While it is `false`, the guard prints every missing item as a
-  warning and lets site releases through; while `true`, it blocks as DS-24 says. It is
-  set to `true`, with passing evidence for the tagged code, before the first upload to
-  any Play track (PL-10, M9), and never set back to `false` after that. Until then the
-  developer runs the checklist on their own phone as each site release is tried. *(test:
-  unenforced evidence warns and passes; enforced evidence blocks)*
+- DS-24a **Gate deferred until promotion beyond Play internal testing.**
+  `spec/drive-sync-acceptance.json` carries `enforced`. While it is `false`, the guard prints
+  every missing item as a warning and lets site releases through; while `true`, it blocks as
+  DS-24 says. It is set to `true`, with passing evidence for the tagged code, before the
+  first promotion from internal testing to closed testing or wider (PL-11, a manual step the
+  operator takes in Play Console; CI never promotes), and never set back to `false` after
+  that. Until then the developer runs the checklist on their own phone as each release is
+  tried. *Relaxed 2026-12-17:* the same file may carry `internal_track_before_acceptance:
+  true`, the operator's recorded decision that the release workflow uploads the signed AAB
+  to the **internal testing** track (the operator and a few chosen testers) while `enforced`
+  is still `false`; the guard still warns about every missing item. Once `enforced` is
+  `true` the flag has no effect. *(test: unenforced evidence warns and passes; enforced
+  evidence blocks; the Play upload runs when enforced, or when unenforced with the internal
+  flag, and not otherwise)*
   - Connect Drive on a library with photos. Check the first upload sends every photo once.
     Log one meal with a photo and check the next upload is that photo plus one small
     segment, not the whole library.
