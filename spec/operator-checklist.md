@@ -95,5 +95,6 @@ store secrets here.
 | D9 | Play Console: privacy policy URL set to `https://ahaarly.com/privacy/` (2026-12-17). Still to set before publishing: account deletion URL `https://ahaarly.com/delete-account`, listing website `https://ahaarly.com`, and the Terms link on the App content page (DM-06) | Operator | In progress (privacy URL done; rest before publishing) |
 | D10 | Decide DM-Q1 (branded contact address) | Operator | Open |
 | D11 | Optional and independent: transfer `piyushdoorwar.com` registration from GoDaddy to Cloudflare (unlock, authorization code, about 5 days, one extra year at renewal) | Operator | Open |
-| D12 | Turn on HSTS for `ahaarly.com` (Cloudflare, SSL/TLS, Edge Certificates) on or after 2026-12-24, after a clean week on the new host (DM-04) | Operator | Open |
-| D13 | Optional: remove `piyushdoorwar.com` from the consent screen's authorised domains (DM-05); it stays harmless and avoids another brand re-verification if left | Operator | Open (optional) |
+| D12 | Turn on HSTS for `ahaarly.com` (Cloudflare, SSL/TLS, Edge Certificates): 6 months, no subdomains, no preload. The operator chose on 2026-12-17 to wait a week; a one-time scheduled reminder (`ahaarly-hsts-reminder`) runs 2026-12-24 09:00 IST, checks the site, and asks before changing anything (DM-04) | Operator, reminder sets it up | Open (reminder set) |
+| D13 | Google Cloud: remove the old `https://ahaarly.piyushdoorwar.com` origin from the Web client first, then remove `piyushdoorwar.com` from the consent screen's authorised domains (DM-05); may restart brand verification | Operator | Open |
+| D14 | Submit `https://ahaarly.com/sitemap.xml` in Search Console | Operator | Open |
