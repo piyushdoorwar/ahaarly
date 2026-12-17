@@ -388,8 +388,8 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   line on the composer's AI actions.
 - HA-72 **Usage.** Each call row shows credits with two decimals; the period headline is
   credits used. UL-06's dollar estimate is removed.
-- HA-73 **Backups and sync** never contain credits, lots or purchases; they live only on
-  the server and follow the account. Local `usage_log.credits_micro` (UL-07) is
+- HA-73 **Backups and sync** never contain credits, lots or purchases; the authoritative records live on
+  the server and follow the account. NV-12a retains a local display-only summary, excluded from backups and sync. Local `usage_log.credits_micro` (UL-07) is
   device-local only and is excluded from local backups and Google Drive sync (see
   `decisions.md` 2026-12-16).
 

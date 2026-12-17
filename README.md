@@ -59,7 +59,7 @@ flowchart TB
         UI["Compose UI · chat, My Foods, dashboard, meal planner"]
         Core["Kotlin skills · OCR / barcode, local chat proposals, tool validation and review"]
         Data["Room · private log, chats, foods, plans / preferences, usage"]
-        Keys["DataStore · Tink / Android Keystore"]
+        Keys["DataStore · Tink / Android Keystore · scoped credits display cache"]
         Sync["WorkManager · incremental Drive backup"]
         UI <--> Core
         Core <-->|"Local proposals, including no-AI barcode scans"| Data

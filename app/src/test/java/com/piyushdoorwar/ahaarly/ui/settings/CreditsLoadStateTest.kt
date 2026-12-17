@@ -20,6 +20,24 @@ class CreditsLoadStateTest {
     )
 
     @Test
+    fun `NV-12a cold start and failed refresh retain only the current account summary`() {
+        val scope = com.piyushdoorwar.ahaarly.core.credits.CreditsCacheScope("account-a", "generation-1")
+        val cache = com.piyushdoorwar.ahaarly.core.credits.RememberedCredits.from(scope, summary)
+        val raw = kotlinx.serialization.json.Json.encodeToString(
+            com.piyushdoorwar.ahaarly.core.credits.RememberedCredits.serializer(), cache)
+        val restored = kotlinx.serialization.json.Json.decodeFromString(
+            com.piyushdoorwar.ahaarly.core.credits.RememberedCredits.serializer(), raw)
+        val cold = CreditsLoadState().forScope(scope, restored.forScope(scope))
+        assertEquals(summary, cold.summary)
+        assertEquals(summary, cold.refreshing().failed("Offline").summary)
+        assertEquals(9L, cold.loaded(summary.copy(balanceCredits = 9)).summary?.balanceCredits)
+        assertEquals(null, cold.forScope(null, null).summary)
+        assertEquals(null, restored.forScope(scope.copy(accountId = "account-b")))
+        assertEquals(null, restored.forScope(scope.copy(generation = "generation-2")))
+        assertEquals(null, cold.forScope(scope.copy(generation = "generation-2"), null).summary)
+    }
+
+    @Test
     fun `HA-15 refresh failure preserves the last summary and exposes retryable error`() {
         val failed = CreditsLoadState(summary = summary).refreshing().failed("Connection failed")
 

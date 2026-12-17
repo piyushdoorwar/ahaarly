@@ -951,7 +951,14 @@ function focusOverlay() {
     (link || dialog.querySelector(".drawer-destination") || dialog)?.focus({ preventScroll: true });
   } else restoreFocus(null);
 }
+const creditsCacheKey = storageKey + "-credits-display";
 function draw() {
+  const cache = V.rememberedCredits(readStorage(creditsCacheKey), state.signed ? "demo-account" : null, V.creditsFixture(ui.mode));
+  ui.creditsSummary = cache?.summary ?? null;
+  try {
+    if (cache) localStorage.setItem(creditsCacheKey, JSON.stringify(cache));
+    else localStorage.removeItem(creditsCacheKey);
+  } catch { /* The preview still works without persistent storage. */ }
   const oldDialog = activeDialog();
   const oldModal = oldDialog?.querySelector(".dialog-body")?.dataset.modal || null;
   const previousFocus = oldDialog ? captureFocus(document.activeElement) : null;
@@ -2197,6 +2204,7 @@ function dispatch(action) {
       ui.mode = connections.value;
       break;
     case "resetDemo":
+      try { localStorage.removeItem(creditsCacheKey); } catch { /* Preview only. */ }
       clearTimeout(serviceTimer);
       state = V.seed();
       ui = initialUi();

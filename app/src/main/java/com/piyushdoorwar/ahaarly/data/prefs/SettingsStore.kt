@@ -1,6 +1,10 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
+import androidx.datastore.preferences.core.Preferences
+import com.piyushdoorwar.ahaarly.core.credits.CreditsCacheScope
+import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
+import com.piyushdoorwar.ahaarly.core.credits.RememberedCredits
 
 import android.content.Context
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -49,6 +53,8 @@ data class Settings(
     val hydrationSync: Boolean = false,
     val account: SignedInAccount? = null,
     val accountCheckedAt: Long? = null,
+    val creditsScope: CreditsCacheScope? = null,
+    val cachedCredits: CreditsSummary? = null,
     val waitlist: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt? = null,
     val profileSyncVersion: String? = null,
     val diagnosticsEnabled: Boolean = true,
@@ -82,6 +88,8 @@ class SettingsStore(private val context: Context) {
     private val localOwner = stringPreferencesKey("verified_local_owner")
     private val localSubjectHash = stringPreferencesKey("verified_local_subject_hash")
     private val signedInAccount = stringPreferencesKey("signed_in_account")
+    private val creditsGeneration = stringPreferencesKey("credits_cache_generation")
+    private val creditsCache = stringPreferencesKey("credits_display_cache")
     private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
     private val deletionCheckRequired = booleanPreferencesKey("deletion_check_required")
     private val waitlistReceipt = stringPreferencesKey("waitlist_receipt")
@@ -107,6 +115,30 @@ class SettingsStore(private val context: Context) {
 
     private fun today() = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
 
+    private fun accountIn(prefs: Preferences): SignedInAccount? =
+        prefs[signedInAccount]?.let { runCatching { Json.decodeFromString<SignedInAccount>(it) }.getOrNull() }
+
+    private fun scopeIn(prefs: Preferences): CreditsCacheScope? =
+        accountIn(prefs)?.id?.let { id -> prefs[creditsGeneration]?.let { CreditsCacheScope(id, it) } }
+
+    suspend fun prepareCreditsScope(accountId: String): CreditsCacheScope? {
+        val prefs = context.settingsStore.edit {
+            if (accountIn(it)?.id == accountId && it[creditsGeneration] == null) {
+                it[creditsGeneration] = UUID.randomUUID().toString()
+            }
+        }
+        return scopeIn(prefs)?.takeIf { it.accountId == accountId }
+    }
+
+    suspend fun rememberCredits(scope: CreditsCacheScope, summary: CreditsSummary): Boolean {
+        val prefs = context.settingsStore.edit {
+            if (scopeIn(it) == scope) {
+                it[creditsCache] = Json.encodeToString(RememberedCredits.from(scope, summary))
+            }
+        }
+        return scopeIn(prefs) == scope
+    }
+
     val values = context.settingsStore.data.map {
         Settings(
             photoDays = it[photoDays] ?: PhotoPolicy.DEFAULT_RETENTION_DAYS,
@@ -122,6 +154,10 @@ class SettingsStore(private val context: Context) {
                 runCatching { Json.decodeFromString<SignedInAccount>(saved) }.getOrNull()
             },
             accountCheckedAt = it[accountCheckedAt],
+            creditsScope = scopeIn(it),
+            cachedCredits = it[creditsCache]?.let { raw ->
+                runCatching { Json.decodeFromString<RememberedCredits>(raw).forScope(scopeIn(it)) }.getOrNull()
+            },
             deletionCheckRequired = it[deletionCheckRequired] ?: false,
             waitlist = it[waitlistReceipt]?.let { value -> runCatching {
                 Json.decodeFromString<com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt>(value).takeIf { receipt -> receipt.valid() }
@@ -288,6 +324,10 @@ class SettingsStore(private val context: Context) {
     suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long, syncedProfile: String? = null,
         verifiedSignIn: Boolean = false) =
         context.settingsStore.edit {
+            if (accountIn(it)?.id != account.id || verifiedSignIn) {
+                it.remove(creditsCache)
+                it[creditsGeneration] = UUID.randomUUID().toString()
+            }
             it[signedInAccount] = Json.encodeToString(account)
             it.remove(waitlistReceipt)
             it[accountCheckedAt] = checkedAtEpochMs
@@ -308,6 +348,8 @@ class SettingsStore(private val context: Context) {
     suspend fun clearAccount() = context.settingsStore.edit {
         it.remove(signedInAccount)
         it.remove(accountCheckedAt)
+        it.remove(creditsCache)
+        it.remove(creditsGeneration)
     }
 
     suspend fun applyHydratedProfile(hydrated: HydratedLocalProfile) = context.settingsStore.edit {

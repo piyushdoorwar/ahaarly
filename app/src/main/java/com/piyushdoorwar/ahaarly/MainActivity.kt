@@ -201,7 +201,8 @@ class MainActivity : ComponentActivity() {
                     dismissButton = { TextButton({ resumeFoodDraft = false }) { Text("Cancel") } },
                 )
                 val preferences by settings.settings.collectAsStateWithLifecycle()
-                val credits by settings.credits.collectAsStateWithLifecycle()
+                val creditState by settings.credits.collectAsStateWithLifecycle()
+                val credits = creditState.forScope(preferences?.creditsScope, preferences?.cachedCredits)
                 var onboardingError by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
                 var openCreditsAfterIntro by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
                 if (preferences?.account?.id != signedIn.account.id || preferences == null) {
@@ -260,7 +261,7 @@ class MainActivity : ComponentActivity() {
                 // tab I was on before (NV-14) and, from Chat with nothing before it, leaves the app.
                 val currentEntry by nav.currentBackStackEntryAsState()
                 val currentRoute = currentEntry?.destination?.route
-                val profileOnStack = runCatching { nav.getBackStackEntry("profile") }.isSuccess
+                val profileOnStack = remember(currentEntry) { runCatching { nav.getBackStackEntry("profile") }.isSuccess }
                 val activeTab = visibleTabFor(currentRoute, profileOnStack)
                 var profileLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
                 // PR-19: a Profile page to open on arrival, such as Daily targets from the Dashboard.

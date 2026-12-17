@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -32,7 +33,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _credits = MutableStateFlow(CreditsLoadState())
-    val credits = _credits.asStateFlow()
+    val credits = combine(settings, _credits) { prefs, state ->
+        state.forScope(prefs?.creditsScope, prefs?.cachedCredits)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, CreditsLoadState())
     private val _voucherRedemption = MutableStateFlow(VoucherRedemptionState())
     val voucherRedemption = _voucherRedemption.asStateFlow()
     private var creditsRefreshRequestId = 0L
@@ -48,6 +51,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { container.settings.initializeDashboard() }
+        viewModelScope.launch {
+            var previous: com.piyushdoorwar.ahaarly.core.credits.CreditsCacheScope? = null
+            settings.collect { prefs ->
+                if (prefs?.creditsScope != previous) {
+                    _voucherRedemption.value = VoucherRedemptionState()
+                    previous = prefs?.creditsScope
+                }
+            }
+        }
         viewModelScope.launch {
             @OptIn(FlowPreview::class)
             container.creditsRefreshRequests.debounce(500).collect { refreshCredits(force = true) }
@@ -68,12 +80,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshCredits(force: Boolean = false) {
-        if (_credits.value.loading && !force) return
+        if (credits.value.loading && !force) return
         val requestId = ++creditsRefreshRequestId
-        _credits.value = _credits.value.refreshing()
         viewModelScope.launch {
             var sessionToken: String? = null
             try {
+                val account = container.settings.values.first().account ?: return@launch
+                val scope = container.settings.prepareCreditsScope(account.id) ?: return@launch
+                val prefs = container.settings.values.first()
+                if (prefs.creditsScope != scope || requestId != creditsRefreshRequestId) return@launch
+                _credits.value = _credits.value.forScope(scope, prefs.cachedCredits).refreshing()
                 val session = container.sessions.useSaved()
                 sessionToken = session
                 if (session.isNullOrBlank()) {
@@ -83,8 +99,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val summary = container.authClient.fetchCreditsSummary(session)
-                reconcileUsageCredits(summary.recentRequests)
-                if (requestId == creditsRefreshRequestId) _credits.value = _credits.value.loaded(summary)
+                if (requestId != creditsRefreshRequestId || container.settings.values.first().creditsScope != scope) return@launch
+                _credits.value = _credits.value.loaded(summary)
+                try {
+                    container.settings.rememberCredits(scope, summary)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A local cache write must not turn a valid server answer into a failure.
+                }
+                if (container.settings.values.first().creditsScope == scope) reconcileUsageCredits(summary.recentRequests)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
@@ -129,6 +153,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             _voucherRedemption.value = currentRedemption.failed("Enter a voucher code.")
             return
         }
+        val scope = settings.value?.creditsScope ?: return
         _voucherRedemption.value = currentRedemption.started()
         viewModelScope.launch {
             var sessionToken: String? = null
@@ -140,6 +165,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val receipt = container.authClient.redeemVoucher(session, code, acceptedTermsVersion, currentRedemption.requestId)
+                if (container.settings.values.first().creditsScope != scope) return@launch
                 _voucherRedemption.value = _voucherRedemption.value.succeeded(receipt)
                 _credits.value = _credits.value.copy(
                     summary = _credits.value.summary?.copy(
@@ -157,6 +183,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
                 sessionToken?.let { container.reportUnauthorizedSession(e.statusCode, it) }
+                if (container.settings.values.first().creditsScope != scope) return@launch
                 if (e.statusCode == 409 && e.errorCode == "terms_required") {
                     val latestVersion = e.currentTermsVersion
                     if (!latestVersion.isNullOrBlank()) {

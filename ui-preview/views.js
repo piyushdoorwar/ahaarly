@@ -965,11 +965,13 @@ const Ahaarly = (() => {
     return { state: "ok", percent, label: "Credits: " + percent + "% left. Open Credits" };
   }
   // Preview fixtures for the ring's states, chosen with the Connections control.
-  const creditsFixture = mode => ({
-    "credits-unknown": null,
+  const creditsFixture = mode => mode === "credits-unknown" || mode === "offline" ? null : ({
     "credits-low": { balanceMicro: 16000000, lots: [{ initialMicro: 200000000, remainingMicro: 16000000 }] },
     "credits-none": { balanceMicro: 0, lots: [] }
   })[mode] ?? { balanceMicro: 125000000, lots: [{ initialMicro: 200000000, remainingMicro: 125000000 }] };
+  const rememberedCredits = (cache, owner, incoming) =>
+    !owner ? null : incoming ? { owner, summary: incoming } : cache?.owner === owner ? cache : null;
+  const visibleCredits = ui => Object.hasOwn(ui, "creditsSummary") ? ui.creditsSummary : creditsFixture(ui.mode);
   // Five bottom tabs (Dashboard, Food log, Chat, Meal plan, Profile). Chat sits in the centre.
   // Food log and My Foods share the Food log tab through a segmented control.
   const tabOf = { dashboard: "dashboard", foodLog: "food", foods: "food", day: "chat", mealPlan: "plan", profile: "profile", settings: "profile" };
@@ -1051,7 +1053,7 @@ const Ahaarly = (() => {
         ], {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
-          actions: [node("creditsRing", { ...creditsRing(creditsFixture(ui.mode)), action: go("credits") })],
+          actions: [node("creditsRing", { ...creditsRing(visibleCredits(ui)), action: go("credits") })],
           footer: [compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
             t("Check estimates before you save.", "label", "muted"))]
         });
@@ -1203,7 +1205,7 @@ const Ahaarly = (() => {
         section("Account management", t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
-      case "credits": { const summary = creditsFixture(ui.mode); return screen("Credits", [
+      case "credits": { const summary = visibleCredits(ui); return screen("Credits", [
         statusCard(statusHeading("Available balance", summary ? Math.max(0, Math.floor(summary.balanceMicro / 1e6)) + " credits" : "Not loaded"),
           infoNote("Credits are Ahaarly's unit and have no cash value.")),
         button("Redeem voucher", ["go", "redeemVoucher", {
@@ -1394,6 +1396,7 @@ const Ahaarly = (() => {
             node("structured",{className:"settings-heading-copy"},[t("Credits used","bodyMedium","muted"),
               t(!calls.length?"No AI requests yet":!creditedCalls.length?"—":formatCredits(totalCreditsMicro)+" credits","headline")]),
             s.calls.length>0&&icon("more","Usage options",ui.busy?null:open("usageOptions"),true)]),
+          visibleCredits(ui)&&t("Available balance: "+Math.floor(visibleCredits(ui).balanceMicro/1e6)+" credits","bodyMedium","muted"),
           uncreditedCalls>0&&t(uncreditedCalls+(uncreditedCalls===1?" call has":" calls have")+" no credit record yet.","label","muted"),
           node("structured",{className:"usage-totals"},[metrics(["Tokens",number(totalTokens)],["Calls",calls.length])])),
           col(compactGroup(t(hourly ? "Tokens per hour" : "Tokens per day", "title"),
@@ -2070,7 +2073,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, creditsRing, creditsFixture, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, creditsRing, creditsFixture, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

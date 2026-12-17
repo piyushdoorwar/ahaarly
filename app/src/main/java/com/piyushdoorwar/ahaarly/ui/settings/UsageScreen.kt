@@ -89,6 +89,7 @@ private fun purposeLabel(purpose: String) = when (purpose) {
 @Composable
 fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val rows by vm.usage.collectAsStateWithLifecycle()
+    val credits by vm.credits.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val clearFeedback by vm.usageClear.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshCredits() }
@@ -161,6 +162,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         usageOptions = true
                     }
                 }
+                credits.summary?.let { Text("Available balance: ${it.balanceCredits} credits", color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
                 if (summary.uncreditedCalls > 0) {
                     Text(
                         "${summary.uncreditedCalls} ${if (summary.uncreditedCalls == 1) "call has" else "calls have"} no credit record yet.",
