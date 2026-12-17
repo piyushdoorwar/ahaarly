@@ -376,6 +376,13 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   send on skip, back, failed verification or ordinary Settings visits. In My Foods, offer
   manual entry independently of the AI chat. Preserve draft contents on setup navigation.
 
+## 2026-12-17 Unbundled ML Kit in the Play flavor (UP-11)
+
+- Operator chose smaller Play downloads over offline-from-install OCR and scanning: models
+  come from Google Play services after install. Site flavor stays bundled. armeabi-v7a stays
+  in the site APK for now (SZ-Q1). Alternatives: bundled everywhere (16 MB per ABI more);
+  unbundled for site too (breaks devices without Play services).
+
 ## 2026-12-17 Site APK without x86 libraries (UP-10)
 
 - Measured with unsigned release builds: site APK 77.99 MB to 42.53 MB after excluding

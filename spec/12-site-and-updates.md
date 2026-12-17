@@ -201,6 +201,24 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   otherwise identical. Terms impact: none. *(test: the packaged site release APK lists no
   `lib/x86*` entries; checked once by hand and recorded in `decisions.md`)*
 
+- UP-11 **Play flavor uses the unbundled ML Kit models.** Operator decision 2026-12-17.
+  The `play` flavor depends on Google Play services' ML Kit (`play-services-mlkit-text-recognition`,
+  `-text-recognition-devanagari`, `play-services-mlkit-barcode-scanning`) instead of the bundled
+  `com.google.mlkit` artifacts; the `site` flavor keeps the bundled ones, since sideloaded
+  devices may lack Play services. The Kotlin API and package names are the same, so no
+  call site changes. The play manifest declares `com.google.mlkit.vision.DEPENDENCIES`
+  (`ocr,ocr_devanagari,barcode`) so Play services downloads the models when the app is
+  installed or updated. The OCR and barcode native libraries (about 16 MB per ABI) leave the
+  AAB. If a model is not yet downloaded or the device is offline, the existing failure
+  paths apply: a label read returns nothing and the photo or Claude fallback (LR-06..08)
+  runs; barcode scanning shows its existing unavailable state. Photos and scans stay on the
+  device; only Google's model files are downloaded, by Google Play services. Pinned
+  versions are in `gradle/libs.versions.toml`, checked against Google Maven on 2026-12-17.
+  Terms impact: none (no Ahaarly data flow); the privacy page's on-device reading statement
+  stays true. *(test: the play merged manifest contains the DEPENDENCIES meta-data and the
+  play AAB has no `libmlkit_google_ocr_pipeline.so` or `libbarhopper_v3.so`; checked by hand and
+  recorded in `decisions.md`; device acceptance pending)*
+
 ## Terms of service (TM)
 
 Ahaarly is run by one person, not a company, so a gap in the Terms is a personal financial
