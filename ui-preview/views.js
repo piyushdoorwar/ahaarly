@@ -1228,8 +1228,9 @@ const Ahaarly = (() => {
           termsAccepted: false, currentTermsVersion: "2026-12-16"
         }], "primary", true),
         section("Today's use",
-          row("between", t("Used", "bodyMedium"), t("3.50 of 10.00 credits", "bodyMedium", "muted")),
-          t("Remaining today: 6.50 credits · resets at 12:00 AM IST", "bodyMedium", "muted")),
+          row("between", t("Used today", "bodyMedium"), t("3.50 of 10.00 credits", "bodyMedium", "muted")),
+          meter([35, "accent"]),
+          t("Resets at 12:00 AM IST", "bodyMedium", "muted")),
         section("Approximate cost per action",
           row("between", t("Typed meal", "bodyMedium"), t("0.12 credits", "bodyMedium", "muted")),
           row("between", t("Meal photo", "bodyMedium"), t("0.45 credits", "bodyMedium", "muted")),
@@ -1241,7 +1242,9 @@ const Ahaarly = (() => {
         link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
       ], {...opts, className:"settings-subpage", actions: [
         // UC-01 / UC-07: refresh is a header action, not a button in the balance card.
-        icon("refresh", "Refresh credits", ui.busy ? null : ["refreshCredits"], true)]}); }
+        // HA-70c: the icon keeps its slot and spins while refreshing; no text is added.
+        ui.busy?.operation === "credits" ? { ...icon("status-running", "Refreshing credits", null, true), tone: "refresh-running" }
+          : icon("refresh", "Refresh credits", ui.busy ? null : ["refreshCredits"], true)]}); }
       case "redeemVoucher": {
         const data = ui.data || {};
         const needsTerms = !data.termsAccepted;
