@@ -311,6 +311,9 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   create form is compact: credits, validity and redeem-by share one row of three columns,
   maximum redemptions and private note share the next row, and the button sits below. The
   layout is display only; field names, validation and the one-time code rule are unchanged.
+  The "Voucher created" page shows the one-time code in large monospace with a **Copy code**
+  button (UC-03) and **Create another voucher** beside **Done**. Issued vouchers show status
+  as a badge, numbers right-aligned, and the revoke reason and button on one line (UC-05).
 - HA-62 **Users list:** search by email; columns: email, joined, last active, balance,
   credits used in 30 days, AI calls in 30 days, last payment, blocked state.
 - HA-63 **User detail:** account dates and status; balance, debt, lots with expiry; the
@@ -328,7 +331,9 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
 
 - HA-70 **Settings > Credits** replaces AI setup: balance (HA-28), lots with expiry,
   today's use against the cap, approximate cost per action (HA-24), **Redeem voucher**,
-  link to Usage, and in the `play` build **Buy credits** (phase 2). First run (ST-16)
+  link to Usage, and in the `play` build **Buy credits** (phase 2). The page refreshes the
+  summary when it opens; a **Refresh credits** icon at the top right of the header refreshes
+  it again (UC-01), and the balance card holds no refresh button. First run (ST-16)
   explains that AI estimates use credits, that estimates are not medical advice, and
   offers Redeem voucher or (Play) Buy credits, or Skip.
 - HA-70a **Voucher redemption screen.** Credits has one prominent primary **Redeem voucher**

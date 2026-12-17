@@ -2010,3 +2010,23 @@ the operator). Terms impact: none.
   stop reasons printed) was reported as "no live test passed". The result file is the
   source Gradle itself writes. The script deletes the old file before the run so a stale
   result cannot pass. Terms impact: none.
+
+## 2026-12-17 Shared UI conventions after a UI pass (spec 37, UC-01..08)
+
+- **Piyush asked for a pass over the whole app and admin for basic UI gaps; the shared rules
+  that fell out of it became spec 37 instead of one-off fixes.** Credits had a Refresh text
+  button in its balance card where every other page puts page actions in the header, so the
+  refresh moves to a header icon (UC-01, HA-70). The one-time voucher code had no copy
+  action, so the WS-10 copy control now also covers it; WS-10's "no sensitive references"
+  still keeps account IDs without one, because the voucher code is shown precisely so the
+  operator can pass it on (UC-03, HA-61). The admin account menu could be covered by page
+  content (the band's view transition makes it its own stacking layer, below later
+  positioned fields and sticky bars) and its avatar sat lower than the title, so the band
+  is lifted above content and the menu names the signed-in email (UC-04). Four sidebar
+  items pointed at icons the sprite never had, and three shared one name, so each
+  destination gets its own icon and a test checks every referenced icon exists (UC-06).
+  Tables inside panels were boxed twice, row-header cells were styled as column heads and
+  long reasons widened tables, so UC-05 sets one frame, right-aligned numbers and wrapping
+  free text. Alternatives: fix only the reported examples (rejected: the same gaps would
+  return on the next screen), restyle the table head to the earlier WS-07 tinted band
+  (rejected: WS-14's neutral head is the later decision). Terms impact: none.
