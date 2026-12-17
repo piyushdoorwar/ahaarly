@@ -254,6 +254,9 @@ class BackendAuthClient internal constructor(
     }
 
     @kotlinx.serialization.Serializable
+    private data class AuthNonceResponse(val nonce: String)
+
+    @kotlinx.serialization.Serializable
     private data class CatalogCapabilities(val canSeed: Boolean)
 
     companion object {

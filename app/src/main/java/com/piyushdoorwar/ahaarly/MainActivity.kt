@@ -581,7 +581,7 @@ class MainActivity : ComponentActivity() {
             val container = (application as AhaarlyApp).container
             val outcome = try {
                 val nonce = runCatching { container.authClient.fetchAuthNonce() }.getOrNull()
-                if (nonce != null) GoogleCredentialHelper.requestIdToken(this@MainActivity, authorizedOnly, nonce)
+                if (nonce != null) com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper.requestIdToken(this@MainActivity, authorizedOnly, nonce)
                 else container.requestGoogleIdToken(this@MainActivity, authorizedOnly)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 auth.finishGoogleSignIn(com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome.Cancelled, deletion)
