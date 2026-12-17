@@ -129,7 +129,8 @@ internal static partial class HostedAiProxyEndpoints
         if (!aiLease.IsAcquired)
         {
             await RecordPauseCountAsync(db, CreditsUnits.IstDay(db.Now()), "too_many_requests", cancellation);
-            return AccountRateLimit.Rejected(http.Response, aiLease);
+            AccountRateLimit.SetRetryHeaders(http.Response, aiLease);
+            return ProxyError(429, "rate_limited", "Too many requests right now. Try again shortly.");
         }
 
         // HA-11 check 1: account active and hosted AI not blocked for it (before global pause check).
