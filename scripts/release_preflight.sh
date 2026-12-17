@@ -42,6 +42,7 @@ python3 scripts/test_conversation_migration.py
 python3 scripts/test_release_secrets.py
 python3 scripts/test_apply_admin_env.py
 python3 scripts/test_terms_review.py
+python3 scripts/test_live_claude_output.py
 python3 scripts/test_label_insights_release.py
 python3 scripts/check_label_insights_release.py
 (cd .github/scripts && python3 -m unittest test_release_generator)

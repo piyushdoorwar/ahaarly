@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.claude
 
+import com.anthropic.client.okhttp.AnthropicOkHttpClient
+import com.anthropic.core.LogLevel
 import com.anthropic.errors.AnthropicServiceException
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
@@ -20,13 +22,19 @@ import org.junit.BeforeClass
 import org.junit.Test
 
 /**
- * CL-05f: sends the app's real request shapes to the real API. Local only: skipped unless
- * AHAARLY_LIVE_SESSION_TOKEN is set (see scripts/live_claude_check.sh). Uses invented foods
- * and prints only stop reasons and safe error categories, never bodies or the token (CL-15).
+ * CL-05f: sends the app's real request shapes to the real API. Local only. Two inputs, see
+ * scripts/live_claude_check.sh: AHAARLY_LIVE_CLAUDE_KEY (default; a direct Anthropic client
+ * built here, test code only, so the app still has no Anthropic key path, HA-01) or
+ * AHAARLY_LIVE_SESSION_TOKEN (the hosted proxy, which spends credits). With neither set a
+ * plain run skips every test; the release preflight fails on that (the script's guard).
+ * Uses invented foods and prints only stop reasons and safe error categories, never
+ * bodies or the key or token (CL-15).
  */
 class LiveClaudeContractTest {
     companion object {
+        private val directKey: String? = System.getenv("AHAARLY_LIVE_CLAUDE_KEY")?.takeIf(String::isNotBlank)
         private val sessionToken: String? = System.getenv("AHAARLY_LIVE_SESSION_TOKEN")?.takeIf(String::isNotBlank)
+        private val credential: String? = directKey ?: sessionToken
         private val routes = mapOf(
             "fast" to ModelRouting.chat(newPhotos = false),
             "deep" to ModelRouting.chat(newPhotos = true),
@@ -35,13 +43,19 @@ class LiveClaudeContractTest {
 
         private val service = ClaudeService(
             loadTool = { File("src/main/assets/$it.json").readText() },
-            connect = { token, purpose -> ClaudeService.client(token, purpose) },
+            connect = { token, purpose ->
+                if (directKey != null) {
+                    AnthropicOkHttpClient.builder().apiKey(directKey).maxRetries(0).logLevel(LogLevel.OFF).build()
+                } else {
+                    ClaudeService.client(token, purpose)
+                }
+            },
         )
     }
 
     private fun live(): String {
-        assumeTrue("Set AHAARLY_LIVE_SESSION_TOKEN to run the live check", sessionToken != null)
-        return sessionToken!!
+        assumeTrue("Set AHAARLY_LIVE_CLAUDE_KEY (or AHAARLY_LIVE_SESSION_TOKEN) to run the live check", credential != null)
+        return credential!!
     }
 
     private fun user(text: String) = JsonObjectMessage(
