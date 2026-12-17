@@ -497,9 +497,19 @@ instant, free answer for plain entries (HA-10).
   (ml, mL, millilitre, l, litre, liter, glass, cup, bottle, kcal, cal, calories, g, gram),
   number words and fractions (one, two, half, quarter, 1/2, ½, dedh, dhai), meal words
   (breakfast, lunch, dinner, snack, nashta, khana), drink words (water, pani, paani), and
-  filler words that are ignored ("I had", "drank", "ate", "just"). My Foods names and
+  filler words that are ignored, including leading command verbs ("I had", "drank", "ate",
+  "just", "add", "log", "please add", "i just had"; QE-02a). My Foods names and
   aliases extend it per user. Unit tests cover each entry. Adding a word is a change to
   the catalog and its tests only. *(test)*
+- QE-02a **Command verbs are fillers.** "add 250 ml water" and "log 2 roti" are the commonest
+  ways to type a plain entry; before this change the leading verb made the rules decline the
+  whole message and a full Claude call (about 20,000 input tokens on a long chat, measured
+  2026-12-17) answered it. The ignored leading words are "add", "log", "had", "drink",
+  "please add", "please log", "i have had", "i just had", "i just drank" and "i just ate",
+  stripped like the existing fillers and repeatable ("please add 250 ml water"). Only
+  leading words are added; everything after them still has to satisfy QE-01 and QE-03, so
+  nothing new is guessed and "add some water" or "add rajma chawal" still go to Claude.
+  Terms impact: none (fewer AI calls, no new data flow). *(test)*
 - QE-03 **All or nothing.** If any part of the message is not understood, the rules log
   nothing from it. With a key, the message goes to Claude as usual. Without a key, the app
   answers in the chat (QE-04). The rules never guess: an ambiguous food name (more than

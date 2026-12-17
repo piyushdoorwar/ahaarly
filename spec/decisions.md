@@ -376,6 +376,16 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   send on skip, back, failed verification or ordinary Settings visits. In My Foods, offer
   manual entry independently of the AI chat. Preserve draft contents on setup navigation.
 
+## 2026-12-17 Command verbs are quick-entry fillers (QE-02a)
+
+- **Why:** the operator's first hosted-AI day (10.84 credits, 18 calls) showed "add 250 ml
+  water" costing a full chat call (about 20,400 input tokens, cache write, 0.25 credits)
+  although QE-01 reads "250 ml water" with no AI. The parser's filler list had "i had",
+  "drank" and "ate" but not "add" or "log". Fix is vocabulary only: leading command verbs
+  are ignored; the rest of the message must still be fully understood (QE-03).
+- Alternatives: let Claude decide (what happens today, costly); a general natural-language
+  parser (guesses, breaks QE-03 all-or-nothing). Terms impact: none.
+
 ## 2026-12-10 Deterministic quick entries (QE-01..07, ST-20)
 
 - Match the whole text against explicit local grammar and the unique saved-food
