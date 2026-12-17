@@ -187,7 +187,7 @@ internal static partial class AdminViews
             var product = version.Product;
             var status = AvailabilityBadge(version.Retired);
             rows.Append($"""
-                <tr><td class="catalog-product"><a href="/admin/catalog/{Uri.EscapeDataString(product.Barcode)}">{H(product.Name)}</a><span class="review-brand">{Show(product.Brand)}</span></td><td>{status}</td>
+                <tr><td class="catalog-product"><a href="/admin/catalog/{Uri.EscapeDataString(product.Barcode ?? "")}">{H(product.Name)}</a><span class="review-brand">{Show(product.Brand)}</span></td><td>{status}</td>
                 <td class="mono">{H(product.Barcode)}</td><td>{Show(product.Quantity)}</td>
                 <td>{product.Nutrients?.GetValueOrDefault("kcal"):0.###} / 100 {H(product.Basis)}</td>
                 <td>{Source(product.Source)}</td><td>{version.Version}</td><td>{Date(version.UpdatedAt)}</td></tr>
@@ -317,7 +317,7 @@ internal static partial class AdminViews
     {
         if (active is null || history is null)
             return "";
-        var barcode = active.Product.Barcode;
+        var barcode = active.Product.Barcode ?? "";
         var safeBarcode = Uri.EscapeDataString(barcode);
         var action = active.Retired ? "Restore" : "Retire";
         var delete = canDelete ? $"""<a class="button text-button danger-link" href="/admin/catalog/{safeBarcode}/delete">Permanently delete…</a>""" : "";
@@ -341,12 +341,12 @@ internal static partial class AdminViews
 
     internal static IResult Delete(ProductVersion product) => Page("Permanently delete product", $"""
         <p class="notice">{H(product.Product.Name)} · {H(product.Product.Barcode)}</p>
-        <form class="panel" method="post" action="/admin/catalog/{Uri.EscapeDataString(product.Product.Barcode)}/delete">
+        <form class="panel" method="post" action="/admin/catalog/{Uri.EscapeDataString(product.Product.Barcode ?? "")}/delete">
             <p>Deleting removes the product and its versions. The audit log keeps a record of this action.</p>
             <input type="hidden" name="version" value="{product.Version}">
             <label>Type {H(product.Product.Barcode)} to confirm<input name="confirmBarcode" required maxlength="14"></label>
             <label>Reason<input name="reason" required maxlength="300"></label>
-            <div class="actions"><button class="danger">Delete permanently</button><a href="/admin/catalog/{Uri.EscapeDataString(product.Product.Barcode)}">Cancel</a></div>
+            <div class="actions"><button class="danger">Delete permanently</button><a href="/admin/catalog/{Uri.EscapeDataString(product.Product.Barcode ?? "")}">Cancel</a></div>
         </form>
         """);
 
