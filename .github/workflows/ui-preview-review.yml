@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.0'
@@ -39,7 +39,7 @@ jobs:
         env:
           AHAARLY_UI_REVIEW_DIR: ${{ runner.temp }}/ahaarly-ui-review
         run: node ui-preview/interaction-timing-browser.cjs
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: ahaarly-ui-design-review

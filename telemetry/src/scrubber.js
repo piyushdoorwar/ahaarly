@@ -3,7 +3,8 @@
 export const UUID_V4_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export const VERSION_RE = /^[0-9A-Za-z._+-]{1,32}$/;
+// TEL-8: SemVer-like only (for example 1.2.3, 1.2.3-rc.1, 0.0.0-dev) so the dimension stays bounded.
+export const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:[-+][0-9A-Za-z.-]{1,20})?$/;
 
 export const ANDROID_SCREENS = new Set([
   "day_chat",
@@ -225,7 +226,8 @@ export function sanitizeStackFrames(framesInput, appPackagePrefix = "") {
 
   if (!topFrame && frames.length > 0) {
     const first = framesInput[0];
-    const cls = scrubString(first?.className, 140).split(".").pop() || "Unknown";
+    // TEL-2: apply the same character filter as the main loop; the raw class name may be free text.
+    const cls = scrubString(first?.className, 140).replace(/[^A-Za-z0-9_.$<>]/g, "").split(".").pop() || "Unknown";
     const fn = scrubString(first?.methodName, 80).replace(/[^A-Za-z0-9_$<>-]/g, "") || "?";
     const ln =
       typeof first?.lineNumber === "number" && Number.isInteger(first.lineNumber) && first.lineNumber >= 0

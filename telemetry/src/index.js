@@ -196,6 +196,9 @@ async function readBoundedJsonText(request, maxBytes) {
   return { ok: true, text: new TextDecoder("utf-8", { fatal: false }).decode(merged) };
 }
 
+// TEL-7: log once per isolate when the limiter binding is missing (it fails open).
+let warnedMissingLimiter = false;
+
 /**
  * Handles POST /telemetry/v1/android (`OB-01`, `OB-02`, `OB-06`, `OB-07`).
  * @param {Request} request
@@ -203,6 +206,12 @@ async function readBoundedJsonText(request, maxBytes) {
  * @returns {Promise<Response>}
  */
 async function handleAndroidTelemetry(request, env) {
+  if (!env.ANDROID_RATE_LIMITER || typeof env.ANDROID_RATE_LIMITER.limit !== "function") {
+    if (!warnedMissingLimiter) {
+      warnedMissingLimiter = true;
+      console.error(JSON.stringify({ type: "telemetry_config", problem: "ANDROID_RATE_LIMITER binding missing" }));
+    }
+  }
   if (env.ANDROID_RATE_LIMITER && typeof env.ANDROID_RATE_LIMITER.limit === "function") {
     const clientIp = request.headers.get("CF-Connecting-IP") || "anonymous";
     const limitResult = await env.ANDROID_RATE_LIMITER.limit({ key: clientIp });

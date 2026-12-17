@@ -1,4 +1,4 @@
-# Weekly, grouped updates for Gradle dependencies and GitHub Actions.
+# Weekly, grouped updates for Gradle dependencies and GitHub Actions, npm, NuGet and Docker base images.
 version: 2
 updates:
   - package-ecosystem: "gradle"
@@ -17,5 +17,29 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: "npm"
+    directory: "/telemetry"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: "npm"
+    directory: "/backend/tests/e2e"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: "nuget"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: "docker"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
     commit-message:
       prefix: "chore(deps)"

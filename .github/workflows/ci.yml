@@ -1,7 +1,8 @@
 name: CI
 on:
   push:
-    branches: ['**']
+    branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -9,12 +10,13 @@ permissions:
 jobs:
   changes:
     name: Public guard and changed areas
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     outputs:
       android: ${{ steps.areas.outputs.android }}
       services: ${{ steps.areas.outputs.services }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - name: Public guard (full history)
@@ -52,20 +54,21 @@ jobs:
     name: Android build, tests and lint
     needs: changes
     if: needs.changes.outputs.android == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: SQLite upgrade test
         run: python3 scripts/test_conversation_migration.py
       - name: Check Android icon manifest and registry
         run: python3 scripts/fetch_icons.py --check
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v4
-      - uses: gradle/actions/wrapper-validation@v6
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       # Both variants write Room schemas to the same directory. Serialize tasks to avoid a concurrent schema read/write.
       - name: Build and run Android unit tests
         # Evidence must be from tests executed for this run, not restored test reports.
@@ -85,7 +88,7 @@ jobs:
               cp "app/build/test-results/$variant/$report" "$root/$variant/$report"
             done
           done
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android-engineering-fixtures-${{ github.run_attempt }}
           path: ${{ runner.temp }}/android-engineering-evidence/
@@ -102,7 +105,7 @@ jobs:
           test -s "$schema"
       - name: Check Room-generated sync schema against the migration
         run: python3 scripts/test_sync_schema.py
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: room-schema-review
@@ -113,7 +116,7 @@ jobs:
         run: python3 scripts/test_distribution_manifests.py
       - name: Run Android lint
         run: ./gradlew --no-daemon --console=plain --max-workers=1 lintSiteDebug lintPlayDebug
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ahaarly-debug
           path: |
@@ -125,10 +128,11 @@ jobs:
     name: Independently verify Android engineering evidence (RSI-06/08/11)
     needs: [changes, build]
     if: needs.changes.outputs.android == 'true' && needs.build.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: android-engineering-fixtures-${{ github.run_attempt }}
           path: ${{ runner.temp }}/android-engineering-evidence/
@@ -136,7 +140,7 @@ jobs:
         run: |
           python3 scripts/verify_android_engineering_evidence.py "$RUNNER_TEMP/android-engineering-evidence" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/android-engineering-summary.json"
           cat "$RUNNER_TEMP/android-engineering-summary.json"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android-engineering-summary-${{ github.run_attempt }}
           path: ${{ runner.temp }}/android-engineering-summary.json
@@ -146,16 +150,16 @@ jobs:
     name: Android emulator UI smoke (PL-26)
     needs: changes
     if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v4
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       - name: Enable KVM for emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -171,7 +175,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           # The runner executes each script line in its own sh -c; keep this one line.
           script: bash .github/scripts/run_android_smoke.sh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: android-smoke-results
@@ -184,7 +188,8 @@ jobs:
     name: Backend and website tests
     needs: changes
     if: needs.changes.outputs.services == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17-alpine
@@ -198,10 +203,10 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Release manifest generator tests
         run: python3 .github/scripts/test_release_generator.py
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
       - name: Backend unit and HTTP integration tests
@@ -237,7 +242,7 @@ jobs:
           AHAARLY_CAPACITY_PG_CONTAINER: ${{ job.services.postgres.id }}
           AHAARLY_CAPACITY_HANDOVER: '1'
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PB_11a_mixed_catalog_session_capacity --logger "console;verbosity=detailed"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: backend-capacity-smoke
@@ -256,7 +261,9 @@ jobs:
             backend/tests/e2e/package-lock.json
             telemetry/package-lock.json
       - name: Telemetry Worker unit tests
-        run: npm --prefix telemetry test
+        run: |
+          npm --prefix telemetry ci
+          npm --prefix telemetry test
       - name: Package telemetry Worker without deploying
         working-directory: telemetry
         run: |
@@ -274,7 +281,7 @@ jobs:
         run: docker build -f backend/Dockerfile -t ahaarly:ci .
       - name: Run container, database, backup restore, and Playwright E2E checks
         run: bash backend/tests/smoke.sh ahaarly:ci --playwright
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: ahaarly-web-design-review

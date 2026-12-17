@@ -926,4 +926,18 @@ describe("Cloudflare telemetry Worker", () => {
     assert.deepEqual(await res.json(), { error: "daily_budget_exceeded" });
     assert.equal(ctx.androidPoints.length, 0);
   });
+
+  it("TEL-2 fallback top frame never carries free text from the class name", () => {
+    const stack = sanitizeStackFrames([
+      { className: "Jane Doe lives at 12 Main Street", methodName: "run", fileName: "X.kt", lineNumber: 3 },
+    ], "com.piyushdoorwar.ahaarly");
+    assert.match(stack.topFrame, /^[A-Za-z0-9_$<>.:-]+$/);
+    assert.ok(!stack.topFrame.includes(" "));
+  });
+
+  it("TEL-8 only accepts SemVer-like app versions", async () => {
+    const { VERSION_RE } = await import("../src/scrubber.js");
+    for (const ok of ["1.2.3", "0.0.0-dev", "1.2.3-rc.1"]) assert.ok(VERSION_RE.test(ok), ok);
+    for (const bad of ["abcdefghijklmnopqrstuvwxyz012345", "1.2", "1.2.3 x", "x".repeat(40)]) assert.ok(!VERSION_RE.test(bad), bad);
+  });
 });
