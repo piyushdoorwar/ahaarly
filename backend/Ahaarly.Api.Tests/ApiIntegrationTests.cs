@@ -67,6 +67,15 @@ public sealed class ApiIntegrationTests
             legacy.Headers.UserAgent.ParseAdd("Ahaarly/0.2.10");
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(legacy)).StatusCode);
 
+            // RL-24: v0.18.2 sends no version on AI, credits and report routes; those stay reachable.
+            foreach (var path in new[] { "/api/credits", "/api/ai/v1/messages", "/api/v1/reports" })
+            {
+                Assert.NotEqual(HttpStatusCode.UpgradeRequired, (await client.GetAsync(path)).StatusCode);
+                using var old = new HttpRequestMessage(HttpMethod.Get, path);
+                old.Headers.Add("X-Ahaarly-Version", "0.2.9");
+                Assert.Equal(HttpStatusCode.UpgradeRequired, (await client.SendAsync(old)).StatusCode);
+            }
+
             Assert.Equal(latest, await client.GetStringAsync("/latest.json"));
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/health")).StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/v1/auth/logout", null)).StatusCode);

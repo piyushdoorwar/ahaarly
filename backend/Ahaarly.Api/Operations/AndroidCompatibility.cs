@@ -25,7 +25,15 @@ internal static partial class AndroidCompatibility
             path.StartsWithSegments("/api/credits") || path.StartsWithSegments("/api/v1/reports");
     }
 
-    internal static bool RequiresUpgrade(HttpRequest request, Version minimum)
+    /// <summary>RL-24: v0.18.2 and older send no version on these routes, so a missing version is not a reason to refuse them.</summary>
+    internal static bool AllowsUnversioned(PathString requestPath)
+    {
+        var path = new PathString(requestPath.Value?.TrimEnd('/'));
+        return path.StartsWithSegments("/api/ai") || path.StartsWithSegments("/api/credits") ||
+            path.StartsWithSegments("/api/v1/reports");
+    }
+
+    internal static bool RequiresUpgrade(HttpRequest request, Version minimum, bool allowUnversioned = false)
     {
         var values = request.Headers[VersionHeader];
         if (values.Count > 1)
@@ -35,6 +43,8 @@ internal static partial class AndroidCompatibility
         var version = values.Count == 1 ? values[0] :
             userAgent.StartsWith(legacyPrefix, StringComparison.Ordinal) ? userAgent[legacyPrefix.Length..] : null;
         if (version == "0.0.0-dev")
+            return false;
+        if (version is null && allowUnversioned)
             return false;
         return ParseVersion(version) is not { } installed || installed < minimum;
     }

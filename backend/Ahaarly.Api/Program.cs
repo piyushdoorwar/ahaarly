@@ -261,7 +261,8 @@ if (releaseManifests is { } activeManifests)
     {
         if (!AndroidCompatibility.AppliesTo(context.Request.Path) ||
             await AndroidCompatibility.ReadMinimum(activeManifests, context.RequestAborted) is not { } minimum ||
-            !AndroidCompatibility.RequiresUpgrade(context.Request, minimum))
+            !AndroidCompatibility.RequiresUpgrade(context.Request, minimum,
+                AndroidCompatibility.AllowsUnversioned(context.Request.Path)))
         {
             await next(context);
             return;
