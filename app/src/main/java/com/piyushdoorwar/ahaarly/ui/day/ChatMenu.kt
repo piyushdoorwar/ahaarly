@@ -94,6 +94,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 
 @Composable
@@ -111,8 +112,18 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
     renameFocus.RestoreWhenClosed(renaming != null || !drawerOpen)
     val colors = LocalAhaarlyColors.current
     val search = query.trim()
-    val searchFlow = remember(search) { if (search.isEmpty()) flowOf(emptyList()) else vm.search(search) }
-    val hits = key(search) { searchFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value }
+    // APP-34: debounce message search so Room's full-scan query does not run on every keystroke.
+    var debouncedSearch by remember { mutableStateOf("") }
+    LaunchedEffect(search) {
+        if (search.isEmpty()) {
+            debouncedSearch = ""
+        } else {
+            delay(200)
+            debouncedSearch = search
+        }
+    }
+    val searchFlow = remember(debouncedSearch) { if (debouncedSearch.isEmpty()) flowOf(emptyList()) else vm.search(debouncedSearch) }
+    val hits = key(debouncedSearch) { searchFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value }
     val locale = LocalConfiguration.current.locales[0]
     val dateSearch = remember(locale) { ChatSearchDates(locale) }
     val zone = ZoneId.systemDefault()

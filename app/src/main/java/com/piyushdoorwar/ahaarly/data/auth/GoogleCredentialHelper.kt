@@ -10,6 +10,7 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
+import kotlinx.coroutines.CancellationException
 
 sealed interface GoogleIdTokenOutcome {
     data class Success(val idToken: String) : GoogleIdTokenOutcome
@@ -48,11 +49,15 @@ object GoogleCredentialHelper {
                 return GoogleIdTokenOutcome.Failed(
                     "Add a Google account in Android Settings to sign in to Ahaarly.",
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 return GoogleIdTokenOutcome.Failed(
                     "Google Sign-In is unavailable on this device. Check Google Play services and try again.",
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             return GoogleIdTokenOutcome.Failed(
                 "Couldn't complete Google Sign-In. Check your connection and try again.",

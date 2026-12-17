@@ -67,6 +67,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.SelectField
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTextTokens
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
@@ -364,8 +365,8 @@ internal fun ProfileAvatar(name: String, photo: File?, size: Dp) {
             image != null -> Image(image, contentDescription = null, Modifier.size(size), contentScale = ContentScale.Crop)
             initials.isNotEmpty() -> Text(
                 initials,
-                style = if (size >= 84.dp) MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp)
-                    else MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+                style = if (size >= 84.dp) MaterialTheme.typography.headlineSmall.copy(fontSize = AhaarlyTextTokens.avatarLarge)
+                    else MaterialTheme.typography.titleMedium.copy(fontSize = AhaarlyTextTokens.avatarCompact),
                 color = colors.accent,
             )
             else -> Icon(painterResource(AppIcons.person), contentDescription = null,

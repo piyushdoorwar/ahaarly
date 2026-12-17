@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyShapeTokens
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -54,7 +55,7 @@ fun SwatchRow(color: Color, label: String, value: String, detail: String? = null
     val colors = LocalAhaarlyColors.current
     Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-        Box(Modifier.size(10.dp).background(color, RoundedCornerShape(3.dp)))
+        Box(Modifier.size(10.dp).background(color, AhaarlyShapeTokens.swatch))
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.ink)
         Text(value, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink)
         detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = colors.muted) }

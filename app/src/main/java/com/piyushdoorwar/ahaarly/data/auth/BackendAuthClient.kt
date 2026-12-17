@@ -10,7 +10,10 @@ import com.piyushdoorwar.ahaarly.core.auth.DeletionReceipt
 import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
 import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryPage
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryRequest
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
+import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
@@ -131,10 +134,10 @@ class BackendAuthClient internal constructor(
         }
 
     internal suspend fun discoverCatalog(
-        search: com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryRequest, sessionToken: String,
-    ): com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryPage = withContext(Dispatchers.IO) {
+        search: CatalogDiscoveryRequest, sessionToken: String,
+    ): CatalogDiscoveryPage = withContext(Dispatchers.IO) {
         require(search.query.length <= 200 && search.offset in 0..1_000_000)
-        com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryPage.decode(
+        CatalogDiscoveryPage.decode(
             request("POST", "/api/v1/catalog/search", sessionToken, Json.encodeToString(search)), search)
     }
 
@@ -152,7 +155,7 @@ class BackendAuthClient internal constructor(
             request("POST", "/api/v1/catalog/drafts", sessionToken, draft, seeding)
         }
 
-    internal suspend fun submitReplyReport(sessionToken: String, payload: com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload) =
+    internal suspend fun submitReplyReport(sessionToken: String, payload: ReplyReportPayload) =
         withContext(Dispatchers.IO) {
             require(payload.valid() && !payload.containsCredential(sessionToken)) { "Invalid or credential-containing report" }
             request("POST", "/api/v1/reports", sessionToken, Json.encodeToString(payload))

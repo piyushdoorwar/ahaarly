@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.credits
 
+import java.time.Instant
+
 /** NV-12: what the chat header's credits ring shows. */
 enum class CreditsRingState { Unknown, None, Low, Ok }
 
@@ -11,11 +13,14 @@ data class CreditsRing(val state: CreditsRingState, val percent: Int?, val label
  * lot drops out once it is empty, so a new voucher reads 100. Colour never carries the state
  * alone; [CreditsRing.label] does.
  */
-fun creditsRing(summary: CreditsSummary?): CreditsRing {
+fun creditsRing(summary: CreditsSummary?, now: Instant = Instant.now()): CreditsRing {
     if (summary == null) return CreditsRing(CreditsRingState.Unknown, null, "Credits, not loaded. Open Credits")
     val balance = summary.balanceMicro ?: (summary.balanceCredits * 1_000_000L)
-    val granted = summary.lots.filter { it.remainingMicro > 0 }
-        .sumOf { it.initialMicro ?: it.remainingMicro }
+    // APP-33: filter expired lots on the client too in case a lot expired between server fetches.
+    val activeLots = summary.lots.filter { lot ->
+        lot.remainingMicro > 0 && runCatching { Instant.parse(lot.expiresAt) }.getOrNull()?.isAfter(now) != false
+    }
+    val granted = activeLots.sumOf { it.initialMicro ?: it.remainingMicro }
     val percent = if (granted > 0 && balance > 0) (balance * 100 / granted).coerceIn(0L, 100L).toInt() else 0
     return when {
         percent <= 0 -> CreditsRing(CreditsRingState.None, 0, "Credits: none left. Open Credits")

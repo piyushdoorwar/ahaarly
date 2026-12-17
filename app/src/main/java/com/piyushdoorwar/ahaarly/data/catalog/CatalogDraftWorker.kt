@@ -79,7 +79,11 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
                 .build()
 
         internal fun enqueue(context: Context, owner: String, draft: CatalogDraftSubmission) {
-            WorkManager.getInstance(context).enqueue(request(owner, draft))
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "catalog-draft:$owner:${draft.barcode}",
+                ExistingWorkPolicy.KEEP,
+                request(owner, draft),
+            )
         }
 
         /** Durable unique work per receipt. Wait only for WorkManager to persist the request, not for network I/O. */
@@ -110,8 +114,14 @@ internal fun shouldRetryCatalogDraft(statusCode: Int, errorCode: String?): Boole
 
 /** RL-26: one WorkManager attempt, exercising the real HTTP client and rechecking consent
  * before mutation. The serialized input is unchanged across retries. */
-internal enum class CatalogDraftAttempt(val markerState: String?) {
-    RETRY(null), NOT_SHARED("not_shared"), ALREADY_LISTED("already_listed"), SHARED("shared")
+internal enum class CatalogDraftAttempt(val markerState: String?, val myFoodState: String?) {
+    RETRY(null, null),
+    NOT_SHARED("not_shared", "not_shared"),
+    ALREADY_LISTED("already_listed", "already_listed"),
+    SHARED("shared", "submitted"),
+    QUOTA("not_shared", "quota"),
+    INVALID("not_shared", "invalid"),
+    FAILED("not_shared", "failed"),
 }
 
 internal suspend fun runCatalogDraftAttempt(
@@ -120,12 +130,13 @@ internal suspend fun runCatalogDraftAttempt(
     allowed: suspend () -> Boolean,
     savedSession: suspend () -> String?,
     client: BackendAuthClient,
+    alwaysRecheck: Boolean = false,
 ): CatalogDraftAttempt {
     if (!allowed()) return CatalogDraftAttempt.NOT_SHARED
     val session = savedSession() ?: return CatalogDraftAttempt.RETRY
     return try {
         // PK-17 / SC-07: recheck the catalog before every automatic or web contribution.
-        if (submission.source == "web_search" || submission.capture != null) {
+        if (alwaysRecheck || submission.source == "web_search" || submission.capture != null) {
             try {
                 client.lookupBarcode(submission.barcode, session)
                 return CatalogDraftAttempt.ALREADY_LISTED
@@ -137,9 +148,14 @@ internal suspend fun runCatalogDraftAttempt(
         client.submitCatalogDraft(draft, session)
         CatalogDraftAttempt.SHARED
     } catch (e: BackendAuthClient.AuthHttpException) {
-        if (e.statusCode == 409 && e.errorCode == "catalog_product_exists") CatalogDraftAttempt.ALREADY_LISTED
-        else if (shouldRetryCatalogDraft(e.statusCode, e.errorCode)) CatalogDraftAttempt.RETRY
-        else CatalogDraftAttempt.NOT_SHARED
+        when {
+            e.statusCode == 409 && e.errorCode == "catalog_product_exists" -> CatalogDraftAttempt.ALREADY_LISTED
+            shouldRetryCatalogDraft(e.statusCode, e.errorCode) -> CatalogDraftAttempt.RETRY
+            e.statusCode == 429 -> CatalogDraftAttempt.QUOTA
+            e.statusCode == 400 -> CatalogDraftAttempt.INVALID
+            e.statusCode == 401 || e.statusCode == 403 -> CatalogDraftAttempt.NOT_SHARED
+            else -> CatalogDraftAttempt.FAILED
+        }
     } catch (_: IOException) {
         CatalogDraftAttempt.RETRY
     }

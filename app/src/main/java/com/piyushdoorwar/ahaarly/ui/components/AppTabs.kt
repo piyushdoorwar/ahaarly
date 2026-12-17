@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTextTokens
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -84,7 +85,7 @@ private fun TabItem(tab: AppTab, active: Boolean, modifier: Modifier, onClick: (
     val tint = if (active) colors.accent else colors.muted
     // NV-02: 12sp at the default text size, growing with the Text setting to at most 14sp.
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val labelSize = minOf(12f, 14f / fontScale).sp
+    val labelSize = minOf(AhaarlyTextTokens.tabLabelBase, AhaarlyTextTokens.tabLabelMax / fontScale).sp
     Column(modifier.heightIn(min = 56.dp).clip(shape)
         .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
         .selectable(selected = active, interactionSource = interaction, indication = LocalIndication.current,

@@ -54,28 +54,23 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
             val food = runCatching { Json.decodeFromString<MyFood>(saved.data) }.getOrNull() ?: return false
             return submission.matchesSavedFood(food)
         }
-        if (!allowed()) return finish("not_shared")
-        val session = app.sessions.useSaved() ?: return retry()
-        return try {
-            try {
-                app.authClient.lookupBarcode(submission.barcode, session)
-                return finish("already_listed")
-            } catch (e: BackendAuthClient.AuthHttpException) {
-                if (e.statusCode != 404 || e.errorCode != "product_not_found") throw e
-            }
-            if (!allowed()) return finish("not_shared")
-            app.authClient.submitCatalogDraft(row.document, session)
-            finish("submitted")
-        } catch (e: BackendAuthClient.AuthHttpException) {
-            when {
-                e.statusCode == 409 && e.errorCode == "catalog_product_exists" -> finish("already_listed")
-                shouldRetryCatalogDraft(e.statusCode, e.errorCode) || e.statusCode == 401 -> retry()
-                e.statusCode == 429 -> finish("quota")
-                e.statusCode == 400 -> finish("invalid")
-                else -> finish("failed")
-            }
-        } catch (_: IOException) { retry() }
-        catch (e: kotlinx.coroutines.CancellationException) { audit("uncertain"); throw e }
+        val outcome = try {
+            runCatalogDraftAttempt(
+                submission = submission,
+                draft = row.document,
+                allowed = ::allowed,
+                savedSession = { app.sessions.useSaved() },
+                client = app.authClient,
+                alwaysRecheck = true,
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            audit("uncertain")
+            throw e
+        }
+        return when (outcome) {
+            CatalogDraftAttempt.RETRY -> retry()
+            else -> finish(checkNotNull(outcome.myFoodState))
+        }
     }
 
     companion object {

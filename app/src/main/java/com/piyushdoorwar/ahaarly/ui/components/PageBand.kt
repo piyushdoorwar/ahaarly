@@ -52,6 +52,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyShapeTokens
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -61,7 +62,7 @@ internal fun LazyListScope.pageBand(
 ) {
     item(key = "page-band") {
         val colors = LocalAhaarlyColors.current
-        val shape = RoundedCornerShape(20.dp)
+        val shape = AhaarlyShapeTokens.band
         Box(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.s).clip(shape)) {
             Canvas(Modifier.matchParentSize()) {
                 drawRect(Brush.linearGradient(listOf(colors.bandStart, colors.bandEnd),
@@ -157,6 +158,6 @@ internal fun InteractiveCard(
 
 @Composable
 internal fun StatusBadge(label: String, tint: Color, fill: Color = tint.copy(alpha = .1f)) {
-    Text(label, Modifier.background(fill, RoundedCornerShape(percent = 50))
+    Text(label, Modifier.background(fill, AhaarlyShapeTokens.pill)
         .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.xxs), color = tint, style = MaterialTheme.typography.labelSmall)
 }

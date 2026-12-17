@@ -94,12 +94,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         pushPendingProfile()
     }
 
-    fun checkWaitlistOnOpen(activityContext: Context) {
-        val current = _state.value as? AuthGateState.SignedOut ?: return
-        if (current.waitlist == null || current.busy) return
+    fun shouldCheckWaitlistOnOpen(): Boolean {
+        val current = _state.value as? AuthGateState.SignedOut ?: return false
+        if (current.waitlist == null || current.busy) return false
         // Credential Manager can resume the Activity after its own prompt. Avoid loops.
-        if (android.os.SystemClock.elapsedRealtime() - lastWaitlistCheck < 15_000L) return
-        signInWithGoogle(activityContext, authorizedOnly = true)
+        return android.os.SystemClock.elapsedRealtime() - lastWaitlistCheck >= 15_000L
     }
 
     fun leaveWaitlist() {
@@ -115,10 +114,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun signInWithGoogle(activityContext: Context, deletion: DeletionNotice? = null, authorizedOnly: Boolean = false) {
-        if (container.backendVersion.currentRequirement() != null) return
-        val current = _state.value as? AuthGateState.SignedOut ?: return
-        if (current.busy || current.rebind) return
+    /** APP-15: activity-scoped coroutine obtains the Google ID token and hands only the outcome to this ViewModel. */
+    fun beginGoogleSignIn(deletion: DeletionNotice? = null): Boolean {
+        if (container.backendVersion.currentRequirement() != null) return false
+        val current = _state.value as? AuthGateState.SignedOut ?: return false
+        if (current.busy || current.rebind) return false
         lastWaitlistCheck = android.os.SystemClock.elapsedRealtime()
         val operation = when {
             deletion?.error == "deletion_pending" -> RecoveryOperation.CANCEL_DELETION
@@ -127,11 +127,16 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             else -> null
         }
         _state.value = current.copy(busy = true, error = null, recoveryOperation = operation)
-        viewModelScope.launch {
-            when (val google = container.requestGoogleIdToken(activityContext, authorizedOnly)) {
-                GoogleIdTokenOutcome.Cancelled -> _state.value = current.copy(busy = false)
-                is GoogleIdTokenOutcome.Failed -> _state.value = current.copy(busy = false, error = google.message)
-                is GoogleIdTokenOutcome.Success -> completeSignIn(google.idToken, deletion, current.waitlist)
+        return true
+    }
+
+    fun finishGoogleSignIn(google: GoogleIdTokenOutcome, deletion: DeletionNotice? = null) {
+        val current = _state.value as? AuthGateState.SignedOut ?: return
+        when (google) {
+            GoogleIdTokenOutcome.Cancelled -> _state.value = current.copy(busy = false)
+            is GoogleIdTokenOutcome.Failed -> _state.value = current.copy(busy = false, error = google.message)
+            is GoogleIdTokenOutcome.Success -> viewModelScope.launch {
+                completeSignIn(google.idToken, deletion, current.waitlist)
             }
         }
     }

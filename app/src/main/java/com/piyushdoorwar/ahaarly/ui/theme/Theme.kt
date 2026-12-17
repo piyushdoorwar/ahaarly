@@ -13,6 +13,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+object AhaarlyShapeTokens {
+    val band = RoundedCornerShape(20.dp)
+    val pill = RoundedCornerShape(percent = 50)
+    val swatch = RoundedCornerShape(3.dp)
+}
+
+object AhaarlyTextTokens {
+    val avatarLarge = 27.sp
+    val avatarCompact = 16.sp
+    const val tabLabelBase = 12f
+    const val tabLabelMax = 14f
+}
 
 private val AhaarlyShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),

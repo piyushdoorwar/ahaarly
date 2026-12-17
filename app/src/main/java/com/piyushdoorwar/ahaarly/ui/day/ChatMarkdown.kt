@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,12 +9,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -26,6 +33,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.safeOpenUrl
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import org.commonmark.ext.gfm.tables.TableBlock
@@ -61,34 +69,57 @@ internal fun readableMarkdown(source: String): String = runCatching {
 internal fun ChatMarkdown(source: String, modifier: Modifier = Modifier) {
     val document = remember(source) { runCatching { parser.parse(source) }.getOrNull() }
     val colors = LocalAhaarlyColors.current
+    val context = LocalContext.current
+    var pendingUrl by remember { mutableStateOf<String?>(null) }
     if (document == null) Text(source, modifier, color = colors.body, style = MaterialTheme.typography.bodyLarge)
-    else Column(modifier, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) { MarkdownBlocks(document) }
+    else Column(modifier, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        MarkdownBlocks(document, onLinkClick = { pendingUrl = it })
+    }
+    pendingUrl?.let { url ->
+        val host = runCatching { Uri.parse(url).host }.getOrNull().orEmpty()
+        AlertDialog(
+            onDismissRequest = { pendingUrl = null },
+            title = { Text("Open link?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                    if (host.isNotBlank()) Text("Destination: $host", style = MaterialTheme.typography.titleSmall)
+                    Text(url, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingUrl = null; context.safeOpenUrl(url) }) { Text("Open") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingUrl = null }) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 @Composable
-private fun MarkdownBlocks(node: Node) {
+private fun MarkdownBlocks(node: Node, onLinkClick: (String) -> Unit) {
     val colors = LocalAhaarlyColors.current
     val type = MaterialTheme.typography
     val links = TextLinkStyles(SpanStyle(color = colors.accent, textDecoration = TextDecoration.Underline))
     for (block in node.children()) when (block) {
-        is Heading -> Text(block.inline(links), style = if (block.level < 3) type.titleLarge else type.titleMedium)
+        is Heading -> Text(block.inline(links, onLinkClick), style = if (block.level < 3) type.titleLarge else type.titleMedium)
         is ThematicBreak -> HorizontalDivider(color = colors.border)
         is BlockQuote -> Column(Modifier.background(colors.surfaceSubtle).padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-            MarkdownBlocks(block)
+            MarkdownBlocks(block, onLinkClick)
         }
         is FencedCodeBlock -> CodeBlock(block.literal)
         is IndentedCodeBlock -> CodeBlock(block.literal)
-        is TableBlock -> MarkdownTable(block, links)
+        is TableBlock -> MarkdownTable(block, links, onLinkClick)
         is BulletList, is OrderedList -> Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             val start = (block as? OrderedList)?.markerStartNumber ?: 1
             block.children().forEachIndexed { index, item ->
                 Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text(if (block is OrderedList) "${start + index}." else "•", color = colors.body)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) { MarkdownBlocks(item) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) { MarkdownBlocks(item, onLinkClick) }
                 }
             }
         }
-        else -> Text(block.inline(links), style = type.bodyLarge, color = colors.body)
+        else -> Text(block.inline(links, onLinkClick), style = type.bodyLarge, color = colors.body)
     }
 }
 
@@ -101,14 +132,14 @@ private fun CodeBlock(source: String) {
 }
 
 @Composable
-private fun MarkdownTable(table: TableBlock, links: TextLinkStyles) {
+private fun MarkdownTable(table: TableBlock, links: TextLinkStyles, onLinkClick: (String) -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.horizontalScroll(rememberScrollState())) {
         table.children().forEach { section ->
             section.children().forEach { row ->
                 Row(Modifier.background(if (section is TableHead) colors.surfaceSubtle else colors.background)) {
                     row.children().forEach { cell ->
-                        Text(cell.inline(links), Modifier.width(144.dp).padding(AhaarlySpacing.s),
+                        Text(cell.inline(links, onLinkClick), Modifier.width(144.dp).padding(AhaarlySpacing.s),
                             style = if (section is TableHead) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -118,7 +149,7 @@ private fun MarkdownTable(table: TableBlock, links: TextLinkStyles) {
     }
 }
 
-private fun Node.inline(links: TextLinkStyles): AnnotatedString = buildAnnotatedString {
+private fun Node.inline(links: TextLinkStyles, onLinkClick: (String) -> Unit): AnnotatedString = buildAnnotatedString {
     fun appendChildren(parent: Node) {
         parent.children().forEach { node ->
             when (node) {
@@ -128,9 +159,16 @@ private fun Node.inline(links: TextLinkStyles): AnnotatedString = buildAnnotated
                 // DESIGN.md: DM Sans 400, 500, 600 only, so bold is 600.
                 is StrongEmphasis -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendChildren(node) }
                 is HardLineBreak, is SoftLineBreak -> append('\n')
-                is Link -> if (node.destination.startsWith("https://") || node.destination.startsWith("http://")) {
-                    withLink(LinkAnnotation.Url(node.destination, links)) { appendChildren(node) }
-                } else appendChildren(node)
+                // APP-12: allow https links only and confirm destination host before opening.
+                is Link -> {
+                    val dest = node.destination
+                    val host = if (dest.startsWith("https://")) runCatching { Uri.parse(dest).host }.getOrNull() else null
+                    if (!host.isNullOrBlank()) {
+                        withLink(LinkAnnotation.Clickable(tag = dest, styles = links) { onLinkClick(dest) }) {
+                            appendChildren(node)
+                        }
+                    } else appendChildren(node)
+                }
                 else -> appendChildren(node)
             }
         }

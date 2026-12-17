@@ -943,9 +943,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 try {
                     val settings = container.settings.values.first()
                     val owner = settings.account?.id
-                    if (settings.shareCatalogProducts && owner != null) {
+                    if (owner != null && catalogShareDecision(settings.shareCatalogProducts,
+                            settings.catalogSharingNoticeSeen, owner, owner) == CatalogShareDecision.READY) {
                         CatalogDraftWorker.enqueue(getApplication(), owner, catalogDraft)
-                        if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
                     }
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { showError("Food saved. Sharing couldn't be queued.") }
@@ -988,9 +988,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             try {
                 val settings = container.settings.values.first()
                 val owner = settings.account?.id
-                if (settings.shareCatalogProducts && owner != null) {
-                    com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker.enqueue(getApplication(), owner, catalogDraft)
-                    if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
+                if (owner != null && catalogShareDecision(settings.shareCatalogProducts,
+                        settings.catalogSharingNoticeSeen, owner, owner) == CatalogShareDecision.READY) {
+                    CatalogDraftWorker.enqueue(getApplication(), owner, catalogDraft)
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { showError("Food saved. Sharing couldn't be queued.") }

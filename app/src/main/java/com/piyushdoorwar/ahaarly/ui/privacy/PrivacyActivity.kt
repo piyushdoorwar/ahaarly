@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.piyushdoorwar.ahaarly.ui.components.safeOpenUrl
+import com.piyushdoorwar.ahaarly.ui.components.safeStartActivity
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTheme
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -39,9 +41,9 @@ class PrivacyActivity : ComponentActivity() {
         setContent {
             AhaarlyTheme {
                 PrivacyScreen(onBack = { finish() }, onOpenSite = {
-                    startActivity(Intent(Intent.ACTION_VIEW, PRIVACY_URL.toUri()))
+                    safeOpenUrl(PRIVACY_URL)
                 }, onOpenDeletion = {
-                    startActivity(Intent(Intent.ACTION_VIEW, "https://ahaarly.com/delete-account".toUri()))
+                    safeOpenUrl("https://ahaarly.com/delete-account")
                 })
             }
         }

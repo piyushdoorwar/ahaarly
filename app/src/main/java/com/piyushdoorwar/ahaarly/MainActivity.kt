@@ -67,6 +67,8 @@ import com.piyushdoorwar.ahaarly.ui.day.FoodLogScreen
 import com.piyushdoorwar.ahaarly.ui.foods.FoodEditorChatScreen
 import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsScreen
 import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsViewModel
+import com.piyushdoorwar.ahaarly.ui.components.safeOpenUrl
+import com.piyushdoorwar.ahaarly.ui.components.safeStartActivity
 import com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity
 import com.piyushdoorwar.ahaarly.ui.settings.ProfileScreen
 import com.piyushdoorwar.ahaarly.ui.components.AppBottomBar
@@ -142,18 +144,18 @@ class MainActivity : ComponentActivity() {
                         return@AhaarlyTheme
                     }
                     is AuthGateState.SignedOut -> {
-                        LaunchedEffect(gate.waitlist?.accountId) { auth.checkWaitlistOnOpen(this@MainActivity) }
+                        LaunchedEffect(gate.waitlist?.accountId) { checkWaitlistWithActivity() }
                         SignInScreen(
                             busy = gate.busy,
                             error = gate.error,
                             waitlist = gate.waitlist,
                             onLeaveWaitlist = auth::leaveWaitlist,
-                            onContinueWithGoogle = { auth.signInWithGoogle(this@MainActivity) },
+                            onContinueWithGoogle = { runGoogleSignIn() },
                             deletion = gate.deletion, rebind = gate.rebind, recoveryOperation = gate.recoveryOperation,
-                            onDeletionAction = { if (gate.rebind) auth.confirmRebind() else auth.signInWithGoogle(this@MainActivity, gate.deletion) },
+                            onDeletionAction = { if (gate.rebind) auth.confirmRebind() else runGoogleSignIn(gate.deletion) },
                             onDismissGate = auth::dismissDeletionGate,
-                            onOpenPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
-                            onOpenTerms = { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://ahaarly.com/terms/"))) },
+                            onOpenPrivacy = { safeStartActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            onOpenTerms = { safeOpenUrl("https://ahaarly.com/terms/") },
                             updateRequired = updateRequired?.let { requirement ->
                                 { UpdateRequiredNotice(updates, requirement, "Install a newer version to sign in to Ahaarly.") }
                             },
@@ -471,14 +473,14 @@ class MainActivity : ComponentActivity() {
                             onCredits = { nav.navigate("credits") },
                             onHealthConnect = { nav.navigate("health_connect") },
                             onBackup = { nav.navigate("backup") },
-                            onPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
-                            onTerms = { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://ahaarly.com/terms/"))) },
+                            onPrivacy = { safeStartActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            onTerms = { safeOpenUrl("https://ahaarly.com/terms/") },
                             onUsage = { nav.navigate("usage") },
-                            openIntent = ::startActivity,
+                            openIntent = { safeStartActivity(it) },
                         )
                     }
                     composable("health_connect") { entry ->
-                        HealthConnectScreen(settings, { nav.popFrom(entry) }, ::startActivity)
+                        HealthConnectScreen(settings, { nav.popFrom(entry) }, { safeStartActivity(it) })
                     }
                     composable("credits") { entry ->
                         CreditsScreen(
@@ -496,10 +498,7 @@ class MainActivity : ComponentActivity() {
                             settings,
                             onBack = { nav.popFrom(entry) },
                             onOpenTerms = {
-                                startActivity(Intent(
-                                    Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://ahaarly.com/terms/"),
-                                ))
+                                safeOpenUrl("https://ahaarly.com/terms/")
                             },
                         )
                     }
@@ -572,11 +571,28 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    private fun checkWaitlistWithActivity() {
+        if (auth.shouldCheckWaitlistOnOpen()) runGoogleSignIn(authorizedOnly = true)
+    }
+
+    private fun runGoogleSignIn(deletion: com.piyushdoorwar.ahaarly.ui.auth.DeletionNotice? = null, authorizedOnly: Boolean = false) {
+        if (!auth.beginGoogleSignIn(deletion)) return
+        lifecycleScope.launch {
+            val outcome = try {
+                (application as AhaarlyApp).container.requestGoogleIdToken(this@MainActivity, authorizedOnly)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                auth.finishGoogleSignIn(com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome.Cancelled, deletion)
+                throw e
+            }
+            auth.finishGoogleSignIn(outcome, deletion)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { dashboard.checkConnection() }
         auth.onResume()
-        auth.checkWaitlistOnOpen(this)
+        checkWaitlistWithActivity()
         updates.onResume()
         settings.refreshPermissions()
     }

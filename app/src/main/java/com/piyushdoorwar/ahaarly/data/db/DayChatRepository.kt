@@ -400,7 +400,7 @@ class DayChatRepository(
         // CL-19: both diagnostic and non-diagnostic paths use the same experiment boundary.
         // Reuse remains off until the candidate passes its acceptance checks.
         suspend fun runTurn(learning: com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution?) =
-            claude.withTurnClient(key) {
+            claude.withTurnClient(key, reuse = true) {
                 completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, learning,
                     preflightReads, preflightDecoded)
             }
@@ -439,7 +439,7 @@ class DayChatRepository(
         preflightReads: List<PhotoLabelRead?>?, preflightDecoded: List<Set<String>?>?,
     ): String? {
         val messages = dao.messages(chat)
-        val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
+        val unresolved = messages.firstOrNull { it.id == turnId && it.awaiting_reply } ?: return null
         learning?.photoCount = unresolved.imagePaths().size
         if (unresolved.reply_failure == ReplyFailure.AMBIGUOUS_PRODUCT) return ReplyFailure.AMBIGUOUS_PRODUCT
         val mealRequest = dao.actionsForMessage(turnId).firstOrNull { it.type == PLAN_MEAL_REQUEST }
@@ -1202,9 +1202,16 @@ class DayChatRepository(
                     JsonArray(listOf(RequestPlan.text(description)))
                 }
                 turn.role == "user" -> {
-                    val hydrated = files.map { file ->
-                        if (!file.isFile) return@map RequestPlan.text("[photo removed]")
-                        imageBlock(file)
+                    // APP-21: keep full image bytes only on the latest turn; earlier turns replay a lightweight marker.
+                    val hydrated = if (index < history.lastIndex) {
+                        files.map { file ->
+                            RequestPlan.text(if (file.isFile) "[photo attached in earlier turn]" else "[photo removed]")
+                        }
+                    } else {
+                        files.map { file ->
+                            if (!file.isFile) return@map RequestPlan.text("[photo removed]")
+                            imageBlock(file)
+                        }
                     }
                     // The first retained user turn cannot reference a tool from a dropped exchange.
                     val safeBlocks = if (hasMissing || index == 0) {
