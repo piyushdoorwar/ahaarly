@@ -575,7 +575,7 @@ class MainActivity : ComponentActivity() {
         if (auth.shouldCheckWaitlistOnOpen()) runGoogleSignIn(authorizedOnly = true)
     }
 
-    private fun runGoogleSignIn(deletion: com.piyushdoorwar.ahaarly.ui.auth.DeletionNotice? = null, authorizedOnly: Boolean = false) {
+    private fun runGoogleSignIn(deletion: com.piyushdoorwar.ahaarly.core.auth.DeletionNotice? = null, authorizedOnly: Boolean = false) {
         if (!auth.beginGoogleSignIn(deletion)) return
         lifecycleScope.launch {
             val outcome = try {

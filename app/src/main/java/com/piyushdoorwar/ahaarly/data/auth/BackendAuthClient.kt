@@ -14,7 +14,6 @@ import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryPage
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryRequest
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
-import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionRequest

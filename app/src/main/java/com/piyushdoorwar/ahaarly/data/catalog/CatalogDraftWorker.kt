@@ -56,7 +56,10 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
         }
         audit(when (outcome) {
             CatalogDraftAttempt.RETRY -> "retry_pending"
-            CatalogDraftAttempt.NOT_SHARED -> "blocked"
+            CatalogDraftAttempt.NOT_SHARED,
+            CatalogDraftAttempt.QUOTA,
+            CatalogDraftAttempt.INVALID,
+            CatalogDraftAttempt.FAILED -> "blocked"
             CatalogDraftAttempt.ALREADY_LISTED -> "already_listed"
             CatalogDraftAttempt.SHARED -> "acknowledged"
         })
