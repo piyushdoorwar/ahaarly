@@ -119,8 +119,8 @@ before it is built in Compose.
   send a photo."), and shows its starters as full-width outlined cards instead of chips:
   `surfaceRaised` fill, no resting border, 16dp radius, `bodyLarge` `ink` text, 8dp
   apart, with the LK-45 focus/pressed feedback. The equal-width starter stack is centered on the same axis as the mark and prompt, fills the available width up to 372dp (372px in preview), and centers each label. Under the composer, only while the chat has no
-  messages, one line in `labelSmall` `muted` with an info icon: "Estimates can be wrong.
-  Check them before you save." Follow-up buttons (FU-01) stay chips.
+  messages, one line in `labelSmall` `muted` with an info icon: "Check estimates
+  before you save." (shortened with the bottom bar so it stays on one line at 360dp; NV-02) Follow-up buttons (FU-01) stay chips.
 
 ## Tables, steps, badges and meters
 

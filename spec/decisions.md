@@ -2043,3 +2043,9 @@ the operator). Terms impact: none.
   spam); a `noreply@` forward (rejected: a rule-less address bounces, which is what no-reply
   should do). Terms impact: editorial, legal address replaced (DM-13).
 
+## 2026-12-17 Shorter estimate note under the composer (spec 30)
+
+With the bottom bar under the composer, the empty-chat note now reads "Check estimates before
+you save." so it stays on one line at 360dp. The app and the UI preview already used the
+short text; spec 30 still had the two-sentence version. Same meaning, no Terms impact.
+
