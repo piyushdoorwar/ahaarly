@@ -6,6 +6,9 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| SZ-Q1 | Also drop `armeabi-v7a` from the site release APK (saves about 10 MB, to about 32.5 MB)? Only 32-bit-only phones that run Android 14 or later would lose the site APK; Play is unaffected. | Keep `armeabi-v7a` until the operator confirms no tester needs it | 12 UP-10 |
+| TK-Q1 | Which token reductions in [06](06-claude.md) CL-20 should be built first (history window, on-demand meal planning, shorter prompt)? Each needs the matched cost and quality test before production. | CL-20a first (no behaviour change), then CL-09b settled-text condensation | 06 CL-20 |
+| RSI-Q1 | Enable the learning sandbox worker on a non-production host, and with what monthly budget cap (the worker calls no provider yet)? | Not yet; see operator-checklist item 19 and the findings of 2026-12-17 | 33 |
 | LI-Q7 | Evaluate WHO South-East Asia 2026 full tables and future FSSAI notified warnings; dedicated edible-oil/fat trans-fat warning. | Deferred; LI-2026-2 retains UK warnings, contextual single-ingredient handling and excludes oils/fats from ordinary trans-fat warning. WHO download unavailable. | 34 LI-24..25 |
 | LI-Q8 | What evidence fields and category rules support neutral facts and later RDA-dependent claims? | Keep neutral/micronutrient rules disabled; verified primary conditions documented in LI-24, evidence mapping and nutrient-specific RDA pending. | 34 LI-23..25 |
 | WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |

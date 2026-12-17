@@ -188,6 +188,19 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   update the other. *(test: the `play` merged manifest has no `REQUEST_INSTALL_PACKAGES`
   and no updater component)*
 
+- UP-10 **The site APK carries phone CPU libraries only.** Measured 2026-12-17 on the
+  v0.19.2 sources: the universal site release APK is 77.99 MB, of which the ML Kit OCR and
+  barcode native libraries are 61.5 MB across four ABIs (x86 17.75, x86_64 17.61,
+  arm64-v8a 16.07, armeabi-v7a 10.07) and the dex is 12.5 MB. The site **release** variant
+  packages `arm64-v8a` and `armeabi-v7a` only; `x86` and `x86_64` (emulators and
+  Chromebooks, not phones, since the app needs Android 14 and Health Connect) are excluded
+  from that variant alone. Debug builds, the CI emulator, and the `play` AAB (which Play
+  already splits per device, so users never download the other ABIs) are unchanged.
+  Expected site APK after: about 42.6 MB. Dropping `armeabi-v7a` as well (about 32.5 MB)
+  needs an operator decision on 32-bit-only phones (open-questions SZ-Q1). Behaviour is
+  otherwise identical. Terms impact: none. *(test: the packaged site release APK lists no
+  `lib/x86*` entries; checked once by hand and recorded in `decisions.md`)*
+
 ## Terms of service (TM)
 
 Ahaarly is run by one person, not a company, so a gap in the Terms is a personal financial
