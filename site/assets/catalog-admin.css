@@ -408,3 +408,11 @@ button.small, .button.small { min-height: 30px; padding-block: var(--space-2xs);
 
 /* UC-03: a voucher code reads as the main thing on the page and has its own Copy. */
 .voucher-code .admin-copy-value { font-family: var(--mono); font-size: 18px; letter-spacing: .06em; color: var(--ink); }
+
+/* WS-16: keep the current proposal's decision close while reviewing on a tall touch screen. */
+.review-decision-context { flex: 1 0 100%; color: var(--muted); font-size: 12px; font-weight: 500; margin: 0; }
+@media (max-width: 1100px) and (min-height: 760px), (pointer: coarse) and (min-height: 760px) {
+  .review-decision { position: sticky; bottom: max(var(--space-s), env(safe-area-inset-bottom)); z-index: 1; box-shadow: 0 4px 16px rgb(0 0 0 / .12); }
+  html { scroll-padding-bottom: 160px; }
+  .review-workspace :is(a, button, summary, input, select, textarea) { scroll-margin-bottom: 160px; }
+}

@@ -415,7 +415,14 @@ try {
   await page.setViewportSize({ width: 393, height: 852 });
   assert(await page.getByRole("button", { name: "Copy barcode", exact: true }).evaluate(node => node.getBoundingClientRect().height) >= 44);
   assert.equal(await page.locator("html").evaluate(el=>el.scrollWidth),393);
-  assert.equal(await page.locator(".review-decision").evaluate(el=>getComputedStyle(el).position),"static");
+  const mobileDecision = page.locator("[data-review-proposal] .review-decision");
+  assert.equal(await mobileDecision.evaluate(el=>getComputedStyle(el).position),"sticky");
+  assert.match(await mobileDecision.getAttribute("aria-label"), /Decision for MCP proposal, draft/);
+  assert.match(await mobileDecision.locator(".review-decision-context").innerText(), /MCP proposal/);
+  assert(await mobileDecision.getByRole("button", {name:"Approve",exact:true}).evaluate(el=>el.getBoundingClientRect().height)>=44);
+  await page.setViewportSize({ width: 393, height: 700 });
+  assert.equal(await mobileDecision.evaluate(el=>getComputedStyle(el).position),"static");
+  await page.setViewportSize({ width: 393, height: 852 });
   await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
   await page.screenshot({path:join(output,"admin-review-detail-mobile-dark.png"),fullPage:true});
   await page.setViewportSize({ width: 1320, height: 920 });

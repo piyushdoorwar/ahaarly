@@ -788,6 +788,8 @@ public sealed class CatalogAdminTests
         Assert.Contains("Previously 120", reviewHtml);
         Assert.Contains("data-review-baseline", reviewHtml);
         Assert.Contains("data-review-proposal", reviewHtml);
+        Assert.Contains("Decision for MCP proposal, draft", reviewHtml);
+        Assert.Contains("review-decision-context", reviewHtml);
         Assert.Contains("data-change-summary", reviewHtml);
         Assert.Contains("field-change-label", reviewHtml);
         Assert.Contains("Changed</small>", reviewHtml);

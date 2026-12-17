@@ -430,7 +430,8 @@ internal static partial class AdminViews
                     {FieldSourceList(product)}
                     {AiCheckSection(barcode, draft, ai, queue)}
                     {(changed ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>""" : "")}
-                    <form class="actions review-decision" data-admin-action-bar method="post" action="{Link($"/admin/review/{barcode}/approve/{draft.Id}")}">
+                    <form class="actions review-decision" data-admin-action-bar aria-label="Decision for {H(origin)}, draft {draft.Id}" method="post" action="{Link($"/admin/review/{barcode}/approve/{draft.Id}")}">
+                        <p class="review-decision-context">Decision · {H(origin)} · {Date(draft.CreatedAt)}</p>
                         <button class="primary" {(changed ? $"""disabled aria-describedby="approval-blocked-{draft.Id}" """ : "")}>Approve</button>
                         {edit}
                         <a class="button text-button danger-link" href="{Link($"/admin/review/{barcode}/delete/{draft.Id}")}">Delete draft</a>
