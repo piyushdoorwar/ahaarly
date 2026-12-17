@@ -41,11 +41,38 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   segment, and for Profile an open Profile page with its unsaved draft. Pages opened from a
   tab (Settings, Credits, Backup, a food editor, My Foods) are not part of that place:
   leaving one for another tab discards it, and tapping the tab later shows the tab's own page
-  (for Profile, the overview or the Profile page that was open, PR-16, PR-18). Tapping the
-  Profile tab while Settings is open still returns to Profile (NV-02), and Back from a tab
-  still lands on the previous tab (NV-14). *(tests: Settings, Chat, Profile shows the
+  (for Profile, the overview or the Profile page that was open, PR-16, PR-18). NV-15 sets
+  the full tap and link rules, and Back from a tab still lands on the previous tab (NV-14). *(tests: Settings, Chat, Profile shows the
   overview; Profile, a Profile page, Chat, Profile shows that page with its draft; Settings,
   Food log, Profile, Back lands on Food log)* Terms and architecture impact: none.
+- NV-15 **What a tab tap or a link lands on** (approved 2026-12-17, after the owner hit these on
+  the phone: Profile, then Settings, then the Profile tab stayed on Settings and only Back left
+  it; Settings, then Chat, then Profile returned to Settings; the Dashboard pencil opened
+  Settings instead of Daily targets). One set of rules for every way into a tab, each with a test.
+  1. **Tab bar, from another tab.** Shows that tab's own page and its own remembered state
+     (NV-14, NV-14a). It never lands on a page opened from the tab (Settings, Credits, Backup,
+     Health Connect, a food editor, My Foods). *(test: Settings, Chat, Profile shows the Profile
+     overview; Profile, Settings, Food log, Profile shows it too)*
+  2. **Tab bar, the tab I am already on.** On the tab's own page nothing happens (NV-Q2). On a
+     page opened from it (Settings from Profile; Credits, Backup or Health Connect from
+     Settings), one tap closes every such page and shows the tab's own page, so Back is never
+     needed: Profile shows the overview, or the Profile page that was open with its draft. The
+     unsaved-edits question (NB-05) still asks first. *(test: Profile, Settings, tap Profile
+     lands on the overview in one tap; Profile, Settings, Backup, tap Profile does the same)*
+  3. **A link that names a page.** The Dashboard **Edit targets** pencil and **Set target** link
+     (PR-19), Today's plan and the plan chip (MP-67) and the credits ring (NV-12) show exactly
+     the page they name. Any remembered place in the target tab, such as an open Settings or an
+     earlier Profile page, is dropped first, so a link can never land on Settings or on an older
+     page. Back after the link follows that page's own rule (Daily targets goes to the Profile
+     overview, PR-19); the tab I came from is one tap away. *(test: Profile, Settings, Dashboard,
+     Edit targets opens Daily targets; Settings, Chat, Dashboard, Edit targets opens Daily
+     targets, never Settings)*
+  4. **No tab restores a stack that hides its own page.** Restoring a tab (NV-14) puts back
+     scroll, selection and an open Profile page with its draft, and nothing else.
+  The cause is not fully known: leaving Profile for another tab saves its back stack, Settings
+  included, and the Profile tab restores it, which explains rules 1 and 3. The code has a branch
+  for rule 2 that did not work for the owner, so diagnose it with the fix and fix it under this
+  rule. Terms and architecture impact: none.
 - NV-03 **Chat header.** Revised 2026-12-17: **Menu** is on the left, a 48dp icon button
   with the Material Symbols `menu` icon, labelled "Menu", which opens the chat drawer
   (NV-04). The Ahaarly wordmark and the day label are centred. The credits ring (NV-12) is
@@ -390,7 +417,8 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
 - PR-19 **Dashboard entry.** On the Dashboard, a **Set target** link and a new **Edit targets**
   icon button in the Today header open Profile > Daily targets directly (Back goes to the
   Profile overview; the Dashboard tab is one tap away). The Dashboard still never edits a
-  target itself.
+  target itself. The link always lands on Daily targets, even when Settings or another Profile
+  page was open before (NV-15 rule 3).
 - PR-20 **Terms impact: none.** Layout and navigation only; the same data is stored, backed up
   and sent as before (PR-07, HX-05). *(tests: overview rows and summaries; each page shows only
   its fields; edits persist across pages; Save saves all pages' edits; Discard clears them all;

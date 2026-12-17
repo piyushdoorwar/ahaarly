@@ -2269,3 +2269,14 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   DESIGN.md Motion follows with the code. Alternatives: slide only for deeper pages (the
   rejected design); no transition at all (a hard cut; the fade is already what the bar does).
   Terms impact: none. Not built: the app and the NB-01 test change later.
+
+## 2026-12-17 Tab taps and links always land on the page they name (NV-15, PR-19)
+
+- **Why:** the owner reported three cases on the phone: with Settings open, the Profile tab did
+  nothing visible and only Back left it; Settings, then Chat, then Profile returned to Settings;
+  the Dashboard Edit targets pencil opened Settings, not Daily targets. NV-14 kept a tab's whole
+  place, Settings included, and PR-19 did not say a link beats it.
+- **Decision:** four rules (NV-15): a tab opens its own page; tapping the current tab closes the
+  pages opened from it; a named link drops any remembered place and shows its page; a restored
+  tab brings back only its own state. The first two were already NV-14a's intent; the code branch
+  for rule 2 failed on the owner's phone and is to be diagnosed with the fix. Terms impact: none.
