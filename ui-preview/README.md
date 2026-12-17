@@ -116,7 +116,7 @@ LK-26 clipboard acceptance: long-press a message and Copy; a successful fixture 
 
 LR-05 preview: in the food chat attachment menu choose **Use sample nutrition label** (a synthetic fixture), send with no AI key, verify catalog name is filled and quantity blank; enter 25 g and open the existing nutrition review (25 kcal, no automatic save). Cancel preserves the composer attachment. Android device acceptance uses a real decoded catalog barcode, a miss/offline lookup, a saved-food conflict and a clear label with no barcode.
 
-MP-26 / LK-24/26/27 preview: reset demo, open **Meal plan feedback fixture** in chat history, add a demo API key, tap Lunch Log this, observe Preparing review then Review pending (no real review/log write). Try Dinner in Offline mode, observe failure and retry in Working mode; tap rapidly and check only one action starts. Discard is a simulated local commit, including offline. The fixture is intentionally not a full meal-plan engine or real logging flow. Review on Android separately.
+MP-60..69 preview: sign in and open the **Meal plan** tab. Tap Plan my day, switch slot tabs, then Swap dinner for something lighter and see only Dinner change with an Updated mark. Add to today's log adds a message and an editable review to today's chat with no AI call (Review pending, then Logged after saving; deleting the entries clears Logged). Meals I plan in Profile changes the tabs. The chat's plan card from **Meal plan feedback fixture** is read-only. Planner replies are canned, not personalized or allergy checked. Review on Android separately.
 
 GA-L6/LK-26/27 recovery fixture: in Settings request simulated account deletion, confirm, then on the mock pending-deletion gate confirm Cancel request. Observe verification and blocked repeat actions; Offline retains the fixture with an error, Working simulates verified return to chat. No real account request or credentials are used. Reset exits the fixture.
 
@@ -140,7 +140,7 @@ RSI-06: in Day Chat or My Foods chat, attach the sample nutrition label and the 
 
 LK-22/40: nutrition confirmation, packaged portion, food editor and entry editor actions use a non-scrolling footer in the preview. The visual review workflow exercises local label review, checks that the final Save stays in the device and does not move when scrolling the nutrition content. Browser/device acceptance remains separate.
 
-Management review: Dashboard shows the active synthetic plan across chats with linked Logged status and Open in chat; discard the sample plan and open the current daily chat + menu to review the contextual planning shortcut. Profile supports structured local draft choices, country search, food dislikes and a pinned Save with a local-save-failure fixture. Activity refresh has updated, empty, unchanged and transient failure fixtures. Preview planning output is synthetic, not personalized or allergy checked. No production change.
+Management review: Today's plan on the Dashboard reads the one fixed plan, with linked Logged status and Open meal plan; the daily chat + menu shows Plan today's meals only while the plan is empty, and it opens the Meal plan tab. Profile supports structured local draft choices, country search, food dislikes and a pinned Save with a local-save-failure fixture. Activity refresh has updated, empty, unchanged and transient failure fixtures. Preview planning output is synthetic, not personalized or allergy checked. No production change.
 
 Management browser review additionally exercises the Today/weekly dashboard, updated/failure/empty steps, opening a plan's owning chat, structured Profile selections and save failure/retry, food log, Settings suggestion switch, Health Connect, Backup and Usage at 360px and 600px. Screenshots are synthetic review evidence; actual device acceptance remains pending.
 
@@ -184,6 +184,4 @@ Credits ring acceptance (NV-12): the ring on the right of the chat header shows 
 
 ## Still to design
 
-- **Meal plan (bottom tab):** the tab currently lists existing plans and offers "Plan in
-  chat". It is not yet a good screen. Design it as its own section, not as a view of chat.
-  It needs a planning flow and a clear day-by-day view. Revisit after the other tabs are settled.
+- **Meal plan (bottom tab):** built as MP-60..69 (fixed plan table, slot tabs, small planner chat). Day-by-day planning for other dates is out of scope.

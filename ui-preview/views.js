@@ -721,45 +721,11 @@ const Ahaarly = (() => {
       return false;
     }
   }
-  function mealPlanFeedback(state, active, isToday, busy, targeted) {
-    if (state === "logged") return { label: "Logged", enabled: false };
-    if (targeted && busy) return { label: "Preparing review…", enabled: false };
-    if (state === "pending") return { label: "Review pending", enabled: false };
-    if (!active || !isToday) return { label: "", enabled: false };
-    return { label: "Log this", enabled: !busy };
-  }
-  function mealPlanGenerationFeedback(busy, targeted, error, existing) {
-    if (targeted && busy) return {label: "Generating meal plan…", enabled: false, detail: "Nothing is logged while planning."};
-    return {label: error ? "Retry plan generation" : existing ? "Revise sample plan" : "Generate sample plan",
-      enabled: !busy, detail: error || (busy ? "Wait for the current action to finish." : "")};
-  }
-  function mealPlanFixture(plan, index, ui, s) {
-    const chat = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
-    const busy = !!ui.busy;
-    const target = ui.busy?.operation === "planAction" && ui.planAction?.index === index;
-    const active = !plan.discarded && !plan.replaced;
-    const generation = mealPlanGenerationFeedback(busy, ui.busy?.operation === "planGeneration" && ui.planGeneration?.index === index, plan.generationError, active);
-    return card(t("Meal plan · " + dateLabel(plan.date), "title"),
-      t(plan.discarded ? "Discarded" : plan.replaced ? "Replaced" : plan.scope==="rest_of_day"?"Rest of today":"Full day", "label", "muted"),
-      plan.meals.map((meal, i) => {
-        const projection = D.fixtureMealProjection(chat, D.fixtureMealLink(chat, plan, meal), s.foodLog);
-        const feedback = mealPlanFeedback(projection.state, active, plan.date === today, busy,
-          target && ui.planAction.meal === i);
-        return col(node("structured", { className: "meal-plan-action-row" }, [
-          col(t(meal.title, "title"), t(meal.description, "bodyMedium", "muted")),
-          projection.state === "pending" && projection.reviewIndex >= 0
-            ? {...button("Review pending", busy ? null : open("review", {source:"chat",message:projection.reviewIndex}), "text"), accessibleLabel:"Review pending: " + meal.title}
-            : feedback.label && {...button(feedback.label, feedback.enabled ? ["fixturePlanAction", index, i] : null, "text"), accessibleLabel:feedback.label + ": " + meal.title}
-        ]));
-      }),
-      active && t("Nothing is logged until you confirm a meal.", "label", "muted"),
-      active && busy && t(target ? "Wait for this meal-plan action to finish." : "Wait for the current chat action to finish.", "label", "muted"),
-      active && button(target && ui.planAction.meal == null ? "Discarding plan…" : "Discard plan",
-        busy ? null : ["fixturePlanAction", index, null], "text", true),
-      active && button(generation.label, generation.enabled ? ["fixturePlanGeneration", index] : null, "text", true),
-      active && generation.detail && t(generation.detail, "bodyMedium", plan.generationError ? "warning" : "muted"),
-      plan.error && !target && statusLine(plan.error, "failed"),
-      plan.discarded && t("Kept in chat for reference. Previously logged meals and separate reviews are unchanged.", "label", "muted"));
+  // MP-68: a plan card already in a chat is read-only reference; plans live in the Meal plan tab.
+  function mealPlanFixture(plan) {
+    return card(t("Earlier meal plan · " + dateLabel(plan.date), "title"),
+      plan.meals.map(meal => col(t(meal.title, "title"), t(meal.description, "bodyMedium", "muted"))),
+      t("Kept for reference. Plan and log meals in the Meal plan tab.", "label", "muted"));
   }
   function chatTurn(m, index, priorDate, s, busy, editor = false, running, ui) {
     const photos = m.photos || (m.photo ? [m.photo] : []);
@@ -773,14 +739,9 @@ const Ahaarly = (() => {
         row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
           button("Discard", busy ? null : ["discardReply", index, editor], "text"),
           ["auth", "missing_key"].includes(m.failure) && button("Open Credits", busy ? null : go("credits"), "text"))),
-      m.fixtureRequest && ["retry","obsolete"].includes(m.fixtureRequest.status) && col(
-        t(m.fixtureRequest.status === "obsolete" ? "This meal-plan request is obsolete. Log explicitly in chat if needed." :
-          m.fixtureRequest.error || "Review preparation was interrupted. Retry the same request.", "bodyMedium", "warning"),
-        row("", m.fixtureRequest.status === "retry" && button("Retry planned meal", busy ? null : ["fixturePlanRetry",index], "text"),
-          button("Discard request", busy ? null : ["fixturePlanDiscardRequest",index], "text"))),
       m.proposal && estimate(m.proposal, index, busy, s),
       m.choice && choiceCard(m.choice, index, busy, editor),
-      !editor && m.mealPlanFixture && mealPlanFixture(m.mealPlanFixture, index, ui, s),
+      !editor && m.mealPlanFixture && mealPlanFixture(m.mealPlanFixture),
       !editor && m.avoidedFoodOffer && avoidedFoodFixture(m.avoidedFoodOffer, index, ui, s),
       turnOutcomes(m, index, s, ui, busy),
       !m.proposal && equivalentButtons(s, m.equivalentOffers, busy),
@@ -913,14 +874,20 @@ const Ahaarly = (() => {
           icon("add", "Add drink", open("editDrink", { date: today }), true),
           icon("next", "View drinks", go("drinks"), true)),
           stat(hydration, "No drinks logged")),
-        (()=>{const active=D.activeTodayPlan(s);if(!active)return null;const {plan,chat,index}=active;
-          const meals=plan.meals.map(meal=>({meal,state:D.fixtureMealProjection(chat,D.fixtureMealLink(chat,plan,meal),s.foodLog).state}));
-          const logged=meals.filter(item=>item.state==="logged").length;
-          const next=meals.find(item=>item.state!=="logged");
+        (()=>{ // MP-38/67: read-only view of the fixed plan; planning and logging happen in the Meal plan tab.
+          const plan=s.mealPlan||{slots:{}};const chosen=D.planSlots(s.profile);
+          const planned=chosen.filter(id=>plan.slots[id]?.items?.length);
+          if(!planned.length)return null;
+          const states=planned.map(id=>({id,state:D.planSlotProjection(s,id).state}));
+          const logged=states.filter(x=>x.state==="logged").length;
+          const next=states.find(x=>x.state!=="logged");
+          const nextMeal=next&&plan.slots[next.id];
           return dashcard("Today's plan","meal-unknown",null,
-          note((plan.scope==="rest_of_day"?"Rest of today":"Full day")+" · "+logged+" of "+meals.length+" meals logged"),
-          next?col(note("Next meal"),t(next.meal.title,"title"),note(next.meal.description),next.state==="pending"&&node("status",{text:"Review pending",state:"waiting"})):node("status",{text:"All planned meals logged",state:"done"}),
-          note((plan.scope==="rest_of_day"?"Day total (logged at planning + planned): ":"Planned total: ")+number(D.fixturePlanTotal(plan))+" kcal"+(s.profile.calories?" · Target "+number(s.profile.calories)+" kcal":"")),button("Open in chat",["selectChat",chat.id,index],"text",true));})(),
+            note(logged+" of "+planned.length+" meals logged"),
+            next?col(note("Next meal"),t(nextMeal.title,"title"),note(D.planSlotLabel(next.id)+" · "+number(D.planItemsTotal(nextMeal.items,"kcal"))+" kcal"),
+              next.state==="pending"&&node("status",{text:"Review pending",state:"waiting"})):node("status",{text:"All planned meals logged",state:"done"}),
+            note("Planned total: "+number(D.planDayTotal(plan,chosen,"kcal"))+" kcal"+(s.profile.calories?" · Target "+number(s.profile.calories)+" kcal":"")),
+            button("Open meal plan",["tab","mealPlan"],"text",true));})(),
         dashcard("Activity", "footsteps", row("nowrap dashboard-card-tools", sourceIcon("steps"),
           ui.stepsRefreshing ? { ...icon("status-running", "Refreshing steps", null), tone: "refresh-running" }
             : icon("refresh", "Refresh steps", !checking && sx.steps && ui.mode !== "health-unavailable" ? ["refreshSteps"] : null, true)),
@@ -1502,7 +1469,7 @@ const Ahaarly = (() => {
           photoAction("Use sample nutrition label", ["sampleLabel"], "photos", "Preview fixture"),
           photoAction("Use second product label", ["sampleSecondLabel"], "photos", "Different product · preview fixture"),
           !data.editor && sheetAction("Scan barcode", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "packaged-food"),
-          !data.editor && D.planSuggestion(s,chat) && sheetAction(D.planSuggestion(s,chat), !ui.busy ? ["sendPlanSuggestion"] : null, "calendar")], "sheet");
+          !data.editor && D.planSuggestion(s,chat) && sheetAction(D.planSuggestion(s,chat), !ui.busy ? ["openMealPlan"] : null, "calendar")], "sheet");
       }
       case "localLabel": {
         const {food, reason} = D.labelReviewValidation(draft.name, draft.amount);
@@ -2065,7 +2032,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, creditsRing, creditsFixture, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, creditsRing, creditsFixture, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

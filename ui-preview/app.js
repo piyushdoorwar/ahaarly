@@ -1332,38 +1332,6 @@ function simulate(operation, complete, scope = null) {
     if (ui.modal) focusOverlay();
   }, mode === "slow-response" ? 2000 : 550);
 }
-// MP-26: persist one synthetic linked request; retries reuse it rather than append another.
-function prepareFixtureMeal(chat, message, index, mealIndex) {
-  const request = message.fixtureRequest;
-  const reason = V.fixtureRequestReason(chat, message, state.foodLog);
-  if (reason) { request.status = "obsolete"; request.error = reason; return; }
-  request.status = "awaiting";
-  delete request.error;
-  ui.planAction = {index,meal:mealIndex};
-  simulate("planAction", (online, mode) => {
-    delete ui.planAction;
-    const blocked = V.fixtureRequestReason(chat, message, state.foodLog);
-    if (blocked) { request.status = "obsolete"; request.error = blocked; return; }
-    if (!online || mode === "key-rejected" || !state.settings.key) {
-      request.status = "retry";
-      request.error = "Couldn’t prepare the review. Check AI setup or connection and retry.";
-      return;
-    }
-    request.status = "resolved";
-    const response = mode === "claude-follow-up"
-      ? {role:"assistant",text:"Could you confirm the portion in chat? Nothing was logged."}
-      : {role:"assistant",text:"Sample planned meal estimate. Review before saving.",
-        proposal:V.fixtureMealProposal(request.link)};
-    chat.messages.push(response);
-    try { localStorage.setItem(storageKey, JSON.stringify(state)); }
-    catch {
-      chat.messages.pop();
-      request.status = "retry";
-      request.error = "Couldn’t save the review. Retry the same request.";
-    }
-    if (ui.dayFollow[chat.id] !== false) ui.followPending[chat.id] = true;
-  }, chat);
-}
 function scrollToLatest() {
   const body = app.querySelector(".body");
   if (!body || ui.modal) return;
@@ -1406,15 +1374,6 @@ function bindDayFollow(body, button, id) {
 }
 function recoverPreviewTurns(chats) {
   for (const chat of chats) {
-    V.ensureFixturePlans(chat);
-    for (const m of chat.messages) if (m.fixtureRequest?.status === "awaiting") {
-      m.fixtureRequest.status = "retry";
-      m.fixtureRequest.error = "Review preparation was interrupted. Retry the same request.";
-    }
-    for (const m of chat.messages) if (m.fixtureRequest?.status === "retry") {
-      const plan = V.fixturePlanFor(chat, m.fixtureRequest.link);
-      if (!plan || plan.replaced || plan.discarded || plan.date !== V.today) m.fixtureRequest.status = "obsolete";
-    }
     const last = chat.messages.at(-1);
     if (chat.pending && last?.role === "user") {
       last.unanswered = true;
@@ -2216,12 +2175,12 @@ function dispatch(action) {
     case "toggleSettingsDetail": ui.settingsDetails={...ui.settingsDetails,[a]:!ui.settingsDetails?.[a]}; break;
     case "usagePeriod": ui.usagePeriod = a; ui.usageBar = null; break;
     case "usageBar": ui.usageBar = ui.usageBar === a ? null : a; break;
-    case "sendPlanSuggestion": {
-      const text=V.planSuggestion(state,day());if(!text||ui.busy||m.id!=="attachments"||m.data?.editor||ui.page!=="day")break;
+    case "openMealPlan": {
+      // MP-67: the chip opens the Meal plan tab; nothing is sent to chat.
+      if (ui.busy || m.id !== "attachments" || m.data?.editor || ui.page !== "day") break;
       close(true);
-      if(!state.settings.key){ui.error="Add an Anthropic API key to chat.";break;}
-      const chat=day(),message={role:"user",text,photos:[],date:V.today,time:new Date().toTimeString().slice(0,5),unanswered:true};
-      chat.messages.push(message);resumeDayFollow();reply(chat,message);break;
+      switchTab("mealPlan");
+      break;
     }
     case "send": send(); break;
     case "focusComposer": app.querySelector('textarea[name="composer"]')?.focus(); return;
@@ -2337,101 +2296,6 @@ function dispatch(action) {
       const opened = day().messages[a]?.opened;
       if (opened) opened.page === "scanner" ? open("scanner", { origin: "day" })
         : go(opened.page, opened.page === "foodLog" ? { date: day().date || V.today } : {});
-      break;
-    }
-    case "fixturePlanGeneration": {
-      const chat = day();
-      const plan = chat.messages[a]?.mealPlanFixture;
-      if (ui.busy || !plan || plan.discarded || plan.replaced) break;
-      delete plan.generationError;
-      ui.planGeneration = { index: a };
-      simulate("planGeneration", (online, mode) => {
-        delete ui.planGeneration;
-        if (!online || mode === "key-rejected" || mode === "claude-follow-up" || !state.settings.key) {
-          plan.generationError = "Couldn’t generate a plan. Check AI setup or connection and try again. Your existing plan is unchanged.";
-          return;
-        }
-        const next = {...structuredClone(plan), fixtureId: V.nextFixturePlanId(chat), meals: plan.meals.map(meal => ({...meal}))};
-        delete next.error;
-        delete next.generationError;
-        const requestStatuses = chat.messages.filter(m => m.fixtureRequest).map(m => [m.fixtureRequest, m.fixtureRequest.status]);
-        plan.replaced = true;
-        V.invalidateFixtureRequests(chat, plan);
-        chat.messages.push({role:"assistant", text:"Sample revised plan (preview only).", mealPlanFixture:next});
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(state));
-          ui.storageWarning = false;
-        } catch {
-          chat.messages.pop();
-          delete plan.replaced;
-          for (const [request, status] of requestStatuses) request.status = status;
-          plan.generationError = "Couldn’t save the revised plan. Your existing plan is unchanged. Try again.";
-        }
-      }, chat);
-      break;
-    }
-    case "fixtureAvoidedFood": {
-      const chat = day(), offer = chat.messages[a]?.avoidedFoodOffer;
-      if (ui.busy || !offer || !["ready", "offered"].includes(offer.state)) break;
-      delete offer.error;
-      simulate("avoidedFood", (_, mode) => {
-        V.finishAvoidedFoodFixture(state.profile, offer, Boolean(b), () => {
-          if (mode === "preference-save-failure") throw new Error("Preview storage rejection");
-          localStorage.setItem(storageKey, JSON.stringify(state));
-        });
-      }, {chatId:chat.id,index:a,dismiss:Boolean(b)});
-      break;
-    }
-    case "fixturePlanAction": {
-      const chat = day();
-      const plan = chat.messages[a]?.mealPlanFixture;
-      const meal = b == null ? null : plan?.meals[b];
-      if (ui.busy || !plan || plan.discarded || plan.replaced) break;
-      if (b == null) {
-        delete plan.error;
-        ui.planAction = {index:a,meal:null};
-        simulate("planAction", () => {
-          delete ui.planAction;
-          const statuses = chat.messages.filter(m => m.fixtureRequest).map(m => [m.fixtureRequest,m.fixtureRequest.status]);
-          plan.discarded = true;
-          V.invalidateFixtureRequests(chat, plan);
-          try { localStorage.setItem(storageKey, JSON.stringify(state)); }
-          catch {
-            plan.discarded = false;
-            for (const [request,status] of statuses) request.status = status;
-            plan.error = "Couldn’t discard the plan. Try again.";
-          }
-        }, chat);
-        break;
-      }
-      if (!meal || plan.date !== V.today) break;
-      const link = V.fixtureMealLink(chat, plan, meal);
-      if (V.fixtureMealProjection(chat, link, state.foodLog).state !== "available") break;
-      const message = {role:"user", text:"Had " + meal.title.toLowerCase() + " as planned (preview).",
-        date:link.date, fixtureRequest:{link,status:"awaiting"}};
-      chat.messages.push(message);
-      try { localStorage.setItem(storageKey, JSON.stringify(state)); }
-      catch { chat.messages.pop(); plan.error = "Couldn’t start the meal review. Try again."; break; }
-      delete plan.error;
-      resumeDayFollow();
-      prepareFixtureMeal(chat, message, a, b);
-      break;
-    }
-    case "fixturePlanRetry": {
-      const chat = day(), message = chat.messages[a];
-      if (ui.busy || message?.fixtureRequest?.status !== "retry") break;
-      const reason = V.fixtureRequestReason(chat, message, state.foodLog);
-      if (reason) { message.fixtureRequest.status = "obsolete"; message.fixtureRequest.error = reason; break; }
-      const plan = V.fixturePlanFor(chat, message.fixtureRequest.link);
-      const index = chat.messages.findIndex(m => m.mealPlanFixture === plan);
-      const mealIndex = plan.meals.findIndex(meal => V.fixtureMealLink(chat,plan,meal).slot === message.fixtureRequest.link.slot);
-      resumeDayFollow();
-      prepareFixtureMeal(chat, message, index, mealIndex);
-      break;
-    }
-    case "fixturePlanDiscardRequest": {
-      const message = day().messages[a];
-      if (!ui.busy && ["retry","obsolete"].includes(message?.fixtureRequest?.status)) message.fixtureRequest.status = "discarded";
       break;
     }
     case "discardProposal":
