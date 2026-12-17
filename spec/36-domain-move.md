@@ -1,190 +1,127 @@
 # 36 Move the public host to `ahaarly.com`
 
-Status: Draft 2026-12-17 (operator registered `ahaarly.com` on Cloudflare Registrar the same
-day; this spec waits for the operator's approval and for DM-Q1). Changes the public host
-named in [12 Site and updates](12-site-and-updates.md) (SU-01, SU-08, UP-01, UP-08),
-[18 Packaged food backend](18-packaged-food-backend.md) (PB-08),
-[19 Google auth](19-google-auth.md) (GA-05, GA-L4),
+Status: Approved 2026-12-17 (the operator registered `ahaarly.com` on Cloudflare Registrar
+and asked for a full cutover, because no one but the operator uses the app). Not built.
+Changes the public host named in [12 Site and updates](12-site-and-updates.md)
+(SU-01, SU-08, UP-01, UP-08), [18 Packaged food backend](18-packaged-food-backend.md)
+(PB-08), [19 Google auth](19-google-auth.md) (GA-05, GA-L4),
 [21 Observability](21-observability.md), [11 Release and repo](11-release-and-repo.md)
 (RL-21..23, the GA-05 client test) and [23 Play launch](23-play-launch.md) (PL-06, PL-12).
-Until the implementation commits land, those specs still describe the current host and
-match the code. After they land, they read as this spec says (DM-12).
+Until the implementation commit lands those specs still describe the current host and
+match the code; from then on they read as this spec says (DM-09).
 
 Ahaarly is served from `ahaarly.piyushdoorwar.com`, a subdomain of the operator's personal
-domain. The operator now owns `ahaarly.com` and wants it to be the public identity: the
-site, the API, the update manifest, sign-in, the Terms and privacy links, and the Play
-listing.
+domain. The operator now owns `ahaarly.com` and wants it to be the one public host: the
+site, the API, the update manifest, telemetry, sign-in, the Terms and privacy links, and
+the Play listing.
 
-## The constraint that shapes everything
+## The constraint, and why a hard cutover is acceptable
 
-Every installed Ahaarly build calls one hard-coded host and refuses any other:
+Every installed build hard-codes the old host and refuses any other (`UpdateUrls` UP-08,
+`AuthConfig` and `AuthUrls` GA-05, `TelemetryConfig`, the Terms, Privacy and delete-account
+links). A build made before this change therefore stops signing in, spending credits and
+reporting telemetry once the app moves, and a redirect cannot rescue it because those
+checks reject redirects.
 
-- `UpdateUrls` (UP-08): the manifest and first-party APK host.
-- `AuthConfig.ORIGIN_HOST` and `AuthUrls` (GA-05): the API host for sign-in, credits, products.
-- `TelemetryConfig` (OB-L*): the telemetry endpoint.
-- Terms, Privacy and delete-account links open the same host in the browser.
-
-A redirect cannot help for the first three: they reject any host but their own and refuse to
-follow a redirect to another. So the legacy host must keep serving the API, manifest, APK
-and telemetry exactly as today for as long as installed builds use it. Switching is
-therefore an **addition** of a second host first, never a replacement.
-
-## Scope
-
-In: the new canonical host for the website and for new app builds; the legacy host kept
-working beside it; Cloudflare, Google, Play and release-pipeline changes; Terms and privacy
-wording; the architecture-impact assessment.
-
-Out: the app's package name, signing keys and Web OAuth client id (none depend on a host);
-the registrar move of `piyushdoorwar.com` from GoDaddy to Cloudflare (independent, its DNS
-already runs on Cloudflare, PB-08; tracked in the operator checklist); a branded email
-address (DM-Q1).
+That is accepted: on 2026-12-17 the operator is the only user and no Play release exists.
+So the code carries one host, not two. The operator reinstalls their own phone once
+(DM-03). If real users ever exist before a later host change, that change needs its own
+spec with a transition period.
 
 ## Requirements
 
-### Hosts
+- DM-01 **One canonical host.** `https://ahaarly.com` (the apex) is the only public origin
+  the code knows. It serves what the old host serves: the static site at `/`, the API
+  under `/api`, signed releases under `/downloads`, `/latest.json`, telemetry under
+  `/telemetry/*` and the operator console under `/admin` (PB-08). `https://www.ahaarly.com`
+  redirects permanently to the apex, keeping path and query. Both reach the same
+  Lightsail Cloudflare Tunnel service (`127.0.0.1:8080`): one backend, one database.
+- DM-02 **Code uses only the new host.** Every place that names the public host changes
+  to `ahaarly.com`: the Android constants and strict allow-lists (`AuthConfig.ORIGIN_HOST`,
+  `AuthUrls`, `UpdateUrls`, `TelemetryConfig`, the Terms, Privacy and delete-account
+  links), the backend (`Admin:Origin` default, deploy settings in `apply.sh`), the site
+  (canonical link, `og:*`, `twitter:image`, JSON-LD, `sitemap.xml`, `robots.txt`,
+  `llms.txt`, `app.js`, `releases/releases.js`, 404 page), the release generator,
+  `release.yml`, the scripts, the telemetry Worker route and zone, the Grafana host
+  filters and links, the tests and fixtures, the README and DESIGN.md. Every existing
+  URL rule (HTTPS only, no user info, no secrets in the query, fixed paths, port 443)
+  applies unchanged to the new host. *(test: `UpdateCoreTest`, `AuthCoreTest`,
+  `TelemetryCoreTest`, `BackendAuthClientHttpTest`, the backend origin tests and the
+  release generator test assert the new host and reject the old host, a third host,
+  `http`, user info, another port and `..` paths)*
+- DM-03 **The old host is left alone, not supported.** Nothing in the code refers to
+  `ahaarly.piyushdoorwar.com` after DM-02. The operator keeps its tunnel route live (it costs
+  nothing) until their own phone runs the new build: an older build then reads
+  `latest.json` there, which points at the GitHub release asset (SU-05a), and updates
+  itself once. After that the operator removes the old tunnel route, the old telemetry
+  route and its Access destination. Until then no redirect is added, because an older
+  build would reject it.
+- DM-04 **Cloudflare setup for the new zone**, mirroring PB-08, SU-08 and OB-01:
+  - tunnel public hostnames for the apex and `www` to the existing tunnel service;
+  - Cloudflare-managed WAF rules;
+  - the explicit cache rule for GET/HEAD on `/downloads/ahaarly-*.apk` (manifests,
+    API and admin excluded);
+  - the telemetry Worker route `ahaarly.com/telemetry/*` ahead of the tunnel route;
+  - `ahaarly.com/admin*` added as a destination of the existing Access application, so
+    the audience (`CLOUDFLARE_ACCESS_AUDIENCE`) and the single-email policy do not
+    change and no repository secret needs editing;
+  - HTTPS only; HSTS stays off until the operator has run the site on the new host
+    for a week.
 
-- DM-01 **Canonical host.** `https://ahaarly.com` (the apex) is the canonical public origin.
-  `https://www.ahaarly.com` answers with a permanent redirect to it, preserving path and
-  query. The canonical host serves the same origin as today: the static site at `/`, the
-  API under `/api`, signed releases under `/downloads`, `/latest.json`, telemetry under
-  `/telemetry/*`, and the operator console under `/admin`. Both hosts reach the same
-  Lightsail Cloudflare Tunnel service (`127.0.0.1:8080`, PB-08), so there is one backend,
-  one database and one release.
-- DM-02 **Legacy host kept.** `https://ahaarly.piyushdoorwar.com` keeps serving `/api`,
-  `/downloads`, `/latest.json`, `/telemetry/*` and `/admin` unchanged, with no redirect, for
-  as long as any supported app build uses it. It has no retirement date: the operator
-  keeps `piyushdoorwar.com` for other products, so the subdomain costs nothing and an
-  old build never breaks. Retiring it is a separate spec change that states the supported
-  version floor first.
-- DM-03 **Pages redirect, services do not.** On the legacy host only, the browser pages
-  (`/`, `/privacy/`, `/terms/`, `/releases/`, `/delete-account`, `/sitemap.xml`,
-  `/robots.txt`, `/llms.txt`, `/assets/*`) answer with a permanent redirect to the same
-  path on the canonical host. `/api`, `/downloads`, `/latest.json`, `/telemetry/*` and
-  `/admin` never redirect. This starts only after DM-08 and the Terms link in the shipped
-  app both resolve on the canonical host, so no installed build's Terms or Privacy link
-  breaks. *(test: a script requests each path on both hosts and checks status and
-  `Location`)*
-- DM-04 **Cloudflare setup for the new zone.** The same rules exist for `ahaarly.com` as
-  for `piyushdoorwar.com` (PB-08, SU-08, OB-L*): tunnel public hostnames for the apex and
-  `www`; Cloudflare-managed WAF rules; the explicit APK cache rule limited to GET/HEAD on
-  `/downloads/ahaarly-*.apk` (manifests, API and admin excluded); the telemetry Worker
-  route `ahaarly.com/telemetry/*` ahead of the tunnel route (the existing legacy route
-  stays); a Cloudflare Access application for `/admin` with the same single-email policy;
-  HTTPS only, HSTS off until both hosts have run clean for a week. `scripts/check_apk_download.sh`
-  takes the origin as an argument and passes on both hosts.
-
-### Backend
-
-- DM-05 **Two origins accepted.** Anything that names the one public origin accepts a
-  configured list of hosts instead: `Admin:Origin` (`AdminAccess.SameOrigin`) takes the
-  canonical and legacy origins; the Cloudflare Access audience covers the `/admin`
-  application on each host. Configuration names the canonical host once
-  (`Public:Origin`) and the legacy host once (`Public:LegacyOrigins`); no code path
-  hard-codes either. Deploy settings (`AHAARLY_TELEMETRY_ENDPOINT` in `apply.sh`) point at
-  the canonical host. An origin outside the list is refused as today. *(test: same-origin
-  check accepts both listed origins, rejects a third, and rejects a missing or duplicated
-  `Origin` exactly as before)*
-
-### Android
-
-- DM-06 **One place for hosts.** A single `ServiceHosts` object holds the canonical host
-  and the legacy host. New builds call the canonical host for the API (`AuthConfig`),
-  the manifest, telemetry and the Terms, Privacy and delete-account links. The API
-  allow-list (`AuthUrls`, GA-05) and the telemetry check stay strict: the canonical host
-  only. The update allow-list (`UpdateUrls`, UP-08) accepts the manifest from the
-  canonical host and, for first-party APK URLs under `/downloads/`, from either host,
-  because a manifest's `apk_url` stays on the legacy host until the supported-version
-  floor is raised (DM-02, SU-05a). Every existing URL rule (HTTPS only, no user info, no
-  query secrets, fixed paths) applies to both. *(test: `UpdateCoreTest`, `AuthCoreTest`
-  and `TelemetryCoreTest` cover the new allow-lists, including a third host, `http`,
-  user info, a port and `..` paths)*
-- DM-07 **Old and new builds both update.** A build that still calls the legacy host reads
-  the same `latest.json` and installs the new build (the APK URL it is given is on a host
-  it accepts); a new build reads the canonical `latest.json`. `.github/scripts` generate
-  the manifest once; `notes_url` uses the canonical host. *(test: the release generator
-  test asserts `notes_url` on the canonical host and an `apk_url` that both an old
-  and a new allow-list accept)*
-
-### Website and documents
-
-- DM-08 **Canonical everywhere on the site.** The canonical link, `og:url`, `og:image`,
-  `twitter:image`, JSON-LD `url`, `image` and `installUrl`, `sitemap.xml`, `robots.txt`
-  and `llms.txt` use the canonical host. `site/app.js` and `site/releases/releases.js`
-  build APK URLs on the legacy host (DM-06) and accept either origin. The README, DESIGN.md
-  and the specs that name the host read the canonical host in the same implementation
-  change.
-- DM-09 **Terms: editorial, both hosts named.** Clause 1 (the website the Terms cover)
-  names `ahaarly.com` and, for as long as DM-02 holds, its earlier address
-  `ahaarly.piyushdoorwar.com`, so no user is ever outside the Terms they accepted. No new
-  service, data flow, third party or user-content path is added, so this is an editorial
-  change under TM-04: `ahaarly-terms-version` and "What changed" do not move, no
-  re-acceptance is asked, and the version date and the `ahaarly-terms-reviewed` date are
-  set at the next tag (TM-05). The Privacy policy changes the same way. The legal
-  contact address (TM-01) is unchanged unless DM-Q1 is answered.
-
-### Google and Play (operator)
-
-- DM-10 **Google Cloud and Search Console.** `ahaarly.com` is verified in Search Console
-  (a DNS record in Cloudflare) and added as an authorised domain of the OAuth consent
-  screen in project `ahaarly`; the consent screen's home, privacy and terms links move to
-  the canonical host; `piyushdoorwar.com` stays authorised while DM-02 holds (PL-06). The
-  Web OAuth client's authorised JavaScript origins gain `https://ahaarly.com`, which the
-  web delete-account page needs (GA-L4); the client id does not change. Changing consent
-  screen links may restart brand verification; the operator checks the console and does
-  this before the first closed-test invitation so a pending review cannot block testers.
-- DM-11 **Play listing.** The website, privacy policy and support URLs in the Play Console
-  listing and the Data safety privacy link use the canonical host (PL-12). Because the app
-  has no Play release yet, the first Play upload (PL-09) should already carry DM-06, so
-  only the site and sideloaded builds ever use the legacy host.
-
-### Documents that must stay true
-
-- DM-12 **Other specs.** Where specs 11, 12, 18, 19, 20, 21, 23, 27 and 29 name
-  `ahaarly.piyushdoorwar.com`, this spec governs from the first implementation commit; the
-  same change rewrites those mentions (the legacy host stays named where DM-02, DM-06 or
-  DM-07 depend on it) and the Status lines.
-- DM-13 **Architecture (ARCH-01).** Assessment: a second public hostname and Cloudflare
-  zone in front of the same tunnel, Worker, Access application, backend and database. No
-  new service, store, dependency or trust boundary. Update the README reference table
-  (links to the zone, health and admin) and the platform diagram only if it names zones or
-  hosts; check `docs/architecture/ahaarly-platform.drawio` against the Cloudflare
-  configuration at implementation. If neither names hosts, leave the diagrams unchanged
-  and record that assessment in the commit.
-- DM-14 **Observability.** Grafana dashboards that filter by host
-  (`clientRequestHTTPHost`, `requestHost`, the `/admin` links in
-  `ahaarly-overview.json`) take a list of both hosts so totals do not drop when traffic
-  moves; the zone and account variables gain the `ahaarly.com` zone. *(test: the dashboard
-  query contract tests assert both hosts)*
-
-### Rollout and release
-
-- DM-15 **Order.** Each step is safe before the next: (1) Cloudflare, Search Console and
-  the backend origin list (DM-04, DM-05, DM-10 part 1), the canonical host then serves
-  the site beside the legacy host; (2) site, Terms, privacy and docs (DM-08, DM-09);
-  (3) Android, release generator, scripts and dashboards (DM-06, DM-07, DM-14) in one
-  release; (4) DM-03 redirects after that release is on the site and verified; (5) Play
-  console URLs with the first Play upload (DM-11). The Terms review, the release
-  preflight and the watched release (RL-21..23) apply as for any tag. The release
-  workflow's live checks (`release.yml`) and `scripts/check_apk_download.sh` pass on both
-  hosts.
-- DM-16 **Rollback.** Nothing in DM-04 or DM-05 removes the legacy host, so rolling back is
-  removing DNS or tunnel routes for `ahaarly.com`; builds already installed from the new
-  release keep working only while the canonical host works, so DM-15 step 3 ships only
-  after steps 1 and 2 have run clean for 48 hours.
+  The backend does not check the `Host` header, so once the tunnel hostname exists the
+  new host serves the currently deployed backend, which lets the operator verify
+  `https://ahaarly.com/api/health`, `/latest.json` and `/admin` before any release.
+  *(test: `scripts/check_apk_download.sh` takes the origin and passes on the new host)*
+- DM-05 **Google and Search Console (operator).** `ahaarly.com` is verified in Search
+  Console (a DNS record in the Cloudflare zone) and added as an authorised domain of the
+  OAuth consent screen in project `ahaarly`; the consent screen's home, privacy and terms
+  links move to the new host; the Web OAuth client's authorised JavaScript origins gain
+  `https://ahaarly.com`, which the web delete-account page needs (GA-L4). The client id,
+  the Android sign-in and the package name are unchanged. Changing the consent screen
+  links may restart brand verification (PL-06); the operator does this before the first
+  closed-test invitation. `piyushdoorwar.com` stays authorised until DM-03 is done.
+- DM-06 **Play listing.** The website, privacy-policy and support URLs in the Play
+  Console listing and the Data safety privacy link use the new host (PL-12) with the
+  first Play upload (PL-09), which already carries DM-02.
+- DM-07 **Terms: editorial.** Clause 1 (the website the Terms cover) names `ahaarly.com`
+  instead of the old host. The services, data collected, processors and user-content
+  paths do not change, so this is an editorial change under TM-04: `ahaarly-terms-version`
+  and "What changed" do not move, no re-acceptance is asked, and the version date and
+  `ahaarly-terms-reviewed` date are set at the tag (TM-05). The privacy policy changes
+  the same way. The legal contact address (TM-01) is unchanged unless DM-Q1 is answered.
+- DM-08 **Observability.** The Grafana dashboards that filter or link by host take the
+  new host, and their zone variable moves to the `ahaarly.com` zone. Zone-level history
+  before the cutover stays in the old zone and is not merged. *(test: the dashboard
+  query contract tests assert the new host)*
+- DM-09 **Other specs.** Specs 11, 12, 18, 19, 20, 21, 23, 27 and 29 and the README name
+  the new host in the same commit as the code (DM-02). `decisions.md` entries keep the
+  old host, because they are a dated log.
+- DM-10 **Architecture (ARCH-01).** Assessment: a second public hostname and Cloudflare
+  zone in front of the same tunnel, Worker, Access application, backend and database; the
+  old route is removed later (DM-03). No new service, store, dependency or trust boundary.
+  Update the README reference table (zone, health, admin, manifest links) and the
+  platform diagram only if it names zones or hosts. At implementation, check
+  `docs/architecture/ahaarly-platform.drawio` against the Cloudflare configuration; if it
+  names neither, leave the diagrams unchanged and say so in the commit.
+- DM-11 **Order.** (1) DM-04 and DM-05 on the live system: the new host serves the
+  current backend, the operator checks health, manifest and `/admin` on it. (2) One
+  implementation commit for DM-02, DM-07, DM-08, DM-09 and DM-10, tests passing.
+  (3) Release: Terms review date, preflight and the watched release (RL-21..23); the
+  release's live checks (`release.yml`) hit the new host, so step 1 must be done first.
+  (4) The operator installs the new build (DM-03), then removes the old routes.
+  (5) Play URLs with the first Play upload (DM-06).
 
 ## Terms impact
 
-Editorial only (DM-09): the host named in clause 1 and the privacy policy; no change to
+Editorial only (DM-07): the host named in clause 1 and the privacy policy. No change to
 the services, data collected, processors or user content. No version move or
 re-acceptance. The review date is set at the next tag (TM-05).
 
 ## Open questions
 
-- DM-Q1 Add a branded address (`support@ahaarly.com`, forwarding to the operator's Gmail
+- DM-Q1 Add a branded address (`support@ahaarly.com`, forwarding to the operator's inbox
   with Cloudflare Email Routing, replying through Gmail "Send mail as")? It would replace
-  the legal and grievance contact in TM-01 and the Terms clause 24, the Play contact,
-  the OAuth consent screen's support email and the Privacy policy. Default: not yet;
-  decide before the Play production listing. Changing it is a Terms change to review
-  (TM-04), and the catalog grievance address must stay monitored (IT Rules 2021 rule
-  3(2)).
+  the legal and grievance contact in TM-01 and Terms clause 24, the Play contact, the
+  OAuth consent screen's support email and the privacy policy. Default: not yet; decide
+  before the Play production listing. Changing it is a Terms change to review (TM-04), and
+  the catalog grievance address must stay monitored (IT Rules 2021 rule 3(2)).

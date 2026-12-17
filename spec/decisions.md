@@ -1953,22 +1953,23 @@ the operator). Terms impact: none.
   destinations), four tabs (rejected: Chat off-centre), My Foods as its own tab (deferred:
   it belongs with the food log). Terms impact: none.
 
-## 2026-12-17 Public host moves to `ahaarly.com`, legacy host kept (spec 36)
+## 2026-12-17 Public host moves to `ahaarly.com` in one hard cutover (spec 36)
 
-- **Make `https://ahaarly.com` the canonical public host for the site, the API, the update
-  manifest, telemetry, sign-in, the Terms and privacy links and the Play listing. Keep
-  `ahaarly.piyushdoorwar.com` serving `/api`, `/downloads`, `/latest.json`, `/telemetry/*`
-  and `/admin` unchanged with no redirect and no retirement date; only its browser pages
-  redirect, and only after the shipped app's links resolve on the new host.**
-  Why: every installed build hard-codes the legacy host and refuses any other, and refuses
-  redirects for the API, manifest and telemetry (GA-05, UP-08), so the switch has to add a
-  second host first. The operator keeps `piyushdoorwar.com` for other products, so keeping
-  the subdomain costs nothing. The app has no Play release yet, so the first Play upload
-  can carry the new host from day one and only the site and sideloaded builds ever use
-  the legacy one. The apex is canonical (shorter, one less thing to type); `www` redirects.
-  Alternatives considered: move only the website and leave the app and API on the legacy
-  host (cheaper, no OAuth re-verification risk, rejected because the operator wants one
-  public identity); redirect the legacy host wholesale (rejected: installed apps would
-  fail their own host check); a hard cutover on one release day (rejected: old builds
-  break). Terms impact: editorial, both hosts named (DM-09); no version move.
-  Status: spec 36 is Draft until the operator approves it and answers DM-Q1.
+- **Make `https://ahaarly.com` the only public host the code knows: site, API, update
+  manifest, telemetry, sign-in, Terms and privacy links and the Play listing. No dual-host
+  code, no redirect period. The old host's tunnel route stays up only until the operator's
+  own phone has updated, then goes.**
+  Why: every installed build hard-codes the old host and rejects any other, so a switch
+  breaks old builds whatever we do; supporting both would add allow-list code and tests to
+  protect users who do not exist yet. The operator confirmed on 2026-12-17 that no one else
+  uses the app and that downtime is fine, and the first Play upload has not happened, so
+  nothing public carries the old host except the site and release v0.18.x. An older build
+  on the operator's phone still updates once through the old host (its manifest points at
+  the GitHub asset, SU-05a). The apex is canonical (shorter), `www` redirects. The
+  Cloudflare Access application gains `ahaarly.com/admin*` as a destination instead of a
+  second application, so the audience secret does not change.
+  Alternatives considered: keep both hosts in the code with the old one as legacy (rejected
+  above); move only the website and leave the app and API on the old host (cheaper, no
+  OAuth re-verification risk, rejected because the operator wants one public identity); a
+  wholesale redirect from the old host (rejected: installed apps reject redirects).
+  Terms impact: editorial, clause 1 names the new host (DM-07); no version move.

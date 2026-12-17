@@ -78,19 +78,20 @@ come first, then 6 and 13 before the closed test.
 
 ## Domain move steps (spec 36)
 
-Owner "Dev" means development work (any session), "Operator" means you. Do them in order; each
-is safe before the next (DM-15). Never store secrets here.
+Hard cutover (decisions 2026-12-17): the operator is the only user. Owner "Dev" means
+development work (any session), "Operator" means you. Do them in order (DM-11). Never
+store secrets here.
 
 | # | What | Owner | State 2026-12-17 |
 |---|---|---|---|
 | D1 | Register `ahaarly.com` on Cloudflare Registrar (1 year, auto-renew on, zone Active) | Operator | Done |
-| D2 | Decide DM-Q1 (branded contact address) or leave it for later; approve spec 36 (Draft to Approved) | Operator | Open |
-| D3 | Search Console: add `ahaarly.com` as a domain property (a DNS TXT record in the Cloudflare zone), linked to the Play account | Operator (Dev can add the record through the Cloudflare connector once switched on) | Open |
-| D4 | Cloudflare for `ahaarly.com`: tunnel public hostnames for the apex and `www` to `127.0.0.1:8080`, managed WAF, APK cache rule, Worker route `ahaarly.com/telemetry/*`, Access application for `/admin` with the same single-email policy (DM-04) | Operator or Dev via the connector | Open |
-| D5 | Backend: `Public:Origin` and `Public:LegacyOrigins`, `Admin:Origin` list, deploy settings (DM-05); deploy; check `/api/health` on both hosts | Dev | Open |
-| D6 | Site, Terms and privacy wording, README and spec host mentions (DM-08, DM-09, DM-12, DM-13) | Dev drafts, Operator reads the Terms | Open |
-| D7 | Android `ServiceHosts`, allow-lists, tests; release generator, scripts, dashboards (DM-06, DM-07, DM-14) | Dev | Open |
-| D8 | Google Cloud: authorised domain, consent screen links, Web client JavaScript origin (DM-10). May restart brand verification; check the console | Operator | Open |
-| D9 | Release: preflight, Terms review date, tag, watch until Verify passes on both hosts (RL-21..23); then the legacy page redirects (DM-03) | Dev and Operator | Open |
-| D10 | Play Console: website, privacy and support URLs with the first Play upload (DM-11) | Operator | Open |
+| D2 | Cloudflare for `ahaarly.com`: tunnel public hostnames for the apex and `www`, managed WAF, APK cache rule, `ahaarly.com/admin*` added to the existing Access application (DM-04). Check `https://ahaarly.com/api/health`, `/latest.json` and `/admin` against the current backend | Dev through the Cloudflare connector, or Operator in the dashboard | Open |
+| D3 | Search Console: add `ahaarly.com` (a DNS TXT record), linked to the Play account (DM-05) | Operator or Dev via the connector | Open |
+| D4 | Implementation commit: host in app, site, backend, scripts, workflows, tests, specs, README, Terms and privacy wording (DM-02, DM-07..10) | Dev | Open |
+| D5 | Telemetry Worker route `ahaarly.com/telemetry/*`: `npx cf deploy` from `telemetry/` (the operator signs in to Cloudflare, DM-04) | Operator | Open |
+| D6 | Google Cloud: authorised domain, consent screen links, Web client JavaScript origin (DM-05). May restart brand verification | Operator | Open |
+| D7 | Release: Terms review date, preflight, tag, watch until Verify passes on `ahaarly.com` (RL-21..23) | Dev and Operator | Open |
+| D8 | Install the new build on the operator's phone; then remove the old tunnel route, old telemetry route and old Access destination (DM-03) | Operator | Open |
+| D9 | Play Console: website, privacy and support URLs with the first Play upload (DM-06) | Operator | Open |
+| D10 | Decide DM-Q1 (branded contact address) | Operator | Open |
 | D11 | Optional and independent: transfer `piyushdoorwar.com` registration from GoDaddy to Cloudflare (unlock, authorization code, about 5 days, one extra year at renewal) | Operator | Open |
