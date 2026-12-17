@@ -43,6 +43,8 @@ looks like a different product. This spec records what was found and how to fix 
 
 ## Requirements
 
+WS-16 contextual mobile review (approved 2026-12-17): for catalog draft review, show a compact decision bar within each proposal, identified by its proposal source. On narrow or touch screens at least 760 CSS px tall, keep that proposal's own decision bar visible at the bottom while its evidence is being inspected; constrain it to the proposal, so another draft's actions cannot be mistaken for it. On shorter screens retain normal flow to preserve reading space. Controls remain keyboard-accessible, at least 44px on touch, and do not cover focused evidence. Approval eligibility, editing, deletion confirmation, authorization, native forms and server-confirmed outcomes do not change. Validate mobile and short-height layout, distinct multi-draft action association, stale approval and keyboard focus; CI and live acceptance remain pending.
+
 WS-15 marketing demo parity (approved 2026-12-17): keep the interactive, fictional Day Chat demo aligned with NV-01, NV-03 and NV-12: show Menu, centered wordmark/day and an illustrative credits ring in the header; show Dashboard, Food log, Chat, Meal plan and Profile in that order below the composer, with Chat selected. The navigation and credits are illustrative, not working controls. Retain the demo's review, attachment, reset, keyboard and no-write behavior. Do not imply a live account or credit balance. Implemented in the public demo; static markup check passed. Browser, CI and live visual acceptance remain pending.
 
 
