@@ -395,7 +395,8 @@ async function run(){
     await profileBack.focus();await profileBack.press("Enter");
     await profileDiscard.getByRole("button",{name:"Discard",exact:true}).click();
     await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
-    await app.getByRole("button",{name:/Personal information/}).click();
+    // NV-15 retains the previously open Profile page, but never its discarded edits.
+    await nameField.waitFor();
     assert.equal(await nameField.inputValue(),originalName);
     assert.equal(await saveProfile.isDisabled(),true);
     await nameField.fill("Edited name");

@@ -179,6 +179,7 @@ internal fun DashboardScreen(
             }
         }
     }
+    fun openDetail(source: DashboardSource) { detail = source }
     ScreenFade(detail) { detail, _ ->
     if (detail == DashboardSource.HYDRATION) {
         DrinkLogScreen(vm, selectedDay, today, zone, localDrinks, externalDrinks, settings,
@@ -254,7 +255,7 @@ internal fun DashboardScreen(
                                     headerActions = {
                                         connectionIcon(metric.source)
                                         if (viewLabel != null) {
-                                            TooltipIconButton(AppIcons.next, viewLabel, LocalAhaarlyColors.current.muted) { detail = metric.source }
+                                            TooltipIconButton(AppIcons.next, viewLabel, LocalAhaarlyColors.current.muted) { openDetail(metric.source) }
                                         }
                                     }) {
                                     if (metric.source == DashboardSource.NUTRITION) {
@@ -268,7 +269,7 @@ internal fun DashboardScreen(
                             val status = health.statuses[DashboardSource.NUTRITION] ?: SourceStatus.UNCHECKED
                             NutritionCard(days.getValue(today), metrics.getValue(DashboardMetric.CALORIES).last(),
                                 metrics.getValue(DashboardMetric.PROTEIN).last(), status, openProfile,
-                                onDetails = { detail = DashboardSource.NUTRITION }) {
+                                onDetails = { openDetail(DashboardSource.NUTRITION) }) {
                                 connectionIcon(DashboardSource.NUTRITION)
                             }
                         }
@@ -280,7 +281,7 @@ internal fun DashboardScreen(
                         item(key = "hydration") {
                             val point = metrics.getValue(DashboardMetric.FLUIDS).last()
                             val status = health.statuses[DashboardSource.HYDRATION] ?: SourceStatus.UNCHECKED
-                            HydrationCard(point, status, openProfile, onDetails = { detail = DashboardSource.HYDRATION },
+                            HydrationCard(point, status, openProfile, onDetails = { openDetail(DashboardSource.HYDRATION) },
                                 addDrink = { DrinkQuickAdd(vm, today, today, zone, settings, iconOnly = true) }) {
                                 connectionIcon(DashboardSource.HYDRATION)
                             }
