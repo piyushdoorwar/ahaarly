@@ -130,10 +130,25 @@ app.Use(async (context, next) =>
 app.UseExceptionHandler(error => error.Run(async context =>
 {
     var failure = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    // BE-6: a malformed or oversize request is the client's fault, not a server error.
+    if (failure is BadHttpRequestException bad)
+    {
+        context.Response.StatusCode = bad.StatusCode;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = bad.StatusCode == StatusCodes.Status413PayloadTooLarge ? "body_too_large" : "bad_request",
+        });
+        return;
+    }
+
+    // BE-26: only database and transient failures are 503 (retryable); anything else is a bug and a 500.
+    var transient = failure is System.Data.Common.DbException or TimeoutException or Microsoft.EntityFrameworkCore.DbUpdateException ||
+        failure?.InnerException is System.Data.Common.DbException;
+    var status = transient ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status500InternalServerError;
     context.RequestServices.GetRequiredService<TelemetryReporter>()
-        .EnqueueServerError(context, StatusCodes.Status503ServiceUnavailable, failure);
-    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-    await context.Response.WriteAsJsonAsync(new { error = "service_unavailable" });
+        .EnqueueServerError(context, status, failure);
+    context.Response.StatusCode = status;
+    await context.Response.WriteAsJsonAsync(new { error = transient ? "service_unavailable" : "internal_error" });
 }));
 if (adminEnabled)
     app.MapAdmin();
@@ -141,7 +156,9 @@ if (adminEnabled)
 app.MapGet("/api/health", async (CatalogDb database, HttpContext context, CancellationToken cancellation) =>
 {
     context.Response.Headers.CacheControl = "no-store";
-    return await database.Database.CanConnectAsync(cancellation)
+    // BE-31: this is anonymous, so reuse one DB probe for a few seconds.
+    var ready = await HealthProbeCache.GetAsync(() => database.Database.CanConnectAsync(cancellation));
+    return ready
         ? Results.Ok(new { status = "ready" })
         : Results.Json(new { status = "unavailable" }, statusCode: 503);
 });

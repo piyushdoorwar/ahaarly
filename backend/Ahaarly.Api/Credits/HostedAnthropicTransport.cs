@@ -9,6 +9,7 @@ internal sealed class HostedAiProxyOptions
 {
     public TimeSpan IdleTimeout { get; set; } = TimeSpan.FromSeconds(120);
     public TimeSpan NonStreamingTimeout { get; set; } = TimeSpan.FromSeconds(300);
+    public TimeSpan TotalDeadline { get; set; } = TimeSpan.FromMinutes(10);
     public Uri UpstreamMessagesUri { get; set; } = new("https://api.anthropic.com/v1/messages");
 }
 
@@ -249,6 +250,10 @@ internal sealed class SseUsageTap
                     {
                         if (delta.TryGetProperty("text", out var deltaText) && deltaText.ValueKind == JsonValueKind.String)
                             _streamedOutputUtf8Bytes += Encoding.UTF8.GetByteCount(deltaText.GetString()!);
+                        else if (delta.TryGetProperty("thinking", out var thinking) && thinking.ValueKind == JsonValueKind.String)
+                            _streamedOutputUtf8Bytes += Encoding.UTF8.GetByteCount(thinking.GetString()!);
+                        else if (delta.TryGetProperty("signature", out var signature) && signature.ValueKind == JsonValueKind.String)
+                            _streamedOutputUtf8Bytes += Encoding.UTF8.GetByteCount(signature.GetString()!);
                         else if (delta.TryGetProperty("partial_json", out var partialJson) && partialJson.ValueKind == JsonValueKind.String)
                             _streamedOutputUtf8Bytes += Encoding.UTF8.GetByteCount(partialJson.GetString()!);
                     }

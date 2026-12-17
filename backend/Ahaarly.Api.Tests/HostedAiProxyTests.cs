@@ -565,6 +565,38 @@ public sealed class HostedAiProxyTests
     }
 
     [Fact]
+    public async Task BE_4_non_authentication_403_fails_only_the_request_and_does_not_pause_ai()
+    {
+        var (origin, transport, _, bearer) = await CreateHarnessAsync();
+        await using var disposeOrigin = origin;
+        using var client = origin.Factory.CreateClient();
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var ledger = scope.ServiceProvider.GetRequiredService<CreditsLedger>();
+            await ledger.GrantCreditsAsync(db, (await db.Users.SingleAsync()).Id, 5_000_000, 30,
+                "voucher", "v-403", null, null, "grant", default);
+        }
+        transport.Handler = (_, _) => Task.FromResult(new HostedUpstreamResponse
+        {
+            StatusCode = HttpStatusCode.Forbidden,
+            ContentType = "application/json",
+            BodyStream = new MemoryStream("{\"type\":\"error\",\"error\":{\"type\":\"permission_error\",\"message\":\"x\"}}"u8.ToArray()),
+        });
+        using (var first = await client.SendAsync(BuildProxyPost(bearer, ValidChatJson(), Guid.NewGuid())))
+            Assert.Equal(HttpStatusCode.BadGateway, first.StatusCode);
+
+        transport.Handler = (_, _) => Task.FromResult(new HostedUpstreamResponse
+        {
+            StatusCode = HttpStatusCode.OK,
+            ContentType = "application/json",
+            BodyStream = new MemoryStream("{\"type\":\"message\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}"u8.ToArray()),
+        });
+        using var second = await client.SendAsync(BuildProxyPost(bearer, ValidChatJson(), Guid.NewGuid()));
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+    }
+
+    [Fact]
     public async Task HA_31_delayed_auth_failure_for_rotated_key_does_not_pause_replacement()
     {
         var (origin, transport, _, bearer) = await CreateHarnessAsync();

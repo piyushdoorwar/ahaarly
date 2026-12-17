@@ -35,7 +35,7 @@ internal static partial class AdminViews
             {ConfigField("minimum", "Minimum balance to start (credits)", CreditsValue(s.MinBalanceToStartMicro), "0.000001", "1000000", "0.000001")}
             {ConfigField("concurrency", "Concurrent requests per user", s.PerUserConcurrentRequests.ToString(CultureInfo.InvariantCulture), "1", "10", "1")}
             {ConfigField("outputAllowance", "Output token allowance for holds", s.OutputAllowanceTokens.ToString(CultureInfo.InvariantCulture), "1", "16000", "1")}
-            {ConfigField("bodyMiB", "Request body cap (MiB)", Exact((decimal)s.RequestBodyCapBytes / (1024 * 1024)), "1", "100", "1")}
+            {ConfigField("bodyMiB", "Request body cap (MiB)", Exact((decimal)s.RequestBodyCapBytes / (1024 * 1024)), "1", "32", "1")}
             """;
         return Page("Hosted AI limits", $"""
             {HostedAiTabs("limits")}

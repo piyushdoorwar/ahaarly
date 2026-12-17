@@ -60,7 +60,7 @@ internal static class AdminHostedAiConfigEndpoints
             !Micro(f.Get("minimum"), out var minimum) ||
             !Integer(f.Get("concurrency"), 1, 10, out var concurrency) ||
             !Integer(f.Get("outputAllowance"), 1, 16000, out var output) ||
-            !Integer(f.Get("bodyMiB"), 1, 100, out var body))
+            !Integer(f.Get("bodyMiB"), 1, 32, out var body))
             return AdminViews.HostedConfigProblem("Enter valid limits and an audit reason. Credits must be positive, with at most six decimals.", LimitsPath, 400);
         var next = new HostedAiSettingsVersion
         {

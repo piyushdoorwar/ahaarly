@@ -182,12 +182,21 @@ internal static partial class HostedAiProxyEndpoints
             return ProxyError(400, "invalid_request", "invalid_content_type");
 
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyFeature)
-            bodyFeature.MaxRequestBodySize = settings.RequestBodyCapBytes + 1024;
+            // BE-6: the margin must exceed the 16 KB read buffer so ReadBoundedBodyAsync can answer body_too_large.
+            bodyFeature.MaxRequestBodySize = settings.RequestBodyCapBytes + 64 * 1024;
 
         if (http.Request.ContentLength is { } contentLength && contentLength > settings.RequestBodyCapBytes)
             return ProxyError(400, "invalid_request", "body_too_large");
 
-        var bodyBytes = await ReadBoundedBodyAsync(http.Request.Body, settings.RequestBodyCapBytes, cancellation);
+        byte[]? bodyBytes;
+        try
+        {
+            bodyBytes = await ReadBoundedBodyAsync(http.Request.Body, settings.RequestBodyCapBytes, cancellation);
+        }
+        catch (BadHttpRequestException)
+        {
+            bodyBytes = null;
+        }
         if (bodyBytes is null)
             return ProxyError(400, "invalid_request", "body_too_large");
 
@@ -267,6 +276,8 @@ internal static partial class HostedAiProxyEndpoints
         string? safeKeyError = null;
 
         using var upstreamCts = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted);
+        // BE-33: a total deadline shorter than the 15 minute sweeper, so slow live streams settle on real usage.
+        upstreamCts.CancelAfter(proxyOptions.TotalDeadline);
         try
         {
             HostedUpstreamResponse? upstream = null;
@@ -313,9 +324,19 @@ internal static partial class HostedAiProxyEndpoints
                     terminalStatus = "upstream_error";
                     if (upstream.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                     {
-                        // HA-31: 401/403 rejects the hosted key immediately and pauses hosted AI.
-                        markKeyRejected = true;
-                        await WriteErrorJsonAsync(http, 503, "ai_paused", "AI is paused right now.");
+                        // HA-31, BE-4: a 401 or an authentication_error rejects the hosted key and pauses
+                        // hosted AI. Any other 403 can come from this request's content, so it fails only
+                        // this request and never pauses AI for everyone.
+                        var authBytes = await ReadBoundedErrorBodyAsync(upstream.BodyStream, proxyOptions.IdleTimeout, http.RequestAborted);
+                        if (upstream.StatusCode == HttpStatusCode.Unauthorized || IsAuthenticationError(authBytes))
+                        {
+                            markKeyRejected = true;
+                            await WriteErrorJsonAsync(http, 503, "ai_paused", "AI is paused right now.");
+                        }
+                        else
+                        {
+                            await WriteErrorJsonAsync(http, 502, "upstream_rejected", "AI provider rejected this request.");
+                        }
                         return;
                     }
 
@@ -396,6 +417,7 @@ internal static partial class HostedAiProxyEndpoints
                     {
                         // HA-14: no upstream byte for IdleTimeout (120s) cancels and settles the same way.
                         await upstreamCts.CancelAsync();
+                        await TryWriteSseErrorAsync(http, "timeout_error", "AI provider timed out.");
                         tap.Finish();
                         terminalStatus = "timeout";
                         finalUsage = tap.BuildInterruptedUsage();
@@ -411,6 +433,7 @@ internal static partial class HostedAiProxyEndpoints
                     }
                     catch (Exception)
                     {
+                        await TryWriteSseErrorAsync(http, "api_error", "AI provider connection failed.");
                         tap.Finish();
                         if (!tap.SawContentOutput)
                         {
@@ -475,16 +498,41 @@ internal static partial class HostedAiProxyEndpoints
             var settleDb = settleScope.ServiceProvider.GetRequiredService<CatalogDb>();
             settleScope.ServiceProvider.GetRequiredService<RowActor>().Name = RowActor.App;
 
-            if (markKeyRejected)
-                await keyStore.MarkRejectedAsync(settleDb, activeKey, CancellationToken.None);
-            else if (safeKeyError is not null)
-                await keyStore.RecordErrorAsync(settleDb, activeKey, safeKeyError, CancellationToken.None);
-            else if (markKeyUsed)
-                await keyStore.RecordUsedAsync(settleDb, activeKey, CancellationToken.None);
+            // BE-7: settle first so real usage is never lost, and keep each step independent so one
+            // failure neither skips settlement nor hides the original exception.
+            for (var attempt = 1; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    await ledger.SettleRequestAsync(
+                        settleDb, heldRequest.Id, terminalStatus, finalUsage,
+                        anthropicRequestId, durationMs, CancellationToken.None);
+                    break;
+                }
+                catch (Exception) when (attempt < 3)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt));
+                    settleDb.ChangeTracker.Clear();
+                }
+                catch (Exception)
+                {
+                    // The sweeper charges the hold estimate if every retry fails.
+                }
+            }
 
-            await ledger.SettleRequestAsync(
-                settleDb, heldRequest.Id, terminalStatus, finalUsage,
-                anthropicRequestId, durationMs, CancellationToken.None);
+            try
+            {
+                if (markKeyRejected)
+                    await keyStore.MarkRejectedAsync(settleDb, activeKey, CancellationToken.None);
+                else if (safeKeyError is not null)
+                    await keyStore.RecordErrorAsync(settleDb, activeKey, safeKeyError, CancellationToken.None);
+                else if (markKeyUsed)
+                    await keyStore.RecordUsedAsync(settleDb, activeKey, CancellationToken.None);
+            }
+            catch (Exception)
+            {
+                // Key bookkeeping is best effort once the request is settled.
+            }
         }
     }
 
@@ -677,6 +725,37 @@ internal static partial class HostedAiProxyEndpoints
         return ms.Length > 0
             ? ms.ToArray()
             : Encoding.UTF8.GetBytes("{\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"Upstream error.\"}}");
+    }
+
+    /// <summary>BE-16: close an interrupted stream with an Anthropic-style error event.</summary>
+    private static async Task TryWriteSseErrorAsync(HttpContext http, string type, string message)
+    {
+        try
+        {
+            var payload = JsonSerializer.Serialize(new { type = "error", error = new { type, message } });
+            await http.Response.Body.WriteAsync(Encoding.UTF8.GetBytes($"event: error\ndata: {payload}\n\n"), http.RequestAborted);
+            await http.Response.Body.FlushAsync(http.RequestAborted);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static bool IsAuthenticationError(byte[] body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.TryGetProperty("error", out var error) &&
+                error.ValueKind == JsonValueKind.Object &&
+                error.TryGetProperty("type", out var type) &&
+                type.ValueKind == JsonValueKind.String &&
+                type.GetString() == "authentication_error";
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static byte[] ScrubSecrets(byte[] raw)
