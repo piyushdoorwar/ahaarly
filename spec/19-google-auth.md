@@ -381,4 +381,9 @@ GA-L2/L2a / RSI-05 / LK-24 uncertain deletion submission recovery: persist a loc
   that send one.
 - GA-N3 The server rejects an ID token whose `iat` is more than 10 minutes old. A client
   that holds a token longer must ask Google again.
+- GA-N4 In Production the Google certificate URL (`GoogleAuth:CertsUrl`) must be HTTPS;
+  the API refuses to verify sign-ins otherwise. Plain HTTP to a loopback address or the
+  `provider` test host is allowed only outside Production. The container smoke test
+  (`backend/tests/smoke.sh`) therefore runs the API as `Staging` against its local Google
+  stub. *(test: the release and CI smoke runs)*
 - Terms impact: none. No new data is collected or retained.
