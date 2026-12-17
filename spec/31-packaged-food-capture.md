@@ -174,6 +174,15 @@ and [28 Label reading](28-label-reading.md).
      ("Shared with Ahaarly", "Waiting to send", "Already in the catalog", "Not shared:
      ..." with the reason). The only action is **Try again** for a failed send, one tap, no
      dialog. With the switch off it says "Sharing is off in Settings".
+  4. **Labels corrected by Claude after OCR are eligible.** A label first read locally and
+     then completed or corrected in the My Foods chat is shared like any complete label;
+     its recorded reader is the Claude path that supplied the final values.
+  5. **A barcode added later shares too.** When a barcode is attached to a saved label food
+     (SC-19) and the food is complete, it is queued at once, with the same conditions as
+     item 2.
+  What still needs a person: foods with no barcode, missing or incomplete facts, nutrition
+  the user typed rather than read from a label (unverifiable), and web search results
+  (SC-06), which stay explicit because the source is a page, not the pack.
   Product data only (SC-07): never photos, amount, time, meal or notes. Terms impact: the
   privacy page's sharing paragraph says products already saved are included, and that the
   reading method is `on-device` or AI; clause 13 is unchanged (it already covers
