@@ -243,6 +243,29 @@ async function run(){
       await settings();await tab("Food log").click();await tab("Profile").click();await profile();
       await tabPage.keyboard.press("Escape");await ta.getByRole("heading",{name:"Food log",exact:true}).first().waitFor();
     }finally{await tabPage.close();}
+    // DC-07a: observe the initial rendered position before a smooth animation could finish.
+    const chatPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"no-preference"});
+    try{
+      await chatPage.goto(url);
+      await chatPage.evaluate(()=>{
+        const s=Ahaarly.seed();s.signed=true;
+        for(const c of s.chats.slice(0,2))c.messages=Array.from({length:40},(_,i)=>({role:i%2?"assistant":"user",text:"Synthetic message "+i+" with enough text to scroll."}));
+        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
+      });
+      await chatPage.reload();
+      const ca=chatPage.locator("#app");
+      const body=ca.locator(".body");
+      const atEnd=()=>body.evaluate(e=>e.scrollHeight-e.clientHeight-e.scrollTop<=2);
+      await body.waitFor();assert.equal(await atEnd(),true);
+      const tab=name=>ca.getByRole("navigation",{name:"Main"}).getByRole("button",{name,exact:true});
+      await body.hover();await chatPage.mouse.wheel(0,-500);await chatPage.waitForFunction(()=>document.querySelector("#app .body").scrollTop<document.querySelector("#app .body").scrollHeight-document.querySelector("#app .body").clientHeight-100);
+      const position=await body.evaluate(e=>e.scrollTop);
+      await tab("Dashboard").click();await tab("Chat").click();
+      assert.ok(Math.abs((await body.evaluate(e=>e.scrollTop))-position)<=2);
+      await ca.getByRole("button",{name:"Menu",exact:true}).click();
+      await ca.getByRole("dialog",{name:"Chat menu"}).locator('[data-chat-id="2"] .history-link').click();
+      assert.equal(await atEnd(),true);
+    }finally{await chatPage.close();}
     // Management journeys use a fresh synthetic signed-in account.
     await page.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;s.settings.steps=true;s.settings.key=true;
       s.mealPlan={...Ahaarly.mergePlan({slots:{}},Ahaarly.plannerTurn("Plan my day",Ahaarly.planSlots(s.profile)).changes),chat:[]};

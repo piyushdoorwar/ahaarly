@@ -102,6 +102,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
     private val _today = MutableStateFlow(actualToday())
     val today = _today.asStateFlow()
+    // DC-07a: viewport restoration is scoped to this process/ViewModel, never a cold start.
+    internal val viewportSession = RecordIds.new()
     private val _selected = MutableStateFlow(ChatSelection.today(_today.value))
     val selected = _selected.asStateFlow()
     val conversations = dao.conversations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -245,7 +247,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     val content = _selected.flatMapLatest { chat ->
         combine(dao.observeMessages(chat.id), dao.observeChatEntries(chat.id), dao.observeActions(chat.id),
             container.database.drinkDao().observeChat(chat.id)) { messages, entries, actions, drinks ->
-            DayContent(chat.id, messages, entries, actions, drinks)
+            DayContent(chat.id, messages, entries, actions, drinks, loaded = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DayContent(_selected.value.id))
 
@@ -272,7 +274,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (_action.value.busy) return
         // Spec 14: a reopened default chat stays tied to its day.
         val daily = id.takeIf { it.startsWith("day:") }?.let { runCatching { LocalDate.parse(it.removePrefix("day:")) }.getOrNull() }
-        _selected.value = ChatSelection(id, daily, jump, review)
+        _selected.value = ChatSelection(id, daily, jump, review, openRevision = _selected.value.openRevision + 1)
         _action.value = ChatAction()
         viewModelScope.launch { dao.touchConversation(id, System.currentTimeMillis()) }
     }
@@ -283,13 +285,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun newChat() {
         if (_action.value.busy) return
-        _selected.value = ChatSelection(RecordIds.new())
+        _selected.value = ChatSelection(RecordIds.new(), openRevision = _selected.value.openRevision + 1)
         _action.value = ChatAction()
     }
 
     fun openToday() {
         if (_action.value.busy) return
-        _selected.value = ChatSelection.today(actualToday())
+        _selected.value = ChatSelection.today(actualToday()).copy(openRevision = _selected.value.openRevision + 1)
         _action.value = ChatAction()
     }
 

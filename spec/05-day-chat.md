@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14)
+Status: Approved (existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
 
 ## Date
 
@@ -39,7 +39,9 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   (NV-14), and a search jump still wins (CS-01). *(tests: a long chat draws its first frame at
   the end with no scroll animation; a cold start and a chat opened from History do the same; a
   chat scrolled up keeps its spot across a tab switch; a new reply still follows)*
-  Terms and architecture impact: none (scroll behaviour only).
+  Terms and architecture impact: none (scroll behaviour only). Implemented: the initial
+  loaded list starts at its end anchor or search result, and cold-start viewport state is
+  process-scoped. Local unit and browser regression coverage added; CI/device acceptance pending.
 
 ## Composer
 

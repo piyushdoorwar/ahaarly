@@ -10,7 +10,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
-data class ChatSelection(val id: String, val daily: LocalDate? = null, val jump: String? = null, val openReview: String? = null) {
+data class ChatSelection(val id: String, val daily: LocalDate? = null, val jump: String? = null, val openReview: String? = null, val openRevision: Long = 0) {
     companion object {
         fun today(day: LocalDate) = ChatSelection("day:$day", day)
     }
@@ -22,6 +22,7 @@ data class DayContent(
     val entries: List<FoodEntry> = emptyList(),
     val actions: List<ChatActionRow> = emptyList(),
     val drinks: List<DrinkEntry> = emptyList(),
+    val loaded: Boolean = false,
 )
 
 data class OtherNutrition(val id: String, val name: String, val source: String, val time: ZonedDateTime, val kcal: Double?)

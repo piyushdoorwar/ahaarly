@@ -1040,7 +1040,12 @@ function draw() {
   }
   app.replaceChildren(surface);
   const dayId = ui.page === "day" ? state.dayChat : null;
-  body.scrollTop = ui.returnScroll ?? (!unchanged && dayId != null ? ui.dayScroll[dayId] ?? body.scrollHeight : scroll);
+  const openingChat = dayId != null && (!unchanged || ui.openAtNewest);
+  if (openingChat) {
+    body.scrollTo({top:V.initialChatScroll(body.scrollHeight,ui.dayScroll[dayId],ui.openAtNewest,ui.dayFollow[dayId]),behavior:"instant"});
+    delete ui.openAtNewest;
+    delete ui.followPending[dayId];
+  } else body.scrollTop = ui.returnScroll ?? scroll;
   delete ui.returnScroll;
   // Resolve pinned vs scrolling header before selecting a focus target.
   refreshPinned?.();
@@ -1053,7 +1058,7 @@ function draw() {
   if (dayId != null && latest) {
     bindDayFollow(body, latest, dayId);
     if (!ui.modal && ui.dayFollow[dayId] !== false &&
-        (ui.followPending[dayId] || unchanged && body.scrollHeight > oldHeight)) {
+        !openingChat && (ui.followPending[dayId] || unchanged && body.scrollHeight > oldHeight)) {
       delete ui.followPending[dayId];
       scrollToLatest();
     }
@@ -1302,6 +1307,8 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [], referenceText:"" });
   ui.error = ""; ui.labelHint="";
   ui.jumpToMessage = messageIndex;
+  ui.openAtNewest = messageIndex == null;
+  if(ui.openAtNewest)ui.dayFollow[chat.id]=true;
   close(true);
 }
 function addUsage(feature, photos = false) {

@@ -423,8 +423,14 @@ fun DayScreen(
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l),
             )
             chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
-            val list = key(chat.id) { rememberLazyListState() }
+            // Do not lay out a stale or placeholder thread while Room loads the selected chat.
+            if (!content.loaded || content.chatId != chat.id) {
+                Spacer(Modifier.weight(1f))
+            } else key(vm.viewportSession, chat.id, chat.openRevision) {
             val showStatus = action.sending || action.status != null || action.error != null || action.labelHint != null
+            val initialIndex = chatInitialListIndex(messages.size, pendingSend != null, showStatus,
+                messages.indexOfFirst { it.id == chat.jump })
+            val list = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
             val latestMessage = messages.lastOrNull()
             // CS-01: follow intent survives growth of a streaming reply or a late proposal card.
             var followLatest by rememberSaveable(chat.id) { mutableStateOf(true) }
@@ -771,6 +777,7 @@ fun DayScreen(
                 if (showJumpToLatest(followLatest, hasTail && list.canScrollForward, surfaceFocused)) {
                     JumpToLatestButton(Modifier.align(Alignment.BottomCenter)) { followLatest = true }
                 }
+            }
             }
             val suggestion = suggestionSettings?.let { (enabled, dismissed) ->
                 mealPlanSuggestionText(today, chat.daily, enabled, dismissed, fixedPlanExists)
