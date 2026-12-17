@@ -132,8 +132,11 @@ re-acceptance. The review date is set at the next tag (TM-05).
   each address and confirm it arrives)*
 - DM-13 **Public contact switches only after the test passes.** Once DM-12 is verified, the
   published legal and grievance contact (TM-01, Terms clause 24) becomes `legal@ahaarly.com`;
-  `support@ahaarly.com` is the Play listing contact and the OAuth consent screen's support
-  email (the operator sets those in the consoles); `privacy@ahaarly.com` is used wherever a
+  `support@ahaarly.com` is the Play listing contact (the operator sets it in the console; Play
+  emails a verification code to it, which arrives through DM-12). The OAuth consent screen's
+  support email stays the operator's Google account address: Google offers only that address
+  or a Google Group the account manages, and a changed support email may restart brand
+  verification (PL-06), so it is not changed; `privacy@ahaarly.com` is used wherever a
   privacy contact is needed. The IT Rules 2021 grievance duty (acknowledge within 24 hours,
   resolve within 15 days) follows the legal address, so it must be monitored in the
   forwarded inbox. The Terms change is editorial under TM-04 (one address replaced by
