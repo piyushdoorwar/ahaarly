@@ -79,7 +79,7 @@ internal static partial class AdminViews
             </dl></section>
             <div class="settings-split"><section class="panel"><h2>Manual credit adjustment</h2>
             <p>Positive amounts create a new expiring lot. Negative amounts debit available lots. Each adjustment requires a reason.</p>
-            <form method="post" action="/admin/users/{Uri.EscapeDataString(id)}/adjust">
+            <form method="post" action="/admin/users/{Uri.EscapeDataString(id.ToString("D"))}/adjust">
                 <input type="hidden" name="requestId" value="{Guid.CreateVersion7()}">
                 <label>Credits (positive grant, negative debit)<input name="credits" inputmode="decimal" required></label>
                 <label>Grant validity in days<input name="validityDays" type="number" min="1" max="3650" value="30"></label>
@@ -87,7 +87,7 @@ internal static partial class AdminViews
                 <div class="actions" data-admin-action-bar><button class="primary">Apply adjustment</button></div>
             </form></section>
             <section class="panel"><h2>AI access and daily cap</h2>
-            <form method="post" action="/admin/users/{Uri.EscapeDataString(id)}/access">
+            <form method="post" action="/admin/users/{Uri.EscapeDataString(id.ToString("D"))}/access">
                 <label>Hosted AI access<select name="aiBlocked"><option value="no" {(!accountCredit.AiBlocked ? "selected" : "")}>Allowed</option><option value="yes" {(accountCredit.AiBlocked ? "selected" : "")}>Blocked</option></select></label>
                 <label>Daily cap override in credits<input name="dailyCap" inputmode="decimal" value="{H(capValue)}" placeholder="Use global default"></label>
                 <p>Current override reason: {Show(accountCredit.OverrideReason)}</p>
