@@ -33,6 +33,7 @@ builder.Services.AddSingleton<LookupSnapshot>();
 builder.Services.AddSingleton(provider => new CatalogDemandStore(provider.GetRequiredService<TimeProvider>()));
 builder.Services.AddHostedService<CatalogDemandRetention>();
 builder.Services.AddSingleton<HttpTelemetryBuffer>();
+builder.Services.AddSingleton<HealthProbeCache>();
 builder.Services.AddSingleton<DownloadTelemetryBuffer>();
 builder.Services.AddSingleton<TelemetryReporter>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<TelemetryReporter>());
@@ -153,11 +154,11 @@ app.UseExceptionHandler(error => error.Run(async context =>
 if (adminEnabled)
     app.MapAdmin();
 
-app.MapGet("/api/health", async (CatalogDb database, HttpContext context, CancellationToken cancellation) =>
+app.MapGet("/api/health", async (CatalogDb database, HealthProbeCache healthCache, HttpContext context, CancellationToken cancellation) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     // BE-31: this is anonymous, so reuse one DB probe for a few seconds.
-    var ready = await HealthProbeCache.GetAsync(() => database.Database.CanConnectAsync(cancellation));
+    var ready = await healthCache.GetAsync(() => database.Database.CanConnectAsync(cancellation));
     return ready
         ? Results.Ok(new { status = "ready" })
         : Results.Json(new { status = "unavailable" }, statusCode: 503);
