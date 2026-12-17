@@ -88,7 +88,7 @@ spec with a transition period.
   paths do not change, so this is an editorial change under TM-04: `ahaarly-terms-version`
   and "What changed" do not move, no re-acceptance is asked, and the version date and
   `ahaarly-terms-reviewed` date are set at the tag (TM-05). The privacy policy changes
-  the same way. The legal contact address (TM-01) is unchanged unless DM-Q1 is answered.
+  the same way. The legal contact address changes separately, after the routing test (DM-13).
 - DM-08 **Observability.** The Grafana dashboards that filter or link by host take the
   new host, and their zone variable moves to the `ahaarly.com` zone. Zone-level history
   before the cutover stays in the old zone and is not merged. *(test: the dashboard
@@ -117,11 +117,25 @@ Editorial only (DM-07): the host named in clause 1 and the privacy policy. No ch
 the services, data collected, processors or user content. No version move or
 re-acceptance. The review date is set at the next tag (TM-05).
 
-## Open questions
+## Email on the domain (answers DM-Q1, 2026-12-17)
 
-- DM-Q1 Add a branded address (`support@ahaarly.com`, forwarding to the operator's inbox
-  with Cloudflare Email Routing, replying through Gmail "Send mail as")? It would replace
-  the legal and grievance contact in TM-01 and Terms clause 24, the Play contact, the
-  OAuth consent screen's support email and the privacy policy. Default: not yet; decide
-  before the Play production listing. Changing it is a Terms change to review (TM-04), and
-  the catalog grievance address must stay monitored (IT Rules 2021 rule 3(2)).
+- DM-12 **Receive-only mail through Cloudflare Email Routing (free).** Email Routing is
+  enabled on the `ahaarly.com` zone (its MX and SPF records are added by Cloudflare). Four
+  custom addresses forward to the operator's own inbox, which is a verified destination
+  address in the Cloudflare account and is not written in this repository: `piyush@`,
+  `legal@`, `support@` and `privacy@ahaarly.com`. There is no catch-all rule and no
+  `noreply@` address, so mail to any other address bounces. Nothing is sent from the
+  domain in phase 1: replies go out from the operator's Gmail with its "Send mail as"
+  setting, and automatic mail (voucher delivery, receipts) is a later spec with its own
+  sending service. If the operator later moves to a hosted mailbox provider, its MX
+  records replace Email Routing's. *(verify: send a test message from another account to
+  each address and confirm it arrives)*
+- DM-13 **Public contact switches only after the test passes.** Once DM-12 is verified, the
+  published legal and grievance contact (TM-01, Terms clause 24) becomes `legal@ahaarly.com`;
+  `support@ahaarly.com` is the Play listing contact and the OAuth consent screen's support
+  email (the operator sets those in the consoles); `privacy@ahaarly.com` is used wherever a
+  privacy contact is needed. The IT Rules 2021 grievance duty (acknowledge within 24 hours,
+  resolve within 15 days) follows the legal address, so it must be monitored in the
+  forwarded inbox. The Terms change is editorial under TM-04 (one address replaced by
+  another for the same operator and purpose): no version move, no re-acceptance, review
+  date set at the tag (TM-05). It reaches the live site with the next release.

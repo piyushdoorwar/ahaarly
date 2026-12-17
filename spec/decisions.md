@@ -2030,3 +2030,16 @@ the operator). Terms impact: none.
   free text. Alternatives: fix only the reported examples (rejected: the same gaps would
   return on the next screen), restyle the table head to the earlier WS-07 tinted band
   (rejected: WS-14's neutral head is the later decision). Terms impact: none.
+
+## 2026-12-17 Receive-only email on ahaarly.com through Cloudflare Email Routing (spec 36 DM-12, DM-13)
+
+- **Use the free Cloudflare Email Routing: `piyush@`, `legal@`, `support@` and `privacy@` forward
+  to the operator's inbox; no catch-all, no `noreply@`, nothing sent from the domain.**
+  Why: the app and backend send no email, so phase 1 needs only public contact addresses,
+  and forwarding costs nothing and takes minutes. Replies use Gmail "Send mail as", which
+  works for low volume though some receivers show "via gmail.com". Alternatives considered:
+  a paid mailbox provider now (rejected: a monthly cost for sending quality nobody needs
+  yet; its MX records can replace Email Routing later); a catch-all (rejected: it collects
+  spam); a `noreply@` forward (rejected: a rule-less address bounces, which is what no-reply
+  should do). Terms impact: editorial, legal address replaced (DM-13).
+
