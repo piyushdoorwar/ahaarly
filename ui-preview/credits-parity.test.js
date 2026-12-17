@@ -45,3 +45,15 @@ test("HA-41 accepted Terms allow redemption and generic failures remain non-spec
  assert.ok(page.some(node=>node.text==="This code can't be used"));
  assert.ok(!page.some(node=>typeof node.text==="string"&&/expired|already redeemed|used up/i.test(node.text)));
 });
+
+test("UC-01 UC-07 Credits refreshes from a header icon and the balance card holds no Refresh button",()=>{
+ const state=V.seed();
+ const screen=V.page(state,{page:"credits"});
+ const page=nodes(screen);
+ const refresh=(screen.actions||[]).find(node=>node&&node.type==="icon"&&node.label==="Refresh credits");
+ assert.ok(refresh);
+ assert.deepEqual(refresh.action,["refreshCredits"]);
+ assert.equal(page.find(node=>node.type==="button"&&/^Refresh/.test(node.label||"")),undefined);
+ const busy=(V.page(state,{page:"credits",busy:{operation:"credits"}}).actions||[]).find(node=>node&&node.label==="Refresh credits");
+ assert.equal(busy.action,null);
+});

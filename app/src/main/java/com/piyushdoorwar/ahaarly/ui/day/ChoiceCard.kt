@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -28,9 +27,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.chat.AskedChoice
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceState
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 /** SK-45: include the card in the assistant message's Copy and Share actions. */
@@ -101,10 +101,10 @@ private fun ChoiceCard(
                     TextButton(onClick = onOther, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { Text("Other") }
                     val reason = choiceSendReason(enabled, question.multi, chosen.isNotEmpty())
                     reason?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
-                    Button(
+                    // UC-02: the one primary style for Send.
+                    PrimaryButton(
                         enabled = reason == null,
                         modifier = Modifier.semantics { reason?.let { stateDescription = it } },
-                        shape = MaterialTheme.shapes.medium,
                         onClick = {
                             val picked = question.options.filter { it.value in chosen }
                             onSend(picked.map { it.label }, picked.map { it.value })

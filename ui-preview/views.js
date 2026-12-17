@@ -1222,7 +1222,9 @@ const Ahaarly = (() => {
           row("between", col(t("Voucher", "bodyMedium"), t("Expires 15 Jan 2027", "bodyMedium", "muted")),
             t("125.00 credits", "bodyMedium", "muted"))),
         link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
-      ], {...opts, className:"settings-subpage"});
+      ], {...opts, className:"settings-subpage", actions: [
+        // UC-01 / UC-07: refresh is a header action, not a button in the balance card.
+        icon("refresh", "Refresh credits", ui.busy ? null : ["refreshCredits"], true)]});
       case "redeemVoucher": {
         const data = ui.data || {};
         const needsTerms = !data.termsAccepted;

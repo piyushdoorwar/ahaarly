@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -34,11 +33,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportReasons
 import com.piyushdoorwar.ahaarly.core.chat.sendBlocker
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -94,7 +94,7 @@ internal fun ReplyReportSheet(target: ReportTarget, appVersion: String, onDismis
             // LK-27: the reason sits beside Send report and is read as its state.
             if (!busy) blocker?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             error?.let { Text(it, color = colors.warning) }
-            Button(enabled = !busy && blocker == null,
+            PrimaryButton(enabled = !busy && blocker == null,
                 modifier = Modifier.semantics { if (!busy) blocker?.let { stateDescription = it } }, onClick = {
                 busy = true; attempted = true; error = null
                 scope.launch {

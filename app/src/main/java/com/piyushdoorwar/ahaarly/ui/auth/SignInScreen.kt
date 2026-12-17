@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +25,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.auth.DeletionNotice
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -30,6 +33,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.day.copyToClipboard
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @Composable
@@ -83,7 +87,7 @@ fun SignInScreen(
                 Text(heading, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                 Text(if (rebind) "This is the same verified Google account. Reconnect your existing local data to your new Ahaarly account."
                     else "Your data on this phone and in Google Drive remains yours.", color = colors.muted)
-                deletion?.reference?.let { Text("Reference: $it", style = MaterialTheme.typography.bodyMedium) }
+                deletion?.reference?.let { DeletionReference(it) }
                 deletion?.requestedAt?.let { Text("Requested: ${it.take(10)}") }
                 deletion?.deletedAt?.let { Text("Deleted: ${it.take(10)}") }
                 error?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
@@ -127,5 +131,32 @@ fun SignInScreen(
                 }
             }
         }
+    }
+}
+
+/** UC-03: the deletion reference is a code to pass on, so it is selectable and has its own Copy. */
+@Composable
+private fun DeletionReference(reference: String) {
+    val context = LocalContext.current
+    val colors = LocalAhaarlyColors.current
+    var status by rememberSaveable(reference) { mutableStateOf<String?>(null) }
+    LaunchedEffect(status) {
+        if (status == "Copied") {
+            kotlinx.coroutines.delay(1600)
+            status = null
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        SelectionContainer(Modifier.weight(1f, fill = false)) {
+            Text("Reference: $reference", style = MaterialTheme.typography.bodyMedium)
+        }
+        TextButton(onClick = {
+            // The receipt is shown only after the clipboard write succeeded; nothing is read back.
+            status = if (copyToClipboard(context, reference)) "Copied" else "Copy failed. Select the reference to copy it."
+        }) { Text("Copy reference") }
+    }
+    status?.let {
+        Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

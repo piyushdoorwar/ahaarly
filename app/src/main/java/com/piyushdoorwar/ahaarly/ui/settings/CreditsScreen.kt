@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.credits.CreditLot
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
@@ -25,6 +22,8 @@ import com.piyushdoorwar.ahaarly.core.credits.formatCreditAmount
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
+import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -44,7 +43,10 @@ internal fun CreditsScreen(
     LaunchedEffect(Unit) { vm.refreshCredits() }
     val colors = LocalAhaarlyColors.current
 
-    SettingsPage("Credits", onBack, groupSpacing = AhaarlySpacing.xl) {
+    SettingsPage("Credits", onBack, groupSpacing = AhaarlySpacing.xl, actions = {
+        // UC-01 / HA-70: refresh is a page action in the header, not a button in the balance card.
+        HeaderIcon(AppIcons.refresh, "Refresh credits", Modifier, enabled = !state.loading, onClick = vm::refreshCredits)
+    }) {
         item {
             when {
                 state.summary == null -> Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
@@ -57,10 +59,7 @@ internal fun CreditsScreen(
                         )
                         if (!state.loading) TextButton(onClick = vm::refreshCredits) { Text("Retry") }
                     }
-                    Button(
-                        onClick = onRedeemVoucher,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Redeem voucher") }
+                    PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
                 }
                 else -> CreditsSummaryContent(state, vm::refreshCredits, onRedeemVoucher)
             }
@@ -90,15 +89,10 @@ private fun CreditsSummaryContent(
             )
             if (state.error != null) {
                 Text(state.error, color = colors.warning, style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onRefresh) { Text("Retry") }
-            } else {
-                TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Refresh") }
+                TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Retry") }
             }
         }
-        Button(
-            onClick = onRedeemVoucher,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) { Text("Redeem voucher") }
+        PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
         SettingsSection("Today's use", separated = false) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 Text("Used", Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.bodyMedium)

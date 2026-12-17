@@ -2929,6 +2929,9 @@ function dispatch(action) {
       break;
     case "deleteDrive": startDriveActionFixture(m,id); return;
     case "exportBackup": exportBackup(); break;
+    case "refreshCredits":
+      simulate("credits", online => notify(online ? "Credits updated" : "Couldn't refresh credits"));
+      break;
     case "checkUpdates":
       simulate("updates", online => {
         state.update = !online ? "failed" : state.installed ? "current" : "available";

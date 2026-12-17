@@ -870,6 +870,22 @@ class UiSmokeTest {
         assertEquals(250.0, saved.volumeMl, 0.0)
     }
 
+    @Test fun UC_03_deletion_reference_has_a_copy_button_that_reports_only_after_writing() {
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                SignInScreen(false, null, onContinueWithGoogle = {}, onOpenPrivacy = {}, onOpenTerms = {},
+                    deletion = com.piyushdoorwar.ahaarly.core.auth.DeletionNotice(
+                        error = "deletion_pending", reference = "DEL-INVENTED-0001", requestedAt = "2026-01-02T00:00:00Z"))
+            }
+        }
+        compose.onNodeWithText("Reference: DEL-INVENTED-0001").assertIsDisplayed()
+        compose.onNodeWithText("Copy reference").assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Copied").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithText("Copy failed. Select the reference to copy it.").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun addMyFood() {
         val repo = MyFoodRepository(db)
         val initial = MyFood(portion = 100.0, unit = "g", nutrients = NutrientCatalog.required.associate { it.key to 0.0 })
