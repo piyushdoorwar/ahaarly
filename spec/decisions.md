@@ -2000,3 +2000,13 @@ the operator). Terms impact: none.
   unsaved edits asks first, because a tab switch would otherwise drop typed values silently.
   Alternatives: back from any tab leaves the app (rejected: surprising from Dashboard), no
   Profile guard (rejected: silent data loss). Terms impact: none.
+
+## 2026-12-17 The live-check guard reads JUnit results, not console text
+
+- **`scripts/check_live_claude_output.py` takes Gradle's JUnit XML for `LiveClaudeContractTest`
+  and counts passed, failed and skipped tests there.** Why: the first version looked for
+  `PASSED` lines in the filtered console output, but Gradle prints those only for skips and
+  failures in this setup, so the first real run (all but the opt-in CL-09b test ran, real
+  stop reasons printed) was reported as "no live test passed". The result file is the
+  source Gradle itself writes. The script deletes the old file before the run so a stale
+  result cannot pass. Terms impact: none.

@@ -119,10 +119,12 @@ unchanged.
   `src/main` still has no path to `api.anthropic.com` (HA-01). The alternative is
   `AHAARLY_LIVE_SESSION_TOKEN`, an Ahaarly session, which sends the same shapes through
   the hosted proxy and spends credits. If neither is set a plain run skips the tests, but
-  the release preflight does not: `scripts/live_claude_check.sh` fails unless at least
-  one live test passed and no test other than the opt-in CL-09b experiment was skipped.
-  *(test: `scripts/test_live_claude_output.py` feeds recorded Gradle output through the
-  guard)* It prints only stop reasons and error
+  the release preflight does not: `scripts/live_claude_check.sh` reads Gradle's JUnit
+  result file for the class (not its console text, which does not print passes) and fails
+  unless at least one live test passed, none failed, and no test other than the opt-in
+  CL-09b experiment was skipped; a missing result file fails too. *(test:
+  `scripts/test_live_claude_output.py` runs the guard on JUnit result files for an
+  all-skipped, a passing, a failing and an absent run)* It prints only stop reasons and error
   messages, never request or response bodies (CL-15). Run it before every release tag
   (RL-21), and before committing any change to a tool schema, a chat's tool set, or which
   tools are strict (CL-05e). The SK-24 counts are a floor, not the limit: the food chat
