@@ -376,6 +376,15 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   send on skip, back, failed verification or ordinary Settings visits. In My Foods, offer
   manual entry independently of the AI chat. Preserve draft contents on setup navigation.
 
+## 2026-12-17 Site APK without x86 libraries (UP-10)
+
+- Measured with unsigned release builds: site APK 77.99 MB to 42.53 MB after excluding
+  `x86` and `x86_64` from the site release variant (packaged libs: arm64-v8a and
+  armeabi-v7a only, checked with `unzip -l`). Play AAB 44.77 MB, unchanged (Play splits
+  per ABI). Remaining big parts: ML Kit OCR pipeline 11.1 MB and barcode 4.9 MB per ABI,
+  dex 12.5 MB. Not done, need the operator: drop armeabi-v7a (SZ-Q1), unbundled ML Kit
+  for the Play flavor (behaviour change: first-use model download).
+
 ## 2026-12-17 Command verbs are quick-entry fillers (QE-02a)
 
 - **Why:** the operator's first hosted-AI day (10.84 credits, 18 calls) showed "add 250 ml
