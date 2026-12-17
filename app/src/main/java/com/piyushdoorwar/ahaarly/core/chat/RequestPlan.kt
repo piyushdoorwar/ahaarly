@@ -76,7 +76,12 @@ object RequestPlan {
         "\n\n" + MealPlanning.chatGuide + "\n" + preferenceGuide + "\n\n" + PromptPolicy.instructions
 
     fun system(profile: String = "", myFoods: String = "", stableFoods: Boolean = false): JsonArray = JsonArray(listOf(
-        text(instructions),
+        // CL-20e: identical for every user, so its own cache entry can be shared across users.
+        buildJsonObject {
+            put("type", "text")
+            put("text", instructions)
+            put("cache_control", buildJsonObject { put("type", "ephemeral") })
+        },
         buildJsonObject {
             put("type", "text")
             put("text", "About the user (their own notes and goals):\n$profile")

@@ -256,7 +256,7 @@ unchanged.
     send them only for a composer planning shortcut or a turn whose text asks for a plan,
     with the lookup tools unchanged. Risk: a free-typed planning request without the
     keyword; fall back to a second call with the tool added. Needs its own acceptance.
-  - CL-20e **Approved, code pending: shared cache marker after the instructions.**
+  - CL-20e **Approved, built 2026-12-17: shared cache marker after the instructions.**
     The tool schemas and the instruction block (about 6,000 tokens) are identical for
     every user and every chat call, and all users share one hosted API key, so a cache
     entry written for one user can be read by another within the cache lifetime. Before
@@ -265,7 +265,7 @@ unchanged.
     `cache_control` ephemeral, giving markers after instructions, profile and (when
     stable) saved foods, plus the request-level marker: four, the provider maximum. Prompt
     text, tools and their order are unchanged, so behaviour is identical; the fingerprint
-    in CL-18 covers the system JSON, so `PROMPT_VERSION` is bumped to the next revision after the one in flight on 2026-12-17, with
+    in CL-18 covers the system JSON, so `PROMPT_VERSION` is bumped to `2026-12-17.2` with
     the reviewed fingerprint. The per-user history, profile and saved foods are never
     shared. Expected effect: with several users, the shared prefix is mostly a cache read
     (about a third of a cold call's tokens); measure cache read share per tier in Usage

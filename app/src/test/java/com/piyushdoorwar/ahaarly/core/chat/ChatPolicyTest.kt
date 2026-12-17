@@ -17,10 +17,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatPolicyTest {
-    @Test fun `CL-01 only the profile block has an explicit cache breakpoint`() {
+    @Test fun `CL-01 CL-20e the instruction and profile blocks have explicit cache breakpoints`() {
         val system = RequestPlan.system("Profile", "A saved food")
         assertEquals(3, system.size)
-        assertEquals(listOf(false, true, false), system.map { "cache_control" in it.jsonObject })
+        assertEquals(listOf(true, true, false), system.map { "cache_control" in it.jsonObject })
         assertTrue(system[1].jsonObject.getValue("text").jsonPrimitive.content.endsWith("Profile"))
         assertTrue(system[2].jsonObject.getValue("text").jsonPrimitive.content.endsWith("A saved food"))
     }
