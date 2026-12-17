@@ -139,7 +139,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     _voucherRedemption.value = _voucherRedemption.value.failed("Sign in again to redeem a voucher.")
                     return@launch
                 }
-                val receipt = container.authClient.redeemVoucher(session, code, acceptedTermsVersion)
+                val receipt = container.authClient.redeemVoucher(session, code, acceptedTermsVersion, currentRedemption.requestId)
                 _voucherRedemption.value = _voucherRedemption.value.succeeded(receipt)
                 _credits.value = _credits.value.copy(
                     summary = _credits.value.summary?.copy(

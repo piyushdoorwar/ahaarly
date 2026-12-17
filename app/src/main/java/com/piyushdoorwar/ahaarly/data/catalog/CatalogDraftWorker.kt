@@ -49,7 +49,10 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
         }
         val audit = app.telemetry.startWriteAttemptAudit("catalog_delivery")
         val outcome = try {
-            runCatalogDraftAttempt(submission, draft, ::allowed, { app.sessions.useSaved() }, app.authClient)
+            runCatalogDraftAttempt(
+                submission, draft, ::allowed, { app.sessions.useSaved() }, app.authClient,
+                clientDraftId = markerId ?: "${owner}:${submission.barcode}:${queuedAt}",
+            )
         } catch (e: Exception) {
             audit("uncertain")
             throw e
@@ -126,6 +129,7 @@ internal suspend fun runCatalogDraftAttempt(
     client: BackendAuthClient,
     alwaysRecheck: Boolean = false,
     onTerminalHttp: ((Int, String?) -> Unit)? = null,
+    clientDraftId: String? = null,
 ): CatalogDraftAttempt {
     if (!allowed()) return CatalogDraftAttempt.NOT_SHARED
     val session = savedSession() ?: return CatalogDraftAttempt.RETRY
@@ -140,7 +144,7 @@ internal suspend fun runCatalogDraftAttempt(
             }
         }
         if (!allowed()) return CatalogDraftAttempt.NOT_SHARED
-        client.submitCatalogDraft(draft, session)
+        client.submitCatalogDraft(draft, session, clientDraftId = clientDraftId)
         CatalogDraftAttempt.SHARED
     } catch (e: BackendAuthClient.AuthHttpException) {
         if (e.statusCode == 409 && e.errorCode == "catalog_product_exists") CatalogDraftAttempt.ALREADY_LISTED

@@ -30,9 +30,16 @@ data class VoucherRedemptionState(
     val receipt: VoucherRedemptionReceipt? = null,
     val error: String? = null,
     val termsVersionConflict: Boolean = false,
+    val requestId: String = java.util.UUID.randomUUID().toString(),
 ) {
     fun withCode(value: String): VoucherRedemptionState =
-        if (submitting || receipt != null) this else copy(code = value, error = null, termsVersionConflict = false)
+        if (submitting || receipt != null) this
+        else copy(
+            code = value,
+            error = null,
+            termsVersionConflict = false,
+            requestId = if (value == code) requestId else java.util.UUID.randomUUID().toString(),
+        )
 
     fun started(): VoucherRedemptionState = copy(submitting = true, error = null, termsVersionConflict = false)
 

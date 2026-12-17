@@ -111,6 +111,7 @@ class BackendAuthClient internal constructor(
         sessionToken: String,
         code: String,
         acceptedTermsVersion: String?,
+        requestId: String? = null,
     ): VoucherRedemptionReceipt = withContext(Dispatchers.IO) {
         val body = Json.encodeToString(VoucherRedemptionRequest(code, acceptedTermsVersion))
         VoucherRedemptionReceipt.decode(request(
@@ -118,6 +119,7 @@ class BackendAuthClient internal constructor(
             path = "/api/credits/vouchers/redeem",
             bearerToken = sessionToken,
             jsonBody = body,
+            idempotencyKey = requestId,
         ))
     }
 
@@ -155,9 +157,14 @@ class BackendAuthClient internal constructor(
         Json.decodeFromString<CatalogCapabilities>(result).canSeed
     }
 
-    internal suspend fun submitCatalogDraft(draft: String, sessionToken: String, seeding: Boolean = false) =
+    internal suspend fun submitCatalogDraft(
+        draft: String,
+        sessionToken: String,
+        seeding: Boolean = false,
+        clientDraftId: String? = null,
+    ) =
         withContext(Dispatchers.IO) {
-            request("POST", "/api/v1/catalog/drafts", sessionToken, draft, seeding)
+            request("POST", "/api/v1/catalog/drafts", sessionToken, draft, seeding, idempotencyKey = clientDraftId)
         }
 
     internal suspend fun submitReplyReport(sessionToken: String, payload: ReplyReportPayload) =
@@ -181,6 +188,7 @@ class BackendAuthClient internal constructor(
         bearerToken: String?,
         jsonBody: String?,
         seeding: Boolean = false,
+        idempotencyKey: String? = null,
     ): String {
         if (path != LOGOUT_PATH && path != DELETION_PATH && versionGate.currentRequirement() != null) {
             throw AuthHttpException(UPDATE_REQUIRED, "update_required")
@@ -198,6 +206,7 @@ class BackendAuthClient internal constructor(
             if (version != null) setRequestProperty("X-Ahaarly-Version", version)
             setRequestProperty("Accept", "application/json")
             if (seeding) setRequestProperty("X-Ahaarly-Catalog-Seeding", "1")
+            if (!idempotencyKey.isNullOrBlank()) setRequestProperty("Idempotency-Key", idempotencyKey)
             if (bearerToken != null) {
                 setRequestProperty("Authorization", "Bearer $bearerToken")
             }

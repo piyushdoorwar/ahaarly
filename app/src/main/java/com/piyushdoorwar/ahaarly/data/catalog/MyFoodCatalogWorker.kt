@@ -63,6 +63,7 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
                 savedSession = { app.sessions.useSaved() },
                 client = app.authClient,
                 alwaysRecheck = true,
+                clientDraftId = row.operationId,
                 onTerminalHttp = { statusCode, _ ->
                     terminalState = when (statusCode) {
                         429 -> "quota"
