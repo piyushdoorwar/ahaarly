@@ -43,7 +43,7 @@ async function run(){
     });
     const body=()=>styles("#app .body");
     const openSettings=async()=>{
-      await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
       await app.getByRole("button",{name:"Settings",exact:true}).click();
       await app.getByRole("heading",{name:"Settings",exact:true}).first().waitFor();
     };
@@ -68,27 +68,11 @@ async function run(){
       const stack=await polishPage.locator("#app .starters").boundingBox();
       const prompt=await polishPage.locator("#app .centered").boundingBox();
       assert.ok(Math.abs(stack.x+stack.width/2-prompt.x-prompt.width/2)<1);
-      await polishPage.getByRole("button",{name:"Chat menu",exact:true}).click();
+      // NV-02: History opens from the chat header; destinations live in the bottom bar, not this sheet.
+      await polishPage.getByRole("button",{name:"History",exact:true}).click();
       const history=polishPage.locator(".drawer .dialog-body > [data-filter]");
       assert.equal(await history.evaluate(e=>getComputedStyle(e).scrollbarWidth),"none");
       assert.equal(await history.evaluate(e=>getComputedStyle(e).overflowY),"auto");
-      const dashboardRow=polishPage.getByRole("button",{name:"Dashboard",exact:true});
-      const newChatRow=polishPage.getByRole("button",{name:"New chat",exact:true});
-      for (const size of ["412","360"]) {
-        await polishPage.locator("#preview-size").selectOption(size);
-        const navGeometry=await dashboardRow.evaluate(e=>{
-          const style=getComputedStyle(e);
-          const glyph=e.querySelector(".drawer-leading .icon");
-          const trailing=e.querySelector(":scope > .icon:last-child");
-          return {height:e.getBoundingClientRect().height,border:style.borderTopWidth,
-            leading:glyph.getBoundingClientRect().width,trailing:trailing.getBoundingClientRect().width,
-            trailingGlyph:trailing.querySelector("use").getAttribute("href")};
-        });
-        assert.ok(navGeometry.height>=56,"LK-43 drawer destination height");
-        assert.deepEqual({border:navGeometry.border,leading:navGeometry.leading,trailing:navGeometry.trailing,trailingGlyph:navGeometry.trailingGlyph},
-          {border:"0px",leading:20,trailing:20,trailingGlyph:"#next"});
-        assert.equal(await newChatRow.locator('use[href="#next"]').count(),0,"Direct actions must not have navigation chevrons");
-      }
       assert.ok(await history.evaluate(e=>{e.scrollTop=100;return e.scrollTop>0;}));
       // LK-21: keyboard context menu -> rename -> Escape, then rename and restore by stable chat ID.
       await history.evaluate(e=>{e.scrollTop=0;});
@@ -116,8 +100,9 @@ async function run(){
       assert.equal(await renameDialog.count(),0);
       assert.equal(await opener.locator("strong").innerText(),"Renamed focus fixture");
       assert.ok(await opener.evaluate(e=>document.activeElement===e));
-      await dashboardRow.click();
-      assert.ok(await polishPage.getByText("Nutrition, hydration and activity",{exact:true}).isVisible());
+      await polishPage.keyboard.press("Escape");
+      await polishPage.locator("#app").getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Dashboard",exact:true}).click();
+      await polishPage.locator("#app").getByRole("heading",{name:"Dashboard",exact:true}).first().waitFor();
     } finally {await polishPage.close();}
     await openSettings();
     const nav=app.locator(".settings-navigation .link-row");
@@ -237,8 +222,7 @@ async function run(){
     await page.reload();
     await select("size","360");
     await select("theme","light");
-    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
-    await app.getByRole("button",{name:"Dashboard",exact:true}).click();
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Dashboard",exact:true}).click();
     const activity=app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Activity",exact:true})});
     const nutrition=app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Nutrition",exact:true})});
     assert.equal(await nutrition.evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
@@ -281,8 +265,7 @@ async function run(){
       assert.ok(copy.y+copy.height<=bounds.y+1,"Enlarged meal actions must not overlap the title");
     }
     await select("text","normal");
-    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
-    await app.getByRole("button",{name:"Open Profile",exact:true}).click();
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
     const saveProfile=app.locator("[data-profile-save]").getByRole("button",{name:"Save changes",exact:true});
     assert.equal(await saveProfile.isDisabled(),true);
     assert.equal(await app.locator('input[name="email"]').count(),0);
@@ -339,8 +322,7 @@ async function run(){
     assert.equal(await nameField.inputValue(),"Unsaved focus fixture");
     await profileBack.focus();await profileBack.press("Enter");
     await profileDiscard.getByRole("button",{name:"Discard",exact:true}).click();
-    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
-    await app.getByRole("button",{name:"Open Profile",exact:true}).click();
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
     assert.equal(await nameField.inputValue(),originalName);
     assert.equal(await saveProfile.isDisabled(),true);
     await nameField.fill("Edited name");
@@ -450,7 +432,7 @@ async function run(){
       });
       await restorePage.reload();
       const ra=restorePage.locator("#app");
-      await ra.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await ra.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
       await ra.getByRole("button",{name:"Settings",exact:true}).click();
       await ra.getByRole("button",{name:"Backup",exact:true}).click();
       const opener=ra.getByRole("button",{name:"Restore from Drive",exact:true});
@@ -481,7 +463,7 @@ async function run(){
       });
       await usagePage.reload();
       const ua=usagePage.locator("#app");
-      await ua.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await ua.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
       await ua.getByRole("button",{name:"Settings",exact:true}).click();
       await ua.getByRole("button",{name:"Usage",exact:true}).click();
       const options=ua.getByRole("button",{name:"Usage options",exact:true});
@@ -523,7 +505,7 @@ async function run(){
       });
       await deletionPage.reload();
       const da=deletionPage.locator("#app");
-      await da.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await da.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
       await da.getByRole("button",{name:"Settings",exact:true}).click();
       const opener=da.getByRole("button",{name:"Request account deletion",exact:true});
       const dialog=da.getByRole("dialog",{name:"Request account deletion?",exact:true});
@@ -556,7 +538,7 @@ async function run(){
       });
       await signOutPage.reload();
       const sa=signOutPage.locator("#app");
-      await sa.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await sa.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
       await sa.getByRole("button",{name:"Settings",exact:true}).click();
       const opener=sa.getByRole("button",{name:"Sign out",exact:true});
       const dialog=sa.getByRole("dialog",{name:"Sign out of Ahaarly?",exact:true});
@@ -634,7 +616,7 @@ async function run(){
     await updated.waitFor();
     await updated.getByRole("checkbox").check();
     await updated.getByRole("button",{name:"Agree and continue",exact:true}).click();
-    await app.getByRole("button",{name:"Chat menu",exact:true}).waitFor();
+    await app.getByRole("navigation",{name:"Main"}).waitFor();
     await openSettings();
     const health=app.getByRole("button",{name:"Health Connect",exact:true});
     await health.click();

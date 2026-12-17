@@ -140,10 +140,10 @@ async function screens(browser) {
   await page.locator("#preview-size").selectOption("360");
   const device = page.locator(".preview-device");
   const app = page.locator("#app");
-  const menu = async (destination) => {
+  // NV-02: top-level destinations are bottom tabs, not entries in the chat drawer.
+  const tab = async (destination) => {
     await page.keyboard.press("Escape");
-    await app.getByRole("button", { name: "Chat menu", exact: true }).click();
-    await app.getByRole("button", { name: destination, exact: true }).click();
+    await app.getByRole("navigation", { name: "Main" }).getByRole("button", { name: destination, exact: true }).click();
   };
   const shot = async (name) => {
     await page.mouse.move(0, 0);
@@ -172,7 +172,7 @@ async function screens(browser) {
     await shot("phone-2-review");
   });
   await step("4 dashboard", async () => {
-    await menu("Dashboard");
+    await tab("Dashboard");
     await app.getByRole("heading", { name: "Nutrition", exact: true }).waitFor();
     await shot("phone-4-dashboard");
   });

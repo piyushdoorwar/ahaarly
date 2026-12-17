@@ -78,8 +78,9 @@ async function fixture(browser,mode,kind) {
     await page.reload();
     await page.locator("#preview-size").selectOption("412");
     const app=page.locator("#app");
-    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
-    await app.getByRole("button",{name:kind==="read"?"Dashboard":"Settings",exact:true}).click();
+    // NV-02: Dashboard is a bottom tab; Settings opens from the gear on Profile.
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:kind==="read"?"Dashboard":"Profile",exact:true}).click();
+    if(kind!=="read")await app.getByRole("button",{name:"Settings",exact:true}).click();
     const selectMode=async value=>page.locator("#preview-connections").selectOption(value);
     if(kind==="read"){
       const card=app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Activity",exact:true})});
@@ -153,8 +154,7 @@ async function criticalFixture(browser, mode, kind) {
     const baseMode=mode==="normal"?"working":mode==="slow"?"slow-response":mode==="failure"?(kind==="clear"?"usage-clear-failure":"review-save-failure"):"offline";
     if(kind==="food"||kind==="plan"){
       if(kind==="plan"){
-        await app.getByRole("button",{name:"Chat menu",exact:true}).click();
-        await app.getByRole("button",{name:"Dashboard",exact:true}).click();
+        await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Dashboard",exact:true}).click();
         await app.getByRole("button",{name:"Open in chat",exact:true}).click();
       }
       const reviewButton=app.getByRole("button",{name:/review and save|review nutrition|review/i}).last();
@@ -201,7 +201,7 @@ async function criticalFixture(browser, mode, kind) {
       assert.equal(after.chats.find(c=>c.id===before.dayChat).messages.some(m=>m.proposal),false);
       return;
     }
-    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
     await app.getByRole("button",{name:"Settings",exact:true}).click();
     await app.getByRole("button",{name:kind==="clear"?"Usage":"Backup",exact:true}).click();
     if(kind==="clear"){
@@ -281,7 +281,7 @@ async function destructiveFixture(browser,mode,kind) {
       await app.getByRole("button",{name:target.name,exact:true}).click();
       await app.getByRole("button",{name:"Delete "+target.name,exact:true}).click();
     }else{
-      await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
       await app.getByRole("button",{name:"Settings",exact:true}).click();
       await app.getByRole("button",{name:kind==="key"?"AI setup":"Backup",exact:true}).click();
       if(kind==="key"){
@@ -361,7 +361,7 @@ async function accountFixture(browser,mode) {
     await page.reload();
     await page.locator("#preview-size").selectOption("412");
     const app=page.locator("#app");
-    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
     await app.getByRole("button",{name:"Settings",exact:true}).click();
     const before=await snapshot(page);
     const setMode=value=>page.locator("#preview-connections").selectOption(value);
