@@ -1989,3 +1989,14 @@ the operator). Terms impact: none.
   tokens (rejected: new server surface and credentials for a local check); only failing on
   skip, leaving the token as the single input (rejected: the operator could not run it).
   Terms impact: none.
+
+## 2026-12-17 Bottom tabs: back, dated logs and unsaved Profile (NV-02, NV-05, NV-06)
+
+- Building NV-01..11 in Android needed three details the preview does not show. System back
+  from a non-Chat tab returns to Chat and back from Chat leaves the app, the usual Android
+  pattern for a start tab; "no back step" means tabs visited in between are not replayed. A
+  Food log opened for a named day (from a chat or the dashboard) keeps its Back arrow so
+  FL-02's return to the same chat still works; the tab root has none. Leaving Profile with
+  unsaved edits asks first, because a tab switch would otherwise drop typed values silently.
+  Alternatives: back from any tab leaves the app (rejected: surprising from Dashboard), no
+  Profile guard (rejected: silent data loss). Terms impact: none.

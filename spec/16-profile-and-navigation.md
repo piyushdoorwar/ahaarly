@@ -16,7 +16,11 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   screen and does not add a back step. The active tab has `aria-current="page"`, the accent
   colour and its label. Each tab is at least 48dp high, with an icon (Material Symbols,
   outlined) above a text label. Labels are always shown and grow with the Text setting,
-  from 12sp at default to 14sp at large text; they do not truncate.
+  from 12sp at default to 14sp at large text; they do not truncate. System back from any
+  other tab returns to Chat, and back from Chat leaves the app; the tabs visited in between
+  are not replayed. The bar also shows on Settings, which counts as part of the Profile tab
+  (as in the UI preview); pages opened from a tab screen, such as Credits, Backup or a food
+  editor, hide it.
 - NV-03 **Chat header.** New chat is on the left, a 48dp icon button labelled "New chat".
   The Ahaarly wordmark and the day label are centred. History is on the right, a 48dp
   icon button labelled "History". The header has no three-dot menu. Food log and My Foods
@@ -31,9 +35,16 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   "Meals and totals for the day". A two-option switch sits at the top, **Food log** and
   **My Foods**, and is the way between the two screens. Add food stays on the header's
   right. Switching between the two options replaces the screen and adds no back step.
+  A log opened for a given day from somewhere else (a chat's day, the dashboard's **Open
+  food log**, FL-04) is a step, not the tab root: it keeps a Back arrow, the bar shows Food
+  log as active, and Back returns to where it was opened (FL-02).
 - NV-06 **Profile tab.** Profile shows identity and About me (PR-05). Settings opens from a
   48dp gear icon button on the right of the Profile header, labelled "Settings". There is
   no Settings row in the body. Settings has a Back header and returns to Profile (ST-13).
+  Profile has no Back arrow; saving keeps me on Profile. Leaving Profile with unsaved
+  changes by a tab or by system back asks first, with the same keep editing or discard
+  choice as PR-14. Settings opened from chat (`open_screen` `settings`) also returns to
+  Profile.
 - NV-07 **Meal plan tab (placeholder).** For this pass the tab lists the meal plans found
   in my conversations, newest first, with **Open in chat** for each, and a **Plan in chat**
   action that opens Chat. It is not the final design. Its planning flow and day view are
