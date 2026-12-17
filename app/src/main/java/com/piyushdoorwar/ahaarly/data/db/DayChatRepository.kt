@@ -186,6 +186,31 @@ class DayChatRepository(
         return rows
     }
 
+    /**
+     * MP-65: Add to today's log. A user message and a proposal made from the plan's own estimates are
+     * added to today's chat with no Claude call; the review table still gates every write (CF-11).
+     */
+    internal suspend fun addPlannedMeal(slot: String, meal: com.piyushdoorwar.ahaarly.core.chat.PlannedMeal,
+        settings: Settings, now: ZonedDateTime): Boolean {
+        if (meal.items.isEmpty()) return false
+        val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+        val at = now.toInstant().toEpochMilli()
+        val rows = meal.items.map { item ->
+            FoodEntry(id = RecordIds.new(), date = day.toString(), eaten_at = at, eaten_at_offset = now.offset.totalSeconds,
+                meal_type = slot, name = "${item.name} (${item.portion})".take(120), brand = null, quantity = 1.0, unit = "serving",
+                kcal = item.calories, protein_g = item.protein, carbs_g = item.carbohydrate, fat_g = item.fat,
+                fiber_g = item.fiber, nutrients = "{}", confidence = "medium",
+                note = "From your meal plan. Other nutrients are not estimated.", source = "manual",
+                proposal_message_id = null, created_at = at, updated_at = at)
+        }
+        val text = "Had $slot as planned: " + meal.items.joinToString { it.name.lowercase() }
+        val saved = saveLocalTurn("day:$day", day, text.take(200), QuickRead(emptyList(), true), settings, now,
+            localProposalRows = rows, localReply = "From your meal plan. Review before saving.")
+        val message = saved.firstOrNull()?.proposal_message_id ?: return false
+        dao.insertAction(planSlotLink(message, slot, day.toString()))
+        return true
+    }
+
     internal suspend fun saveBarcodeProposal(chat: String, daily: LocalDate?, row: FoodEntry,
         settings: Settings, now: ZonedDateTime, userId: String = RecordIds.new()): FoodEntry {
         require(row.status == "proposed" && row.proposal_message_id == null)

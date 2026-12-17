@@ -30,7 +30,8 @@ class PromptVersionTest {
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {
         val assets = File("src/main/assets")
         val tools = (RequestPlan.logToolNames + RequestPlan.editorToolNames).distinct().sorted()
-        assertEquals(tools.toSet(), assets.listFiles()!!.filter { it.extension == "json" }.map { it.nameWithoutExtension }.toSet())
+        // MP-62: the planner chat's single tool is its own isolated request, not part of the chat baseline.
+        assertEquals(tools.toSet(), assets.listFiles()!!.filter { it.extension == "json" }.map { it.nameWithoutExtension }.toSet() - "planner_meal_plan")
         val blocks = buildList {
             add("chat")
             add(RequestPlan.system().toString())

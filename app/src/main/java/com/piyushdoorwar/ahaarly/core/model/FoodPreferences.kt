@@ -21,6 +21,8 @@ object PreferenceCatalog {
     val focuses = linkedMapOf("high_protein" to "High protein", "high_fiber" to "High fiber",
         "low_fat" to "Low fat", "low_sugar" to "Low sugar", "low_sodium" to "Low sodium",
         "whole_foods" to "Whole foods")
+    /** MP-61: the meals I plan, which become the Meal plan tab's slot tabs. */
+    val mealSlots = linkedMapOf("breakfast" to "Breakfast", "lunch" to "Lunch", "snack" to "Snack", "dinner" to "Dinner")
     val cuisines = linkedMapOf(
         "indian_north" to "Indian North", "indian_south" to "Indian South",
         "indian_west" to "Indian West", "indian_east" to "Indian East",
@@ -87,6 +89,7 @@ data class FoodPreferences(
     val cuisines: Set<String> = emptySet(),
     val otherCuisine: String = "",
     val avoidedFoods: List<String> = emptyList(),
+    val mealSlots: Set<String> = PreferenceCatalog.mealSlots.keys,
 ) {
     fun withAvoidedFood(raw: String): FoodPreferences {
         val name = raw.trim().take(40)

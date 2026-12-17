@@ -142,6 +142,27 @@ class ClaudeService internal constructor(
         onComplete: suspend (ClaudeReply) -> Unit = {}, onText: (String) -> Unit,
     ) = tagged(route) { streamingReply(sessionToken, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools, purpose, onComplete) }
 
+    /** MP-62/63: the planner chat is one isolated call with one tool; the food chat is never attached. */
+    internal suspend fun plan(sessionToken: String, route: Route, system: String, userMessage: String,
+        onComplete: suspend (ClaudeReply) -> Unit = {}): ClaudeReply = tagged(route) {
+        withContext(Dispatchers.IO) {
+            val params = MessageCreateParams.builder()
+                .putAdditionalHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+                .putAdditionalHeader("Ahaarly-Purpose", DEFAULT_PURPOSE)
+                .model(route.model)
+                .maxTokens(4096)
+                .system(system)
+                .addUserMessage(userMessage)
+                .tools(listOf(tool("planner_meal_plan")))
+                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
+                .build()
+            val client = connect(sessionToken, DEFAULT_PURPOSE)
+            try {
+                executeStreamingCollect(client, params).also { withContext(NonCancellable) { onComplete(it) } }
+            } finally { client.close() }
+        }
+    }
+
     /** SC-06: isolated one-shot server search. Never attach chat, profile, photos or log. */
     internal suspend fun searchBarcode(sessionToken: String, route: Route, barcode: String,
         onComplete: suspend (ClaudeReply) -> Unit = {}): MyFood? = tagged(route) {

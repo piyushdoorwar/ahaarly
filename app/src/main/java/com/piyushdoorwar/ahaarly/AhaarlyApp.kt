@@ -114,6 +114,7 @@ class AppContainer internal constructor(
     }
     internal val savedFoodFeedback by lazy { SavedFoodFeedback() }
     val settings by lazy { SettingsStore(app) }
+    internal val mealPlanStore by lazy { com.piyushdoorwar.ahaarly.data.prefs.FixedMealPlanStore(app) }
     internal val syncSettings by lazy { SyncSettingsTracker(database, settings) }
     internal val syncSource by lazy { RoomSyncSource(database, syncSettings, photos, app.cacheDir) }
     val telemetry by lazy { AppTelemetry(app, settings) }

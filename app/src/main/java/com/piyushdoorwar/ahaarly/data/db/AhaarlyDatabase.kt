@@ -206,6 +206,11 @@ interface DayDao {
     suspend fun mealPlanEntries(): List<FoodEntry>
     @Query("SELECT DISTINCT f.* FROM food_entry f JOIN chat_action a ON a.message_id = f.proposal_message_id JOIN message m ON m.id = a.message_id WHERE a.type = 'plan_meal_response' AND (f.status != 'proposed' OR m.proposal_resolution IS NULL)")
     fun observeMealPlanEntries(): Flow<List<FoodEntry>>
+    /** MP-65/66: the Meal plan tab's own links, derived from rows, never from a stored flag. */
+    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type = 'plan_slot_response' ORDER BY m.created_at, a.id")
+    fun observeSlotLinks(): Flow<List<ChatActionRow>>
+    @Query("SELECT DISTINCT f.* FROM food_entry f JOIN chat_action a ON a.message_id = f.proposal_message_id JOIN message m ON m.id = a.message_id WHERE a.type = 'plan_slot_response' AND (f.status != 'proposed' OR m.proposal_resolution IS NULL)")
+    fun observeSlotEntries(): Flow<List<FoodEntry>>
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'plan_meal_request'")
     suspend fun clearPlanMealRequest(message: String)
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'plan_nudge'")

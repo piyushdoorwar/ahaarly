@@ -141,7 +141,7 @@ internal object MealPlanning {
 
     /** MP-21: reject invalid plans before displaying or persisting anything. */
     fun validate(plan: MealPlan, today: LocalDate, defaultDay: LocalDate, preferences: FoodPreferences,
-        calorieTarget: Int?, loggedTodayKcal: Double?): SkillValidation<MealPlan> {
+        calorieTarget: Int?, loggedTodayKcal: Double?, enforceFloor: Boolean = true): SkillValidation<MealPlan> {
         val issues = mutableListOf<SkillIssue>()
         fun reject(path: String, reason: String) { issues += SkillIssue("invalid_plan", path, reason) }
         val date = if (plan.foodDate == null) defaultDay else runCatching { LocalDate.parse(plan.foodDate) }.getOrNull()
@@ -218,7 +218,7 @@ internal object MealPlanning {
         }
         val consumed = if (plan.scope == "rest_of_day") loggedTodayKcal?.takeIf { it.isFinite() && it >= 0 } else 0.0
         if (consumed == null) reject("scope", "today's consumed calories are unknown; ask or provide a full-day plan")
-        else if (!(plan.calories + consumed).isFinite() || plan.calories + consumed < floor(calorieTarget))
+        else if (!(plan.calories + consumed).isFinite() || (enforceFloor && plan.calories + consumed < floor(calorieTarget)))
             reject("meals", "planned day must meet the calorie floor of ${floor(calorieTarget).toInt()} kcal with a finite total")
         val items = plan.meals.flatMap { it.items }
         if (listOf(plan.protein, items.sumOf { it.carbohydrate }, items.sumOf { it.fat },

@@ -388,7 +388,9 @@ fun HostedAiIntroScreen(onRedeemVoucher: () -> Unit, onSkip: () -> Unit) {
 internal fun SettingsPage(
     title: String, onBack: (() -> Unit)?, band: String? = null,
     footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = AhaarlySpacing.m,
-    backModifier: Modifier = Modifier, actions: @Composable () -> Unit = {}, items: LazyListScope.() -> Unit,
+    backModifier: Modifier = Modifier, actions: @Composable () -> Unit = {},
+    /** MP-60: content that stays fixed under the header while the list below it scrolls. */
+    fixed: (@Composable () -> Unit)? = null, items: LazyListScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
@@ -407,6 +409,11 @@ internal fun SettingsPage(
             }
             HorizontalDivider(color = colors.border)
         }
+        if (fixed != null) Column(
+            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth()
+                .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+        ) { fixed() }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,

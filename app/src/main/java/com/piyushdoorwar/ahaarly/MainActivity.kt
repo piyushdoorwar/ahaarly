@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels()
     private val foods: MyFoodsViewModel by viewModels()
     private val dashboard: DashboardViewModel by viewModels()
+    private val mealPlan: com.piyushdoorwar.ahaarly.ui.plan.MealPlanViewModel by viewModels()
     private val backup: BackupViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -514,11 +515,11 @@ class MainActivity : ComponentActivity() {
                             onSaved = { auth.syncLocalProfile() },
                         )
                     }
-                    // NV-07: the Meal plan tab, a placeholder that lists plans from my chats.
+                    // NV-07 / MP-60: the Meal plan tab, one fixed plan with its own small chat.
                     composable("meal_plan") {
-                        MealPlanScreen(day, planInChat = { goToTab(AppTab.CHAT) }, openPlan = { chatId, messageId ->
+                        MealPlanScreen(mealPlan, openToday = {
                             if (!day.action.value.busy) {
-                                day.openChat(chatId, messageId)
+                                day.openToday()
                                 goToTab(AppTab.CHAT)
                             }
                         })

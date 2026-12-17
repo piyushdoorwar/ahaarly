@@ -41,6 +41,10 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
         Text("Food preferences", style = MaterialTheme.typography.titleMedium)
         Text("Optional. Allergies and dietary restrictions are for meal planning, not a guarantee that food is safe. Check ingredients yourself.",
             color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        // MP-61: at least one meal stays selected; these become the Meal plan tab's slot tabs.
+        PreferenceChips("Meals I plan", PreferenceCatalog.mealSlots, value.mealSlots, enabled) {
+            if (it.isNotEmpty()) onChange(value.copy(mealSlots = it))
+        }
         PreferenceChips("Allergies", PreferenceCatalog.allergies, value.allergies, enabled) {
             onChange(value.copy(allergies = it))
         }
