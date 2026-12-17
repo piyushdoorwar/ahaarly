@@ -618,6 +618,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 throw e
             } catch (e: Exception) {
                 val failure = claudeFailure(e)
+                failure.httpStatus?.let { container.reportUnauthorizedSession(it, sessionToken) }
                 container.telemetry.recordClaudeError("day_chat", e, failure)
                 if (ReplyFailure.showsDetail(failure.reason)) _failureDetails.update { it + (requestId to claudeError(e)) }
                 failure.reason

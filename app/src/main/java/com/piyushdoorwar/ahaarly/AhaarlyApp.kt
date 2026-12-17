@@ -78,6 +78,8 @@ class AppContainer internal constructor(
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO + backgroundHandler)
     internal val creditsRefreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     internal val insufficientCreditsRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** X-4: every authoritative 401 across AI, credits, vouchers, and catalog flows routes here. */
+    internal val unauthorizedSessions = MutableSharedFlow<Pair<Int, String>>(extraBufferCapacity = 4)
 
     internal fun requestCreditsRefresh() {
         creditsRefreshRequests.tryEmit(Unit)
@@ -85,6 +87,12 @@ class AppContainer internal constructor(
 
     internal fun requestInsufficientCreditsPrompt() {
         insufficientCreditsRequests.tryEmit(Unit)
+    }
+
+    internal fun reportUnauthorizedSession(statusCode: Int, sessionToken: String) {
+        if (com.piyushdoorwar.ahaarly.core.auth.AuthPolicy.isAuthoritativeSignOutStatus(statusCode) && sessionToken.isNotBlank()) {
+            unauthorizedSessions.tryEmit(statusCode to sessionToken)
+        }
     }
 
     val database by lazy {

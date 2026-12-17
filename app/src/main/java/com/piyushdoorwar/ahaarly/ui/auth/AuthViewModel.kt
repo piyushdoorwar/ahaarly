@@ -59,6 +59,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 clearLocalSession("Your saved sign-in expired. Please sign in again.")
             }
         }
+        viewModelScope.launch {
+            container.unauthorizedSessions.collect { (statusCode, token) ->
+                rejectSession(statusCode, token)
+            }
+        }
     }
 
     private suspend fun restoreSavedSession() {

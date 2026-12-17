@@ -492,6 +492,21 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task ADM_1_mcp_identity_cannot_approve_its_own_draft()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        var draft = await Tool(admin, "add_product", CatalogFixtures.Product);
+        var id = draft.GetProperty("draftId").GetString()!;
+        var approval = await Rpc(admin, "tools/call", new { name = "approve_draft", arguments = new { draft_id = id } });
+        Assert.True(approval.GetProperty("isError").GetBoolean());
+        using var phone = await PhoneAsync(harness, google);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+    }
+
+    [Fact]
     public async Task SC_21_search_pages_keep_matching_results_and_return_fifty_at_a_time()
     {
         await using var harness = await TestOrigin.CreateAsync();

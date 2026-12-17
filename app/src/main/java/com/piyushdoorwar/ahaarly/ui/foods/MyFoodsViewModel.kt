@@ -993,6 +993,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     throw e
                 } catch (e: Exception) {
                     val failure = claudeFailure(e)
+                    failure.httpStatus?.let { container.reportUnauthorizedSession(it, sessionToken) }
                     qualityOutcome = "provider_failure"
                     qualityError = failure.reason
                     container.telemetry.recordClaudeError("my_foods", e, failure)
