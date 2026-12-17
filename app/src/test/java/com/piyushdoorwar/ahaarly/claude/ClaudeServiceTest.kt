@@ -259,11 +259,17 @@ class ClaudeServiceTest {
     @Test fun `spec 14 title uses the summary model at low effort with no tools`() = runBlocking {
         val request = LinkedBlockingQueue<String>()
         val requestHeaders = LinkedBlockingQueue<List<String>>()
-        withServer("/v1/messages", response = { _, exchange ->
+        val sseTitle = listOf(
+            """{"type":"message_start","message":{"id":"msg_title","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":20,"output_tokens":0}}}""",
+            """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
+            """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Invented oat breakfast"}}""",
+            """{"type":"content_block_stop","index":0}""",
+            """{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":5}}""",
+            """{"type":"message_stop"}""",
+        ).joinToString("") { "event: ${Json.parseToJsonElement(it).jsonObject.getValue("type").jsonPrimitive.content}\ndata: $it\n\n" }
+        withServer("/v1/messages", contentType = "text/event-stream", response = { _, exchange ->
             request.add(exchange.requestBody.bufferedReader().use { it.readText() })
-            """{"id":"msg_title","type":"message","role":"assistant","model":"claude-haiku-5-5",
-                "content":[{"type":"text","text":"Invented oat breakfast"}],"stop_reason":"end_turn","stop_sequence":null,
-                "usage":{"input_tokens":20,"output_tokens":5}}""".trimIndent()
+            sseTitle
         }, onRequest = { exchange ->
             requestHeaders.add(listOf(
                 exchange.requestHeaders.getFirst("Authorization").orEmpty(),
@@ -279,6 +285,7 @@ class ClaudeServiceTest {
             assertEquals("title", headers[2])
             val body = Json.parseToJsonElement(requireNotNull(request.poll(5, TimeUnit.SECONDS))).jsonObject
             assertEquals("claude-haiku-5-5", body.getValue("model").jsonPrimitive.content)
+            assertEquals("true", body.getValue("stream").jsonPrimitive.content)
             assertTrue("tools" !in body)
             assertEquals("low", body.getValue("output_config").jsonObject.getValue("effort").jsonPrimitive.content)
             assertEquals("Invented oat breakfast", reply.blocks[0].jsonObject.getValue("text").jsonPrimitive.content)
