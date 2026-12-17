@@ -1,5 +1,6 @@
 {
   "enforced": false,
+  "internal_track_before_acceptance": true,
   "source_sha256": null,
   "tested_on": null,
   "device": null,

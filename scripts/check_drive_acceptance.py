@@ -54,6 +54,15 @@ def problems(evidence, expected):
             errors.append(name + " not passed")
     return errors
 
+def play_upload_allowed(evidence):
+    """DS-24a (relaxed 2026-12-17): the signed AAB goes to Play's internal track when the gate is
+    enforced, or while unenforced with the operator's explicit internal_track_before_acceptance.
+    Anything else, including missing or invalid evidence, skips the Play upload."""
+    if not isinstance(evidence, dict):
+        return False
+    return evidence.get("enforced") is True or evidence.get("internal_track_before_acceptance") is True
+
+
 def enforced(evidence):
     """DS-24a: only an explicit false defers the gate; missing or invalid evidence blocks."""
     return not (isinstance(evidence, dict) and evidence.get("enforced") is False)
@@ -79,7 +88,15 @@ def previously_enforced(root=ROOT):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fingerprint", action="store_true", help="print current code fingerprint for the device checklist")
+    parser.add_argument("--play-upload", action="store_true", help="print true or false: may the release upload the AAB to Play's internal track (DS-24a)")
     args = parser.parse_args()
+    if args.play_upload:
+        try:
+            allowed = play_upload_allowed(json.loads(EVIDENCE.read_text()))
+        except (OSError, ValueError):
+            allowed = False
+        print("true" if allowed else "false")
+        return 0
     expected = fingerprint()
     if args.fingerprint:
         print(expected)
@@ -96,7 +113,7 @@ def main():
     if errors:
         if not enforced(evidence if isinstance(evidence, dict) else None):
             # DS-24a: site releases warn until the gate is enforced before the first Play upload.
-            print("DS-24 WARNING: device acceptance is not enforced yet (DS-24a). Enforce it before any Play upload. Missing:")
+            print("DS-24 WARNING: device acceptance is not enforced yet (DS-24a). Enforce it before promoting beyond Play internal testing. Missing:")
             for error in errors:
                 print(" - " + error)
             return 0

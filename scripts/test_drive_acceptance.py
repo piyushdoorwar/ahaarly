@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
-from check_drive_acceptance import CHECKS, enforced, problems, previously_enforced, main
+from check_drive_acceptance import CHECKS, enforced, play_upload_allowed, problems, previously_enforced, main
 
 class AcceptanceTest(unittest.TestCase):
     def test_pending_evidence_blocks_release(self):
@@ -60,6 +60,29 @@ class AcceptanceTest(unittest.TestCase):
         self.assertTrue(enforced({}))
         self.assertTrue(enforced({"enforced": "false"}))
         self.assertTrue(enforced(None))
+
+    def test_DS_24a_play_upload_runs_when_enforced_or_internal_flag_set(self):
+        self.assertTrue(play_upload_allowed({"enforced": True}))
+        self.assertTrue(play_upload_allowed({"enforced": False, "internal_track_before_acceptance": True}))
+        self.assertFalse(play_upload_allowed({"enforced": False}))
+        self.assertFalse(play_upload_allowed({"enforced": False, "internal_track_before_acceptance": "true"}))
+        self.assertFalse(play_upload_allowed({}))
+        self.assertFalse(play_upload_allowed(None))
+
+    def test_DS_24a_play_upload_flag_prints_true_or_false(self):
+        for value, expected in ((dict(enforced=False, internal_track_before_acceptance=True), "true"),
+                                (dict(enforced=False), "false")):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "evidence.json"
+                path.write_text(json.dumps(value))
+                with patch("check_drive_acceptance.EVIDENCE", path), patch("sys.argv", ["check_drive_acceptance.py", "--play-upload"]), \
+                     patch("builtins.print") as printed:
+                    self.assertEqual(0, main())
+                    printed.assert_called_once_with(expected)
+        with patch("check_drive_acceptance.EVIDENCE", Path(tempfile.gettempdir()) / "no-such-evidence.json"), \
+             patch("sys.argv", ["check_drive_acceptance.py", "--play-upload"]), patch("builtins.print") as printed:
+            self.assertEqual(0, main())
+            printed.assert_called_once_with("false")
 
 if __name__ == "__main__":
     unittest.main()

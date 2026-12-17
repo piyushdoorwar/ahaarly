@@ -81,11 +81,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/check_drive_acceptance.py
-          if jq -e '.enforced == true' spec/drive-sync-acceptance.json >/dev/null; then
-            echo 'enabled=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'enabled=false' >> "$GITHUB_OUTPUT"
-          fi
+          # DS-24a: Play internal testing when enforced, or unenforced with the operator's internal-track flag.
+          echo "enabled=$(python3 scripts/check_drive_acceptance.py --play-upload)" >> "$GITHUB_OUTPUT"
       - name: Verify Nutrition Insights remains disabled (LI-22)
         run: python3 scripts/check_label_insights_release.py
 
