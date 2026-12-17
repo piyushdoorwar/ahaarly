@@ -194,7 +194,7 @@ function fieldControl(d) {
         else review.removeAttribute("aria-describedby");
       }
     }
-    if (["editDrink", "serving", "rename", "barcode","customGlass"].includes(ui.modal?.id)) {
+    if (["editDrink", "serving", "rename", "barcode"].includes(ui.modal?.id)) {
       const footer = app.querySelector(".dialog [data-drink-proposal-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.type === "drinkProposalFooter");
       if (footer && updated) {
@@ -1219,6 +1219,13 @@ function go(page, data = {}) {
   if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
 }
 function back(force = false) {
+  // PR-16/18: Back on a Profile page returns to the overview; unsaved edits ask first.
+  if (ui.page === "profile" && ui.data?.section) {
+    if (ui.modal) { dispatch(["close"]); return; }
+    const reason = V.busyReason(ui); if (reason) { notify(reason); return; }
+    if (!force && V.dirtyPage(state, ui)) { open("discardChanges", { profileOverview: true }); return; }
+    ui.fields = {}; ui.data = {}; return;
+  }
   if(!force&&ui.draftDesign){
     if(ui.modal){dispatch(["close"]);return;}
     const reason=V.busyReason(ui);if(reason){notify(reason);return;}
@@ -2059,7 +2066,7 @@ function dispatch(action) {
       }
       break;
     case "back": back(); break;
-    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.tab)switchTab(m.data.tab,m.data.tabData,true);else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
+    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.profileOverview){close(true);ui.fields={};ui.data={};}else if(m.data?.tab)switchTab(m.data.tab,m.data.tabData,true);else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
     case "togglePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)ui.termsGate.checked=!!a;break;
     case "declinePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)declineTermsFixture();break;
     case "acceptPreviewTerms": if(m.id==="termsAcceptance")startTermsFixture();break;
@@ -2706,22 +2713,27 @@ function dispatch(action) {
       if(!name||name.length>40||old.length>=30||old.some(x=>x.toLowerCase()===name.toLowerCase())){notify("Enter a new food name, up to 40 characters.");break;}
       ui.fields.avoidedFoods=[...old,name];delete ui.fields.avoidedDraft;break;
     }
+    case "profileOpen": if (ui.page === "profile" && !ui.busy && ["personal","targets","food"].includes(a)) ui.data = { ...ui.data, section: a }; break;
+    case "profileGlass": if (ui.page === "profile" && !ui.busy) ui.fields.glassMl = a; break;
     case "saveProfile": {
       if (ui.busy || !V.dirtyPage(state,ui)) break;
       const reason = V.profileBlockReason({...state.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields,"notes")});
       if (reason) { notify(reason); break; }
       const changed = Object.fromEntries(Object.entries(ui.fields).filter(([key]) => profileKeys.has(key)));
+      const glass = ui.fields.glassMl === undefined ? null : V.amount(ui.fields.glassMl);
       for (const key of ["year","calories","protein","fluids","steps"]) if (changed[key] !== undefined)
         changed[key] = String(changed[key]).trim() ? Number(changed[key]) : null;
       delete ui.profileSaveError;
       simulate("profileSave", (online,mode) => {
         const next={...state,profile:{...state.profile,...changed}};
+        if (glass != null) next.settings = { ...state.settings, quickGlassMl: glass };
         try {
           if(mode==="profile-save-failure")throw Error("fixture");
           localStorage.setItem(storageKey,JSON.stringify(next));
         }catch{ui.profileSaveError="Couldn't save your profile. Your edits are unchanged. Try again.";return;}
         state=next;
-        if (ui.page === "profile") back(true);
+        // PR-18: after Save, a page returns to the overview with its edits committed.
+        if (ui.page === "profile") { ui.fields = {}; ui.data = {}; }
         notify("Profile saved locally");
       });
       break;
@@ -2740,11 +2752,6 @@ function dispatch(action) {
       break;
     case "removeKey": startKeyRemovalFixture(m); return;
     case "setPreference": if(ui.page==="settings"&&V.validPreviewPreference(a,b))savePreference(a,b);break;
-    case "saveCustomGlass": {
-      const input=draft.glass??V.glassSize(state.settings);
-      if(m.id==="customGlass"&&!ui.busy&&!V.glassSizeReason(input)){close();savePreference("quickGlassMl",V.amount(input));}
-      break;
-    }
     case "toggle":
       if (V.preferenceSwitches[a]) savePreference(a, !(state.settings[a] ?? true));
       else if (a === "updates") {

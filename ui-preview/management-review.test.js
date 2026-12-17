@@ -47,7 +47,7 @@ test("MP-01..04 structured preferences preserve unknown IDs and don't infer coun
  assert.deepEqual(V.toggleProfileChoice({allergies:["future_id","milk"]},"allergies","milk"),["future_id"]);
  assert.equal(V.toggleProfileChoice({diet:"vegan"},"diet","jain"),"jain");
  assert.ok(V.countryChoices("India").some(([code])=>code==="IN"));
- const view=V.page(s,{page:"profile",data:{},fields:{}});assert.ok(nodes(view).some(n=>n.label==="Peanuts"));assert.ok(view.footer.some(n=>n.type==="profileSave"));
+ const view=V.page(s,{page:"profile",data:{section:"food"},fields:{}});assert.ok(nodes(view).some(n=>n.label==="Peanuts"));assert.ok(view.footer.some(n=>n.type==="profileSave"));
  assert.ok(V.profileBlockReason({notes:"x".repeat(301),notesEdited:true}));assert.equal(V.profileBlockReason({notes:"x".repeat(301)}),"");
 });
 

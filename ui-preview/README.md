@@ -150,7 +150,7 @@ ST-20/21/PK-19 Settings review: select a glass preset or Custom, enter 0 then a 
 
 ## Cross-surface acceptance
 
-See [coverage.md](coverage.md) for the screen/overlay inventory and open gates. The normal visual workflow now also exercises glass size, photo retention and packaged-food saving. The authenticated SC-22 fixture and public origin Playwright suite load a separate draft stylesheet only on loopback for WS-11/12 screenshots. Production styles and public routes are unchanged. Inspect CI artifacts before approving draft design choices.
+See [coverage.md](coverage.md) for the screen/overlay inventory and open gates. The normal visual workflow now also exercises photo retention and packaged-food saving in Settings, and glass size in Profile > Daily targets. The authenticated SC-22 fixture and public origin Playwright suite load a separate draft stylesheet only on loopback for WS-11/12 screenshots. Production styles and public routes are unchanged. Inspect CI artifacts before approving draft design choices.
 
 WS-13: public website refreshed to match the current Day Chat header, plus attachment chooser, review receipt and updated feature/install copy, with illustrated Dashboard/My Foods. The public E2E screenshot suite now checks the actual site CSS, not a draft overlay. Admin real-form contrast checks cover both themes. App preview remains separate; native draft choices are unchanged.
 
@@ -185,3 +185,4 @@ Credits ring acceptance (NV-12): the ring on the right of the chat header shows 
 ## Still to design
 
 - **Meal plan (bottom tab):** built as MP-60..69 (fixed plan table, slot tabs, small planner chat). Day-by-day planning for other dates is out of scope.
+PR-16..19 / ST-25 preview: open Profile for the overview (Personal information, Daily targets, Food preferences). Edit a value on one page, go Back (Keep editing or Discard), and Save changes saves every page's edits. Glass size is under Daily targets. Settings lists Legal just above Account management, and the Dashboard header Edit targets icon opens Daily targets. No production change.

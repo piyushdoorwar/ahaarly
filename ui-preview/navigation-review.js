@@ -26,6 +26,9 @@ const PreviewNavigation = (() => {
     if(ui.page==="redeemVoucher")return !!String(ui.fields?.voucherCode||"").trim();
     if(ui.page==="foodChat")return !!(ui.foodMessages?.length||ui.draft||ui.composer||ui.photos?.length);
     if(ui.page!=="profile")return false;
+    // PR-17: glass size is part of the shared Profile draft though it is stored as a preference.
+    const glass=ui.fields?.glassMl;
+    if(glass!==undefined&&Number(glass)!==Number(state.settings?.quickGlassMl??250))return true;
     return Object.entries(ui.fields||{}).some(([key,value])=>{
       if(!Object.hasOwn(state.profile,key))return false;
       const old=state.profile[key];

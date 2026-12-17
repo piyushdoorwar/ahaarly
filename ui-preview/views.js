@@ -109,6 +109,7 @@ const Ahaarly = (() => {
       const raw = String(p[key] ?? "").trim();
       if (raw && (!/^[+-]?\d+$/.test(raw) || Number(raw) < min || Number(raw) > max)) return message;
     }
+    if (p.glassMl !== undefined) { const reason = D.glassSizeReason(p.glassMl); if (reason) return reason; }
     return "";
   }
   const profileSave = (s,ui) => node("profileSave", {
@@ -121,8 +122,20 @@ const Ahaarly = (() => {
     field("Activity level", "activity", p.activity, "select", ["", "Sedentary", "Lightly active", "Moderately active", "Very active"]),
     node("structured", {className:"profile-pair"}, [{...field("Calories per day", "calories", p.calories, "number"),suffix:"kcal"}, {...field("Protein per day", "protein", p.protein, "number"),suffix:"g"}]),
     field("Anything else", "notes", p.notes, "textarea"),
-    section("Dashboard targets", {...field("Fluids per day", "fluids", p.fluids, "number"),suffix:"mL"}, field("Steps per day", "steps", p.steps, "number"))
+    {...field("Fluids per day", "fluids", p.fluids, "number"),suffix:"mL"}, field("Steps per day", "steps", p.steps, "number")
   ];
+  // PR-16: one-line summaries on the Profile overview, from the shared draft.
+  const profileSummaries = p => {
+    const n = v => v === "" || v == null ? null : Number(v);
+    const catalog = D.preferenceCatalog;
+    const allergies = (p.allergies || []).length;
+    return {
+      personal: [p.year && "Born " + p.year, p.activity, p.sex].filter(Boolean).join(" · ") || "Not set",
+      targets: [n(p.calories) && number(n(p.calories)) + " kcal", n(p.protein) && number(n(p.protein)) + " g protein",
+        n(p.fluids) && number(n(p.fluids)) + " mL", n(p.steps) && number(n(p.steps)) + " steps"].filter(Boolean).join(" · ") || "Not set",
+      food: [p.diet && catalog.diet[p.diet], allergies && allergies + (allergies === 1 ? " allergy" : " allergies")].filter(Boolean).join(" · ") || "Not set"
+    };
+  };
   function preferenceGroup(p,key,label,busy) {
     const selected=key==="diet"?[p.diet]:key==="mealSlots"?D.planSlots(p):p[key]||[];
     return col(t(label,"titleSmall"),row("preference-chips",Object.entries(D.preferenceCatalog[key]).map(([id,name])=>
@@ -800,7 +813,7 @@ const Ahaarly = (() => {
             : node("dashboardAmount", { value: number(value), unit: m.unit })),
         target ? [meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]),
           note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
-        ] : {...button("Set target", go("profile"), "text", false, "add"), accessibleLabel: "Set " + m.label.toLowerCase() + " target"} // DH-02, as in the app
+        ] : {...button("Set target", ["tab", "profile", { section: "targets" }], "text", false, "add"), accessibleLabel: "Set " + m.label.toLowerCase() + " target"} // DH-02, as in the app
       ]);
     };
     const [calories, protein, hydration, steps] = dashboardMetrics;
@@ -895,7 +908,9 @@ const Ahaarly = (() => {
             ui.stepsRefreshing?node("status",{text:"Refreshing steps…",state:"running",live:true}):stepRead.detail&&node("status",{text:stepRead.detail,state:stepRead.failed?"failed":"waiting",live:true})
           ]), stat(steps, "No step data"))
       ]
-    ], { ...opts, className:"dashboard-screen" + (week ? " dashboard-week" : ""), band: "Nutrition, hydration and activity", preBody: [node("structured", { className: "dashboard-period" }, [period])] });
+    ], { ...opts, className:"dashboard-screen" + (week ? " dashboard-week" : ""), band: "Nutrition, hydration and activity",
+      // PR-19: opens Profile > Daily targets; the Dashboard never edits a target itself.
+      actions: week ? [] : [icon("edit", "Edit targets", ["tab", "profile", { section: "targets" }], true)], preBody: [node("structured", { className: "dashboard-period" }, [period])] });
   }
 
   const privacy = [
@@ -976,10 +991,11 @@ const Ahaarly = (() => {
     ] });
     // Tab screens are destinations: no back arrow. Chat keeps its history menu; Settings is a step inside Profile.
     const plain = ui.page !== "day" && ui.page !== "settings";
-    return { ...view, back: ui.page === "settings" ? view.back : false, leading: plain ? undefined : view.leading,
+    const profilePage = ui.page === "profile" && ui.data?.section;
+    return { ...view, back: ui.page === "settings" || profilePage ? view.back : false, leading: plain ? undefined : view.leading,
       children: food ? [segments, ...view.children] : view.children,
       // Profile's header carries the gear; Settings opens from it (the body no longer repeats it).
-      actions: ui.page === "profile" ? [icon("settings", "Settings", go("settings"))] : view.actions,
+      actions: ui.page === "profile" ? (profilePage ? [] : [icon("settings", "Settings", go("settings"))]) : view.actions,
       footer: [...(view.footer || []), node("tabBar", { items: tabItems(active) })] };
   }
   function pageContent(s, ui) {
@@ -1166,15 +1182,10 @@ const Ahaarly = (() => {
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
           link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
         ])),
-        section("Legal", node("structured", { className: "settings-navigation" }, [
-          link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy"),
-          link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
-        ])),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui)),
-        section("Glass size",t("For quick drink entries.","bodyMedium","muted"),row("wrap",[200,250,300].map(ml=>chip(ml+" mL",ui.busy?null:["setPreference","quickGlassMl",ml],D.glassSize(sx)===ml)),chip("Custom",ui.busy?null:open("customGlass"),![200,250,300].includes(D.glassSize(sx)))),t("Saved size: "+number(D.glassSize(sx))+" mL","label","muted"),preferenceFeedback("quickGlassMl",ui)),
         section("Meal planning",preferenceSwitch("mealPlanSuggestion",sx,ui)),
         section("Packaged foods", preferenceSwitch("savePackagedFoods",sx,ui),preferenceSwitch("showLabelInsights", sx, ui)),
-        section("Privacy", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui)),
+        section("Data sharing", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui)),
         section("About",
           node("version", {
             label: s.installed ? "Version 0.5.0" : "Version 0.4.0",
@@ -1185,6 +1196,10 @@ const Ahaarly = (() => {
           }),
           s.update === "available" && button("Download and install", open("installer"), "primary", true),
           autoUpdateSwitch(sx, ui), link("Source code and licence", "", open("source"))),
+        section("Legal", node("structured", { className: "settings-navigation" }, [
+          link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy"),
+          link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
+        ])),
         section("Account management", t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
@@ -1286,15 +1301,37 @@ const Ahaarly = (() => {
             node("plannerComposer", { text: ui.planText || "", disabled: planning })] });
       }
       case "profile": {
-        const p = { ...s.profile, ...ui.fields };
+        const p = { ...s.profile, glassMl: ui.fields?.glassMl ?? D.glassSize(sx), ...ui.fields };
         const fields = profileFields(p);
-        return screen("Profile", [requiresUpdate(s, ui) && requiredUpdate("Profile changes stay on this phone until you update and sync resumes."),
-          node("structured", { className: "profile-photo" }, [
-            node("structured", {className:"profile-avatar-edit"}, [avatar(s.profile.name, p.photo, true), {...icon("edit","Change photo",ui.busy?null:open("profilePhotoActions")), profileEdit:true}]),
-            compactGroup(t(s.profile.name || "Add your name","large"),node("text",{text:demo.email,style:"bodyMedium",tone:"muted",selectable:true}))]),
-          section("Personal information", fields[0], t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"), node("structured",{className:"profile-pair"},[fields[1],fields[2]]),fields[3]),
-          section("Daily nutrition goals", fields[4]),
-          section("Food preferences",t("Optional. Allergies and dietary restrictions are for meal planning, not a guarantee that food is safe. Check ingredients yourself.","bodyMedium","muted"),
+        const section_ = ui.data?.section || null;
+        const identity = node("structured", { className: "profile-photo" }, [
+          node("structured", {className:"profile-avatar-edit"}, [avatar(s.profile.name, p.photo, true), {...icon("edit","Change photo",ui.busy?null:open("profilePhotoActions")), profileEdit:true}]),
+          compactGroup(t(s.profile.name || "Add your name","large"),node("text",{text:demo.email,style:"bodyMedium",tone:"muted",selectable:true}))]);
+        const notice = requiresUpdate(s, ui) && requiredUpdate("Profile changes stay on this phone until you update and sync resumes.");
+        const open_ = key => ui.busy ? null : ["profileOpen", key];
+        if (!section_) {
+          const sum = profileSummaries(p);
+          // PR-16: a short overview; each row opens its own page inside the Profile tab.
+          return screen("Profile", [notice, identity, node("structured", { className: "settings-navigation" }, [
+            link("Personal information", sum.personal, open_("personal"), "", "person"),
+            link("Daily targets", sum.targets, open_("targets"), "", "dashboard"),
+            link("Food preferences", sum.food, open_("food"), "", "meal-unknown")
+          ])], {...opts,className:"profile-screen profile-overview"});
+        }
+        const glass = D.glassSize({ quickGlassMl: Number(p.glassMl) });
+        const glassChips = [200,250,300].map(ml => chip(ml + " mL", ui.busy ? null : ["profileGlass", ml], Number(p.glassMl) === ml));
+        const pages = {
+          personal: ["Personal information", [
+            fields[0], t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"),
+            node("structured",{className:"profile-pair"},[fields[1],fields[2]]), fields[3]]],
+          targets: ["Daily targets", [
+            fields[4], fields.at(-2), fields.at(-1),
+            // PR-17 / ST-20: glass size is edited here and saved with Save changes.
+            t("Glass size for quick drink entries","titleSmall"),
+            row("preference-chips", glassChips),
+            {...field("Glass size", "glassMl", p.glassMl, "decimal"), suffix:"mL"}]],
+          food: ["Food preferences", [
+            t("Optional. Allergies and dietary restrictions are for meal planning, not a guarantee that food is safe. Check ingredients yourself.","bodyMedium","muted"),
             preferenceGroup(p,"mealSlots","Meals I plan",ui.busy),
             preferenceGroup(p,"allergies","Allergies",ui.busy),preferenceGroup(p,"diet","Diet",ui.busy),
             preferenceGroup(p,"addOns","Diet restrictions",ui.busy),preferenceGroup(p,"focus","Focus",ui.busy),
@@ -1303,8 +1340,10 @@ const Ahaarly = (() => {
             t("Foods I avoid","titleSmall"),t("Dislikes, not allergies. Tap a chip to remove it.","label","muted"),
             row("preference-chips",(p.avoidedFoods||[]).map(name=>button(name+" ×",ui.busy?null:["removeAvoided",name],"secondary"))),
             // Same as the app: an inline field with an Add button, no dialog.
-            row("nowrap avoid-add",field("Add a food","avoidedDraft",p.avoidedDraft||""),button("Add",ui.busy?null:["addProfileAvoided"],"text")),fields.at(-2)),
-          fields.at(-1)], {...opts,className:"profile-screen",footer:[profileSave(s,ui)]});
+            row("nowrap avoid-add",field("Add a food","avoidedDraft",p.avoidedDraft||""),button("Add",ui.busy?null:["addProfileAvoided"],"text")),fields[5]]]
+        };
+        const [title, content] = pages[section_] || pages.personal;
+        return screen(title, [notice, content], {...opts,className:"profile-screen profile-page",back:true,footer:[profileSave(s,ui)]});
       }
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
       case "backup": return screen("Backup", [
@@ -1391,7 +1430,6 @@ const Ahaarly = (() => {
     const chat = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
     const proposal = data.message == null ? chat.proposal : chat.messages[data.message]?.proposal;
     switch (id) {
-      case "customGlass": {const input=draft.glass??D.glassSize(s.settings);return modal("Custom glass size",[field("Glass size in mL","glass",input,"decimal"),node("drinkProposalFooter",{reason:D.glassSizeReason(input),field:D.glassSizeReason(input)?"glass":null,label:"Save",action:["saveCustomGlass"]})]);}
       case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
       case "resetDemo": return confirm("Reset preview?", "This replaces your preview data in this browser with the sample records.", "Reset", ["resetDemo"], "danger");
       case "termsAcceptance": {

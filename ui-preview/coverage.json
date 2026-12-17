@@ -160,7 +160,6 @@
       "removeHealthRecord"
     ],
     "Hydration and preferences (DH, ST, HC, UL)": [
-      "customGlass",
       "editDrink",
       "deleteDrink",
       "syncDrinks",

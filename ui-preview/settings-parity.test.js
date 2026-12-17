@@ -1,13 +1,17 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict"),V=require("./views.js");
 const nodes=n=>n?[n,...(n.children||[]).flatMap(nodes)]:[];
-test("ST-20 custom glass size same reason and preset persisted value",()=>{
+test("ST-20 PR-17 glass size lives in Profile > Daily targets with the same reason, and Settings has none",()=>{
  const s=V.seed();assert.equal(V.glassSize(s.settings),250);
  for(const input of ["",0,-1,"NaN",100001])assert.match(V.glassSizeReason(input),/greater than 0/);
  assert.equal(V.glassSizeReason("330,5"),"");
- const m={id:"customGlass",draft:{glass:"0"}};
- assert.match(nodes(V.overlay(s,{modal:m})).find(n=>n.type==="drinkProposalFooter").reason,/greater than 0/);
- m.draft.glass="330,5";assert.equal(nodes(V.overlay(s,{modal:m})).find(n=>n.type==="drinkProposalFooter").reason,"");
+ const ui={page:"profile",data:{section:"targets"},fields:{glassMl:"0"}};
+ const save=()=>V.page(s,ui).footer.find(n=>n.type==="profileSave");
+ assert.match(save().reason,/greater than 0/);
+ ui.fields.glassMl="330,5";assert.equal(save().reason,"");
+ assert.ok(nodes(V.page(s,{page:"profile",data:{section:"targets"},fields:{}})).some(n=>n.label==="250 mL"));
+ const settings=nodes(V.page(s,{page:"settings",data:{}}));
+ assert.ok(!settings.some(n=>n.title==="Glass size"));
  s.settings.quickGlassMl=330.5;
  assert.ok(nodes(V.overlay(s,{modal:{id:"editDrink"}})).some(n=>n.label==="330.5 mL"));
 });
@@ -18,8 +22,8 @@ test("ST-21 persisted Settings fields lock and show scoped retry",()=>{
  assert.ok(n.filter(n=>n.type==="switch").every(n=>!n.action));
  assert.equal(V.validPreviewPreference("retention","forever maybe"),false);
  assert.equal(V.validPreviewPreference("quickGlassMl","250"),false);
- delete ui.busy;ui.preferenceErrors={quickGlassMl:{wanted:300,message:"Couldn't save glass size. Try again."}};
- assert.ok(nodes(V.page(s,ui)).some(n=>n.label==="Retry"&&n.action[1]==="quickGlassMl"));
+ delete ui.busy;ui.preferenceErrors={retention:{wanted:"7 days",message:"Couldn't save photo retention. Try again."}};
+ assert.ok(nodes(V.page(s,ui)).some(n=>n.label==="Retry"&&n.action[1]==="retention"));
 });
 test("PK-19 packaged save preference sets initial choice, explicit choice overrides and saved match cannot duplicate",()=>{
  const s=V.seed(),m={id:"packaged",data:{food:V.product},draft:{}};
