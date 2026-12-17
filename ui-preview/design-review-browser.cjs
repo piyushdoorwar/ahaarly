@@ -241,7 +241,8 @@ async function run(){
       await ta.getByRole("heading",{name:"Daily targets",exact:true}).waitFor();
       await ta.getByRole("button",{name:"Back",exact:true}).click();await profile();
       await settings();await tab("Food log").click();await tab("Profile").click();await profile();
-      await tabPage.keyboard.press("Escape");await ta.getByRole("heading",{name:"Food log",exact:true}).first().waitFor();
+      await tabPage.keyboard.press("Escape");await ta.locator(".food-log-totals").waitFor();
+      assert.equal(await tab("Food log").getAttribute("aria-current"),"page");
     }finally{await tabPage.close();}
     // DC-07a: observe the initial rendered position before a smooth animation could finish.
     const chatPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"no-preference"});
@@ -254,11 +255,11 @@ async function run(){
       });
       await chatPage.reload();
       const ca=chatPage.locator("#app");
-      const body=ca.locator(".body");
+      const body=ca.locator(".app:not(.screen-fade-out) .body");
       const atEnd=()=>body.evaluate(e=>e.scrollHeight-e.clientHeight-e.scrollTop<=2);
       await body.waitFor();assert.equal(await atEnd(),true);
       const tab=name=>ca.getByRole("navigation",{name:"Main"}).getByRole("button",{name,exact:true});
-      await body.hover();await chatPage.mouse.wheel(0,-500);await chatPage.waitForFunction(()=>document.querySelector("#app .body").scrollTop<document.querySelector("#app .body").scrollHeight-document.querySelector("#app .body").clientHeight-100);
+      await body.hover();await chatPage.mouse.wheel(0,-500);await chatPage.waitForFunction(()=>document.querySelector("#app .app:not(.screen-fade-out) .body").scrollTop<document.querySelector("#app .app:not(.screen-fade-out) .body").scrollHeight-document.querySelector("#app .app:not(.screen-fade-out) .body").clientHeight-100);
       const position=await body.evaluate(e=>e.scrollTop);
       await tab("Dashboard").click();await tab("Chat").click();
       assert.ok(Math.abs((await body.evaluate(e=>e.scrollTop))-position)<=2);
