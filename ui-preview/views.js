@@ -972,6 +972,22 @@ const Ahaarly = (() => {
       row("auth-links",button("Terms of Service",busy?null:open("terms"),"text"),button("Privacy Policy",busy?null:open("privacyPolicy"),"text"))
     ])],{className:"sign-in auth-draft"});
   }
+  // NV-12: share of credits left = balance (after holds and debt) over the granted total of the
+  // unexpired lots that still hold credit. Colour never carries the state alone; the label does.
+  function creditsRing(summary) {
+    if (!summary || !Number.isFinite(summary.balanceMicro)) return { state: "unknown", percent: null, label: "Credits, not loaded. Open Credits" };
+    const granted = (summary.lots || []).filter(l => l.remainingMicro > 0).reduce((n, l) => n + (Number(l.initialMicro) || 0), 0);
+    const percent = granted > 0 && summary.balanceMicro > 0 ? Math.max(0, Math.min(100, Math.floor(summary.balanceMicro * 100 / granted))) : 0;
+    if (percent <= 0 || summary.balanceMicro <= 0) return { state: "none", percent: 0, label: "Credits: none left. Open Credits" };
+    if (percent <= 10) return { state: "low", percent, label: "Credits: " + percent + "% left, running low. Open Credits" };
+    return { state: "ok", percent, label: "Credits: " + percent + "% left. Open Credits" };
+  }
+  // Preview fixtures for the ring's states, chosen with the Connections control.
+  const creditsFixture = mode => ({
+    "credits-unknown": null,
+    "credits-low": { balanceMicro: 16000000, lots: [{ initialMicro: 200000000, remainingMicro: 16000000 }] },
+    "credits-none": { balanceMicro: 0, lots: [] }
+  })[mode] ?? { balanceMicro: 125000000, lots: [{ initialMicro: 200000000, remainingMicro: 125000000 }] };
   // Five bottom tabs (Dashboard, Food log, Chat, Meal plan, Profile). Chat sits in the centre.
   // Food log and My Foods share the Food log tab through a segmented control.
   const tabOf = { dashboard: "dashboard", foodLog: "food", foods: "food", day: "chat", mealPlan: "plan", profile: "profile", settings: "profile" };
@@ -1050,8 +1066,8 @@ const Ahaarly = (() => {
           chatStatus(busy, ui.error)
         ], {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
-          leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("new-chat", "New chat", ["newChat"])),
-          actions: [icon("list", "History", open("menu"))],
+          leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
+          actions: [node("creditsRing", { ...creditsRing(creditsFixture(ui.mode)), action: go("credits") })],
           footer: [compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
             t("Check estimates before you save.", "label", "muted"))]
         });
@@ -1205,8 +1221,8 @@ const Ahaarly = (() => {
         section("Account management", t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
-      case "credits": return screen("Credits", [
-        statusCard(statusHeading("Available balance", "125 credits"),
+      case "credits": { const summary = creditsFixture(ui.mode); return screen("Credits", [
+        statusCard(statusHeading("Available balance", summary ? Math.max(0, Math.floor(summary.balanceMicro / 1e6)) + " credits" : "Not loaded"),
           infoNote("Credits are Ahaarly's unit and have no cash value.")),
         button("Redeem voucher", ["go", "redeemVoucher", {
           termsAccepted: false, currentTermsVersion: "2026-12-16"
@@ -1219,12 +1235,13 @@ const Ahaarly = (() => {
           row("between", t("Meal photo", "bodyMedium"), t("0.45 credits", "bodyMedium", "muted")),
           row("between", t("Barcode web search", "bodyMedium"), t("Not measured", "bodyMedium", "muted"))),
         section("Credit lots",
-          row("between", col(t("Voucher", "bodyMedium"), t("Expires 15 Jan 2027", "bodyMedium", "muted")),
-            t("125.00 credits", "bodyMedium", "muted"))),
+          summary?.lots.length ? summary.lots.map(lot => row("between", col(t("Voucher", "bodyMedium"), t("Expires 15 Jan 2027", "bodyMedium", "muted")),
+            t((lot.remainingMicro / 1e6).toFixed(2) + " credits", "bodyMedium", "muted")))
+            : t(summary ? "No credits left. Redeem a voucher to add some." : "Refresh to load your credit lots.", "bodyMedium", "muted")),
         link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
       ], {...opts, className:"settings-subpage", actions: [
         // UC-01 / UC-07: refresh is a header action, not a button in the balance card.
-        icon("refresh", "Refresh credits", ui.busy ? null : ["refreshCredits"], true)]});
+        icon("refresh", "Refresh credits", ui.busy ? null : ["refreshCredits"], true)]}); }
       case "redeemVoucher": {
         const data = ui.data || {};
         const needsTerms = !data.termsAccepted;
@@ -1411,11 +1428,12 @@ const Ahaarly = (() => {
           if (offset < 0) return [];
           return [link(c.title, m.text.slice(Math.max(0, offset - 28), offset + 112), ["selectChat", c.id, index])];
         })) : [];
-        // History sheet, opened from the chat header's right-hand icon. New chat lives on the left of the header.
-        return modal("History", [
-          node("structured", { className: "drawer-actions col history-head" }, [
-            t("History", "title"),
-            node("chatSearch", { value: draft.query || "", active: !!draft.searchActive })
+        // NV-04: the chat drawer opens from the start edge with search, New chat and the chats.
+        return modal("", [
+          node("drawerBrand"),
+          node("structured", { className: "drawer-actions col" }, [
+            node("chatSearch", { value: draft.query || "", active: !!draft.searchActive }),
+            node("drawerAction", { label: "New chat", name: "new-chat", action: ["newChat"] })
           ]),
           t("Chats", "label drawer-chats-label", "muted"),
           node("filter", { key: "query" }, [
@@ -1426,7 +1444,7 @@ const Ahaarly = (() => {
             }),
             matches, !chats.length && !matches.length && t("No matching chats.")
           ])
-        ], "drawer", { side: "end" });
+        ], "drawer");
       }
       case "chatOptions": {
         const selected = s.chats.find(c => c.id === data.id);
@@ -2012,7 +2030,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, creditsRing, creditsFixture, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

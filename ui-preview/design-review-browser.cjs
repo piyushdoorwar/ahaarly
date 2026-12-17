@@ -68,8 +68,12 @@ async function run(){
       const stack=await polishPage.locator("#app .starters").boundingBox();
       const prompt=await polishPage.locator("#app .centered").boundingBox();
       assert.ok(Math.abs(stack.x+stack.width/2-prompt.x-prompt.width/2)<1);
-      // NV-02: History opens from the chat header; destinations live in the bottom bar, not this sheet.
-      await polishPage.getByRole("button",{name:"History",exact:true}).click();
+      // NV-04: Menu opens the chat drawer from the left; destinations live in the bottom bar, not the drawer.
+      await polishPage.getByRole("button",{name:"Menu",exact:true}).click();
+      const drawerBox=await polishPage.getByRole("dialog",{name:"Chat menu"}).boundingBox();
+      const appBox=await polishPage.locator("#app").boundingBox();
+      assert.ok(Math.abs(drawerBox.x-appBox.x)<=1,"NV-04 the drawer opens from the start edge");
+      await polishPage.getByRole("dialog",{name:"Chat menu"}).getByRole("button",{name:"New chat",exact:true}).waitFor();
       const history=polishPage.locator(".drawer .dialog-body > [data-filter]");
       assert.equal(await history.evaluate(e=>getComputedStyle(e).scrollbarWidth),"none");
       assert.equal(await history.evaluate(e=>getComputedStyle(e).overflowY),"auto");

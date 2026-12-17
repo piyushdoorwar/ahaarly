@@ -173,11 +173,16 @@
 .version-row .icon-button { color: var(--muted); }
 
 .drawer .dialog { width: min(360px, 90%); }
-/* History opens from the right, beside the chat header's history icon (preview). */
-.overlay.drawer.end { justify-content: flex-end; }
-.overlay.drawer.end .dialog { border-radius: 16px 0 0 16px; }
-.history-head { padding-top: var(--space-s); }
-.history-head .title { font-size: 20px; line-height: 26px; font-weight: 600; }
+/* NV-12: credits ring in the chat header. The number is a fixed-size icon annotation. */
+.credits-ring { position: relative; color: var(--accent); }
+.credits-ring.low { color: var(--warning); }
+.credits-ring.none { color: var(--danger); }
+.credits-ring-svg { width: 28px; height: 28px; transform: rotate(-90deg); }
+.credits-ring-svg circle { fill: none; stroke-width: 3; }
+.credits-ring-track { stroke: var(--border); }
+.credits-ring.none .credits-ring-track { stroke: var(--danger); }
+.credits-ring-arc { stroke: currentColor; stroke-linecap: round; }
+.credits-ring-value { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
 .drawer .dialog-body { padding: 8px 16px 0; gap: 0; min-height: 0; overflow: hidden; }
 .drawer .dialog-body > :not([data-filter]) { flex-shrink: 0; }
 .drawer .link-row > .icon:last-child { display: none; }

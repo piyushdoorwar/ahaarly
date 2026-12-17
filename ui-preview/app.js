@@ -521,6 +521,20 @@ function block(d) {
       if (d.tooltip) bindIconTooltip(button, d.label);
       return button;
     }
+    case "creditsRing": {
+      // NV-12: a 28px ring in a 48px target; the label and tooltip carry the state, not colour.
+      const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("class", "credits-ring-svg"); svg.setAttribute("viewBox", "0 0 28 28"); svg.setAttribute("aria-hidden", "true");
+      const circle = cls => { const c = document.createElementNS(ns, "circle");
+        for (const [k, v] of Object.entries({ cx: 14, cy: 14, r: 12.5, pathLength: 100, class: cls })) c.setAttribute(k, String(v));
+        svg.append(c); return c; };
+      circle("credits-ring-track");
+      if (d.percent > 0) circle("credits-ring-arc").setAttribute("stroke-dasharray", d.percent + " 100");
+      const button = act("icon-button credits-ring " + d.state, d.label, d.action,
+        [svg, d.percent != null && el("span", "credits-ring-value", String(d.percent))]);
+      bindIconTooltip(button, d.label);
+      return button;
+    }
     case "drawerBrand": return add(el("div", "drawer-brand"), [
       block({ type: "mark", filled: true }), el("h2", "", "Ahaarly")
     ]);
@@ -828,7 +842,6 @@ function overlayLayer(overlay, id) {
   const dialog = el("section", "dialog");
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-label", overlay.title || (overlay.kind === "drawer" ? "Chat menu" : "Actions"));
-  if (overlay.side === "end") shade.classList.add("end");
   dialog.tabIndex = -1;
   if (overlay.kind === "context") {
     dialog.style.setProperty("--menu-x", overlay.position.x + "px");

@@ -102,11 +102,11 @@ async function run(){
         await snap(name);
       }catch(error){report[name]={error:String(error.message).split("\n")[0].slice(0,160)};}
     };
-    // NV-02: destinations are bottom tabs; History opens from the chat header; Settings from the Profile gear.
+    // NV-02 / NV-04: destinations are bottom tabs; Menu opens the chat drawer; Settings from the Profile gear.
     const settings=["Profile","Settings"];
     await step("chat");
     await step("addAttachment","Add attachment");
-    await step("drawer","History");
+    await step("drawer","Menu");
     await step("dashboard","Dashboard");
     await step("dashboardWeek","Dashboard","Last 7 days");
     await step("nutrition","Dashboard","View nutrition");
