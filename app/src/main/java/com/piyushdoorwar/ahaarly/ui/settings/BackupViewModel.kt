@@ -43,6 +43,8 @@ data class BackupUiState(
     val progress: String? = null,
     val driveAction: DriveActionFeedback? = null,
     val driveBackup: Boolean = false,
+    /** BK-14: when a failure happened, so a later successful backup can replace it on screen. */
+    val failedAt: java.time.Instant? = null,
 ) {
     internal fun restoring() = copy(busy = true, message = null, failed = false, progress = "Restoring backup…")
     internal fun retryableFailure(reason: String) = copy(busy = false, message = reason, failed = true, progress = null)
@@ -303,13 +305,13 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: InvalidBackup) {
-                _state.value = BackupUiState(message = e.message, failed = true)
+                _state.value = BackupUiState(message = e.message, failed = true, failedAt = java.time.Instant.now())
             } catch (e: InvalidSyncFile) {
-                _state.value = BackupUiState(message = e.message, failed = true)
+                _state.value = BackupUiState(message = e.message, failed = true, failedAt = java.time.Instant.now())
             } catch (e: DriveFailure) {
-                _state.value = BackupUiState(message = e.message, failed = true)
+                _state.value = BackupUiState(message = e.message, failed = true, failedAt = java.time.Instant.now())
             } catch (_: Exception) {
-                _state.value = BackupUiState(message = error, failed = true)
+                _state.value = BackupUiState(message = error, failed = true, failedAt = java.time.Instant.now())
             } finally {
                 if (_state.value.busy || driveBackup) _state.value = _state.value.copy(busy = false, progress = null, driveBackup = driveBackup)
             }

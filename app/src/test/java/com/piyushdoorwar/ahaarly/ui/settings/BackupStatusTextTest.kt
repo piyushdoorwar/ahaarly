@@ -35,4 +35,18 @@ class BackupStatusTextTest {
     @Test fun DS_10_errors_take_precedence() {
         assertEquals("Drive is full.", backupStatusText(status.copy(error = "Drive is full."), clean, true, now))
     }
+
+    @Test fun BK_14_a_later_successful_backup_replaces_an_earlier_manual_failure() {
+        val failed = Instant.parse("2026-12-11T11:55:00Z")
+        // The manual attempt failed at 11:55; the last success is 12:00, so the failure is old news.
+        assertEquals(false, manualFailureStillCurrent(failed, now.toString()))
+        // No success since the failure: it stays.
+        assertEquals(true, manualFailureStillCurrent(failed, failed.minusSeconds(60).toString()))
+        assertEquals(true, manualFailureStillCurrent(failed, null))
+        assertEquals(true, manualFailureStillCurrent(failed, "invalid"))
+        // A success at the same instant is not newer.
+        assertEquals(true, manualFailureStillCurrent(failed, failed.toString()))
+        // No recorded failure time: keep the message (nothing to compare).
+        assertEquals(true, manualFailureStillCurrent(null, now.toString()))
+    }
 }

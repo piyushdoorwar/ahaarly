@@ -154,7 +154,9 @@ fun BackupScreen(
                     connected -> {
                         val current = drive
                         if (current != null && INCREMENTAL_BACKUP_ENABLED) {
-                            val manualError = state.message?.takeIf { state.driveBackup && state.failed }
+                            val manualError = state.message?.takeIf {
+                                state.driveBackup && state.failed && manualFailureStillCurrent(state.failedAt, current.lastTime)
+                            }
                             val statusText = current.error ?: manualError ?: backupDriveSummary(current, pending, now)
                             if (!backingUp) Text(statusText,
                                 color = if (current.error != null || manualError != null) colors.warning else colors.muted,

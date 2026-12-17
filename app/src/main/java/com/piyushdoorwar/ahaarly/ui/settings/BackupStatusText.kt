@@ -35,3 +35,13 @@ internal fun backupDriveSummary(status: DriveStatus, pending: PendingSyncChanges
         status.lastTime?.let { runCatching { Instant.parse(it) }.getOrNull() } != null)
         "Backup is up to date · $detail" else detail
 }
+
+/**
+ * BK-14: a failure from tapping Back up now stays on screen only until a later backup
+ * succeeds, manual or automatic. An older failure never outranks a newer success.
+ */
+internal fun manualFailureStillCurrent(failedAt: Instant?, lastSuccess: String?): Boolean {
+    if (failedAt == null) return true
+    val success = lastSuccess?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return true
+    return !success.isAfter(failedAt)
+}
