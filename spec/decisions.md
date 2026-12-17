@@ -2257,3 +2257,15 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
 - **Decision:** remove the block from Settings; put Sign out at the bottom of the Profile
   overview with the same confirmation. Deletion stays in Settings. UI, preview and code follow
   later. Terms impact: none.
+
+## 2026-12-17 One fade for every screen change, no slide (NB-01, NB-03, NB-13, ST-13)
+
+- **Why:** the owner likes how the bottom bar changes screens and dislikes the slide when going
+  from Profile to Settings; with the slide, Settings, then Chat felt wrong. The same day's earlier
+  decision (NB-01 slide, NB-13 pages slide) is reversed.
+- **Decision:** every push, pop and tab change uses the bottom bar's fade through (90 ms out,
+  150 ms in). The back gesture commits the same fade and the page does not follow the finger.
+  NB-02 (arrow and gesture are one handler) and the guards (NB-05, NB-06) are unchanged.
+  DESIGN.md Motion follows with the code. Alternatives: slide only for deeper pages (the
+  rejected design); no transition at all (a hard cut; the fade is already what the bar does).
+  Terms impact: none. Not built: the app and the NB-01 test change later.

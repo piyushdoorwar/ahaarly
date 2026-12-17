@@ -191,7 +191,7 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.
 
-## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14; the rest Draft 2026-12-13, not built)
+## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14, then revised again the same day to a fade only, not yet built; the rest Draft 2026-12-13, not built)
 
 The top-bar back arrow works through deep flows such as Settings, then Health Connect, but
 the system back gesture does not behave the same way: some pages slide, some fade, some
@@ -246,25 +246,23 @@ the "different place" report is most likely the double pop. Device check pending
 
 ### Requirements
 
-- NB-01 **One transition for every page change** (revised 2026-12-17). Every push and pop
-  between full-screen pages, whether `NavHost` routes or in-screen detail pages, uses the same
-  horizontal slide, set once on the `NavHost` (`enterTransition`, `exitTransition`,
-  `popEnterTransition`, `popExitTransition`, `predictivePopEnterTransition`,
-  `predictivePopExitTransition`) and not per route. Opening a page slides it in from the end
-  edge (the right in left-to-right layouts) over the page being left, which moves a quarter of
-  the width toward the start and dims slightly. Going back reverses it; the gesture drives it by
-  finger progress, so the page follows the finger, and the arrow pop runs it over 300 ms with
-  the standard easing. Right-to-left layouts mirror it, and an edge-right gesture mirrors it.
-  The 2026-12-13 text, a scale-down of the page toward the centre with the page underneath
-  growing from 110%, is withdrawn: the owner found it odd, and it is also the library default,
-  so the app sets the predictive transitions explicitly and never leaves the default. No page
-  is ever scaled, shrunk toward the centre or shown from the four corners. *(test: every route
-  registered in the `NavHost` resolves to the shared transition spec, and none of its
-  transitions uses a scale)*
-- NB-13 **Tabs fade, pages slide.** Switching between two tabs is not a step (NV-02), so it
-  uses a short fade through (the old page fades out in 90 ms, the new one in over 150 ms) with
-  no slide. A slide always means "deeper" (opening a page) or "back" (closing it). Reduced
-  motion follows NB-09. *(test: a tab-to-tab transition has no horizontal offset)*
+- NB-01 **One transition for every page change: the fade** (revised twice on 2026-12-17).
+  Every change of screen uses the one transition the bottom bar already uses: a short fade
+  through, the old page fading out over 90 ms and the new one in over 150 ms, with no
+  movement. That covers tab to tab, opening a page from a tab (Profile to Settings, Credits,
+  Backup, a food editor, My Foods), and going back by the arrow or the system gesture. It is
+  set once on the `NavHost` (`enterTransition`, `exitTransition`, `popEnterTransition`,
+  `popExitTransition`, `predictivePopEnterTransition`, `predictivePopExitTransition`) and
+  not per route, and in-screen detail pages use the same fade. No page slides, scales or is
+  shown from the four corners. Withdrawn: the earlier 2026-12-17 horizontal slide, because
+  the owner finds it odd next to the bottom bar and Settings, then Chat felt wrong with it,
+  and the 2026-12-13 scale-down. The back gesture commits the same fade; the page does not
+  follow the finger. Reduced motion follows NB-09. *(test: every route registered in the
+  `NavHost` resolves to the shared fade spec, and none of its transitions uses an offset or a
+  scale; a push, a pop and a tab-to-tab change all run the same fade)*
+- NB-13 **Tabs and pages share the fade.** Superseded by NB-01 (2026-12-17): there is no
+  slide anywhere, so a tab change and a page change look the same. Reduced motion follows
+  NB-09. *(test: tab-to-tab and push or pop transitions have no horizontal offset)*
 - NB-02 **Arrow and gesture do the same thing.** On every page the top-bar back arrow and
   the system back (gesture, three-button back, keyboard Escape where it already applies)
   call one handler per page, so they reach the same destination, run the same guards and
@@ -273,7 +271,9 @@ the "different place" report is most likely the double pop. Device check pending
   *(test: for each destination, a Compose UI test performs the arrow and, from the same
   starting state, `Espresso.pressBack()`/the activity's back dispatcher, and asserts the same
   resulting route, saved-state and visible page)*
-- NB-03 **Predictive preview everywhere.** The gesture previews the page underneath on every
+- NB-03 **Predictive preview everywhere.** *(Revised 2026-12-17 by NB-01: the preview, where
+  the platform shows one, is the shared fade, never a slide or a scale, and the page does not
+  follow the finger. Everything else here stands.)* The gesture previews the page underneath on every
   page, including in-screen detail pages and pages with guards. Back handling uses Navigation
   Compose's built-in predictive pop or `PredictiveBackHandler`; a plain always-on
   `BackHandler` that intercepts without progress is not used on a page, since it removes the
