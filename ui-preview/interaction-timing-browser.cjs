@@ -134,15 +134,13 @@ async function criticalFixture(browser, mode, kind) {
       const s=Ahaarly.seed();s.signed=true;s.settings.key=true;
       if(kind==="backup") s.drive=true;
       if(kind==="food"||kind==="plan"){
-        const planChat=s.chats.find(c=>c.id===41);
-        const plan=planChat.messages[0].mealPlanFixture;
-        const link=Ahaarly.fixtureMealLink(planChat,plan,plan.meals[1]);
-        const proposal=Ahaarly.fixtureMealProposal(link);
-        // Linked proposals must contain new foods, with IDs assigned only on commit.
-        proposal.foods.forEach(f=>delete f.id);
-        const chat=kind==="plan"?planChat:s.chats.find(c=>c.id===1);
-        if(kind==="food")delete proposal.planLink;
-        chat.messages.push({role:"assistant",text:"Synthetic reviewed nutrition",proposal});
+        s.mealPlan={...Ahaarly.mergePlan({slots:{}},Ahaarly.plannerTurn("Plan my day",Ahaarly.planSlots(s.profile)).changes),chat:[]};
+        const chat=Ahaarly.planTodayChat(s);
+        if(kind==="food"){
+          const proposal=Ahaarly.planSlotProposal(s,"lunch").proposal;
+          delete proposal.planLink;
+          chat.messages.push({role:"assistant",text:"Synthetic reviewed nutrition",proposal});
+        }
         s.dayChat=chat.id;
       }
       localStorage.setItem(key,JSON.stringify(s));
@@ -154,11 +152,12 @@ async function criticalFixture(browser, mode, kind) {
     const baseMode=mode==="normal"?"working":mode==="slow"?"slow-response":mode==="failure"?(kind==="clear"?"usage-clear-failure":"review-save-failure"):"offline";
     if(kind==="food"||kind==="plan"){
       if(kind==="plan"){
-        await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Dashboard",exact:true}).click();
-        await app.getByRole("button",{name:"Open in chat",exact:true}).click();
+        await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Meal plan",exact:true}).click();
+        await app.getByRole("button",{name:"Lunch",exact:true}).click();
+        await app.getByRole("button",{name:"Add to today's log",exact:true}).click();
+      } else {
+        await app.getByRole("button",{name:/review and save|review nutrition|review/i}).last().click();
       }
-      const reviewButton=app.getByRole("button",{name:/review and save|review nutrition|review/i}).last();
-      await reviewButton.click();
       const review=app.getByRole("dialog",{name:"Review and save",exact:true});
       const save=review.getByRole("button",{name:"Save",exact:true});
       await save.waitFor();
