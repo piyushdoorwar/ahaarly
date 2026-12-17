@@ -56,10 +56,7 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
         }
         audit(when (outcome) {
             CatalogDraftAttempt.RETRY -> "retry_pending"
-            CatalogDraftAttempt.NOT_SHARED,
-            CatalogDraftAttempt.QUOTA,
-            CatalogDraftAttempt.INVALID,
-            CatalogDraftAttempt.FAILED -> "blocked"
+            CatalogDraftAttempt.NOT_SHARED -> "blocked"
             CatalogDraftAttempt.ALREADY_LISTED -> "already_listed"
             CatalogDraftAttempt.SHARED -> "acknowledged"
         })
@@ -117,14 +114,8 @@ internal fun shouldRetryCatalogDraft(statusCode: Int, errorCode: String?): Boole
 
 /** RL-26: one WorkManager attempt, exercising the real HTTP client and rechecking consent
  * before mutation. The serialized input is unchanged across retries. */
-internal enum class CatalogDraftAttempt(val markerState: String?, val myFoodState: String?) {
-    RETRY(null, null),
-    NOT_SHARED("not_shared", "not_shared"),
-    ALREADY_LISTED("already_listed", "already_listed"),
-    SHARED("shared", "submitted"),
-    QUOTA("not_shared", "quota"),
-    INVALID("not_shared", "invalid"),
-    FAILED("not_shared", "failed"),
+internal enum class CatalogDraftAttempt(val markerState: String?) {
+    RETRY(null), NOT_SHARED("not_shared"), ALREADY_LISTED("already_listed"), SHARED("shared")
 }
 
 internal suspend fun runCatalogDraftAttempt(
@@ -134,6 +125,7 @@ internal suspend fun runCatalogDraftAttempt(
     savedSession: suspend () -> String?,
     client: BackendAuthClient,
     alwaysRecheck: Boolean = false,
+    onTerminalHttp: ((Int, String?) -> Unit)? = null,
 ): CatalogDraftAttempt {
     if (!allowed()) return CatalogDraftAttempt.NOT_SHARED
     val session = savedSession() ?: return CatalogDraftAttempt.RETRY
@@ -151,13 +143,11 @@ internal suspend fun runCatalogDraftAttempt(
         client.submitCatalogDraft(draft, session)
         CatalogDraftAttempt.SHARED
     } catch (e: BackendAuthClient.AuthHttpException) {
-        when {
-            e.statusCode == 409 && e.errorCode == "catalog_product_exists" -> CatalogDraftAttempt.ALREADY_LISTED
-            shouldRetryCatalogDraft(e.statusCode, e.errorCode) -> CatalogDraftAttempt.RETRY
-            e.statusCode == 429 -> CatalogDraftAttempt.QUOTA
-            e.statusCode == 400 -> CatalogDraftAttempt.INVALID
-            e.statusCode == 401 || e.statusCode == 403 -> CatalogDraftAttempt.NOT_SHARED
-            else -> CatalogDraftAttempt.FAILED
+        if (e.statusCode == 409 && e.errorCode == "catalog_product_exists") CatalogDraftAttempt.ALREADY_LISTED
+        else if (shouldRetryCatalogDraft(e.statusCode, e.errorCode)) CatalogDraftAttempt.RETRY
+        else {
+            onTerminalHttp?.invoke(e.statusCode, e.errorCode)
+            CatalogDraftAttempt.NOT_SHARED
         }
     } catch (_: IOException) {
         CatalogDraftAttempt.RETRY

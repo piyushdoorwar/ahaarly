@@ -54,6 +54,7 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
             val food = runCatching { Json.decodeFromString<MyFood>(saved.data) }.getOrNull() ?: return false
             return submission.matchesSavedFood(food)
         }
+        var terminalState = "not_shared"
         val outcome = try {
             runCatalogDraftAttempt(
                 submission = submission,
@@ -62,6 +63,14 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
                 savedSession = { app.sessions.useSaved() },
                 client = app.authClient,
                 alwaysRecheck = true,
+                onTerminalHttp = { statusCode, _ ->
+                    terminalState = when (statusCode) {
+                        429 -> "quota"
+                        400 -> "invalid"
+                        401, 403 -> "not_shared"
+                        else -> "failed"
+                    }
+                },
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             audit("uncertain")
@@ -69,7 +78,9 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
         }
         return when (outcome) {
             CatalogDraftAttempt.RETRY -> retry()
-            else -> finish(checkNotNull(outcome.myFoodState))
+            CatalogDraftAttempt.SHARED -> finish("submitted")
+            CatalogDraftAttempt.ALREADY_LISTED -> finish("already_listed")
+            CatalogDraftAttempt.NOT_SHARED -> finish(terminalState)
         }
     }
 
