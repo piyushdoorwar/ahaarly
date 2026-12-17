@@ -129,7 +129,7 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   enables it. A comma decimal is accepted as in the other amount fields. The browser preview now includes the same control and validation as a fixture.
 
 - ST-25 **Settings order and Legal at the bottom** (approved 2026-12-17). The landing page
-  reads top to bottom: the account row with Sign out, **Connections** (Credits, Health
+  reads top to bottom: **Connections** (Credits, Health
   Connect, Backup, Usage), the preference groups (**Photos**, **Meal planning**, **Packaged
   foods**, **Data sharing**), **About**, then **Legal** (Privacy Policy, Terms of Service)
   directly above **Account management** (Request account deletion). The group that held the
@@ -137,6 +137,12 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   so it is not confused with the Privacy Policy link. Nothing else about the switches
   changes. *(test: preview Settings lists Legal immediately before Account management and has no
   Glass size or Privacy section)*
+- ST-25a **No account block in Settings; Sign out lives in Profile** (approved 2026-12-17).
+  Settings no longer shows the avatar, name, email or Sign out, because the Profile tab already
+  shows name and email (PR-11) and the block repeated them. Settings starts at **Connections**
+  (ST-25) and keeps **Request account deletion** under Account management. **Sign out** is at
+  the bottom of the Profile overview (PR-21). *(tests: preview and app Settings have no identity
+  row and no Sign out; account deletion is still reachable)* Terms impact: none.
 
 ## Other settings screens
 

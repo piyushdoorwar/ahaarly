@@ -396,6 +396,14 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
   its fields; edits persist across pages; Save saves all pages' edits; Discard clears them all;
   Daily targets includes Glass size and Settings does not; Dashboard Set target and Edit targets
   open Daily targets)*
+- PR-21 **Sign out at the bottom of the Profile overview** (approved 2026-12-17). Below the
+  three rows (PR-16) sits a **Sign out** action: a plain text row, 48dp high, in the style of
+  the existing sign-out confirmation, with no icon tile. It opens the same confirmation as
+  before ("Sign out of Ahaarly?") with focus on Cancel (GA-06, LK-21); a confirmed sign-out
+  behaves as before (session cleared, local data kept). It shows on the overview only, not on
+  the three pages, and with unsaved Profile edits the existing question (PR-18) comes first.
+  *(tests: the overview ends with Sign out; the confirmation focuses Cancel; unsaved edits ask
+  first)* Terms impact: none; the same action in a new place. No architecture impact.
 
 PR-15 (Approved 2026-12-14): the avatar edit affordance opens a small action sheet with Change photo (or Replace photo when set) and Remove photo only when a photo exists. The replace action opens the existing picker; removal uses the existing photo update path. No persistent Remove photo link on Profile. Preserve accessible names, busy guard, cancel and existing persistence semantics (native immediate, preview staged). Implemented in preview and Android; existing picker and persistence paths retained. Visual review passed; unit CI rerun and physical-device acceptance pending.
 

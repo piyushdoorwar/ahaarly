@@ -2249,3 +2249,11 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   it. NV-14's "keep their place" and NV-02's "Settings is part of the Profile tab" allowed it.
 - **Decision:** a tab's place is its own state only; pages opened from a tab are dropped when
   I leave for another tab. Other transition roughness is collected as NV-Q5. Terms impact: none.
+
+## 2026-12-17 Sign out moves to Profile; Settings drops the account block (ST-25a, PR-21)
+
+- **Why:** Settings opened with the avatar, name, email and Sign out, which Profile already
+  shows (PR-11). The owner wants Settings cleaner and Sign out beside the account details.
+- **Decision:** remove the block from Settings; put Sign out at the bottom of the Profile
+  overview with the same confirmation. Deletion stays in Settings. UI, preview and code follow
+  later. Terms impact: none.
