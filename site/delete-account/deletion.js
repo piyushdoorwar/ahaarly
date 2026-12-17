@@ -54,11 +54,17 @@ submit.addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken }),
     });
-    const result = await response.json();
+    // SITE-4: branch on status first; error pages from the edge are HTML, not JSON.
+    const isJson = (response.headers.get("content-type") || "").includes("application/json");
+    const result = response.ok && isJson ? await response.json().catch(() => ({})) : {};
     if (response.ok && result.reference) {
       statusElement.textContent = "Your account deletion is under review. Reference: " + result.reference;
     } else if (response.status === 404) {
       statusElement.textContent = "There is no Ahaarly account for this Google account.";
+    } else if (response.status === 401 || response.status === 403) {
+      statusElement.textContent = "Google couldn't verify this account. Sign in again to retry.";
+    } else if (response.status === 429) {
+      statusElement.textContent = "Too many attempts. Please wait a few minutes and try again.";
     } else {
       statusElement.textContent = "Couldn't submit the request. Sign in again to retry.";
     }

@@ -175,7 +175,20 @@ app.MapCreditsEndpoints();
 app.Use((context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/admin"))
+    {
         context.Response.Headers["X-Robots-Tag"] = "noindex";
+    }
+    else
+    {
+        // SITE-2: the admin sets its own strict CSP; everywhere else forbid framing (the deletion page
+        // is otherwise clickjackable) and MIME sniffing. frame-ancestors alone cannot break page scripts.
+        var headers = context.Response.Headers;
+        headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+        headers.XFrameOptions = "DENY";
+        headers.XContentTypeOptions = "nosniff";
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        headers.StrictTransportSecurity = "max-age=31536000";
+    }
     return next(context);
 });
 

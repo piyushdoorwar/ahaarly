@@ -44,7 +44,7 @@ internal static class AdminAiEndpoints
         await using var gate = await locks.AcquireAsync(db, email, ct);
         if (gate is null)
             return AdminViews.AiCheckProblem("An AI check or key change is running. Reload settings when it finishes.", 409, SettingsPath);
-        var form = await http.Request.ReadFormAsync(ct);
+        var form = http.Request.HasFormContentType ? await http.Request.ReadFormAsync(ct) : new FormCollection([]);
         var row = await db.AiKeys.SingleOrDefaultAsync(key => key.Email == email, ct);
         switch (form["intent"].ToString())
         {

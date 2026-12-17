@@ -21,7 +21,8 @@ internal static partial class AndroidCompatibility
         var path = new PathString(requestPath.Value?.TrimEnd('/'));
         return path.Equals("/api/v1/auth/google") || path.Equals("/api/v1/me") ||
             path.Equals("/api/v1/me/profile") || path.StartsWithSegments("/api/v1/products") ||
-            path.StartsWithSegments("/api/v1/catalog");
+            path.StartsWithSegments("/api/v1/catalog") || path.StartsWithSegments("/api/ai") ||
+            path.StartsWithSegments("/api/credits") || path.StartsWithSegments("/api/v1/reports");
     }
 
     internal static bool RequiresUpgrade(HttpRequest request, Version minimum)

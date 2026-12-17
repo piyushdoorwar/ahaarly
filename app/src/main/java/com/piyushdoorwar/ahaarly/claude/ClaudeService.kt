@@ -57,7 +57,10 @@ class ClaudeService internal constructor(
 ) {
     constructor(context: Context) : this(
         loadTool = { name -> context.assets.open("$name.json").bufferedReader().use { it.readText() } },
-        connect = { token, purpose -> client(token, purpose) },
+        connect = { token, purpose ->
+            val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+            client(token, purpose, appVersion = version)
+        },
     )
 
     internal constructor(
@@ -74,9 +77,16 @@ class ClaudeService internal constructor(
             sessionToken: String,
             purpose: String = DEFAULT_PURPOSE,
             baseUrl: String = "${AuthConfig.BASE_URL}/api/ai",
+            appVersion: String? = null,
         ): AnthropicClient = AnthropicOkHttpClient.builder()
             .baseUrl(baseUrl)
             .authToken(sessionToken)
+            .apply {
+                if (!appVersion.isNullOrBlank()) {
+                    putHeader("X-Ahaarly-Version", appVersion)
+                    putHeader("User-Agent", "Ahaarly/$appVersion")
+                }
+            }
             .maxRetries(0)
             .logLevel(LogLevel.OFF)
             .build()
