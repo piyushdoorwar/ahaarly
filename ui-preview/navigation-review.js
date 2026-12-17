@@ -45,6 +45,18 @@ const PreviewNavigation = (() => {
     if(ui.page==="day"&&ui.data?.foodLogBack&&ui.busy)return "Wait for the current chat action to finish.";
     return "";
   }
-  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,busyReason};
+  // NV-14: the tabs visited, Chat as the base. Foods is the Food log tab's second segment.
+  const tabKey=page=>page==="foods"?"foodLog":page;
+  function recordTab(trail,page) {
+    const key=tabKey(page);
+    if(key==="day")return ["day"];
+    return (trail||["day"]).filter(item=>item!==key).concat(key);
+  }
+  // Back from a tab's own page: the previous tab and the trail without the current one, or null at the base.
+  function tabBack(trail) {
+    const list=trail||["day"];
+    return list.length<2?null:{page:list[list.length-2],trail:list.slice(0,-1)};
+  }
+  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,busyReason,tabKey,recordTab,tabBack};
 })();
 if(typeof module==="object")module.exports=PreviewNavigation;

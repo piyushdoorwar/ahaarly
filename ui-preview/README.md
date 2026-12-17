@@ -186,3 +186,5 @@ Credits ring acceptance (NV-12): the ring on the right of the chat header shows 
 
 - **Meal plan (bottom tab):** built as MP-60..69 (fixed plan table, slot tabs, small planner chat). Day-by-day planning for other dates is out of scope.
 PR-16..19 / ST-25 preview: open Profile for the overview (Personal information, Daily targets, Food preferences). Edit a value on one page, go Back (Keep editing or Discard), and Save changes saves every page's edits. Glass size is under Daily targets. Settings lists Legal just above Account management, and the Dashboard header Edit targets icon opens Daily targets. No production change.
+
+NV-14 / UC-14/16/18 preview: open Food log, then Profile, then press Escape (the preview's system back): you return to Food log, then Chat, then nothing. Each tab keeps its scroll position while another is open. Selected chips show a check mark (the Today / Last 7 days switch does not). The preview models no page-to-page motion (NB-01 and NB-13 are checked on a device).

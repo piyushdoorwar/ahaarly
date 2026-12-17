@@ -32,7 +32,7 @@ const Ahaarly = (() => {
     Breakfast: "meal-breakfast", Lunch: "meal-lunch", Dinner: "meal-dinner", Snack: "meal-snack"
   })[meal] || "meal-unknown";
   const foodSourceIcon = food => ({ my_food: "saved-food", barcode: "packaged-food" })[food.source];
-  const chip = (label, action, selected) => node("chip", { label, action, selected });
+  const chip = (label, action, selected, check) => node("chip", { label, action, selected, check });
   const link = (label, detail, action, trailing = "", name = "") => node("link", { label, detail, action, trailing, name });
   // LK-21 shared ActionSheetRow: one action per row in a sheet, no navigation chevron.
   const sheetAction = (label, action, name = "", { detail = "", danger = false } = {}) => node("link", { label, detail, action, name, sheet: true, danger });
@@ -818,7 +818,7 @@ const Ahaarly = (() => {
     };
     const [calories, protein, hydration, steps] = dashboardMetrics;
     const period = node("structured", { className: "period-switch" }, ["Today", "Last 7 days"]
-      .map(label => chip(label, ["period", label], ui.period === label)));
+      .map(label => chip(label, ["period", label], ui.period === label, false)));
     if (ui.page === "nutrition") {
       const rows = nutrition(date);
       const localCount = byDate(s.foodLog, date).length;
@@ -838,7 +838,7 @@ const Ahaarly = (() => {
       return screen("Drinks", [
         dashcard(dateLabel(date), "drink", row("nowrap dashboard-card-tools",
           sx.syncDrinks && icon("refresh", "Sync existing drinks", open("syncDrinks"), true),
-          icon("add", "Add drink", open("editDrink", { date }), true)), !local.length && !external && note("No drinks logged"),
+          icon("add", "Add drink", open("editDrink", { date }), true)), !local.length && !external && note("No drinks logged. Tap + to add one."),
           note(number(sum(local.filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly")),
         local.map(d => dashcard(d.name, "drink", row("",
           icon("edit", "Edit " + d.name, open("editDrink", { id: d.id })), icon("delete", "Delete " + d.name, open("deleteDrink", { id: d.id }))),
@@ -1392,7 +1392,7 @@ const Ahaarly = (() => {
         return screen("Usage", [node("structured",{className:"usage-period"},["Today","7 days","30 days"].map(label=>({...chip(label,["usagePeriod",label],usagePeriod===label),check:true}))),
           statusCard(node("structured",{className:"settings-status-heading"},[
             node("structured",{className:"settings-heading-copy"},[t("Credits used","bodyMedium","muted"),
-              t(!calls.length?"No recorded calls":!creditedCalls.length?"—":formatCredits(totalCreditsMicro)+" credits","headline")]),
+              t(!calls.length?"No AI requests yet":!creditedCalls.length?"—":formatCredits(totalCreditsMicro)+" credits","headline")]),
             s.calls.length>0&&icon("more","Usage options",ui.busy?null:open("usageOptions"),true)]),
           uncreditedCalls>0&&t(uncreditedCalls+(uncreditedCalls===1?" call has":" calls have")+" no credit record yet.","label","muted"),
           node("structured",{className:"usage-totals"},[metrics(["Tokens",number(totalTokens)],["Calls",calls.length])])),

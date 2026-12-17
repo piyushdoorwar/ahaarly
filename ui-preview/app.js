@@ -1,6 +1,7 @@
 "use strict";
 
 const V = Ahaarly;
+const N = PreviewNavigation;
 // Kept from the folder's old name so demo data saved in the browser survives the rename.
 const storageKey = "ahaarly-figma-preview-v1";
 const app = document.querySelector("#app");
@@ -491,7 +492,8 @@ function block(d) {
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
     case "chip": {
       const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action,
-        d.check && d.selected ? [labelIcon("check"), el("span", "", d.label)] : [d.label]);
+        // UC-16: a selected chip shows a check mark as well as the tint.
+        d.selected && d.check !== false ? [labelIcon("check"), el("span", "", d.label)] : [d.label]);
       chip.setAttribute("aria-pressed", Boolean(d.selected));
       return chip;
     }
@@ -1190,18 +1192,36 @@ function close(all = false) {
   ui.modal = all ? null : ui.overlayHistory.pop() || null;
 }
 // Bottom tabs replace the history stack: a tab is a destination, not a step.
-function switchTab(page, data = {}, force = false) {
+// NV-14: the tabs I visited, with Chat as the base; back goes to the previous one.
+const TAB_PAGES = ["day", "dashboard", "foodLog", "foods", "mealPlan", "profile"];
+const tabKey = page => N.tabKey(page);
+function recordTab(page) { ui.tabTrail = N.recordTab(ui.tabTrail, page); }
+// NV-14 / UC-14: back from a tab's own page returns to the previous tab, with its place kept.
+function backToPreviousTab(force = false) {
+  const step = N.tabBack(ui.tabTrail);
+  if (!TAB_PAGES.includes(ui.page) || ui.history.length || !step) return false;
+  if (!force && ui.page === "profile" && V.dirtyPage(state, ui)) { open("discardChanges", { tab: step.page, tabData: {}, tabBack: true }); return true; }
+  ui.tabTrail = step.trail;
+  switchTab(step.page, {}, true, true);
+  return true;
+}
+function switchTab(page, data = {}, force = false, fromBack = false) {
   if (page === ui.page && !ui.modal) return;
   // NV-06 / PR-14: leaving Profile by a tab with unsaved edits asks first.
   if (!force && ui.draftDesign && ui.page === "profile" && !ui.modal && V.dirtyPage(state, ui)) {
     open("discardChanges", { tab: page, tabData: data }); return;
   }
   rememberChatDraft();
+  // UC-14: a tab keeps its scroll position while another tab is open.
+  ui.tabScroll ||= {};
+  if (TAB_PAGES.includes(ui.page)) ui.tabScroll[tabKey(ui.page)] = app.querySelector(".body")?.scrollTop ?? 0;
+  if (!fromBack) recordTab(page);
   close(true);
   ui.history = [];
   ui.page = page;
   ui.data = data || {};
   ui.fields = {};
+  if (ui.tabScroll[tabKey(page)] != null && !Object.keys(data || {}).length) ui.returnScroll = ui.tabScroll[tabKey(page)];
   if (page === "foods") ui.query = "";
   if (page === "foodLog") state.date = ui.data.date || V.today;
   if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
@@ -1226,6 +1246,7 @@ function back(force = false) {
     if (!force && V.dirtyPage(state, ui)) { open("discardChanges", { profileOverview: true }); return; }
     ui.fields = {}; ui.data = {}; return;
   }
+  if (!force && !ui.modal && backToPreviousTab()) return;
   if(!force&&ui.draftDesign){
     if(ui.modal){dispatch(["close"]);return;}
     const reason=V.busyReason(ui);if(reason){notify(reason);return;}
@@ -2066,7 +2087,7 @@ function dispatch(action) {
       }
       break;
     case "back": back(); break;
-    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.profileOverview){close(true);ui.fields={};ui.data={};}else if(m.data?.tab)switchTab(m.data.tab,m.data.tabData,true);else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
+    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.profileOverview){close(true);ui.fields={};ui.data={};}else if(m.data?.tabBack){close(true);ui.fields={};backToPreviousTab(true);}else if(m.data?.tab)switchTab(m.data.tab,m.data.tabData,true);else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
     case "togglePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)ui.termsGate.checked=!!a;break;
     case "declinePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)declineTermsFixture();break;
     case "acceptPreviewTerms": if(m.id==="termsAcceptance")startTermsFixture();break;
@@ -2917,8 +2938,8 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     if (ui.modal) { event.preventDefault(); dispatch(["close"]); }
     else if (ui.history.length) { event.preventDefault(); dispatch(["back"]); }
-    // NV-02 / NV-06: back from another tab's root returns to Chat; Profile asks first when edited.
-    else if (state.signed && ["dashboard", "foodLog", "foods", "mealPlan", "profile"].includes(ui.page)) { event.preventDefault(); dispatch(["tab", "day"]); }
+    // NV-14 / NV-06: back from a tab's root returns to the previous tab; Profile asks first when edited.
+    else if (state.signed && ["dashboard", "foodLog", "foods", "mealPlan", "profile"].includes(ui.page)) { event.preventDefault(); if (!backToPreviousTab()) dispatch(["tab", "day"]); draw(); }
     return;
   }
   if (event.key !== "Tab" || !ui.modal) return;
