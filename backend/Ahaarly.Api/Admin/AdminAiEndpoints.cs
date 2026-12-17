@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Ahaarly.Api.Catalog;
 using Ahaarly.Api.Operations;
 using Microsoft.EntityFrameworkCore;
@@ -21,22 +22,33 @@ internal static class AdminAiEndpoints
     }
 
     private static async Task<IResult> Settings(HttpContext http, CatalogDb db, AdminAiSettings settings,
-        IAnthropicGateway anthropic, CancellationToken ct)
+        IAnthropicGateway anthropic, AdminModelListCache modelCache, CancellationToken ct)
     {
         if (!settings.Configured)
             return AdminViews.AiNotConfigured();
         var row = await db.AiKeys.AsNoTracking().SingleOrDefaultAsync(key => key.Email == AdminAccess.Actor(http), ct);
         IReadOnlyList<AiModel>? models = null;
-        if (row is not null && AdminAiCrypto.Open(settings.EncryptionKey!, row.Email, row.Ciphertext) is { } apiKey)
+        if (row is not null)
         {
-            var listed = await anthropic.ListModelsAsync(apiKey, ct);
-            models = listed.Outcome == KeyCheck.Ok ? listed.Models : null;
+            if (modelCache.TryGet(row.Email, row.SetAt, out var cached))
+            {
+                models = cached;
+            }
+            else if (AdminAiCrypto.Open(settings.EncryptionKey!, row.Email, row.Ciphertext) is { } apiKey)
+            {
+                var listed = await anthropic.ListModelsAsync(apiKey, ct);
+                if (listed.Outcome == KeyCheck.Ok)
+                {
+                    models = listed.Models;
+                    modelCache.Set(row.Email, row.SetAt, listed.Models);
+                }
+            }
         }
         return AdminViews.AiSettings(row, models);
     }
 
     private static async Task<IResult> SaveSettings(HttpContext http, CatalogDb db, AdminAiSettings settings,
-        IAnthropicGateway anthropic, AdminAiLocks locks, TimeProvider time, CancellationToken ct)
+        IAnthropicGateway anthropic, AdminAiLocks locks, AdminModelListCache modelCache, TimeProvider time, CancellationToken ct)
     {
         if (!settings.Configured)
             return AdminViews.AiNotConfigured();
@@ -55,6 +67,7 @@ internal static class AdminAiEndpoints
                     db.Audit.Add(new CatalogAudit { Action = "ai_key_removed", Channel = "admin" });
                     await db.SaveChangesAsync(ct);
                 }
+                modelCache.Invalidate(email);
                 return AdminViews.RedirectNotice(SettingsPath, "ai-key-removed");
 
             case "model":
@@ -87,6 +100,7 @@ internal static class AdminAiEndpoints
                 row.Ciphertext = AdminAiCrypto.Seal(settings.EncryptionKey!, email, apiKey);
                 row.SetAt = time.GetUtcNow();
                 row.LastUsedAt = null;
+                modelCache.Set(email, row.SetAt, check.Models);
                 var model = check.Models.FirstOrDefault(item => item.Id == row.Model)
                     ?? check.Models.FirstOrDefault(item => item.Id == settings.DefaultModel)
                     ?? check.Models.FirstOrDefault(item => item.WebSearch);
@@ -472,4 +486,42 @@ internal sealed class AdminAiLocks
             finally { owner.Exit(email); }
         }
     }
+}
+
+/// <summary>Short-lived in-memory cache of Anthropic model listings per admin key so
+/// repeated GET /admin/settings/ai loads do not hit Anthropic on every page view.</summary>
+internal sealed class AdminModelListCache(TimeProvider time)
+{
+    private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(5);
+    private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
+
+    internal bool TryGet(string email, DateTimeOffset keySetAt, out IReadOnlyList<AiModel> models)
+    {
+        var now = time.GetUtcNow();
+        if (_entries.TryGetValue(email, out var entry) && entry.KeySetAt == keySetAt && entry.ExpiresAt > now)
+        {
+            models = entry.Models;
+            return true;
+        }
+        models = [];
+        return false;
+    }
+
+    internal void Set(string email, DateTimeOffset keySetAt, IReadOnlyList<AiModel> models)
+    {
+        var now = time.GetUtcNow();
+        if (_entries.Count > 100)
+        {
+            foreach (var pair in _entries)
+            {
+                if (pair.Value.ExpiresAt <= now)
+                    _entries.TryRemove(pair.Key, out _);
+            }
+        }
+        _entries[email] = new Entry(keySetAt, now.Add(Ttl), models);
+    }
+
+    internal void Invalidate(string email) => _entries.TryRemove(email, out _);
+
+    private sealed record Entry(DateTimeOffset KeySetAt, DateTimeOffset ExpiresAt, IReadOnlyList<AiModel> Models);
 }

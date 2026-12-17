@@ -60,6 +60,8 @@ builder.Services.AddSingleton<HostedAiConfigCache>();
 builder.Services.AddSingleton<ApproximateActionCostsCache>();
 builder.Services.AddSingleton<VoucherRedeemIdempotencyCache>();
 builder.Services.AddSingleton<CatalogDraftIdempotencyCache>();
+builder.Services.AddSingleton<AdminFormIdempotencyCache>();
+builder.Services.AddSingleton<AdminModelListCache>();
 builder.Services.AddSingleton<HostedAiKeyStore>();
 builder.Services.AddSingleton<CreditsLedger>();
 builder.Services.AddHostedService<CreditsMaintenanceService>();

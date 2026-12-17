@@ -72,6 +72,7 @@ internal sealed class GoogleTokenVerifier
     public GoogleTokenVerifier(
         IConfiguration config,
         TimeProvider timeProvider,
+        IHostEnvironment? env = null,
         IGoogleJwksRetriever? jwksRetriever = null)
     {
         webClientId = config["GoogleAuth:WebClientId"]?.Trim() ?? "";
@@ -81,9 +82,10 @@ internal sealed class GoogleTokenVerifier
         var certsUrl = config["GoogleAuth:CertsUrl"]?.Trim();
         if (string.IsNullOrWhiteSpace(certsUrl))
             certsUrl = "https://www.googleapis.com/oauth2/v3/certs";
+        var allowLocalHttp = env is null || !env.IsProduction();
         if (!Uri.TryCreate(certsUrl, UriKind.Absolute, out var certsUri) ||
             certsUri.Scheme != Uri.UriSchemeHttps &&
-            !(certsUri.Scheme == Uri.UriSchemeHttp && (certsUri.IsLoopback || certsUri.Host == "provider")))
+            !(allowLocalHttp && certsUri.Scheme == Uri.UriSchemeHttp && (certsUri.IsLoopback || certsUri.Host == "provider")))
             throw new InvalidOperationException("GoogleAuth:CertsUrl must use HTTPS.");
 
         time = timeProvider;
@@ -133,6 +135,21 @@ internal sealed class GoogleTokenVerifier
         };
 
         var result = await handler.ValidateTokenAsync(idToken, parameters);
+        // BE-18: refresh Google JWKS immediately on unknown kid so key rotation never causes a 12-hour outage.
+        if (!result.IsValid && result.Exception is SecurityTokenSignatureKeyNotFoundException)
+        {
+            configuration.RequestRefresh();
+            try
+            {
+                oidc = await configuration.GetConfigurationAsync(cancellation);
+                parameters.IssuerSigningKeys = oidc.SigningKeys;
+                result = await handler.ValidateTokenAsync(idToken, parameters);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellation.IsCancellationRequested)
+            {
+                throw new HttpRequestException("Google signing keys are unavailable.", ex);
+            }
+        }
         if (!result.IsValid || result.ClaimsIdentity is not { } claims)
             return null;
 

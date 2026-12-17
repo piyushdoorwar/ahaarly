@@ -11,7 +11,8 @@ internal static class UserAuthEndpoints
         {
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(new { nonce = nonces.Issue() });
-        }).RequireRateLimiting("public-auth");
+        }).RequireRateLimiting("public-auth")
+          .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16 * 1024));
 
         app.MapPost("/api/v1/auth/google", async (
             GoogleSignInRequest? request,
@@ -128,7 +129,8 @@ internal static class UserAuthEndpoints
                 return Results.Ok(new GoogleSignInResponse(rawToken, expiresAt, isNewUser,
                     UserSerialization.ToSummary(user)));
             }, cancellation);
-        }).RequireRateLimiting("public-auth");
+        }).RequireRateLimiting("public-auth")
+          .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16 * 1024));
 
         var authenticated = app.MapGroup("/api/v1")
             .AddEndpointFilter<SessionAuthFilter>();
@@ -138,7 +140,7 @@ internal static class UserAuthEndpoints
             http.Response.Headers.CacheControl = "no-store";
             var auth = SessionAuthFilter.Require(http);
             return Results.Ok(UserSerialization.ToSummary(auth.User));
-        });
+        }).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16 * 1024));
 
         authenticated.MapPut("/me/profile", async (
             UpdateProfileRequest? request,
@@ -179,7 +181,7 @@ internal static class UserAuthEndpoints
             await database.SaveChangesAsync(cancellation);
 
             return Results.Ok(UserSerialization.ToSummary(auth.User));
-        });
+        }).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16 * 1024));
 
         authenticated.MapPost("/auth/logout", async (
             CatalogDb database,

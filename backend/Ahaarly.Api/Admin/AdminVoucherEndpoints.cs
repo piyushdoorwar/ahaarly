@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Ahaarly.Api.Catalog;
 using Ahaarly.Api.Credits;
@@ -7,6 +8,35 @@ using Microsoft.EntityFrameworkCore;
 namespace Ahaarly.Api.Admin;
 
 // HA-40..43, HA-61: the existing admin access filter protects all voucher operations.
+/// <summary>ADM-3, ADM-4: prevents duplicate voucher creation or manual credit adjustments on reload/retry.</summary>
+internal sealed class AdminFormIdempotencyCache(TimeProvider time)
+{
+    private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _seen = new(StringComparer.Ordinal);
+
+    internal bool TryClaim(string actor, string scope, string? requestId)
+    {
+        if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 128) return true;
+        var now = time.GetUtcNow();
+        if (_seen.Count > 10_000)
+        {
+            foreach (var (k, exp) in _seen)
+                if (exp < now) _seen.TryRemove(k, out _);
+        }
+        var key = $"{actor}:{scope}:{requestId.Trim()}";
+        if (_seen.TryGetValue(key, out var existing) && existing >= now)
+            return false;
+        _seen[key] = now + Ttl;
+        return true;
+    }
+
+    internal void Release(string actor, string scope, string? requestId)
+    {
+        if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 128) return;
+        _seen.TryRemove($"{actor}:{scope}:{requestId.Trim()}", out _);
+    }
+}
+
 internal static class AdminVoucherEndpoints
 {
     internal const string Path = "/admin/vouchers";
@@ -31,25 +61,37 @@ internal static class AdminVoucherEndpoints
     }
 
     private static async Task<IResult> Create(HttpContext http, CatalogDb db, VoucherService vouchers,
-        CancellationToken ct)
+        AdminFormIdempotencyCache idempotency, CancellationToken ct)
     {
         var form = await AdminForm.Read(http, ct);
+        var actor = AdminAccess.Actor(http);
+        var requestId = form.Get("requestId");
+        if (!idempotency.TryClaim(actor, "voucher-create", requestId))
+            return AdminViews.VoucherAlreadyCreated();
         if (!int.TryParse(form.Get("credits"), NumberStyles.None, CultureInfo.InvariantCulture, out var credits) ||
             !int.TryParse(form.Get("validityDays"), NumberStyles.None, CultureInfo.InvariantCulture, out var validity) ||
             !int.TryParse(form.Get("maxRedemptions"), NumberStyles.None, CultureInfo.InvariantCulture, out var max))
+        {
+            idempotency.Release(actor, "voucher-create", requestId);
             return AdminViews.VoucherProblem("Enter whole numbers for credits, validity and maximum redemptions.", 400);
+        }
 
         DateTimeOffset? redeemBy = null;
         if (!string.IsNullOrWhiteSpace(form.Get("redeemBy")))
         {
             if (!DateOnly.TryParseExact(form.Get("redeemBy"), "yyyy-MM-dd", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var date) || date <= DateOnly.MinValue || date >= DateOnly.MaxValue)
+            {
+                idempotency.Release(actor, "voucher-create", requestId);
                 return AdminViews.VoucherProblem("Choose a valid redeem-by date.", 400);
+            }
             redeemBy = new DateTimeOffset(date.ToDateTime(new TimeOnly(23, 59, 59)), TimeSpan.FromMinutes(330));
         }
 
-        var result = await vouchers.CreateAsync(db, AdminAccess.Actor(http), credits, validity, redeemBy, max,
+        var result = await vouchers.CreateAsync(db, actor, credits, validity, redeemBy, max,
             form.Get("note"), ct);
+        if (result.Outcome != VoucherCreateOutcome.Created)
+            idempotency.Release(actor, "voucher-create", requestId);
         return result.Outcome == VoucherCreateOutcome.Created
             ? AdminViews.VoucherCreated(result.FormattedCode!, result.Voucher!)
             : AdminViews.VoucherProblem(result.Error ?? "Voucher could not be created.",
