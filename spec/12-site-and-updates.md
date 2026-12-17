@@ -196,7 +196,8 @@ document. A lawyer still reviews them before the Play production release (M11, S
 
 - TM-01 **Who the parties are.** The Terms name the operator as an individual (Piyush
   Doorwar, India), not a company, and give one published contact for legal notices and
-  complaints, `piyushdoorwar+ahaarly.legal@gmail.com`. The same address is the grievance
+  complaints, `legal@ahaarly.com` (forwarded to the operator's inbox, spec 36 DM-12;
+  it replaced a Gmail plus-address on 2026-12-17, an editorial Terms change under TM-04). The same address is the grievance
   contact for the shared catalog (IT Rules 2021 rule 3(2): acknowledge within 24 hours,
   resolve within 15 days).
 - TM-02 **Required sections.** The Terms cover, in plain words: acceptance and the
