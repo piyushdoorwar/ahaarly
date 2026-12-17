@@ -37,8 +37,10 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   **Take photo** and **Choose photos**, the field in the middle, then the **Dictate** mic
   and a filled up-arrow **Send** button on the right. Photo thumbnails sit above that row.
   Center the unfilled plus on a 48dp target on the same row as the microphone.
-  The existing + action sheet also contains the eligible contextual planning shortcut
-  (MP-40..42, spec 25). No meal planning chip or dismiss row above the composer.
+  The + action sheet lists **Take photo**, **Choose photos**, **Scan barcode** and **Select food**
+  (MP-70, spec 25), which picks a saved food from My Foods with no AI call. It has no planning
+  shortcut, since planning lives in the Meal plan tab, and no meal planning chip or dismiss row
+  sits above the composer.
   Send appears only when the draft has text or at least one photo, and stays visibly
   muted while a call is in flight or dictation is listening. I can
   talk to Claude with text alone, photos alone, or both. If I need a key, the chat opens

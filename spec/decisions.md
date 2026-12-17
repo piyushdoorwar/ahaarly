@@ -2211,3 +2211,15 @@ video are recorded as UC-11..UC-21 with what the app already met and what change
 mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose width on the site
 (UC-20). Terms impact: none.
 
+
+## 2026-12-17 Select food replaces the planning shortcut in the + menu; the planner chat looks like the food chat (MP-70..72)
+
+- **Why:** the owner moved planning into its own Meal plan tab (MP-60), so the + menu slot is
+  better used for picking a saved food directly, which needs no AI, no credits and no search by
+  Claude. The tab's planner chat also looked unlike the food chat, so it now shares its look.
+- **Decision:** the + menu is Take photo, Choose photos, Scan barcode and Select food, reusing
+  the Log saved food flow and its review table (CF-11). The planner chat uses the food chat's
+  bubbles, composer and chips without a + button. MP-40..42 are marked superseded; what the
+  Meal plan suggestion switch still controls is MP-Q6.
+- Alternatives: keep the planning shortcut beside Select food (crowds the menu and duplicates
+  the tab). Terms impact: none.
