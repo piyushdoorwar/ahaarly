@@ -1,7 +1,7 @@
 # 36 Move the public host to `ahaarly.com`
 
 Status: Approved 2026-12-17 (the operator registered `ahaarly.com` on Cloudflare Registrar
-and asked for a full cutover, because no one but the operator uses the app). Not built.
+and asked for a full cutover, because no one but the operator uses the app). Built and released in v0.18.2 on 2026-12-17 (DM-01..DM-02, DM-04..DM-10); DM-03 old-route removal and phone acceptance pending.
 Changes the public host named in [12 Site and updates](12-site-and-updates.md)
 (SU-01, SU-08, UP-01, UP-08), [18 Packaged food backend](18-packaged-food-backend.md)
 (PB-08), [19 Google auth](19-google-auth.md) (GA-05, GA-L4),
