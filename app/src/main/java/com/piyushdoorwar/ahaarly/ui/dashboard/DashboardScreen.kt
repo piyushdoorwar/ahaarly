@@ -78,7 +78,7 @@ internal val dashboardDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE
 
 @Composable
 internal fun DashboardScreen(
-    vm: DashboardViewModel, openProfile: () -> Unit,
+    vm: DashboardViewModel, openProfile: () -> Unit, // opens Profile > Daily targets (PR-19)
     openMealPlan: () -> Unit, openFoodLog: (LocalDate) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -199,7 +199,12 @@ internal fun DashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(dashboardSectionSpacing(detail, period)),
                 ) {
                     if (detail == null) {
-                        pageBand("Dashboard", "Nutrition, hydration and activity", null)
+                        // PR-19: opens Profile > Daily targets; the Dashboard never edits a target itself.
+                        pageBand("Dashboard", "Nutrition, hydration and activity", null) {
+                            if (period == DashboardPeriod.TODAY && detail == null) {
+                                TooltipIconButton(AppIcons.edit, "Edit targets", onClick = openProfile)
+                            }
+                        }
                         item(key = "period") {
                             DashboardPeriodPicker(period) {
                                 period = it

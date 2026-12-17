@@ -265,6 +265,8 @@ class MainActivity : ComponentActivity() {
                 val currentRoute = currentEntry?.destination?.route
                 val activeTab = tabFor(currentRoute)
                 var profileLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
+                // PR-19: a Profile page to open on arrival, such as Daily targets from the Dashboard.
+                var profileSection by remember { mutableStateOf<String?>(null) }
                 val goToTab: (AppTab) -> Unit = { tab ->
                     val route = tabRoute(tab)
                     when {
@@ -413,7 +415,7 @@ class MainActivity : ComponentActivity() {
                             telemetry.setActiveScreen("dashboard")
                             telemetry.recordFeature("dashboard_opened", "dashboard")
                         }
-                        DashboardScreen(dashboard, { selectTab(AppTab.PROFILE) },
+                        DashboardScreen(dashboard, { profileSection = "targets"; selectTab(AppTab.PROFILE) },
                             openMealPlan = { goToTab(AppTab.MEAL_PLAN) }) { date ->
                             nav.navigate("food_log/$date")
                         }
@@ -504,6 +506,7 @@ class MainActivity : ComponentActivity() {
                         ProfileScreen(settings, signedIn.account.email, onBack = { nav.popFrom(entry) },
                             openSettings = { nav.navigate("settings") },
                             leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
+                            openSection = profileSection, onSectionOpened = { profileSection = null },
                             updateNotice = updateRequired?.let { requirement ->
                                 { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
                             },

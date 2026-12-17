@@ -33,12 +33,12 @@ import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 
 @Composable
-internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onChange: (FoodPreferences) -> Unit) {
+internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, showTitle: Boolean = true, onChange: (FoodPreferences) -> Unit) {
     val colors = LocalAhaarlyColors.current
     var countryOpen by rememberSaveable { mutableStateOf(false) }
     var avoided by rememberSaveable { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-        Text("Food preferences", style = MaterialTheme.typography.titleMedium)
+        if (showTitle) Text("Food preferences", style = MaterialTheme.typography.titleMedium)
         Text("Optional. Allergies and dietary restrictions are for meal planning, not a guarantee that food is safe. Check ingredients yourself.",
             color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         // MP-61: at least one meal stays selected; these become the Meal plan tab's slot tabs.

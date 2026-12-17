@@ -213,9 +213,12 @@ class SettingsStore(private val context: Context) {
         return accepted
     }
 
-    suspend fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?) = context.settingsStore.edit {
+    /** PR-17: the glass size is saved with the targets; null leaves it as it is. */
+    suspend fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, glassMl: Double? = null) = context.settingsStore.edit {
+        require(glassMl == null || com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl(glassMl))
         val targets = DailyTargets(about.calorieTarget, about.proteinTarget, fluids, steps)
-        it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).withTargets(today(), targets))
+        val updated = readDashboard(it[dashboard]).withTargets(today(), targets)
+        it[dashboard] = Json.encodeToString(glassMl?.let { ml -> updated.copy(glassMl = ml) } ?: updated)
         it[profileName] = name
         it[aboutMe] = Json.encodeToString(about)
         it[profileSyncVersion] = UUID.randomUUID().toString()

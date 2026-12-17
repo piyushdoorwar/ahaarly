@@ -58,6 +58,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,6 +89,8 @@ fun ProfileScreen(
     vm: SettingsViewModel, email: String, onBack: () -> Unit, openSettings: () -> Unit,
     updateNotice: (@Composable () -> Unit)? = null, onSaved: () -> Unit = {},
     leaveRequest: (() -> Unit)? = null, onLeaveHandled: () -> Unit = {},
+    /** PR-19: a page to open on arrival, such as Daily targets from the Dashboard. */
+    openSection: String? = null, onSectionOpened: () -> Unit = {},
 ) {
     val preferences by vm.settings.collectAsStateWithLifecycle()
     val action by vm.profileAction.collectAsStateWithLifecycle()
@@ -114,6 +120,15 @@ fun ProfileScreen(
     var fluids by rememberSaveable { mutableStateOf(dashboardTargets.fluids?.toString().orEmpty()) }
     var steps by rememberSaveable { mutableStateOf(dashboardTargets.steps?.toString().orEmpty()) }
     var notes by rememberSaveable { mutableStateOf(saved.notes) }
+    // PR-16/18: the three pages share one draft, so edits survive moving between them.
+    var sectionKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val section = ProfileSection.fromKey(sectionKey)
+    LaunchedEffect(openSection) {
+        ProfileSection.fromKey(openSection)?.let { sectionKey = it.key; onSectionOpened() }
+    }
+    val savedGlass = settings.dashboard.quickGlassMl
+    fun glassText(ml: Double) = if (ml % 1.0 == 0.0) ml.toInt().toString() else ml.toString()
+    var glass by rememberSaveable { mutableStateOf(glassText(savedGlass)) }
     var foodPreferences by rememberSaveable(stateSaver = Saver<FoodPreferences, String>(
         save = { Json.encodeToString(it) }, restore = { Json.decodeFromString<FoodPreferences>(it) },
     )) { mutableStateOf(saved.foodPreferences) }
@@ -124,7 +139,9 @@ fun ProfileScreen(
     val proteinInvalid = protein.isNotBlank() && protein.trim().toIntOrNull()?.let { it in 1..1000 } != true
     val fluidsInvalid = fluids.isNotBlank() && (fluids.trim().toIntOrNull() ?: 0) <= 0
     val stepsInvalid = steps.isNotBlank() && (steps.trim().toIntOrNull() ?: 0) <= 0
-    val blockReason = profileBlockReason(birthYear, calories, protein, fluids, steps, thisYear)
+    val glassParsed = glassSizeInput(glass)
+    val glassIssue = glassSizeIssue(glassParsed)
+    val blockReason = profileBlockReason(birthYear, calories, protein, fluids, steps, thisYear) ?: glassIssue
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
 
     val dirty = name.trim() != settings.profileName.trim() ||
@@ -133,7 +150,14 @@ fun ProfileScreen(
         protein.trim() != saved.proteinTarget?.toString().orEmpty() ||
         fluids.trim() != dashboardTargets.fluids?.toString().orEmpty() ||
         steps.trim() != dashboardTargets.steps?.toString().orEmpty() ||
-        notes.trim() != saved.notes.trim() || foodPreferences != saved.foodPreferences
+        notes.trim() != saved.notes.trim() || foodPreferences != saved.foodPreferences ||
+        (glassParsed ?: Double.NaN) != savedGlass
+    fun resetDrafts() {
+        name = settings.profileName; birthYear = saved.birthYear?.toString().orEmpty(); sex = saved.sex; goal = saved.goal
+        calories = saved.calorieTarget?.toString().orEmpty(); protein = saved.proteinTarget?.toString().orEmpty()
+        fluids = dashboardTargets.fluids?.toString().orEmpty(); steps = dashboardTargets.steps?.toString().orEmpty()
+        notes = saved.notes; foodPreferences = saved.foodPreferences; glass = glassText(savedGlass)
+    }
     var discard by rememberSaveable { mutableStateOf(false) }
     // NV-06: where to go once unsaved edits are discarded; null means the usual Back.
     var leaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -146,7 +170,7 @@ fun ProfileScreen(
                 // The stable header is also the keyboard return target for system Back.
                 discardFocus.capture(backOpener)
                 discard = true
-            } else onBack()
+            } else if (section != null) sectionKey = null else onBack()
         }
     }
     // NV-06: leaving Profile by a tab asks first when there are unsaved edits, as Back does.
@@ -160,13 +184,9 @@ fun ProfileScreen(
             discard = true
         } else leave()
     }
-    BackHandler(enabled = (dirty || action.busy) && !choosePhoto && !photoActions && !pickerPending && !discard) { requestBack() }
+    BackHandler(enabled = (dirty || action.busy || section != null) && !choosePhoto && !photoActions && !pickerPending && !discard) { requestBack() }
     val fieldColors = ahaarlyOutlinedFieldColors()
-    SettingsPage("Profile", null, groupSpacing = AhaarlySpacing.xl, actions = {
-        // NV-06: Settings opens from the gear on the right of the Profile header.
-        HeaderIcon(AppIcons.settings, "Settings", Modifier.focusRequester(backOpener),
-            enabled = !action.busy, onClick = openSettings)
-    }, footer = {
+    val saveFooter: (@Composable () -> Unit)? = if (section == null) null else ({
         action.error?.let { Text(it, color = colors.warning,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         val feedback = if (action.busy) action.pending ?: "Please wait…" else blockReason
@@ -176,13 +196,24 @@ fun ProfileScreen(
             onClick = {
                 vm.saveProfile(name,
                     AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim(), foodPreferences),
-                    fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), onSaved)
+                    fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), glassParsed) {
+                    // PR-18: after Save a page returns to the overview with its edits committed.
+                    sectionKey = null
+                    onSaved()
+                }
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = dirty && !action.busy && blockReason == null,
         ) { Text(if (action.busy && action.pending == "Saving your profile…") "Saving…" else "Save changes") }
+    })
+    SettingsPage(section?.title ?: "Profile", if (section == null) null else requestBack, groupSpacing = AhaarlySpacing.xl,
+        footer = saveFooter, actions = {
+        // NV-06: Settings opens from the gear on the right of the Profile header (overview only).
+        if (section == null) HeaderIcon(AppIcons.settings, "Settings", Modifier.focusRequester(backOpener),
+            enabled = !action.busy, onClick = openSettings)
     }) {
         if (updateNotice != null) item { updateNotice() }
+        if (section == null) {
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -207,6 +238,16 @@ fun ProfileScreen(
                 }
             }
         }
+            item {
+                val sums = profileSummaries(birthYear, sex, goal, calories, protein, fluids, steps, foodPreferences)
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                    AppNavigationRow(ProfileSection.PERSONAL.title, { sectionKey = ProfileSection.PERSONAL.key }, sums.personal, icon = AppIcons.person)
+                    AppNavigationRow(ProfileSection.TARGETS.title, { sectionKey = ProfileSection.TARGETS.key }, sums.targets, icon = AppIcons.dashboard)
+                    AppNavigationRow(ProfileSection.FOOD.title, { sectionKey = ProfileSection.FOOD.key }, sums.food, icon = AppIcons.mealUnknown)
+                }
+            }
+        }
+        if (section == ProfileSection.PERSONAL) {
         item {
             ProfileFormSection("Personal information") {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") },
@@ -232,25 +273,46 @@ fun ProfileScreen(
                 }, enabled = !action.busy) { goal = it }
             }
         }
-        item {
-            ProfileFormSection("Daily nutrition goals") {
-                ProfilePair(
-                    first = {
-                        OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Calories per day") },
-                            singleLine = true, keyboardOptions = numbers, isError = caloriesInvalid, enabled = !action.busy,
-                            colors = fieldColors, suffix = { Text("kcal") })
-                    },
-                    second = {
-                        OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Protein per day") },
-                            singleLine = true, keyboardOptions = numbers, isError = proteinInvalid, enabled = !action.busy,
-                            colors = fieldColors, suffix = { Text("g") })
-                    },
-                )
+        }
+        if (section == ProfileSection.TARGETS) {
+            item {
+                ProfileFormSection("Daily targets") {
+                    ProfilePair(
+                        first = {
+                            OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Calories per day") },
+                                singleLine = true, keyboardOptions = numbers, isError = caloriesInvalid, enabled = !action.busy,
+                                colors = fieldColors, suffix = { Text("kcal") })
+                        },
+                        second = {
+                            OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Protein per day") },
+                                singleLine = true, keyboardOptions = numbers, isError = proteinInvalid, enabled = !action.busy,
+                                colors = fieldColors, suffix = { Text("g") })
+                        },
+                    )
+                    OutlinedTextField(fluids, { fluids = it }, Modifier.fillMaxWidth(), label = { Text("Fluids per day") },
+                        singleLine = true, keyboardOptions = numbers, isError = fluidsInvalid, enabled = !action.busy,
+                        colors = fieldColors, suffix = { Text("mL") })
+                    OutlinedTextField(steps, { steps = it }, Modifier.fillMaxWidth(), label = { Text("Steps per day") },
+                        singleLine = true, keyboardOptions = numbers, isError = stepsInvalid, enabled = !action.busy, colors = fieldColors)
+                    // PR-17 / ST-20: glass size for quick drink entries, saved with the other targets.
+                    Text("Glass size for quick drink entries", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                        listOf(200.0, 250.0, 300.0).forEach { size ->
+                            FilterChip(selected = glassParsed == size, onClick = { glass = glassText(size) }, enabled = !action.busy,
+                                label = { ChipLabel("${size.toInt()} mL") })
+                        }
+                    }
+                    OutlinedTextField(glass, { glass = it }, Modifier.fillMaxWidth(), label = { Text("Glass size") },
+                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = glassIssue != null, enabled = !action.busy, colors = fieldColors, suffix = { Text("mL") },
+                        supportingText = glassIssue?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } })
+                }
             }
         }
+        if (section == ProfileSection.FOOD) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                FoodPreferencesFields(foodPreferences, enabled = !action.busy, onChange = { foodPreferences = it })
+                FoodPreferencesFields(foodPreferences, enabled = !action.busy, showTitle = false, onChange = { foodPreferences = it })
                 OutlinedTextField(notes, { notes = it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Anything else") },
                     placeholder = { Text("Usual meal times, preferred portion sizes…") }, minLines = 3, enabled = !action.busy,
                     colors = fieldColors,
@@ -258,19 +320,17 @@ fun ProfileScreen(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
             }
         }
-        item {
-            ProfileFormSection("Dashboard targets") {
-                OutlinedTextField(fluids, { fluids = it }, Modifier.fillMaxWidth(), label = { Text("Fluids per day") },
-                    singleLine = true, keyboardOptions = numbers, isError = fluidsInvalid, enabled = !action.busy,
-                    colors = fieldColors, suffix = { Text("mL") })
-                OutlinedTextField(steps, { steps = it }, Modifier.fillMaxWidth(), label = { Text("Steps per day") },
-                    singleLine = true, keyboardOptions = numbers, isError = stepsInvalid, enabled = !action.busy, colors = fieldColors)
-            }
         }
     }
     if (discard) ProfileDiscardDialog(
         onKeepEditing = { discard = false; leaveAction = null },
-        onDiscard = { discard = false; val leave = leaveAction ?: onBack; leaveAction = null; leave() },
+        onDiscard = {
+            discard = false
+            val leave = leaveAction ?: { sectionKey = null }.takeIf { section != null } ?: onBack
+            leaveAction = null
+            resetDrafts()
+            leave()
+        },
     )
     if (photoActions) ProfilePhotoActions(
         hasPhoto = photo != null, busy = action.busy,

@@ -159,10 +159,6 @@ internal fun SettingsScreen(
                     AppNavigationRow("Backup", onBackup, "Google Drive and backup files", icon = AppIcons.backup)
                     AppNavigationRow("Usage", onUsage, "Claude requests and token use", icon = AppIcons.dashboard)
                 }
-                SettingsSection("Legal", separated = false) {
-                    AppNavigationRow("Privacy Policy", onPrivacy, "How Ahaarly handles your data", icon = AppIcons.privacy)
-                    AppNavigationRow("Terms of Service", onTerms, "Eligibility and conditions of use", icon = AppIcons.info)
-                }
             }
         }
         settings?.let { value ->
@@ -174,13 +170,6 @@ internal fun SettingsScreen(
                     SelectField("Keep photos", value.photoDays, options,
                         enabled = preferences.canEdit(SettingsPreference.PHOTO_RETENTION), onSelect = vm::setPhotoDays)
                     PreferenceFeedbackRow(preferences, SettingsPreference.PHOTO_RETENTION, vm::retryPreference)
-                }
-            }
-            item {
-                SettingsControlCard("Glass size") {
-                    GlassSizeField(value.dashboard.quickGlassMl, vm::setGlassSize,
-                        enabled = preferences.canEdit(SettingsPreference.GLASS_SIZE))
-                    PreferenceFeedbackRow(preferences, SettingsPreference.GLASS_SIZE, vm::retryPreference)
                 }
             }
             item {
@@ -227,7 +216,7 @@ internal fun SettingsScreen(
                 }
             }
             item {
-                SettingsSection("Privacy") {
+                SettingsSection("Data sharing") {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -271,6 +260,15 @@ internal fun SettingsScreen(
                 SettingsRow("Source code and licence", onClick = {
                     openIntent(Intent(Intent.ACTION_VIEW, "https://github.com/piyushdoorwar/ahaarly".toUri()))
                 })
+            }
+        }
+        // ST-25: Legal sits directly above Account management, after the preference groups and About.
+        item {
+            Column(Modifier.fillMaxWidth()) {
+                SettingsSection("Legal", separated = false) {
+                    AppNavigationRow("Privacy Policy", onPrivacy, "How Ahaarly handles your data", icon = AppIcons.privacy)
+                    AppNavigationRow("Terms of Service", onTerms, "Eligibility and conditions of use", icon = AppIcons.info)
+                }
             }
         }
         item {

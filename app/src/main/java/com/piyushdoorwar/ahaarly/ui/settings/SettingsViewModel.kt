@@ -210,8 +210,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun profilePhoto(filename: String) = container.photos.profilePhoto(filename)
 
-    fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.", "Saving your profile…") {
-        container.settings.saveProfile(name.trim(), about, fluids, steps)
+    fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, glassMl: Double?, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.", "Saving your profile…") {
+        container.settings.saveProfile(name.trim(), about, fluids, steps, glassMl)
         onSaved()
     }
 
@@ -253,9 +253,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setHydrationSync(enabled: Boolean) =
         writePreference(HealthSwitchPreference.DRINK_SYNC) { container.settings.setHydrationSync(enabled) }
 
-    fun setGlassSize(ml: Double) = writePreference(SettingsPreference.GLASS_SIZE) {
-        container.settings.setGlassSize(ml)
-    }
 
     fun markHostedAiIntroSeen(accountId: String, onSaved: () -> Unit, onError: () -> Unit) {
         viewModelScope.launch {
