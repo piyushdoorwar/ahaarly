@@ -2223,3 +2223,14 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   Meal plan suggestion switch still controls is MP-Q6.
 - Alternatives: keep the planning shortcut beside Select food (crowds the menu and duplicates
   the tab). Terms impact: none.
+
+## 2026-12-17 The credits ring is remembered across restarts (NV-12a)
+
+- **Why:** the owner closed and reopened the app and the percentage in the chat header was
+  blank until the first credits refresh finished. NV-12 said the ring shows only its track
+  until a summary loads in the session, so a cold start always began empty.
+- **Decision:** keep the last summary on the device for the signed-in account and show it at
+  once; replace it with each newer summary; keep it when a refresh fails. Cleared on sign-out.
+- Alternatives: show a spinner until loaded (still empty on open); persist only the percentage
+  (Credits and Usage would still start blank). Terms impact: none (the balance is already
+  shown). Architecture impact: one device-local entry (ARCH-01).

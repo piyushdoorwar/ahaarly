@@ -91,8 +91,8 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
     therefore shows 100, and a fully spent lot stops counting once it is empty. It
     uses the summary the app already refreshes on start, after each reply and on opening
     Credits or Usage (HA-15); the ring adds no request of its own. *(test)*
-  - **States.** Not known yet (no summary loaded this session, signed out, or the first
-    load failed): the track alone, with no number or arc, labelled "Credits, not loaded.
+  - **States.** Not known yet (signed out, or this account has never received a summary on this
+    device): the track alone, with no number or arc, labelled "Credits, not loaded.
     Open Credits". While a refresh runs, the ring keeps the last value, with no spinner.
     None left (no lots, or a balance of 0 or less): the number 0 and the track in
     `danger`, labelled "Credits: none left. Open Credits". Running low (10% or less): the
@@ -104,8 +104,21 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
     the link to Usage. A long press or hover shows the label as a tooltip (TooltipIconButton).
   - The ring replaces the drawer-footer credits meter planned in spec 30 (LK-11 note),
     since the drawer no longer has a footer.
+  - **Remembered across restarts (NV-12a, approved 2026-12-17).** The owner saw the ring
+    empty after closing and reopening the app, until the first refresh finished. The app
+    keeps the last credits summary it received (HA-15) on the device, for the signed-in
+    account, and draws the ring from it on the first frame of a cold start; Credits and
+    Usage show it too while their refresh runs. Every newer summary replaces it at once,
+    with no spinner and no layout shift (HA-70c); a failed or offline refresh keeps the
+    remembered value. It is cleared on sign-out, never shown to another account, and is
+    not in backups, sync or telemetry. It is a display only: a request that needs credits
+    still follows the server's answer (HA-71). *(tests: a cold start with a remembered
+    summary shows its percentage before any request completes; a newer summary replaces
+    it; a failed refresh keeps it; sign-out clears it; another account never sees it)*
 - NV-13 **Terms impact of NV-03, NV-04 and NV-12: none.** The ring shows the balance the
   Credits page already shows; no new data, request, AI output or third-party service.
+  Remembering it (NV-12a) adds a device-local copy of that summary: update the data-model
+  diagram with the implementation (ARCH-01). Terms impact of NV-12a: none.
 
 ## Chat header (superseded in part by NV-03)
 
