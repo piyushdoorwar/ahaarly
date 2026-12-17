@@ -86,7 +86,7 @@ git config core.hooksPath .githooks         # once per clone
 ## Architecture
 
 See [spec/01-architecture.md](spec/01-architecture.md) for the stack and package layout.
-In short: Compose + MVVM, Room, DataStore, Tink-encrypted API key, Health Connect client,
+In short: Compose + MVVM, Room, DataStore, Tink-encrypted session token, Health Connect client,
 Anthropic Java SDK, WorkManager for summaries, manual DI in `AppContainer`.
 
 `core/` is pure Kotlin with no Android imports, so parsing, memory policy, prompt
@@ -95,6 +95,6 @@ assembly and backup encoding are tested on the JVM.
 ## Build order
 
 M0 scaffold -> M1 Health Connect hardcoded write (checked in Health Connect's data view) -> M2
-settings + key -> M3 chat + Claude -> M4 confirm card -> M5 memory -> M6 backup ->
+settings + auth -> M3 chat + Claude -> M4 confirm card -> M5 memory -> M6 backup ->
 M7 CI release -> M8 Play readiness -> M9 internal test -> M10 closed test -> M11 Play production.
 Details in [spec/00-product.md](spec/00-product.md).

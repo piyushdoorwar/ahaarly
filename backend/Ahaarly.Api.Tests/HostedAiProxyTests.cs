@@ -59,7 +59,8 @@ public sealed class HostedAiProxyTests
 
     private static async Task<(TestOrigin Origin, FakeHostedTransport Transport, CapturingLoggerProvider Logs, string Bearer)> CreateHarnessAsync(
         TimeSpan? idleTimeout = null,
-        Dictionary<string, string?>? extra = null)
+        Dictionary<string, string?>? extra = null,
+        TimeSpan? nonStreamingTimeout = null)
     {
         var issuer = new TestGoogleIssuer();
         var transport = new FakeHostedTransport();
@@ -86,10 +87,13 @@ public sealed class HostedAiProxyTests
                 services.AddSingleton<IHostedAnthropicTransport>(transport);
                 services.RemoveAll<IAnthropicGateway>();
                 services.AddSingleton<IAnthropicGateway, AlwaysOkAdminGateway>();
-                if (idleTimeout is { } timeout)
+                if (idleTimeout is not null || nonStreamingTimeout is not null)
                 {
                     services.RemoveAll<HostedAiProxyOptions>();
-                    services.AddSingleton(new HostedAiProxyOptions { IdleTimeout = timeout });
+                    var opts = new HostedAiProxyOptions();
+                    if (idleTimeout is { } timeout) opts.IdleTimeout = timeout;
+                    if (nonStreamingTimeout is { } nsTimeout) opts.NonStreamingTimeout = nsTimeout;
+                    services.AddSingleton(opts);
                 }
             });
 
@@ -676,6 +680,145 @@ public sealed class HostedAiProxyTests
             // 40 bytes of text_delta / 4 = 10 estimated output tokens -> 1000*10 + 10*50 = 10,500 micro-credits.
             Assert.Equal(10L, row.OutputTokens);
             Assert.Equal(10_500L, row.ChargedMicro);
+            Assert.Empty(await ledger.VerifyLedgerConsistencyAsync(db, default));
+        }
+    }
+
+    [Fact]
+    public async Task BE_1_BE_2_non_streaming_timeout_returns_504_and_charges_hold_while_slow_call_within_deadline_succeeds()
+    {
+        // IdleTimeout is 80ms, NonStreamingTimeout is 300ms: a 150ms non-streaming call must succeed,
+        // while a 600ms non-streaming call must time out with JSON 504 and settle at HeldMicro.
+        var (origin, transport, _, bearer) = await CreateHarnessAsync(
+            idleTimeout: TimeSpan.FromMilliseconds(80),
+            nonStreamingTimeout: TimeSpan.FromMilliseconds(300));
+        await using var disposeOrigin = origin;
+        using var client = origin.Factory.CreateClient();
+
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var ledger = scope.ServiceProvider.GetRequiredService<CreditsLedger>();
+            var userId = (await db.Users.SingleAsync()).Id;
+            await ledger.GrantCreditsAsync(db, userId, 10_000_000, 30, "voucher", "v-be12", null, null, "grant", default);
+        }
+
+        const string okJson =
+            "{\"id\":\"msg_slow\",\"type\":\"message\",\"model\":\"claude-haiku-5-5\",\"stop_reason\":\"end_turn\"," +
+            "\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]," +
+            "\"usage\":{\"input_tokens\":100,\"output_tokens\":20,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0}}";
+
+        transport.Handler = async (_, ct) =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(150), ct);
+            return new HostedUpstreamResponse
+            {
+                StatusCode = HttpStatusCode.OK,
+                ContentType = "application/json; charset=utf-8",
+                AnthropicRequestId = "req_slow_ok",
+                BodyStream = new MemoryStream(Encoding.UTF8.GetBytes(okJson)),
+            };
+        };
+
+        var slowOkId = Guid.NewGuid();
+        using (var resp = await client.SendAsync(BuildProxyPost(bearer, ValidChatJson(stream: false), slowOkId, purpose: "title")))
+        {
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            Assert.Equal(okJson, await resp.Content.ReadAsStringAsync());
+        }
+
+        // Now exceed NonStreamingTimeout -> JSON 504 + settled at HeldMicro.
+        transport.Handler = async (_, ct) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+            throw new InvalidOperationException("Should have timed out");
+        };
+
+        var timedOutId = Guid.NewGuid();
+        using (var resp = await client.SendAsync(BuildProxyPost(bearer, ValidChatJson(stream: false), timedOutId, purpose: "barcode_web_search")))
+        {
+            Assert.Equal(HttpStatusCode.GatewayTimeout, resp.StatusCode);
+            var json = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement;
+            Assert.Equal("upstream_timeout", json.GetProperty("code").GetString());
+        }
+
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var ledger = scope.ServiceProvider.GetRequiredService<CreditsLedger>();
+            var row = await db.HostedAiRequests.AsNoTracking().SingleAsync(r => r.ClientRequestId == timedOutId);
+            Assert.Equal("timeout", row.Status);
+            Assert.True(row.HeldMicro > 0);
+            Assert.Equal(row.HeldMicro, row.ChargedMicro);
+            Assert.Empty(await ledger.VerifyLedgerConsistencyAsync(db, default));
+        }
+    }
+
+    [Fact]
+    public async Task BE_1_cancelled_non_streaming_and_pre_message_start_stream_settle_at_hold()
+    {
+        var (origin, transport, _, bearer) = await CreateHarnessAsync();
+        await using var disposeOrigin = origin;
+        using var client = origin.Factory.CreateClient();
+
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var ledger = scope.ServiceProvider.GetRequiredService<CreditsLedger>();
+            var userId = (await db.Users.SingleAsync()).Id;
+            await ledger.GrantCreditsAsync(db, userId, 10_000_000, 30, "voucher", "v-cancel", null, null, "grant", default);
+        }
+
+        // 1. Non-streaming client cancel while waiting for upstream headers.
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.Handler = async (_, ct) =>
+        {
+            entered.TrySetResult();
+            await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            throw new InvalidOperationException("Should have cancelled");
+        };
+
+        var nonStreamCancelId = Guid.NewGuid();
+        using (var cts = new CancellationTokenSource())
+        {
+            var sendTask = client.SendAsync(BuildProxyPost(bearer, ValidChatJson(stream: false), nonStreamCancelId, purpose: "barcode_web_search"), cts.Token);
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sendTask);
+        }
+
+        // 2. Streaming client cancel before message_start.
+        var streamEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.Handler = async (_, ct) =>
+        {
+            streamEntered.TrySetResult();
+            await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            throw new InvalidOperationException("Should have cancelled");
+        };
+
+        var preStartCancelId = Guid.NewGuid();
+        using (var cts = new CancellationTokenSource())
+        {
+            var sendTask = client.SendAsync(BuildProxyPost(bearer, ValidChatJson(stream: true), preStartCancelId, purpose: "chat"), cts.Token);
+            await streamEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sendTask);
+        }
+
+        // Give the server's finally settlement block a brief moment to complete after client disconnect.
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var ledger = scope.ServiceProvider.GetRequiredService<CreditsLedger>();
+            foreach (var id in new[] { nonStreamCancelId, preStartCancelId })
+            {
+                var row = await db.HostedAiRequests.AsNoTracking().SingleAsync(r => r.ClientRequestId == id);
+                Assert.Equal("cancelled", row.Status);
+                Assert.True(row.HeldMicro > 0);
+                Assert.Equal(row.HeldMicro, row.ChargedMicro);
+            }
             Assert.Empty(await ledger.VerifyLedgerConsistencyAsync(db, default));
         }
     }

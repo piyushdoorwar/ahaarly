@@ -8,6 +8,7 @@ namespace Ahaarly.Api.Credits;
 internal sealed class HostedAiProxyOptions
 {
     public TimeSpan IdleTimeout { get; set; } = TimeSpan.FromSeconds(120);
+    public TimeSpan NonStreamingTimeout { get; set; } = TimeSpan.FromSeconds(300);
     public Uri UpstreamMessagesUri { get; set; } = new("https://api.anthropic.com/v1/messages");
 }
 

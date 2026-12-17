@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import worker from "../src/index.js";
+import worker, { AndroidDailyBudget, resetErrorLogDedupeForTests } from "../src/index.js";
 import { sanitizeExceptionClass, sanitizeStackFrames, scrubString } from "../src/scrubber.js";
 
 function createTestEnv(overrides = {}) {
@@ -837,5 +837,93 @@ describe("Cloudflare telemetry Worker", () => {
       { className: "Ahaarly.Api.Catalog.ProductCatalog", methodName: "LookupAsync", fileName: "ProductCatalog.cs", lineNumber: 72 },
     ], "Ahaarly.Api");
     assert.equal(stack.topFrame, "ProductCatalog.LookupAsync:72");
+  });
+
+  it("TEL-1 caps error/crash events per batch and deduplicates console.error per signature", async () => {
+    resetErrorLogDedupeForTests();
+    const ctx = createTestEnv();
+    const captured = [];
+    const originalError = console.error;
+    console.error = (msg) => captured.push(msg);
+    try {
+      const events = [
+        ...Array.from({ length: 8 }, () => ({
+          category: "crash",
+          name: "uncaught_exception",
+          screen: "day_chat",
+          exceptionClass: "java.lang.IllegalStateException",
+          frames: [{ className: "com.piyushdoorwar.ahaarly.ui.day.DayViewModel", methodName: "send", fileName: "DayViewModel.kt", lineNumber: 42 }],
+        })),
+        { category: "feature", name: "dashboard_opened" },
+      ];
+      const res = await worker.fetch(
+        jsonRequest("/telemetry/v1/android", {
+          installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+          appVersion: "0.4.0",
+          sdkInt: 35,
+          events,
+        }),
+        ctx.env,
+      );
+      assert.equal(res.status, 202);
+      const body = await res.json();
+      // 5 capped crash events + 1 feature event = 6 written.
+      assert.equal(body.written, 6);
+      assert.equal(ctx.androidPoints.length, 6);
+      // Identical crash signature logged only once within the dedupe window.
+      assert.equal(captured.length, 1);
+    } finally {
+      console.error = originalError;
+    }
+  });
+
+  it("TEL-1 enforces the daily global Android budget and resets on UTC day rollover", async () => {
+    const store = new Map();
+    const budgetDo = new AndroidDailyBudget(
+      {
+        storage: {
+          async get(k) { return store.get(k); },
+          async put(k, v) { store.set(k, v); },
+        },
+      },
+      {},
+    );
+
+    // Direct DO rollover & cap check.
+    const callBudget = (body) => budgetDo.fetch(new Request("https://budget.internal/consume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })).then((r) => r.json());
+
+    assert.deepEqual(await callBudget({ count: 3, limit: 5, day: "2026-12-17" }), { allowed: true, used: 3, limit: 5 });
+    assert.deepEqual(await callBudget({ count: 3, limit: 5, day: "2026-12-17" }), { allowed: false, used: 3, limit: 5 });
+    assert.deepEqual(await callBudget({ count: 3, limit: 5, day: "2026-12-18" }), { allowed: true, used: 3, limit: 5 });
+
+    // Worker integration: rejects with 429 daily_budget_exceeded and writes zero points when DO denies.
+    const ctx = createTestEnv({
+      ANDROID_DAILY_BUDGET: {
+        idFromName(name) { return name; },
+        get() {
+          return {
+            async fetch() {
+              return Response.json({ allowed: false, used: 80000, limit: 80000 });
+            },
+          };
+        },
+      },
+    });
+    const res = await worker.fetch(
+      jsonRequest("/telemetry/v1/android", {
+        installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        appVersion: "0.4.0",
+        sdkInt: 35,
+        events: [{ category: "lifecycle", name: "app_open" }],
+      }),
+      ctx.env,
+    );
+    assert.equal(res.status, 429);
+    assert.deepEqual(await res.json(), { error: "daily_budget_exceeded" });
+    assert.equal(ctx.androidPoints.length, 0);
   });
 });

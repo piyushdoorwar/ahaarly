@@ -157,7 +157,7 @@ app/src/main/java/com/piyushdoorwar/ahaarly/
     repo/                  DayRepository, EntryRepository, MyFoodRepository,
                            MemoryRepository, UsageRepository
     prefs/                 SettingsStore (DataStore)
-    secure/                ApiKeyStore (DataStore + Tink + Keystore)
+    secure/                SessionStore (DataStore + Tink + Keystore)
     images/                ImageStore (app-private files), ImageDownscaler
   claude/                  ClaudeService (SDK calls), ModelsService, mapping to/from SDK types
   health/                  HealthConnectGateway, NutritionRecordMapper, permission contract

@@ -390,6 +390,11 @@ internal sealed class CreditsLedger(TimeProvider time)
             {
                 "upstream_error" => 0L,
                 "abandoned" => req.HeldMicro,
+                // HA-14: cancelled/timed-out non-streaming calls and streams cancelled before message_start
+                // have unmeasured upstream work, so settle them at the hold estimate rather than zero.
+                "cancelled" or "timeout" => rateCard.PriceMicro(req.Model, usage) is > 0 and var priced
+                    ? priced
+                    : req.HeldMicro,
                 _ => rateCard.PriceMicro(req.Model, usage),
             };
 

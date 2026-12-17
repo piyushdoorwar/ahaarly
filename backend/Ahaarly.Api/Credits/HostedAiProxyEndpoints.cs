@@ -270,9 +270,10 @@ internal static partial class HostedAiProxyEndpoints
         try
         {
             HostedUpstreamResponse? upstream = null;
+            var initialTimeout = isStreaming ? proxyOptions.IdleTimeout : proxyOptions.NonStreamingTimeout;
             using (var connectIdleCts = CancellationTokenSource.CreateLinkedTokenSource(upstreamCts.Token))
             {
-                connectIdleCts.CancelAfter(proxyOptions.IdleTimeout);
+                connectIdleCts.CancelAfter(initialTimeout);
                 try
                 {
                     upstream = await transport.SendAsync(new HostedUpstreamRequest(
@@ -287,6 +288,8 @@ internal static partial class HostedAiProxyEndpoints
                 catch (OperationCanceledException)
                 {
                     terminalStatus = "timeout";
+                    if (!http.Response.HasStarted)
+                        await WriteErrorJsonAsync(http, 504, "upstream_timeout", "AI provider timed out.");
                     return;
                 }
                 catch (HttpRequestException)
@@ -333,7 +336,7 @@ internal static partial class HostedAiProxyEndpoints
                 if (!isStreaming)
                 {
                     using var readCts = CancellationTokenSource.CreateLinkedTokenSource(upstreamCts.Token);
-                    readCts.CancelAfter(proxyOptions.IdleTimeout);
+                    readCts.CancelAfter(proxyOptions.NonStreamingTimeout);
                     using var buffer = new MemoryStream();
                     try
                     {
@@ -347,6 +350,8 @@ internal static partial class HostedAiProxyEndpoints
                     catch (OperationCanceledException)
                     {
                         terminalStatus = "timeout";
+                        if (!http.Response.HasStarted)
+                            await WriteErrorJsonAsync(http, 504, "upstream_timeout", "AI provider timed out.");
                         return;
                     }
 

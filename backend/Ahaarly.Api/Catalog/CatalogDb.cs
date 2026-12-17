@@ -307,6 +307,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         aiRequests.HasIndex(row => new { row.UserId, row.ClientRequestId }).IsUnique();
         aiRequests.HasIndex(row => new { row.UserId, row.StartedAt });
         aiRequests.HasIndex(row => new { row.Status, row.StartedAt });
+        aiRequests.HasIndex(row => row.StartedAt);
         aiRequests.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 

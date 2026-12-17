@@ -55,6 +55,7 @@ builder.Services.AddSingleton<AccountRateLimit>();
 builder.Services.AddSingleton<AccountAdmission>();
 builder.Services.AddHostedService<AccountAdmissionReconciliation>();
 builder.Services.AddSingleton<HostedAiConfigCache>();
+builder.Services.AddSingleton<ApproximateActionCostsCache>();
 builder.Services.AddSingleton<HostedAiKeyStore>();
 builder.Services.AddSingleton<CreditsLedger>();
 builder.Services.AddHostedService<CreditsMaintenanceService>();

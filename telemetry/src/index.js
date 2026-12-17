@@ -20,7 +20,95 @@ import {
 
 const MAX_BODY_BYTES = 32 * 1024;
 const MAX_ANDROID_BATCH = 25;
+const MAX_ERROR_EVENTS_PER_BATCH = 5;
+const ANDROID_DAILY_POINT_BUDGET = 80_000; // Reserves 20k of the 100k/day free AE quota for backend metrics.
+const ERROR_LOG_DEDUPE_WINDOW_MS = 5 * 60 * 1000;
+const ERROR_LOG_DEDUPE_MAX_KEYS = 256;
 const MAX_DOWNLOAD_DIMENSIONS = 248; // Leave one point each for the heartbeat and overflow.
+
+/** @type {Map<string, number>} */
+const recentErrorLogs = new Map();
+
+/** TEL-1: emit each unique Android error/crash signature to console.error at most once per 5 min per isolate. */
+function shouldEmitAndroidErrorLog(errorLog, nowMs = Date.now()) {
+  const key = [
+    errorLog.appVersion ?? "",
+    errorLog.category ?? "",
+    errorLog.name ?? "",
+    errorLog.exceptionClass ?? "",
+    errorLog.topFrame ?? "",
+    errorLog.reason ?? "",
+  ].join("|");
+  const prev = recentErrorLogs.get(key);
+  if (prev !== undefined && nowMs - prev < ERROR_LOG_DEDUPE_WINDOW_MS) {
+    return false;
+  }
+  if (recentErrorLogs.size >= ERROR_LOG_DEDUPE_MAX_KEYS) {
+    for (const [k, ts] of recentErrorLogs) {
+      if (nowMs - ts >= ERROR_LOG_DEDUPE_WINDOW_MS) recentErrorLogs.delete(k);
+    }
+    if (recentErrorLogs.size >= ERROR_LOG_DEDUPE_MAX_KEYS) {
+      const oldest = recentErrorLogs.keys().next().value;
+      if (oldest !== undefined) recentErrorLogs.delete(oldest);
+    }
+  }
+  recentErrorLogs.set(key, nowMs);
+  return true;
+}
+
+export function resetErrorLogDedupeForTests() {
+  recentErrorLogs.clear();
+}
+
+/**
+ * TEL-1: SQLite-backed Durable Object tracking the daily global Android Analytics Engine point budget.
+ * Uses the standard Durable Object fetch interface so Node unit tests need no cloudflare:workers import.
+ */
+export class AndroidDailyBudget {
+  /** @param {any} state @param {Record<string, any>} env */
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.loaded = false;
+    this.day = "";
+    this.count = 0;
+  }
+
+  /** @param {Request} request */
+  async fetch(request) {
+    if (request.method !== "POST") {
+      return Response.json({ error: "method_not_allowed" }, { status: 405 });
+    }
+    const body = await request.json();
+    const count = Number.isInteger(body?.count) && body.count > 0 ? body.count : 0;
+    const limit = Number.isInteger(body?.limit) && body.limit > 0 ? body.limit : ANDROID_DAILY_POINT_BUDGET;
+    const today = typeof body?.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.day)
+      ? body.day
+      : new Date().toISOString().slice(0, 10);
+
+    if (!this.loaded) {
+      const stored = await this.state.storage.get("budget");
+      if (stored && typeof stored.day === "string" && typeof stored.count === "number") {
+        this.day = stored.day;
+        this.count = stored.count;
+      }
+      this.loaded = true;
+    }
+
+    if (this.day !== today) {
+      this.day = today;
+      this.count = 0;
+    }
+
+    if (this.count + count > limit) {
+      return Response.json({ allowed: false, used: this.count, limit });
+    }
+
+    this.count += count;
+    await this.state.storage.put("budget", { day: this.day, count: this.count });
+    return Response.json({ allowed: true, used: this.count, limit });
+  }
+}
 
 function backendSecret(env) {
   return typeof env.TELEMETRY_BACKEND_SECRET === "string" ? env.TELEMETRY_BACKEND_SECRET.trim() : "";
@@ -166,6 +254,7 @@ async function handleAndroidTelemetry(request, env) {
 
   /** @type {Array<{ dataPoint: { indexes: string[], blobs: string[], doubles: number[] }, errorLog?: Record<string, unknown> }>} */
   const prepared = [];
+  let errorOrCrashCount = 0;
 
   for (const rawEvent of payload.events) {
     if (!rawEvent || typeof rawEvent !== "object") {
@@ -323,6 +412,13 @@ async function handleAndroidTelemetry(request, env) {
       retention.push(age, week, day);
     }
 
+    if (category === "error" || category === "crash") {
+      errorOrCrashCount += 1;
+      if (errorOrCrashCount > MAX_ERROR_EVENTS_PER_BATCH) {
+        continue;
+      }
+    }
+
     prepared.push({
       dataPoint: {
         indexes: [installId],
@@ -334,11 +430,27 @@ async function handleAndroidTelemetry(request, env) {
     });
   }
 
+  if (prepared.length > 0 && env.ANDROID_DAILY_BUDGET && typeof env.ANDROID_DAILY_BUDGET.idFromName === "function") {
+    const id = env.ANDROID_DAILY_BUDGET.idFromName("global");
+    const stub = env.ANDROID_DAILY_BUDGET.get(id);
+    const budgetResp = await stub.fetch("https://budget.internal/consume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ count: prepared.length, limit: ANDROID_DAILY_POINT_BUDGET }),
+    });
+    if (budgetResp.ok) {
+      const budget = await budgetResp.json();
+      if (budget && budget.allowed === false) {
+        return Response.json({ error: "daily_budget_exceeded" }, { status: 429 });
+      }
+    }
+  }
+
   for (const item of prepared) {
     if (env.ANDROID_TELEMETRY && typeof env.ANDROID_TELEMETRY.writeDataPoint === "function") {
       env.ANDROID_TELEMETRY.writeDataPoint(item.dataPoint);
     }
-    if (item.errorLog) {
+    if (item.errorLog && shouldEmitAndroidErrorLog(item.errorLog)) {
       console.error(JSON.stringify(item.errorLog));
     }
   }

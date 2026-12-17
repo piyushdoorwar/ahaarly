@@ -102,7 +102,12 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
     status and JSON are passed through (no key, no body echo).
   - App disconnects or Stop: the server cancels the upstream request and charges the
     input from `message_start` plus output estimated from the streamed bytes, rounded up.
-  - No upstream byte for 120 seconds: cancel and settle the same way.
+    If a non-streaming request is cancelled or times out, or a stream is cancelled or
+    times out before `message_start`, the server settles it at the hold estimate so
+    unmeasured upstream work still counts toward credits and daily caps.
+  - No upstream byte for 120 seconds on a stream (or 300 seconds total on a non-streaming
+    request): cancel and settle the same way. When nothing has been written to the client
+    yet on a timeout, the server returns HTTP `504` JSON (`upstream_timeout`).
   - Server restart with holds open: holds older than 15 minutes are settled at their
     estimate by a sweeper and marked `abandoned`.
   *(test: complete, upstream error, client cancel, idle timeout, sweeper)*

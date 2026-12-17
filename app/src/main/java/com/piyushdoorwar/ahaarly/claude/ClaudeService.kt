@@ -149,18 +149,7 @@ class ClaudeService internal constructor(
                 .build()
             val client = connect(sessionToken, "barcode_web_search")
             try {
-                val raw = client.beta().messages().withRawResponse().create(params)
-                val reply = raw.parse()
-                val usage = reply.usage()
-                val result = ClaudeReply(
-                    stopReason = reply.stopReason().map { it.asString() }.orElse(null),
-                    blocks = Json.parseToJsonElement(mapper.writeValueAsString(reply)).jsonObject.getValue("content").jsonArray,
-                    model = reply.model().asString(),
-                    inputTokens = usage.inputTokens(), outputTokens = usage.outputTokens(),
-                    cacheWrite = usage.cacheCreationInputTokens().orElse(0),
-                    cacheRead = usage.cacheReadInputTokens().orElse(0),
-                    requestId = raw.headers().values("request-id").firstOrNull(),
-                )
+                val result = executeStreamingCollect(client, params)
                 withContext(NonCancellable) { onComplete(result) }
                 CitedProductSearch.parse(barcode, result.stopReason, result.blocks)
             } finally { client.close() }
@@ -195,22 +184,48 @@ class ClaudeService internal constructor(
             .build()
         val client = connect(sessionToken, "title")
         try {
-            val raw = client.beta().messages().withRawResponse().create(params)
-            val reply = raw.parse()
-            val usage = reply.usage()
-            ClaudeReply(
-                stopReason = reply.stopReason().map { it.asString() }.orElse(null),
-                blocks = Json.parseToJsonElement(mapper.writeValueAsString(reply)).jsonObject.getValue("content").jsonArray,
-                model = reply.model().asString(),
-                inputTokens = usage.inputTokens(),
-                outputTokens = usage.outputTokens(),
-                cacheWrite = usage.cacheCreationInputTokens().orElse(0),
-                cacheRead = usage.cacheReadInputTokens().orElse(0),
-                requestId = raw.headers().values("request-id").firstOrNull(),
-            ).also { withContext(NonCancellable) { onComplete(it) } }
+            executeStreamingCollect(client, params).also {
+                withContext(NonCancellable) { onComplete(it) }
+            }
         } finally {
             client.close()
         }
+    }
+
+    /** X-1: stream non-interactive calls so long upstream work (e.g. web search) never hits header timeouts. */
+    private suspend fun executeStreamingCollect(
+        client: com.anthropic.client.AnthropicClient,
+        params: MessageCreateParams,
+    ): ClaudeReply = runInterruptible {
+        client.beta().messages().withRawResponse().createStreaming(params)
+    }.use { raw ->
+        val accumulator = BetaMessageAccumulator.create()
+        var finished = false
+        raw.parse().use { stream ->
+            val events = stream.stream().iterator()
+            while (runInterruptible { events.hasNext() }) {
+                kotlin.coroutines.coroutineContext.ensureActive()
+                val event = runInterruptible { events.next() }
+                accumulator.accumulate(event)
+                if (event.messageStop().isPresent) {
+                    finished = true
+                    break
+                }
+            }
+        }
+        if (!finished) throw InterruptedReply()
+        val reply = accumulator.message()
+        val usage = reply.usage()
+        ClaudeReply(
+            stopReason = reply.stopReason().map { it.asString() }.orElse(null),
+            blocks = Json.parseToJsonElement(mapper.writeValueAsString(reply)).jsonObject.getValue("content").jsonArray,
+            model = reply.model().asString(),
+            inputTokens = usage.inputTokens(),
+            outputTokens = usage.outputTokens(),
+            cacheWrite = usage.cacheCreationInputTokens().orElse(0),
+            cacheRead = usage.cacheReadInputTokens().orElse(0),
+            requestId = raw.headers().values("request-id").firstOrNull(),
+        )
     }
 
     private suspend fun streamingReply(
@@ -317,7 +332,8 @@ fun claudeError(error: Exception, testing: Boolean = false): String = when (erro
     is AnthropicServiceException -> {
         val type = error.errorType().map { it.asString() }.orElse(null)
         when {
-            error.statusCode() in setOf(401, 403) -> if (testing) "Key rejected" else "Key rejected, check Settings"
+            error.statusCode() == 401 -> if (testing) "Sign-in expired" else "Sign-in expired. Please sign in again."
+            error.statusCode() == 403 -> "Access denied for this request."
             error.statusCode() == 429 || type == "rate_limit_error" -> "Rate limited, try again shortly"
             error.statusCode() in 500..599 || type in setOf("overloaded_error", "api_error") -> "Claude is busy. Try again."
             // CL-12: the API's own message describes what was wrong with the request. Shown, never logged.

@@ -1123,6 +1123,8 @@ namespace Ahaarly.Api.Catalog.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("StartedAt");
+
                     b.HasIndex("Status", "StartedAt");
 
                     b.HasIndex("UserId", "ClientRequestId")

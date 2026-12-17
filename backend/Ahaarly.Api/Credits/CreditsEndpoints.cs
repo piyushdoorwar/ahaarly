@@ -10,6 +10,36 @@ namespace Ahaarly.Api.Credits;
 internal sealed record RedeemVoucherRequest(string? Code, string? AcceptedTermsVersion = null);
 internal sealed record AcceptTermsRequest(string? AcceptedTermsVersion);
 
+/// <summary>BE-3: caches the global 30-day approximate action costs in memory for 10 minutes.</summary>
+internal sealed class ApproximateActionCostsCache
+{
+    private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
+    private readonly Lock _gate = new();
+    private (int RateCardVersion, DateTimeOffset ComputedAt, object Payload)? _entry;
+
+    internal bool TryGet(int rateCardVersion, DateTimeOffset now, out object payload)
+    {
+        lock (_gate)
+        {
+            if (_entry is { } e && e.RateCardVersion == rateCardVersion && now >= e.ComputedAt && now - e.ComputedAt < Ttl)
+            {
+                payload = e.Payload;
+                return true;
+            }
+        }
+        payload = null!;
+        return false;
+    }
+
+    internal void Set(int rateCardVersion, DateTimeOffset now, object payload)
+    {
+        lock (_gate)
+        {
+            _entry = (rateCardVersion, now, payload);
+        }
+    }
+}
+
 internal static class CreditsEndpoints
 {
     internal const string ApproximateFallbackNote = "Costs depend on use";
@@ -28,6 +58,7 @@ internal static class CreditsEndpoints
         HttpContext http,
         CatalogDb db,
         HostedAiConfigCache configCache,
+        ApproximateActionCostsCache approximateCache,
         HostedAiKeyStore keyStore,
         VoucherService vouchers,
         CancellationToken cancellation)
@@ -60,21 +91,18 @@ internal static class CreditsEndpoints
         var istDayStartUtc = CreditsUnits.IstDayStart(istToday);
         var istNextMidnightUtc = CreditsUnits.IstNextMidnight(now);
 
-        var todayRequests = await db.HostedAiRequests.AsNoTracking()
+        // BE-3 / HA-12: sum today's usage in SQL rather than loading every request row into memory.
+        var userTodayUsedMicro = await db.HostedAiRequests.AsNoTracking()
+            .Where(r => r.UserId == user.Id && r.StartedAt >= istDayStartUtc)
+            .SumAsync(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro, cancellation);
+        var globalTodayUsedMicro = await db.HostedAiRequests.AsNoTracking()
             .Where(r => r.StartedAt >= istDayStartUtc)
-            .Select(r => new { r.UserId, r.Status, r.HeldMicro, r.ChargedMicro })
-            .ToListAsync(cancellation);
-
-        var userTodayUsedMicro = todayRequests
-            .Where(r => r.UserId == user.Id)
-            .Sum(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro);
-        var globalTodayUsedMicro = todayRequests
-            .Sum(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro);
+            .SumAsync(r => r.Status == "held" ? r.HeldMicro : r.ChargedMicro, cancellation);
 
         var effectiveDailyCapMicro = account?.DailyCapOverrideMicro ?? settings.PerUserDailyCapMicro;
         var remainingDailyCapMicro = Math.Max(0L, effectiveDailyCapMicro - userTodayUsedMicro);
 
-        var approximate = await ComputeApproximateActionCostsAsync(db, rateCard, now, cancellation);
+        var approximate = await ComputeApproximateActionCostsAsync(db, rateCard, approximateCache, now, cancellation);
 
         // Every summary refresh runs this, so take the latest 50 in SQL on PostgreSQL; SQLite (tests)
         // cannot order a DateTimeOffset, so it orders in memory.
@@ -239,20 +267,21 @@ internal static class CreditsEndpoints
         return Results.Ok(new { acceptedTermsVersion = current, termsAccepted = true });
     }
 
-    /// <summary>HA-24: computes measured averages over the last 30 days only once at least 30 days of data exist.</summary>
+    /// <summary>HA-24, BE-3: computes measured averages over the last 30 days using SQL aggregates
+    /// only once at least 30 days of data exist, caching available results for 10 minutes.</summary>
     private static async Task<object> ComputeApproximateActionCostsAsync(
         CatalogDb db,
         RateCardSnapshot rateCard,
+        ApproximateActionCostsCache cache,
         DateTimeOffset now,
         CancellationToken cancellation)
     {
-        var windowStart = now - TimeSpan.FromDays(30);
-        var completed = await db.HostedAiRequests.AsNoTracking()
-            .Where(r => r.Status == "completed" && r.ChargedMicro > 0)
-            .Select(r => new { r.StartedAt, r.Purpose, r.Model, r.ChargedMicro })
-            .ToListAsync(cancellation);
+        if (cache.TryGet(rateCard.Version, now, out var cached))
+            return cached;
 
-        var hasThirtyDays = completed.Any(r => r.StartedAt <= windowStart);
+        var windowStart = now - TimeSpan.FromDays(30);
+        var hasThirtyDays = await db.HostedAiRequests.AsNoTracking()
+            .AnyAsync(r => r.Status == "completed" && r.ChargedMicro > 0 && r.StartedAt <= windowStart, cancellation);
         if (!hasThirtyDays)
         {
             return new
@@ -265,28 +294,45 @@ internal static class CreditsEndpoints
             };
         }
 
-        var recent = completed.Where(r => r.StartedAt >= windowStart).ToList();
+        var grouped = await db.HostedAiRequests.AsNoTracking()
+            .Where(r => r.Status == "completed" && r.ChargedMicro > 0 && r.StartedAt >= windowStart)
+            .GroupBy(r => new { r.Purpose, r.Model })
+            .Select(g => new
+            {
+                g.Key.Purpose,
+                g.Key.Model,
+                TotalMicro = g.Sum(r => r.ChargedMicro),
+                Count = g.LongCount(),
+            })
+            .ToListAsync(cancellation);
+
         var deepModels = rateCard.Models.Values
             .Where(m => string.Equals(m.Tier, "deep", StringComparison.OrdinalIgnoreCase))
             .Select(m => m.ModelId)
             .ToHashSet(StringComparer.Ordinal);
 
-        long? AverageOrNull(IEnumerable<long> values)
+        static long? WeightedAverageOrNull(IEnumerable<(long Total, long Count)> buckets)
         {
-            var list = values.ToList();
-            return list.Count == 0 ? null : (long)Math.Round(list.Average(), MidpointRounding.AwayFromZero);
+            long total = 0;
+            long count = 0;
+            foreach (var (t, c) in buckets)
+            {
+                total += t;
+                count += c;
+            }
+            return count == 0 ? null : (long)Math.Round((double)total / count, MidpointRounding.AwayFromZero);
         }
 
-        var typedMeal = AverageOrNull(recent
+        var typedMeal = WeightedAverageOrNull(grouped
             .Where(r => r.Purpose == "chat" && !deepModels.Contains(r.Model))
-            .Select(r => r.ChargedMicro));
-        var mealPhoto = AverageOrNull(recent
+            .Select(r => (r.TotalMicro, r.Count)));
+        var mealPhoto = WeightedAverageOrNull(grouped
             .Where(r => (r.Purpose == "chat" && deepModels.Contains(r.Model)) ||
                         r.Purpose is "chat_label_image" or "my_food_label_image")
-            .Select(r => r.ChargedMicro));
-        var barcodeSearch = AverageOrNull(recent
+            .Select(r => (r.TotalMicro, r.Count)));
+        var barcodeSearch = WeightedAverageOrNull(grouped
             .Where(r => r.Purpose == "barcode_web_search")
-            .Select(r => r.ChargedMicro));
+            .Select(r => (r.TotalMicro, r.Count)));
 
         if (typedMeal is null && mealPhoto is null && barcodeSearch is null)
         {
@@ -300,7 +346,7 @@ internal static class CreditsEndpoints
             };
         }
 
-        return new
+        var result = new
         {
             available = true,
             note = (string?)null,
@@ -308,6 +354,8 @@ internal static class CreditsEndpoints
             mealPhotoMicro = mealPhoto,
             barcodeWebSearchMicro = barcodeSearch,
         };
+        cache.Set(rateCard.Version, now, result);
+        return result;
     }
 
     private static IResult RateLimitedRedeem(HttpContext http, int retryAfterSeconds)

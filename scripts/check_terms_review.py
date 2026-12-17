@@ -7,9 +7,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 TERMS = ROOT / "site/terms/index.html"
+HOME = ROOT / "site/index.html"
+STALE_OWN_KEY_RE = re.compile(r"\byour own (?:anthropic )?key\b|anthropic bills you directly", re.IGNORECASE)
 
 
-def check(html: str, commit_day: date, today: date) -> str | None:
+def check(html: str, commit_day: date, today: date, home_html: str | None = None) -> str | None:
     """Returns the failure reason, or None when the review is current."""
     match = re.search(r'<meta name="ahaarly-terms-reviewed" content="(\d{4}-\d{2}-\d{2})"', html)
     if not match:
@@ -21,13 +23,20 @@ def check(html: str, commit_day: date, today: date) -> str | None:
         return f"the Terms were last reviewed {reviewed}, before this commit ({commit_day})"
     if reviewed > today:
         return f"the Terms review date {reviewed} is in the future"
+    if home_html is not None and STALE_OWN_KEY_RE.search(home_html):
+        return "site/index.html still contains stale bring-your-own-key billing copy (SITE-1)"
     return None
 
 
 def main() -> int:
     commit_day = datetime.fromtimestamp(int(subprocess.check_output(
         ["git", "show", "-s", "--format=%ct", "HEAD"], cwd=ROOT, text=True).strip()), timezone.utc).date()
-    reason = check(TERMS.read_text(encoding="utf-8"), commit_day, datetime.now(timezone.utc).date())
+    reason = check(
+        TERMS.read_text(encoding="utf-8"),
+        commit_day,
+        datetime.now(timezone.utc).date(),
+        HOME.read_text(encoding="utf-8"),
+    )
     if reason:
         print(f"Terms review failed: {reason}. Read site/terms/ against every change since the last "
               "tag, update it, set ahaarly-terms-reviewed to today, commit and push (TM-05).")

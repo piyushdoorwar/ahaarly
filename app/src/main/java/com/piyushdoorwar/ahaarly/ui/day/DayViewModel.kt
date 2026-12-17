@@ -376,7 +376,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onResult(null, claudeError(e))
+                onResult(null, ReplyFailure.message(claudeFailure(e).reason))
             }
         }
     }

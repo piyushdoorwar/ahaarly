@@ -1,7 +1,7 @@
-import { bindings, defineConfig, triggers } from "cf/config";
+import { bindings, defineConfig, exports as workerExports, triggers } from "cf/config";
 import * as entrypoint from "./src/index.js" with { type: "cf-worker" };
 
-// OB-01: Cloudflare Telemetry Worker routed ahead of the Lightsail Tunnel.
+// OB-01, TEL-1: Cloudflare Telemetry Worker routed ahead of the Lightsail Tunnel.
 export default defineConfig({
   worker: {
     name: "ahaarly-telemetry",
@@ -22,6 +22,9 @@ export default defineConfig({
         persist: true,
       },
     },
+    exports: {
+      AndroidDailyBudget: workerExports.durableObject({ storage: "sqlite" }),
+    },
     triggers: [
       triggers.fetch({
         pattern: "ahaarly.com/telemetry/*",
@@ -31,9 +34,13 @@ export default defineConfig({
     env: {
       BACKEND_METRICS: bindings.analyticsEngineDataset({ name: "ahaarly_backend" }),
       ANDROID_TELEMETRY: bindings.analyticsEngineDataset({ name: "ahaarly_android" }),
+      ANDROID_DAILY_BUDGET: bindings.durableObject({
+        worker: "ahaarly-telemetry",
+        exportName: "AndroidDailyBudget",
+      }),
       ANDROID_RATE_LIMITER: bindings.rateLimit({
         namespace: "1001",
-        simple: { limit: 30, period: 60 },
+        simple: { limit: 6, period: 60 },
       }),
     },
   },
