@@ -197,7 +197,8 @@ unchanged.
   Any other unknown stop reason is handled the same way. *(test)*
 - CL-11 Server-side refusal fallback (`fallbacks: "default"`, beta header) is enabled if the
   pinned SDK version supports it; logged in `decisions.md` either way.
-- CL-12 SDK typed exceptions map to messages: 401 "Key rejected, check Settings", 429
+- CL-12 SDK typed exceptions map to messages: 401 "Sign-in expired" (the hosted session, not a key), 403
+  "Access denied for this request.", 429
   "Rate limited, try again shortly", 5xx/overloaded "Claude is busy, Retry", network
   "No connection". The SDK's own retries (default 2) stay on. An overloaded error
   that arrives mid-stream also shows "Claude is busy". Any other API error shows
@@ -323,3 +324,11 @@ deep routing, OCR-only uses fast, one explicitly requested original label fallba
 deep. Live provider and device acceptance pending.
 
 CL-09b evaluation follow-up: fixture-only settled text condensation requires an explicit independent-context attestation bound to exact original user/assistant JSON. Only earlier text-only pairs with verbatim retained facts can be shortened; latest two user exchanges, app OCR/outcome markers, tool-bearing exchanges, signed thinking and unfamiliar blocks retain their guarded handling. Invalid, stale or duplicate attestations fall back to full replay. Structural fixtures cover old label/quantity/date references, corrections, saved foods, OCR and cancellation (dependent fixtures require exact context). The local paid opt-in adds matched photo-only and photo-plus-text-condensation synthetic drink pairs, alternating order. Reports provider input, cache reads/writes, output, elapsed time, independent proposal validation, complete comparable samples and estimated cost per successful first-pass proposal (includes completed failed samples in cost numerator; missing/unknown pricing or mismatched model/prompt invalidates comparison). Positive measured savings and valid outcomes on both arms are necessary for further review, not release approval. Offline synthetic results are not billed-token measurements. Broader live scenario coverage, repeated cache-controlled latency/cost runs and provider acceptance remain outstanding. No production routing, transcript mutation, automated semantic inference, API-key access or paid calls performed in this implementation slice.
+
+## Hosted request headers and streaming (built after the fact, 2026-12-17)
+
+- CL-20 Every hosted AI call sends `User-Agent: Ahaarly/<version>` and `X-Ahaarly-Version`,
+  and non-interactive calls (titles, barcode
+  web search, summaries) collect a streamed response so a slow reply is not cut by a
+  non-streaming timeout. The proxy answers `504` when the upstream times out. Builds before
+  this send no version on these calls, which UP-10 allows.

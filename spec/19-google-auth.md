@@ -365,3 +365,20 @@ GA-06 / LK-21 sign-out focus slice: Settings sign-out confirmation stages keyboa
 GA-06 / GA-L2a / LK-24–26 account feedback regression slice: the synthetic browser interaction timing harness adds nine expected samples (deletion normal, slow, offline and explicit-failure retry, rejected session, and local sign-out online/offline), increasing the expected total to 50. It measures actual click-to-scoped visible pending feedback or completed local sign-out screen against 400 ms, checks blocked duplicate/dismissal, unchanged synthetic data, explicit retry and acknowledged reference versus rejected-session recovery. Slow deletion fixture uses the existing 2 s slow-response convention; no production delay or auth/backend changes. Native component/state regressions extend pending Back, failed retry and cancellation checks. CI measurements and physical-device/real-account acceptance remain pending; no live deletion requested.
 
 GA-L2/L2a / RSI-05 / LK-24 uncertain deletion submission recovery: persist a local-only boolean before the explicit POST; a failed checkpoint blocks dispatch. A valid acknowledged receipt still opens the existing pending-deletion gate. Known pre-dispatch failures and endpoint rate-limit/update rejections retain the ordinary retry path; lost/malformed responses, cancellation, unexpected server/session errors and ambiguous checkpoint cleanup require verified Google sign-in without cancellation or new-account intent, not another deletion POST. Authentication cleanup preserves the marker and all local logs, profile, BYOK and Drive data; startup refuses the cached session while marked, and only the existing verified sign-in/library guard or known rejection clears the marker. The marker is not a receipt or proof of deletion, is not exported or uploaded, and a subsequent sign-in can recover the authoritative reference or ordinary access. Preview synthetic lost-response/offline scenarios and native HTTP, marker persistence and state tests added. No server authorization, endpoint, mutation, or live account changes. CI and physical-device acceptance pending.
+
+## Sign-in nonce and token age (built after the fact, 2026-12-17)
+
+- GA-N1 `POST /api/v1/auth/nonce` returns a single-use random nonce. Android and the
+  `/delete-account` page request one before asking Google for an ID token and pass it as
+  the token's `nonce` claim. The server consumes the nonce when it verifies the token; a
+  second use, an unknown nonce or an expired one gets `401 invalid_google_token`. A nonce
+  lives 15 minutes, so a person can read the deletion confirmation before signing in. The
+  in-memory store holds at most 10,000 live nonces and then drops the one that expires
+  first. The endpoint sits behind the public-auth rate limit and stores no personal data.
+  *(test)*
+- GA-N2 A token without a `nonce` claim is still accepted, so builds before the nonce
+  (v0.18.2 and older) keep signing in (RL-24). The nonce binding protects only clients
+  that send one.
+- GA-N3 The server rejects an ID token whose `iat` is more than 10 minutes old. A client
+  that holds a token longer must ask Google again.
+- Terms impact: none. No new data is collected or retained.

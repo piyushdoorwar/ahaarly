@@ -272,3 +272,12 @@ document. A lawyer still reviews them before the Play production release (M11, S
   "What changed" summary are present and the version is no later than the review date. It runs in `scripts/release_preflight.sh` (RL-21) and in the tagged release's
   prepare job, like the pricing guard (UL-06). *(test: the guard rejects a stale or
   missing review date)*
+
+## Response security headers (built after the fact, 2026-12-17)
+
+- WS-S1 Every response outside `/admin` carries `Content-Security-Policy: frame-ancestors
+  'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: strict-origin-when-cross-origin`, so the deletion page cannot be framed.
+  `/admin` sets its own stricter policy and `X-Robots-Tag: noindex`.
+- WS-S2 The origin never sends `Strict-Transport-Security`. HSTS is turned on at Cloudflare
+  after the operator's one-week wait (DM-04, checklist D12).

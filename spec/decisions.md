@@ -2102,3 +2102,17 @@ Commit 5eddba54 extended the minimum-version gate to `/api/ai`, `/api/credits` a
 `min_supported` would have returned `426` to every installed v0.18.2 AI request.
 UP-10 now lists the routes and lets a request with no version through on those three
 routes only; a present version below the minimum is still refused.
+
+## 2026-12-17: release review of v0.18.2..main, what was fixed and what was kept (RL-24)
+
+Fixed: version gate for older apps on AI routes (UP-10), HSTS removed from the origin
+(DM-04), earlier photos replay as images again (CL-09; commit db810b2f had changed it),
+refresh signs out the token it sent, Google sign-in survives rotation, scanner no longer
+flashes on recheck, nonce lifetime and store bound, atomic admin request ids, voucher
+receipts bound to the code, the release secret check follows DS-24a, remaining actions
+pinned to SHAs. Behaviours built without a spec now have one: GA-N1..3, HA-84..87, WS-S1/2,
+CL-20, OB per-event rejects.
+
+Kept as designed: a `401` stops the catalog draft worker (RL-26 test: the session is gone);
+the in-memory idempotency caches (a restart loses them, HA-84); the 6 per minute telemetry
+limit (the app retries `429` later). Open items went to `open-questions.md`.

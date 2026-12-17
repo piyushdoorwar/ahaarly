@@ -466,3 +466,19 @@ USD prices are `numeric(12,6)`.
   ₹20 lakh; reverse charge on Google's service fee and whether it forces registration
   from day one; the same for Anthropic and AWS; claiming Google's TCS and TDS; which
   turnover figure counts toward the threshold.
+
+## Idempotent redemption and catalog drafts (built after the fact, 2026-12-17)
+
+- HA-84 Voucher redemption accepts an `Idempotency-Key` header (or a `requestId` in the
+  body). A retry with the same key and the same code replays the first receipt instead of
+  returning "already redeemed". A reused key with a different code is a new redemption.
+  The cache is in memory and expires after 24 hours; after an API restart a retry gets the
+  normal "already redeemed" answer even though the credits were granted. Two simultaneous
+  requests with the same key are not merged; the second gets the normal error. *(test)*
+- HA-85 Catalog draft submissions accept the same header and replay the stored draft id
+  for the same user and key (SC-09). The draft daily quota resets at midnight IST.
+- HA-86 Admin forms that credit a user or create a voucher carry a one-time request id; the
+  server claims it atomically, so a double click or a replay applies the action once.
+- HA-87 A hosted AI request that is cancelled by the client or times out is settled at
+  the hold estimate when no output was measured (HA-14). A request dropped before the first
+  byte can therefore cost the whole estimate. Terms clauses 6 and 9 say so.
