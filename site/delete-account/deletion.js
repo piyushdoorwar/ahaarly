@@ -5,12 +5,22 @@ const submit = document.getElementById("submit");
 const cancel = document.getElementById("cancel");
 let credential = null;
 
-function initialize() {
+async function initialize() {
   if (!window.google?.accounts?.id) {
     statusElement.textContent = "Google sign-in is unavailable. Reload this page to retry.";
     return;
   }
-  google.accounts.id.initialize({
+  let nonce;
+  try {
+    const res = await fetch("/api/v1/auth/nonce", { method: "POST", credentials: "omit", cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.nonce === "string" && data.nonce.length > 0) nonce = data.nonce;
+    }
+  } catch {
+    // Proceed without nonce if offline; submit will still fail cleanly.
+  }
+  const initConfig = {
     client_id: "362336860135-t916ki1gq06j0uqjff09rs9fj1gvlcp0.apps.googleusercontent.com",
     callback: (response) => {
       if (submit.disabled) return;
@@ -18,7 +28,9 @@ function initialize() {
       confirmation.hidden = !credential;
       statusElement.textContent = credential ? "Google account verified. Confirm your request below." : "Google sign-in failed.";
     },
-  });
+  };
+  if (nonce) initConfig.nonce = nonce;
+  google.accounts.id.initialize(initConfig);
   google.accounts.id.renderButton(document.getElementById("google-button"), { theme: "outline", size: "large" });
   statusElement.textContent = "Sign in with Google to continue.";
 }

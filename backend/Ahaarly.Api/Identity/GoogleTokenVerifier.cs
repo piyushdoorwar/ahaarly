@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -10,7 +12,44 @@ internal sealed record GoogleIdentity(
     string Sub,
     string Email,
     string DisplayName,
-    string? PictureUrl);
+    string? PictureUrl,
+    string? Nonce = null);
+
+/// <summary>X-3: short-lived single-use nonces bound to Google ID tokens to block token replay.</summary>
+internal sealed class AuthNonceStore(TimeProvider time)
+{
+    private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(5);
+    private const int MaxEntries = 10_000;
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _active = new(StringComparer.Ordinal);
+
+    internal string Issue()
+    {
+        var now = time.GetUtcNow();
+        if (_active.Count >= MaxEntries)
+            Prune(now);
+        var nonce = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        _active[nonce] = now + Ttl;
+        return nonce;
+    }
+
+    internal bool TryConsume(string? nonce)
+    {
+        if (string.IsNullOrWhiteSpace(nonce) || nonce.Length > 128)
+            return false;
+        if (!_active.TryRemove(nonce, out var expiresAt))
+            return false;
+        return expiresAt >= time.GetUtcNow();
+    }
+
+    private void Prune(DateTimeOffset now)
+    {
+        foreach (var (key, expiresAt) in _active)
+        {
+            if (expiresAt < now)
+                _active.TryRemove(key, out _);
+        }
+    }
+}
 
 internal interface IGoogleJwksRetriever
 {
@@ -115,7 +154,16 @@ internal sealed class GoogleTokenVerifier
             !Uri.TryCreate(picture, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
             picture = null;
 
-        return new GoogleIdentity(sub, email, name, picture);
+        var iatRaw = Claim(claims, "iat");
+        if (iatRaw is not null && long.TryParse(iatRaw, out var iatSeconds))
+        {
+            var issuedAt = DateTimeOffset.FromUnixTimeSeconds(iatSeconds);
+            if (time.GetUtcNow() - issuedAt > TimeSpan.FromMinutes(10))
+                return null;
+        }
+
+        var nonce = Claim(claims, "nonce");
+        return new GoogleIdentity(sub, email, name, picture, nonce);
     }
 
     private static string? Claim(ClaimsIdentity identity, string type)

@@ -45,14 +45,15 @@ internal static class AccountDeletionEndpoints
 
         // GA-L5: browser identity verification does not issue a session or create an account.
         app.MapPost("/api/v1/account/deletion-request", async (GoogleSignInRequest? request,
-            GoogleTokenVerifier verifier, CatalogDb db, HttpContext http, CancellationToken ct) =>
+            GoogleTokenVerifier verifier, AuthNonceStore nonces, CatalogDb db, HttpContext http, CancellationToken ct) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (request is null || string.IsNullOrWhiteSpace(request.IdToken)) return Results.BadRequest(new { error = "missing_id_token" });
             GoogleIdentity? identity;
             try { identity = await verifier.VerifyAsync(request.IdToken, ct); }
             catch (HttpRequestException) { return Results.Json(new { error = "auth_provider_unavailable" }, statusCode: 503); }
-            if (identity is null) return Results.Json(new { error = "invalid_google_token" }, statusCode: 401);
+            if (identity is null || (identity.Nonce is not null && !nonces.TryConsume(identity.Nonce)))
+                return Results.Json(new { error = "invalid_google_token" }, statusCode: 401);
             return await RunSerializable<IResult>(db, async () =>
             {
                 var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSub == identity.Sub, ct);

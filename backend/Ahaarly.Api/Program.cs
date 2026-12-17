@@ -54,6 +54,7 @@ builder.Services.AddHostedService<ReportRetention>();
 builder.Services.AddHostedService<DeletionRetention>();
 builder.Services.AddSingleton<AccountRateLimit>();
 builder.Services.AddSingleton<AccountAdmission>();
+builder.Services.AddSingleton<AuthNonceStore>();
 builder.Services.AddHostedService<AccountAdmissionReconciliation>();
 builder.Services.AddSingleton<HostedAiConfigCache>();
 builder.Services.AddSingleton<ApproximateActionCostsCache>();

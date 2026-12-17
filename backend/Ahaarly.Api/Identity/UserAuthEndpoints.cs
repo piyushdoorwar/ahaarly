@@ -7,9 +7,16 @@ internal static class UserAuthEndpoints
 {
     internal static void MapUserAuth(this WebApplication app)
     {
+        app.MapPost("/api/v1/auth/nonce", (AuthNonceStore nonces, HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new { nonce = nonces.Issue() });
+        }).RequireRateLimiting("public-auth");
+
         app.MapPost("/api/v1/auth/google", async (
             GoogleSignInRequest? request,
             GoogleTokenVerifier verifier,
+            AuthNonceStore nonces,
             CatalogDb database,
             AccountAdmission admission,
             TimeProvider time,
@@ -31,7 +38,7 @@ internal static class UserAuthEndpoints
                     statusCode: StatusCodes.Status503ServiceUnavailable);
             }
 
-            if (identity is null)
+            if (identity is null || (identity.Nonce is not null && !nonces.TryConsume(identity.Nonce)))
                 return Results.Json(new { error = "invalid_google_token" },
                     statusCode: StatusCodes.Status401Unauthorized);
 

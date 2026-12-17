@@ -67,6 +67,12 @@ class BackendAuthClient internal constructor(
         fun retryMessage(): String = com.piyushdoorwar.ahaarly.core.auth.RateLimitMessage.text(retryAfterSeconds)
     }
 
+    /** X-3: request a short-lived single-use nonce before invoking Credential Manager. */
+    suspend fun fetchAuthNonce(): String? = withContext(Dispatchers.IO) {
+        val body = request(method = "POST", path = "/api/v1/auth/nonce", bearerToken = null, jsonBody = null)
+        runCatching { Json.decodeFromString<AuthNonceResponse>(body).nonce }.getOrNull()?.takeIf(String::isNotBlank)
+    }
+
     suspend fun exchangeGoogleIdToken(idToken: String, cancelDeletion: Boolean = false, startNew: Boolean = false,
         reference: String? = null, expectedAccountId: String? = null): GoogleSignInResult = withContext(Dispatchers.IO) {
         val response = request(
