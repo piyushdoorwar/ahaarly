@@ -69,6 +69,7 @@ internal fun FoodDetailPage(
     onAddBarcode: (() -> Unit)? = null, showBarcodeNudge: Boolean = false,
     onDismissBarcodeNudge: () -> Unit = {},
     modalActive: Boolean = false,
+    screenActive: Boolean = true,
     catalogStatus: String? = null,
     onShareCatalog: (() -> Unit)? = null,
 ) {
@@ -82,7 +83,7 @@ internal fun FoodDetailPage(
     val updateOpener = remember(ref.id) { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
     modalFocus.RestoreWhenClosed(modalActive)
-    BackHandler(onBack = onBack)
+    BackHandler(enabled = screenActive, onBack = onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("", onBack) {
             if (onAddBarcode != null) HeaderIcon(AppIcons.packagedFood, "Add barcode", Modifier.focusRequester(barcodeOpener)) {

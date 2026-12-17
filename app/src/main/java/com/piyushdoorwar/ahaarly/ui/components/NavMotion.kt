@@ -1,63 +1,52 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
-import androidx.activity.BackEventCompat
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.navigation.NavBackStackEntry
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
-/**
- * NB-01 / NB-13: one motion for every route change, set once on the NavHost. Pages slide
- * horizontally (deeper comes in from the end edge, back reverses it) and tabs fade through.
- * Nothing is scaled or shrunk toward the centre, including the predictive back gesture, which
- * would otherwise fall back to the library's scale-down default.
- */
+/** NB-01/NB-13: every screen uses the same fade-through, with no movement. */
 internal object NavMotion {
-    private const val SLIDE_MS = 300
-    private const val PARALLAX = 4 // the page underneath moves a quarter of its width
-
-    /** The root route of each tab; a change between two of them is a tab switch, not a step. */
+    const val EXIT_MS = 90
+    const val ENTER_MS = 150
     private val tabRoots = setOf("day", "dashboard", "food_log", "food_log/{date}", "meal_plan", "profile")
 
     fun isTabRoot(route: String?): Boolean = route in tabRoots
     fun isTabSwitch(from: String?, to: String?): Boolean = isTabRoot(from) && isTabRoot(to) && from != to
 
-    private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSwitch() =
-        isTabSwitch(initialState.destination.route, targetState.destination.route)
+    fun enter(motion: Boolean): EnterTransition =
+        if (motion) fadeIn(tween(ENTER_MS, delayMillis = EXIT_MS)) else EnterTransition.None
 
-    fun enter(scope: AnimatedContentTransitionScope<NavBackStackEntry>, motion: Boolean): EnterTransition = when {
-        !motion -> EnterTransition.None
-        scope.tabSwitch() -> fadeIn(tween(150, delayMillis = 90))
-        else -> scope.slideIntoContainer(SlideDirection.Start, tween(SLIDE_MS, easing = FastOutSlowInEasing)) { it }
+    fun exit(motion: Boolean): ExitTransition =
+        if (motion) fadeOut(tween(EXIT_MS)) else ExitTransition.None
+}
+
+/** In-screen detail pages use the same fade as navigation destinations. */
+@Composable
+internal fun <T> ScreenFade(target: T, content: @Composable (T, Boolean) -> Unit) {
+    val motion = appMotionEnabled()
+    AnimatedContent(
+        targetState = target,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = { (NavMotion.enter(motion) togetherWith NavMotion.exit(motion)).using(null) },
+        label = "Screen fade",
+    ) { displayed ->
+        val active = displayed == target
+        val guard = if (active) Modifier else Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+        Box(Modifier.fillMaxSize().then(guard)) { content(displayed, active) }
     }
-
-    fun exit(scope: AnimatedContentTransitionScope<NavBackStackEntry>, motion: Boolean): ExitTransition = when {
-        !motion -> ExitTransition.None
-        scope.tabSwitch() -> fadeOut(tween(90))
-        else -> scope.slideOutOfContainer(SlideDirection.Start, tween(SLIDE_MS, easing = FastOutSlowInEasing)) { it / PARALLAX } +
-            fadeOut(tween(SLIDE_MS), targetAlpha = 0.7f)
-    }
-
-    fun popEnter(scope: AnimatedContentTransitionScope<NavBackStackEntry>, motion: Boolean,
-        edge: Int = BackEventCompat.EDGE_LEFT): EnterTransition = when {
-        !motion -> EnterTransition.None
-        scope.tabSwitch() -> fadeIn(tween(150, delayMillis = 90))
-        else -> scope.slideIntoContainer(towards(edge), tween(SLIDE_MS, easing = FastOutSlowInEasing)) { it / PARALLAX } +
-            fadeIn(tween(SLIDE_MS), initialAlpha = 0.7f)
-    }
-
-    fun popExit(scope: AnimatedContentTransitionScope<NavBackStackEntry>, motion: Boolean,
-        edge: Int = BackEventCompat.EDGE_LEFT): ExitTransition = when {
-        !motion -> ExitTransition.None
-        scope.tabSwitch() -> fadeOut(tween(90))
-        else -> scope.slideOutOfContainer(towards(edge), tween(SLIDE_MS, easing = FastOutSlowInEasing)) { it }
-    }
-
-    /** A gesture from the left edge sends the page toward the end; from the right edge, toward the start. */
-    private fun towards(edge: Int) = if (edge == BackEventCompat.EDGE_RIGHT) SlideDirection.Start else SlideDirection.End
 }

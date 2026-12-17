@@ -46,3 +46,8 @@ test("NV-15 nested Settings and Backup preserve only the Profile root and one ta
  assert.equal(N.tabNoOp({...root,history:[]},"profile",{section:"targets"}),false);
  assert.equal(N.tabPlace({page:"settings",history:[]}),null);
 });
+
+test("NB-01 NB-13 one fade-through timing, disabled for reduced motion",()=>{
+ assert.deepEqual(N.screenFadeTiming(false),{exit:90,enter:150});
+ assert.equal(N.screenFadeTiming(true),null);
+});

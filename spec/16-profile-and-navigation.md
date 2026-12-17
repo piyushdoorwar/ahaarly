@@ -222,7 +222,7 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.
 
-## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14, then revised again the same day to a fade only, not yet built; the rest Draft 2026-12-13, not built)
+## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14, then revised again the same day to a fade only, implemented; CI/device acceptance pending; the rest Draft 2026-12-13, not built)
 
 The top-bar back arrow works through deep flows such as Settings, then Health Connect, but
 the system back gesture does not behave the same way: some pages slide, some fade, some
@@ -291,6 +291,9 @@ the "different place" report is most likely the double pop. Device check pending
   follow the finger. Reduced motion follows NB-09. *(test: every route registered in the
   `NavHost` resolves to the shared fade spec, and none of its transitions uses an offset or a
   scale; a push, a pop and a tab-to-tab change all run the same fade)*
+  Implementation: all six NavHost transitions and Profile, Dashboard and My Foods detail
+  switches share the 90/150 ms fade-through. Reduced motion disables it; the preview uses
+  an inert outgoing snapshot. CI and device acceptance pending.
 - NB-13 **Tabs and pages share the fade.** Superseded by NB-01 (2026-12-17): there is no
   slide anywhere, so a tab change and a page change look the same. Reduced motion follows
   NB-09. *(test: tab-to-tab and push or pop transitions have no horizontal offset)*

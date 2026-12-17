@@ -267,6 +267,22 @@ async function run(){
       await ca.getByRole("dialog",{name:"Chat menu"}).locator('[data-chat-id="2"] .history-link').click();
       assert.equal(await atEnd(),true);
     }finally{await chatPage.close();}
+    // NB-01/NB-13: inspect the actual keyframes at dispatch, not after waiting for the fade.
+    const motionPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"no-preference"});
+    try{
+      await motionPage.goto(url);
+      await motionPage.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));});
+      await motionPage.reload();
+      const frames=await motionPage.evaluate(()=>{
+        document.querySelector('#app nav[aria-label="Main"] button[aria-label="Profile"]').click();
+        const incoming=document.querySelector("#app .app:not(.screen-fade-out)").getAnimations()[0];
+        const outgoing=document.querySelector("#app .screen-fade-out").getAnimations()[0];
+        return {enter:incoming.effect.getTiming(),exit:outgoing.effect.getTiming(),
+          frames:[...incoming.effect.getKeyframes(),...outgoing.effect.getKeyframes()]};
+      });
+      assert.equal(frames.enter.duration,150);assert.equal(frames.enter.delay,90);assert.equal(frames.exit.duration,90);
+      assert.ok(frames.frames.every(frame=>frame.opacity!==undefined&&frame.transform===undefined));
+    }finally{await motionPage.close();}
     // Management journeys use a fresh synthetic signed-in account.
     await page.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;s.settings.steps=true;s.settings.key=true;
       s.mealPlan={...Ahaarly.mergePlan({slots:{}},Ahaarly.plannerTurn("Plan my day",Ahaarly.planSlots(s.profile)).changes),chat:[]};

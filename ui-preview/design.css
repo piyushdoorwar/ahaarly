@@ -382,3 +382,8 @@
 :root #app .jump-to-latest { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 2; width: 48px; height: 48px; min-width: 48px; min-height: 48px; border-radius: 50%; border: 1px solid var(--borderStrong); background: var(--surface); color: var(--ink); box-shadow: 0 2px 6px #0002; }
 :root #app .jump-to-latest[hidden] { display: none; }
 :root #app .jump-to-latest .icon { transform: rotate(-90deg); }
+
+/* NB-01: an inert snapshot fades out over the new page; no slide or scale. */
+#app { position: relative; }
+#app > .screen-fade-out { position:absolute; inset:0; pointer-events:none; z-index:4; }
+@media (prefers-reduced-motion: reduce) { #app > .screen-fade-out { display:none; } }

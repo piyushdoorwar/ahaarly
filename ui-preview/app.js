@@ -956,7 +956,8 @@ function draw() {
   const oldModal = oldDialog?.querySelector(".dialog-body")?.dataset.modal || null;
   const previousFocus = oldDialog ? captureFocus(document.activeElement) : null;
   hideIconTooltip();
-  const oldBody = app.querySelector(".body");
+  const oldSurface = app.querySelector(".app:not(.screen-fade-out)");
+  const oldBody = oldSurface?.querySelector(".body");
   const dialogScroll = new Map(Array.from(app.querySelectorAll(".dialog-body"), body => [body.dataset.modal, body.scrollTop]));
   const screenKey = ui.page === "day" ? "day:" + state.dayChat
     : ui.page === "dashboard" ? "dashboard:" + ui.period : ui.page === "foodLog" ? "foodLog:" + state.date : ui.page;
@@ -966,6 +967,17 @@ function draw() {
   if (oldBody?.dataset.page?.startsWith("day:")) ui.dayScroll[oldBody.dataset.page.slice(4)] = oldBody.scrollTop;
   const view = V.page(state, ui);
   const surface = el("main", "app " + (view.className || ""));
+  surface.dataset.screen = ui.page === "profile" ? "profile:"+(ui.data.section||"overview")
+    : ui.page === "day" ? "day:"+state.dayChat : ui.page;
+  const fade = oldSurface?.dataset.screen && oldSurface.dataset.screen!==surface.dataset.screen && !oldDialog && !ui.modal
+    ? N.screenFadeTiming(matchMedia("(prefers-reduced-motion: reduce)").matches) : null;
+  const outgoing = fade ? oldSurface.cloneNode(true) : null;
+  if(outgoing){
+    outgoing.inert=true;
+    outgoing.setAttribute("aria-hidden","true");
+    outgoing.querySelectorAll("[id]").forEach(node=>node.removeAttribute("id"));
+    outgoing.classList.add("screen-fade-out");
+  }
   let pinned;
   let refreshPinned;
   if (view.title || view.back) {
@@ -1039,6 +1051,13 @@ function draw() {
     surface.append(shade);
   }
   app.replaceChildren(surface);
+  if(outgoing){
+    app.append(outgoing);
+    const outgoingBody=outgoing.querySelector(".body");
+    if(outgoingBody)outgoingBody.scrollTop=oldBody?.scrollTop||0;
+    outgoing.animate([{opacity:1},{opacity:0}],{duration:fade.exit,fill:"forwards"}).finished.then(()=>outgoing.remove(),()=>outgoing.remove());
+    surface.animate([{opacity:0},{opacity:1}],{duration:fade.enter,delay:fade.exit,fill:"backwards"});
+  }
   const dayId = ui.page === "day" ? state.dayChat : null;
   const openingChat = dayId != null && (!unchanged || ui.openAtNewest);
   if (openingChat) {

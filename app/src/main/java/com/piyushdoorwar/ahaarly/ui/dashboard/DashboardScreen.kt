@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
@@ -155,16 +156,6 @@ internal fun DashboardScreen(
     // NV-08: the Dashboard tab is a destination with no Back arrow; Back only closes a detail view.
     val goBack: () -> Unit = { detail = null }
     BackHandler(detail != null, onBack = goBack)
-    if (detail == DashboardSource.HYDRATION) {
-        DrinkLogScreen(vm, selectedDay, today, zone, localDrinks, externalDrinks, settings,
-            health.statuses[DashboardSource.HYDRATION], goBack, { connect(DashboardSource.HYDRATION) }, { revision++ })
-        return
-    }
-    val list = when {
-        detail == DashboardSource.NUTRITION -> nutritionList
-        period == DashboardPeriod.WEEK -> weekList
-        else -> todayList
-    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(action.error, detail) {
         val error = action.error
@@ -187,6 +178,17 @@ internal fun DashboardScreen(
                 else "Health Connect is unavailable on this device.")
             }
         }
+    }
+    ScreenFade(detail) { detail, _ ->
+    if (detail == DashboardSource.HYDRATION) {
+        DrinkLogScreen(vm, selectedDay, today, zone, localDrinks, externalDrinks, settings,
+            health.statuses[DashboardSource.HYDRATION], goBack, { connect(DashboardSource.HYDRATION) }, { revision++ })
+        return@ScreenFade
+    }
+    val list = when {
+        detail == DashboardSource.NUTRITION -> nutritionList
+        period == DashboardPeriod.WEEK -> weekList
+        else -> todayList
     }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -306,5 +308,6 @@ internal fun DashboardScreen(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
     }
 }

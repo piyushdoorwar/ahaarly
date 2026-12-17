@@ -64,6 +64,10 @@ const PreviewNavigation = (() => {
     return ["credits","backup","health","usage"].includes(ui.page) &&
       (ui.history||[]).some(entry=>entry.page==="profile");
   }
+  // NB-01: no offsets or scaling; all page changes share these timings.
+  function screenFadeTiming(reducedMotion) {
+    return reducedMotion ? null : {exit:90,enter:150};
+  }
   function tabNoOp(ui,page,data) {
     return ui.page===page&&!ui.modal&&!(ui.history||[]).length&&!Object.keys(data||{}).length;
   }
@@ -79,6 +83,6 @@ const PreviewNavigation = (() => {
     const list=trail||["day"];
     return list.length<2?null:{page:list[list.length-2],trail:list.slice(0,-1)};
   }
-  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,profileSignOutDialog,busyReason,isTabRoot,tabPlace,profileConnectionPage,tabNoOp,tabKey,recordTab,tabBack};
+  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,profileSignOutDialog,busyReason,isTabRoot,tabPlace,profileConnectionPage,screenFadeTiming,tabNoOp,tabKey,recordTab,tabBack};
 })();
 if(typeof module==="object")module.exports=PreviewNavigation;

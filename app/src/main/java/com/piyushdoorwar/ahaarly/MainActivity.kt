@@ -8,10 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -324,12 +320,12 @@ class MainActivity : ComponentActivity() {
                     nav,
                     startDestination = "day",
                     // NB-01 / NB-13: one motion for every route, never the library's scale-down default.
-                    enterTransition = { NavMotion.enter(this, motion) },
-                    exitTransition = { NavMotion.exit(this, motion) },
-                    popEnterTransition = { NavMotion.popEnter(this, motion) },
-                    popExitTransition = { NavMotion.popExit(this, motion) },
-                    predictivePopEnterTransition = { edge -> NavMotion.popEnter(this, motion, edge) },
-                    predictivePopExitTransition = { edge -> NavMotion.popExit(this, motion, edge) },
+                    enterTransition = { NavMotion.enter(motion) },
+                    exitTransition = { NavMotion.exit(motion) },
+                    popEnterTransition = { NavMotion.enter(motion) },
+                    popExitTransition = { NavMotion.exit(motion) },
+                    predictivePopEnterTransition = { _ -> NavMotion.enter(motion) },
+                    predictivePopExitTransition = { _ -> NavMotion.exit(motion) },
                 ) {
                     val chatDestination: @Composable (NavBackStackEntry) -> Unit = { entry ->
                         LaunchedEffect(Unit) {

@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
@@ -194,6 +195,7 @@ fun ProfileScreen(
     }
     BackHandler(enabled = (dirty || action.busy || section != null) && !choosePhoto && !photoActions && !pickerPending && !discard) { requestBack() }
     val fieldColors = ahaarlyOutlinedFieldColors()
+    ScreenFade(section) { section, _ ->
     val saveFooter: (@Composable () -> Unit)? = if (section == null) null else ({
         action.error?.let { Text(it, color = colors.warning,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
@@ -344,6 +346,7 @@ fun ProfileScreen(
             }
         }
         }
+    }
     }
     if (discard) ProfileDiscardDialog(
         onKeepEditing = { discard = false; discardForSignOut = false; leaveAction = null },

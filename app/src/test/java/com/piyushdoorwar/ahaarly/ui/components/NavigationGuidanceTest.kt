@@ -41,8 +41,12 @@ class NavigationGuidanceTest {
     @Test fun NB_01_no_navigation_transition_scales_a_page_and_the_library_default_is_not_used() {
         val motion = source("ui/components/NavMotion.kt")
         val activity = source("MainActivity.kt")
-        listOf("scaleIn", "scaleOut", "scale(").forEach { assertFalse(it, motion.contains(it)) }
+        listOf("scaleIn", "scaleOut", "scale(", "slideIntoContainer", "slideOutOfContainer", "slideInHorizontally", "slideOutHorizontally").forEach { assertFalse(it, motion.contains(it)) }
         assertFalse(activity.contains("DefaultNavTransitions"))
+        assertEquals(90, NavMotion.EXIT_MS)
+        assertEquals(150, NavMotion.ENTER_MS)
+        assertEquals(3, Regex("NavMotion\\.enter\\(motion\\)").findAll(activity).count())
+        assertEquals(3, Regex("NavMotion\\.exit\\(motion\\)").findAll(activity).count())
         listOf("enterTransition", "exitTransition", "popEnterTransition", "popExitTransition",
             "predictivePopEnterTransition", "predictivePopExitTransition").forEach {
             assertTrue(it, activity.contains("$it = {"))
