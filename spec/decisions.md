@@ -2280,3 +2280,13 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   pages opened from it; a named link drops any remembered place and shows its page; a restored
   tab brings back only its own state. The first two were already NV-14a's intent; the code branch
   for rule 2 failed on the owner's phone and is to be diagnosed with the fix. Terms impact: none.
+
+## 2026-12-17: privacy text names the device-local credits summary (NV-12a)
+
+- **Why:** release review of v0.20.0..HEAD. NV-12a keeps the last credit balance summary in
+  DataStore, scoped to the account and session, cleared on sign-out. The "Stored on your phone"
+  lists (site and in-app, RL-16) did not name it.
+- **Decision:** add one clause to both lists and set the privacy page date to 17 December 2026.
+  Terms impact: none; credits clauses (9, 15) and the data clause (11) already cover it, and no
+  new service, AI output or off-device flow exists in the range. Terms wording and Version date
+  unchanged.
