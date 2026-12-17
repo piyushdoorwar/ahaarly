@@ -15,17 +15,23 @@ internal sealed record AcceptTermsRequest(string? AcceptedTermsVersion);
 internal sealed class VoucherRedeemIdempotencyCache(TimeProvider time)
 {
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
-    private readonly ConcurrentDictionary<string, (object Receipt, DateTimeOffset ExpiresAt)> _entries = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (object Receipt, string CodeDigest, DateTimeOffset ExpiresAt)> _entries = new(StringComparer.Ordinal);
 
-    internal object? TryGet(Guid userId, string? key)
+    // The receipt replays only for the same code; a reused key with another code is a new redemption.
+    private static string Digest(string? code) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes((code ?? string.Empty).Trim().ToUpperInvariant())));
+
+    internal object? TryGet(Guid userId, string? key, string? code)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Length > 128) return null;
-        if (_entries.TryGetValue($"{userId:N}:{key}", out var entry) && entry.ExpiresAt >= time.GetUtcNow())
+        if (_entries.TryGetValue($"{userId:N}:{key}", out var entry) && entry.ExpiresAt >= time.GetUtcNow() &&
+            entry.CodeDigest == Digest(code))
             return entry.Receipt;
         return null;
     }
 
-    internal void Remember(Guid userId, string? key, object receipt)
+    internal void Remember(Guid userId, string? key, string? code, object receipt)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Length > 128) return;
         var now = time.GetUtcNow();
@@ -34,7 +40,7 @@ internal sealed class VoucherRedeemIdempotencyCache(TimeProvider time)
             foreach (var (k, v) in _entries)
                 if (v.ExpiresAt < now) _entries.TryRemove(k, out _);
         }
-        _entries[$"{userId:N}:{key}"] = (receipt, now + Ttl);
+        _entries[$"{userId:N}:{key}"] = (receipt, Digest(code), now + Ttl);
     }
 }
 
@@ -223,7 +229,7 @@ internal static class CreditsEndpoints
         var idempotencyKey = http.Request.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
         if (string.IsNullOrWhiteSpace(idempotencyKey))
             idempotencyKey = body?.RequestId?.Trim();
-        if (redeemIdempotency.TryGet(user.Id, idempotencyKey) is { } cachedReceipt)
+        if (redeemIdempotency.TryGet(user.Id, idempotencyKey, body?.Code) is { } cachedReceipt)
             return Results.Ok(cachedReceipt);
 
         var clientIp = ExtractClientIp(http);
@@ -241,7 +247,7 @@ internal static class CreditsEndpoints
                 balanceCredits = CreditsUnits.DisplayWholeCredits(result.BalanceMicro),
                 acceptedTermsVersion = result.CurrentTermsVersion,
             };
-            redeemIdempotency.Remember(user.Id, idempotencyKey, receipt);
+            redeemIdempotency.Remember(user.Id, idempotencyKey, body?.Code, receipt);
             return Results.Ok(receipt);
         }
 
