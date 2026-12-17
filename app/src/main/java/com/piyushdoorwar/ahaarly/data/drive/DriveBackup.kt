@@ -32,6 +32,8 @@ import com.piyushdoorwar.ahaarly.data.backup.RestorePreviewExpired
 import com.piyushdoorwar.ahaarly.data.backup.RestoreNeedsRecovery
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,7 +46,10 @@ import kotlinx.serialization.json.Json
 
 internal const val REVOKE_FAILED = "Couldn't revoke Drive access. Try Disconnect again."
 
-private val Context.drivePrefs by preferencesDataStore("drive_backup")
+private val Context.drivePrefs by preferencesDataStore(
+    name = "drive_backup",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 @Serializable
 internal data class DriveStatus(

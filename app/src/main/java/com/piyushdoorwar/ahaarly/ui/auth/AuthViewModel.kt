@@ -44,7 +44,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as AhaarlyApp).container
     private val _state = MutableStateFlow<AuthGateState>(AuthGateState.Loading)
     val state = _state.asStateFlow()
-    private var refreshing = false
+    private val refreshMutex = Mutex()
     private var lastWaitlistCheck = -60_000L
     private val sessionChanges = Mutex()
     private val profileSync = Mutex()
@@ -53,6 +53,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             restoreSavedSession()
+        }
+        viewModelScope.launch {
+            container.sessions.sessionLost.collect {
+                clearLocalSession("Your saved sign-in expired. Please sign in again.")
+            }
         }
     }
 
@@ -290,13 +295,12 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun refreshIfDue() {
-        if (refreshing) return
-        val prefs = container.settings.values.first()
-        val now = System.currentTimeMillis()
-        if (!AuthPolicy.isRefreshDue(prefs.accountCheckedAt, now)) return
-        val token = runCatching { container.sessions.useSaved() }.getOrNull() ?: return
-        refreshing = true
+        if (!refreshMutex.tryLock()) return
         try {
+            val prefs = container.settings.values.first()
+            val now = System.currentTimeMillis()
+            if (!AuthPolicy.isRefreshDue(prefs.accountCheckedAt, now)) return
+            val token = runCatching { container.sessions.useSaved() }.getOrNull() ?: return
             val remote = container.authClient.fetchMe(token)
             sessionChanges.withLock {
                 val current = matchingSession(token) ?: return@withLock
@@ -311,12 +315,13 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (e: BackendAuthClient.AuthHttpException) {
             if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
-                rejectSession(e.statusCode, token)
+                val token = runCatching { container.sessions.useSaved() }.getOrNull()
+                if (token != null) rejectSession(e.statusCode, token)
             }
         } catch (_: Exception) {
             // GA-06: offline or transient errors keep the user signed in.
         } finally {
-            refreshing = false
+            refreshMutex.unlock()
         }
     }
 

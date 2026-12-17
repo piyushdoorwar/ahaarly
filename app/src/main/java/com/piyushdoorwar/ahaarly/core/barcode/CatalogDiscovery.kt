@@ -19,8 +19,10 @@ internal data class CatalogDiscoveryPage(
     val examined: Int, val incomplete: Int, val nextOffset: Int? = null,
 ) {
     companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
         fun decode(body: String, request: CatalogDiscoveryRequest): CatalogDiscoveryPage {
-            val page = Json { ignoreUnknownKeys = true }.decodeFromString<CatalogDiscoveryPage>(body)
+            val page = json.decodeFromString<CatalogDiscoveryPage>(body)
             require(page.ruleset == LabelInsightsV2.rulesetId)
             require(page.examined in 0..100 && page.incomplete in 0..page.examined &&
                 page.products.size <= minOf(20, page.examined))

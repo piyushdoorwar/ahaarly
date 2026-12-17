@@ -168,11 +168,15 @@ private fun String.creditLotLabel(): String = when (this) {
 }
 
 private fun expiryDate(lot: CreditLot): String =
-    DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
-        .withZone(ZoneId.of("Asia/Kolkata"))
-        .format(Instant.parse(lot.expiresAt))
+    runCatching {
+        DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+            .withZone(ZoneId.of("Asia/Kolkata"))
+            .format(Instant.parse(lot.expiresAt))
+    }.getOrDefault(lot.expiresAt)
 
 private fun resetTime(summary: CreditsSummary): String =
-    DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
-        .withZone(ZoneId.of("Asia/Kolkata"))
-        .format(Instant.parse(summary.today.resetsAt))
+    runCatching {
+        DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+            .withZone(ZoneId.of("Asia/Kolkata"))
+            .format(Instant.parse(summary.today.resetsAt))
+    }.getOrDefault(summary.today.resetsAt)

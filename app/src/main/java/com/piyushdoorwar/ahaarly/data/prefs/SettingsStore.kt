@@ -3,7 +3,9 @@ package com.piyushdoorwar.ahaarly.data.prefs
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -30,7 +32,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private val Context.settingsStore by preferencesDataStore("settings")
+private val Context.settingsStore by preferencesDataStore(
+    name = "settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 data class Settings(
     val photoDays: Int,

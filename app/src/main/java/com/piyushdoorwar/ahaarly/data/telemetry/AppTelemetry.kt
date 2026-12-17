@@ -37,17 +37,19 @@ class AppTelemetry(
     private val endpointUrl: String = TelemetryConfig.ENDPOINT,
     private val forceUploadInDev: Boolean = false,
 ) {
-    private val appVersion: String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull()?.takeIf(String::isNotBlank) ?: "0.0.0-dev"
+    private val appVersion: String by lazy {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull()?.takeIf(String::isNotBlank) ?: "0.0.0-dev"
+    }
 
     private val sdkInt: Int = Build.VERSION.SDK_INT
     private val appResources = context.applicationContext.resources
-    private val dir = File(context.cacheDir, "telemetry").apply { mkdirs() }
+    private val dir = File(context.cacheDir, "telemetry")
     private val queueFile = File(dir, "queue.json")
     private val crashFile = File(dir, "pending-crash.json")
     private val disabledMarker = File(dir, "disabled")
-    private val historicalExits = HistoricalExitReporter(context.applicationContext, appVersion)
+    private val historicalExits by lazy { HistoricalExitReporter(context.applicationContext, appVersion) }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queueMutex = Mutex()
@@ -440,10 +442,11 @@ class AppTelemetry(
         val installId = settings.getOrCreateTelemetryInstallId() ?: return
         while (enabled) {
             currentCoroutineContext().ensureActive()
-            val delivered = queueMutex.withLock {
-                if (!enabled) return@withLock false
+            // APP-10: snapshot under lock, upload outside lock, then drop delivered events under lock.
+            val snapshot = queueMutex.withLock {
+                if (!enabled) return@withLock null
                 val events = readQueueLocked()
-                if (events.isEmpty()) return@withLock false
+                if (events.isEmpty()) return@withLock null
 
                 var count = minOf(events.size, TelemetryConfig.MAX_BATCH_SIZE)
                 var payload = encodeBatch(installId, events.take(count))
@@ -451,11 +454,17 @@ class AppTelemetry(
                     count /= 2
                     payload = encodeBatch(installId, events.take(count))
                 }
-                if (payload.size <= MAX_UPLOAD_BYTES && !postBatch(payload)) return@withLock false
-                writeQueueLocked(events.drop(count))
-                true
+                count to payload
+            } ?: break
+
+            val (count, payload) = snapshot
+            val ok = payload.size > MAX_UPLOAD_BYTES || postBatch(payload)
+            if (!ok) break
+
+            queueMutex.withLock {
+                val current = readQueueLocked()
+                writeQueueLocked(current.drop(minOf(count, current.size)))
             }
-            if (!delivered) break
         }
     }
 

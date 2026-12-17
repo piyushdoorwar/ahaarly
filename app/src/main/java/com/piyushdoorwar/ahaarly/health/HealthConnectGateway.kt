@@ -16,10 +16,12 @@ import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneId
 import kotlin.reflect.KClass
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -89,7 +91,7 @@ class HealthConnectGateway(
             )[StepsRecord.COUNT_TOTAL]
         } else null
 
-    override suspend fun writeDrink(drink: DrinkEntry) = observeHc(write = true, kind = "hydration") {
+    override suspend fun writeDrink(drink: DrinkEntry) = observeHc(write = true, kind = "hydration", screen = "day_chat") {
         client.insertRecords(listOf(hydrationRecord(drink)))
         Unit
     }
@@ -148,8 +150,8 @@ class HealthConnectGateway(
      * HX-02: per-food-day summaries for one kind, as short text lines. Foreground only.
      * Weight and height give the last reading of each day.
      */
-    suspend fun summary(kind: HealthKind, days: ClosedRange<LocalDate>, zone: ZoneId): List<String> =
-        observeHc(write = false, kind = kind.key) {
+    suspend fun summary(kind: HealthKind, days: ClosedRange<LocalDate>, zone: ZoneId, screen: String = "day_chat"): List<String> =
+        observeHc(write = false, kind = kind.key, screen = screen) {
         val start = DayBoundary.startOf(days.start, zone).toInstant()
         val end = DayBoundary.endExclusive(days.endInclusive, zone).toInstant()
         fun day(instant: Instant) = DayBoundary.dayOf(instant, zone)
@@ -158,21 +160,28 @@ class HealthConnectGateway(
                 .map { (date, rows) -> "$date: ${round(rows.maxBy(WeightRecord::time).weight.inKilograms)} kg" }
             HealthKind.HEIGHT -> records(HeightRecord::class, start, end).groupBy { day(it.time) }.toSortedMap()
                 .map { (date, rows) -> "$date: ${round(rows.maxBy(HeightRecord::time).height.inMeters * 100)} cm" }
-            HealthKind.STEPS, HealthKind.ACTIVE_CALORIES -> generateSequence(days.start) { it.plusDays(1) }
-                .takeWhile { it <= days.endInclusive }.toList().map { date ->
-                    val from = DayBoundary.startOf(date, zone).toInstant()
-                    val to = DayBoundary.endExclusive(date, zone).toInstant()
-                    val result = if (kind == HealthKind.STEPS) {
-                        client.aggregate(
-                            AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(from, to)),
-                        )[StepsRecord.COUNT_TOTAL]?.let { "$it steps" }
-                    } else {
-                        val range = TimeRangeFilter.between(from, to)
-                        client.aggregate(AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), range))[
-                            ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { "${round(it.inKilocalories)} kcal active" }
+            HealthKind.STEPS, HealthKind.ACTIVE_CALORIES -> {
+                val startLocal = DayBoundary.startOf(days.start, zone).toLocalDateTime()
+                val endLocal = DayBoundary.endExclusive(days.endInclusive, zone).toLocalDateTime()
+                val metric = if (kind == HealthKind.STEPS) StepsRecord.COUNT_TOTAL else ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
+                val buckets = client.aggregateGroupByPeriod(
+                    AggregateGroupByPeriodRequest(
+                        metrics = setOf(metric),
+                        timeRangeFilter = TimeRangeFilter.between(startLocal, endLocal),
+                        timeRangeSlicer = Period.ofDays(1),
+                    ),
+                ).associateBy { it.startTime.toLocalDate() }
+                generateSequence(days.start) { it.plusDays(1) }
+                    .takeWhile { it <= days.endInclusive }.toList().map { date ->
+                        val bucket = buckets[date]?.result
+                        val result = if (kind == HealthKind.STEPS) {
+                            bucket?.get(StepsRecord.COUNT_TOTAL)?.let { "$it steps" }
+                        } else {
+                            bucket?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.let { "${round(it.inKilocalories)} kcal active" }
+                        }
+                        "$date: ${result ?: "no data"}"
                     }
-                    "$date: ${result ?: "no data"}"
-                }
+            }
         }
     }
 
@@ -193,12 +202,12 @@ class HealthConnectGateway(
     override suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> =
         observeHc(write = false, kind = "nutrition") { records(NutritionRecord::class, start, end) }
 
-    private suspend fun <T> observeHc(write: Boolean, kind: String, block: suspend () -> T): T = try {
+    private suspend fun <T> observeHc(write: Boolean, kind: String, screen: String = if (write) "day_chat" else "dashboard", block: suspend () -> T): T = try {
         block().also { telemetry?.recordHealthConnect(write = write, kind = kind) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        telemetry?.recordError("hc_error", "dashboard", e)
+        telemetry?.recordError("hc_error", screen, e)
         throw e
     }
 }

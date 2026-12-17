@@ -33,7 +33,9 @@ class PhotoStore(private val context: Context) {
     private val cameraDir = File(context.cacheDir, "camera")
     private val profileDir = File(context.filesDir, "profile")
     private val retentionLock = Mutex()
-    init {
+
+    /** APP-9: run temp directory cleanup on Dispatchers.IO rather than during Application.onCreate. */
+    internal fun cleanupTempFiles() {
         File(context.cacheDir, "draft-photos").deleteRecursively()
         cameraDir.listFiles().orEmpty().forEach(File::delete)
     }

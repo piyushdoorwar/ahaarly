@@ -219,7 +219,9 @@ class EntrySyncRepository internal constructor(
                     val found = existing[entry.id] ?: return@mapNotNull null
                     if (found.metadata.clientRecordVersion < entry.hc_version) return@mapNotNull null
                     val result = if (NutritionRecordMapper.receiptMatches(entry.foodItem(), found)) {
-                        entry.copy(status = "synced", hc_record_id = found.metadata.id.takeIf { it.isNotBlank() } ?: entry.hc_record_id,
+                        entry.copy(status = "synced",
+                            hc_record_id = found.metadata.id.takeIf { it.isNotBlank() } ?: entry.hc_record_id,
+                            hc_version = maxOf(entry.hc_version, found.metadata.clientRecordVersion),
                             synced_at = now, sync_error = null, updated_at = now)
                     } else entry.failed("Conflicting Health Connect record; review before retrying")
                     entry.id to result
@@ -241,6 +243,7 @@ class EntrySyncRepository internal constructor(
                         entry.copy(
                             status = "synced",
                             hc_record_id = found?.metadata?.id ?: pendingIds[entry.id],
+                            hc_version = maxOf(entry.hc_version, found?.metadata?.clientRecordVersion ?: entry.hc_version),
                             synced_at = now,
                             sync_error = null,
                             updated_at = now,

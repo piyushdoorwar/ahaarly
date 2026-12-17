@@ -551,10 +551,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     override fun stopReply() {
-        val current = _action.value
-        if (!current.canStopReply) return
-        _action.value = current.stoppingReply()
-        actionJob?.cancel()
+        var shouldCancel = false
+        _action.update { current ->
+            if (!current.canStopReply) current
+            else {
+                shouldCancel = true
+                current.stoppingReply()
+            }
+        }
+        if (shouldCancel) actionJob?.cancel()
     }
 
     override fun send() = send(turnId = null, choice = null)
@@ -709,12 +714,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val error = try {
                 val text = StringBuilder()
                 container.chat.complete(chat.id, requestId, sessionToken, settings, now, onText = { chunk ->
-                    _action.value = _action.value.copy(replyText = text.append(chunk).toString(), status = null)
+                    val next = text.append(chunk).toString()
+                    _action.update { it.copy(replyText = next, status = null) }
                 }, onStatus = { status ->
                     // LT-02: name the lookup while it runs; the next reply streams fresh.
                     text.clear()
-                    _action.value = _action.value.copy(replyText = "", status = status)
-                }, onCommitting = { _action.value = _action.value.copy(sending = false) }, explicitRetry = turnId != null,
+                    _action.update { it.copy(replyText = "", status = status) }
+                }, onCommitting = { _action.update { it.copy(sending = false) } }, explicitRetry = turnId != null,
                     preflightReads = labelReads.takeIf { turnId == null },
                     preflightDecoded = decoded.takeIf { turnId == null })
             } catch (e: CancellationException) {
