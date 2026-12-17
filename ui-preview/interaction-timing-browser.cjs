@@ -277,7 +277,8 @@ async function destructiveFixture(browser,mode,kind) {
     const before=await snapshot(page);
     const target=before.foods[0];
     if(kind==="delete"){
-      await app.getByRole("button",{name:"My Foods",exact:true}).click();
+      await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Food log",exact:true}).click();
+      await app.getByRole("group",{name:"Food"}).getByRole("button",{name:"My Foods",exact:true}).click();
       await app.getByRole("button",{name:target.name,exact:true}).click();
       await app.getByRole("button",{name:"Delete "+target.name,exact:true}).click();
     }else{

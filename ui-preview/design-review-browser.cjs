@@ -54,7 +54,7 @@ async function run(){
     assert.equal((await body()).paddingLeft,"16px");
     assert.equal((await body()).gap,"24px");
     assert.equal(await app.getByText("Type a message or attach a photo.",{exact:true}).count(),0);
-    assert.equal(await app.getByText("Estimates can be wrong. Check them before you save.",{exact:true}).isVisible(),true);
+    assert.equal(await app.getByText("Check estimates before you save.",{exact:true}).isVisible(),true);
     await screenshot("chat-approved-360-light");
     const polishPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
     try {
@@ -159,7 +159,8 @@ async function run(){
     await app.getByRole("dialog",{name:"Discard changes?"}).getByRole("button",{name:"Discard",exact:true}).click();
     await app.getByRole("button",{name:"Back",exact:true}).click();
     await app.getByRole("button",{name:"Back",exact:true}).click();
-    await app.getByRole("button",{name:"My Foods",exact:true}).click();
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Food log",exact:true}).click();
+    await app.getByRole("group",{name:"Food"}).getByRole("button",{name:"My Foods",exact:true}).click();
     await app.getByRole("button",{name:"Rolled oats",exact:true}).click();
     await app.getByText("High in protein",{exact:true}).waitFor();
     await screenshot("label-insights-detail-360-light");
