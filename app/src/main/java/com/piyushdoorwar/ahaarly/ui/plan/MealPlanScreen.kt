@@ -15,7 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChip
+import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -72,7 +72,7 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: () -> Unit) {
         fixed = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 chosen.forEach { id ->
-                    FilterChip(selected = id == slot, onClick = { picked = id }, label = { ChipLabel(MealSlots.label(id)) })
+                    AhaarlyFilterChip(selected = id == slot, onClick = { picked = id }, label = { ChipLabel(MealSlots.label(id)) })
                 }
             }
             // MP-64: a fixed height, so a change never moves the chat below it.

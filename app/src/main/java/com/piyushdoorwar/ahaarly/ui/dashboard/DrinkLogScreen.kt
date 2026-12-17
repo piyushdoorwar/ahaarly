@@ -19,7 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -143,7 +143,7 @@ internal fun DrinkLogScreen(
                         action.checkingExisting, enabled = !action.busy) { vm.loadExistingDrinks { syncReview = it } }
                     DrinkQuickAdd(vm, date, today, zone, settings, iconOnly = true)
                 }) {
-                    if (shown.none { it.isLoggedDrink() } && external.isEmpty()) DashboardNote("No drinks logged")
+                    if (shown.none { it.isLoggedDrink() } && external.isEmpty()) DashboardNote("No drinks logged. Tap + to add one.")
                     val water = shown.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
                     DashboardNote("${displayAmount(water, "mL")} mL plain water logged in Ahaarly")
                     action.status?.let { ActivityStatusLine(it, ActivityStatus.RUNNING) }
@@ -266,27 +266,27 @@ private fun DrinkEditor(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     DrinkType.entries.forEach { option ->
-                        FilterChip(type == option, { type = option; label = "" }, { ChipLabel(option.label) }, enabled = !action.busy)
+                        AhaarlyFilterChip(type == option, { type = option; label = "" }, { ChipLabel(option.label) }, enabled = !action.busy)
                     }
                 }
                 if (type != DrinkType.WATER) {
                     OutlinedTextField(label, { label = it.take(80) }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Drink name") }, enabled = !action.busy)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                    FilterChip(!choosingBottle && amount == "250", { choosingBottle = false; amount = "250" }, { ChipLabel("250 mL") }, enabled = !action.busy)
-                    FilterChip(choosingBottle, {
+                    AhaarlyFilterChip(!choosingBottle && amount == "250", { choosingBottle = false; amount = "250" }, { ChipLabel("250 mL") }, enabled = !action.busy)
+                    AhaarlyFilterChip(choosingBottle, {
                         choosingBottle = true
                         if (settings?.dashboard?.bottleMl == null) rememberBottle = true
                     }, { ChipLabel("My bottle") }, enabled = !action.busy)
-                    FilterChip(!choosingBottle && amount != "250", { choosingBottle = false }, { ChipLabel("Custom amount") }, enabled = !action.busy)
+                    AhaarlyFilterChip(!choosingBottle && amount != "250", { choosingBottle = false }, { ChipLabel("Custom amount") }, enabled = !action.busy)
                 }
                 if (choosingBottle) {
                     OutlinedTextField(bottle, { bottle = it; rememberBottle = true }, singleLine = true,
                         colors = ahaarlyOutlinedFieldColors(), label = { Text("Bottle capacity in mL") }, keyboardOptions = decimal, enabled = !action.busy,
                         isError = bottle.isNotBlank() && issue == DrinkEditorIssue.BOTTLE)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                        FilterChip(!half, { half = false }, { ChipLabel("Full bottle") }, enabled = !action.busy)
-                        FilterChip(half, { half = true }, { ChipLabel("Half bottle") }, enabled = !action.busy)
+                        AhaarlyFilterChip(!half, { half = false }, { ChipLabel("Full bottle") }, enabled = !action.busy)
+                        AhaarlyFilterChip(half, { half = true }, { ChipLabel("Half bottle") }, enabled = !action.busy)
                     }
                 } else {
                     OutlinedTextField(amount, { amount = it }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") },

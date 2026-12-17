@@ -144,7 +144,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         item {
             SettingsStatusCard {
                 val amount = when {
-                    summary.calls.isEmpty() -> "No recorded calls"
+                    summary.calls.isEmpty() -> "No AI requests yet"
                     summary.creditedCalls == 0 -> "—"
                     else -> "${formatCreditAmount(summary.creditsMicro)} credits"
                 }

@@ -182,7 +182,7 @@ fun FoodLogScreen(
                     }
                 }
                 item(key = "day-totals") { FoodLogTotals(logged) }
-                if (logged.isEmpty()) item(key = "empty-log") { Text("Nothing logged for this day.", color = colors.muted) }
+                if (logged.isEmpty()) item(key = "empty-log") { Text("Nothing logged for this day. Tell the chat what you ate, or tap + to add food.", color = colors.muted) }
                 val meals = foodLogMeals(logged)
                 meals.forEachIndexed { index, (meal, entries) ->
                     item(key = "meal:${meal.key}") {

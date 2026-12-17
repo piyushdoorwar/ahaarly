@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -55,7 +55,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             val options = PreferenceCatalog.diets + listOfNotNull(value.diet?.takeUnless { it in PreferenceCatalog.diets }?.let { it to it })
             options.forEach { (id, label) ->
-                FilterChip(selected = value.diet == id, onClick = { onChange(value.copy(diet = id.takeUnless { it == value.diet })) },
+                AhaarlyFilterChip(selected = value.diet == id, onClick = { onChange(value.copy(diet = id.takeUnless { it == value.diet })) },
                     label = { ChipLabel(label) }, enabled = enabled)
             }
         }
@@ -78,7 +78,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
         Text("Dislikes, not allergies. Tap a chip to remove it.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             value.avoidedFoods.forEach { food ->
-                FilterChip(selected = true, onClick = { onChange(value.copy(avoidedFoods = value.avoidedFoods - food)) },
+                AhaarlyFilterChip(selected = true, onClick = { onChange(value.copy(avoidedFoods = value.avoidedFoods - food)) },
                     label = { ChipLabel("$food ×") }, enabled = enabled)
             }
         }
@@ -102,7 +102,7 @@ private fun PreferenceChips(title: String, options: Map<String, String>, selecte
         Text(title, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             (options + (selected - options.keys).associateWith { it }).forEach { (id, label) ->
-                FilterChip(selected = id in selected, onClick = {
+                AhaarlyFilterChip(selected = id in selected, onClick = {
                     onChange(if (id in selected) selected - id else selected + id)
                 }, label = { ChipLabel(label) }, enabled = enabled)
             }

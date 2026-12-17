@@ -47,7 +47,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.DefaultNavTransitions
+import com.piyushdoorwar.ahaarly.ui.components.NavMotion
+import com.piyushdoorwar.ahaarly.ui.components.TabTrail
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -259,27 +260,36 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Continue") } },
                         dismissButton = { TextButton(onClick = closeNutritionPrompt) { Text("Not now") } })
                 }
-                // NV-01/NV-02: the five tabs. A tab replaces the screen above Chat, so Back from any
-                // other tab returns to Chat and Back from Chat leaves the app.
+                // NV-01/NV-02: the five tabs. A tab replaces the screen above Chat; Back returns to the
+                // tab I was on before (NV-14) and, from Chat with nothing before it, leaves the app.
                 val currentEntry by nav.currentBackStackEntryAsState()
                 val currentRoute = currentEntry?.destination?.route
                 val activeTab = tabFor(currentRoute)
                 var profileLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
                 // PR-19: a Profile page to open on arrival, such as Daily targets from the Dashboard.
                 var profileSection by remember { mutableStateOf<String?>(null) }
+                // NV-14: the tabs visited, so Back returns to where I was; UC-14: each tab keeps its place.
+                val tabTrail = remember { TabTrail() }
+                LaunchedEffect(currentRoute) {
+                    // Only a tab's own page counts, not Settings, My Foods or a chat opened from Food log.
+                    val route = currentRoute
+                    if (NavMotion.isTabRoot(route)) activeTab?.let(tabTrail::visit)
+                }
                 val goToTab: (AppTab) -> Unit = { tab ->
                     val route = tabRoute(tab)
                     when {
-                        route == null -> { nav.popBackStack("day", inclusive = false) }
+                        route == null -> { nav.popBackStack("day", inclusive = false, saveState = true) }
                         route == currentRoute -> Unit
                         // Settings is a step inside Profile: the Profile tab returns to it, edits intact.
                         tab == AppTab.PROFILE && currentRoute == "settings" -> nav.popBackStack("profile", inclusive = false)
                         else -> nav.navigate(checkNotNull(route)) {
-                            popUpTo("day")
+                            popUpTo("day") { saveState = true }
                             launchSingleTop = true
+                            restoreState = true
                         }
                     }
                 }
+
                 val selectTab: (AppTab) -> Unit = { tab ->
                     // NV-06: leaving Profile by a tab asks first when it has unsaved edits.
                     if (currentRoute == "profile" && tab != AppTab.PROFILE) profileLeave = { goToTab(tab) }
@@ -293,18 +303,17 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.weight(1f).fillMaxWidth()
                     .then(if (activeTab != null) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         else Modifier)) {
+                val motion = com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled()
                 NavHost(
                     nav,
                     startDestination = "day",
-                    predictivePopEnterTransition = { edge ->
-                        if (initialState.destination.route in settingsBackRoutes) EnterTransition.None
-                        else DefaultNavTransitions.predictivePopEnterTransition(this, edge)
-                    },
-                    predictivePopExitTransition = { edge ->
-                        if (initialState.destination.route in settingsBackRoutes) {
-                            slideOutHorizontally(tween(200, easing = LinearEasing)) { -it }
-                        } else DefaultNavTransitions.predictivePopExitTransition(this, edge)
-                    },
+                    // NB-01 / NB-13: one motion for every route, never the library's scale-down default.
+                    enterTransition = { NavMotion.enter(this, motion) },
+                    exitTransition = { NavMotion.exit(this, motion) },
+                    popEnterTransition = { NavMotion.popEnter(this, motion) },
+                    popExitTransition = { NavMotion.popExit(this, motion) },
+                    predictivePopEnterTransition = { edge -> NavMotion.popEnter(this, motion, edge) },
+                    predictivePopExitTransition = { edge -> NavMotion.popExit(this, motion, edge) },
                 ) {
                     val chatDestination: @Composable (NavBackStackEntry) -> Unit = { entry ->
                         LaunchedEffect(Unit) {
@@ -554,6 +563,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 }
+                // NV-14: Back from a tab's own page returns to the previous tab. This is registered after
+                // the NavHost so it outranks the NavHost's own pop to Chat; a page's own handler (Profile's
+                // unsaved edits, a Dashboard detail, a sheet) is registered later still and wins over it.
+                BackHandler(enabled = NavMotion.isTabRoot(currentRoute) && tabTrail.previous != null) {
+                    tabTrail.back()?.let(goToTab)
+                }
                 activeTab?.let { AppBottomBar(it, selectTab) }
                 }
                 }
@@ -600,7 +615,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val settingsBackRoutes = setOf("settings", "credits", "voucher_redemption", "health_connect")
 
 /** NV-01: which tab a route belongs to; pages opened from a tab screen hide the bar. */
 internal fun tabFor(route: String?): AppTab? = when (route) {

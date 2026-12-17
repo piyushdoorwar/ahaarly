@@ -60,7 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
-import androidx.compose.material3.FilterChip
+import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -298,7 +298,7 @@ fun ProfileScreen(
                     Text("Glass size for quick drink entries", style = MaterialTheme.typography.titleSmall)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         listOf(200.0, 250.0, 300.0).forEach { size ->
-                            FilterChip(selected = glassParsed == size, onClick = { glass = glassText(size) }, enabled = !action.busy,
+                            AhaarlyFilterChip(selected = glassParsed == size, onClick = { glass = glassText(size) }, enabled = !action.busy,
                                 label = { ChipLabel("${size.toInt()} mL") })
                         }
                     }
