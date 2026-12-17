@@ -376,6 +376,20 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   send on skip, back, failed verification or ordinary Settings visits. In My Foods, offer
   manual entry independently of the AI chat. Preserve draft contents on setup navigation.
 
+## 2026-12-17 Catalog sharing is automatic, including OCR reads and saved foods (PK-17a)
+
+- **Why:** the operator scanned and saved products in My Foods and still got a "Submit for
+  review" dialog. Cause in code: automatic sharing (PK-17) only accepted labels read by
+  Claude (`claude_text`, `claude_image`); local OCR reads (`ocr_rules`, the free path) were
+  excluded pending LR-10 calibration, and foods saved earlier fell to a manual button with a
+  confirm dialog. A manual step gets perhaps one in ten users; an on-by-default switch
+  gets most, and the catalog only grows if data arrives (SC-Q2).
+- **Decision:** OCR reads are eligible (not for seeding); an automatic sweep queues saved
+  label foods with no receipt; the dialog goes; the Settings switch is the only control.
+  Review in `/admin` (SC-10) is the quality gate and sees the reader path.
+- Alternatives: keep OCR excluded until the 50-pack calibration (slow, starves the catalog);
+  prompt once per session (still a manual step). Terms impact: privacy wording only.
+
 ## 2026-12-17 Unbundled ML Kit in the Play flavor (UP-11)
 
 - Measured: Play AAB 44.77 MB to 16.28 MB; no `libmlkit_google_ocr_pipeline.so` or `libbarhopper_v3.so` in it; merged play manifest has the DEPENDENCIES meta-data; `testPlayDebugUnitTest` passes. Device acceptance (first-use model download, offline) pending.

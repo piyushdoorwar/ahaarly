@@ -148,6 +148,34 @@ and [28 Label reading](28-label-reading.md).
   never a photo, the amount, the time, the meal or my notes. Web search results (SC-06)
   are still shared only after their explicit review. A barcode from a photo that differs
   from the scanned one blocks sharing as SC-18 says. *(test)*
+- PK-17a **Sharing is automatic; the Settings switch is the only control.** Operator
+  decision 2026-12-17: a manual "submit" step would reach about one user in ten, while
+  an automatic one with an off switch reaches most. With **Share new products with
+  Ahaarly** on, signed in, and the one-time note answered (PK-18), nothing asks the user
+  to submit. Three gaps closed:
+  1. **Local OCR reads are eligible** (My Foods and food chat, not seeding): `ocr_rules`
+     joins `claude_text` and `claude_image` in PK-17, with every existing check kept
+     (complete product facts, brand, pack quantity, energy consistency, barcode match
+     SC-18, no typed nutrition). The draft records `labelReader: ocr_rules` (LR-10) so
+     operator review sees the path. This replaces the rule "local OCR-rule-read products
+     are never shared" (spec 28), because every draft is reviewed in `/admin` before anyone
+     sees it (SC-10) and the pending LR-10 calibration is a review-quality concern, not a
+     reason to withhold data. Seeding (SC-17) stays Claude-read only.
+  2. **Saved foods are shared without a button.** A food already saved from a label with
+     a barcode, complete facts (`CaptureQuestions.complete`) and no catalog receipt is
+     queued as a draft automatically, on opening My Foods and after any save, while the
+     switch is on, the user is signed in and the note has been answered. A food with an
+     existing receipt (pending, submitted, listed, failed) is never re-queued by this
+     sweep, so a rejected or failing draft does not loop. The draft carries no reader or
+     capture (unknown for old foods), as for the former reviewed path.
+  3. **No confirmation dialog.** The food detail "Shared catalog" row is a status line
+     ("Shared with Ahaarly", "Waiting to send", "Already in the catalog", "Not shared:
+     ..." with the reason). The only action is **Try again** for a failed send, one tap, no
+     dialog. With the switch off it says "Sharing is off in Settings".
+  Product data only (SC-07): never photos, amount, time, meal or notes. Terms impact: the
+  privacy page's sharing paragraph says products already saved are included, and that the
+  reading method is `on-device` or AI; clause 13 is unchanged (it already covers
+  contributions). Terms review before the next tag (TM gate) applies. *(test)*
 - PK-18 **First share.** Before the first automatic send, the app shows the one-time SC-08
   note with **OK** and **Turn off**; that first draft waits for the answer. Later
   sends are silent, and the receipt line says "Shared with Ahaarly". *(test)*
