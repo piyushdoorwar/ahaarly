@@ -2234,3 +2234,10 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
 - Alternatives: show a spinner until loaded (still empty on open); persist only the percentage
   (Credits and Usage would still start blank). Terms impact: none (the balance is already
   shown). Architecture impact: one device-local entry (ARCH-01).
+
+## 2026-12-17 The chat opens at the newest message (DC-07a)
+
+- **Why:** on reopening the app the whole chat was seen scrolling down. The list started at the
+  top and CS-01's follow-the-newest rule then scrolled to the end, animated when motion is on.
+- **Decision:** the first frame is already at the end; animation stays for new replies only.
+  Scroll spot across tab switches (NV-14) and search jumps are unchanged. Terms impact: none.
