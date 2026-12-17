@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28)
+Status: Approved (ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28) ST-25a: Sign out relocation implemented in Android and preview; CI/device acceptance pending.
 
 ## Hosted AI replaces the API key (spec 24, Approved 2026-12-16; phase 1 not deployed, HA-15 summary page partial)
 

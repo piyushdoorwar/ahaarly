@@ -36,6 +36,11 @@ const PreviewNavigation = (() => {
       return String(value??"")!==String(old??"");
     });
   }
+  // PR-21: an unsaved Profile draft must be resolved before sign-out confirmation.
+  function profileSignOutDialog(state,ui) {
+    if(ui.page!=="profile"||ui.data?.section||ui.busy)return null;
+    return dirtyPage(state,ui)?"discardChanges":"signOut";
+  }
   function busyReason(ui) {
     const operation=ui.busy?.operation;
     if(ui.modal?.pending||ui.modal?.attempt?.pending)return "Wait for this action to finish.";
@@ -57,6 +62,6 @@ const PreviewNavigation = (() => {
     const list=trail||["day"];
     return list.length<2?null:{page:list[list.length-2],trail:list.slice(0,-1)};
   }
-  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,busyReason,tabKey,recordTab,tabBack};
+  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,profileSignOutDialog,busyReason,tabKey,recordTab,tabBack};
 })();
 if(typeof module==="object")module.exports=PreviewNavigation;

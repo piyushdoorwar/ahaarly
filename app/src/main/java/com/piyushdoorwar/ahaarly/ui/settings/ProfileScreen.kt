@@ -25,6 +25,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -91,6 +93,7 @@ fun ProfileScreen(
     leaveRequest: (() -> Unit)? = null, onLeaveHandled: () -> Unit = {},
     /** PR-19: a page to open on arrival, such as Daily targets from the Dashboard. */
     openSection: String? = null, onSectionOpened: () -> Unit = {},
+    signingOut: Boolean = false, accountActionBusy: Boolean = false, onSignOut: () -> Unit = {},
 ) {
     val preferences by vm.settings.collectAsStateWithLifecycle()
     val action by vm.profileAction.collectAsStateWithLifecycle()
@@ -159,6 +162,11 @@ fun ProfileScreen(
         notes = saved.notes; foodPreferences = saved.foodPreferences; glass = glassText(savedGlass)
     }
     var discard by rememberSaveable { mutableStateOf(false) }
+    var discardForSignOut by rememberSaveable { mutableStateOf(false) }
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    val signOutOpener = remember { FocusRequester() }
+    val signOutFocus = rememberModalFocusOwner()
+    signOutFocus.RestoreWhenClosed(discardForSignOut || confirmSignOut || signingOut)
     // NV-06: where to go once unsaved edits are discarded; null means the usual Back.
     var leaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val backOpener = remember { FocusRequester() }
@@ -246,6 +254,21 @@ fun ProfileScreen(
                     AppNavigationRow(ProfileSection.FOOD.title, { sectionKey = ProfileSection.FOOD.key }, sums.food, icon = AppIcons.mealUnknown)
                 }
             }
+            // PR-21: sign out is a plain action on the overview only.
+            item {
+                TextButton(
+                    enabled = !action.busy && !signingOut && !accountActionBusy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(signOutOpener),
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted),
+                    onClick = {
+                        signOutFocus.capture(signOutOpener)
+                        if (dirty) {
+                            discardForSignOut = true
+                            discard = true
+                        } else confirmSignOut = true
+                    },
+                ) { Text(if (signingOut) "Signing out..." else "Sign out") }
+            }
         }
         if (section == ProfileSection.PERSONAL) {
         item {
@@ -323,14 +346,24 @@ fun ProfileScreen(
         }
     }
     if (discard) ProfileDiscardDialog(
-        onKeepEditing = { discard = false; leaveAction = null },
+        onKeepEditing = { discard = false; discardForSignOut = false; leaveAction = null },
         onDiscard = {
             discard = false
-            val leave = leaveAction ?: { sectionKey = null }.takeIf { section != null } ?: onBack
-            leaveAction = null
-            resetDrafts()
-            leave()
+            if (discardForSignOut) {
+                resetDrafts()
+                confirmSignOut = true
+                discardForSignOut = false
+            } else {
+                val leave = leaveAction ?: { sectionKey = null }.takeIf { section != null } ?: onBack
+                leaveAction = null
+                resetDrafts()
+                leave()
+            }
         },
+    )
+    if (confirmSignOut && !accountActionBusy && !signingOut) SignOutDialog(
+        onConfirm = { confirmSignOut = false; onSignOut() },
+        onCancel = { confirmSignOut = false },
     )
     if (photoActions) ProfilePhotoActions(
         hasPhoto = photo != null, busy = action.busy,

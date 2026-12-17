@@ -362,7 +362,7 @@ async function accountFixture(browser,mode) {
     await page.locator("#preview-size").selectOption("412");
     const app=page.locator("#app");
     await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
-    await app.getByRole("button",{name:"Settings",exact:true}).click();
+    if(mode!=="signout"&&mode!=="signout-offline")await app.getByRole("button",{name:"Settings",exact:true}).click();
     const before=await snapshot(page);
     const setMode=value=>page.locator("#preview-connections").selectOption(value);
     const unchanged=after=>{

@@ -182,7 +182,7 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   on foreground resume at most once every six hours; transient network failures
   preserve the local session, while an authoritative `401` or `403` clears the
   session token and returns to the sign-in screen without deleting local logs.
-  Show the signed-in Google account and a confirmed **Sign out** action in Settings
+  Show the signed-in Google account and a confirmed **Sign out** action on the Profile overview (PR-21; supersedes the Settings location)
   that calls `POST /api/v1/auth/logout` (best-effort offline) and clears the local
   session. *(test)*
 - GA-07 Hold the privacy policy and website copy updates (`RL-16`,
@@ -360,7 +360,7 @@ GA-05b..f draft preview prototype: bottom-anchored token-based decorative thali 
 
 GA-L2a / LK-21 account deletion focus slice: Android stages keyboard focus on Cancel when available and restores the initiating Settings action on cancellation or cancellation after a failed request. The canonical preview mirrors safe entry, retry recovery and opener restoration; acknowledged success still leaves the signed-in Settings surface. Regression coverage added; CI and physical-device/TalkBack acceptance pending. No change to server authorization, deletion scope, or account-state semantics.
 
-GA-06 / LK-21 sign-out focus slice: Settings sign-out confirmation stages keyboard focus on Cancel and restores the originating account action on cancellation or Back; confirmed sign-out retains the existing authentication and local-data contract. The canonical browser preview mirrors safe entry, cancellation and Escape. Android and browser regression checks added; CI and physical-device/TalkBack acceptance pending. No account or backend behavior changes.
+GA-06 / LK-21 sign-out focus slice: the sign-out confirmation (originally in Settings; relocated by PR-21) stages keyboard focus on Cancel and restores the originating account action on cancellation or Back; confirmed sign-out retains the existing authentication and local-data contract. The canonical browser preview mirrors safe entry, cancellation and Escape. Android and browser regression checks added; CI and physical-device/TalkBack acceptance pending. No account or backend behavior changes.
 
 GA-06 / GA-L2a / LK-24–26 account feedback regression slice: the synthetic browser interaction timing harness adds nine expected samples (deletion normal, slow, offline and explicit-failure retry, rejected session, and local sign-out online/offline), increasing the expected total to 50. It measures actual click-to-scoped visible pending feedback or completed local sign-out screen against 400 ms, checks blocked duplicate/dismissal, unchanged synthetic data, explicit retry and acknowledged reference versus rejected-session recovery. Slow deletion fixture uses the existing 2 s slow-response convention; no production delay or auth/backend changes. Native component/state regressions extend pending Back, failed retry and cancellation checks. CI measurements and physical-device/real-account acceptance remain pending; no live deletion requested.
 

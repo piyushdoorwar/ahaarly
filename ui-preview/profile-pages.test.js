@@ -58,3 +58,27 @@ test("PR-19 the Dashboard Set target link and Edit targets icon open Profile > D
  const set=nodes({children:dash.children.concat(dash.preBody||[])}).filter(n=>n.label==="Set target");
  assert.ok(set.every(n=>JSON.stringify(n.action)===JSON.stringify(["tab","profile",{section:"targets"}])));
 });
+
+test("ST-25a PR-21 sign out belongs only to the end of the Profile overview and deletion remains in Settings",()=>{
+ const s=V.seed();
+ const profile=view(s,{});
+ assert.equal(profile.children.at(-1).label,"Sign out");
+ assert.deepEqual(profile.children.at(-1).action,["profileSignOut"]);
+ for(const section of ["personal","targets","food"])assert.ok(!labels(view(s,{data:{section}})).includes("Sign out"));
+ const settings=V.page(s,{page:"settings",data:{}});
+ assert.equal(settings.children[0].title,"Connections");
+ assert.ok(!nodes(settings).some(n=>n.type==="account"||n.label==="Sign out"));
+ assert.ok(labels(settings).includes("Request account deletion"));
+ const dialog=V.overlay(s,{modal:{id:"signOut"}});
+ assert.equal(dialog.title,"Sign out of Ahaarly?");
+});
+
+test("PR-21 unsaved edits ask before sign out, and busy or sub-page actions cannot open it",()=>{
+ const s=V.seed();
+ const ui={page:"profile",data:{},fields:{}};
+ assert.equal(V.profileSignOutDialog(s,ui),"signOut");
+ ui.fields.calories="1800";
+ assert.equal(V.profileSignOutDialog(s,ui),"discardChanges");
+ assert.equal(V.profileSignOutDialog(s,{...ui,data:{section:"targets"}}),null);
+ assert.equal(V.profileSignOutDialog(s,{...ui,busy:{operation:"profileSave"}}),null);
+});

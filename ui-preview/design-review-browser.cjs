@@ -114,7 +114,9 @@ async function run(){
     assert.equal(await nav.count(),6);
     assert.ok((await nav.evaluateAll(rows=>rows.map(row=>({border:getComputedStyle(row).borderTopWidth,height:row.getBoundingClientRect().height,background:getComputedStyle(row).backgroundColor,icons:row.querySelectorAll(".icon").length})))).every(row=>row.border==="0px"&&row.height>=56&&row.background==="rgba(0, 0, 0, 0)"&&row.icons===2));
     assert.equal(await app.locator(".settings-navigation .link-row > .icon:first-child").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
-    assert.equal(await app.locator(".account-card").evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
+    assert.equal(await app.locator(".account-card").count(),0);
+    assert.equal(await app.getByRole("button",{name:"Sign out",exact:true}).count(),0);
+    assert.equal(await app.getByRole("button",{name:"Request account deletion",exact:true}).count(),1);
     const band=await styles("#app .page-band");
     assert.equal(band.paddingLeft,"12px");
     assert.equal((await body()).paddingTop,"0px");
@@ -540,7 +542,7 @@ async function run(){
       assert.equal(await opener.count(),0);
     } finally {await deletionPage.close();}
     // GA-06 / LK-21: non-destructive entry and return to the signed-in
-    // account action on Cancel and Escape; confirmed sign-out leaves Settings.
+    // account action on Cancel and Escape; confirmed sign-out leaves Profile.
     const signOutPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
     try {
       await signOutPage.goto(url);
@@ -551,7 +553,6 @@ async function run(){
       await signOutPage.reload();
       const sa=signOutPage.locator("#app");
       await sa.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
-      await sa.getByRole("button",{name:"Settings",exact:true}).click();
       const opener=sa.getByRole("button",{name:"Sign out",exact:true});
       const dialog=sa.getByRole("dialog",{name:"Sign out of Ahaarly?",exact:true});
       const cancel=dialog.getByRole("button",{name:"Cancel",exact:true});
@@ -648,21 +649,28 @@ async function run(){
     await app.getByRole("button",{name:"Back",exact:true}).click();
     await health.waitFor();
     assert.deepEqual(failures,[]);
-    // Settings parity: invalid custom value, retained preference on failure, then exact retry.
+    // PR-17 / ST-20: glass size now saves with the Profile draft, not a Settings dialog.
     await app.getByRole("heading",{name:"Settings",exact:true}).first().waitFor();
-    await app.getByRole("button",{name:"Custom",exact:true}).click();
-    const glass=app.getByRole("dialog",{name:"Custom glass size",exact:true});
-    await glass.getByLabel("Glass size in mL").fill("0");
-    assert.equal(await glass.getByRole("button",{name:"Save",exact:true}).isDisabled(),true);
-    await glass.getByLabel("Glass size in mL").fill("330,5");
-    await select("connections","preference-save-failure");
-    await glass.getByRole("button",{name:"Save",exact:true}).click();
-    await app.getByText("Couldn't save glass size. Try again.",{exact:true}).waitFor();
-    await app.getByText("Saved size: 250 mL",{exact:true}).waitFor();
-    await screenshot("settings-glass-failure-360-dark");
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("button",{name:/Daily targets/}).click();
+    const glass=app.getByLabel("Glass size",{exact:true});
+    const originalGlass=await page.evaluate(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).settings.quickGlassMl);
+    await glass.fill("0");
+    assert.equal(await saveProfile.isDisabled(),true);
+    await glass.fill("330,5");
+    await select("connections","profile-save-failure");
+    await saveProfile.click();
+    await app.getByText(/Your edits are unchanged/).waitFor();
+    assert.equal(await glass.inputValue(),"330,5");
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).settings.quickGlassMl),originalGlass);
+    await screenshot("profile-glass-failure-360-dark");
     await select("connections","working");
-    await app.getByRole("button",{name:"Retry",exact:true}).click();
-    await app.getByText("Saved size: 330.5 mL",{exact:true}).waitFor();
+    await saveProfile.click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).settings.quickGlassMl===330.5);
+    await app.getByRole("button",{name:/Daily targets/}).click();
+    assert.equal(await glass.inputValue(),"330.5");
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("button",{name:"Settings",exact:true}).click();
     await app.getByLabel("Keep photos",{exact:true}).selectOption("90 days");
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).settings.retention==="90 days");
     const packaged=app.getByRole("switch",{name:"Save packaged foods to My Foods",exact:true});

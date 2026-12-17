@@ -2087,7 +2087,7 @@ function dispatch(action) {
       }
       break;
     case "back": back(); break;
-    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.profileOverview){close(true);ui.fields={};ui.data={};}else if(m.data?.tabBack){close(true);ui.fields={};backToPreviousTab(true);}else if(m.data?.tab)switchTab(m.data.tab,m.data.tabData,true);else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
+    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.profileSignOut){ui.fields={};open("signOut",{},true);}else if(m.data?.profileOverview){close(true);ui.fields={};ui.data={};}else if(m.data?.tabBack){close(true);ui.fields={};backToPreviousTab(true);}else if(m.data?.tab)switchTab(m.data.tab,m.data.tabData,true);else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
     case "togglePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)ui.termsGate.checked=!!a;break;
     case "declinePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)declineTermsFixture();break;
     case "acceptPreviewTerms": if(m.id==="termsAcceptance")startTermsFixture();break;
@@ -2734,6 +2734,10 @@ function dispatch(action) {
       if(!name||name.length>40||old.length>=30||old.some(x=>x.toLowerCase()===name.toLowerCase())){notify("Enter a new food name, up to 40 characters.");break;}
       ui.fields.avoidedFoods=[...old,name];delete ui.fields.avoidedDraft;break;
     }
+    case "profileSignOut":
+      if(V.profileSignOutDialog(state,ui)==="discardChanges")open("discardChanges",{profileSignOut:true});
+      else if(V.profileSignOutDialog(state,ui)==="signOut")open("signOut");
+      break;
     case "profileOpen": if (ui.page === "profile" && !ui.busy && ["personal","targets","food"].includes(a)) ui.data = { ...ui.data, section: a }; break;
     case "profileGlass": if (ui.page === "profile" && !ui.busy) ui.fields.glassMl = a; break;
     case "saveProfile": {

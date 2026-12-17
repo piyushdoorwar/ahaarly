@@ -470,9 +470,7 @@ class MainActivity : ComponentActivity() {
                         val currentAccount = currentAuth as? AuthGateState.SignedIn
                         if (currentAccount != null) SettingsScreen(
                             settings, updates,
-                            account = currentAccount.account,
                             signingOut = currentAccount.signingOut,
-                            onSignOut = auth::signOut,
                             deletionRequest = currentAccount.deletionRequest,
                             onOpenDeletion = auth::openDeletionConfirmation,
                             onRequestDeletion = auth::requestDeletion,
@@ -512,8 +510,13 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
                     composable("profile") { entry ->
-                        ProfileScreen(settings, signedIn.account.email, onBack = { nav.popFrom(entry) },
+                        val currentAuth by auth.state.collectAsStateWithLifecycle()
+                        val currentAccount = currentAuth as? AuthGateState.SignedIn
+                        if (currentAccount != null) ProfileScreen(settings, currentAccount.account.email, onBack = { nav.popFrom(entry) },
                             openSettings = { nav.navigate("settings") },
+                            signingOut = currentAccount.signingOut,
+                            accountActionBusy = currentAccount.deletionRequest.busy || currentAccount.deletionRequest.dialogOpen,
+                            onSignOut = auth::signOut,
                             leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
                             openSection = profileSection, onSectionOpened = { profileSection = null },
                             updateNotice = updateRequired?.let { requirement ->

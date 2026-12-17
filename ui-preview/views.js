@@ -1175,7 +1175,6 @@ const Ahaarly = (() => {
         ], { back, footer: [compose(ui, true, busy)] });
       }
       case "settings": return screen("Settings", [
-        node("account", { name: demo.name, email: demo.email }, [button("Sign out", open("signOut"), "danger")]),
         section("Connections", node("structured", { className: "settings-navigation" }, [
           link("Credits", "Hosted AI balance", go("credits"), "", "dashboard"),
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
@@ -1316,7 +1315,7 @@ const Ahaarly = (() => {
             link("Personal information", sum.personal, open_("personal"), "", "person"),
             link("Daily targets", sum.targets, open_("targets"), "", "dashboard"),
             link("Food preferences", sum.food, open_("food"), "", "meal-unknown")
-          ])], {...opts,className:"profile-screen profile-overview"});
+          ]), button("Sign out", ui.busy ? null : ["profileSignOut"], "danger", true)], {...opts,className:"profile-screen profile-overview"});
         }
         const glass = D.glassSize({ quickGlassMl: Number(p.glassMl) });
         const glassChips = [200,250,300].map(ml => chip(ml + " mL", ui.busy ? null : ["profileGlass", ml], Number(p.glassMl) === ml));

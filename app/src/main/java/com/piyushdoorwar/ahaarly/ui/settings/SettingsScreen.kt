@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
-import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
@@ -8,7 +7,6 @@ import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -50,10 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -70,7 +65,6 @@ import androidx.compose.ui.unit.Dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.ui.auth.DeletionRequestFeedback
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
@@ -93,7 +87,7 @@ import java.util.Locale
 @Composable
 internal fun SettingsScreen(
     vm: SettingsViewModel, updates: UpdateViewModel,
-    account: SignedInAccount, signingOut: Boolean, onSignOut: () -> Unit,
+    signingOut: Boolean,
     deletionRequest: DeletionRequestFeedback, onOpenDeletion: () -> Unit,
     onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
     onBack: () -> Unit,
@@ -104,47 +98,11 @@ internal fun SettingsScreen(
     val credits by vm.credits.collectAsStateWithLifecycle()
     val preferences by vm.preferenceWrites.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
-    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val accountActionBusy = signingOut || deletionRequest.busy
-    val signOutOpener = remember(account.id) { FocusRequester() }
-    val signOutFocus = rememberModalFocusOwner()
-    // Do not try to restore a disabled opener during an actual sign-out.
-    signOutFocus.RestoreWhenClosed(confirmSignOut || signingOut)
-    val deletionOpener = remember(account.id) { FocusRequester() }
+    val deletionOpener = remember { FocusRequester() }
     val deletionFocus = rememberModalFocusOwner()
     deletionFocus.RestoreWhenClosed(deletionRequest.dialogOpen || deletionRequest.busy)
     SettingsPage("Settings", onBack, band = "Manage your app and connections") {
-        item {
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = colors.surfaceRaised,
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(AhaarlySpacing.l),
-                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(AppIcons.person), null, Modifier.size(20.dp), tint = colors.accent)
-                    }
-                    CompactInfoGroup(Modifier.weight(1f)) {
-                        Text(account.displayName, style = MaterialTheme.typography.labelLarge)
-                        Text(account.email, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    TextButton(
-                        enabled = !accountActionBusy && !deletionRequest.dialogOpen,
-                        onClick = { signOutFocus.capture(signOutOpener); confirmSignOut = true },
-                        modifier = Modifier.focusRequester(signOutOpener),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = colors.danger,
-                            disabledContentColor = colors.muted,
-                        ),
-                    ) {
-                        Text(if (signingOut) "Signing out..." else "Sign out")
-                    }
-                }
-            }
-        }
         item {
             Column(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.m),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
@@ -284,12 +242,6 @@ internal fun SettingsScreen(
         }
     }
     if (deletionRequest.dialogOpen) AccountDeletionDialog(deletionRequest, accountActionBusy, onRequestDeletion, onDismissDeletion)
-    if (confirmSignOut && !deletionRequest.dialogOpen) {
-        SignOutDialog(onConfirm = {
-            confirmSignOut = false
-            onSignOut()
-        }, onCancel = { confirmSignOut = false })
-    }
 }
 
 /** GA-06 / LK-21: keyboard entry is the safe action; dismissal never signs out. */
