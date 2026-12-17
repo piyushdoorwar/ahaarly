@@ -264,7 +264,8 @@ class MainActivity : ComponentActivity() {
                 // tab I was on before (NV-14) and, from Chat with nothing before it, leaves the app.
                 val currentEntry by nav.currentBackStackEntryAsState()
                 val currentRoute = currentEntry?.destination?.route
-                val activeTab = tabFor(currentRoute)
+                val profileOnStack = runCatching { nav.getBackStackEntry("profile") }.isSuccess
+                val activeTab = visibleTabFor(currentRoute, profileOnStack)
                 var profileLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
                 // PR-19: a Profile page to open on arrival, such as Daily targets from the Dashboard.
                 var profileSection by remember { mutableStateOf<String?>(null) }
@@ -275,19 +276,34 @@ class MainActivity : ComponentActivity() {
                     val route = currentRoute
                     if (NavMotion.isTabRoot(route)) activeTab?.let(tabTrail::visit)
                 }
+                var rememberedFoodLogDate by remember { mutableStateOf<LocalDate?>(null) }
+                fun pruneTabChildren() {
+                    // NV-15: pop child pages without saving them. Navigation Compose saves
+                    // the entire popped stack, so saving Settings with Profile would restore Settings.
+                    while (nav.currentDestination?.route != null && !isRememberedTabRoute(nav.currentDestination?.route)) {
+                        if (nav.currentDestination?.route == "food_log/{date}") {
+                            rememberedFoodLogDate = nav.currentBackStackEntry?.arguments?.getString("date")?.let(LocalDate::parse)
+                        }
+                        if (nav.currentDestination?.route == "day_from_log") {
+                            nav.currentBackStackEntry?.savedStateHandle?.get<String>("return_to_log_chat")?.let { day.openChat(it) }
+                        }
+                        if (!nav.popBackStack()) break
+                    }
+                }
                 val goToTab: (AppTab) -> Unit = { tab ->
+                    pruneTabChildren()
                     val route = tabRoute(tab)
                     when {
-                        route == null -> { nav.popBackStack("day", inclusive = false, saveState = true) }
-                        route == currentRoute -> Unit
-                        // Settings is a step inside Profile: the Profile tab returns to it, edits intact.
-                        tab == AppTab.PROFILE && currentRoute == "settings" -> nav.popBackStack("profile", inclusive = false)
-                        else -> nav.navigate(checkNotNull(route)) {
+                        route == null -> nav.popBackStack("day", inclusive = false, saveState = true)
+                        route == nav.currentDestination?.route -> Unit
+                        else -> nav.navigate(route) {
                             popUpTo("day") { saveState = true }
                             launchSingleTop = true
                             restoreState = true
                         }
                     }
+                    // A saved stack created by a previous app version may still contain child pages.
+                    pruneTabChildren()
                 }
 
                 val selectTab: (AppTab) -> Unit = { tab ->
@@ -403,7 +419,7 @@ class MainActivity : ComponentActivity() {
                     composable("food_log") {
                         val today by day.today.collectAsStateWithLifecycle()
                         FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
-                            day = today, hydrationSync = preferences?.hydrationSync == true,
+                            day = rememberedFoodLogDate ?: today, hydrationSync = preferences?.hydrationSync == true,
                             onSaveEntry = { openEntryFood(it, null) },
                             onOpenAffectedDay = { affected ->
                                 val original = day.selected.value.id
@@ -630,6 +646,14 @@ internal fun tabFor(route: String?): AppTab? = when (route) {
     "profile", "settings" -> AppTab.PROFILE
     else -> null
 }
+
+/** NV-15: Profile's nested connection pages expose the tab bar when reached from Profile. */
+internal fun visibleTabFor(route: String?, profileOnStack: Boolean): AppTab? =
+    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "health_connect", "usage")) AppTab.PROFILE else null
+
+/** Only a tab's canonical page is a saved navigation root, never a nested page. */
+internal fun isRememberedTabRoute(route: String?): Boolean =
+    route != null && AppTab.entries.any { (tabRoute(it) ?: "day") == route }
 
 /** The root route of each tab; Chat is the start destination itself. */
 internal fun tabRoute(tab: AppTab): String? = when (tab) {

@@ -224,6 +224,25 @@ async function run(){
     const frame=await device.boundingBox();
     assert.ok(after.y>=frame.y && after.y+after.height<=frame.y+frame.height);
     await screenshot("nutrition-review-pinned-360-dark");
+    // NV-15: tab re-selection unwinds nested pages; named links override remembered places.
+    const tabPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try{
+      await tabPage.goto(url);
+      await tabPage.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));});
+      await tabPage.reload();
+      const ta=tabPage.locator("#app");
+      const tab=name=>ta.getByRole("navigation",{name:"Main"}).getByRole("button",{name,exact:true});
+      const settings=()=>ta.getByRole("button",{name:"Settings",exact:true}).click();
+      const profile=()=>ta.getByRole("heading",{name:"Profile",exact:true}).waitFor();
+      await tab("Profile").click();await settings();await tab("Chat").click();await tab("Profile").click();await profile();
+      await settings();await tab("Profile").click();await profile();
+      await settings();await ta.getByRole("button",{name:"Backup",exact:true}).click();await tab("Profile").click();await profile();
+      await settings();await tab("Dashboard").click();await ta.getByRole("button",{name:"Edit targets",exact:true}).click();
+      await ta.getByRole("heading",{name:"Daily targets",exact:true}).waitFor();
+      await ta.getByRole("button",{name:"Back",exact:true}).click();await profile();
+      await settings();await tab("Food log").click();await tab("Profile").click();await profile();
+      await tabPage.keyboard.press("Escape");await ta.getByRole("heading",{name:"Food log",exact:true}).first().waitFor();
+    }finally{await tabPage.close();}
     // Management journeys use a fresh synthetic signed-in account.
     await page.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;s.settings.steps=true;s.settings.key=true;
       s.mealPlan={...Ahaarly.mergePlan({slots:{}},Ahaarly.plannerTurn("Plan my day",Ahaarly.planSlots(s.profile)).changes),chat:[]};

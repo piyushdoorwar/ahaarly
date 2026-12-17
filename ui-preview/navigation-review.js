@@ -50,6 +50,23 @@ const PreviewNavigation = (() => {
     if(ui.page==="day"&&ui.data?.foodLogBack&&ui.busy)return "Wait for the current chat action to finish.";
     return "";
   }
+  // NV-15: only canonical roots may be remembered. Nested settings and editor pages never are.
+  const tabRoots = ["day","dashboard","foodLog","mealPlan","profile"];
+  const isTabRoot = page => tabRoots.includes(page);
+  function tabPlace(ui) {
+    const root = isTabRoot(ui.page) && !ui.data?.foodLogBack ? ui
+      : [...(ui.history||[])].reverse().find(entry=>isTabRoot(entry.page)&&!entry.data?.foodLogBack);
+    if(!root)return null;
+    return {page:root.page,data:{...root.data},fields:{...root.fields},
+      date:root.date,returnScroll:root.returnScroll};
+  }
+  function profileConnectionPage(ui) {
+    return ["credits","backup","health","usage"].includes(ui.page) &&
+      (ui.history||[]).some(entry=>entry.page==="profile");
+  }
+  function tabNoOp(ui,page,data) {
+    return ui.page===page&&!ui.modal&&!(ui.history||[]).length&&!Object.keys(data||{}).length;
+  }
   // NV-14: the tabs visited, Chat as the base. Foods is the Food log tab's second segment.
   const tabKey=page=>page==="foods"?"foodLog":page;
   function recordTab(trail,page) {
@@ -62,6 +79,6 @@ const PreviewNavigation = (() => {
     const list=trail||["day"];
     return list.length<2?null:{page:list[list.length-2],trail:list.slice(0,-1)};
   }
-  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,profileSignOutDialog,busyReason,tabKey,recordTab,tabBack};
+  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,profileSignOutDialog,busyReason,isTabRoot,tabPlace,profileConnectionPage,tabNoOp,tabKey,recordTab,tabBack};
 })();
 if(typeof module==="object")module.exports=PreviewNavigation;

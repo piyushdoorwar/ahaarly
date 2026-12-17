@@ -34,3 +34,15 @@ test("UC-18 empty states say what to do next",()=>{
  const text=n=>JSON.stringify(n);
  assert.match(text(V.page(s,{page:"usage",data:{}}).children),/No AI requests yet/);
 });
+
+test("NV-15 nested Settings and Backup preserve only the Profile root and one tap is not a no-op",()=>{
+ const root={page:"profile",data:{section:"targets"},fields:{calories:"2000"},returnScroll:42};
+ const ui={page:"backup",data:{},fields:{},history:[root,{page:"settings",data:{},fields:{}}]};
+ assert.deepEqual(N.tabPlace(ui),{page:"profile",data:{section:"targets"},fields:{calories:"2000"},date:undefined,returnScroll:42});
+ assert.equal(N.profileConnectionPage(ui),true);
+ assert.equal(N.profileConnectionPage({...ui,history:[{page:"day"}]}),false);
+ assert.equal(N.tabNoOp(ui,"profile",{}),false);
+ assert.equal(N.tabNoOp({...root,history:[]},"profile",{}),true);
+ assert.equal(N.tabNoOp({...root,history:[]},"profile",{section:"targets"}),false);
+ assert.equal(N.tabPlace({page:"settings",history:[]}),null);
+});

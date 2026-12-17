@@ -982,7 +982,8 @@ const Ahaarly = (() => {
   ].map(item => ({ ...item, active: item.key === active }));
   function page(s, ui) {
     const view = pageContent(s, ui);
-    const active = tabOf[ui.page];
+    const profileChild = N.profileConnectionPage(ui);
+    const active = tabOf[ui.page] || (profileChild ? "profile" : null);
     if (!active) return view;
     const food = ui.page === "foodLog" || ui.page === "foods";
     const segments = node("segmented", { items: [
@@ -992,7 +993,7 @@ const Ahaarly = (() => {
     // Tab screens are destinations: no back arrow. Chat keeps its history menu; Settings is a step inside Profile.
     const plain = ui.page !== "day" && ui.page !== "settings";
     const profilePage = ui.page === "profile" && ui.data?.section;
-    return { ...view, back: ui.page === "settings" || profilePage ? view.back : false, leading: plain ? undefined : view.leading,
+    return { ...view, back: ui.page === "settings" || profilePage || profileChild ? view.back : false, leading: plain ? undefined : view.leading,
       children: food ? [segments, ...view.children] : view.children,
       // Profile's header carries the gear; Settings opens from it (the body no longer repeats it).
       actions: ui.page === "profile" ? (profilePage ? [] : [icon("settings", "Settings", go("settings"))]) : view.actions,

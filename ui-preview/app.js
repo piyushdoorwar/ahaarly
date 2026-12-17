@@ -1206,26 +1206,39 @@ function backToPreviousTab(force = false) {
   return true;
 }
 function switchTab(page, data = {}, force = false, fromBack = false) {
-  if (page === ui.page && !ui.modal) return;
-  // NV-06 / PR-14: leaving Profile by a tab with unsaved edits asks first.
+  if (N.tabNoOp(ui,page,data)) return;
+  // NV-15: explicit links override any remembered page; a tab tap restores only its root state.
   if (!force && ui.draftDesign && ui.page === "profile" && !ui.modal && V.dirtyPage(state, ui)) {
     open("discardChanges", { tab: page, tabData: data }); return;
   }
   rememberChatDraft();
-  // UC-14: a tab keeps its scroll position while another tab is open.
-  ui.tabScroll ||= {};
-  if (TAB_PAGES.includes(ui.page)) ui.tabScroll[tabKey(ui.page)] = app.querySelector(".body")?.scrollTop ?? 0;
+  ui.tabPlaces ||= {};
+  const place = N.tabPlace(ui);
+  if (place) {
+    if (place.page === ui.page) {
+      place.returnScroll=app.querySelector(".body")?.scrollTop ?? 0;
+      if(place.page==="foodLog")place.date=state.date;
+    }
+    if(place.page==="dashboard"){place.period=ui.period;place.weekDate=ui.weekDate;}
+    // A confirmed discard must not be restored on the next visit.
+    if(force&&place.page==="profile")place.fields={};
+    ui.tabPlaces[place.page]=place;
+  }
+  const named = Object.keys(data||{}).length>0;
+  const target = named ? null : ui.tabPlaces[page];
   if (!fromBack) recordTab(page);
   close(true);
   ui.history = [];
   ui.page = page;
-  ui.data = data || {};
-  ui.fields = {};
-  if (ui.tabScroll[tabKey(page)] != null && !Object.keys(data || {}).length) ui.returnScroll = ui.tabScroll[tabKey(page)];
+  ui.data = named ? data : target?.data || {};
+  ui.fields = named ? {} : target?.fields || {};
+  if(target?.returnScroll != null) ui.returnScroll=target.returnScroll;
   if (page === "foods") ui.query = "";
-  if (page === "foodLog") state.date = ui.data.date || V.today;
-  if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
+  if (page === "foodLog") state.date = ui.data.date || target?.date || V.today;
+  if (page === "dashboard") { ui.period = target?.period || "Today"; ui.weekDate = target?.weekDate || V.today; checkDashboardHealth(); }
+  if(page==="day"){state.date=day().date||V.today;Object.assign(ui,ui.chatDrafts[state.dayChat]||{composer:"",photos:[],remainingPhotos:[],referenceText:""});}
 }
+
 function go(page, data = {}) {
   rememberChatDraft();
   ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields, date: state.date, chatId: state.dayChat,
@@ -2087,7 +2100,7 @@ function dispatch(action) {
       }
       break;
     case "back": back(); break;
-    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.profileSignOut){ui.fields={};open("signOut",{},true);}else if(m.data?.profileOverview){close(true);ui.fields={};ui.data={};}else if(m.data?.tabBack){close(true);ui.fields={};backToPreviousTab(true);}else if(m.data?.tab)switchTab(m.data.tab,m.data.tabData,true);else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
+    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.profileSignOut){ui.fields={};open("signOut",{},true);}else if(m.data?.profileOverview){close(true);ui.fields={};ui.data={};}else if(m.data?.tabBack){close(true);ui.fields={};backToPreviousTab(true);}else if(m.data?.tab){ui.fields={};switchTab(m.data.tab,m.data.tabData,true);}else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
     case "togglePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)ui.termsGate.checked=!!a;break;
     case "declinePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)declineTermsFixture();break;
     case "acceptPreviewTerms": if(m.id==="termsAcceptance")startTermsFixture();break;

@@ -73,6 +73,10 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   included, and the Profile tab restores it, which explains rules 1 and 3. The code has a branch
   for rule 2 that did not work for the owner, so diagnose it with the fix and fix it under this
   rule. Terms and architecture impact: none.
+  Implementation: canonical tab roots alone are saved; child pages are popped without saving,
+  including a legacy restored child. Profile-owned connection pages expose its tab bar for
+  one-tap return (the Chat-origin Credits page still hides it). Browser and native regression
+  checks added; CI/device acceptance pending.
 - NV-03 **Chat header.** Revised 2026-12-17: **Menu** is on the left, a 48dp icon button
   with the Material Symbols `menu` icon, labelled "Menu", which opens the chat drawer
   (NV-04). The Ahaarly wordmark and the day label are centred. The credits ring (NV-12) is
