@@ -2165,3 +2165,12 @@ migrating old plans (nothing converts; old cards stay read-only) and over plans 
 several dates (one plan, no date). Rest-of-day and tomorrow planning are dropped;
 the user asks Claude for the slots they want. Terms impact: none new (MP-69).
 
+## 2026-12-17 Meal plan tab: older backups keep the current plan, and the chip opens the tab (MP-67, MP-68)
+
+Restoring a backup that has no plan leaves the current plan alone instead of emptying it,
+because a restore should not silently delete planning work the backup never held. The
+composer shortcut and the plan suggestion chip open the Meal plan tab and the chip hides
+once the plan has a meal. The food chat no longer offers `propose_meal_plan` (prompt
+version 2026-12-17.1); the app has no local account-deletion wipe for any data, so the
+plan follows the same rule as chats. Terms impact: none.
+

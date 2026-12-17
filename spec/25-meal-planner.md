@@ -241,8 +241,10 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
 - MP-68 **Existing plan cards.** Plan cards already in food chats stay visible and
   read-only (their old actions are removed). Nothing is migrated: the new plan starts
   empty, and **Plan my day** builds it. Old typed actions stay in backups and are ignored
-  on read. Backups gain the fixed plan and the planner chat (spec 09, additive, older
-  backups restore with an empty plan).
+  on read. Backup files gain the fixed plan and the planner chat (spec 09, additive): a
+  backup without a plan, such as an older file, leaves the current plan as it is, and
+  restoring one that has a plan replaces it. Incremental Drive sync does not carry the
+  plan yet (open question MP-Q5).
 - MP-69 **Terms impact.** None new: the same AI-estimated plan content, shown in a new
   place; the planner chat is another Claude request path using credits (spec 24), so the
   Terms' AI-output and credits clauses already cover it. Review at the next tag as usual.

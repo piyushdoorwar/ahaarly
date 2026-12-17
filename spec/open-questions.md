@@ -216,4 +216,4 @@ subscription later.
 | MF-Q6b | Require name, portion, calories, protein, total carbohydrate, and total fat. Zero is valid and unknown optional fields stay blank. | 13 |
 | MF-Q8, MF-Q10 | Include foods in whole-app backup. Suggest saving a recognizable branded item or repeat food once per conversation. | 13 |
 | CHAT-Q2, CHAT-Q3 | Copy on an explicit request with a resolved target. Deletion uses the existing review and removes the approved entry from both the local log and Health Connect. | 14 |
-
+| MP-Q5 | Should the fixed meal plan and planner chat join incremental Drive sync, not only backup files? | No for now: backup files carry them (MP-68); sync carries food data only. | 25 MP-68 |
