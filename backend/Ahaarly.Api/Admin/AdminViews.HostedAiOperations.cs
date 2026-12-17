@@ -93,13 +93,13 @@ internal static partial class AdminViews
                 <label>Reason for this change<input name="reason" maxlength="300" required></label>
                 <div class="actions" data-admin-action-bar><button class="primary">Save access and cap</button></div>
             </form></section></div>
-            <div class="two-up">{Table("Credit lots", "<th>Granted</th><th>Source</th><th class="num">Initial</th><th class="num">Remaining</th><th>Expires</th>", lotRows, "No credit lots.")}
-            {Table("Credit ledger", "<th>Time</th><th>Kind</th><th class="num">Amount</th><th>Direction</th><th>Reason / source</th>", ledgerRows, "No ledger entries.")}</div>
-            {Table("Voucher redemptions", "<th>Redeemed</th><th>Voucher reference</th><th class="num">Credits</th><th>Lot</th>", voucherRows, "No vouchers redeemed.")}
-            {Table("Recent AI requests", "<th>Time</th><th>Purpose</th><th>Model</th><th>Status</th><th class="num">Input tokens</th><th class="num">Output tokens</th><th class="num">Credits</th>", requestRows, "No AI requests in the last 90 days.")}
-            {Table("Barcode lookups by day", "<th>IST day</th><th class="num">Count</th>", lookupRows, "No recorded barcode lookups.")}
-            {Table("Manual adjustments", "<th>Time</th><th class="num">Credits</th><th class="num">Validity days</th><th>Operator</th><th>Reason</th>", adjustmentRows, "No manual adjustments.")}
-            {Table("AI requests by day", "<th>UTC day</th><th class="num">Requests</th><th class="num">Completed</th><th class="num">Credits charged</th>", recentDays, "No AI requests in the last 90 days.")}
+            <div class="two-up">{Table("Credit lots", "<th>Granted</th><th>Source</th><th class=\"num\">Initial</th><th class=\"num\">Remaining</th><th>Expires</th>", lotRows, "No credit lots.")}
+            {Table("Credit ledger", "<th>Time</th><th>Kind</th><th class=\"num\">Amount</th><th>Direction</th><th>Reason / source</th>", ledgerRows, "No ledger entries.")}</div>
+            {Table("Voucher redemptions", "<th>Redeemed</th><th>Voucher reference</th><th class=\"num\">Credits</th><th>Lot</th>", voucherRows, "No vouchers redeemed.")}
+            {Table("Recent AI requests", "<th>Time</th><th>Purpose</th><th>Model</th><th>Status</th><th class=\"num\">Input tokens</th><th class=\"num\">Output tokens</th><th class=\"num\">Credits</th>", requestRows, "No AI requests in the last 90 days.")}
+            {Table("Barcode lookups by day", "<th>IST day</th><th class=\"num\">Count</th>", lookupRows, "No recorded barcode lookups.")}
+            {Table("Manual adjustments", "<th>Time</th><th class=\"num\">Credits</th><th class=\"num\">Validity days</th><th>Operator</th><th>Reason</th>", adjustmentRows, "No manual adjustments.")}
+            {Table("AI requests by day", "<th>UTC day</th><th class=\"num\">Requests</th><th class=\"num\">Completed</th><th class=\"num\">Credits charged</th>", recentDays, "No AI requests in the last 90 days.")}
             """);
     }
 
