@@ -31,9 +31,16 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
 - RL-04 Build `assembleRelease` with R8 on, signed with the keystore from the `production`
   environment (or repo) secrets: `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`,
   `AHAARLY_KEY_ALIAS`, `AHAARLY_KEY_PASSWORD`. Keep signing secrets out of job-level `env`
-  and scope them to step-level `env` on only the keystore decode and release signing steps
-  (after unit tests). The keystore is decoded to the runner temp dir and deleted immediately
-  after the signing step. Pin workflow actions to full commit SHAs.
+  and scope them to step-level `env` on only the keystore decode and release signing steps.
+  The Android release runs as parallel jobs on the tagged commit: unit tests and the
+  Room schema check (`android_tests`), the Site APK signed with the release key
+  (`android_site`) and the Play AAB signed with the upload key (`android_play`). Each
+  signing job decodes only its own keystore to the runner temp dir and deletes it
+  immediately after the signing step, and verifies its own signature and certificate pin.
+  The `android` collect job runs only when all three succeed (`needs`), writes `SHA256SUMS`
+  and uploads the `android-release` artifact that publication reads; so nothing is
+  collected, published or deployed from a commit whose tests failed, and a failed signing
+  job stops the release. Pin workflow actions to full commit SHAs.
 - RL-05 Create a GitHub Release for the tag with `ahaarly-<version>.apk`, `ahaarly-<version>.aab`,
   `ahaarly-<version>-mapping.txt.gz` (OB-06c) and `SHA256SUMS` attached, and notes generated from the commits since the previous tag.
   The APK signature is checked with `apksigner verify` before upload. Tags below `v1.0.0`
@@ -43,7 +50,7 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   available and accepts the tag as input. A separate `main` CI run need not finish first:
   the release workflow tests and builds the exact tagged commit, and gates publication and
   production changes on those checks. All builds and publication files come from the
-  tagged commit. The Android build feeds GitHub publication and website preparation. The
+  tagged commit. The Android jobs (RL-04) feed GitHub publication and website preparation. The
   backend build feeds the database backup, migration, and API rollout independently. Once
   the APK is published and the API is ready, switch the website and updater live and verify
   the release: `latest.json` names the tag and the GitHub `apk_url` (SU-05a), and both the
