@@ -54,6 +54,7 @@ test("MP-65 MP-66 Add to today's log builds a linked review with no AI call and 
  assert.equal(V.reviewSaveReason(built.proposal,state.foodLog,false,chat),"");
  const screen=V.page(state,{page:"mealPlan",planSlot:"lunch"});
  assert.ok(texts(screen).includes("Review pending in chat"));
+ assert.equal(nodes({children:screen.preBody}).find(n=>n.type==="button"&&n.label==="Review pending in chat").action,null);
  chat.messages.pop();
  state.foodLog.push({...built.proposal.foods[0],id:900,fixturePlanLink:{...built.proposal.planLink}});
  assert.equal(V.planSlotProjection(state,"lunch").state,"logged");

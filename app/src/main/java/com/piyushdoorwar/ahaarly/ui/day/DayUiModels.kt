@@ -10,7 +10,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
-data class ChatSelection(val id: String, val daily: LocalDate? = null, val jump: String? = null) {
+data class ChatSelection(val id: String, val daily: LocalDate? = null, val jump: String? = null, val openReview: String? = null) {
     companion object {
         fun today(day: LocalDate) = ChatSelection("day:$day", day)
     }

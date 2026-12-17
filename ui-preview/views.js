@@ -1272,7 +1272,7 @@ const Ahaarly = (() => {
         const dayKcal = D.planDayTotal(plan, slots, "kcal"), dayProtein = D.planDayTotal(plan, slots, "p");
         const hasPlan = slots.some(id => plan.slots[id]);
         const addLabel = projection.state === "logged" ? "Logged" : projection.state === "pending" ? "Review pending in chat" : "Add to today's log";
-        const addAction = !entry || planning ? null : projection.state === "pending" ? ["tab", "day"] : projection.state === "available" ? ["planAdd", slot] : null;
+        const addAction = !entry || planning ? null : projection.state === "available" ? ["planAdd", slot] : null;
         const table = node("structured", { className: "plan-table col" }, [
           row("between nowrap", t(entry ? entry.title : D.planSlotLabel(slot), "title"),
             { ...t("Updated", "label", "accent"), className: "plan-updated", hidden: !updated }),

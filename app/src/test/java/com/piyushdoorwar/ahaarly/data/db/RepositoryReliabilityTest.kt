@@ -26,6 +26,7 @@ import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import java.time.Instant
 import java.time.Duration
 import java.time.LocalDate
@@ -318,6 +319,31 @@ class RepositoryReliabilityTest {
         assertEquals(messages.last().id, drink.proposalMessageId)
         assertTrue(db.backupDao().loggedFoodIds().isEmpty())
         assertTrue(db.drinkDao().loggedIds().isEmpty())
+    }
+
+    @Test fun `MP-65 MP-66 concurrent fixed plan review creates exactly one linked proposal and rolls back failure`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val meal = com.piyushdoorwar.ahaarly.core.chat.PlannedMeal("lunch", "Fixture meal", listOf(
+            com.piyushdoorwar.ahaarly.core.chat.PlannedItem("Fixture dal", "1 bowl", 200.0, 12.0, 30.0, 4.0, 5.0, emptyList(), emptyList())))
+        val key = planSlotKey("lunch", date.toString())
+        db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_plan_link BEFORE INSERT ON chat_action WHEN NEW.type = 'plan_slot_response' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END")
+        assertTrue(runCatching { chat.addPlannedMeal("lunch", meal, settings.value, now) }.isFailure)
+        assertTrue(dao.messages("day:$date").isEmpty())
+        assertTrue(dao.entries(date.toString()).isEmpty())
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_plan_link")
+        val results = kotlinx.coroutines.coroutineScope {
+            listOf(async { chat.addPlannedMeal("lunch", meal, settings.value, now) },
+                async { chat.addPlannedMeal("lunch", meal, settings.value, now) }).map { it.await() }
+        }
+        val message = results.filterNotNull().single()
+        assertEquals(listOf("user", "assistant"), dao.messages("day:$date").map { it.role })
+        assertEquals(message, dao.slotLinks(key).single().message_id)
+        assertEquals(message, dao.slotEntries(key).single().proposal_message_id)
+        assertEquals(PlanMealState.PENDING, slotState("lunch", date.toString(), dao.slotLinks(key), dao.slotEntries(key)))
+        assertTrue(db.backupDao().loggedFoodIds().isEmpty())
+        assertNull(dao.message(message)?.ai_model)
     }
 
     @Test fun `BC-08 barcode scan creates a local chat proposal without confirming or writing health data`() = runBlocking {

@@ -375,6 +375,14 @@ fun DayScreen(
             }
         }
     }
+    // MP-65: consume the exact committed proposal only after its chat content arrives.
+    LaunchedEffect(chat.openReview, content, action.busy) {
+        val requested = chat.openReview ?: return@LaunchedEffect
+        if (action.busy || content.chatId != chat.id || thread.none { it.id == requested }) return@LaunchedEffect
+        if (byMessage[requested].orEmpty().any { it.status == "proposed" } &&
+            thread.firstOrNull { it.id == requested }?.let(::resolution) == null) reviewing = requested
+        vm.clearReviewRequest()
+    }
     val reviewDrinks = reviewing?.let { drinksByMessage[it] }.orEmpty().filter { it.status == DRINK_PROPOSED }
     val reviewRows = reviewing?.let { byMessage[it] }.orEmpty().filter { it.status == "proposed" }
     val reviewOriginals = reviewRows.mapNotNull { row -> originals[row.id]?.let { row.id to it } }.toMap()

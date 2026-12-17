@@ -185,7 +185,7 @@ Approved chat implementation: only today's active plan exposes Log this. Sending
   **Log this** message are confirmed. Deleting those entries clears it.
   *(test: logged state follows confirm and delete)*
 
-## Meal plan tab: a fixed plan with its own small chat (MP-60..69, approved 2026-12-17; not built)
+## Meal plan tab: a fixed plan with its own small chat (MP-60..69, approved 2026-12-17; implemented, MP-65/66 handoff and atomicity regression CI pending)
 
 Requested by the owner to keep planning out of the food chat. This section supersedes the
 chat activation described in MP-20 to MP-27a, MP-12 and MP-40 where they differ; the
