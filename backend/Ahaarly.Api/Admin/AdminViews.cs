@@ -627,15 +627,29 @@ internal static partial class AdminViews
                 </aside>
                 <header class="band"><div><h1>{heading}</h1><p>{H(description)}</p></div>
                     <details class="account"><summary class="avatar" aria-label="Account menu for {H(email)}" title="{H(email)}">{H(initials)}</summary>
-                    <div class="account-menu"><p class="account-email">Signed in as<strong>{H(email)}</strong></p>
+                    <div class="account-menu"><p class="account-email"><span>Signed in as</span><strong>{H(email)}</strong></p>
                     <a href="/">{Icon("arrow_back")}Back to site</a><hr>
                     <a href="/cdn-cgi/access/logout">{Icon("logout")}Sign out</a></div></details></header>
                 <main id="content" tabindex="-1"><div class="content">{(ResultNotice(http) is { Length: > 0 } receipt ? $"<div data-action-receipt>{receipt}</div>" : "")}{body}</div></main>
                 <footer class="status-bar" title="Ahaarly Admin · API {H(version)}">Ahaarly Admin <span aria-hidden="true">·</span> API {H(version)}</footer>
                 </div></body></html>
                 """;
-            await Results.Content(html, "text/html; charset=utf-8", statusCode: code).ExecuteAsync(http);
+            await Results.Content(Versioned(http, html), "text/html; charset=utf-8", statusCode: code).ExecuteAsync(http);
         }
+    }
+
+    // UC-10: the CDN and browsers cache these files for hours; a stamp from the served file's
+    // modified time makes every release a new URL.
+    private static string Versioned(HttpContext http, string html)
+    {
+        var files = http.RequestServices.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider;
+        foreach (var asset in new[] { "catalog-admin.css", "catalog-admin-actions.js", "admin-icons.svg" })
+        {
+            var modified = files.GetFileInfo("assets/" + asset).LastModified;
+            var stamp = modified == default ? "0" : modified.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            html = html.Replace("/assets/" + asset, $"/assets/{asset}?v={stamp}", StringComparison.Ordinal);
+        }
+        return html;
     }
 
     // WS-10: only the already-visible catalog GTIN is eligible, never account IDs or private values.
