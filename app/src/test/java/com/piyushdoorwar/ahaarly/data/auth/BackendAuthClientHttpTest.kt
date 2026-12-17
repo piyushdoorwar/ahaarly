@@ -288,6 +288,8 @@ class BackendAuthClientHttpTest {
             val expected = when (code) {
                 "catalog_product_exists" -> CatalogDraftAttempt.ALREADY_LISTED
                 "rate_limited" -> CatalogDraftAttempt.RETRY
+                "invalid_product_fields" -> CatalogDraftAttempt.INVALID
+                "daily_draft_limit" -> CatalogDraftAttempt.QUOTA
                 else -> CatalogDraftAttempt.NOT_SHARED
             }
             assertEquals(expected, runCatalogDraftAttempt(workerDraft, workerBody, { true }, { session }, client))
@@ -307,7 +309,8 @@ class BackendAuthClientHttpTest {
         // Non-product 404 and revoked session at the lookup stage must not proceed to POST.
         for ((status, code) in listOf(404 to "unknown_route", 401 to "session_expired")) {
             replies.add(Response(status, """{"error":"$code"}"""))
-            assertEquals(CatalogDraftAttempt.NOT_SHARED,
+            val expected = if (status == 404) CatalogDraftAttempt.FAILED else CatalogDraftAttempt.NOT_SHARED
+            assertEquals(expected,
                 runCatalogDraftAttempt(workerDraft, workerBody, { true }, { session }, client))
             assertLookup()
             assertNoRequest()
