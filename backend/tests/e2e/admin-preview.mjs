@@ -450,7 +450,7 @@ try {
   await page.getByLabel("Source", { exact: true }).selectOption("label_photo");
   await page.screenshot({ path: join(output, "admin-add-draft.png"), fullPage: true });
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await page.getByText("Admin draft", { exact: false }).waitFor();
+  await page.getByText("Admin draft", { exact: true }).waitFor();
   await page.getByRole("status").filter({ hasText: "Draft saved to the review queue." }).waitFor();
   await page.getByRole("link", { name: "Edit before approving" }).click();
   await page.locator('[name="name"]').fill("Rice and sesame crackers");
