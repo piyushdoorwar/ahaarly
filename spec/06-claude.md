@@ -229,10 +229,10 @@ unchanged.
 
   | Part | Chars | About tokens | Where |
   |---|---|---|---|
-  | Instructions (system block 1) | 9,671 | 2,800 | `RequestPlan.instructions` incl. nutrient unit list, meal-planning guide (1,797 chars) and prompt policy (1,272) |
-  | Tool schemas, compact | 11,346 | 3,200 | `propose_food_entries` 5,255, `propose_meal_plan` 1,693, `request_app_action` 1,561, `ask_choice` 961, four lookups 1,676 |
+  | Instructions (system block 1) | 8,108 | 2,300 | `RequestPlan.instructions` incl. nutrient unit list and prompt policy (1,272); measured after MP-67 removed the meal-planning guide from the food chat (it was 9,671 chars before) |
+  | Tool schemas, compact | 9,653 | 2,750 | `propose_food_entries` 5,255, `request_app_action` 1,561, `ask_choice` 961, four lookups 1,876 (`propose_meal_plan`, 1,693, is no longer sent in the food chat, MP-67) |
   | Profile and saved foods | up to about 3,500 | up to 1,000 | up to 40 lines of `MyFoodMatcher.contextLine` (`LIMIT` 40), then search tool |
-  | **Static prefix** | about 24,500 | **about 7,000** | identical every call |
+  | **Static prefix** | about 21,250 | **about 6,000** | identical every call (the 2026-12-17 operator calls were measured before MP-67, when it was about 7,000) |
   | Replayed history | remainder | **about 10,000 to 14,000** | up to the last 12 sent exchanges (`DayChatRepository` window) with their stored tool calls and results and any retained thinking |
 
   So about two thirds of a cold call is history, not instructions. Findings and
@@ -251,11 +251,9 @@ unchanged.
     existing CL-09b settled-text condensation, both only after the matched test shows no
     drop in first-pass correct proposals for corrections ("actually 3"), saved-food
     choices and dates. This is the main lever (up to about 10,000 tokens per call).
-  - CL-20d **Plan tooling on demand.** `propose_meal_plan` (1,693 chars) and the
-    meal-planning guide (1,797 chars) are about 1,000 tokens in every chat call. Candidate:
-    send them only for a composer planning shortcut or a turn whose text asks for a plan,
-    with the lookup tools unchanged. Risk: a free-typed planning request without the
-    keyword; fall back to a second call with the tool added. Needs its own acceptance.
+  - CL-20d **Plan tooling on demand: done by MP-67.** The food chat no longer offers
+    `propose_meal_plan` or the meal-planning guide (about 1,000 tokens per call); planning
+    lives in the Meal plan tab. Nothing further here.
   - CL-20e **Approved, built 2026-12-17: shared cache marker after the instructions.**
     The tool schemas and the instruction block (about 6,000 tokens) are identical for
     every user and every chat call, and all users share one hosted API key, so a cache
