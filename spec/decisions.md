@@ -2049,3 +2049,17 @@ With the bottom bar under the composer, the empty-chat note now reads "Check est
 you save." so it stays on one line at 360dp. The app and the UI preview already used the
 short text; spec 30 still had the two-sentence version. Same meaning, no Terms impact.
 
+## 2026-12-17 A later successful backup replaces an earlier manual Back up now failure on screen (BK-14)
+
+- **The Backup screen shows a manual failure only if no backup has succeeded since it.**
+  Why: the DS-24 device run showed "Couldn't back up to Drive." still on screen about five
+  minutes after the automatic backup had uploaded the offline entry and recorded "Backed up"
+  (job history and the status line after reopening confirm the data went up). The view
+  model keeps a manual failure until the next manual action and the screen ranked it above
+  the stored status. The fix compares the failure time with the last successful backup
+  time. Alternatives considered: clearing the message when the screen reopens (rejected:
+  it still shows a false error while open); recording the manual failure in the Drive
+  status store (rejected: heavier, and the status store already owns the real last error).
+  The change touches covered DS-24 files, so the device acceptance is recorded on the build
+  that contains it. Terms impact: none.
+

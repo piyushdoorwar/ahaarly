@@ -132,7 +132,11 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
 - BK-13 Drive keeps the newest 5 backups. After a successful upload the app deletes older
   copies from its hidden storage. A failed upload never deletes anything.
 - BK-14 Settings > Backup shows the connected account's email, the last successful backup
-  time and size, and the last error if the latest attempt failed ("No connection", "Drive
+  time and size, and the last error if the latest attempt failed. A failure from tapping
+  **Back up now** stays on screen only until a later backup succeeds, manual or automatic;
+  the screen never shows an older failure above a newer success (found on a device
+  2026-12-17: an offline manual attempt left "Couldn't back up to Drive." on screen after
+  the automatic backup had succeeded, until the app was reopened) *(test)*. Errors include ("No connection", "Drive
   is full", "Access was removed; connect again"). There are no notifications. When Drive
   is connected and no backup has succeeded for 3 days, without any error (for example the
   daily job was held back by the system, R-04), the section shows "No backup since <date>"
