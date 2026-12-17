@@ -6,6 +6,11 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| IR-Q1 | Build Stage B (on-device embeddings) at all, and with which model (Universal Sentence Encoder, EmbeddingGemma 300M, multilingual MiniLM int8)? Decide only after Stage A and shadow counts show the lexical misses. | Not yet; Stage A and shadow mode first | 38 IR-04, IR-09 |
+| IR-Q2 | Hit, ask and margin thresholds per tier | Set from the held-out fixtures (IR-10), conservative | 38 IR-05 |
+| IR-Q3 | Model delivery per flavor: Ahaarly host or GitHub for `site`, Play on-demand asset pack for `play` | Decide with IR-Q1 | 38 IR-09 |
+| IR-Q4 | Charge credits for local routing later? | No; local stays free (operator 2026-12-17) | 38 IR-08 |
+| IR-Q5 | History window for the personal index | 90 days | 38 IR-02 |
 | SZ-Q1 | Also drop `armeabi-v7a` from the site release APK (about 10 MB)? | Answered 2026-12-17: keep it for now | 12 UP-10 |
 | TK-Q1 | Which token reductions in [06](06-claude.md) CL-20 should be built first (history window, on-demand meal planning, shorter prompt)? Each needs the matched cost and quality test before production. | CL-20a first (no behaviour change), then CL-09b settled-text condensation | 06 CL-20 |
 | RSI-Q1 | Enable the learning sandbox worker on a non-production host, and with what monthly budget cap (the worker calls no provider yet)? | Not yet; see operator-checklist item 19 and the findings of 2026-12-17 | 33 |
