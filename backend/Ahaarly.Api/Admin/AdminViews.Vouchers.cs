@@ -27,21 +27,28 @@ internal static partial class AdminViews
         {
             var state = v.RevokedAt is not null ? "Revoked" : v.RedemptionCount >= v.MaxRedemptions
                 ? "Fully redeemed" : v.RedeemBy < now ? "Expired" : "Active";
+            // UC-05: status is a badge in the shared tones.
+            var badge = state switch
+            {
+                "Active" => Badge("good", "check_circle", state),
+                "Revoked" => Badge("bad", "block", state),
+                _ => Badge("neutral", "schedule", state),
+            };
             var revoke = v.RevokedAt is null && v.RedemptionCount < v.MaxRedemptions ? $"""
-                <form method="post" action="/admin/vouchers/{v.Id}/revoke">
-                <label>Revocation reason<input name="reason" maxlength="500" required></label>
-                <div class="actions" data-admin-action-bar><button>Revoke</button></div></form>
+                <form method="post" action="/admin/vouchers/{v.Id}/revoke" class="inline-form">
+                <input name="reason" maxlength="500" required aria-label="Revocation reason for voucher ending {H(v.CodeLast4)}" placeholder="Revocation reason">
+                <button class="small">Revoke</button></form>
                 """ : "";
             return $"""
-                <tr><td><code>Ending {H(v.CodeLast4)}</code><br>{Show(v.Note)}</td>
-                <td>{v.Credits}</td><td>{v.ValidityDays} days</td><td>{Date(v.RedeemBy)}</td><td>{H(state)}</td>
-                <td>{v.RedemptionCount} / {v.MaxRedemptions}</td><td>{(state == "Active" ? v.MaxRedemptions - v.RedemptionCount : 0)}</td>
-                <td>{revoke}</td></tr>
+                <tr><td class="wrap"><code>Ending {H(v.CodeLast4)}</code><small class="cell-note">{Show(v.Note)}</small></td>
+                <td class="num">{v.Credits}</td><td class="num">{v.ValidityDays} days</td><td>{Date(v.RedeemBy)}</td><td>{badge}</td>
+                <td class="num">{v.RedemptionCount} / {v.MaxRedemptions}</td><td class="num">{(state == "Active" ? v.MaxRedemptions - v.RedemptionCount : 0)}</td>
+                <td>{(revoke.Length == 0 ? "—" : revoke)}</td></tr>
                 """;
         });
         var failureRows = failures.Select(f => $"""
-            <tr><td>{H(f.Prefix)}</td><td>{f.FailuresLastHour}</td><td>{f.TotalFailures}</td>
-            <td>{H(f.LastReason)}</td><td>{Date(f.LastFailedAt)}</td></tr>
+            <tr><td class="mono">{H(f.Prefix)}</td><td class="num">{f.FailuresLastHour}</td><td class="num">{f.TotalFailures}</td>
+            <td class="wrap">{H(f.LastReason)}</td><td>{Date(f.LastFailedAt)}</td></tr>
             """);
         return Page("Vouchers", $"""
             <section class="panel"><nav class="tabs" aria-label="Voucher sections">{TabLink("create", "Create voucher")}{TabLink("issued", "Issued vouchers")}{TabLink("failures", "Redemption failures")}</nav>
@@ -50,8 +57,8 @@ internal static partial class AdminViews
             <h2>Issued vouchers</h2>
             <p>Only the last four characters are available after creation. Revoking a voucher does not remove credits already granted.</p>
             {(rows.Length == 0 ? Notice("No vouchers on this page.", "empty") : $"""
-                <div class="scroll"><table><thead><tr><th>Voucher</th><th>Credits</th><th>Validity</th><th>Redeem by</th>
-                <th>Status</th><th>Redemptions</th><th>Remaining uses</th><th>Action</th></tr></thead>
+                <div class="scroll"><table><thead><tr><th>Voucher</th><th class="num">Credits</th><th class="num">Validity</th><th>Redeem by</th>
+                <th>Status</th><th class="num">Redemptions</th><th class="num">Remaining uses</th><th>Action</th></tr></thead>
                 <tbody>{string.Join("", items)}</tbody></table></div>
                 """)}
             {Pagination(page, rows.Length > 50, AdminVoucherEndpoints.Path, "&tab=issued")}
@@ -59,7 +66,7 @@ internal static partial class AdminViews
             {(tab == "failures" ? $"""
             <h2>Redemption failures</h2>
             {(failures.Count == 0 ? Notice("No recent failure data.", "empty") : $"""
-                <div class="scroll"><table><thead><tr><th>Prefix</th><th>Last hour</th><th>Total</th><th>Last reason</th><th>Last failure</th></tr></thead>
+                <div class="scroll"><table><thead><tr><th>Prefix</th><th class="num">Last hour</th><th class="num">Total</th><th>Last reason</th><th>Last failure</th></tr></thead>
                 <tbody>{string.Join("", failureRows)}</tbody></table></div>
                 """)}
             """ : "")}
@@ -73,9 +80,9 @@ internal static partial class AdminViews
         {Notice("Voucher created.", "success")}
         <h2>Copy the voucher code now</h2>
         <p>The full code will not be shown again. Share it only with the intended recipients.</p>
-        <p><strong><code data-voucher-code>{H(code)}</code></strong></p>
+        <div class="admin-copy voucher-code" data-copy-kind="voucher"><code class="admin-copy-value" data-voucher-code>{H(code)}</code></div>
         <p>{voucher.Credits} credits per redemption · {voucher.ValidityDays} days validity · {voucher.MaxRedemptions} maximum redemptions.</p>
-        <a class="button primary" href="/admin/vouchers">Done</a></section>
+        <div class="actions"><a class="button primary" href="/admin/vouchers?tab=issued">Done</a><a class="button" href="/admin/vouchers">Create another voucher</a></div></section>
         """);
 
     internal static IResult VoucherProblem(string message, int status) =>

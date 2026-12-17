@@ -319,16 +319,23 @@ window.addEventListener("offline", () => {
 });
 if (history.state?.[pendingKey] === true) showRecovery();
 
-// WS-10 / LK-26: enhance only explicit public catalog barcode affordances.
+// WS-10 / LK-26 / UC-03: enhance only explicit copy affordances: a public catalog
+// barcode, or the one-time voucher code on "Voucher created".
 // No clipboard reads, telemetry, automatic copying, or hidden sensitive values.
+const copyKinds = {
+  barcode: { pattern: /^\d{8,14}$/, label: "Copy barcode", done: "Barcode copied.", noun: "barcode" },
+  voucher: { pattern: /^AHRL(-[0-9A-HJKMNP-TV-Z]{4}){3}$/, label: "Copy code", done: "Voucher code copied.", noun: "voucher code" },
+};
 for (const row of document.querySelectorAll("main .admin-copy")) {
   const value = row.querySelector(".admin-copy-value");
-  if (!value || !/^\d{8,14}$/.test(value.textContent)) continue;
+  const kind = copyKinds[row.dataset.copyKind === "voucher" ? "voucher" : "barcode"];
+  if (!value || !kind.pattern.test(value.textContent.trim())) continue;
+  const text = value.textContent.trim();
   const button = document.createElement("button");
   button.type = "button";
   button.className = "admin-copy-button";
-  button.setAttribute("aria-label", "Copy barcode");
-  button.textContent = "Copy barcode";
+  button.setAttribute("aria-label", kind.label);
+  button.textContent = kind.label;
   const status = document.createElement("span");
   status.className = "admin-copy-status";
   status.setAttribute("role", "status");
@@ -338,24 +345,24 @@ for (const row of document.querySelectorAll("main .admin-copy")) {
   button.addEventListener("click", async () => {
     if (pending) return;
     clearTimeout(reset);
-    button.textContent = "Copy barcode";
+    button.textContent = kind.label;
     status.textContent = "";
     pending = true;
     button.setAttribute("aria-disabled", "true");
     try {
       if (typeof navigator.clipboard?.writeText !== "function") {
-        status.textContent = "Clipboard unavailable. Select the barcode to copy manually.";
+        status.textContent = `Clipboard unavailable. Select the ${kind.noun} to copy manually.`;
         return;
       }
-      await navigator.clipboard.writeText(value.textContent);
+      await navigator.clipboard.writeText(text);
       button.textContent = "Copied";
-      status.textContent = "Barcode copied.";
+      status.textContent = kind.done;
       reset = setTimeout(() => {
-        button.textContent = "Copy barcode";
+        button.textContent = kind.label;
         status.textContent = "";
       }, 1600);
     } catch {
-      status.textContent = "Copy failed. Select the barcode to copy manually.";
+      status.textContent = `Copy failed. Select the ${kind.noun} to copy manually.`;
     } finally {
       pending = false;
       button.removeAttribute("aria-disabled");

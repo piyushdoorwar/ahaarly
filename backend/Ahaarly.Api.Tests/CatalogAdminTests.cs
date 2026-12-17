@@ -98,6 +98,36 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task UC_04_UC_06_admin_icons_exist_and_the_account_menu_names_the_operator()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        var sprite = await admin.GetStringAsync("/assets/admin-icons.svg");
+        var manifest = await admin.GetFromJsonAsync<JsonElement>("/assets/admin-icons.json");
+        var roles = manifest.GetProperty("roles").EnumerateArray().Select(role => role.GetString()!).ToHashSet();
+        foreach (var path in new[] { "/admin", "/admin/catalog", "/admin/catalog/new", "/admin/review",
+            "/admin/reports", "/admin/account-deletions", "/admin/learning" })
+        {
+            var html = await admin.GetStringAsync(path);
+            foreach (System.Text.RegularExpressions.Match use in
+                System.Text.RegularExpressions.Regex.Matches(html, "admin-icons\\.svg#([a-z0-9_]+)"))
+            {
+                var name = use.Groups[1].Value;
+                Assert.Contains(name, roles);
+                Assert.Contains($"id=\"{name}\"", sprite);
+            }
+            var sidebar = html[html.IndexOf("aria-label=\"Admin\"", StringComparison.Ordinal)..html.IndexOf("</nav>", StringComparison.Ordinal)];
+            var navIcons = System.Text.RegularExpressions.Regex.Matches(sidebar, "admin-icons\\.svg#([a-z0-9_]+)")
+                .Select(match => match.Groups[1].Value).ToArray();
+            Assert.Equal(navIcons.Length, navIcons.Distinct().Count());
+            Assert.Contains("class=\"account-email\"", html);
+            Assert.True(html.IndexOf("Back to site", StringComparison.Ordinal) < html.IndexOf("Sign out", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
     public async Task WS_07b_admin_pages_use_the_public_site_favicon()
     {
         using var keys = new AccessIssuer();

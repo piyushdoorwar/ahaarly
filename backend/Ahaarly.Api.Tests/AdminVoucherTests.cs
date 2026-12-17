@@ -43,6 +43,9 @@ public sealed class AdminVoucherTests
         var html = await created.Content.ReadAsStringAsync();
         var code = Regex.Match(html, @"AHRL-[0-9A-HJ-NP-TV-Z]{4}-[0-9A-HJ-NP-TV-Z]{4}-[0-9A-HJ-NP-TV-Z]{4}").Value;
         Assert.NotEmpty(code);
+        // UC-03: the one-time code has its own Copy affordance and a way to issue another.
+        Assert.Contains("<div class=\"admin-copy voucher-code\" data-copy-kind=\"voucher\">", html);
+        Assert.Contains("Create another voucher", html);
 
         Guid id;
         using (var scope = origin.Factory.Services.CreateScope())

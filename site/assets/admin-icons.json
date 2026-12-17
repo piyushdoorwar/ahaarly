@@ -19,6 +19,12 @@
     "barcode_scanner",
     "group",
     "report",
-    "delete"
+    "delete",
+    "key",
+    "analytics",
+    "content_copy",
+    "confirmation_number",
+    "settings",
+    "school"
   ]
 }

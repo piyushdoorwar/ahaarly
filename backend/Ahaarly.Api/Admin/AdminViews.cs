@@ -156,15 +156,15 @@ internal static partial class AdminViews
     {
         var rows = string.Join("", users.Select(user => $"""
             <tr><td><a href="/admin/users/{user.Id}">{H(user.Email)}</a></td><td>{Date(user.JoinedAt)}</td><td>{Date(user.LastActiveAt)}</td>
-            <td>{CreditsUnits.FormatTwoDecimals(user.BalanceMicro)}</td>
-            <td>{CreditsUnits.FormatTwoDecimals(user.CreditsUsed30DaysMicro)}</td><td>{user.AiCalls30Days:N0}</td>
+            <td class="num">{CreditsUnits.FormatTwoDecimals(user.BalanceMicro)}</td>
+            <td class="num">{CreditsUnits.FormatTwoDecimals(user.CreditsUsed30DaysMicro)}</td><td class="num">{user.AiCalls30Days:N0}</td>
             <td>{(user.LastPaymentAt is { } paid ? Date(paid) : "—")}</td>
             <td>{(user.AiBlocked ? Badge("bad", "block", "AI blocked") : Badge("neutral", "check_circle", "Not blocked"))}</td></tr>
             """));
         var table = rows.Length == 0 ? Notice("No accounts match this email search.", "empty") : $"""
             <div class="scroll"><table class="catalog-table">
             <thead><tr><th scope="col">Email</th><th scope="col">Joined</th><th scope="col">Last active</th>
-            <th scope="col">Balance (credits)</th><th scope="col">Used in 30 days</th><th scope="col">AI calls in 30 days</th>
+            <th scope="col" class="num">Balance (credits)</th><th scope="col" class="num">Used in 30 days</th><th scope="col" class="num">AI calls in 30 days</th>
             <th scope="col">Last payment</th><th scope="col">AI access</th></tr></thead><tbody>{rows}</tbody></table></div>
             """;
         var queryString = "&q=" + Uri.EscapeDataString(query);
@@ -611,19 +611,20 @@ internal static partial class AdminViews
                     {Nav("ai", "/admin/settings/ai", "AI check settings", "key")}
                     <span class="nav-label">Reports</span>
                     {Nav("reports", "/admin/reports", "AI reply reports", "report")}
-                    {Nav("learning", "/admin/learning", "AI learning", "fact_check")}
+                    {Nav("learning", "/admin/learning", "AI learning", "school")}
                     <span class="nav-label">Hosted AI</span>
                     {Nav("hosted-ai-overview", AdminHostedAiOverviewEndpoints.Path, "Hosted AI overview", "analytics")}
                     {Nav("users", "/admin/users", "Hosted AI users", "group")}
-                    {Nav("vouchers", "/admin/vouchers", "Vouchers", "key")}
-                    {Nav("hosted-ai", "/admin/settings/hosted-ai", "Hosted AI settings", "key")}
+                    {Nav("vouchers", "/admin/vouchers", "Vouchers", "confirmation_number")}
+                    {Nav("hosted-ai", "/admin/settings/hosted-ai", "Hosted AI settings", "settings")}
                     <span class="nav-label">Accounts</span>
                     {Nav("deletions", "/admin/account-deletions", "Account deletions", "delete")}
                     </nav>
                 </aside>
                 <header class="band"><div><h1>{heading}</h1><p>{H(description)}</p></div>
                     <details class="account"><summary class="avatar" aria-label="Account menu for {H(email)}" title="{H(email)}">{H(initials)}</summary>
-                    <div class="account-menu"><a href="/">{Icon("arrow_back")}Back to site</a>
+                    <div class="account-menu"><p class="account-email">Signed in as<strong>{H(email)}</strong></p>
+                    <a href="/">{Icon("arrow_back")}Back to site</a><hr>
                     <a href="/cdn-cgi/access/logout">{Icon("logout")}Sign out</a></div></details></header>
                 <main id="content" tabindex="-1"><div class="content">{(ResultNotice(http) is { Length: > 0 } receipt ? $"<div data-action-receipt>{receipt}</div>" : "")}{body}</div></main>
                 <footer class="status-bar" title="Ahaarly Admin · API {H(version)}">Ahaarly Admin <span aria-hidden="true">·</span> API {H(version)}</footer>

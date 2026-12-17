@@ -386,3 +386,25 @@ main:has([data-review-queue]) [data-action-receipt] { position: sticky; top: 0; 
   .review-bulk-actions { position: sticky; top: var(--receipt-inset, 0px); z-index: 1; }
   main:has([data-bulk-toolbar]) .review-table :is(a, input, select) { scroll-margin-top: 120px; }
 }
+
+/* UC-04: the account menu sits level with the page title and above every page element. */
+.band { position: relative; z-index: 5; }
+details.account { margin-top: 0; }
+.account-menu { min-width: 240px; max-width: min(320px, calc(100vw - 2 * var(--space-l))); }
+.account-email { display: flex; flex-direction: column; gap: var(--space-2xs); margin: 0; padding: var(--space-xs) var(--space-s) var(--space-s); font-size: 12px; color: var(--muted); }
+.account-email strong { color: var(--ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.account-menu hr { margin: var(--space-2xs) 0; border: 0; border-top: 1px solid var(--border); }
+
+/* UC-05: tables inside a panel have no second frame; numbers align right; free text wraps. */
+.panel .scroll { border: 0; border-radius: 0; margin-top: var(--space-m); margin-bottom: 0; }
+tbody th { color: var(--ink); background: none; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; text-align: start; }
+:is(td, th).num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.wrap { white-space: normal; min-width: 180px; overflow-wrap: anywhere; }
+.cell-note { display: block; margin-top: var(--space-2xs); font-size: 12px; }
+.inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); min-width: 260px; margin: 0; }
+.inline-form input { flex: 1 1 160px; min-width: 160px; }
+button.small, .button.small { min-height: 30px; padding-block: var(--space-2xs); font-size: 12.5px; }
+@media (max-width: 700px), (pointer: coarse) { button.small, .button.small { min-height: 44px; } }
+
+/* UC-03: a voucher code reads as the main thing on the page and has its own Copy. */
+.voucher-code .admin-copy-value { font-family: var(--mono); font-size: 18px; letter-spacing: .06em; color: var(--ink); }
