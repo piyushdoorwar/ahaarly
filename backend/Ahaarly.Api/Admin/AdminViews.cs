@@ -721,6 +721,8 @@ internal static partial class AdminViews
             "hosted-key-removed" when path == AdminHostedAiEndpoints.Path => Notice("Hosted AI key removed. Hosted AI is paused.", "success"),
             "hosted-key-absent" when path == AdminHostedAiEndpoints.Path => Notice("No hosted AI key was set.", "info"),
             "voucher-revoked" when path == AdminVoucherEndpoints.Path => Notice("Voucher revoked. Previously granted credits are unchanged.", "success"),
+            "credit-adjusted" when path.StartsWith("/admin/users/", StringComparison.Ordinal) => Notice("Credit adjustment recorded.", "success"),
+            "user-access-updated" when path.StartsWith("/admin/users/", StringComparison.Ordinal) => Notice("Account access updated.", "success"),
             "report-reviewed" when path == "/admin/reports" => Notice("Report marked reviewed.", "success"),
             "ai-key-saved" when path == AdminAiEndpoints.SettingsPath => Notice("API key checked and saved.", "success"),
             "ai-key-replaced" when path == AdminAiEndpoints.SettingsPath => Notice("API key checked and replaced.", "success"),

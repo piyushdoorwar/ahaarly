@@ -12,7 +12,7 @@ internal static partial class AdminViews
             <form method="post" action="{AdminHostedAiEndpoints.Path}" autocomplete="off">
                 <input type="hidden" name="intent" value="save">
                 <label>{(key.HasKey ? "Replacement API key" : "API key")}
-                    <input name="apiKey" type="password" autocomplete="new-password" spellcheck="false" required minlength="20" maxlength="500">
+                    <input name="apiKey" type="password" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore spellcheck="false" required minlength="20" maxlength="500">
                 </label>
                 <label>Reason<input name="reason" maxlength="300" required></label>
                 <div class="actions" data-admin-action-bar><button class="primary">{(key.HasKey ? "Verify and replace key" : "Verify and save key")}</button></div>

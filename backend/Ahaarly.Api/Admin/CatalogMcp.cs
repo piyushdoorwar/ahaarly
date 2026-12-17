@@ -68,6 +68,10 @@ internal static class CatalogMcp
         {
             document = await JsonDocument.ParseAsync(http.Request.Body, new JsonDocumentOptions { MaxDepth = 24 }, ct);
         }
+        catch (BadHttpRequestException bad) when (bad.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        }
         catch (JsonException)
         {
             return RpcError(null, -32700, "Invalid JSON");

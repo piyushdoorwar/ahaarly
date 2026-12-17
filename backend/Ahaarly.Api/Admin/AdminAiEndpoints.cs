@@ -115,7 +115,7 @@ internal static class AdminAiEndpoints
         await using var gate = await locks.AcquireAsync(db, email, ct);
         if (gate is null)
             return AdminViews.AiCheckProblem("A check or key change is already running for you. Reload the draft.", 409, back);
-        var form = await http.Request.ReadFormAsync(ct);
+        var form = http.Request.HasFormContentType ? await http.Request.ReadFormAsync(ct) : new FormCollection([]);
         if (!Guid.TryParseExact(form["requestId"].ToString(), "D", out var requestId) ||
             requestId.Version != 7)
             return AdminViews.AiCheckProblem("Reload the draft to start a new AI check.", 400, back);
