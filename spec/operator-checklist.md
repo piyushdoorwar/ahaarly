@@ -42,6 +42,7 @@ banner stays after an internal-track upload, ask Play support.
 | 17 | Cloudflare DNS cutover and Access confirmed (PB-08); PostgreSQL restore verified (PB-06); Tunnel health and Grafana alerts (PB-L1, PB-12) | 18, 21 | Open |
 | 18 | Closed-test testers: 16 people listed outside the repo plus 3 in reserve (2026-12-16); all on Android. Open: confirm each is on Android 14 or newer (minSdk 34), a Pixel and a 4 GB phone are not yet identified; operator accepts recruiting more only if fewer than 12 can install. | 23 PL-25 | In progress (accepted as is) |
 | 19 | RSI (spec 33): nothing blocks the Play internal test; no production learning is enabled. Operator touchpoints later: approve the privacy and Terms wording for the learning telemetry before release (part of item 13); run the pending phone acceptance checks listed in spec 33 once; at enablement, a separate operator Anthropic key with its own spend limit for the worker (RSI-09), budgets, approving drafts in `/admin` (RSI-13/14), a production migration with a verified backup, and live Grafana and PostgreSQL acceptance. RSI-22..26 stay proof of concept only. | 33 | Open (later) |
+| 20 | Domain move to `ahaarly.com` (spec 36): domain registered on Cloudflare 2026-12-17 (zone active, auto-renew on, expires 2027-12-17). Steps D1..D10 below; work them one at a time. | 36 | In progress (D1 done) |
 
 
 ## Hosted AI release path (operator goal 2026-12-16: one release with hosted AI, Terms and Play)
@@ -74,3 +75,22 @@ becoming valid on 18 Dec 12:25, and the Play Console forms.
 
 The dormant-account deadline (11 Feb 2027) makes the first Play upload urgent: 2 to 5 and 15
 come first, then 6 and 13 before the closed test.
+
+## Domain move steps (spec 36)
+
+Owner "Dev" means development work (any session), "Operator" means you. Do them in order; each
+is safe before the next (DM-15). Never store secrets here.
+
+| # | What | Owner | State 2026-12-17 |
+|---|---|---|---|
+| D1 | Register `ahaarly.com` on Cloudflare Registrar (1 year, auto-renew on, zone Active) | Operator | Done |
+| D2 | Decide DM-Q1 (branded contact address) or leave it for later; approve spec 36 (Draft to Approved) | Operator | Open |
+| D3 | Search Console: add `ahaarly.com` as a domain property (a DNS TXT record in the Cloudflare zone), linked to the Play account | Operator (Dev can add the record through the Cloudflare connector once switched on) | Open |
+| D4 | Cloudflare for `ahaarly.com`: tunnel public hostnames for the apex and `www` to `127.0.0.1:8080`, managed WAF, APK cache rule, Worker route `ahaarly.com/telemetry/*`, Access application for `/admin` with the same single-email policy (DM-04) | Operator or Dev via the connector | Open |
+| D5 | Backend: `Public:Origin` and `Public:LegacyOrigins`, `Admin:Origin` list, deploy settings (DM-05); deploy; check `/api/health` on both hosts | Dev | Open |
+| D6 | Site, Terms and privacy wording, README and spec host mentions (DM-08, DM-09, DM-12, DM-13) | Dev drafts, Operator reads the Terms | Open |
+| D7 | Android `ServiceHosts`, allow-lists, tests; release generator, scripts, dashboards (DM-06, DM-07, DM-14) | Dev | Open |
+| D8 | Google Cloud: authorised domain, consent screen links, Web client JavaScript origin (DM-10). May restart brand verification; check the console | Operator | Open |
+| D9 | Release: preflight, Terms review date, tag, watch until Verify passes on both hosts (RL-21..23); then the legacy page redirects (DM-03) | Dev and Operator | Open |
+| D10 | Play Console: website, privacy and support URLs with the first Play upload (DM-11) | Operator | Open |
+| D11 | Optional and independent: transfer `piyushdoorwar.com` registration from GoDaddy to Cloudflare (unlock, authorization code, about 5 days, one extra year at renewal) | Operator | Open |

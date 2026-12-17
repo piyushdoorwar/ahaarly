@@ -1952,3 +1952,23 @@ the operator). Terms impact: none.
   and five keeps Chat in the centre. Alternatives: keep the drawer (rejected: hides the main
   destinations), four tabs (rejected: Chat off-centre), My Foods as its own tab (deferred:
   it belongs with the food log). Terms impact: none.
+
+## 2026-12-17 Public host moves to `ahaarly.com`, legacy host kept (spec 36)
+
+- **Make `https://ahaarly.com` the canonical public host for the site, the API, the update
+  manifest, telemetry, sign-in, the Terms and privacy links and the Play listing. Keep
+  `ahaarly.piyushdoorwar.com` serving `/api`, `/downloads`, `/latest.json`, `/telemetry/*`
+  and `/admin` unchanged with no redirect and no retirement date; only its browser pages
+  redirect, and only after the shipped app's links resolve on the new host.**
+  Why: every installed build hard-codes the legacy host and refuses any other, and refuses
+  redirects for the API, manifest and telemetry (GA-05, UP-08), so the switch has to add a
+  second host first. The operator keeps `piyushdoorwar.com` for other products, so keeping
+  the subdomain costs nothing. The app has no Play release yet, so the first Play upload
+  can carry the new host from day one and only the site and sideloaded builds ever use
+  the legacy one. The apex is canonical (shorter, one less thing to type); `www` redirects.
+  Alternatives considered: move only the website and leave the app and API on the legacy
+  host (cheaper, no OAuth re-verification risk, rejected because the operator wants one
+  public identity); redirect the legacy host wholesale (rejected: installed apps would
+  fail their own host check); a hard cutover on one release day (rejected: old builds
+  break). Terms impact: editorial, both hosts named (DM-09); no version move.
+  Status: spec 36 is Draft until the operator approves it and answers DM-Q1.
