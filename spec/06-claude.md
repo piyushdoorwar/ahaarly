@@ -111,8 +111,18 @@ unchanged.
   app builds (food chat and My Foods chat on the fast, deep and escalation routes, and the
   title call) to the real API, with models chosen by the app's own routing from the live
   Models API. It also checks that a stated drink volume comes back as a valid proposal.
-  It runs only on a developer machine, opted in with `AHAARLY_LIVE_CLAUDE_KEY`; without it
-  the check is skipped, and CI never sets it. It prints only stop reasons and error
+  It runs only on a developer machine and CI never sets its inputs. Since hosted AI
+  (spec 24 HA-01) the app has no Anthropic key, so the check has two inputs. The default
+  is `AHAARLY_LIVE_CLAUDE_KEY`: the test builds a direct Anthropic client with the
+  operator's own key and sends the same request shapes, because the grammar limit is the
+  API's and the thin proxy (HA-02) adds nothing to the request body. Test code only;
+  `src/main` still has no path to `api.anthropic.com` (HA-01). The alternative is
+  `AHAARLY_LIVE_SESSION_TOKEN`, an Ahaarly session, which sends the same shapes through
+  the hosted proxy and spends credits. If neither is set a plain run skips the tests, but
+  the release preflight does not: `scripts/live_claude_check.sh` fails unless at least
+  one live test passed and no test other than the opt-in CL-09b experiment was skipped.
+  *(test: `scripts/test_live_claude_output.py` feeds recorded Gradle output through the
+  guard)* It prints only stop reasons and error
   messages, never request or response bodies (CL-15). Run it before every release tag
   (RL-21), and before committing any change to a tool schema, a chat's tool set, or which
   tools are strict (CL-05e). The SK-24 counts are a floor, not the limit: the food chat

@@ -82,7 +82,8 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
      independently applies the same guard before any deployment. Missing or stale
      evidence blocks promotion once the gate is enforced; until the first Play upload it
      only warns (DS-24a);
-  5. the CL-05f live Claude check passes on this exact commit.
+  5. the CL-05f live Claude check passes on this exact commit; a run that skipped its
+     tests, or ran none, fails (06 CL-05f).
   It prints what it checked, never secret values. *(test: secret names parsed from the
   workflow)*
 - RL-22 **A release is finished only when its run is green.** After pushing a tag, watch the

@@ -1973,3 +1973,19 @@ the operator). Terms impact: none.
   OAuth re-verification risk, rejected because the operator wants one public identity); a
   wholesale redirect from the old host (rejected: installed apps reject redirects).
   Terms impact: editorial, clause 1 names the new host (DM-07); no version move.
+
+## 2026-12-17 The CL-05f live check reads the operator's key again and a skipped run fails the preflight
+
+- **`LiveClaudeContractTest` builds a direct Anthropic client from `AHAARLY_LIVE_CLAUDE_KEY`
+  (test code only), keeps `AHAARLY_LIVE_SESSION_TOKEN` as the proxy alternative, and
+  `scripts/live_claude_check.sh` fails unless a live test passed and nothing but the
+  opt-in CL-09b experiment was skipped.**
+  Why: the hosted-AI cutover changed the test to read only a session token while the
+  script and the preflight kept passing the key, so on 2026-12-17 all ten live tests
+  skipped and the v0.18.2 preflight still printed "passed". A session token cannot be made
+  from an Anthropic key (it needs a Google sign-in), and the API's compiled-grammar limit,
+  the reason for CL-05f, is the same whether the request arrives directly or through the
+  thin proxy. Alternatives considered: an operator-only endpoint that mints test session
+  tokens (rejected: new server surface and credentials for a local check); only failing on
+  skip, leaving the token as the single input (rejected: the operator could not run it).
+  Terms impact: none.
