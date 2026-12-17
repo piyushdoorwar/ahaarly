@@ -256,10 +256,23 @@ unchanged.
     send them only for a composer planning shortcut or a turn whose text asks for a plan,
     with the lookup tools unchanged. Risk: a free-typed planning request without the
     keyword; fall back to a second call with the tool added. Needs its own acceptance.
-  - CL-20e **Prefix order for caching.** Keep instructions, tools, profile and saved foods
-    first and byte-stable (already true), so one cold call pays for the next several. A
-    one-hour cache lifetime costs more per write and is not proposed because chat calls
-    are minutes apart.
+  - CL-20e **Approved, code pending: shared cache marker after the instructions.**
+    The tool schemas and the instruction block (about 6,000 tokens) are identical for
+    every user and every chat call, and all users share one hosted API key, so a cache
+    entry written for one user can be read by another within the cache lifetime. Before
+    this change the first marker sat after the per-user profile, so the shared part was
+    never a cache entry of its own. The system instruction block now carries
+    `cache_control` ephemeral, giving markers after instructions, profile and (when
+    stable) saved foods, plus the request-level marker: four, the provider maximum. Prompt
+    text, tools and their order are unchanged, so behaviour is identical; the fingerprint
+    in CL-18 covers the system JSON, so `PROMPT_VERSION` is bumped to the next revision after the one in flight on 2026-12-17, with
+    the reviewed fingerprint. The per-user history, profile and saved foods are never
+    shared. Expected effect: with several users, the shared prefix is mostly a cache read
+    (about a third of a cold call's tokens); measure cache read share per tier in Usage
+    before and after, no saving is assumed. One-hour lifetime is not proposed (higher
+    write cost; chat calls are minutes apart). Terms impact: none (the same operator-held
+    prompt text; no user data is in the shared block). *(test: the instruction block has
+    cache_control; profile and stable saved-foods markers unchanged)*
   - Not proposed: dropping tool schemas (hand-written JSON stays, CL-05a), removing
     validation guidance, or routing plain entries to a smaller prompt without the QE
     path (QE-02a already makes "add 250 ml water" free).
