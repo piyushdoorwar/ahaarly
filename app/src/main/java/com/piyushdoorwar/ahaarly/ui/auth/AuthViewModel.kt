@@ -135,6 +135,19 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** Runs the picker in this ViewModel's scope so a rotation does not cancel it. */
+    fun launchGoogleSignIn(deletion: DeletionNotice?, request: suspend () -> GoogleIdTokenOutcome) {
+        viewModelScope.launch {
+            val outcome = try {
+                request()
+            } catch (e: CancellationException) {
+                finishGoogleSignIn(GoogleIdTokenOutcome.Cancelled, deletion)
+                throw e
+            }
+            finishGoogleSignIn(outcome, deletion)
+        }
+    }
+
     fun finishGoogleSignIn(google: GoogleIdTokenOutcome, deletion: DeletionNotice? = null) {
         val current = _state.value as? AuthGateState.SignedOut ?: return
         when (google) {
@@ -306,11 +319,13 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun refreshIfDue() {
         if (!refreshMutex.tryLock()) return
+        var requested: String? = null
         try {
             val prefs = container.settings.values.first()
             val now = System.currentTimeMillis()
             if (!AuthPolicy.isRefreshDue(prefs.accountCheckedAt, now)) return
             val token = runCatching { container.sessions.useSaved() }.getOrNull() ?: return
+            requested = token
             val remote = container.authClient.fetchMe(token)
             sessionChanges.withLock {
                 val current = matchingSession(token) ?: return@withLock
@@ -325,8 +340,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (e: BackendAuthClient.AuthHttpException) {
             if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
-                val token = runCatching { container.sessions.useSaved() }.getOrNull()
-                if (token != null) rejectSession(e.statusCode, token)
+                // Reject the token that was actually refused, so a newer session is never signed out by it.
+                requested?.let { rejectSession(e.statusCode, it) }
             }
         } catch (_: Exception) {
             // GA-06: offline or transient errors keep the user signed in.

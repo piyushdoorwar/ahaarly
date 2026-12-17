@@ -577,17 +577,11 @@ class MainActivity : ComponentActivity() {
 
     private fun runGoogleSignIn(deletion: com.piyushdoorwar.ahaarly.core.auth.DeletionNotice? = null, authorizedOnly: Boolean = false) {
         if (!auth.beginGoogleSignIn(deletion)) return
-        lifecycleScope.launch {
+        auth.launchGoogleSignIn(deletion) {
             val container = (application as AhaarlyApp).container
-            val outcome = try {
-                val nonce = runCatching { container.authClient.fetchAuthNonce() }.getOrNull()
-                if (nonce != null) com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper.requestIdToken(this@MainActivity, authorizedOnly, nonce)
-                else container.requestGoogleIdToken(this@MainActivity, authorizedOnly)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                auth.finishGoogleSignIn(com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome.Cancelled, deletion)
-                throw e
-            }
-            auth.finishGoogleSignIn(outcome, deletion)
+            val nonce = runCatching { container.authClient.fetchAuthNonce() }.getOrNull()
+            if (nonce != null) com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper.requestIdToken(this@MainActivity, authorizedOnly, nonce)
+            else container.requestGoogleIdToken(this@MainActivity, authorizedOnly)
         }
     }
 
