@@ -24,9 +24,14 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
   Log events/day). Expose two ingestion routes:
   - `POST /telemetry/v1/android`: public edge endpoint requiring no embedded secret in
     the APK. Enforce `Content-Type: application/json`, body size `<= 32 KB` (`413` when
-    larger), per-IP rate limiting (`429` on excess), batch cap (`1..25` events per
-    request), allow-listed event categories/names, and secret/PII scrubbing (`OB-07`)
-    before writing. Return `202` on accepted batches and `400` on malformed input. *(test)*
+    larger), per-IP rate limiting (`6` requests/minute per IP; `429` on excess), a daily
+    global Android budget (`80,000` points/day via the SQLite-backed `AndroidDailyBudget`
+    Durable Object, reserving `20,000`/day for backend metrics; `429` on excess), batch
+    cap (`1..25` events per request, at most `5` `error`/`crash` events written per batch),
+    in-isolate `console.error` deduplication per unique error/crash signature over a
+    5-minute window so Android crashes cannot exhaust the 200,000/day Workers Logs quota,
+    allow-listed event categories/names, and secret/PII scrubbing (`OB-07`) before
+    writing. Return `202` on accepted batches and `400` on malformed input. *(test)*
   - `POST /telemetry/v1/backend`: internal ingestion endpoint requiring
     `Authorization: Bearer <TELEMETRY_BACKEND_SECRET>` verified in constant time against
     the Worker secret (matching the GitHub Actions secret of the same name used by

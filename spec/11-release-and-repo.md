@@ -28,9 +28,12 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
 
 ## Release (`release.yml`, automatic tags and manual dispatch from `main`)
 
-- RL-04 Build `assembleRelease` with R8 on, signed with the keystore from repo secrets:
-  `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`,
-  `AHAARLY_KEY_PASSWORD`. The keystore is decoded to the runner temp dir and deleted at the end.
+- RL-04 Build `assembleRelease` with R8 on, signed with the keystore from the `production`
+  environment (or repo) secrets: `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`,
+  `AHAARLY_KEY_ALIAS`, `AHAARLY_KEY_PASSWORD`. Keep signing secrets out of job-level `env`
+  and scope them to step-level `env` on only the keystore decode and release signing steps
+  (after unit tests). The keystore is decoded to the runner temp dir and deleted immediately
+  after the signing step. Pin workflow actions to full commit SHAs.
 - RL-05 Create a GitHub Release for the tag with `ahaarly-<version>.apk`, `ahaarly-<version>.aab`,
   `ahaarly-<version>-mapping.txt.gz` (OB-06c) and `SHA256SUMS` attached, and notes generated from the commits since the previous tag.
   The APK signature is checked with `apksigner verify` before upload. Tags below `v1.0.0`
@@ -45,7 +48,7 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   the APK is published and the API is ready, switch the website and updater live and verify
   the release: `latest.json` names the tag and the GitHub `apk_url` (SU-05a), and both the
   site copy and the GitHub asset match its SHA-256 and size (PB-07, PB-09).
-- RL-06 Without the secrets (forks), the release job fails early with a clear message. The
+- RL-06 Without the secrets (forks), the signing step fails with a clear message. The
   release reads eight secrets: the four release-key secrets (RL-04) and the four Play
   upload-key secrets (`AHAARLY_UPLOAD_KEYSTORE_BASE64`, `AHAARLY_UPLOAD_KEYSTORE_PASSWORD`,
   `AHAARLY_UPLOAD_KEY_ALIAS`, `AHAARLY_UPLOAD_KEY_PASSWORD`, RL-14).
