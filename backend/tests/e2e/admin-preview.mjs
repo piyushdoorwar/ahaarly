@@ -397,7 +397,7 @@ try {
   assert.equal(await page.locator('select[name="action"]').inputValue(), "update");
   await page.waitForFunction(() => document.activeElement.matches(".review-product [data-review-open]"));
   await page.getByRole("link", { name: "01234567890128" }).click();
-  await page.getByText("MCP proposal", { exact: false }).waitFor();
+  await page.getByText("MCP proposal", { exact: true }).waitFor();
   await page.getByRole("heading", { name: "Approved version 1 · LI-2026-2" }).waitFor();
   await page.getByRole("heading", { name: "Draft preview · LI-2026-2" }).waitFor();
   assert.equal(await page.locator("[data-review-baseline]").count(), 1);
