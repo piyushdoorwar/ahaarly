@@ -2223,3 +2223,49 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   Meal plan suggestion switch still controls is MP-Q6.
 - Alternatives: keep the planning shortcut beside Select food (crowds the menu and duplicates
   the tab). Terms impact: none.
+
+## 2026-12-17 The credits ring is remembered across restarts (NV-12a)
+
+- **Why:** the owner closed and reopened the app and the percentage in the chat header was
+  blank until the first credits refresh finished. NV-12 said the ring shows only its track
+  until a summary loads in the session, so a cold start always began empty.
+- **Decision:** keep the last summary on the device for the signed-in account and show it at
+  once; replace it with each newer summary; keep it when a refresh fails. Cleared on sign-out.
+- Alternatives: show a spinner until loaded (still empty on open); persist only the percentage
+  (Credits and Usage would still start blank). Terms impact: none (the balance is already
+  shown). Architecture impact: one device-local entry (ARCH-01).
+
+## 2026-12-17 The chat opens at the newest message (DC-07a)
+
+- **Why:** on reopening the app the whole chat was seen scrolling down. The list started at the
+  top and CS-01's follow-the-newest rule then scrolled to the end, animated when motion is on.
+- **Decision:** the first frame is already at the end; animation stays for new replies only.
+  Scroll spot across tab switches (NV-14) and search jumps are unchanged. Terms impact: none.
+
+## 2026-12-17 A tab opens its own page, never a remembered Settings (NV-14a)
+
+- **Why:** Settings, then Chat, then the Profile tab landed on Settings. Cause in code: leaving
+  for Chat saves the Profile tab's back stack, Settings included, and tapping Profile restores
+  it. NV-14's "keep their place" and NV-02's "Settings is part of the Profile tab" allowed it.
+- **Decision:** a tab's place is its own state only; pages opened from a tab are dropped when
+  I leave for another tab. Other transition roughness is collected as NV-Q5. Terms impact: none.
+
+## 2026-12-17 Sign out moves to Profile; Settings drops the account block (ST-25a, PR-21)
+
+- **Why:** Settings opened with the avatar, name, email and Sign out, which Profile already
+  shows (PR-11). The owner wants Settings cleaner and Sign out beside the account details.
+- **Decision:** remove the block from Settings; put Sign out at the bottom of the Profile
+  overview with the same confirmation. Deletion stays in Settings. UI, preview and code follow
+  later. Terms impact: none.
+
+## 2026-12-17 One fade for every screen change, no slide (NB-01, NB-03, NB-13, ST-13)
+
+- **Why:** the owner likes how the bottom bar changes screens and dislikes the slide when going
+  from Profile to Settings; with the slide, Settings, then Chat felt wrong. The same day's earlier
+  decision (NB-01 slide, NB-13 pages slide) is reversed.
+- **Decision:** every push, pop and tab change uses the bottom bar's fade through (90 ms out,
+  150 ms in). The back gesture commits the same fade and the page does not follow the finger.
+  NB-02 (arrow and gesture are one handler) and the guards (NB-05, NB-06) are unchanged.
+  DESIGN.md Motion follows with the code. Alternatives: slide only for deeper pages (the
+  rejected design); no transition at all (a hard cut; the fade is already what the bar does).
+  Terms impact: none. Not built: the app and the NB-01 test change later.

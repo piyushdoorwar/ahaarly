@@ -209,8 +209,12 @@ interface DayDao {
     /** MP-65/66: the Meal plan tab's own links, derived from rows, never from a stored flag. */
     @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type = 'plan_slot_response' ORDER BY m.created_at, a.id")
     fun observeSlotLinks(): Flow<List<ChatActionRow>>
+    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type = 'plan_slot_response' AND a.payload = :key")
+    suspend fun slotLinks(key: String): List<ChatActionRow>
     @Query("SELECT DISTINCT f.* FROM food_entry f JOIN chat_action a ON a.message_id = f.proposal_message_id JOIN message m ON m.id = a.message_id WHERE a.type = 'plan_slot_response' AND (f.status != 'proposed' OR m.proposal_resolution IS NULL)")
     fun observeSlotEntries(): Flow<List<FoodEntry>>
+    @Query("SELECT DISTINCT f.* FROM food_entry f JOIN chat_action a ON a.message_id = f.proposal_message_id JOIN message m ON m.id = a.message_id WHERE a.type = 'plan_slot_response' AND a.payload = :key AND (f.status != 'proposed' OR m.proposal_resolution IS NULL)")
+    suspend fun slotEntries(key: String): List<FoodEntry>
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'plan_meal_request'")
     suspend fun clearPlanMealRequest(message: String)
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'plan_nudge'")
@@ -222,6 +226,7 @@ interface DayDao {
     @Query("SELECT * FROM chat_action WHERE message_id = :message") suspend fun actionsForMessage(message: String): List<ChatActionRow>
     @Query("SELECT * FROM chat_action WHERE id = :id") suspend fun action(id: String): ChatActionRow?
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAction(row: ChatActionRow)
+    @Insert suspend fun insertSlotLink(row: ChatActionRow)
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'stopped_reply'")
     suspend fun clearStoppedReply(message: String)
     @Query("UPDATE chat_action SET state = :state WHERE id = :id AND state = :previous")

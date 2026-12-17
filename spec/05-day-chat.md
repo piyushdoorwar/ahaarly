@@ -29,6 +29,17 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   "Logged today" list grouped by meal.
 - DC-07 While a call is in flight the composer is disabled and a subtle progress row shows.
   Errors appear inline under the last user message with Retry.
+- DC-07a **The chat opens at the newest message** (approved 2026-12-17). Opening a chat,
+  including the first open after the app was closed and a chat opened from History, shows it
+  already at the newest message, with no visible scroll from the top. Cause found: the list
+  always started at the top and the follow-the-newest rule (CS-01, spec 14) then scrolled it
+  to the end, with animation when motion is on, so the history seemed to scroll by itself.
+  The start position is the end, set before the first frame; the animated follow stays for new
+  replies while I am at the end. While the app stays open, switching tabs keeps my scroll spot
+  (NV-14), and a search jump still wins (CS-01). *(tests: a long chat draws its first frame at
+  the end with no scroll animation; a cold start and a chat opened from History do the same; a
+  chat scrolled up keeps its spot across a tab switch; a new reply still follows)*
+  Terms and architecture impact: none (scroll behaviour only).
 
 ## Composer
 

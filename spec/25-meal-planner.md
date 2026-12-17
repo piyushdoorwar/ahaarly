@@ -185,7 +185,7 @@ Approved chat implementation: only today's active plan exposes Log this. Sending
   **Log this** message are confirmed. Deleting those entries clears it.
   *(test: logged state follows confirm and delete)*
 
-## Meal plan tab: a fixed plan with its own small chat (MP-60..69, approved 2026-12-17; not built)
+## Meal plan tab: a fixed plan with its own small chat (MP-60..69, approved 2026-12-17; implemented, MP-65/66 handoff and atomicity regression CI pending)
 
 Requested by the owner to keep planning out of the food chat. This section supersedes the
 chat activation described in MP-20 to MP-27a, MP-12 and MP-40 where they differ; the
@@ -227,6 +227,9 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   it for the review table (CF-11); nothing is written until I confirm. Nutrients the plan
   does not carry stay unknown, not zero, and the review labels the rows **From your meal
   plan**. The plan's slot maps to the same food-log meal slot. Credits are not used.
+  Create the local turn, proposed rows and slot link atomically, checking the current slot
+  state inside the transaction. Only a committed proposal opens its exact review; concurrent
+  taps must not add a second pending or logged meal. A failed operation keeps the plan intact.
 - MP-66 **Logged state.** A slot shows **Review pending** while its proposal is open and
   **Logged** once entries from it are confirmed; deleting them clears it (MP-27, MP-27a
   projection from the linked rows, no stored flag). While pending or logged, **Add to

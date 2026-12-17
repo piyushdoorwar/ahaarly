@@ -59,7 +59,7 @@ Terms: changes as described in 24 HA-82.
   food by hand, log it, scan a catalog barcode, and check the dashboard; then attach a
   photo and check that the key sheet opens and the draft is kept (ST-16..ST-19).
 - On gesture navigation, swipe inward and release from the left edge in Settings, AI setup,
-  and Health Connect. Check that the page slides left at full size, the previous page is revealed,
+  and Health Connect. Check that the previous page returns with the shared fade (NB-01, no slide),
   and a cancelled swipe restores the current page. Check that the header Back button
   still returns to the same destination.
 
@@ -69,8 +69,9 @@ Terms: changes as described in 24 HA-82.
   destination. Photo retention stays in Settings.
 - ST-12 Settings opens from the gear icon in the Profile header (NV-06). It is not in the
   chat header or the History sheet. About me moved to the Profile page (PR-08).
-- ST-13 System back from Settings, AI setup, or Health Connect follows the horizontal gesture. The
-  current page slides left at full size to reveal the previous page. Releasing a
+- ST-13 System back from Settings, AI setup, or Health Connect follows the horizontal gesture.
+  *(Revised 2026-12-17 by NB-01: the page no longer slides; the shared fade runs for the arrow and
+  the gesture alike.)* The previous page returns with that fade. Releasing a
   completed gesture returns to that page. Cancelling it restores the current page.
   The header Back button also returns to the previous page.
 - ST-14 Settings opens a dedicated **Health Connect** page for nutrition permissions, Dashboard
@@ -129,7 +130,7 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   enables it. A comma decimal is accepted as in the other amount fields. The browser preview now includes the same control and validation as a fixture.
 
 - ST-25 **Settings order and Legal at the bottom** (approved 2026-12-17). The landing page
-  reads top to bottom: the account row with Sign out, **Connections** (Credits, Health
+  reads top to bottom: **Connections** (Credits, Health
   Connect, Backup, Usage), the preference groups (**Photos**, **Meal planning**, **Packaged
   foods**, **Data sharing**), **About**, then **Legal** (Privacy Policy, Terms of Service)
   directly above **Account management** (Request account deletion). The group that held the
@@ -137,6 +138,12 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   so it is not confused with the Privacy Policy link. Nothing else about the switches
   changes. *(test: preview Settings lists Legal immediately before Account management and has no
   Glass size or Privacy section)*
+- ST-25a **No account block in Settings; Sign out lives in Profile** (approved 2026-12-17).
+  Settings no longer shows the avatar, name, email or Sign out, because the Profile tab already
+  shows name and email (PR-11) and the block repeated them. Settings starts at **Connections**
+  (ST-25) and keeps **Request account deletion** under Account management. **Sign out** is at
+  the bottom of the Profile overview (PR-21). *(tests: preview and app Settings have no identity
+  row and no Sign out; account deletion is still reachable)* Terms impact: none.
 
 ## Other settings screens
 

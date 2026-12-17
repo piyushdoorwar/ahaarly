@@ -35,6 +35,17 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   *(test: Chat, Food log, Profile, back lands on Food log, then Chat; reopening a tab already
   in the trail moves it to the end; opening Chat clears the trail; a scrolled Food log is at
   the same position after Profile and back)*
+- NV-14a **A tab opens its own page, not a remembered Settings** (approved 2026-12-17, after
+  the owner went Settings, then Chat, then tapped Profile and landed on Settings). A tab's
+  remembered place (NV-14) covers its own state only: scroll position, selected day or
+  segment, and for Profile an open Profile page with its unsaved draft. Pages opened from a
+  tab (Settings, Credits, Backup, a food editor, My Foods) are not part of that place:
+  leaving one for another tab discards it, and tapping the tab later shows the tab's own page
+  (for Profile, the overview or the Profile page that was open, PR-16, PR-18). Tapping the
+  Profile tab while Settings is open still returns to Profile (NV-02), and Back from a tab
+  still lands on the previous tab (NV-14). *(tests: Settings, Chat, Profile shows the
+  overview; Profile, a Profile page, Chat, Profile shows that page with its draft; Settings,
+  Food log, Profile, Back lands on Food log)* Terms and architecture impact: none.
 - NV-03 **Chat header.** Revised 2026-12-17: **Menu** is on the left, a 48dp icon button
   with the Material Symbols `menu` icon, labelled "Menu", which opens the chat drawer
   (NV-04). The Ahaarly wordmark and the day label are centred. The credits ring (NV-12) is
@@ -91,8 +102,8 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
     therefore shows 100, and a fully spent lot stops counting once it is empty. It
     uses the summary the app already refreshes on start, after each reply and on opening
     Credits or Usage (HA-15); the ring adds no request of its own. *(test)*
-  - **States.** Not known yet (no summary loaded this session, signed out, or the first
-    load failed): the track alone, with no number or arc, labelled "Credits, not loaded.
+  - **States.** Not known yet (signed out, or this account has never received a summary on this
+    device): the track alone, with no number or arc, labelled "Credits, not loaded.
     Open Credits". While a refresh runs, the ring keeps the last value, with no spinner.
     None left (no lots, or a balance of 0 or less): the number 0 and the track in
     `danger`, labelled "Credits: none left. Open Credits". Running low (10% or less): the
@@ -104,8 +115,21 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
     the link to Usage. A long press or hover shows the label as a tooltip (TooltipIconButton).
   - The ring replaces the drawer-footer credits meter planned in spec 30 (LK-11 note),
     since the drawer no longer has a footer.
+  - **Remembered across restarts (NV-12a, approved 2026-12-17).** The owner saw the ring
+    empty after closing and reopening the app, until the first refresh finished. The app
+    keeps the last credits summary it received (HA-15) on the device, for the signed-in
+    account, and draws the ring from it on the first frame of a cold start; Credits and
+    Usage show it too while their refresh runs. Every newer summary replaces it at once,
+    with no spinner and no layout shift (HA-70c); a failed or offline refresh keeps the
+    remembered value. It is cleared on sign-out, never shown to another account, and is
+    not in backups, sync or telemetry. It is a display only: a request that needs credits
+    still follows the server's answer (HA-71). *(tests: a cold start with a remembered
+    summary shows its percentage before any request completes; a newer summary replaces
+    it; a failed refresh keeps it; sign-out clears it; another account never sees it)*
 - NV-13 **Terms impact of NV-03, NV-04 and NV-12: none.** The ring shows the balance the
   Credits page already shows; no new data, request, AI output or third-party service.
+  Remembering it (NV-12a) adds a device-local copy of that summary: update the data-model
+  diagram with the implementation (ARCH-01). Terms impact of NV-12a: none.
 
 ## Chat header (superseded in part by NV-03)
 
@@ -167,7 +191,7 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.
 
-## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14; the rest Draft 2026-12-13, not built)
+## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14, then revised again the same day to a fade only, not yet built; the rest Draft 2026-12-13, not built)
 
 The top-bar back arrow works through deep flows such as Settings, then Health Connect, but
 the system back gesture does not behave the same way: some pages slide, some fade, some
@@ -222,25 +246,23 @@ the "different place" report is most likely the double pop. Device check pending
 
 ### Requirements
 
-- NB-01 **One transition for every page change** (revised 2026-12-17). Every push and pop
-  between full-screen pages, whether `NavHost` routes or in-screen detail pages, uses the same
-  horizontal slide, set once on the `NavHost` (`enterTransition`, `exitTransition`,
-  `popEnterTransition`, `popExitTransition`, `predictivePopEnterTransition`,
-  `predictivePopExitTransition`) and not per route. Opening a page slides it in from the end
-  edge (the right in left-to-right layouts) over the page being left, which moves a quarter of
-  the width toward the start and dims slightly. Going back reverses it; the gesture drives it by
-  finger progress, so the page follows the finger, and the arrow pop runs it over 300 ms with
-  the standard easing. Right-to-left layouts mirror it, and an edge-right gesture mirrors it.
-  The 2026-12-13 text, a scale-down of the page toward the centre with the page underneath
-  growing from 110%, is withdrawn: the owner found it odd, and it is also the library default,
-  so the app sets the predictive transitions explicitly and never leaves the default. No page
-  is ever scaled, shrunk toward the centre or shown from the four corners. *(test: every route
-  registered in the `NavHost` resolves to the shared transition spec, and none of its
-  transitions uses a scale)*
-- NB-13 **Tabs fade, pages slide.** Switching between two tabs is not a step (NV-02), so it
-  uses a short fade through (the old page fades out in 90 ms, the new one in over 150 ms) with
-  no slide. A slide always means "deeper" (opening a page) or "back" (closing it). Reduced
-  motion follows NB-09. *(test: a tab-to-tab transition has no horizontal offset)*
+- NB-01 **One transition for every page change: the fade** (revised twice on 2026-12-17).
+  Every change of screen uses the one transition the bottom bar already uses: a short fade
+  through, the old page fading out over 90 ms and the new one in over 150 ms, with no
+  movement. That covers tab to tab, opening a page from a tab (Profile to Settings, Credits,
+  Backup, a food editor, My Foods), and going back by the arrow or the system gesture. It is
+  set once on the `NavHost` (`enterTransition`, `exitTransition`, `popEnterTransition`,
+  `popExitTransition`, `predictivePopEnterTransition`, `predictivePopExitTransition`) and
+  not per route, and in-screen detail pages use the same fade. No page slides, scales or is
+  shown from the four corners. Withdrawn: the earlier 2026-12-17 horizontal slide, because
+  the owner finds it odd next to the bottom bar and Settings, then Chat felt wrong with it,
+  and the 2026-12-13 scale-down. The back gesture commits the same fade; the page does not
+  follow the finger. Reduced motion follows NB-09. *(test: every route registered in the
+  `NavHost` resolves to the shared fade spec, and none of its transitions uses an offset or a
+  scale; a push, a pop and a tab-to-tab change all run the same fade)*
+- NB-13 **Tabs and pages share the fade.** Superseded by NB-01 (2026-12-17): there is no
+  slide anywhere, so a tab change and a page change look the same. Reduced motion follows
+  NB-09. *(test: tab-to-tab and push or pop transitions have no horizontal offset)*
 - NB-02 **Arrow and gesture do the same thing.** On every page the top-bar back arrow and
   the system back (gesture, three-button back, keyboard Escape where it already applies)
   call one handler per page, so they reach the same destination, run the same guards and
@@ -249,7 +271,9 @@ the "different place" report is most likely the double pop. Device check pending
   *(test: for each destination, a Compose UI test performs the arrow and, from the same
   starting state, `Espresso.pressBack()`/the activity's back dispatcher, and asserts the same
   resulting route, saved-state and visible page)*
-- NB-03 **Predictive preview everywhere.** The gesture previews the page underneath on every
+- NB-03 **Predictive preview everywhere.** *(Revised 2026-12-17 by NB-01: the preview, where
+  the platform shows one, is the shared fade, never a slide or a scale, and the page does not
+  follow the finger. Everything else here stands.)* The gesture previews the page underneath on every
   page, including in-screen detail pages and pages with guards. Back handling uses Navigation
   Compose's built-in predictive pop or `PredictiveBackHandler`; a plain always-on
   `BackHandler` that intercepts without progress is not used on a page, since it removes the
@@ -372,6 +396,14 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
   its fields; edits persist across pages; Save saves all pages' edits; Discard clears them all;
   Daily targets includes Glass size and Settings does not; Dashboard Set target and Edit targets
   open Daily targets)*
+- PR-21 **Sign out at the bottom of the Profile overview** (approved 2026-12-17). Below the
+  three rows (PR-16) sits a **Sign out** action: a plain text row, 48dp high, in the style of
+  the existing sign-out confirmation, with no icon tile. It opens the same confirmation as
+  before ("Sign out of Ahaarly?") with focus on Cancel (GA-06, LK-21); a confirmed sign-out
+  behaves as before (session cleared, local data kept). It shows on the overview only, not on
+  the three pages, and with unsaved Profile edits the existing question (PR-18) comes first.
+  *(tests: the overview ends with Sign out; the confirmation focuses Cancel; unsaved edits ask
+  first)* Terms impact: none; the same action in a new place. No architecture impact.
 
 PR-15 (Approved 2026-12-14): the avatar edit affordance opens a small action sheet with Change photo (or Replace photo when set) and Remove photo only when a photo exists. The replace action opens the existing picker; removal uses the existing photo update path. No persistent Remove photo link on Profile. Preserve accessible names, busy guard, cancel and existing persistence semantics (native immediate, preview staged). Implemented in preview and Android; existing picker and persistence paths retained. Visual review passed; unit CI rerun and physical-device acceptance pending.
 

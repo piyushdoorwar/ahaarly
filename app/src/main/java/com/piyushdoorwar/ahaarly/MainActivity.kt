@@ -525,10 +525,12 @@ class MainActivity : ComponentActivity() {
                     }
                     // NV-07 / MP-60: the Meal plan tab, one fixed plan with its own small chat.
                     composable("meal_plan") {
-                        MealPlanScreen(mealPlan, openToday = {
-                            if (!day.action.value.busy) {
-                                day.openToday()
+                        MealPlanScreen(mealPlan, openToday = { target ->
+                            if (day.action.value.busy) false else {
+                                if (target == null) day.openToday()
+                                else day.openChat(target.chatId, jump = target.messageId, review = target.messageId)
                                 goToTab(AppTab.CHAT)
+                                true
                             }
                         })
                     }

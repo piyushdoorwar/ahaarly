@@ -2887,7 +2887,9 @@ function dispatch(action) {
       chat.messages.push({ role: "user", text: built.text, date: V.today, time: new Date().toTimeString().slice(0, 5) },
         { role: "assistant", text: "From your meal plan. Review before saving.", proposal: built.proposal });
       persist();
-      notify("Added to today's chat. Review and save.");
+      switchTab("day");
+      selectChat(chat, chat.messages.length - 1);
+      open("review", { source: "chat", message: chat.messages.length - 1 });
       break;
     }
     case "planClear":

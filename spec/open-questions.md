@@ -31,6 +31,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | PB-Q1 | Play billing (credit packs bought through Google Play): start once internal testing installs and updates through Play and the Play payments profile (checklist item 7) is ready. Needs its own spec: products, purchase verification on the server, refunds and clawback (Terms clauses 9 and 15). | Spec first, after the Play internal track works. | 24, 23 |
 | NV-Q3 | Does the bottom bar hide while the keyboard is open, to give the composer room? | Keep it visible; revisit on device. | 16 NV-01 |
 | NV-Q4 | Is a gear icon enough to find Settings (AI setup, Health Connect, backup, account deletion), or does Profile also need a labelled row? | Gear only (NV-06), with the Settings screen's own section names. | 16 NV-06, 04 ST-12 |
+| NV-Q5 | Moving between screens still has small rough edges the owner noticed on 2026-12-17 (not major, none listed yet). Which transitions or back paths need work? | Collect them in use; each becomes an NB or NV requirement | 16 NV-14, NV-14a, NB-01..13 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
 | MP-Q2 | Should tomorrow's active plan also show somewhere before tomorrow starts (dashboard or chat)? | No; it shows on the dashboard once it is today | 25 MP-38 |
 | MP-Q3 | Should logging warn when a proposed food lists one of my allergens? | Later, using the same allergen IDs as the plan | 22 SK-A, 25 |

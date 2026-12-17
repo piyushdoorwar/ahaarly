@@ -224,6 +224,7 @@ async function run(){
     await screenshot("nutrition-review-pinned-360-dark");
     // Management journeys use a fresh synthetic signed-in account.
     await page.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;s.settings.steps=true;s.settings.key=true;
+      s.mealPlan={...Ahaarly.mergePlan({slots:{}},Ahaarly.plannerTurn("Plan my day",Ahaarly.planSlots(s.profile)).changes),chat:[]};
       localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));});
     await page.reload();
     await select("size","360");
@@ -255,25 +256,28 @@ async function run(){
     await app.getByRole("button",{name:"Last 7 days",exact:true}).click();
     await screenshot("dashboard-week-360-light");
     await app.getByRole("button",{name:"Today",exact:true}).click();
-    await app.getByRole("button",{name:"Open in chat",exact:true}).click();
-    await app.getByText(/Meal plan ·/).first().waitFor();
+    await app.getByRole("button",{name:"Open meal plan",exact:true}).click();
+    await app.getByRole("button",{name:"Lunch",exact:true}).click();
     await screenshot("plan-owning-chat-360-light");
-    // LK-22: contextual names, separate targets and a stacked enlarged-text layout.
+    // MP-65 / LK-22: the fixed plan slot action opens its exact review.
     await select("text","large");
-    const planActions=app.getByRole("button",{name:/^Log this: /});
-    assert.ok(await planActions.count()>=1);
-    for(const button of await planActions.all()){
-      await button.scrollIntoViewIfNeeded();
-      const bounds=await button.boundingBox();
-      assert.ok(bounds.width>=48&&bounds.height>=48);
-      const row=button.locator("..");
-      const copy=await row.locator(".col").first().boundingBox();
-      assert.ok(copy.y+copy.height<=bounds.y+1,"Enlarged meal actions must not overlap the title");
-    }
+    const planAction=app.getByRole("button",{name:"Add to today's log",exact:true});
+    await planAction.scrollIntoViewIfNeeded();
+    const planBounds=await planAction.boundingBox();
+    assert.ok(planBounds.width>=48&&planBounds.height>=48);
+    const plannedBefore=await page.evaluate(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")));
+    await planAction.click();
+    const planReview=app.getByRole("dialog",{name:"Review and save",exact:true});
+    await planReview.waitFor();
+    assert.match(await planReview.innerText(),/Planned Lunch/);
+    const plannedAfter=await page.evaluate(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")));
+    assert.deepEqual(plannedAfter.foodLog,plannedBefore.foodLog);
+    assert.deepEqual(plannedAfter.calls,plannedBefore.calls);
+    await planReview.getByRole("button",{name:"Back",exact:true}).click();
     await select("text","normal");
     await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
     const saveProfile=app.locator("[data-profile-save]").getByRole("button",{name:"Save changes",exact:true});
-    assert.equal(await saveProfile.isDisabled(),true);
+    assert.equal(await saveProfile.count(),0);
     assert.equal(await app.locator('input[name="email"]').count(),0);
     assert.ok(await app.getByText("ananya@example.com",{exact:true}).isVisible());
     assert.ok(await app.getByRole("button",{name:"Change photo",exact:true}).isVisible());
@@ -294,7 +298,7 @@ async function run(){
     await photoActions.getByRole("button",{name:"Change photo",exact:true}).click();
     await photoPicker.waitFor();await photoFocused(photoPicker.getByRole("button",{name:"Close",exact:true}));
     await page.keyboard.press("Escape");await photoPicker.waitFor({state:"hidden"});await photoFocused(avatarEdit);
-    assert.equal(await saveProfile.isDisabled(),true);
+    assert.equal(await saveProfile.count(),0);
     await openPhotoActions();
     await photoActions.getByRole("button",{name:"Change photo",exact:true}).click();
     await photoPicker.getByRole("button",{name:/sample photo/i}).click();
@@ -307,7 +311,8 @@ async function run(){
     await openPhotoActions();
     await photoActions.getByRole("button",{name:"Remove photo",exact:true}).click();
     await photoActions.waitFor({state:"hidden"});await photoFocused(avatarEdit);
-    assert.equal(await saveProfile.isDisabled(),true);
+    assert.equal(await saveProfile.count(),0);
+    await app.getByRole("button",{name:/Personal information/}).click();
     const nameField=app.getByRole("textbox",{name:"Name",exact:true});
     const originalName=await nameField.inputValue();
     // PR-14 / LK-21 / NV-06: leaving Profile by a tab asks first, keyboard cancellation keeps the draft.
@@ -329,6 +334,7 @@ async function run(){
     await profileBack.focus();await profileBack.press("Enter");
     await profileDiscard.getByRole("button",{name:"Discard",exact:true}).click();
     await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Profile",exact:true}).click();
+    await app.getByRole("button",{name:/Personal information/}).click();
     assert.equal(await nameField.inputValue(),originalName);
     assert.equal(await saveProfile.isDisabled(),true);
     await nameField.fill("Edited name");
@@ -342,8 +348,10 @@ async function run(){
       assert.ok(boxes.length>=2);
       for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].top-boxes[i-1].bottom>=-1&&boxes[i].top-boxes[i-1].bottom<=4,"LK-51 related text must stay together");
     };
+    await app.getByRole("button",{name:"Back",exact:true}).click();
     await compactBounds(app.locator(".profile-photo .compact-info-group"));
     await screenshot("profile-412-light");
+    await app.getByRole("button",{name:/Food preferences/}).click();
     await app.getByRole("button",{name:"Peanuts",exact:true}).click();
     await app.getByRole("button",{name:"Country",exact:true}).click();
     const country=app.getByRole("dialog",{name:"Country",exact:true});
@@ -356,7 +364,6 @@ async function run(){
     await select("size","600");
     await select("theme","dark");
     await select("text","large");
-    await compactBounds(app.locator(".profile-photo .compact-info-group"));
     await screenshot("profile-preferences-600-dark-large");
     await select("connections","working");
     await saveProfile.click();

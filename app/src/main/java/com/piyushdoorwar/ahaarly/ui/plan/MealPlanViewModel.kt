@@ -36,12 +36,16 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
+internal data class PlanReviewTarget(val chatId: String, val messageId: String)
+
 internal data class MealPlanUi(
     val busy: Boolean = false,
     val error: String? = null,
     /** MP-64: slots Claude changed in the last turn, shown with an Updated mark. */
     val updated: Set<String> = emptySet(),
     val notice: String? = null,
+    val review: PlanReviewTarget? = null,
+    val adding: Boolean = false,
 )
 
 /** MP-60..66: one fixed plan edited by a small planner chat, plus Add to today's log without AI. */
@@ -62,7 +66,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
 
     fun ask(text: String) {
         val request = text.trim().take(600)
-        if (request.isEmpty() || _ui.value.busy) return
+        if (request.isEmpty() || _ui.value.busy || _ui.value.adding) return
         viewModelScope.launch {
             store.update { it.withChat(it.chat + PlannerMessage("user", request)) }
             run(request)
@@ -71,7 +75,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
 
     fun retry() {
         val request = lastRequest ?: return
-        if (!_ui.value.busy) viewModelScope.launch { run(request) }
+        if (!_ui.value.busy && !_ui.value.adding) viewModelScope.launch { run(request) }
     }
 
     private suspend fun run(request: String) {
@@ -136,7 +140,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
     private fun JsonObject.type() = this["type"]?.jsonPrimitive?.content
 
     fun clearPlan() {
-        if (_ui.value.busy) return
+        if (_ui.value.busy || _ui.value.adding) return
         viewModelScope.launch {
             store.update { it.cleared() }
             _ui.update { it.copy(updated = emptySet(), error = null, notice = "Plan cleared") }
@@ -145,15 +149,23 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
 
     /** MP-65: no Claude call; a message and an editable proposal are added to today's chat. */
     fun addToLog(slot: String) {
-        if (_ui.value.busy || slotStates.value[slot] != PlanMealState.AVAILABLE) return
+        if (_ui.value.busy || _ui.value.adding || slotStates.value[slot] != PlanMealState.AVAILABLE) return
+        _ui.update { it.copy(adding = true, notice = null, review = null) }
         viewModelScope.launch {
-            val meal = store.current().meal(slot) ?: return@launch
-            val added = runCatching {
-                container.chat.addPlannedMeal(slot, meal, container.settings.values.first(), ZonedDateTime.now())
-            }.getOrDefault(false)
-            _ui.update { it.copy(notice = if (added) "Added to today's chat. Review and save." else "Couldn't add the meal. Try again.") }
+            try {
+                val meal = store.current().meal(slot) ?: return@launch
+                val now = ZonedDateTime.now()
+                val message = container.chat.addPlannedMeal(slot, meal, container.settings.values.first(), now)
+                val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+                _ui.update { it.copy(
+                    review = message?.let { id -> PlanReviewTarget("day:$day", id) },
+                    notice = if (message == null) "This meal already has a review or is logged." else "Added to today's chat. Review and save."
+                ) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _ui.update { it.copy(notice = "Couldn't add the meal. Try again.") } }
+            finally { _ui.update { it.copy(adding = false) } }
         }
     }
 
-    fun noticeShown() = _ui.update { it.copy(notice = null) }
+    fun noticeShown() = _ui.update { it.copy(notice = null, review = null) }
 }

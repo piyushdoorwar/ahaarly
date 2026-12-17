@@ -49,7 +49,7 @@ private fun kcal(value: Double) = String.format(Locale.US, "%,d", Math.round(val
 
 /** MP-60..66: a fixed plan table with slot tabs, and a small planner chat below it. */
 @Composable
-internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: () -> Unit) {
+internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?) -> Boolean) {
     val plan by vm.plan.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val states by vm.slotStates.collectAsStateWithLifecycle()
@@ -61,6 +61,9 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: () -> Unit) {
     val slot = picked.takeIf { it in chosen } ?: chosen.first()
     var text by rememberSaveable { mutableStateOf("") }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(ui.review) {
+        ui.review?.let { if (openToday(it)) vm.noticeShown() }
+    }
     val meal = plan.meal(slot)
     val state = states[slot] ?: PlanMealState.AVAILABLE
     val list = rememberLazyListState()
@@ -106,8 +109,8 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: () -> Unit) {
                 style = MaterialTheme.typography.labelMedium, color = colors.muted)
             // MP-65/66: no AI call; the state follows the linked rows.
             PrimaryButton(onClick = { vm.addToLog(slot) }, Modifier.fillMaxWidth(),
-                enabled = meal != null && !ui.busy && state == PlanMealState.AVAILABLE) {
-                Text(when (state) {
+                enabled = meal != null && !ui.busy && !ui.adding && state == PlanMealState.AVAILABLE) {
+                Text(if (ui.adding) "Adding to chat…" else when (state) {
                     PlanMealState.LOGGED -> "Logged"
                     PlanMealState.PENDING -> "Review pending in chat"
                     PlanMealState.AVAILABLE -> "Add to today's log"
@@ -116,7 +119,8 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: () -> Unit) {
             if (state == PlanMealState.PENDING || ui.notice != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(ui.notice ?: "Open today's chat to review and save.", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.labelMedium, color = colors.muted)
-                TextButton(onClick = { vm.noticeShown(); openToday() }) { Text("Open chat") }
+                if (state == PlanMealState.PENDING || ui.review != null)
+                    TextButton(onClick = { if (openToday(ui.review)) vm.noticeShown() }) { Text("Open chat") }
             }
         },
         footer = {

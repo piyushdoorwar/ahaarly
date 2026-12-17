@@ -191,8 +191,8 @@ class DayChatRepository(
      * added to today's chat with no Claude call; the review table still gates every write (CF-11).
      */
     internal suspend fun addPlannedMeal(slot: String, meal: com.piyushdoorwar.ahaarly.core.chat.PlannedMeal,
-        settings: Settings, now: ZonedDateTime): Boolean {
-        if (meal.items.isEmpty()) return false
+        settings: Settings, now: ZonedDateTime): String? {
+        if (meal.items.isEmpty()) return null
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val at = now.toInstant().toEpochMilli()
         val rows = meal.items.map { item ->
@@ -204,11 +204,16 @@ class DayChatRepository(
                 proposal_message_id = null, created_at = at, updated_at = at)
         }
         val text = "Had $slot as planned: " + meal.items.joinToString { it.name.lowercase() }
-        val saved = saveLocalTurn("day:$day", day, text.take(200), QuickRead(emptyList(), true), settings, now,
-            localProposalRows = rows, localReply = "From your meal plan. Review before saving.")
-        val message = saved.firstOrNull()?.proposal_message_id ?: return false
-        dao.insertAction(planSlotLink(message, slot, day.toString()))
-        return true
+        return db.withTransaction {
+            val key = planSlotKey(slot, day.toString())
+            if (slotState(slot, day.toString(), dao.slotLinks(key), dao.slotEntries(key)) != PlanMealState.AVAILABLE)
+                return@withTransaction null
+            val saved = saveLocalTurn("day:$day", day, text.take(200), QuickRead(emptyList(), true), settings, now,
+                localProposalRows = rows, localReply = "From your meal plan. Review before saving.")
+            val message = requireNotNull(saved.firstOrNull()?.proposal_message_id)
+            dao.insertSlotLink(planSlotLink(message, slot, day.toString()))
+            message
+        }
     }
 
     internal suspend fun saveBarcodeProposal(chat: String, daily: LocalDate?, row: FoodEntry,
