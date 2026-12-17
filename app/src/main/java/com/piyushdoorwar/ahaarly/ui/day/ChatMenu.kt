@@ -88,6 +88,7 @@ import com.piyushdoorwar.ahaarly.core.chat.ChatSearchDates
 import com.piyushdoorwar.ahaarly.core.chat.chatHistoryDate
 import com.piyushdoorwar.ahaarly.data.db.Conversation
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
+import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -128,16 +129,23 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
     }
 
     Column(Modifier.fillMaxHeight().padding(start = AhaarlySpacing.l, end = AhaarlySpacing.l, top = AhaarlySpacing.s).navigationBarsPadding().imePadding()) {
-        // NV-04: the History sheet holds only its title, the search and the conversation list.
+        // NV-04: the chat drawer holds the Ahaarly heading, the search, New chat and the conversation list.
         Column {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("History", Modifier.semantics { heading() },
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
+                    AppMark(36.dp, filled = true)
+                }
+                Text("Ahaarly", Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium, color = colors.ink)
             }
-            Box(Modifier.padding(top = AhaarlySpacing.s).focusRequester(drawerFallback)) {
-                if (searchSession.editing) ChatSearchField(query, onQueryChange = { query = it })
-                else ChatSearchActivation(query, onActivate = { searchSession = searchSession.activate() },
-                    onClear = { query = "" })
+            Column(Modifier.padding(top = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                Box(Modifier.focusRequester(drawerFallback)) {
+                    if (searchSession.editing) ChatSearchField(query, onQueryChange = { query = it })
+                    else ChatSearchActivation(query, onActivate = { searchSession = searchSession.activate() },
+                        onClear = { query = "" })
+                }
+                MenuButton("New chat", AppIcons.newChat, !action.busy) { vm.newChat(); close() }
             }
             Text("Chats", Modifier.padding(top = AhaarlySpacing.l, bottom = AhaarlySpacing.xs), color = colors.muted,
                 style = MaterialTheme.typography.labelMedium)
@@ -373,3 +381,26 @@ private fun ChatSearchField(query: String, onQueryChange: (String) -> Unit) {
     }
 }
 
+@Composable
+private fun MenuButton(label: String, icon: Int, enabled: Boolean, onClick: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val focused by interactions.collectIsFocusedAsState()
+    val shape = MaterialTheme.shapes.medium
+    val fill by animateColorAsState(when {
+        pressed -> colors.primaryTint
+        else -> Color.Transparent
+    }, tween(appMotionDuration(120)), label = "Menu row")
+    val tint = if (!enabled) colors.muted else if (pressed) colors.accent else colors.ink
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(fill)
+        .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
+        .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = onClick)
+        .padding(end = AhaarlySpacing.s, top = AhaarlySpacing.xs, bottom = AhaarlySpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
+        }
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = tint)
+    }
+}

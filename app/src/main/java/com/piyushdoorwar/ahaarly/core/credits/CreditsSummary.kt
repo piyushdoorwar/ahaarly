@@ -11,6 +11,8 @@ private val creditsJson = Json { ignoreUnknownKeys = true }
 @Serializable
 data class CreditsSummary(
     val balanceCredits: Long,
+    /** HA-15: balance after open holds and debt, in micro-credits (NV-12). */
+    val balanceMicro: Long? = null,
     val lots: List<CreditLot>,
     val today: DailyCreditUse,
     val approximateCosts: ApproximateCreditCosts,
@@ -51,6 +53,8 @@ data class CreditLot(
     val source: String,
     val remainingMicro: Long,
     val expiresAt: String,
+    /** HA-25: the lot's granted amount (NV-12). */
+    val initialMicro: Long? = null,
 )
 
 @Serializable

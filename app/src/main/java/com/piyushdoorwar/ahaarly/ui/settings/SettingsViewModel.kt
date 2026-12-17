@@ -136,6 +136,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 _credits.value = _credits.value.copy(
                     summary = _credits.value.summary?.copy(
                         balanceCredits = receipt.balanceCredits,
+                        // NV-12: the ring falls back to the new whole-credit balance until the refresh lands.
+                        balanceMicro = null,
                         currentTermsVersion = receipt.acceptedTermsVersion,
                         termsAccepted = true,
                     ),

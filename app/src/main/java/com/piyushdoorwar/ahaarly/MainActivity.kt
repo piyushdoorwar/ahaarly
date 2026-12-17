@@ -52,6 +52,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
+import com.piyushdoorwar.ahaarly.core.credits.creditsRing
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.ui.foods.CatalogSeedScreen
@@ -338,6 +339,7 @@ class MainActivity : ComponentActivity() {
                             calorieTarget = { date -> preferences?.dashboard?.targetsOn(date)?.calories },
                             retentionDays = preferences?.photoDays ?: PhotoPolicy.DEFAULT_RETENTION_DAYS,
                             creditBalance = credits.summary?.balanceCredits,
+                            creditsRing = creditsRing(credits.summary),
                             glassMl = preferences?.dashboard?.quickGlassMl ?: 250.0,
                             bottleMl = preferences?.dashboard?.bottleMl,
                             showQuickNotice = preferences?.quickNoticeSeen == false,
