@@ -217,6 +217,53 @@ unchanged.
   existing retry behavior. Compare connection setup, time to first response on the second
   and later calls, and total turn time against the per-call client baseline. Verify the
   multi-call, retry and Stop paths before enabling the change.
+- CL-20 **Draft, token cost of a chat call (measured 2026-12-17 on hosted AI).** First
+  day on hosted AI: 18 calls, 243,181 tokens, 10.84 credits; chat was 14 calls and 221,855
+  tokens. A cold chat call (cache write, no read) was about 17,500 to 21,600 tokens and
+  0.22 to 0.27 credits; the same-size call read from cache cost 0.03 to 0.06 credits, so
+  the cache write is about 59% of tokens and most of the spend, and a cold call costs
+  about six times a warm one. "Input" is only 2 to 4 tokens: the new message is
+  negligible and everything else is the replayed prefix. Composition of that prefix from
+  the code, in characters and rough tokens at 3.5 characters per token (estimates, not
+  billed counts):
+
+  | Part | Chars | About tokens | Where |
+  |---|---|---|---|
+  | Instructions (system block 1) | 9,671 | 2,800 | `RequestPlan.instructions` incl. nutrient unit list, meal-planning guide (1,797 chars) and prompt policy (1,272) |
+  | Tool schemas, compact | 11,346 | 3,200 | `propose_food_entries` 5,255, `propose_meal_plan` 1,693, `request_app_action` 1,561, `ask_choice` 961, four lookups 1,676 |
+  | Profile and saved foods | up to about 3,500 | up to 1,000 | up to 40 lines of `MyFoodMatcher.contextLine` (`LIMIT` 40), then search tool |
+  | **Static prefix** | about 24,500 | **about 7,000** | identical every call |
+  | Replayed history | remainder | **about 10,000 to 14,000** | up to the last 12 sent exchanges (`DayChatRepository` window) with their stored tool calls and results and any retained thinking |
+
+  So about two thirds of a cold call is history, not instructions. Findings and
+  candidates, in order of expected effect. None changes production behaviour until its
+  own matched cost and quality test passes; CL-09 append-only and CF-11 are untouched.
+  - CL-20a **Measure first, no behaviour change.** Add per-request estimated token counts
+    by part (system, tools, saved foods, history, new turn) as integers only, to the
+    existing OB-L2 aggregate and Usage detail, never content (CL-15). *(test)*
+  - CL-20b **Stable window.** Once a chat has more than 12 sent exchanges the window start
+    moves every turn, so the cached prefix changes and every first call of the turn is a
+    full cache write. Candidate: advance the window in blocks (for example drop six
+    exchanges at once) so the prefix stays byte-identical across many turns. Compare cache
+    read share and cost per successful proposal against the current window using the
+    RSI-03 matched denominators.
+  - CL-20c **Smaller window and CL-09b.** Candidate: fewer retained exchanges and the
+    existing CL-09b settled-text condensation, both only after the matched test shows no
+    drop in first-pass correct proposals for corrections ("actually 3"), saved-food
+    choices and dates. This is the main lever (up to about 10,000 tokens per call).
+  - CL-20d **Plan tooling on demand.** `propose_meal_plan` (1,693 chars) and the
+    meal-planning guide (1,797 chars) are about 1,000 tokens in every chat call. Candidate:
+    send them only for a composer planning shortcut or a turn whose text asks for a plan,
+    with the lookup tools unchanged. Risk: a free-typed planning request without the
+    keyword; fall back to a second call with the tool added. Needs its own acceptance.
+  - CL-20e **Prefix order for caching.** Keep instructions, tools, profile and saved foods
+    first and byte-stable (already true), so one cold call pays for the next several. A
+    one-hour cache lifetime costs more per write and is not proposed because chat calls
+    are minutes apart.
+  - Not proposed: dropping tool schemas (hand-written JSON stays, CL-05a), removing
+    validation guidance, or routing plain entries to a smaller prompt without the QE
+    path (QE-02a already makes "add 250 ml water" free).
+  Terms impact: none for CL-20a..e (no new data flow; telemetry carries counts only).
 
 ## Model routing
 
