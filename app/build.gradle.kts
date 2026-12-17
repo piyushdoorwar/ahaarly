@@ -108,6 +108,13 @@ android {
     }
 }
 
+// UP-10: the site release APK carries phone ABIs only; debug, the CI emulator and the Play AAB are unchanged.
+androidComponents {
+    onVariants(selector().withBuildType("release").withFlavor("distribution" to "site")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll("**/x86/**", "**/x86_64/**")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
