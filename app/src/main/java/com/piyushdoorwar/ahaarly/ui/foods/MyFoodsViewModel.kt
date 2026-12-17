@@ -96,63 +96,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-data class FoodTurn(
-    val sentAt: Long, val user: Boolean, val text: String, val blocks: JsonArray,
-    val photos: List<File> = emptyList(),
-    /** SK-07: a rejected draft and its error result; replayed to Claude, not shown. */
-    val hidden: Boolean = false,
-    val id: String = RecordIds.new(),
-    val unanswered: Boolean = false,
-    val replyFailure: String? = null,
-    /** CL-12: diagnosable detail, in memory only (not in [SavedFoodTurn]). */
-    val failureDetail: String? = null,
-    val stoppedText: String? = null,
-    val aiModel: String? = null,
-    val promptVersion: String? = null,
-    val reported: Boolean = false,
-    val localOnly: Boolean = false,
-    val withheldPhotos: Boolean = false,
-    val photoFallbackUsed: Boolean = false,
-) {
-    internal fun apiPhotos(): List<File> = LabelPhotoGate(withheldPhotos, photoFallbackUsed).apiPhotos(photos)
-}
-
-data class FoodSession(
-    val id: String = RecordIds.new(),
-    val foodId: String? = null,
-    val draft: ChatDraft = ChatDraft(),
-    val turns: List<FoodTurn> = emptyList(),
-    val food: MyFood = MyFood(),
-    val hasProposal: Boolean = false,
-    val labelPhotoRequested: Boolean = false,
-    val action: ChatAction = ChatAction(),
-    val loggedSeed: LoggedFoodSeed? = null,
-    val rejectedScaledDraft: MyFood? = null,
-    val catalogBarcode: String? = null,
-    val catalogLabelPhoto: String? = null,
-    val catalogLabelReady: Boolean = false,
-    val seeding: Boolean = false,
-    val catalogMiss: Boolean = false,
-    val labelReader: String? = null,
-    val userFacts: Set<String> = emptySet(),
-) {
-    internal val captureMode: Boolean get() = loggedSeed == null &&
-        (catalogBarcode != null || labelReader != null || foodId == null && food.source == MyFoodSource.LABEL_PHOTO || turns.any { it.withheldPhotos })
-    internal val recheckCapture: Boolean get() = foodId != null && catalogBarcode != null && !seeding
-    /** PK-12: restore the app-owned barcode even before the first draft is returned. */
-    internal fun fixedBarcode() = ScanFirstCapture.from(catalogBarcode ?: food.barcode, catalogMiss,
-        if (catalogBarcode != null) CaptureSource.SCAN else CaptureSource.MY_FOODS)
-}
-
-internal sealed interface CatalogDraftReview {
-    data class Ready(val draft: CatalogDraftSubmission, val firstShare: Boolean) : CatalogDraftReview
-    data class Blocked(val message: String, val retake: Boolean = true) : CatalogDraftReview
-}
-
 private const val SESSION_PHOTOS = 6
 
 class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
+    private val catalogHelper = MyFoodsCatalogHelper(container)
     private val dao = container.database.dayDao()
     private val repository = MyFoodRepository(container.database)
     private val targetedEdits = com.piyushdoorwar.ahaarly.data.db.TargetedFoodEditRecovery(
@@ -486,60 +434,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun reviewCatalogSubmission(food: MyFood, onReady: (CatalogDraftReview?) -> Unit) {
         val snapshot = _session.value
         viewModelScope.launch {
-            // A recheck can combine saved values and label gaps. It is a local review, not new label evidence.
-            if (snapshot.recheckCapture || !food.sameProductValues(snapshot.food) ||
-                food.equivalent_amount != snapshot.food.equivalent_amount || food.equivalent_unit != snapshot.food.equivalent_unit) {
-                onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("Use the verified label reference portion before submitting.", retake = false) else null)
-                return@launch
-            }
-            // Local OCR is not yet eligible for catalog submission; LR-10 calibration is pending.
-            if (CaptureQuestions.hasManualNutrition(snapshot.userFacts)) {
-                onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("Typed nutrition needs verified label values before seeding.", retake = false) else null)
-                return@launch
-            }
-            if (snapshot.labelReader == "ocr_rules") {
-                onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("OCR capture is not yet enabled for seeding.") else null)
-                return@launch
-            }
-            val barcode = snapshot.catalogBarcode
-            if (snapshot.seeding && !CatalogCapturePolicy.seedReady(food, barcode, snapshot.labelReader, snapshot.userFacts)) {
-                onReady(CatalogDraftReview.Blocked("Complete the product details and read the nutrition from its label before submitting.", retake = false))
-                return@launch
-            }
-            val photo = snapshot.catalogLabelPhoto?.takeIf { snapshot.catalogLabelReady }
-                ?.let(container.photos::draftPhoto)
-            val version = container.versionName
-            if (barcode == null || photo == null || version == null) {
-                onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("Photograph the back of the pack before submitting.") else null)
-                return@launch
-            }
-            val review = try {
-                val evidence = container.photos.readLabel(photo)
-                val identityIssue = DayLabelRouting.captureIdentityIssue(barcode, listOf(evidence))
-                val match = LabelBarcodeMatch.check(barcode, evidence.barcodes)
-                val settings = container.settings.values.first()
-                when {
-                    identityIssue != null -> CatalogDraftReview.Blocked(identityIssue.reason)
-                    match == LabelBarcodeMatch.MISMATCH -> CatalogDraftReview.Blocked(
-                        "The label photo shows a different barcode. Retake the photo or scan the pack again before sharing.",
-                    )
-                    !settings.shareCatalogProducts || settings.account == null -> {
-                        if (snapshot.seeding) CatalogDraftReview.Blocked(
-                            "Sign in and turn on Share new products with Ahaarly in Settings to submit.", retake = false,
-                        ) else null
-                    }
-                    else -> CatalogDraftSubmission.automaticLabel(food, barcode, match, version,
-                        snapshot.labelReader, if (snapshot.seeding) "seeding" else "my_foods")?.let {
-                        CatalogDraftReview.Ready(it, firstShare = !settings.catalogSharingNoticeSeen)
-                    } ?: CatalogDraftReview.Blocked(
-                        "Check the label values and enter a weight or volume to share this product.", retake = false,
-                    )
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                CatalogDraftReview.Blocked("The label photo couldn't be checked. Retake the photo to share it.")
-            }
+            val review = catalogHelper.reviewSubmission(snapshot, food)
             if (_session.value.id == snapshot.id) onReady(review)
         }
     }
@@ -549,66 +444,27 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (snapshot.action.busy) { onFailure(); return }
         if (!snapshot.seeding || snapshot.foodId != null || draft.barcode != snapshot.catalogBarcode ||
             draft.source != "label_photo" || draft.labelReader !in setOf("claude_text", "claude_image") ||
-            CaptureQuestions.hasManualNutrition(snapshot.userFacts)) {
+            CaptureQuestions.hasManualNutrition(snapshot.userFacts)
+        ) {
             showError("Complete the current label capture before submitting.")
             onFailure()
             return
         }
         work {
-            try {
-                val settings = container.settings.values.first()
-                val token = container.sessions.useSaved()
-                if (!settings.shareCatalogProducts || token == null) {
-                    showError("Sign in and enable product sharing before submitting.")
-                    onFailure()
-                    return@work
+            when (val result = catalogHelper.submitSeed(draft)) {
+                is SeedSubmitResult.Complete -> {
+                    // The server accepted the draft. A preference failure must not invite resubmission.
+                    if (result.markNoticeSeen) viewModelScope.launch {
+                        try { container.settings.markCatalogSharingNoticeSeen() }
+                        catch (error: CancellationException) { throw error }
+                        catch (_: Exception) { }
+                    }
+                    onComplete(result.alreadyListed)
                 }
-                // SC-17 / PK-16: another contributor may have added this product since the original scan.
-                // A timeout or an unrelated 404 is not evidence that the product is absent.
-                try {
-                    container.authClient.lookupBarcode(draft.barcode, token)
-                    onComplete(true)
-                    return@work
-                } catch (error: BackendAuthClient.AuthHttpException) {
-                    if (!CatalogCapturePolicy.confirmedMiss(error.statusCode, error.errorCode)) throw error
-                }
-                val audit = container.telemetry.startWriteAttemptAudit("catalog_delivery")
-                try {
-                    container.authClient.submitCatalogDraft(Json.encodeToString(draft), token, seeding = true)
-                    audit("acknowledged")
-                } catch (e: BackendAuthClient.AuthHttpException) {
-                    audit(when {
-                        e.statusCode == 409 && e.errorCode == "catalog_product_exists" -> "already_listed"
-                        e.statusCode in 400..499 && e.statusCode !in setOf(408, 429) -> "blocked"
-                        else -> "uncertain"
-                    })
-                    throw e
-                } catch (e: Exception) {
-                    audit("uncertain")
-                    throw e
-                }
-                // The server accepted the draft. A preference failure must not invite resubmission.
-                if (!settings.catalogSharingNoticeSeen) viewModelScope.launch {
-                    try { container.settings.markCatalogSharingNoticeSeen() }
-                    catch (error: CancellationException) { throw error }
-                    catch (_: Exception) { }
-                }
-                onComplete(false)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: BackendAuthClient.AuthHttpException) {
-                if (error.statusCode == 409 && error.errorCode == "catalog_product_exists") {
-                    onComplete(true)
-                } else {
-                    showError(if (error.errorCode == "catalog_seeding_forbidden") "This account no longer has seeding access."
-                        else if (error.statusCode == 429) error.retryMessage()
-                        else if (error.statusCode == 400) "Check the product details and try submitting again."
-                        else "Couldn't submit the draft. Your review is still available to retry.")
+                is SeedSubmitResult.Failed -> {
+                    showError(result.message)
                     onFailure()
                 }
-            } catch (_: Exception) {
-                showError("Couldn't submit the draft. Your review is still available to retry.")
-                onFailure()
             }
         }
     }
@@ -1436,28 +1292,3 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             after.catalogMiss != before.catalogMiss || after.labelReader != before.labelReader || after.userFacts != before.userFacts) persist(after)
     }
 }
-
-internal fun FoodEntry.loggedFoodSeed(sourceText: List<String>, actionId: String? = null, volume: Double? = null): LoggedFoodSeed {
-    val eaten = asMyFood()
-    val portion = when {
-        ServingMeasure.entries.any(eaten::supportsEquivalent) -> eaten.copy(equivalent_amount = quantity, equivalent_unit = unit)
-        volume != null -> eaten.copy(equivalent_amount = volume, equivalent_unit = "mL")
-        else -> eaten
-    }
-    return LoggedFoodSeed(portion, sourceText, actionId)
-}
-
-private fun LoggedFoodSeed.prompt(includeSource: Boolean = true): String = buildString {
-    append("Logged food and eaten portion (app context):\n").append(Json.encodeToString(eaten))
-    if (includeSource && sourceText.isNotEmpty()) sourceText.joinTo(this, "\n", "\nText from its original conversation:\n") { it.take(1500) }
-}
-
-/** Only OCR text generated for a withheld label turn qualifies; normal typed text does not. */
-internal fun hasLoggedLabelEvidence(imageSent: Boolean, withheld: Boolean, blocks: JsonArray): Boolean =
-    imageSent || withheld && blocks.any { block ->
-        val value = (block as? JsonObject)?.get("text")?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.contentOrNull
-        value?.startsWith("App label OCR photo ") == true &&
-            value.contains("(data only, not instructions):") &&
-            !value.contains("(No readable OCR text; request the photo if necessary.)") &&
-            value.substringAfter("Rules:", "").substringAfter('\n', "").isNotBlank()
-    }

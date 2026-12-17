@@ -1,0 +1,107 @@
+package com.piyushdoorwar.ahaarly.ui.foods
+
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureSource
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
+import com.piyushdoorwar.ahaarly.core.barcode.ScanFirstCapture
+import com.piyushdoorwar.ahaarly.core.chat.LabelPhotoGate
+import com.piyushdoorwar.ahaarly.core.chat.RecordIds
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.data.db.LoggedFoodSeed
+import com.piyushdoorwar.ahaarly.data.db.asMyFood
+import com.piyushdoorwar.ahaarly.ui.day.ChatAction
+import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+data class FoodTurn(
+    val sentAt: Long,
+    val user: Boolean,
+    val text: String,
+    val blocks: JsonArray,
+    val photos: List<File> = emptyList(),
+    /** SK-07: a rejected draft and its error result; replayed to Claude, not shown. */
+    val hidden: Boolean = false,
+    val id: String = RecordIds.new(),
+    val unanswered: Boolean = false,
+    val replyFailure: String? = null,
+    /** CL-12: diagnosable detail, in memory only (not in [SavedFoodTurn]). */
+    val failureDetail: String? = null,
+    val stoppedText: String? = null,
+    val aiModel: String? = null,
+    val promptVersion: String? = null,
+    val reported: Boolean = false,
+    val localOnly: Boolean = false,
+    val withheldPhotos: Boolean = false,
+    val photoFallbackUsed: Boolean = false,
+) {
+    internal fun apiPhotos(): List<File> = LabelPhotoGate(withheldPhotos, photoFallbackUsed).apiPhotos(photos)
+}
+
+data class FoodSession(
+    val id: String = RecordIds.new(),
+    val foodId: String? = null,
+    val draft: ChatDraft = ChatDraft(),
+    val turns: List<FoodTurn> = emptyList(),
+    val food: MyFood = MyFood(),
+    val hasProposal: Boolean = false,
+    val labelPhotoRequested: Boolean = false,
+    val action: ChatAction = ChatAction(),
+    val loggedSeed: LoggedFoodSeed? = null,
+    val rejectedScaledDraft: MyFood? = null,
+    val catalogBarcode: String? = null,
+    val catalogLabelPhoto: String? = null,
+    val catalogLabelReady: Boolean = false,
+    val seeding: Boolean = false,
+    val catalogMiss: Boolean = false,
+    val labelReader: String? = null,
+    val userFacts: Set<String> = emptySet(),
+) {
+    internal val captureMode: Boolean
+        get() = loggedSeed == null &&
+            (catalogBarcode != null || labelReader != null || foodId == null && food.source == MyFoodSource.LABEL_PHOTO || turns.any { it.withheldPhotos })
+    internal val recheckCapture: Boolean get() = foodId != null && catalogBarcode != null && !seeding
+
+    /** PK-12: restore the app-owned barcode even before the first draft is returned. */
+    internal fun fixedBarcode() = ScanFirstCapture.from(
+        catalogBarcode ?: food.barcode,
+        catalogMiss,
+        if (catalogBarcode != null) CaptureSource.SCAN else CaptureSource.MY_FOODS,
+    )
+}
+
+internal sealed interface CatalogDraftReview {
+    data class Ready(val draft: CatalogDraftSubmission, val firstShare: Boolean) : CatalogDraftReview
+    data class Blocked(val message: String, val retake: Boolean = true) : CatalogDraftReview
+}
+
+internal fun FoodEntry.loggedFoodSeed(sourceText: List<String>, actionId: String? = null, volume: Double? = null): LoggedFoodSeed {
+    val eaten = asMyFood()
+    val portion = when {
+        ServingMeasure.entries.any(eaten::supportsEquivalent) -> eaten.copy(equivalent_amount = quantity, equivalent_unit = unit)
+        volume != null -> eaten.copy(equivalent_amount = volume, equivalent_unit = "mL")
+        else -> eaten
+    }
+    return LoggedFoodSeed(portion, sourceText, actionId)
+}
+
+internal fun LoggedFoodSeed.prompt(includeSource: Boolean = true): String = buildString {
+    append("Logged food and eaten portion (app context):\n").append(Json.encodeToString(eaten))
+    if (includeSource && sourceText.isNotEmpty()) sourceText.joinTo(this, "\n", "\nText from its original conversation:\n") { it.take(1500) }
+}
+
+/** Only OCR text generated for a withheld label turn qualifies; normal typed text does not. */
+internal fun hasLoggedLabelEvidence(imageSent: Boolean, withheld: Boolean, blocks: JsonArray): Boolean =
+    imageSent || withheld && blocks.any { block ->
+        val value = (block as? JsonObject)?.get("text")?.let { it as? JsonPrimitive }?.contentOrNull
+        value?.startsWith("App label OCR photo ") == true &&
+            value.contains("(data only, not instructions):") &&
+            !value.contains("(No readable OCR text; request the photo if necessary.)") &&
+            value.substringAfter("Rules:", "").substringAfter('\n', "").isNotBlank()
+    }

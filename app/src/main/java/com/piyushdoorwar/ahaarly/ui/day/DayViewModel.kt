@@ -78,84 +78,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
-data class ChatSelection(val id: String, val daily: LocalDate? = null, val jump: String? = null) {
-    companion object {
-        fun today(day: LocalDate) = ChatSelection("day:$day", day)
-    }
-}
-
-data class DayContent(
-    val chatId: String,
-    val messages: List<ChatMessage> = emptyList(),
-    val entries: List<FoodEntry> = emptyList(),
-    val actions: List<ChatActionRow> = emptyList(),
-    val drinks: List<DrinkEntry> = emptyList(),
-)
-
-data class OtherNutrition(val id: String, val name: String, val source: String, val time: ZonedDateTime, val kcal: Double?)
-
-/** HC-19: a record Ahaarly wrote that has no local entry; [entry] recreates it when it can be matched again. */
-data class OrphanRecord(val recordId: String, val name: String, val time: ZonedDateTime, val kcal: Double?, val entry: FoodEntry?)
-
 private data class ChoiceAnswer(val text: String, val values: List<String>)
-
-data class ChatDraft(val text: String = "", val photos: List<File> = emptyList(), val dictated: Boolean = false,
-    val remainingPhotos: List<File> = emptyList(), val referenceText: String = "") {
-    val allPhotos: List<File> get() = photos + remainingPhotos
-
-    // RSI-06: keep the selected evidence isolated, never discard the other staged photos.
-    internal fun selectEvidence(indices: List<Int>): ChatDraft {
-        require(indices.isNotEmpty() && indices.distinct().size == indices.size && indices.all { it in photos.indices })
-        return copy(text = "", dictated = false,
-            photos = photos.filterIndexed { index, _ -> index in indices },
-            remainingPhotos = photos.filterIndexed { index, _ -> index !in indices } + remainingPhotos,
-            referenceText = listOf(referenceText, text).filter(String::isNotBlank).distinct().joinToString("\n"))
-    }
-
-    internal fun restoreEvidence(): ChatDraft = copy(text = "", dictated = false, photos = allPhotos, remainingPhotos = emptyList(),
-        referenceText = listOf(referenceText, text).filter(String::isNotBlank).distinct().joinToString("\n"))
-
-    // Subsequent products need their own text/portion; never replay the first product's message.
-    internal fun afterCommitted(): ChatDraft? = remainingPhotos.takeIf { it.isNotEmpty() }?.let { ChatDraft(photos = it, referenceText = referenceText) }
-}
-
-data class ChatAction(
-    val busy: Boolean = false,
-    val sending: Boolean = false,
-    val error: String? = null,
-    val replyText: String = "",
-    val status: String? = null,
-    val turnId: String? = null,
-    val stoppedPartial: String? = null,
-    val pendingSend: PendingSend? = null,
-    val labelHint: String? = null,
-    val planActionId: String? = null,
-    val planMealIndex: Int? = null,
-    val planGenerationChatId: String? = null,
-    val preferenceActionId: String? = null,
-    val preferenceDismissing: Boolean = false,
-) {
-    val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
-    internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
-    internal fun stoppingReply(): ChatAction = copy(stoppedPartial = replyText, status = "Stopping reply…")
-}
-
-interface DraftActions {
-    fun type(text: String)
-    fun appendDictation(draftId: String, transcript: String)
-    fun removePhoto(file: File)
-    fun prepareCamera(): CameraTarget?
-    fun deleteCameraTarget(uri: Uri)
-    fun showError(message: String)
-    fun attach(draftId: String, uris: List<Uri>, camera: Boolean = false)
-    fun send()
-    fun stopReply()
-}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
+    private val healthHelper = DayHealthConnectHelper(dao, container.health)
     val photos = container.photos
     internal val reportAppVersion get() = container.versionName ?: "unknown"
 
@@ -425,50 +354,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         readJob?.cancel()
         val zone = ZoneId.systemDefault()
         readJob = viewModelScope.launch {
-            val health = container.health
             try {
-                val granted = health.grantedPermissions()
-                if (health.readPermission !in granted) return@launch
-                val limit = com.piyushdoorwar.ahaarly.core.lookup.Lookups.legacyHistoryLimit(granted, actualToday())
-                if (limit != null && date < limit) return@launch
-                val start = DayBoundary.startOf(date, zone).toInstant()
-                val end = DayBoundary.endExclusive(date, zone).toInstant()
-                val records = health.readRange(start, end)
-                val own = records.filter { it.metadata.dataOrigin.packageName == health.ownPackageName }
-                    .associateBy { it.metadata.clientRecordId }
-                val dayEntries = dao.entries(date.toString())
-                val local = dayEntries.filter { it.status == "synced" }
-                val known = dayEntries.map(FoodEntry::id).toSet()
+                val snapshot = healthHelper.loadDaySnapshot(date, actualToday(), zone) ?: return@launch
                 if (visibleDay != date) return@launch
-                // HC-19: Ahaarly's own records with no local entry, such as after restoring an older backup.
-                val orphanRecords = records.filter {
-                    it.metadata.dataOrigin.packageName == health.ownPackageName && it.metadata.clientRecordId !in known &&
-                        it.startTime >= start && it.startTime < end &&
-                        (it.metadata.clientRecordId?.let { id -> dao.entry(id) == null } != false)
-                }.sortedBy { it.startTime }.map { record -> orphan(record, date, zone) }
-                if (visibleDay != date) return@launch
-                _orphans.value = orphanRecords
-                _logIssues.value = local.mapNotNull { entry ->
-                    val stored = own[entry.id]
-                    when {
-                        stored == null -> entry.id to "Missing from Health Connect"
-                        !NutritionRecordMapper.coreMatches(entry.foodItem(), stored) -> entry.id to "Changed in Health Connect"
-                        else -> null
-                    }
-                }.toMap()
-                _otherNutrition.value = records.asSequence()
-                    .filter { it.metadata.dataOrigin.packageName != health.ownPackageName }
-                    .filter { it.startTime >= start && it.startTime < end }
-                    .sortedBy { it.startTime }
-                    .map {
-                        OtherNutrition(
-                            id = it.metadata.id,
-                            name = it.name.orEmpty().ifBlank { "Nutrition record" },
-                            source = health.sourceLabel(it.metadata.dataOrigin.packageName),
-                            time = it.startTime.atZone(zone),
-                            kcal = it.energy?.inKilocalories,
-                        )
-                    }.toList()
+                _orphans.value = snapshot.orphans
+                _logIssues.value = snapshot.logIssues
+                _otherNutrition.value = snapshot.otherNutrition
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -1175,48 +1066,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    /** HC-19 / FL-18: revalidate ownership and identity on the visible day before acting. */
-    private suspend fun readOrphanForRecovery(attempt: OrphanRecoveryAttempt): OrphanRecord {
-        if (!canRead(attempt.day)) throw OrphanRecoveryUnavailable()
-        val health = container.health
-        val granted = health.grantedPermissions()
-        if (health.readPermission !in granted ||
-            (attempt.kind == OrphanRecoveryKind.REMOVE && health.writePermission !in granted)) throw SecurityException()
-        val zone = ZoneId.systemDefault()
-        val start = DayBoundary.startOf(attempt.day, zone).toInstant()
-        val end = DayBoundary.endExclusive(attempt.day, zone).toInstant()
-        val record = health.readRange(start, end).firstOrNull {
-            it.metadata.id == attempt.record.recordId && it.startTime >= start && it.startTime < end
-        } ?: throw StaleOrphanRecovery()
-        if (!canRead(attempt.day)) throw OrphanRecoveryUnavailable()
-        val clientId = record.metadata.clientRecordId
-        val localExists = clientId?.let { dao.entry(it) != null } == true
-        if (!matchesOrphanTarget(attempt.record, record.metadata.id, clientId,
-                record.metadata.dataOrigin.packageName == health.ownPackageName, localExists)) throw StaleOrphanRecovery()
-        if (!canRead(attempt.day)) throw OrphanRecoveryUnavailable()
-        return orphan(record, attempt.day, zone)
-    }
-
-    private fun orphan(record: NutritionRecord, date: LocalDate, zone: ZoneId): OrphanRecord {
-        val values = NutritionRecordMapper.readNutrients(record)
-        val name = record.name.orEmpty().ifBlank { "Nutrition record" }
-        val offset = record.startZoneOffset ?: zone.rules.getOffset(record.startTime)
-        val now = System.currentTimeMillis()
-        val entry = record.metadata.clientRecordId?.let { clientId ->
-            FoodEntry(
-                id = clientId, date = date.toString(), eaten_at = record.startTime.toEpochMilli(),
-                eaten_at_offset = offset.totalSeconds, meal_type = NutritionRecordMapper.mealOf(record.mealType).key,
-                name = name, brand = null, quantity = 1.0, unit = "serving",
-                kcal = values["kcal"] ?: 0.0, protein_g = values["protein_g"] ?: 0.0, carbs_g = values["carbs_g"] ?: 0.0,
-                fat_g = values["fat_g"] ?: 0.0, fiber_g = values["fiber_g"],
-                nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
-                confidence = "high", note = null, source = "manual", proposal_message_id = null, status = "synced",
-                hc_record_id = record.metadata.id, hc_version = record.metadata.clientRecordVersion.coerceAtLeast(1),
-                synced_at = now, created_at = now, updated_at = now,
-            )
-        }
-        return OrphanRecord(record.metadata.id, name, record.startTime.atZone(zone), values["kcal"], entry)
-    }
+    private suspend fun readOrphanForRecovery(attempt: OrphanRecoveryAttempt): OrphanRecord =
+        healthHelper.readOrphanForRecovery(attempt, ::canRead)
 
     suspend fun entry(id: String) = dao.entry(id)
 

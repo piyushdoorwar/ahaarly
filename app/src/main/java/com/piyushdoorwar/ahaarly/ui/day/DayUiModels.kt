@@ -1,0 +1,97 @@
+package com.piyushdoorwar.ahaarly.ui.day
+
+import android.net.Uri
+import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
+import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.data.images.CameraTarget
+import java.io.File
+import java.time.LocalDate
+import java.time.ZonedDateTime
+
+data class ChatSelection(val id: String, val daily: LocalDate? = null, val jump: String? = null) {
+    companion object {
+        fun today(day: LocalDate) = ChatSelection("day:$day", day)
+    }
+}
+
+data class DayContent(
+    val chatId: String,
+    val messages: List<ChatMessage> = emptyList(),
+    val entries: List<FoodEntry> = emptyList(),
+    val actions: List<ChatActionRow> = emptyList(),
+    val drinks: List<DrinkEntry> = emptyList(),
+)
+
+data class OtherNutrition(val id: String, val name: String, val source: String, val time: ZonedDateTime, val kcal: Double?)
+
+/** HC-19: a record Ahaarly wrote that has no local entry; [entry] recreates it when it can be matched again. */
+data class OrphanRecord(val recordId: String, val name: String, val time: ZonedDateTime, val kcal: Double?, val entry: FoodEntry?)
+
+data class ChatDraft(
+    val text: String = "",
+    val photos: List<File> = emptyList(),
+    val dictated: Boolean = false,
+    val remainingPhotos: List<File> = emptyList(),
+    val referenceText: String = "",
+) {
+    val allPhotos: List<File> get() = photos + remainingPhotos
+
+    // RSI-06: keep the selected evidence isolated, never discard the other staged photos.
+    internal fun selectEvidence(indices: List<Int>): ChatDraft {
+        require(indices.isNotEmpty() && indices.distinct().size == indices.size && indices.all { it in photos.indices })
+        return copy(
+            text = "",
+            dictated = false,
+            photos = photos.filterIndexed { index, _ -> index in indices },
+            remainingPhotos = photos.filterIndexed { index, _ -> index !in indices } + remainingPhotos,
+            referenceText = listOf(referenceText, text).filter(String::isNotBlank).distinct().joinToString("\n"),
+        )
+    }
+
+    internal fun restoreEvidence(): ChatDraft = copy(
+        text = "",
+        dictated = false,
+        photos = allPhotos,
+        remainingPhotos = emptyList(),
+        referenceText = listOf(referenceText, text).filter(String::isNotBlank).distinct().joinToString("\n"),
+    )
+
+    // Subsequent products need their own text/portion; never replay the first product's message.
+    internal fun afterCommitted(): ChatDraft? =
+        remainingPhotos.takeIf { it.isNotEmpty() }?.let { ChatDraft(photos = it, referenceText = referenceText) }
+}
+
+data class ChatAction(
+    val busy: Boolean = false,
+    val sending: Boolean = false,
+    val error: String? = null,
+    val replyText: String = "",
+    val status: String? = null,
+    val turnId: String? = null,
+    val stoppedPartial: String? = null,
+    val pendingSend: PendingSend? = null,
+    val labelHint: String? = null,
+    val planActionId: String? = null,
+    val planMealIndex: Int? = null,
+    val planGenerationChatId: String? = null,
+    val preferenceActionId: String? = null,
+    val preferenceDismissing: Boolean = false,
+) {
+    val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
+    internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
+    internal fun stoppingReply(): ChatAction = copy(stoppedPartial = replyText, status = "Stopping reply…")
+}
+
+interface DraftActions {
+    fun type(text: String)
+    fun appendDictation(draftId: String, transcript: String)
+    fun removePhoto(file: File)
+    fun prepareCamera(): CameraTarget?
+    fun deleteCameraTarget(uri: Uri)
+    fun showError(message: String)
+    fun attach(draftId: String, uris: List<Uri>, camera: Boolean = false)
+    fun send()
+    fun stopReply()
+}
