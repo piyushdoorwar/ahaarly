@@ -191,7 +191,7 @@ app.Use((context, next) =>
         headers.XFrameOptions = "DENY";
         headers.XContentTypeOptions = "nosniff";
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-        headers.StrictTransportSecurity = "max-age=31536000";
+        // DM-04: HSTS is set at Cloudflare after the operator's one-week wait (checklist D12), never by the origin.
     }
     return next(context);
 });
