@@ -54,7 +54,10 @@ class ReleaseSecretsTests(unittest.TestCase):
         self.assertIn("secrets." + MOD.PLAY_SECRET, play)
         self.assertIn("sha256sum --check --strict SHA256SUMS", play)
         self.assertNotIn("tracks: production", play)
-        self.assertIn(".enforced == true", workflow)
+        # DS-24a (relaxed 2026-12-17): the upload decision comes from the guard, which allows an
+        # enforced gate or the operator's explicit internal-track flag; never a bare "not false".
+        self.assertIn("check_drive_acceptance.py --play-upload", workflow)
+        self.assertIn("needs.prepare.outputs.play_upload == 'true'", workflow)
 
     def test_rl_21_reusable_workflow_callers_need_repository_level_secrets(self):
         fixture = """
