@@ -13,6 +13,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | LI-Q8 | What evidence fields and category rules support neutral facts and later RDA-dependent claims? | Keep neutral/micronutrient rules disabled; verified primary conditions documented in LI-24, evidence mapping and nutrient-specific RDA pending. | 34 LI-23..25 |
 | WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
 | NV-Q1 | ~~Final design of the Meal plan tab.~~ Answered 2026-12-17: one fixed plan, slot tabs and a small planner chat (25 MP-60..69). | Resolved. | 16 NV-07, 25 |
+| MP-Q5 | Should the fixed meal plan and planner chat join incremental Drive sync, not only backup files? | No for now: backup files carry them (MP-68); sync carries food data only. | 25 MP-68 |
 | NV-Q2 | Tapping the Chat tab while already in Chat: do nothing, or open History? | Do nothing (NV-02). | 16 NV-02 |
 | RV-Q1 | `SessionStore.useSaved()` clears the session on any `GeneralSecurityException`, so a transient Android Keystore failure signs the user out. Which errors prove the key is gone? | Keep as is for v0.19.0 (a stuck session is worse); classify the errors after a device check. | 19 GA-05 |
 | RV-Q2 | The two direct catalog draft enqueue sites in `DayViewModel` skip the draft when the sharing notice has not been seen (PK-18) and show no prompt, so the first draft is lost. Where does the notice show for these saves? | Queue the draft as a pending share row so the existing consent flow shows the notice. | 27 SC-08, 31 PK-18 |
@@ -216,4 +217,3 @@ subscription later.
 | MF-Q6b | Require name, portion, calories, protein, total carbohydrate, and total fat. Zero is valid and unknown optional fields stay blank. | 13 |
 | MF-Q8, MF-Q10 | Include foods in whole-app backup. Suggest saving a recognizable branded item or repeat food once per conversation. | 13 |
 | CHAT-Q2, CHAT-Q3 | Copy on an explicit request with a resolved target. Deletion uses the existing review and removes the approved entry from both the local log and Health Connect. | 14 |
-| MP-Q5 | Should the fixed meal plan and planner chat join incremental Drive sync, not only backup files? | No for now: backup files carry them (MP-68); sync carries food data only. | 25 MP-68 |
