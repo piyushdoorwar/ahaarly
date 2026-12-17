@@ -152,8 +152,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             try {
                 val result = container.telemetry.observeSavedFoodEdit { targetedEdits.barcode(ref, code) }
                 when (result) {
-                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED ->
+                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED -> {
                         container.savedFoodFeedback.committed(edit = true)
+                        // PK-17a: a barcode added to a complete label food shares like any other capture.
+                        try { shareAttachedBarcodeFood(ref.id) }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { /* the status line offers Try again */ }
+                    }
                     com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES ->
                         android.widget.Toast.makeText(getApplication(), "Barcode already matches.", android.widget.Toast.LENGTH_SHORT).show()
                     com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT -> Unit
@@ -246,17 +251,28 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val owner = settings.account?.id ?: return
         val version = container.versionName ?: return
         if (!settings.shareCatalogProducts || !settings.catalogSharingNoticeSeen || settings.catalogBackfillOwner == owner) return
-        for (ref in repository.snapshot()) {
-            if (ref.food.barcode == null || ref.food.source != MyFoodSource.LABEL_PHOTO) continue
-            if (container.database.myFoodCatalog().get(ref.id) != null) continue
-            val draft = CatalogDraftSubmission.fromSavedLabel(ref.food, version) ?: continue
-            if (repository.queueReviewedProduct(ref, owner, draft)) {
-                container.database.myFoodCatalog().get(ref.id)?.let {
-                    com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker.enqueue(getApplication(), it)
-                }
+        for (ref in repository.snapshot()) queueSavedFoodIfEligible(ref, owner, version)
+        container.settings.markCatalogBackfillDone(owner)
+    }
+
+    /** PK-17a: queue one complete saved label food that has no catalog receipt yet. */
+    private suspend fun queueSavedFoodIfEligible(ref: FoodReference, owner: String, version: String) {
+        if (ref.food.barcode == null || ref.food.source != MyFoodSource.LABEL_PHOTO) return
+        if (container.database.myFoodCatalog().get(ref.id) != null) return
+        val draft = CatalogDraftSubmission.fromSavedLabel(ref.food, version) ?: return
+        if (repository.queueReviewedProduct(ref, owner, draft)) {
+            container.database.myFoodCatalog().get(ref.id)?.let {
+                com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker.enqueue(getApplication(), it)
             }
         }
-        container.settings.markCatalogBackfillDone(owner)
+    }
+
+    private suspend fun shareAttachedBarcodeFood(id: String) {
+        val settings = container.settings.values.first()
+        val owner = settings.account?.id ?: return
+        val version = container.versionName ?: return
+        if (!settings.shareCatalogProducts || !settings.catalogSharingNoticeSeen) return
+        repository.snapshot().firstOrNull { it.id == id }?.let { queueSavedFoodIfEligible(it, owner, version) }
     }
 
     init {
@@ -1201,7 +1217,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         }
                     val freshLabel = reviewed?.source == MyFoodSource.LABEL_PHOTO && nutritionPhoto != null
                     val readyToShare = when {
-                        CaptureQuestions.hasManualNutrition(state.userFacts) || state.labelReader == "ocr_rules" -> false
+                        CaptureQuestions.hasManualNutrition(state.userFacts) -> false
                         proposed == null -> state.catalogLabelReady
                         reviewed?.source != MyFoodSource.LABEL_PHOTO -> false
                         else -> freshLabel || state.catalogLabelReady && sameNutrition
@@ -1212,7 +1228,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         catalogLabelPhoto = if (freshLabel) nutritionPhoto else state.catalogLabelPhoto,
                         catalogLabelReady = readyToShare,
                         labelReader = when {
-                            state.labelReader == "ocr_rules" -> state.labelReader
                             freshLabel -> if (withhold && !releasedThisAttempt) "claude_text" else "claude_image"
                             else -> state.labelReader
                         },
