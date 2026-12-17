@@ -594,8 +594,8 @@ html:not(.js) :is(#mockReview,#mockDiscard,#mockAttach,#mockReset,.demo-controls
 
 /* WS-15: illustrative current chat navigation, without live controls or account data. */
 .app-bar { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-.mock-credits { display: grid; place-items: center; justify-self: center; width: 34px; height: 34px; border: 3px solid var(--accent); border-radius: 50%; color: var(--ink); }
-.mock-credits .ic { width: 16px; height: 16px; }
+.mock-credits { display: grid; place-items: center; justify-self: center; width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(var(--accent) 75%, var(--border) 0); color: var(--ink); font-size: 10px; font-weight: 700; }
+.mock-credits > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); }
 .mock-bottom-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--border); background: var(--surface); padding: 6px 2px 8px; }
 .mock-bottom-nav span { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 43px; color: var(--muted); font-size: 9px; line-height: 1.1; text-align: center; }
 .mock-bottom-nav .ic { width: 19px; height: 19px; }
