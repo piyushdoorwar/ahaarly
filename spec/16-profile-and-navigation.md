@@ -35,6 +35,17 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   *(test: Chat, Food log, Profile, back lands on Food log, then Chat; reopening a tab already
   in the trail moves it to the end; opening Chat clears the trail; a scrolled Food log is at
   the same position after Profile and back)*
+- NV-14a **A tab opens its own page, not a remembered Settings** (approved 2026-12-17, after
+  the owner went Settings, then Chat, then tapped Profile and landed on Settings). A tab's
+  remembered place (NV-14) covers its own state only: scroll position, selected day or
+  segment, and for Profile an open Profile page with its unsaved draft. Pages opened from a
+  tab (Settings, Credits, Backup, a food editor, My Foods) are not part of that place:
+  leaving one for another tab discards it, and tapping the tab later shows the tab's own page
+  (for Profile, the overview or the Profile page that was open, PR-16, PR-18). Tapping the
+  Profile tab while Settings is open still returns to Profile (NV-02), and Back from a tab
+  still lands on the previous tab (NV-14). *(tests: Settings, Chat, Profile shows the
+  overview; Profile, a Profile page, Chat, Profile shows that page with its draft; Settings,
+  Food log, Profile, Back lands on Food log)* Terms and architecture impact: none.
 - NV-03 **Chat header.** Revised 2026-12-17: **Menu** is on the left, a 48dp icon button
   with the Material Symbols `menu` icon, labelled "Menu", which opens the chat drawer
   (NV-04). The Ahaarly wordmark and the day label are centred. The credits ring (NV-12) is

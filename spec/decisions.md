@@ -2241,3 +2241,11 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   top and CS-01's follow-the-newest rule then scrolled to the end, animated when motion is on.
 - **Decision:** the first frame is already at the end; animation stays for new replies only.
   Scroll spot across tab switches (NV-14) and search jumps are unchanged. Terms impact: none.
+
+## 2026-12-17 A tab opens its own page, never a remembered Settings (NV-14a)
+
+- **Why:** Settings, then Chat, then the Profile tab landed on Settings. Cause in code: leaving
+  for Chat saves the Profile tab's back stack, Settings included, and tapping Profile restores
+  it. NV-14's "keep their place" and NV-02's "Settings is part of the Profile tab" allowed it.
+- **Decision:** a tab's place is its own state only; pages opened from a tab are dropped when
+  I leave for another tab. Other transition roughness is collected as NV-Q5. Terms impact: none.
