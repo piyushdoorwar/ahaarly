@@ -2977,6 +2977,8 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     if (ui.modal) { event.preventDefault(); dispatch(["close"]); }
     else if (ui.history.length) { event.preventDefault(); dispatch(["back"]); }
+    // NV-02 / NV-06: back from another tab's root returns to Chat; Profile asks first when edited.
+    else if (state.signed && ["dashboard", "foodLog", "foods", "mealPlan", "profile"].includes(ui.page)) { event.preventDefault(); dispatch(["tab", "day"]); }
     return;
   }
   if (event.key !== "Tab" || !ui.modal) return;
