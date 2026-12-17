@@ -378,6 +378,7 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-17 Unbundled ML Kit in the Play flavor (UP-11)
 
+- Measured: Play AAB 44.77 MB to 16.28 MB; no `libmlkit_google_ocr_pipeline.so` or `libbarhopper_v3.so` in it; merged play manifest has the DEPENDENCIES meta-data; `testPlayDebugUnitTest` passes. Device acceptance (first-use model download, offline) pending.
 - Operator chose smaller Play downloads over offline-from-install OCR and scanning: models
   come from Google Play services after install. Site flavor stays bundled. armeabi-v7a stays
   in the site APK for now (SZ-Q1). Alternatives: bundled everywhere (16 MB per ABI more);

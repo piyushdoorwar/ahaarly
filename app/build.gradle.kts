@@ -152,9 +152,13 @@ dependencies {
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
-    implementation(libs.mlkit.barcode.scanning)
-    implementation(libs.mlkit.text.latin)
-    implementation(libs.mlkit.text.devanagari)
+    // UP-11: bundled models for the site APK, Google Play services models for the Play AAB.
+    "siteImplementation"(libs.mlkit.barcode.scanning)
+    "siteImplementation"(libs.mlkit.text.latin)
+    "siteImplementation"(libs.mlkit.text.devanagari)
+    "playImplementation"(libs.gms.mlkit.barcode.scanning)
+    "playImplementation"(libs.gms.mlkit.text.latin)
+    "playImplementation"(libs.gms.mlkit.text.devanagari)
     implementation(libs.google.play.auth)
     implementation(libs.work.runtime)
 
