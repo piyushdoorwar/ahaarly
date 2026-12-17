@@ -211,7 +211,7 @@ class DayChatRepository(
             val saved = saveLocalTurn("day:$day", day, text.take(200), QuickRead(emptyList(), true), settings, now,
                 localProposalRows = rows, localReply = "From your meal plan. Review before saving.")
             val message = requireNotNull(saved.firstOrNull()?.proposal_message_id)
-            dao.insertActions(listOf(planSlotLink(message, slot, day.toString())))
+            dao.insertSlotLink(planSlotLink(message, slot, day.toString()))
             message
         }
     }

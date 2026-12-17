@@ -226,6 +226,7 @@ interface DayDao {
     @Query("SELECT * FROM chat_action WHERE message_id = :message") suspend fun actionsForMessage(message: String): List<ChatActionRow>
     @Query("SELECT * FROM chat_action WHERE id = :id") suspend fun action(id: String): ChatActionRow?
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAction(row: ChatActionRow)
+    @Insert suspend fun insertSlotLink(row: ChatActionRow)
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'stopped_reply'")
     suspend fun clearStoppedReply(message: String)
     @Query("UPDATE chat_action SET state = :state WHERE id = :id AND state = :previous")
