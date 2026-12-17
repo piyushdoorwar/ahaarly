@@ -2185,3 +2185,15 @@ in Profile (one editor); the Dashboard opens them rather than editing them. Chos
 putting targets on the Dashboard (two editors for one number) and over separate Save per page
 (lost edits when moving between pages). Terms impact: none.
 
+## 2026-12-17 Back returns to the previous tab; pages slide and tabs fade; design-tip guidance (NV-14, NB-01, NB-13, UC-11..21)
+
+The owner reported that Food log, then Profile, then Back landed on Chat, and that some back
+gestures shrink the page toward the centre from the four corners. The first was spec: NV-02
+said back from any tab returns to Chat. It now returns to the previous tab with a trail and
+each tab keeps its place (NV-14). The second was the library's default predictive back, which
+the 2026-12-13 NB-01 draft had even asked for; the owner disliked it, so NB-01 is a horizontal
+slide set explicitly for every route, and tab-to-tab changes fade (NB-13). The ten tips in the
+video are recorded as UC-11..UC-21 with what the app already met and what changes: the check
+mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose width on the site
+(UC-20). Terms impact: none.
+

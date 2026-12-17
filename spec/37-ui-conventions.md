@@ -99,3 +99,48 @@ third-party service changes.
   new release changes the stamp, so the edge fetches the new file at once. *(test: the admin
   pages reference each of the three assets with a `v` value)*
 
+## Interaction guidance (UC-11..UC-21, approved 2026-12-17)
+
+From a review of a "10 design tips for better UI/UX" video the owner shared. Each tip was
+checked against the app; this records what applies and what changed. They apply to the
+Android app, the UI preview, the site and `/admin` wherever the thing exists.
+
+- UC-11 **The main action stays in one place.** A page or flow has one primary action, pinned
+  in the footer above the tab bar (PR-14, MP-60, the review save), at the same width and
+  position on every step, so it does not jump when the content above it changes. Nothing else
+  on the page looks like it.
+- UC-12 **Labels sit with the field, always.** Every input has a visible label that stays
+  while the field is empty or filled; a placeholder is only an example or "Optional", never the
+  label. The shared outlined field with its label meets this; a field with only a placeholder
+  does not.
+- UC-13 **An error says what to do.** One short sentence that names the problem and the fix,
+  next to the field, with the input kept: "Enter calories between 500 and 10000", "Check your
+  connection, then retry". Never "Something went wrong", "Invalid" or a code alone. A
+  failure that blocks only part of the app says what still works.
+- UC-14 **Back and tabs keep my place.** Returning to a page by back or by a tab restores its
+  scroll position, selected day or segment, expanded sections and unsaved draft (NV-14, NB-07).
+- UC-15 **Multi-step flows show progress.** A flow of two or more steps shows "Step n of m"
+  in its header; a long operation shows determinate progress when the amount is known (Backup
+  already does). No current flow has more than one step; this governs new ones.
+- UC-16 **Selected is obvious without colour.** A selected chip or option shows a check mark
+  and a filled border as well as the tint, and TalkBack reads it as selected. Every chip in the
+  app goes through one shared chip so it cannot be missed. *(test: every `FilterChip` call in
+  the app is the shared chip)*
+- UC-17 **Destructive actions stand apart.** They are never beside the primary action, use the
+  `danger` colour as a text action, sit in their own section or after a gap (Account management,
+  Clear plan), and a one-way action names what it removes in its confirmation.
+- UC-18 **Empty states teach.** An empty page says what belongs there and offers the next
+  step, not "No data". Copy: saved foods "No saved foods yet. Tap + to add one."; drinks "No
+  drinks logged. Tap + to add one."; a food log day "Nothing logged for this day. Tell the chat
+  what you ate, or tap + to add food."; usage "No AI requests yet. They appear here after you
+  chat." *(test: those strings are the ones shown)*
+- UC-19 **A disabled button says why.** A disabled primary action shows the unmet condition
+  beside or under it (LK-27, PR-14, MP-65), read with the button. The one exception is a form
+  with no changes, which stays quiet (PR-14).
+- UC-20 **Reading text stays between 45 and 75 characters a line.** Page content is capped at
+  `ScreenContentWidth` in the app, and prose on the site, Terms and Privacy pages at about 70
+  characters (`72ch`); long free text in `/admin` wraps instead of widening a table (UC-05).
+- UC-21 **Terms impact: none.** Layout, copy and navigation only. *(Checked and already met:
+  UC-11 on Profile and the meal plan, UC-12 labels, UC-17 in Settings and `/admin`, whose
+  deletions already use a separate confirm page, and UC-19 Save reasons.)*
+

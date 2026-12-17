@@ -16,11 +16,25 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   screen and does not add a back step. The active tab has `aria-current="page"`, the accent
   colour and its label. Each tab is at least 48dp high, with an icon (Material Symbols,
   outlined) above a text label. Labels are always shown and grow with the Text setting,
-  from 12sp at default to 14sp at large text; they do not truncate. System back from any
-  other tab returns to Chat, and back from Chat leaves the app; the tabs visited in between
-  are not replayed. The bar also shows on Settings, which counts as part of the Profile tab
+  from 12sp at default to 14sp at large text; they do not truncate. System back from a
+  tab returns to the tab I was on before (NV-14), and back from Chat with nothing before it
+  leaves the app. The bar also shows on Settings, which counts as part of the Profile tab
   (as in the UI preview); pages opened from a tab screen, such as Credits, Backup or a food
   editor, hide it.
+- NV-14 **Back returns to where I was, and tabs keep their place** (approved 2026-12-17,
+  after the owner found that Food log, then Profile, then Back landed on Chat). The app keeps
+  a trail of the tabs I visited, with Chat as its base. Opening a tab adds it to the end of
+  the trail (moving it there if it is already in the trail); opening Chat clears the trail
+  back to Chat. System back and the back arrow on a tab's own page go to the previous tab in
+  the trail and drop the current one; with only Chat left, back leaves the app (NB-08).
+  Pages opened from a tab (Settings, Credits, a food editor) pop first, one per back (NB-04),
+  and a guard such as Profile's unsaved-edits question (PR-18) still asks first. While another
+  tab is open, a tab keeps its place: scroll position, the selected day or segment, an open
+  Profile page and its unsaved draft, and the planner chat. Returning by back or by tapping
+  the tab restores it; only the process being killed resets it (UC-14).
+  *(test: Chat, Food log, Profile, back lands on Food log, then Chat; reopening a tab already
+  in the trail moves it to the end; opening Chat clears the trail; a scrolled Food log is at
+  the same position after Profile and back)*
 - NV-03 **Chat header.** Revised 2026-12-17: **Menu** is on the left, a 48dp icon button
   with the Material Symbols `menu` icon, labelled "Menu", which opens the chat drawer
   (NV-04). The Ahaarly wordmark and the day label are centred. The credits ring (NV-12) is
@@ -153,7 +167,7 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.
 
-## Back navigation and screen transitions (NB-01..12, Draft 2026-12-13; not built)
+## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14; the rest Draft 2026-12-13, not built)
 
 The top-bar back arrow works through deep flows such as Settings, then Health Connect, but
 the system back gesture does not behave the same way: some pages slide, some fade, some
@@ -208,18 +222,25 @@ the "different place" report is most likely the double pop. Device check pending
 
 ### Requirements
 
-- NB-01 **One transition for every page change.** Every push and pop between full-screen
-  pages, whether `NavHost` routes or in-screen detail pages, uses the same transition, set
-  once on the `NavHost` (`enterTransition`, `exitTransition`, `popEnterTransition`,
-  `popExitTransition`, `predictivePopEnterTransition`, `predictivePopExitTransition`) and not
-  per route. The transition is Android's predictive back pattern (developer.android.com,
-  "Predictive back" design guide): the page being left scales from 100% to 90% while the page
-  underneath comes from 110% to 100%, with a fade through at 35% progress, using the
-  standard decelerate curve. Forward navigation uses the same parts the other way: the
-  new page scales from 90% to 100% and fades through over the page being left. The arrow pop runs it over 200 ms;
-  the gesture drives it by finger progress. No horizontal slide, no route-specific
-  animation, no `EnterTransition.None` for the page underneath. *(test: every route
-  registered in the `NavHost` resolves to the shared transition spec)*
+- NB-01 **One transition for every page change** (revised 2026-12-17). Every push and pop
+  between full-screen pages, whether `NavHost` routes or in-screen detail pages, uses the same
+  horizontal slide, set once on the `NavHost` (`enterTransition`, `exitTransition`,
+  `popEnterTransition`, `popExitTransition`, `predictivePopEnterTransition`,
+  `predictivePopExitTransition`) and not per route. Opening a page slides it in from the end
+  edge (the right in left-to-right layouts) over the page being left, which moves a quarter of
+  the width toward the start and dims slightly. Going back reverses it; the gesture drives it by
+  finger progress, so the page follows the finger, and the arrow pop runs it over 300 ms with
+  the standard easing. Right-to-left layouts mirror it, and an edge-right gesture mirrors it.
+  The 2026-12-13 text, a scale-down of the page toward the centre with the page underneath
+  growing from 110%, is withdrawn: the owner found it odd, and it is also the library default,
+  so the app sets the predictive transitions explicitly and never leaves the default. No page
+  is ever scaled, shrunk toward the centre or shown from the four corners. *(test: every route
+  registered in the `NavHost` resolves to the shared transition spec, and none of its
+  transitions uses a scale)*
+- NB-13 **Tabs fade, pages slide.** Switching between two tabs is not a step (NV-02), so it
+  uses a short fade through (the old page fades out in 90 ms, the new one in over 150 ms) with
+  no slide. A slide always means "deeper" (opening a page) or "back" (closing it). Reduced
+  motion follows NB-09. *(test: a tab-to-tab transition has no horizontal offset)*
 - NB-02 **Arrow and gesture do the same thing.** On every page the top-bar back arrow and
   the system back (gesture, three-button back, keyboard Escape where it already applies)
   call one handler per page, so they reach the same destination, run the same guards and
