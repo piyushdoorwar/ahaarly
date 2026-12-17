@@ -69,10 +69,10 @@ Status: Approved (Built and live: the backend API, PostgreSQL schema, container 
   (mode `0600`), so a rollback keeps the settings it was deployed with, and they take
   precedence over `runtime.env`. A setting left unset in GitHub keeps the VM's value.
   The initial role and node registration are one-time AWS bootstrap steps.
-- PB-08 Public traffic uses `https://ahaarly.piyushdoorwar.com`. Transfer DNS control
-  for `piyushdoorwar.com` from GoDaddy nameservers to Cloudflare (importing and
-  verifying all existing DNS records first; GoDaddy remains the registrar), route
-  `ahaarly.piyushdoorwar.com` to the Lightsail Cloudflare Tunnel (`127.0.0.1:8080`),
+- PB-08 Public traffic uses `https://ahaarly.com` (moved from
+  `ahaarly.piyushdoorwar.com` on 2026-12-17, spec 36). The domain is registered on and
+  its DNS runs at Cloudflare. Route `ahaarly.com` to the Lightsail Cloudflare Tunnel
+  (`127.0.0.1:8080`),
   enable Cloudflare-managed WAF rules, and protect `/admin` with Cloudflare Access.
   The existing website is served at `/`, the authenticated app and catalog API under
   `/api`, signed release assets under `/downloads`, and the operator metrics under

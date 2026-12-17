@@ -50,7 +50,7 @@ test("PB-08 / PB-09 / SU-03 / SU-04: home page hydrates download button, runs in
   const primaryDownload = page.locator("[data-download]").first();
   await expect(primaryDownload).toHaveAttribute(
     "href",
-    "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.2.3.apk"
+    "https://ahaarly.com/downloads/ahaarly-1.2.3.apk"
   );
   await expect(page.locator("[data-download-meta]").first()).toContainText("Version 1.2.3");
 
@@ -82,7 +82,7 @@ test("SU-03 / SU-05a: a GitHub apk_url still links the site's own APK copy", asy
   await page.goto("/");
   await expect(page.locator("[data-download]").first()).toHaveAttribute(
     "href",
-    "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.2.3.apk"
+    "https://ahaarly.com/downloads/ahaarly-1.2.3.apk"
   );
 });
 
@@ -103,7 +103,7 @@ for (const [scenario, manifest] of [
 test("WS-09/10: APK activation acknowledges request without claiming completion or changing geometry", async ({ page, baseURL }) => {
   guardExternalRequests(page, baseURL);
   // Native browser download event from a synthetic attachment; never fetch the real APK.
-  await page.route("https://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.2.3.apk", route => route.fulfill({
+  await page.route("https://ahaarly.com/downloads/ahaarly-1.2.3.apk", route => route.fulfill({
     contentType: "application/vnd.android.package-archive",
     headers: { "Content-Disposition": 'attachment; filename="fixture.apk"' },
     body: "fixture",

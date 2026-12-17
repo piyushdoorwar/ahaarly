@@ -14,7 +14,7 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
 
 - OB-01 Deploy a Cloudflare Worker (`telemetry/` in the repository, configured with the
   Cloudflare `cf` CLI / `cloudflare.config.ts`) routed on
-  `https://ahaarly.piyushdoorwar.com/telemetry/*` ahead of the Lightsail Tunnel route so
+  `https://ahaarly.com/telemetry/*` ahead of the Lightsail Tunnel route so
   telemetry ingestion stays reachable at Cloudflare's edge even when the Lightsail VM or
   tunnel is unavailable. Enable Workers Observability (`observability.enabled = true`,
   `observability.traces.enabled = true`) with structured JSON logs and bind two Workers
@@ -160,7 +160,7 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
   - **Queueing and upload:** store queued events in a bounded app-private buffer (at most
     100 events / `64 KB`, dropping oldest non-crash events first when full). Flush batches
     of up to 25 events over HTTPS strictly to
-    `https://ahaarly.piyushdoorwar.com/telemetry/v1/android` on startup (when a pending
+    `https://ahaarly.com/telemetry/v1/android` on startup (when a pending
     crash exists or events are due) and every 15 minutes during a continuous foreground
     session while enabled, with at most one upload attempt per interval except for a
     pending crash on startup. Respect the Worker body limit when forming batches and

@@ -72,7 +72,7 @@
     const notes = String(r.notes || "").trim();
     // SU-03: the site's own copy, not apk_url (the updater's GitHub asset, SU-05a).
     const apk = isLatest && latest && latest.version === r.version
-      ? `https://ahaarly.piyushdoorwar.com/downloads/ahaarly-${r.version}.apk` : "";
+      ? `https://ahaarly.com/downloads/ahaarly-${r.version}.apk` : "";
     return `<article class="release${isLatest ? " latest" : ""}">
       <div class="release-head">
         <h3>Ahaarly ${esc(r.version)}</h3>

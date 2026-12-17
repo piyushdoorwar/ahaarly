@@ -81,7 +81,7 @@ internal static class AdminAccess
     internal static bool SameOrigin(HttpRequest request, IConfiguration configuration, bool required)
     {
         var origin = request.Headers.Origin;
-        var expected = configuration["Admin:Origin"] ?? "https://ahaarly.piyushdoorwar.com";
+        var expected = configuration["Admin:Origin"] ?? "https://ahaarly.com";
         return origin.Count == 0 ? !required : origin.Count == 1 &&
             string.Equals(origin[0], expected, StringComparison.OrdinalIgnoreCase);
     }

@@ -300,7 +300,7 @@ The operator can also manage the catalog from an AI chat app of their choice (re
 label photo there, within that app's own allowance) through an MCP server, so adding
 products in bulk costs no Ahaarly AI tokens.
 
-- SC-24 A remote MCP server at `https://ahaarly.piyushdoorwar.com/admin/mcp`, behind the same
+- SC-24 A remote MCP server at `https://ahaarly.com/admin/mcp`, behind the same
   Cloudflare Access application and email allowlist as `/admin` (SC-11). Chat apps
   connect through [Cloudflare Access Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
   The origin validates the Access assertion on every request. An MCP service token may

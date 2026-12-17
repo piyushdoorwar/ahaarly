@@ -11,7 +11,7 @@
 | Search performance | Isolated 40k-row PostgreSQL benchmark passed, worst P95 57.11 ms, revision/retirement checks passed. Read-only live diagnostic not executed. | Live acceptance pending |
 | Native phone, TalkBack, light/dark | [Device checklist](nutrition-insights-device-acceptance.md) remains pending; automated checks are not a substitute. | Blocked |
 | Repository Terms | Section 8 contains experimental, non-FSSAI, missing-data, inaccuracy, no-reliance and opt-out wording. Version and review marker dated 2026-12-13, earlier than current commit date. | Operator review required |
-| Live Terms | Public URL https://ahaarly.piyushdoorwar.com/terms/ could not be retrieved by the verification tool; publication unconfirmed. | Blocked |
+| Live Terms | Public URL https://ahaarly.com/terms/ could not be retrieved by the verification tool; publication unconfirmed. | Blocked |
 | Legal acceptance | No operator approval of latest text or M11 lawyer-review evidence established in this task. | Blocked |
 | Explicit enablement | Release build default false, debug true; no authorization to enable. New CI/preflight/release-prepare policy guard fails closed on changes to the current declaration layout. | Disabled as intended |
 

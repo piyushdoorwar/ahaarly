@@ -27,20 +27,20 @@ class AuthCoreTest {
     }
 
     @Test fun `GA-05 only first-party HTTPS app API routes without query tokens are allowed`() {
-        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/auth/google"))
-        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/me"))
-        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/products/01234567890128"))
-        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/credits"))
-        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/credits/vouchers/redeem"))
-        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/credits/other"))
-        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/credits/vouchers/redeem/other"))
-        assertFalse(AuthUrls.isAllowedApiUrl("http://ahaarly.piyushdoorwar.com/api/v1/auth/google"))
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/v1/auth/google"))
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/v1/me"))
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/v1/products/01234567890128"))
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits"))
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/vouchers/redeem"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/other"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/vouchers/redeem/other"))
+        assertFalse(AuthUrls.isAllowedApiUrl("http://ahaarly.com/api/v1/auth/google"))
         assertFalse(AuthUrls.isAllowedApiUrl("https://evil.example/api/v1/auth/google"))
-        assertFalse(AuthUrls.isAllowedApiUrl("https://user@ahaarly.piyushdoorwar.com/api/v1/me"))
-        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/../admin"))
-        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/%2e%2e/admin"))
-        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/latest.json"))
-        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/me?token=secret"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://user@ahaarly.com/api/v1/me"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/v1/../admin"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/v1/%2e%2e/admin"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/latest.json"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/v1/me?token=secret"))
         assertFalse(AuthUrls.isAllowedApiUrl("not a url"))
     }
 

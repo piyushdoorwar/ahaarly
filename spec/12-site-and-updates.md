@@ -11,7 +11,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 ## Site
 
 - SU-01 Static site in `site/` (plain HTML, CSS, JS; no build step), served by the
-  Ahaarly backend container through Cloudflare at `https://ahaarly.piyushdoorwar.com/`
+  Ahaarly backend container through Cloudflare at `https://ahaarly.com/`
   (PB-06, PB-08), in the house style of my other product
   sites: DM Sans, light by default with dark tokens under `prefers-color-scheme`, Ahaarly
   green accent (DESIGN.md colours).
@@ -83,7 +83,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   "apk_url": "https://github.com/piyushdoorwar/ahaarly/releases/download/v0.0.2/ahaarly-0.0.2.apk",
   "apk_sha256": "<64 hex>",
   "apk_size": 1254439,
-  "notes_url": "https://ahaarly.piyushdoorwar.com/releases/",
+  "notes_url": "https://ahaarly.com/releases/",
   "notes": "Release notes markdown, at most 2000 characters"
 }
 ```
@@ -95,7 +95,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 - SU-08 Serve versioned signed APKs as attachments with their exact length, an ETag,
   byte-range support and `Cache-Control: public, max-age=31536000, immutable, no-transform`.
   Do not cache failed download responses. Cloudflare has an explicit cache rule limited
-  to GET/HEAD on `ahaarly.piyushdoorwar.com/downloads/ahaarly-*.apk`, respecting origin
+  to GET/HEAD on `ahaarly.com/downloads/ahaarly-*.apk`, respecting origin
   edge and browser TTL; manifests, API and admin paths are excluded. Verify full-file
   SHA-256, HTTP 206 byte ranges and warm-cache throughput of the site copy with
   `scripts/check_apk_download.sh`. Cache hits are not guaranteed across all edge locations.
@@ -103,7 +103,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 
 ## In-app update check
 
-- UP-01 The app fetches `https://ahaarly.piyushdoorwar.com/latest.json` at most once every
+- UP-01 The app fetches `https://ahaarly.com/latest.json` at most once every
   24 hours, on app start, in the foreground, and on demand from Settings > About ("Check
   for updates"). Plain HTTPS GET with `User-Agent: Ahaarly/<version>`; no identifiers, no
   cookies. Failures are silent except on the manual check. *(test: due-check policy)*
@@ -129,7 +129,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 - UP-06 Downloaded APKs are deleted after install, on failure, and on the next start.
 - UP-07 Settings > About has a "Check for updates automatically" switch (default on). Until
   the Settings screen exists (M2), the check is always on and the manual check is absent.
-- UP-08 Only `https://` URLs on `ahaarly.piyushdoorwar.com` (manifest and, for
+- UP-08 Only `https://` URLs on `ahaarly.com` (manifest and, for
   APK files under `/downloads/`, first-party APK download) and
   `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com`
   (APK, including redirects) are fetched; anything else is refused. *(test: URL allow-list)*

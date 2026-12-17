@@ -22,7 +22,7 @@ public sealed class CatalogAdminTests
     private const string Operator = "operator@example.com";
     private const string Issuer = "https://catalog-test.cloudflareaccess.com";
     private const string Audience = "catalog-admin-test";
-    private const string Origin = "https://ahaarly.piyushdoorwar.com";
+    private const string Origin = "https://ahaarly.com";
     private const string ProductUrl = "/api/v1/catalog/products/1234567890128";
     private const string EditUrl = "/admin/catalog/" + CatalogFixtures.Barcode;
     private const string ReviewUrl = "/admin/review/" + CatalogFixtures.Barcode;

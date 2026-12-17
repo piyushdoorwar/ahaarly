@@ -354,7 +354,7 @@ public sealed class AdminAiApplyTests
         var pairs = fields.Select(field => new KeyValuePair<string, string>(field.Contains('=') ? field.Split('=')[0] : "apply",
             field.Contains('=') ? field.Split('=')[1] : field)).ToList();
         var request = new HttpRequestMessage(HttpMethod.Post, $"{Page}/apply/{check}") { Content = new FormUrlEncodedContent(pairs) };
-        request.Headers.Add("Origin", "https://ahaarly.piyushdoorwar.com");
+        request.Headers.Add("Origin", "https://ahaarly.com");
         return admin.SendAsync(request);
     }
 

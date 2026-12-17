@@ -77,7 +77,7 @@ class ReleaseGeneratorTests(unittest.TestCase):
             self.assertEqual(latest["min_supported"], "0.2.3")
             # SU-05a: the updater downloads the GitHub asset; the site keeps its mirrored copy.
             self.assertEqual(latest["apk_url"], f"{root}/releases/download/v0.2.4/ahaarly-0.2.4.apk")
-            self.assertEqual(latest["notes_url"], "https://ahaarly.piyushdoorwar.com/releases/")
+            self.assertEqual(latest["notes_url"], "https://ahaarly.com/releases/")
             self.assertEqual(latest["apk_sha256"], apk_sha)
             self.assertEqual((pub / "downloads" / "ahaarly-0.2.4.apk").read_bytes(), apk_bytes)
             self.assertNotIn("html_url", releases[0])

@@ -83,7 +83,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 31, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count sum { visits } dimensions { date } } } } }\"}",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 31, filter: { requestHost: \\\"ahaarly.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count sum { visits } dimensions { date } } } } }\"}",
             "headers": [
               {
                 "key": "Content-Type",
@@ -148,7 +148,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 250, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { countryName } } } } }\"}",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 250, filter: { requestHost: \\\"ahaarly.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { countryName } } } } }\"}",
             "headers": [
               {
                 "key": "Content-Type",
@@ -244,7 +244,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 250, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { countryName } } } } }\"}",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 250, filter: { requestHost: \\\"ahaarly.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { countryName } } } } }\"}",
             "headers": [
               {
                 "key": "Content-Type",
@@ -309,7 +309,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 50, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { userAgentBrowser } } } } }\"}",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 50, filter: { requestHost: \\\"ahaarly.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { userAgentBrowser } } } } }\"}",
             "headers": [
               {
                 "key": "Content-Type",
@@ -374,7 +374,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 50, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { userAgentOS } } } } }\"}",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 50, filter: { requestHost: \\\"ahaarly.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { userAgentOS } } } } }\"}",
             "headers": [
               {
                 "key": "Content-Type",
@@ -439,7 +439,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 20, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { deviceType } } } } }\"}",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 20, filter: { requestHost: \\\"ahaarly.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { deviceType } } } } }\"}",
             "headers": [
               {
                 "key": "Content-Type",
@@ -504,7 +504,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 25, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { refererHost } } } } }\"}",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 25, filter: { requestHost: \\\"ahaarly.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { refererHost } } } } }\"}",
             "headers": [
               {
                 "key": "Content-Type",
@@ -569,7 +569,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 25, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { requestPath } } } } }\"}",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 25, filter: { requestHost: \\\"ahaarly.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { requestPath } } } } }\"}",
             "headers": [
               {
                 "key": "Content-Type",
@@ -634,7 +634,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\":\"{ viewer { zones(filter: { zoneTag: \\\"${CF_ZONE_ID}\\\" }) { rows: httpRequestsAdaptiveGroups(limit: 31, filter: { clientRequestHTTPHost: \\\"ahaarly.piyushdoorwar.com\\\", requestSource: \\\"eyeball\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count  dimensions { date } } } } }\"}",
+            "data": "{\"query\":\"{ viewer { zones(filter: { zoneTag: \\\"${CF_ZONE_ID}\\\" }) { rows: httpRequestsAdaptiveGroups(limit: 31, filter: { clientRequestHTTPHost: \\\"ahaarly.com\\\", requestSource: \\\"eyeball\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count  dimensions { date } } } } }\"}",
             "headers": [
               {
                 "key": "Content-Type",

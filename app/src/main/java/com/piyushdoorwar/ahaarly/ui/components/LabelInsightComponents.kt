@@ -79,7 +79,7 @@ internal fun FoodLabelInsights(food: MyFood, compact: Boolean = false,
         onOpenTerms = { uri.openUri(LABEL_INSIGHT_TERMS_URL) }, compact = compact)
 }
 
-internal const val LABEL_INSIGHT_TERMS_URL = "https://ahaarly.piyushdoorwar.com/terms/"
+internal const val LABEL_INSIGHT_TERMS_URL = "https://ahaarly.com/terms/"
 internal const val LABEL_INSIGHT_NOTE = "Experimental. Worked out by Ahaarly from the label values we hold, using published thresholds. It is not an FSSAI label or rating, and it can be wrong. If a value is missing or misread, a label may not show, so no label does not mean low. General information, not medical advice. Check the pack for the final word."
 
 internal fun showInsightRow(enabled: Boolean, result: InsightResult?, compact: Boolean): Boolean =

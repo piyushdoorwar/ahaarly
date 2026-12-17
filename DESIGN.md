@@ -1,6 +1,6 @@
 # DESIGN.md
 
-Ahaarly uses the green, quiet borders, and DM Sans of its own [product site](https://ahaarly.piyushdoorwar.com/).
+Ahaarly uses the green, quiet borders, and DM Sans of its own [product site](https://ahaarly.com/).
 The Android app and [local UI preview](ui-preview/README.md) are the reference for current screen structure and behavior. The public [website mock-up](site/index.html) illustrates these flows with fictional data (WS-13); keep it aligned when the header, composer, review or other advertised features change. Public and admin use the shared [web tokens](site/assets/tokens.css) with responsive section spacing, quiet cards and readable fields. Light and dark follow the system setting.
 
 All values live in `ui/theme/` as tokens. Composables use tokens only.

@@ -2,7 +2,7 @@
 # SU-08: measure the real public delivery path, not just localhost.
 # Run on the affected network. Two full GETs plus one range request; no credentials.
 set -euo pipefail
-origin=https://ahaarly.piyushdoorwar.com
+origin=https://ahaarly.com
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 curl --fail --silent --show-error --max-time 30 "$origin/latest.json" -o "$work/latest.json"
@@ -13,11 +13,11 @@ v = m["version"]
 assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v)
 # Releases before SU-05a name the site copy; later ones the GitHub asset.
 assert m["apk_url"] in (f"https://github.com/piyushdoorwar/ahaarly/releases/download/v{v}/ahaarly-{v}.apk",
-                        f"https://ahaarly.piyushdoorwar.com/downloads/ahaarly-{v}.apk")
+                        f"https://ahaarly.com/downloads/ahaarly-{v}.apk")
 assert re.fullmatch(r"[a-f0-9]{64}", m["apk_sha256"])
 assert isinstance(m["apk_size"], int) and m["apk_size"] > 0
 # SU-08 measures the site copy; the updater's GitHub asset is SU-05a.
-print(f"https://ahaarly.piyushdoorwar.com/downloads/ahaarly-{v}.apk", m["apk_sha256"], m["apk_size"], sep="\n")
+print(f"https://ahaarly.com/downloads/ahaarly-{v}.apk", m["apk_sha256"], m["apk_size"], sep="\n")
 PY
 )
 mapfile -t metadata <<< "$metadata_text"

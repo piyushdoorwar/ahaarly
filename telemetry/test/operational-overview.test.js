@@ -86,7 +86,7 @@ test("OB-L10 business snapshots are latest gauges, not summed events", () => {
     assert.match(p.targets[0].query, /index1 = 'business_totals'/);
     assert.match(p.targets[0].query, /ORDER BY timestamp DESC LIMIT 1/);
     assert.doesNotMatch(p.targets[0].query, /SUM\(/);
-    assert.ok(p.links.some(l => l.url === "https://ahaarly.piyushdoorwar.com/admin"));
+    assert.ok(p.links.some(l => l.url === "https://ahaarly.com/admin"));
   }
   assert.match(panel("Account capacity · latest daily snapshot").description,/unavailable until spec 24/);
 });

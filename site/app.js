@@ -28,7 +28,7 @@
         const version = latest?.version;
         if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) return;
         // SU-03: the website links its own copy; apk_url is the updater's GitHub asset (SU-05a).
-        const apk = `https://ahaarly.piyushdoorwar.com/downloads/ahaarly-${version}.apk`;
+        const apk = `https://ahaarly.com/downloads/ahaarly-${version}.apk`;
         const parts = [`Version ${latest.version}`];
         if (Number.isFinite(latest.apk_size) && latest.apk_size > 0) {
           parts.push(`${(latest.apk_size / 1048576).toFixed(1)} MB`);
@@ -68,7 +68,7 @@
     if (!link || event.defaultPrevented || event.button !== 0 ||
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const url = new URL(link.href, document.baseURI);
-    if (url.origin !== "https://ahaarly.piyushdoorwar.com" ||
+    if (url.origin !== "https://ahaarly.com" ||
         !/^\/downloads\/ahaarly-\d+\.\d+\.\d+\.apk$/.test(url.pathname)) return;
     const feedback = link.querySelector("[data-download-feedback]");
     if (!feedback) return;

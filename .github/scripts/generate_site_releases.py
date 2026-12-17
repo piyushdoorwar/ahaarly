@@ -16,7 +16,7 @@ from pathlib import Path
 REPO = os.environ.get("GITHUB_REPOSITORY", "piyushdoorwar/ahaarly")
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-PUBLIC_SITE = "https://ahaarly.piyushdoorwar.com"
+PUBLIC_SITE = "https://ahaarly.com"
 REPO_PATH = rf"https?://(?:(?:www\.)?github\.com/|api\.github\.com/repos/){re.escape(REPO)}"
 REPO_URL = rf"{REPO_PATH}(?:\.git)?(?:[/?#][^\s<>)\]]*)?(?=$|[\s<>)\]])"
 REPO_LINK = re.compile(rf"\[([^\]\n]+)\]\(<?{REPO_URL}>?\)", re.I)

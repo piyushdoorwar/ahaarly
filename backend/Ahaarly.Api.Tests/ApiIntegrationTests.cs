@@ -279,7 +279,7 @@ public sealed class ApiIntegrationTests
 
             Directory.CreateDirectory(Path.Combine(releaseDir, "downloads"));
             await File.WriteAllTextAsync(Path.Combine(releaseDir, "latest.json"),
-                """{"schema":1,"version":"0.2.4","apk_url":"https://ahaarly.piyushdoorwar.com/downloads/ahaarly-0.2.4.apk"}""");
+                """{"schema":1,"version":"0.2.4","apk_url":"https://ahaarly.com/downloads/ahaarly-0.2.4.apk"}""");
             await File.WriteAllTextAsync(Path.Combine(releaseDir, "releases.json"),
                 """[{"version":"0.2.4","tag":"v0.2.4"}]""");
             await File.WriteAllBytesAsync(Path.Combine(releaseDir, "downloads", "ahaarly-0.2.4.apk"),

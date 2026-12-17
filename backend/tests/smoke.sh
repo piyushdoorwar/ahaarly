@@ -36,10 +36,10 @@ apk = (tmp / "public" / "downloads" / "ahaarly-1.2.3.apk").read_bytes()
     "version": "1.2.3",
     "tag": "v1.2.3",
     "published_at": "2026-12-07T10:00:00Z",
-    "apk_url": "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.2.3.apk",
+    "apk_url": "https://ahaarly.com/downloads/ahaarly-1.2.3.apk",
     "apk_sha256": hashlib.sha256(apk).hexdigest(),
     "apk_size": len(apk),
-    "notes_url": "https://ahaarly.piyushdoorwar.com/releases/",
+    "notes_url": "https://ahaarly.com/releases/",
     "notes": "### Added\n- **Packaged food catalog** on PostgreSQL",
 }, indent=2) + "\n")
 (tmp / "public" / "current" / "releases.json").write_text(json.dumps([{

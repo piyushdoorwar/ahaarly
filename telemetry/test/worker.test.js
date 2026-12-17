@@ -37,7 +37,7 @@ function createTestEnv(overrides = {}) {
 }
 
 function jsonRequest(path, body, headers = {}) {
-  return new Request(`https://ahaarly.piyushdoorwar.com${path}`, {
+  return new Request(`https://ahaarly.com${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

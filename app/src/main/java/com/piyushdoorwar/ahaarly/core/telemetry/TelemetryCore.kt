@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 
 /** OB-05..OB-07: Pure-Kotlin wire models, allow-lists, and PII/secret scrubber for app telemetry. */
 object TelemetryConfig {
-    const val ENDPOINT = "https://ahaarly.piyushdoorwar.com/telemetry/v1/android"
+    const val ENDPOINT = "https://ahaarly.com/telemetry/v1/android"
     const val MAX_QUEUED_EVENTS = 100
     const val MAX_QUEUE_BYTES = 64 * 1024
     const val MAX_BATCH_SIZE = 25

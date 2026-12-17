@@ -34,8 +34,8 @@ Download the signed APK, allow the installation in Android, sign in with Google,
 
 ## Links
 
-- [Home](https://ahaarly.piyushdoorwar.com/)
-- [Releases](https://ahaarly.piyushdoorwar.com/releases/)
-- [Privacy policy](https://ahaarly.piyushdoorwar.com/privacy/)
-- [Terms of Service](https://ahaarly.piyushdoorwar.com/terms/)
-- [Account deletion](https://ahaarly.piyushdoorwar.com/delete-account/)
+- [Home](https://ahaarly.com/)
+- [Releases](https://ahaarly.com/releases/)
+- [Privacy policy](https://ahaarly.com/privacy/)
+- [Terms of Service](https://ahaarly.com/terms/)
+- [Account deletion](https://ahaarly.com/delete-account/)

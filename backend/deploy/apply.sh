@@ -48,7 +48,7 @@ start_api() {
     if [[ -f $directory/telemetry.secret ]]; then
         local TELEMETRY_BACKEND_SECRET AHAARLY_TELEMETRY_ENDPOINT AHAARLY_VERSION
         IFS= read -r TELEMETRY_BACKEND_SECRET < "$directory/telemetry.secret" || return 1
-        AHAARLY_TELEMETRY_ENDPOINT=https://ahaarly.piyushdoorwar.com/telemetry/v1/backend
+        AHAARLY_TELEMETRY_ENDPOINT=https://ahaarly.com/telemetry/v1/backend
         AHAARLY_VERSION=$(cat "$directory/tag")
         AHAARLY_VERSION=${AHAARLY_VERSION#v}
         export TELEMETRY_BACKEND_SECRET AHAARLY_TELEMETRY_ENDPOINT AHAARLY_VERSION

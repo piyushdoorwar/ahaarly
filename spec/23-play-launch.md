@@ -52,7 +52,7 @@ and are listed here.
 
 - PL-06 Brand verification of the OAuth consent screen in Google Cloud project
   `362336860135` is complete before the closed test (M10): app name **Ahaarly**, the app
-  logo, a support email, `piyushdoorwar.com` verified in Google Search Console (DNS
+  logo, a support email, `ahaarly.com` (spec 36 DM-05) and `piyushdoorwar.com` verified in Google Search Console (DNS
   record in Cloudflare), and the privacy policy (`/privacy/`) and terms (`/terms/`) links
   on that domain.
 - PL-07 The only Google API scope beyond sign-in is `drive.appdata` (BK-10), which Google
@@ -93,7 +93,7 @@ Re-read each Play Console form when filling it in; the questions change.
 ### Listing
 
 - PL-12 **App name:** Ahaarly. **Category:** Health & Fitness. **Contact:** a support
-  email and `https://ahaarly.piyushdoorwar.com`. **Privacy policy:** `/privacy/`. No ads.
+  email and `https://ahaarly.com`. **Privacy policy:** `/privacy/`. No ads.
 - PL-13 **Short description** (80 characters at most; this draft is 76):
 
   > Log Indian meals by chat or photo and save every nutrient to Health Connect.

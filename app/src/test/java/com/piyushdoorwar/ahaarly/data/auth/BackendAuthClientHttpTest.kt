@@ -500,7 +500,7 @@ class BackendAuthClientHttpTest {
     }
 
     @Test fun `RL-26 GA-05 production guard refuses unapproved origins before transport`() = runBlocking {
-        for (origin in listOf("http://ahaarly.piyushdoorwar.com", "https://example.invalid", "https://ahaarly.piyushdoorwar.com:444")) {
+        for (origin in listOf("http://ahaarly.com", "https://example.invalid", "https://ahaarly.com:444")) {
             val blocked = BackendAuthClient("1.2.3", BackendVersionGate("1.2.3"), origin)
             try { blocked.fetchMe(session); fail("Expected blocked host") }
             catch (e: IOException) { assertEquals("Blocked API host", e.message) }

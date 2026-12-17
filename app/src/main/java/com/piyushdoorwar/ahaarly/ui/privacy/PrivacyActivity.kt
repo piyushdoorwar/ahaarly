@@ -41,14 +41,14 @@ class PrivacyActivity : ComponentActivity() {
                 PrivacyScreen(onBack = { finish() }, onOpenSite = {
                     startActivity(Intent(Intent.ACTION_VIEW, PRIVACY_URL.toUri()))
                 }, onOpenDeletion = {
-                    startActivity(Intent(Intent.ACTION_VIEW, "https://ahaarly.piyushdoorwar.com/delete-account".toUri()))
+                    startActivity(Intent(Intent.ACTION_VIEW, "https://ahaarly.com/delete-account".toUri()))
                 })
             }
         }
     }
 
     private companion object {
-        const val PRIVACY_URL = "https://ahaarly.piyushdoorwar.com/privacy/"
+        const val PRIVACY_URL = "https://ahaarly.com/privacy/"
     }
 }
 

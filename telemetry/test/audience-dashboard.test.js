@@ -19,7 +19,7 @@ test("OB-L13 queries only aggregate data for the Ahaarly hostname and chosen tim
     assert.deepEqual(target.url_options.headers, [{ key: "Content-Type", value: "application/json" }]);
     assert.match(target.root_selector, /\$assert\(\$count\(errors\) = 0/);
     const { query } = JSON.parse(target.url_options.data);
-    assert.match(query, /ahaarly\.piyushdoorwar\.com/);
+    assert.match(query, /ahaarly\.com/);
     assert.ok(query.includes('datetime_geq: "${__from:date:iso}"'));
     assert.ok(query.includes('datetime_lt: "${__to:date:iso}"'));
     assert.ok(Number(query.match(/limit: (\d+)/)[1]) <= 250);

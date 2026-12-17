@@ -60,7 +60,7 @@ CF-11).
     leaves the saved item intact. Retry uses the same code. If the catalog has no match,
     show that result and return to the saved item on dismissal.
 - BC-04 When no saved food matches locally, request
-  `GET https://ahaarly.piyushdoorwar.com/api/v1/products/{barcode}` with
+  `GET https://ahaarly.com/api/v1/products/{barcode}` with
   `Authorization: Bearer <sessionToken>` from `SessionStore` (`GA-05`, strict HTTPS host
   check via `AuthUrls`, tokens never logged or placed in URLs). Show a non-blocking
   loading sheet ("Looking up barcode...") with **Cancel**.

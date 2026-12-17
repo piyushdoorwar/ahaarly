@@ -4,9 +4,9 @@ import java.net.URI
 
 /** UP-08: the only places the updater talks to. */
 object UpdateUrls {
-    const val MANIFEST_URL = "https://ahaarly.piyushdoorwar.com/latest.json"
+    const val MANIFEST_URL = "https://ahaarly.com/latest.json"
 
-    private val manifestHosts = setOf("ahaarly.piyushdoorwar.com")
+    private val manifestHosts = setOf("ahaarly.com")
     private val apkHosts = setOf(
         "github.com",
         "objects.githubusercontent.com",

@@ -5,7 +5,7 @@ Status: Approved (WS-13 current-app public content and public/admin shared visua
 [12 Site and updates](12-site-and-updates.md) (SU-01..SU-03, SU-05), this spec governs once
 approved.
 
-The public site at `https://ahaarly.piyushdoorwar.com/` no longer describes the app, keeps a
+The public site at `https://ahaarly.com/` no longer describes the app, keeps a
 Releases page nobody needs, reloads the whole page on every move between pages, and `/admin`
 looks like a different product. This spec records what was found and how to fix it.
 
@@ -56,7 +56,7 @@ Implementation note: server-rendered shell, shared tokens and locally served lic
   - `/releases/` and `/releases/index.html` answer `301` to `/#install`, so older apps' notes
     links and outside links still land somewhere useful.
   - The release workflow stops publishing `releases.json`; `latest.json` stays (UP-01) and its
-    `notes_url` becomes `https://ahaarly.piyushdoorwar.com/#install`.
+    `notes_url` becomes `https://ahaarly.com/#install`.
   - Header, footer, privacy page, 404 page, `sitemap.xml` and `llms.txt` drop the link.
   - The Download button's fallback when `latest.json` cannot be loaded is
     `/downloads/latest`, which the server answers with a `302` to the site's own APK for

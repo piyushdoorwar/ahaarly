@@ -3,7 +3,7 @@
 Implements [spec 21](../spec/21-observability.md) (`OB-01`, `OB-02`, `OB-07`, `OB-08`):
 
 - `src/index.js` and `src/scrubber.js`: Cloudflare Worker routed on
-  `https://ahaarly.piyushdoorwar.com/telemetry/*`, writing 90-day time-series events to
+  `https://ahaarly.com/telemetry/*`, writing 90-day time-series events to
   Workers Analytics Engine (`ahaarly_backend` and `ahaarly_android`) and scrubbed stack
   traces to Workers Logs.
 - `grafana/ahaarly-backend.json`: Grafana Cloud dashboard for Lightsail VM, `.NET 10`
@@ -21,9 +21,9 @@ Existing heartbeat rows retain their layout; filter by `index1` when querying.
 Import `grafana/ahaarly-website-audience.json` into Grafana Cloud after setup:
 
 1. Confirm Infinity is installed (plugin ID `yesoreyeram-infinity-datasource`). Create a **dedicated** Infinity data source named `Ahaarly Cloudflare Web Analytics`; do not change the shared default.
-2. In Cloudflare, create a separate token with **Account Analytics Read** for the site's account and **Zone Analytics Read** for the parent zone only. No write permissions. Enter the token directly in Grafana's secure Bearer token field, not in this repo, dashboard JSON, chat, or a panel header.
+2. In Cloudflare, create a separate token with **Account Analytics Read** for the site's account and **Zone Analytics Read** for the `ahaarly.com` zone only (spec 36 DM-08; add it to an existing token or create a new one). No write permissions. Enter the token directly in Grafana's secure Bearer token field, not in this repo, dashboard JSON, chat, or a panel header.
 3. Set Allowed hosts to `https://api.cloudflare.com`, use server-side requests and the JSONata backend parser. The dashboard sends POST requests to `https://api.cloudflare.com/client/v4/graphql`. GraphQL uses POST for reads.
-4. Import the dashboard, set the two constant variables `CF_ACCOUNT_ID` and `CF_ZONE_ID` to the correct IDs in Dashboard settings, and select the dedicated Infinity source. These are identifiers, not bearer credentials. Keep the dashboard restricted to operators.
+4. Import the dashboard, set the two constant variables `CF_ACCOUNT_ID` and `CF_ZONE_ID` to the correct IDs in Dashboard settings (`CF_ZONE_ID` is the `ahaarly.com` zone), and select the dedicated Infinity source. These are identifiers, not bearer credentials. Keep the dashboard restricted to operators.
 5. In Cloudflare's GraphQL settings/discovery API, verify `rumPageloadEventsAdaptiveGroups` for the account and `httpRequestsAdaptiveGroups` for the zone, including retention and max query duration. The Free zone HTTP adaptive dataset has at least 31 days of retention per current docs; do not assume the same for RUM. Use the default 7-day interval or shorten it if necessary. Avoid intervals exceeding 30 days or the smaller dataset limit.
 6. Run each panel for the same host and range as the Cloudflare dashboards; confirm daily values, country codes/map, top breakdowns, and edge request counts. Check a GraphQL error surfaces as an error, not zero traffic. Empty successful data is distinct from provider failure. Record live acceptance before marking OB-L13 Built.
 
@@ -167,7 +167,7 @@ npm --prefix telemetry test
 ## Deployment and runtime credentials
 
 1. Deploy `ahaarly-telemetry` (`cloudflare.config.ts`) to the Cloudflare account hosting
-   `piyushdoorwar.com`, routed on `ahaarly.piyushdoorwar.com/telemetry/*`. The deploy
+   `ahaarly.com`, routed on `ahaarly.com/telemetry/*`. The deploy
    tools are pinned in `package.json` (`cf` with Wrangler as its build tool). Use
    Node.js 24.22.0 or a newer release in the Node.js 24 series for these commands:
 

@@ -33,8 +33,8 @@ class TelemetryCoreTest {
         assertFalse(TelemetryConfig.isUploadEligibleVersion("0.0.0-dev"))
         assertFalse(TelemetryConfig.isUploadEligibleVersion("dev"))
         assertTrue(TelemetryConfig.isUploadEligibleVersion("0.3.3"))
-        assertTrue(TelemetryConfig.isAllowedEndpoint("https://ahaarly.piyushdoorwar.com/telemetry/v1/android"))
-        assertFalse(TelemetryConfig.isAllowedEndpoint("http://ahaarly.piyushdoorwar.com/telemetry/v1/android"))
+        assertTrue(TelemetryConfig.isAllowedEndpoint("https://ahaarly.com/telemetry/v1/android"))
+        assertFalse(TelemetryConfig.isAllowedEndpoint("http://ahaarly.com/telemetry/v1/android"))
     }
 
     @Test

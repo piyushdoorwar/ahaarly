@@ -333,7 +333,7 @@ jobs:
     steps:
       - name: Check public API, website and APK checksum
         run: |
-          origin=https://ahaarly.piyushdoorwar.com
+          origin=https://ahaarly.com
           apk="ahaarly-${RELEASE_TAG#v}.apk"
           fetch() {
             curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 "$@"
@@ -358,7 +358,7 @@ jobs:
             echo
             echo "- [Signed APK and AAB]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG)"
             echo "- Backend image: \`$RELEASE_IMAGE\`"
-            echo "- [Live website and APK download](https://ahaarly.piyushdoorwar.com/releases/)"
+            echo "- [Live website and APK download](https://ahaarly.com/releases/)"
             echo
             echo "The database migration, API health check and both public APK checksums passed."
           } >> "$GITHUB_STEP_SUMMARY"

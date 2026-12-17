@@ -67,7 +67,7 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   **Privacy Policy** links. Use Jetpack
   Credential Manager (`androidx.credentials` + `googleid`) with `serverClientId`
   set to the Web OAuth Client ID, exchange the Google ID token at
-  `https://ahaarly.piyushdoorwar.com/api/v1/auth/google` (strict HTTPS host check),
+  `https://ahaarly.com/api/v1/auth/google` (strict HTTPS host check),
   and encrypt the returned session token with Tink AEAD backed by Android Keystore
   (`SessionStore`). Never include the session token or ID token in logs, URLs, or
   backups (`BK-03`). *(test)*
@@ -281,7 +281,7 @@ Status: Built (GA-L1..GA-L8), in the app, the backend and the `/delete-account` 
   Google subject hash for 90 days (GA-L7); purge expired records daily and on sign-in.
   Automated review and deletion can follow later. Deleting an account also removes its
   ID from any pending catalog drafts (SC-10).
-- GA-L4 **Web deletion page (PL-Q4).** `https://ahaarly.piyushdoorwar.com/delete-account`
+- GA-L4 **Web deletion page (PL-Q4).** `https://ahaarly.com/delete-account`
   lets someone request deletion without the app, for Play's data deletion URL. The page
   uses the site's design and explains what is deleted (the Ahaarly account, its
   server-stored profile, and sessions) and what is not (data on the phone, backups in

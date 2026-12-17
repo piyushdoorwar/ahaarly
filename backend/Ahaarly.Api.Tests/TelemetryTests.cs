@@ -37,7 +37,7 @@ public sealed class TelemetryTests
         var disabledConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Telemetry:Endpoint"] = "http://ahaarly.piyushdoorwar.com/telemetry/v1/backend",
+                ["Telemetry:Endpoint"] = "http://ahaarly.com/telemetry/v1/backend",
                 ["Telemetry:Secret"] = "test-auth-value",
             })
             .Build();
@@ -46,7 +46,7 @@ public sealed class TelemetryTests
         var enabledConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Telemetry:Endpoint"] = "https://ahaarly.piyushdoorwar.com/telemetry/v1/backend",
+                ["Telemetry:Endpoint"] = "https://ahaarly.com/telemetry/v1/backend",
                 ["Telemetry:Secret"] = "test-auth-value",
                 ["Telemetry:Version"] = "0.3.3",
                 ["Telemetry:IntervalSeconds"] = "60",
@@ -226,7 +226,7 @@ public sealed class TelemetryTests
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:Catalog"] = "Data Source=:memory:",
-                    ["Telemetry:Endpoint"] = "https://ahaarly.piyushdoorwar.com/telemetry/v1/backend",
+                    ["Telemetry:Endpoint"] = "https://ahaarly.com/telemetry/v1/backend",
                     ["Telemetry:Secret"] = "unit-test-telemetry-key-987654",
                     ["Telemetry:Version"] = "0.3.3",
                     ["Telemetry:IntervalSeconds"] = "3600",
@@ -316,7 +316,7 @@ public sealed class TelemetryTests
     public void OB_04_builds_scrubbed_server_error_without_exception_message_barcodes_or_tokens()
     {
         var settings = new TelemetrySettings(
-            new Uri("https://ahaarly.piyushdoorwar.com/telemetry/v1/backend"),
+            new Uri("https://ahaarly.com/telemetry/v1/backend"),
             "unit-test-key",
             "production",
             "0.3.3",

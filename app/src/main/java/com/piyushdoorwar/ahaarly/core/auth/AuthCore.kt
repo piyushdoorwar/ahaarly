@@ -8,7 +8,7 @@ import kotlinx.serialization.json.Json
 
 object AuthConfig {
     const val WEB_CLIENT_ID = "362336860135-t916ki1gq06j0uqjff09rs9fj1gvlcp0.apps.googleusercontent.com"
-    const val ORIGIN_HOST = "ahaarly.piyushdoorwar.com"
+    const val ORIGIN_HOST = "ahaarly.com"
     const val BASE_URL = "https://$ORIGIN_HOST"
     const val NOTICE_NUTRITION_PROMPT = "nutrition_prompt_v1"
     const val NOTICE_QUICK_ENTRY = "quick_entry_v1"

@@ -24,8 +24,8 @@ export default defineConfig({
     },
     triggers: [
       triggers.fetch({
-        pattern: "ahaarly.piyushdoorwar.com/telemetry/*",
-        zone: "piyushdoorwar.com",
+        pattern: "ahaarly.com/telemetry/*",
+        zone: "ahaarly.com",
       }),
     ],
     env: {

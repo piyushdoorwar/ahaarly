@@ -163,7 +163,7 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
     usage** switch in Settings. When enabled, the app sends an anonymous random install ID
     (unlinked from the Google account), app and Android version, feature and Health Connect
     data-kind usage counts (without values), non-fatal error codes, and scrubbed crash stack
-    traces to Ahaarly's Cloudflare Worker (`ahaarly.piyushdoorwar.com/telemetry/*`), where
+    traces to Ahaarly's Cloudflare Worker (`ahaarly.com/telemetry/*`), where
     they are retained in Cloudflare for up to 90 days and viewed in Cloudflare and Grafana
     Cloud. Food and drink names, chat messages, photos, barcodes, Health Connect values,
     profile notes, Google account identity, session tokens, and the Anthropic API key are
@@ -175,7 +175,7 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
     only global aggregate counts of accounts, new registrations and 1/7/30-day activity
     to the existing authenticated telemetry receiver. No account or install IDs, location,
     health or chat information, or individual account activity leaves the database.
-  The same text is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/`
+  The same text is the public privacy policy at `https://ahaarly.com/privacy/`
   (SU-02), which adds one section about the website itself: no cookies, Cloudflare Web
   Analytics (cookieless, aggregate page views, SU-04), Google Fonts, served through
   Cloudflare from the Ahaarly server on AWS (PB-06, PB-08).
@@ -208,7 +208,7 @@ official release pages for the current stable version and pin it in
   retried with the same draft after a network failure or `5xx` without creating a second
   one (SC-07), and stopped, not retried, on `400`, `401` and the daily limit's `429` (SC-09).
   The base URL is injected only in tests; a test checks that a production client refuses
-  any host but `ahaarly.piyushdoorwar.com` over HTTPS (GA-05). *(test)*
+  any host but `ahaarly.com` over HTTPS (GA-05). *(test)*
   The real worker attempt now runs against the same loopback HTTP harness for
   opt-out, consent/owner changes, lookup recheck, absent session, network failure,
   identical retry body, accepted draft, existing product, terminal errors and

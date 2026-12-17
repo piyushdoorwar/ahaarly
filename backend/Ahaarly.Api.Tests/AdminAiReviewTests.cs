@@ -15,7 +15,7 @@ namespace Ahaarly.Api.Tests;
 public sealed class AdminAiReviewTests
 {
     internal const string Operator = "operator@example.com";
-    private const string Origin = "https://ahaarly.piyushdoorwar.com";
+    private const string Origin = "https://ahaarly.com";
 
     [Fact]
     public void AV_10_rule_checks_flag_inconsistent_per_100_values()
