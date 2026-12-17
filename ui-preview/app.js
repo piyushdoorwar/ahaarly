@@ -1160,8 +1160,12 @@ function close(all = false) {
   ui.modal = all ? null : ui.overlayHistory.pop() || null;
 }
 // Bottom tabs replace the history stack: a tab is a destination, not a step.
-function switchTab(page, data = {}) {
+function switchTab(page, data = {}, force = false) {
   if (page === ui.page && !ui.modal) return;
+  // NV-06 / PR-14: leaving Profile by a tab with unsaved edits asks first.
+  if (!force && ui.draftDesign && ui.page === "profile" && !ui.modal && V.dirtyPage(state, ui)) {
+    open("discardChanges", { tab: page, tabData: data }); return;
+  }
   rememberChatDraft();
   close(true);
   ui.history = [];
@@ -2047,7 +2051,7 @@ function dispatch(action) {
       }
       break;
     case "back": back(); break;
-    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
+    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.tab)switchTab(m.data.tab,m.data.tabData,true);else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
     case "togglePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)ui.termsGate.checked=!!a;break;
     case "declinePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)declineTermsFixture();break;
     case "acceptPreviewTerms": if(m.id==="termsAcceptance")startTermsFixture();break;

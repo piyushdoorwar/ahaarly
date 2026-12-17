@@ -184,7 +184,7 @@ async function run(){
     await compactInfo.click();
     await sheet.waitFor();
     await sheet.getByRole("button",{name:"Close"}).click();
-    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Chat",exact:true}).click();
     await app.getByRole("button",{name:"Add attachment",exact:true}).click();
     await app.getByRole("button",{name:"Use sample nutrition label",exact:true}).click();
     await app.getByRole("button",{name:"Add attachment",exact:true}).click();
@@ -306,8 +306,8 @@ async function run(){
     assert.equal(await saveProfile.isDisabled(),true);
     const nameField=app.getByRole("textbox",{name:"Name",exact:true});
     const originalName=await nameField.inputValue();
-    // PR-14 / LK-21: safe entry, keyboard cancellation and exact draft retention.
-    const profileBack=app.getByRole("button",{name:"Back",exact:true});
+    // PR-14 / LK-21 / NV-06: leaving Profile by a tab asks first, keyboard cancellation keeps the draft.
+    const profileBack=app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Chat",exact:true});
     const profileDiscard=app.getByRole("dialog",{name:"Discard changes?",exact:true});
     const keepEditing=profileDiscard.getByRole("button",{name:"Keep editing",exact:true});
     const focusedProfile=async locator=>assert.equal(await locator.evaluate(el=>el===document.activeElement),true);
@@ -357,9 +357,8 @@ async function run(){
     await select("connections","working");
     await saveProfile.click();
     await page.waitForFunction(()=>document.querySelector("#toast").textContent==="Profile saved locally"&&!document.querySelector("#toast").hidden);
-    await app.getByRole("button",{name:"Food log",exact:true}).click();
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Food log",exact:true}).click();
     await screenshot("food-log-600-dark-large");
-    await app.getByRole("button",{name:"Back",exact:true}).click();
     await openSettings();
     await app.getByRole("switch",{name:"Meal plan suggestion",exact:true}).click();
     await app.getByRole("switch",{name:"Meal plan suggestion",exact:true}).waitFor();
