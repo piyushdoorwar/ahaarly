@@ -28,74 +28,36 @@ import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
-import com.piyushdoorwar.ahaarly.data.db.PlanMealLink
 import com.piyushdoorwar.ahaarly.data.db.StoredMealPlan
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+/** MP-68: a plan card already in a chat stays visible for reference; plans now live in the Meal plan tab. */
 @Composable
-internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection, today: LocalDate,
-    action: ChatAction, discarded: Boolean, onDiscard: () -> Unit, onLog: (Int) -> Unit) {
+internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection) {
     val colors = LocalAhaarlyColors.current
     val plan = stored.plan
-    val targeted = action.planActionId == stored.id
-    val active = !discarded && projection.active(plan.foodDate.orEmpty())?.id == stored.id
     val date = runCatching { LocalDate.parse(plan.foodDate) }.getOrNull()
-    val replaced = stored.replacedBy != null || projection.active(plan.foodDate.orEmpty())?.id?.let { it != stored.id } == true
     Surface(modifier = Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, colors.border)) {
         Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-            Text("Meal plan · " + (date?.format(DateTimeFormatter.ofPattern("EEE, d MMM")) ?: plan.foodDate.orEmpty()),
+            Text("Earlier meal plan · " + (date?.format(DateTimeFormatter.ofPattern("EEE, d MMM")) ?: plan.foodDate.orEmpty()),
                 style = MaterialTheme.typography.titleMedium)
-            Text(if (discarded) "Discarded" else if (replaced) "Replaced" else if (plan.scope == "rest_of_day") "Rest of today" else "Full day",
-                color = colors.muted, style = MaterialTheme.typography.labelMedium)
-            plan.meals.forEachIndexed { index, meal ->
+            plan.meals.forEach { meal ->
                 HorizontalDivider(color = colors.border)
                 Text(meal.slot.replaceFirstChar(Char::uppercase), color = colors.accent, style = MaterialTheme.typography.labelMedium)
                 Text(meal.title, style = MaterialTheme.typography.titleMedium)
                 meal.items.forEach { item -> Text("${item.name} · ${item.portion}", style = MaterialTheme.typography.bodyMedium) }
-                val state = projection.state(PlanMealLink(stored.id, index))
-                val summary = "${displayAmount(meal.items.sumOf { it.calories }, "kcal")} kcal · ${displayAmount(meal.items.sumOf { it.protein }, "g")} g protein"
-                val feedback = mealPlanActionFeedback(state, active, date == today, action.busy,
-                    targeted && action.planMealIndex == index)
-                MealPlanActionRow(summary, meal.title, feedback) { onLog(index) }
+                Text("${displayAmount(meal.items.sumOf { it.calories }, "kcal")} kcal · ${displayAmount(meal.items.sumOf { it.protein }, "g")} g protein",
+                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
             HorizontalDivider(color = colors.border)
-            Text(if (plan.scope == "rest_of_day") "Day total (logged + planned)" else "Day total",
-                style = MaterialTheme.typography.titleMedium)
-            val energy = displayAmount(stored.dayCalories, "kcal")
-            val protein = stored.dayProtein?.let { displayAmount(it, "g") }
-            Text("$energy kcal" + (stored.targets.calories?.let { " / $it target" } ?: ""))
-            Text(if (protein == null) "Protein total unknown · planned ${displayAmount(plan.protein, "g")} g"
-                else "$protein g protein" + (stored.targets.protein?.let { " / $it target" } ?: ""))
-            if (plan.note.isNotBlank()) Text(plan.note, style = MaterialTheme.typography.bodyMedium)
-            Text("Estimates, not medical advice. Check ingredients, allergens and dietary suitability.",
-                color = colors.muted, style = MaterialTheme.typography.bodySmall)
-            if (active) {
-                HorizontalDivider(color = colors.border)
-                Text("Nothing is logged until you confirm a meal. Ask in chat to revise this plan.",
-                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                if (action.busy) Text(
-                    if (targeted) "Wait for this meal-plan action to finish." else "Wait for the current chat action to finish.",
-                    color = colors.muted, style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                TextButton(enabled = !action.busy, onClick = onDiscard, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(if (action.busy && targeted && action.planMealIndex == null) "Discarding plan…" else "Discard plan",
-                        color = colors.muted)
-                }
-                if (targeted && !action.busy) action.error?.let {
-                    Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                }
-            } else if (discarded) {
-                Text("Kept in chat for reference. Previously logged meals and separate reviews are unchanged.",
-                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
-            }
+            Text("Kept for reference. Plan and log meals in the Meal plan tab.", color = colors.muted,
+                style = MaterialTheme.typography.bodySmall)
         }
     }
 }
-
 
 /** LK-22/40: keep the action identifiable and reachable when a two-column row is too narrow. */
 @Composable

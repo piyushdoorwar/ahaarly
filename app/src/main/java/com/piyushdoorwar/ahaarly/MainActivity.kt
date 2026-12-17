@@ -337,6 +337,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             openDashboard = { goToTab(AppTab.DASHBOARD) },
+                            openMealPlan = { goToTab(AppTab.MEAL_PLAN) },
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
                             calorieTarget = { date -> preferences?.dashboard?.targetsOn(date)?.calories },
@@ -413,12 +414,7 @@ class MainActivity : ComponentActivity() {
                             telemetry.recordFeature("dashboard_opened", "dashboard")
                         }
                         DashboardScreen(dashboard, { selectTab(AppTab.PROFILE) },
-                            openPlan = { chatId, messageId ->
-                                if (!day.action.value.busy) {
-                                    day.openChat(chatId, messageId)
-                                    nav.popBackStack("day", inclusive = false)
-                                }
-                            }) { date ->
+                            openMealPlan = { goToTab(AppTab.MEAL_PLAN) }) { date ->
                             nav.navigate("food_log/$date")
                         }
                     }

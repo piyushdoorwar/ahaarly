@@ -31,7 +31,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -88,10 +87,11 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     private val _action = MutableStateFlow(DrinkAction())
     val action = _action.asStateFlow()
 
-    internal val mealPlans = combine(container.database.dayDao().observeMealPlanActions(),
-        container.database.dayDao().observeMealPlanEntries()) { actions, entries ->
-        MealPlanProjection(actions, entries)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MealPlanProjection())
+    /** MP-38/67: Today's plan reads the one fixed plan, never a chat. */
+    internal val fixedPlan = container.mealPlanStore.plan.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000),
+        com.piyushdoorwar.ahaarly.core.plan.FixedMealPlan())
+    internal val planStates = com.piyushdoorwar.ahaarly.data.db.fixedPlanStates(container.database.dayDao(), container.settings.values)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     fun meals(first: LocalDate, last: LocalDate) =
         container.database.dayDao().observeRange(first.toString(), last.toString())

@@ -177,6 +177,7 @@ fun DayScreen(
     openAiSetup: () -> Unit,
     openFoods: () -> Unit,
     openDashboard: () -> Unit,
+    openMealPlan: () -> Unit,
     openFoodLogFor: (String) -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
@@ -214,8 +215,8 @@ fun DayScreen(
     }
     val content by vm.content.collectAsStateWithLifecycle()
     val mealPlans by vm.mealPlans.collectAsStateWithLifecycle()
+    val fixedPlanExists = vm.fixedPlan.collectAsStateWithLifecycle().value.slots.isNotEmpty()
     val suggestionSettings by vm.mealSuggestionSettings.collectAsStateWithLifecycle()
-    val otherMealNutrition by vm.otherNutrition.collectAsStateWithLifecycle()
     // Spec 14: the totals strip follows the open default chat's day; a manual chat has none.
     val dayLog by remember(chat.daily) { chat.daily?.let(vm::log) ?: flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
@@ -746,9 +747,7 @@ fun DayScreen(
                             }
                             messageActions.firstOrNull { it.storedMealPlan() != null }?.let { row ->
                                 val plan = requireNotNull(row.storedMealPlan())
-                                MealPlanCard(plan, mealPlans ?: MealPlanProjection(), today, action,
-                                    discarded = row.state == "discarded", onDiscard = { vm.discardMealPlan(plan.id) },
-                                    onLog = { index -> vm.logPlannedMeal(plan.id, index) })
+                                MealPlanCard(plan, mealPlans ?: MealPlanProjection())
                             }
                             if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
                             Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
@@ -765,9 +764,8 @@ fun DayScreen(
                     JumpToLatestButton(Modifier.align(Alignment.BottomCenter)) { followLatest = true }
                 }
             }
-            val hasLoggedForPlan = logged.isNotEmpty() || otherMealNutrition.any { DayBoundary.dayOf(it.time.toInstant(), it.time.zone) == today }
             val suggestion = suggestionSettings?.let { (enabled, dismissed) ->
-                mealPlans?.let { mealPlanSuggestionText(today, chat.daily, enabled, dismissed, it, hasLoggedForPlan) }
+                mealPlanSuggestionText(today, chat.daily, enabled, dismissed, fixedPlanExists)
             }
             val labelEditor by vm.labelEditor.collectAsStateWithLifecycle()
             labelEditor?.takeIf { it.chatId == chat.id && it.draft == draft }?.let { editor ->
@@ -800,7 +798,7 @@ fun DayScreen(
                 barcodeFlowActive = barcodeOpen || barcodeMatch != null || labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
                 mealPlanAction = suggestion,
-                onMealPlan = { vm.sendPlanSuggestion(today, hasLoggedForPlan) },
+                onMealPlan = openMealPlan,
                 focusRequester = composerFocus, canStopReply = action.canStopReply,
                 creditBalance = creditBalance,
                 onViewCredits = openAiSetup,

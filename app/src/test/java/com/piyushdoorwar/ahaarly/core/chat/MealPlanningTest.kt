@@ -191,10 +191,10 @@ class MealPlanningTest {
     }
 
     @Test fun MP_20_schema_is_complete_non_strict_and_matches_catalog() {
-        val schema = Json.parseToJsonElement(File("src/main/assets/propose_meal_plan.json").readText()).jsonObject
+        val schema = Json.parseToJsonElement(File("src/main/assets/planner_meal_plan.json").readText()).jsonObject
         assertEquals("false", schema.getValue("strict").jsonPrimitive.content)
         val input = schema.getValue("input_schema").jsonObject
-        assertEquals(setOf("food_date", "scope", "meals", "note"), input.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet())
+        assertEquals(setOf("meals", "note"), input.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet())
         val meal = input.getValue("properties").jsonObject.getValue("meals").jsonObject.getValue("items").jsonObject
         val food = meal.getValue("properties").jsonObject.getValue("items").jsonObject.getValue("items").jsonObject
         val properties = food.getValue("properties").jsonObject

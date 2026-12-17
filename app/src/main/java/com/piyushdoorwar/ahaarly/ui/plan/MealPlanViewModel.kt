@@ -18,7 +18,7 @@ import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.MealPlanningContext
 import com.piyushdoorwar.ahaarly.data.db.PlanMealState
 import com.piyushdoorwar.ahaarly.data.db.recordUsage
-import com.piyushdoorwar.ahaarly.data.db.slotState
+import com.piyushdoorwar.ahaarly.data.db.fixedPlanStates
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -59,10 +58,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
 
     /** MP-66: derived from linked rows, so deleting the saved entries clears Logged. */
     val slotStates: StateFlow<Map<String, PlanMealState>> =
-        combine(dao.observeSlotLinks(), dao.observeSlotEntries(), container.settings.values) { links, entries, settings ->
-            val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault()).toString()
-            MealSlots.chosen(settings.aboutMe.foodPreferences.mealSlots).associateWith { slotState(it, today, links, entries) }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+        fixedPlanStates(dao, container.settings.values).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     fun ask(text: String) {
         val request = text.trim().take(600)

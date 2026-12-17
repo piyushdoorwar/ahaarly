@@ -230,7 +230,9 @@ class SettingsStore(private val context: Context) {
         return previous
     }
 
-    internal suspend fun restoreBackup(value: BackupPreferences, profile: BackupProfile, photo: String?) =
+    internal suspend fun restoreBackup(value: BackupPreferences, profile: BackupProfile, photo: String?) {
+        // MP-68: only a backup that carries a plan replaces the current one.
+        value.mealPlan?.let { restored -> FixedMealPlanStore(context).update { restored } }
         context.settingsStore.edit {
             // BK-22, ST-06: model and effort from older backups are ignored.
             it[photoDays] = value.photoDays
@@ -244,6 +246,7 @@ class SettingsStore(private val context: Context) {
             ))
             if (photo == null) it.remove(profilePhoto) else it[profilePhoto] = photo
         }
+    }
     suspend fun setShared(kind: HealthKind, on: Boolean) = context.settingsStore.edit {
         val current = it[shared].orEmpty()
         it[shared] = if (on) current + kind.key else current - kind.key

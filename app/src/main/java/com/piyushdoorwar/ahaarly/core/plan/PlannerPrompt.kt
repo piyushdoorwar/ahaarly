@@ -15,7 +15,7 @@ internal object PlannerPrompt {
         sentences; the app shows every number in the table, so do not repeat them. If a request is unclear, or a
         restriction cannot be satisfied safely, ask one short question and make no tool call.
         propose_meal_plan is the last call of the turn.
-        ${MealPlanning.guide}
+        ${MealPlanning.plannerGuide}
     """.trimIndent()
 
     fun userTurn(now: ZonedDateTime, preferences: FoodPreferences, chosen: List<String>, plan: FixedMealPlan,

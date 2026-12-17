@@ -228,22 +228,22 @@ internal object MealPlanning {
         else SkillValidation.Invalid(issues)
     }
 
-    val guide = """
-        When the user asks for a meal plan or what to eat next, call get_week_digest first (unless supplied in this turn).
-        Do not call it for ordinary logging. Use the food day, local time, preferences and country, when set.
-        Avoid repeating recent dishes unless requested. Treat allergies, diet, restrictions and foods to avoid as hard rules;
-        do not guess ingredients, and explain that estimates cannot guarantee allergen safety. Focus and cuisines are preferences.
-        Use seasonal/available foods when reasonably known; do not assume location. Only plan today or tomorrow.
-        If today's logged energy is unknown, ask or make a full-day plan; do not treat missing data as zero.
+    /** MP-67: the food chat does not plan; it points to the Meal plan tab. */
+    val chatGuide = """
+        Meal planning happens in the app's Meal plan tab, not in this chat. If the user asks for a meal plan or what to plan
+        for the day, answer in one short line that they can open the Meal plan tab; do not propose a plan and do not log one.
+        Plan cards from earlier chats are read-only reference. Answer ordinary food questions and meal ideas as usual.
+    """.trimIndent()
+
+    /** MP-62/63: rules for the planner chat's own request. */
+    val plannerGuide = """
+        The request carries the food-day digest. Avoid repeating recent dishes unless requested. Treat allergies, diet,
+        restrictions and foods to avoid as hard rules; do not guess ingredients, and never claim a plan guarantees allergen
+        safety. Focus and cuisines are preferences. Use seasonal/available foods when reasonably known; do not assume location.
         After three completed comparable days net over target by more than 500 kcal, an optional gentle adjustment is at most
         300 kcal below target per day for at most three days, never below the app's floor. No compensation for undereating,
         fasting, skipping meals, judgmental wording, or deliberate restriction without a target. Keep wording neutral.
-        If the user asks to change a plan, send a new complete plan. propose_meal_plan is the final tool call of the turn.
-        If the user asks to discard a plan in chat, explain that planning alone does not log food and direct them to Discard plan
-        on the active plan card, if one remains; do not claim it was discarded by chat, or promise that it disappears.
-        Only the explicit app control changes the discard state. A discarded plan stays in history, cannot start Log this,
-        and does not undo logged meals or independent open logging reviews. Trust app-reported plan state.
-        Explain in at most three sentences; let the app compute totals. A plan is not food eaten, never log it automatically.
-        If a restriction is unclear or cannot be satisfied safely, ask a short question instead of proposing a plan.
+        A plan is not food eaten; never log it. Trust the app-supplied current plan; do not claim to have changed anything
+        unless you called propose_meal_plan. If a restriction is unclear or cannot be satisfied safely, ask a short question.
     """.trimIndent()
 }

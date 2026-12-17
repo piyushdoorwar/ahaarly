@@ -55,7 +55,7 @@ class SkillContractTest {
         // CL-05f: the API's compiled grammar limit leaves room for one strict food-chat tool with the PK-06 label.
         val strict = setOf(RequestPlan.PROPOSAL_TOOL)
         val lookups = setOf("search_my_foods", "get_food_log", "get_health_data", "get_week_digest")
-        val validatedByApp = setOf(RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL)
+        val validatedByApp = setOf(RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL)
         assertTrue(strict.all { schema(it)["strict"]?.jsonPrimitive?.content == "true" })
         assertTrue((lookups + validatedByApp).all { schema(it)["strict"]?.jsonPrimitive?.content == "false" })
         assertEquals(strict, RequestPlan.logToolNames.filter { schema(it)["strict"]?.jsonPrimitive?.content == "true" }.toSet())

@@ -79,10 +79,11 @@ internal val dashboardDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE
 @Composable
 internal fun DashboardScreen(
     vm: DashboardViewModel, openProfile: () -> Unit,
-    openPlan: (chatId: String, messageId: String) -> Unit, openFoodLog: (LocalDate) -> Unit,
+    openMealPlan: () -> Unit, openFoodLog: (LocalDate) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val mealPlans by vm.mealPlans.collectAsStateWithLifecycle()
+    val fixedPlan by vm.fixedPlan.collectAsStateWithLifecycle()
+    val planStates by vm.planStates.collectAsStateWithLifecycle()
     val health by vm.health.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
     val sourceChoices = settings?.dashboardSources
@@ -264,12 +265,10 @@ internal fun DashboardScreen(
                                 connectionIcon(DashboardSource.NUTRITION)
                             }
                         }
-                        mealPlans.active(today.toString())?.let { plan ->
-                            item(key = "today-plan") {
-                                TodayPlanCard(plan, mealPlans, settings?.dashboard?.targetsOn(today)?.calories) {
-                                    openPlan(plan.chatId, plan.id)
-                                }
-                            }
+                        val planChosen = com.piyushdoorwar.ahaarly.core.plan.MealSlots.chosen(
+                            settings?.aboutMe?.foodPreferences?.mealSlots ?: com.piyushdoorwar.ahaarly.core.plan.MealSlots.all.toSet())
+                        if (fixedPlan.hasPlan(planChosen)) item(key = "today-plan") {
+                            TodayPlanCard(fixedPlan, planChosen, planStates, settings?.dashboard?.targetsOn(today)?.calories, openMealPlan)
                         }
                         item(key = "hydration") {
                             val point = metrics.getValue(DashboardMetric.FLUIDS).last()

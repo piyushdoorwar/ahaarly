@@ -236,6 +236,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal val mealPlans = combine(dao.observeMealPlanActions(), dao.observeMealPlanEntries()) { actions, entries ->
         MealPlanProjection(actions, entries)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    internal val fixedPlan = container.mealPlanStore.plan.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000),
+        com.piyushdoorwar.ahaarly.core.plan.FixedMealPlan())
     internal val mealSuggestionSettings = container.settings.values.map {
         it.mealPlanSuggestion to it.mealPlanDismissedDay
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -468,52 +470,21 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         send(turnId = null, choice = ChoiceAnswer(labels.joinToString(", "), values))
     }
 
-    internal fun logPlannedMeal(planId: String, index: Int) {
-        if (_action.value.busy) return
-        val projection = mealPlans.value ?: return
-        val plan = projection.active(actualToday().toString())?.takeIf { it.id == planId && it.chatId == _selected.value.id } ?: return
-        val meal = plan.plan.meals.getOrNull(index) ?: return
-        val link = PlanMealLink(planId, index)
-        if (projection.state(link) != PlanMealState.AVAILABLE) return
-        val text = "Had ${meal.slot} as planned: " + meal.items.joinToString(", ") { "${it.name} (${it.portion})" }
-        send(turnId = null, choice = null, plannedMeal = link, plannedText = text)
-    }
-
-    internal fun discardMealPlan(planId: String) {
-        val chat = _selected.value.id
-        runAction(status = "Discarding plan…", planActionId = planId) {
-            if (!container.chat.discardMealPlan(planId, chat))
-                showError("This plan is no longer active.")
-        }
-    }
-
-    internal fun sendPlanSuggestion(day: LocalDate, hasLogged: Boolean) {
-        if (_action.value.busy || day != actualToday() || _selected.value.daily != day) return
-        val (enabled, dismissed) = mealSuggestionSettings.value ?: return
-        val projection = mealPlans.value ?: return
-        val text = mealPlanSuggestionText(day, day, enabled, dismissed, projection, hasLogged) ?: return
-        send(turnId = null, choice = null, plannedText = text, nudge = true)
-    }
-
-    private fun send(turnId: String?, choice: ChoiceAnswer?, plannedMeal: PlanMealLink? = null, plannedText: String? = null, nudge: Boolean = false) {
+    private fun send(turnId: String?, choice: ChoiceAnswer?) {
         if (_action.value.busy) return
         dismissLabelEditor()
         dismissProductPhotoSelection()
         val chat = _selected.value
-        val draft = plannedText?.let { ChatDraft(text = it) } ?: choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
+        val draft = choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
-        val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null && plannedMeal == null && !nudge) else null
-        runAction(sending = true, status = if (nudge) planSuggestionFeedback(draft.text, true, true, null).label else null,
-            pendingSend = pending, planActionId = plannedMeal?.planId,
-            planMealIndex = plannedMeal?.mealIndex, planGenerationChatId = chat.id.takeIf { nudge }) {
+        val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null) else null
+        runAction(sending = true, pendingSend = pending) {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply && ReplyFailure.canRetry(it.reply_failure) } != true) {
                 return@runAction
             }
             val settings = container.settings.values.first()
             val now = ZonedDateTime.now()
-            if (nudge && (!settings.mealPlanSuggestion ||
-                    settings.mealPlanDismissedDay == DayBoundary.dayOf(now.toInstant(), now.zone).toString())) return@runAction
-            val quick = if (turnId == null && choice == null && plannedMeal == null && !nudge && draft.photos.isEmpty())
+            val quick = if (turnId == null && choice == null && draft.photos.isEmpty())
                 container.chat.quickRead(draft.text.trim(), settings, chat.daily, now) else null
             if (quick?.complete == true) {
                 container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
@@ -547,7 +518,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
             }
             val singleLabel = labelReads.singleOrNull()
-            if (turnId == null && choice == null && plannedMeal == null && !nudge && singleLabel != null) {
+            if (turnId == null && choice == null && singleLabel != null) {
                 if (container.chat.tryLocalLabelTurn(chat.id, chat.daily, draft.text.trim(), draft.photos,
                         settings, now, requireNotNull(pending).id) { singleLabel }) {
                     consumeComposerDraft(chat.id, draft)
@@ -564,7 +535,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val localHint = singleLabel?.reading?.let { label ->
                 com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry.hint(draft.text, label, sessionToken != null)
             }
-            if (turnId == null && choice == null && plannedMeal == null && !nudge && localHint != null) {
+            if (turnId == null && choice == null && localHint != null) {
                 _action.value = ChatAction(labelHint = localHint)
                 return@runAction
             }
@@ -581,17 +552,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 return@runAction
             }
             val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values,
-                requireNotNull(pending).id, plannedMeal, nudge, labelReads = labelReads)
+                requireNotNull(pending).id, labelReads = labelReads)
             _action.value = _action.value.copy(turnId = requestId)
-            if (nudge) {
-                try {
-                    container.settings.dismissMealPlanSuggestion(DayBoundary.dayOf(now.toInstant(), now.zone))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The durable request marker already suppresses the suggestion.
-                }
-            }
             if (turnId == null) {
                 val inputMode = when {
                     draft.photos.isNotEmpty() && draft.dictated -> "photo_and_dictation"
@@ -600,7 +562,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     else -> "text_only"
                 }
                 container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
-                if (choice == null && plannedMeal == null && !nudge) consumeComposerDraft(chat.id, draft)
+                if (choice == null) consumeComposerDraft(chat.id, draft)
             }
             val error = try {
                 val text = StringBuilder()
