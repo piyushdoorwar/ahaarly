@@ -156,15 +156,9 @@ internal class DayChatReplay(
                     JsonArray(listOf(RequestPlan.text(description)))
                 }
                 turn.role == "user" -> {
-                    val hydrated = if (index < history.lastIndex) {
-                        files.map { file ->
-                            RequestPlan.text(if (file.isFile) "[photo attached in earlier turn]" else "[photo removed]")
-                        }
-                    } else {
-                        files.map { file ->
-                            if (!file.isFile) return@map RequestPlan.text("[photo removed]")
-                            imageBlock(file)
-                        }
+                    val hydrated = files.map { file ->
+                        if (!file.isFile) return@map RequestPlan.text("[photo removed]")
+                        imageBlock(file)
                     }
                     // The first retained user turn cannot reference a tool from a dropped exchange.
                     val safeBlocks = if (hasMissing || index == 0) {
