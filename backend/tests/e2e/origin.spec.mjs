@@ -54,6 +54,13 @@ test("PB-08 / PB-09 / SU-03 / SU-04: home page hydrates download button, runs in
   );
   await expect(page.locator("[data-download-meta]").first()).toContainText("Version 1.2.3");
 
+  // WS-17: the site build uses vouchers; examples match the current review rows.
+  await expect(page.getByText(/redeem a voucher or add credits/i)).toHaveCount(0);
+  await expect(page.getByText(/redeem a voucher in the app for credits/i)).toBeVisible();
+  await expect(page.locator("#review .review-head b")).toHaveText("Review and save");
+  await expect(page.locator("#review .rt tbody")).not.toContainText("12:40");
+  await expect(page.locator("#mockSheet .sheet-body")).not.toContainText("12:40");
+
   // Interactive hero phone mock-up flow
   await page.locator("#mockReview").click();
   await expect(page.locator("#screen")).toHaveClass(/reviewing/);
