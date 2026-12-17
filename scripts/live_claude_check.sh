@@ -14,16 +14,17 @@ fi
 if [[ -z "${JAVA_HOME:-}" && -d "$HOME/.local/share/jdk/jdk-21.0.13.1+2" ]]; then
   export JAVA_HOME="$HOME/.local/share/jdk/jdk-21.0.13.1+2"
 fi
-out="$(mktemp)"
-trap 'rm -f "$out"' EXIT
+result=app/build/test-results/testSiteDebugUnitTest/TEST-com.piyushdoorwar.ahaarly.claude.LiveClaudeContractTest.xml
+rm -f "$result"   # a stale file from an earlier run must never pass
 set +e
 AHAARLY_LIVE_CLAUDE_KEY="${!var}" ./gradlew --no-daemon testSiteDebugUnitTest \
   --tests 'com.piyushdoorwar.ahaarly.claude.LiveClaudeContractTest' --rerun -i \
-  | grep -E 'CL-05f|CL-09b|PASSED|FAILED|SKIPPED|rejected|BUILD|tests completed' | tee "$out"
+  | grep -E 'CL-05f|CL-09b|PASSED|FAILED|SKIPPED|rejected|BUILD|tests completed'
 status="${PIPESTATUS[0]}"
 set -e
-# A run in which every live test is skipped still ends BUILD SUCCESSFUL; the guard turns that into a failure.
+# A run in which every live test is skipped still ends BUILD SUCCESSFUL; the guard reads the
+# JUnit result file and turns that into a failure.
 guard=()
 [[ "${AHAARLY_LIVE_HISTORY_EXPERIMENT:-}" == "1" ]] && guard+=(--experiment)
-python3 scripts/check_live_claude_output.py "${guard[@]}" < "$out" || exit 1
+python3 scripts/check_live_claude_output.py "$result" "${guard[@]}" || exit 1
 exit "$status"

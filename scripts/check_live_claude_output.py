@@ -1,27 +1,37 @@
 #!/usr/bin/env python3
-"""CL-05f guard: read the filtered Gradle output of the live Claude check on stdin and fail
-when the check did not really run.
+"""CL-05f guard: read Gradle's JUnit result file for the live Claude check and fail when the
+check did not really run.
 
 A plain `gradle test` run reports BUILD SUCCESSFUL when every live test is skipped (no key
 set), which once let a release preflight pass without calling Claude. This passes only when
-at least one live test PASSED, nothing FAILED, and nothing was SKIPPED except the opt-in
-CL-09b experiment (skipped unless AHAARLY_LIVE_HISTORY_EXPERIMENT=1; pass --experiment
-to require it too). Prints test names and counts only, never request or response bodies.
+at least one live test passed, nothing failed or errored, and nothing was skipped except the
+opt-in CL-09b experiment (skipped unless AHAARLY_LIVE_HISTORY_EXPERIMENT=1; pass
+--experiment to require it too). A missing result file fails. Prints test names and counts
+only, never request or response bodies.
+
+Usage: check_live_claude_output.py RESULT.xml [--experiment]
 """
-import re
+import os
 import sys
+import xml.etree.ElementTree as ET
 
 EXPERIMENT = "CL-09b"
-RESULT = re.compile(r"LiveClaudeContractTest\s*>\s*(?P<name>.+?)\s+(?P<state>PASSED|FAILED|SKIPPED)\s*$")
 
 
-def check(text: str, experiment: bool = False) -> list[str]:
+def check(xml_text: str, experiment: bool = False) -> list[str]:
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as e:
+        return [f"the result file is not valid JUnit XML ({e})"]
     passed, failed, skipped = [], [], []
-    for line in text.splitlines():
-        m = RESULT.search(line.strip())
-        if not m:
-            continue
-        {"PASSED": passed, "FAILED": failed, "SKIPPED": skipped}[m["state"]].append(m["name"])
+    for case in root.iter("testcase"):
+        name = case.get("name", "?")
+        if case.find("failure") is not None or case.find("error") is not None:
+            failed.append(name)
+        elif case.find("skipped") is not None:
+            skipped.append(name)
+        else:
+            passed.append(name)
     problems = []
     if failed:
         problems.append(f"{len(failed)} live test(s) failed: " + "; ".join(failed))
@@ -38,7 +48,15 @@ def check(text: str, experiment: bool = False) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    problems = check(sys.stdin.read(), experiment="--experiment" in argv)
+    paths = [a for a in argv if not a.startswith("--")]
+    if len(paths) != 1:
+        print("usage: check_live_claude_output.py RESULT.xml [--experiment]", file=sys.stderr)
+        return 2
+    if not os.path.isfile(paths[0]):
+        print(f"CL-05f guard: no result file at {paths[0]}; the live tests did not run.", file=sys.stderr)
+        return 1
+    with open(paths[0], encoding="utf-8") as f:
+        problems = check(f.read(), experiment="--experiment" in argv)
     for problem in problems:
         print(f"CL-05f guard: {problem}", file=sys.stderr)
     if not problems:
