@@ -51,9 +51,6 @@ import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
-import com.piyushdoorwar.ahaarly.ui.components.MessageWithActions
-import com.piyushdoorwar.ahaarly.ui.components.PhotoThumbnail
-import com.piyushdoorwar.ahaarly.ui.components.PhotoViewer
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing

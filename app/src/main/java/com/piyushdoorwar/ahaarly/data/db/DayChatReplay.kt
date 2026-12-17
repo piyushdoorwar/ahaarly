@@ -3,10 +3,10 @@ package com.piyushdoorwar.ahaarly.data.db
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.barcode.PhotoProductLookup
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
-import com.piyushdoorwar.ahaarly.core.chat.Lookups
 import com.piyushdoorwar.ahaarly.core.chat.MealPlanning
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
-import com.piyushdoorwar.ahaarly.core.chat.SavedFoodEvidence
+import com.piyushdoorwar.ahaarly.core.lookup.Lookups
+import com.piyushdoorwar.ahaarly.core.model.SavedFoodEvidence
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import java.io.File
 import java.util.Base64
@@ -123,7 +123,7 @@ internal class DayChatReplay(
             }
     }
 
-    private fun imageBlock(file: File): JsonObject = buildJsonObject {
+    internal fun imageBlock(file: File): JsonObject = buildJsonObject {
         put("type", "image")
         put("source", buildJsonObject {
             put("type", "base64")

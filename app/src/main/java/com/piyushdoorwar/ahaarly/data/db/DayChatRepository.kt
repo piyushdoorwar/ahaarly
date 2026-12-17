@@ -1087,6 +1087,8 @@ class DayChatRepository(
     private fun replay(history: List<ChatMessage>, retention: Int): List<JsonObjectMessage> =
         replayHelper.replay(history, retention)
 
+    private fun imageBlock(file: File): JsonObject = replayHelper.imageBlock(file)
+
     /** SK-11, SK-25, SK-26: Claude picks saved foods by ID; problems go back to Claude, not to the chat. */
     private fun EstimatedFood.toEntry(
         index: Int, messageId: String, fallback: LocalDate, now: ZonedDateTime, library: List<FoodReference>,

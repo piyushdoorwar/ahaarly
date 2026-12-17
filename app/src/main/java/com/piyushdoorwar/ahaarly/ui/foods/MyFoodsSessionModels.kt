@@ -2,14 +2,14 @@ package com.piyushdoorwar.ahaarly.ui.foods
 
 import com.piyushdoorwar.ahaarly.core.barcode.CaptureSource
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
+import com.piyushdoorwar.ahaarly.core.barcode.LabelPhotoGate
 import com.piyushdoorwar.ahaarly.core.barcode.ScanFirstCapture
-import com.piyushdoorwar.ahaarly.core.chat.LabelPhotoGate
-import com.piyushdoorwar.ahaarly.core.chat.RecordIds
+import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
-import com.piyushdoorwar.ahaarly.data.db.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.ui.day.ChatAction
 import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
