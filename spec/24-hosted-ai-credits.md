@@ -481,4 +481,4 @@ USD prices are `numeric(12,6)`.
   server claims it atomically, so a double click or a replay applies the action once.
 - HA-87 A hosted AI request that is cancelled by the client or times out is settled at
   the hold estimate when no output was measured (HA-14). A request dropped before the first
-  byte can therefore cost the whole estimate. Terms clauses 6 and 9 say so.
+  byte can therefore cost the whole estimate. Terms clause 9 says so, and the privacy page says that mail to ahaarly.com passes through Cloudflare Email Routing (DM-12).
