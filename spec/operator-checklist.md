@@ -86,10 +86,10 @@ store secrets here.
 |---|---|---|---|
 | D1 | Register `ahaarly.com` on Cloudflare Registrar (1 year, auto-renew on, zone Active) | Operator | Done |
 | D2 | Cloudflare for `ahaarly.com` (DM-04): tunnel ingress, proxied apex record, `www` redirect, zone settings, APK cache rule, `ahaarly.com/telemetry/*` Worker route, and `ahaarly.com/admin*` added to the existing Access application (audience unchanged). Checked 2026-12-17: `/api/health`, `/latest.json`, `/`, `/privacy/`, APK download, `/telemetry/health` answer on the new host; `www` redirects; `/admin` answers 401 as on the old host | Dev through the Cloudflare connector | Done 2026-12-17 |
-| D3 | Search Console: add `ahaarly.com` (a DNS TXT record), linked to the Play account (DM-05). The TXT record is already in the zone; confirm the property shows Verified | Operator | Open (confirm) |
+| D3 | Search Console: `ahaarly.com` Domain property verified (2026-12-17) (DM-05) | Operator | Done 2026-12-17 |
 | D4 | Implementation commit: host in app, site, backend, scripts, workflows, tests, specs, README, Terms and privacy wording (DM-02, DM-07..10). Android, backend, telemetry and release-generator tests pass | Dev | Done 2026-12-17 (`61230d46`); not yet released |
 | D5 | Telemetry Worker route: added through the API on 2026-12-17, and `telemetry/cloudflare.config.ts` now names it, so the next `npx cf deploy` keeps it and drops the old route (DM-04) | Dev | Done (route live; config deploys with the next Worker change) |
-| D6 | Google Cloud: authorised domain, consent screen links, Web client JavaScript origin (DM-05). May restart brand verification | Operator | Open |
+| D6 | Google Cloud (project `ahaarly`): consent screen home, privacy and terms links on `ahaarly.com`, `ahaarly.com` authorised (with `piyushdoorwar.com` kept), `https://ahaarly.com` added to the Web client's JavaScript origins (DM-05); both saved 2026-12-17. Watch whether brand verification restarts | Operator | Done 2026-12-17 (brand verification state to watch) |
 | D7 | Release: Terms review date, preflight, tag, watch until Verify passes on `ahaarly.com` (RL-21..23) | Dev and Operator | Open |
 | D8 | Install the new build on the operator's phone; then remove the old tunnel route, old telemetry route and old Access destination (DM-03) | Operator | Open |
 | D9 | Play Console: website, privacy and support URLs with the first Play upload (DM-06) | Operator | Open |
