@@ -24,10 +24,18 @@ internal sealed class AdminFormIdempotencyCache(TimeProvider time)
                 if (exp < now) _seen.TryRemove(k, out _);
         }
         var key = $"{actor}:{scope}:{requestId.Trim()}";
-        if (_seen.TryGetValue(key, out var existing) && existing >= now)
-            return false;
-        _seen[key] = now + Ttl;
-        return true;
+        // Atomic claim: two concurrent posts with the same request id must not both proceed.
+        while (true)
+        {
+            if (_seen.TryAdd(key, now + Ttl))
+                return true;
+            if (!_seen.TryGetValue(key, out var existing))
+                continue;
+            if (existing >= now)
+                return false;
+            if (_seen.TryUpdate(key, now + Ttl, existing))
+                return true;
+        }
     }
 
     internal void Release(string actor, string scope, string? requestId)
