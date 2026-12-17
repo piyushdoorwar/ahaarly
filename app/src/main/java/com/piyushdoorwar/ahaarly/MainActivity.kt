@@ -14,6 +14,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -26,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +49,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.model.MyFood
@@ -58,6 +68,9 @@ import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsScreen
 import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsViewModel
 import com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity
 import com.piyushdoorwar.ahaarly.ui.settings.ProfileScreen
+import com.piyushdoorwar.ahaarly.ui.components.AppBottomBar
+import com.piyushdoorwar.ahaarly.ui.components.AppTab
+import com.piyushdoorwar.ahaarly.ui.plan.MealPlanScreen
 import com.piyushdoorwar.ahaarly.ui.settings.HostedAiIntroScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupRecoveryScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupScreen
@@ -242,10 +255,38 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Continue") } },
                         dismissButton = { TextButton(onClick = closeNutritionPrompt) { Text("Not now") } })
                 }
+                // NV-01/NV-02: the five tabs. A tab replaces the screen above Chat, so Back from any
+                // other tab returns to Chat and Back from Chat leaves the app.
+                val currentEntry by nav.currentBackStackEntryAsState()
+                val currentRoute = currentEntry?.destination?.route
+                val activeTab = tabFor(currentRoute)
+                var profileLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
+                val goToTab: (AppTab) -> Unit = { tab ->
+                    val route = tabRoute(tab)
+                    when {
+                        route == null -> { nav.popBackStack("day", inclusive = false) }
+                        route == currentRoute -> Unit
+                        // Settings is a step inside Profile: the Profile tab returns to it, edits intact.
+                        tab == AppTab.PROFILE && currentRoute == "settings" -> nav.popBackStack("profile", inclusive = false)
+                        else -> nav.navigate(checkNotNull(route)) {
+                            popUpTo("day")
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                val selectTab: (AppTab) -> Unit = { tab ->
+                    // NV-06: leaving Profile by a tab asks first when it has unsaved edits.
+                    if (currentRoute == "profile" && tab != AppTab.PROFILE) profileLeave = { goToTab(tab) }
+                    else goToTab(tab)
+                }
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides (BuildConfig.LABEL_INSIGHTS_AVAILABLE && preferences?.showLabelInsights == true),
                 ) {
-                Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background)) {
+                // The bar pads itself for the navigation bar and keyboard, so the screens above it do not.
+                Box(Modifier.weight(1f).fillMaxWidth()
+                    .then(if (activeTab != null) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                        else Modifier)) {
                 NavHost(
                     nav,
                     startDestination = "day",
@@ -259,7 +300,7 @@ class MainActivity : ComponentActivity() {
                         } else DefaultNavTransitions.predictivePopExitTransition(this, edge)
                     },
                 ) {
-                    composable("day") { entry ->
+                    val chatDestination: @Composable (NavBackStackEntry) -> Unit = { entry ->
                         LaunchedEffect(Unit) {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("day_chat")
                         }
@@ -277,12 +318,21 @@ class MainActivity : ComponentActivity() {
                         BackHandler(enabled = backToLog != null) { backToLog?.invoke() }
                         DayScreen(
                             day, updates,
-                            openSettings = { nav.navigate("settings") },
-                            openProfile = { nav.navigate("profile") },
+                            openSettings = {
+                                // NV-06: Settings opened from chat sits inside the Profile tab.
+                                goToTab(AppTab.PROFILE)
+                                nav.navigate("settings")
+                            },
+                            openProfile = { goToTab(AppTab.PROFILE) },
                             requestNutritionPermission = { askForNutrition = true },
                             openAiSetup = { nav.navigate("credits") },
-                            openFoods = { nav.navigate("my_foods") },
-                            openDashboard = { nav.navigate("dashboard") },
+                            openFoods = {
+                                nav.navigate("my_foods") {
+                                    popUpTo("day")
+                                    launchSingleTop = true
+                                }
+                            },
+                            openDashboard = { goToTab(AppTab.DASHBOARD) },
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
                             calorieTarget = { date -> preferences?.dashboard?.targetsOn(date)?.calories },
@@ -292,8 +342,6 @@ class MainActivity : ComponentActivity() {
                             bottleMl = preferences?.dashboard?.bottleMl,
                             showQuickNotice = preferences?.quickNoticeSeen == false,
                             onQuickNoticeSeen = { settings.markQuickNoticeSeen(auth::syncLocalProfile) },
-                            profileName = preferences?.profileName.orEmpty(),
-                            profilePhoto = preferences?.profilePhoto?.let(settings::profilePhoto),
                             healthAvailable = healthAvailable,
                             hydrationSync = preferences?.hydrationSync == true,
                             onUnauthorized = auth::rejectSession,
@@ -313,6 +361,9 @@ class MainActivity : ComponentActivity() {
                             openFoodFromEntry = openEntryFood,
                         )
                     }
+                    composable("day") { entry -> chatDestination(entry) }
+                    // A chat opened from the Food log for another day; Back returns to the log.
+                    composable("day_from_log") { entry -> chatDestination(entry) }
                     composable("food_log/{date}") { entry ->
                         val date = LocalDate.parse(requireNotNull(entry.arguments?.getString("date")))
                         FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
@@ -321,21 +372,42 @@ class MainActivity : ComponentActivity() {
                             onOpenAffectedDay = { affected ->
                                 val original = day.selected.value.id
                                 day.openChat("day:$affected")
-                                nav.navigate("day")
+                                nav.navigate("day_from_log")
                                 nav.currentBackStackEntry?.savedStateHandle?.set("return_to_log_chat", original)
                             },
                             onOpenChat = { origin ->
                                 day.openChat(origin.chat_id, origin.id)
                                 nav.popBackStack("day", inclusive = false)
-                            }) { nav.popFrom(entry) }
+                            },
+                            onBack = { nav.popFrom(entry) },
+                            onMyFoods = { nav.navigate("my_foods") { popUpTo("day"); launchSingleTop = true } })
                     }
-                    composable("dashboard") { entry ->
+                    // NV-05: the Food log tab opens today's log, with no Back arrow.
+                    composable("food_log") {
+                        val today by day.today.collectAsStateWithLifecycle()
+                        FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
+                            day = today, hydrationSync = preferences?.hydrationSync == true,
+                            onSaveEntry = { openEntryFood(it, null) },
+                            onOpenAffectedDay = { affected ->
+                                val original = day.selected.value.id
+                                day.openChat("day:$affected")
+                                nav.navigate("day_from_log")
+                                nav.currentBackStackEntry?.savedStateHandle?.set("return_to_log_chat", original)
+                            },
+                            onOpenChat = { origin ->
+                                day.openChat(origin.chat_id, origin.id)
+                                nav.popBackStack("day", inclusive = false)
+                            },
+                            onBack = null,
+                            onMyFoods = { nav.navigate("my_foods") { popUpTo("day"); launchSingleTop = true } })
+                    }
+                    composable("dashboard") {
                         LaunchedEffect(Unit) {
                             val telemetry = (application as AhaarlyApp).container.telemetry
                             telemetry.setActiveScreen("dashboard")
                             telemetry.recordFeature("dashboard_opened", "dashboard")
                         }
-                        DashboardScreen(dashboard, { nav.popFrom(entry) }, { nav.navigate("profile") },
+                        DashboardScreen(dashboard, { selectTab(AppTab.PROFILE) },
                             openPlan = { chatId, messageId ->
                                 if (!day.action.value.busy) {
                                     day.openChat(chatId, messageId)
@@ -345,11 +417,12 @@ class MainActivity : ComponentActivity() {
                             nav.navigate("food_log/$date")
                         }
                     }
-                    composable("my_foods") { entry ->
+                    composable("my_foods") {
                         LaunchedEffect(Unit) {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("my_foods")
                         }
-                        MyFoodsScreen(foods, updates, { nav.popFrom(entry) }, auth::rejectSession,
+                        MyFoodsScreen(foods, updates, onBack = null, onFoodLog = { goToTab(AppTab.FOOD_LOG) },
+                            onUnauthorized = auth::rejectSession,
                             creditBalance = credits.summary?.balanceCredits,
                             onViewCredits = { nav.navigate("credits") },
                             openChat = { ref, seed, labelPhoto, confirmedMiss ->
@@ -431,14 +504,23 @@ class MainActivity : ComponentActivity() {
                     composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
                     composable("profile") { entry ->
                         ProfileScreen(settings, signedIn.account.email, onBack = { nav.popFrom(entry) },
+                            openSettings = { nav.navigate("settings") },
+                            leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
                             updateNotice = updateRequired?.let { requirement ->
                                 { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
                             },
-                            onSaved = {
-                                auth.syncLocalProfile()
-                                nav.popFrom(entry)
-                            },
+                            // NV-06: saving keeps me on Profile.
+                            onSaved = { auth.syncLocalProfile() },
                         )
+                    }
+                    // NV-07: the Meal plan tab, a placeholder that lists plans from my chats.
+                    composable("meal_plan") {
+                        MealPlanScreen(day, planInChat = { goToTab(AppTab.CHAT) }, openPlan = { chatId, messageId ->
+                            if (!day.action.value.busy) {
+                                day.openChat(chatId, messageId)
+                                goToTab(AppTab.CHAT)
+                            }
+                        })
                     }
                     composable("backup") { entry ->
                         val chatAction by day.action.collectAsStateWithLifecycle()
@@ -471,6 +553,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 }
+                activeTab?.let { AppBottomBar(it, selectTab) }
+                }
                 }
             }
         }
@@ -502,6 +586,25 @@ class MainActivity : ComponentActivity() {
 }
 
 private val settingsBackRoutes = setOf("settings", "credits", "voucher_redemption", "health_connect")
+
+/** NV-01: which tab a route belongs to; pages opened from a tab screen hide the bar. */
+internal fun tabFor(route: String?): AppTab? = when (route) {
+    "day", "day_from_log" -> AppTab.CHAT
+    "dashboard" -> AppTab.DASHBOARD
+    "food_log", "food_log/{date}", "my_foods" -> AppTab.FOOD_LOG
+    "meal_plan" -> AppTab.MEAL_PLAN
+    "profile", "settings" -> AppTab.PROFILE
+    else -> null
+}
+
+/** The root route of each tab; Chat is the start destination itself. */
+internal fun tabRoute(tab: AppTab): String? = when (tab) {
+    AppTab.CHAT -> null
+    AppTab.DASHBOARD -> "dashboard"
+    AppTab.FOOD_LOG -> "food_log"
+    AppTab.MEAL_PLAN -> "meal_plan"
+    AppTab.PROFILE -> "profile"
+}
 
 /** NB-07: pop only when the page asking is still the top of the back stack. A page that is
  *  already leaving stays drawn and takes taps during its exit transition; a second tap on its

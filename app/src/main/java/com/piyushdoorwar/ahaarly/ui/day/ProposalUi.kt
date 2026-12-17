@@ -53,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -104,22 +105,26 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
     val shares = summary.macroShares
     Column(modifier.fillMaxWidth().background(colors.background)) {
         Column(Modifier.padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                FlowRow(Modifier.weight(1.35f), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
-                    itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(Numbers.text(summary.kcal, "kcal"),
+            // NV-09: one row; at large text it scrolls sideways rather than wrapping.
+            val scrolls = LocalDensity.current.fontScale > 1f
+            Row(if (scrolls) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (scrolls) AhaarlySpacing.l else AhaarlySpacing.s),
+                verticalAlignment = Alignment.CenterVertically) {
+                Row(if (scrolls) Modifier else Modifier.weight(1.35f), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(Numbers.text(summary.kcal, "kcal"), maxLines = 1, softWrap = false,
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = colors.ink)
-                    Text("kcal", style = MaterialTheme.typography.labelMedium, color = colors.muted)
-                    if (calorieTarget != null) Text("of ${Numbers.text(calorieTarget.toDouble(), "kcal")}",
+                    Text("kcal", style = MaterialTheme.typography.labelMedium, color = colors.muted, maxLines = 1, softWrap = false)
+                    if (calorieTarget != null) Text("of ${Numbers.text(calorieTarget.toDouble(), "kcal")}", maxLines = 1, softWrap = false,
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = colors.muted)
                 }
                 listOf("Protein", "Carbs", "Fat").forEachIndexed { index, label ->
-                    Column(Modifier.weight(1f)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Column(if (scrolls) Modifier else Modifier.weight(1f)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).background(series[index], CircleShape))
-                            Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                            Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                         }
-                        Text(Numbers.withUnit(amounts[index], "g"), color = colors.ink,
+                        Text(Numbers.withUnit(amounts[index], "g"), color = colors.ink, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                     }
                 }

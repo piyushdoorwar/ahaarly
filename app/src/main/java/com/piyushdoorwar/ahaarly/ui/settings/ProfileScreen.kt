@@ -30,10 +30,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
 import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
+import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import kotlinx.serialization.json.Json
 import androidx.compose.runtime.setValue
@@ -79,8 +81,9 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun ProfileScreen(
-    vm: SettingsViewModel, email: String, onBack: () -> Unit,
-    updateNotice: (@Composable () -> Unit)? = null, onSaved: () -> Unit = onBack,
+    vm: SettingsViewModel, email: String, onBack: () -> Unit, openSettings: () -> Unit,
+    updateNotice: (@Composable () -> Unit)? = null, onSaved: () -> Unit = {},
+    leaveRequest: (() -> Unit)? = null, onLeaveHandled: () -> Unit = {},
 ) {
     val preferences by vm.settings.collectAsStateWithLifecycle()
     val action by vm.profileAction.collectAsStateWithLifecycle()
@@ -131,6 +134,8 @@ fun ProfileScreen(
         steps.trim() != dashboardTargets.steps?.toString().orEmpty() ||
         notes.trim() != saved.notes.trim() || foodPreferences != saved.foodPreferences
     var discard by rememberSaveable { mutableStateOf(false) }
+    // NV-06: where to go once unsaved edits are discarded; null means the usual Back.
+    var leaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val backOpener = remember { FocusRequester() }
     val discardFocus = rememberModalFocusOwner()
     discardFocus.RestoreWhenClosed(discard)
@@ -143,10 +148,24 @@ fun ProfileScreen(
             } else onBack()
         }
     }
+    // NV-06: leaving Profile by a tab asks first when there are unsaved edits, as Back does.
+    LaunchedEffect(leaveRequest) {
+        val leave = leaveRequest ?: return@LaunchedEffect
+        onLeaveHandled()
+        if (action.busy) return@LaunchedEffect
+        if (dirty) {
+            discardFocus.capture(backOpener)
+            leaveAction = leave
+            discard = true
+        } else leave()
+    }
     BackHandler(enabled = (dirty || action.busy) && !choosePhoto && !photoActions && !pickerPending && !discard) { requestBack() }
     val fieldColors = ahaarlyOutlinedFieldColors()
-    SettingsPage("Profile", requestBack, groupSpacing = AhaarlySpacing.xl,
-        backModifier = Modifier.focusRequester(backOpener), footer = {
+    SettingsPage("Profile", null, groupSpacing = AhaarlySpacing.xl, actions = {
+        // NV-06: Settings opens from the gear on the right of the Profile header.
+        HeaderIcon(AppIcons.settings, "Settings", Modifier.focusRequester(backOpener),
+            enabled = !action.busy, onClick = openSettings)
+    }, footer = {
         action.error?.let { Text(it, color = colors.warning,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         val feedback = if (action.busy) action.pending ?: "Please wait…" else blockReason
@@ -249,8 +268,8 @@ fun ProfileScreen(
         }
     }
     if (discard) ProfileDiscardDialog(
-        onKeepEditing = { discard = false },
-        onDiscard = { discard = false; onBack() },
+        onKeepEditing = { discard = false; leaveAction = null },
+        onDiscard = { discard = false; val leave = leaveAction ?: onBack; leaveAction = null; leave() },
     )
     if (photoActions) ProfilePhotoActions(
         hasPhoto = photo != null, busy = action.busy,

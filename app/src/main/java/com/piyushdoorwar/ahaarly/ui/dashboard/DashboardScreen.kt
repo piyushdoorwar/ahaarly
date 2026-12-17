@@ -78,7 +78,7 @@ internal val dashboardDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE
 
 @Composable
 internal fun DashboardScreen(
-    vm: DashboardViewModel, onBack: () -> Unit, openProfile: () -> Unit,
+    vm: DashboardViewModel, openProfile: () -> Unit,
     openPlan: (chatId: String, messageId: String) -> Unit, openFoodLog: (LocalDate) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -151,7 +151,8 @@ internal fun DashboardScreen(
             }
         }
     }
-    val goBack: () -> Unit = { if (detail != null) detail = null else onBack() }
+    // NV-08: the Dashboard tab is a destination with no Back arrow; Back only closes a detail view.
+    val goBack: () -> Unit = { detail = null }
     BackHandler(detail != null, onBack = goBack)
     if (detail == DashboardSource.HYDRATION) {
         DrinkLogScreen(vm, selectedDay, today, zone, localDrinks, externalDrinks, settings,
@@ -197,7 +198,7 @@ internal fun DashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(dashboardSectionSpacing(detail, period)),
                 ) {
                     if (detail == null) {
-                        pageBand("Dashboard", "Nutrition, hydration and activity", goBack)
+                        pageBand("Dashboard", "Nutrition, hydration and activity", null)
                         item(key = "period") {
                             DashboardPeriodPicker(period) {
                                 period = it
@@ -297,7 +298,7 @@ internal fun DashboardScreen(
                         }
                     }
                 }
-                if (detail != DashboardSource.NUTRITION) PinnedPageBar("Dashboard", list, goBack, modifier = Modifier.align(Alignment.TopCenter))
+                if (detail != DashboardSource.NUTRITION) PinnedPageBar("Dashboard", list, if (detail == null) null else goBack, modifier = Modifier.align(Alignment.TopCenter))
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

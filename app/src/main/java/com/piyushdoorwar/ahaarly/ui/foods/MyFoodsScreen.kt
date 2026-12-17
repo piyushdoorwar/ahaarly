@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import com.piyushdoorwar.ahaarly.ui.components.FoodTabSwitch
 import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
@@ -94,7 +95,7 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 
 @Composable
 fun MyFoodsScreen(
-    vm: MyFoodsViewModel, updates: UpdateViewModel, onBack: () -> Unit, onUnauthorized: (Int, String) -> Unit,
+    vm: MyFoodsViewModel, updates: UpdateViewModel, onBack: (() -> Unit)?, onFoodLog: () -> Unit, onUnauthorized: (Int, String) -> Unit,
     openChat: (FoodReference?, MyFood?, Boolean, Boolean) -> Unit,
     resumeChat: () -> Unit = {},
     openSeeding: () -> Unit = {},
@@ -197,6 +198,8 @@ fun MyFoodsScreen(
                 contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 pageBand("My Foods", "Find and manage your saved foods", onBack, actions)
+                // NV-05: the same switch as on the Food log, with My Foods chosen.
+                item(key = "food-switch") { FoodTabSwitch(myFoods = true, onFoodLog = onFoodLog, onMyFoods = {}) }
                 item {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = AhaarlySpacing.xs),
                         colors = ahaarlyOutlinedFieldColors(), label = { Text("Search saved foods") }, singleLine = true)

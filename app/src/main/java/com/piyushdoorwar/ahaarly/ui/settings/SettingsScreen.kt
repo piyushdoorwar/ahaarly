@@ -386,9 +386,9 @@ fun HostedAiIntroScreen(onRedeemVoucher: () -> Unit, onSkip: () -> Unit) {
 
 @Composable
 internal fun SettingsPage(
-    title: String, onBack: () -> Unit, band: String? = null,
+    title: String, onBack: (() -> Unit)?, band: String? = null,
     footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = AhaarlySpacing.m,
-    backModifier: Modifier = Modifier, items: LazyListScope.() -> Unit,
+    backModifier: Modifier = Modifier, actions: @Composable () -> Unit = {}, items: LazyListScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
@@ -400,8 +400,10 @@ internal fun SettingsPage(
                 Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically,
             ) {
-                HeaderIcon(AppIcons.back, "Back", backModifier, onClick = onBack)
-                Text(title, style = MaterialTheme.typography.titleLarge)
+                // NV-06: Profile is a tab's own screen, so it has no Back arrow.
+                if (onBack != null) HeaderIcon(AppIcons.back, "Back", backModifier, onClick = onBack)
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                actions()
             }
             HorizontalDivider(color = colors.border)
         }
@@ -411,10 +413,10 @@ internal fun SettingsPage(
                 contentPadding = if (band == null) PaddingValues(AhaarlySpacing.l) else PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(groupSpacing),
             ) {
-                if (band != null) pageBand(title, band, onBack)
+                if (band != null) pageBand(title, band, onBack, actions)
                 items()
             }
-            if (band != null) PinnedPageBar(title, list, onBack, modifier = Modifier.align(Alignment.TopCenter))
+            if (band != null) PinnedPageBar(title, list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
         if (footer != null) Column(
             Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)

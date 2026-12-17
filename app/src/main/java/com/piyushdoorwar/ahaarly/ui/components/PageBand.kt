@@ -57,7 +57,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 internal fun LazyListScope.pageBand(
-    title: String, description: String, onBack: () -> Unit, actions: @Composable () -> Unit = {},
+    title: String, description: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit = {},
 ) {
     item(key = "page-band") {
         val colors = LocalAhaarlyColors.current
@@ -80,7 +80,8 @@ internal fun LazyListScope.pageBand(
             CompositionLocalProvider(LocalContentColor provides colors.onBand, LocalHeaderIconColor provides colors.onBand) {
                 Row(Modifier.fillMaxWidth().padding(AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                     verticalAlignment = Alignment.CenterVertically) {
-                    HeaderIcon(AppIcons.back, "Back", onBack)
+                    // NV-02: a tab's own screen is a destination and has no Back arrow.
+                    if (onBack != null) HeaderIcon(AppIcons.back, "Back", onBack)
                     CompactInfoGroup(Modifier.weight(1f)) {
                         Text(buildAnnotatedString {
                             append(title.substringBefore(' '))
@@ -100,7 +101,7 @@ internal fun LazyListScope.pageBand(
 
 @Composable
 internal fun PinnedPageBar(
-    title: String, state: LazyListState, onBack: () -> Unit,
+    title: String, state: LazyListState, onBack: (() -> Unit)?,
     modifier: Modifier = Modifier, subtitle: String? = null, actions: @Composable () -> Unit = {},
 ) {
     val colors = LocalAhaarlyColors.current
@@ -112,7 +113,7 @@ internal fun PinnedPageBar(
         Row(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)
             .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.xs), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
             verticalAlignment = Alignment.CenterVertically) {
-            HeaderIcon(AppIcons.back, "Back", onBack)
+            if (onBack != null) HeaderIcon(AppIcons.back, "Back", onBack)
             CompactInfoGroup(Modifier.weight(1f)) {
                 Text(title, Modifier.semantics { heading() }, color = colors.ink, style = MaterialTheme.typography.titleLarge)
                 if (subtitle != null) Text(subtitle, color = colors.muted, style = MaterialTheme.typography.bodySmall)

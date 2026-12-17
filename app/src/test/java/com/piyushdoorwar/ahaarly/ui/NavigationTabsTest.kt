@@ -1,0 +1,32 @@
+package com.piyushdoorwar.ahaarly.ui
+
+import com.piyushdoorwar.ahaarly.tabFor
+import com.piyushdoorwar.ahaarly.tabRoute
+import com.piyushdoorwar.ahaarly.ui.components.AppTab
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class NavigationTabsTest {
+    @Test fun `NV-01 five tabs in fixed order with Chat in the centre`() {
+        assertEquals(listOf("Dashboard", "Food log", "Chat", "Meal plan", "Profile"), AppTab.entries.map { it.label })
+        assertEquals(AppTab.CHAT, AppTab.entries[2])
+    }
+
+    @Test fun `NV-02 each tab root belongs to its own tab and Chat is the start screen`() {
+        AppTab.entries.forEach { tab -> assertEquals(tab, tabFor(tabRoute(tab) ?: "day")) }
+        assertNull(tabRoute(AppTab.CHAT))
+    }
+
+    @Test fun `NV-05 NV-06 My Foods and dated logs stay on Food log, Settings stays on Profile`() {
+        assertEquals(AppTab.FOOD_LOG, tabFor("my_foods"))
+        assertEquals(AppTab.FOOD_LOG, tabFor("food_log/{date}"))
+        assertEquals(AppTab.PROFILE, tabFor("settings"))
+        assertEquals(AppTab.CHAT, tabFor("day_from_log"))
+    }
+
+    @Test fun `NV-02 pages opened from a tab screen hide the bar`() {
+        listOf("credits", "backup", "food_editor_chat", "usage", "health_connect", "voucher_redemption", "catalog_seed", null)
+            .forEach { assertNull(tabFor(it)) }
+    }
+}

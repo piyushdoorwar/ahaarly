@@ -74,6 +74,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
+import com.piyushdoorwar.ahaarly.ui.components.FoodTabSwitch
 import com.piyushdoorwar.ahaarly.ui.components.FoodSourceIcon
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
@@ -97,7 +98,7 @@ fun FoodLogScreen(
     vm: DayViewModel, requestNutritionPermission: () -> Unit, day: LocalDate, hydrationSync: Boolean,
     onOpenAffectedDay: (LocalDate) -> Unit,
     onSaveEntry: (String) -> Unit,
-    onOpenChat: (LogOrigin) -> Unit, onBack: () -> Unit,
+    onOpenChat: (LogOrigin) -> Unit, onBack: (() -> Unit)?, onMyFoods: () -> Unit,
 ) {
     val today by vm.today.collectAsStateWithLifecycle()
     val rows by remember(day) { vm.log(day) }.collectAsStateWithLifecycle(emptyList())
@@ -161,7 +162,9 @@ fun FoodLogScreen(
             LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
                 contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                pageBand("Food log", dayLabel, onBack, addFood)
+                // NV-05: the header names the day; the switch to My Foods sits at the top.
+                pageBand(dayLabel, "Meals and totals for the day", onBack, addFood)
+                item(key = "food-switch") { FoodTabSwitch(myFoods = false, onFoodLog = {}, onMyFoods = onMyFoods) }
                 // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
                 if (unsynced.isNotEmpty() || retry?.pending == true && retry.all) item(key = "sync-banner") {
                     val days = otherAffectedDays(unsynced.map(FoodEntry::date), day)
@@ -249,7 +252,7 @@ fun FoodLogScreen(
                         (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
                 }
             }
-            PinnedPageBar("Food log", list, onBack, subtitle = dayLabel, modifier = Modifier.align(Alignment.TopCenter), actions = addFood)
+            PinnedPageBar(dayLabel, list, onBack, subtitle = "Meals and totals for the day", modifier = Modifier.align(Alignment.TopCenter), actions = addFood)
         }
     }
     if (addOptions) ActionSheet(onDismiss = { addOptions = false }, title = "Add food") {

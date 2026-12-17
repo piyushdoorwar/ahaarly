@@ -4,6 +4,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.piyushdoorwar.ahaarly.MainActivity
+import com.piyushdoorwar.ahaarly.ui.components.AppTabsTag
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.data.db.DRINK_LOCAL
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
@@ -30,8 +31,15 @@ class NavigationSmokeTest {
         compose.waitUntil(20_000) { compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithContentDescription(label).onFirst().performClick()
     }
+    /** NV-01: a bottom tab, told apart from the Food log / My Foods switch by its bar. */
+    private fun clickTab(label: String) {
+        val tab = hasText(label, substring = false) and hasClickAction() and hasAnyAncestor(hasTestTag(AppTabsTag))
+        compose.waitUntil(20_000) { compose.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(tab).performClick()
+    }
+    /** NV-06: Settings opens from the gear on the Profile tab. */
     private fun openSettings() {
-        clickIcon("Chat menu")
+        clickTab("Profile")
         clickIcon("Settings")
         waitText("Manage your app and connections")
     }
@@ -41,10 +49,8 @@ class NavigationSmokeTest {
         waitText("Message Ahaarly")
         assertNotNull(runBlocking { app.container.sessions.useSaved() })
 
-        // LK-43/46: the shared flat drawer destination still opens Dashboard and returns to chat.
-        clickIcon("Chat menu")
-        waitText("Dashboard")
-        compose.onAllNodesWithText("Dashboard", substring = false).onFirst().assertHasClickAction().performClick()
+        // NV-01/NV-02: the Dashboard tab opens the dashboard, and Back returns to Chat.
+        clickTab("Dashboard")
         waitText("Nutrition, hydration and activity")
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitText("Message Ahaarly")
@@ -70,7 +76,11 @@ class NavigationSmokeTest {
         waitText("Logged a drink")
         assertEquals(DRINK_LOCAL, runBlocking { app.container.database.drinkDao().all().single().status })
 
-        clickIcon("My Foods")
+        // NV-05: My Foods is the second option of the switch on the Food log tab.
+        clickTab("Food log")
+        waitText("Meals and totals for the day")
+        clickText("My Foods")
+        waitText("Find and manage your saved foods")
         clickIcon("Add food")
         clickText("Enter food details manually")
         waitText("Save to My Foods")
@@ -106,31 +116,31 @@ class NavigationSmokeTest {
         assertEquals(1, runBlocking { app.container.database.drinkDao().loggedIds().size })
     }
 
-    /** v0.15.0 field report: Food log, back arrow, then a quick tap on the chat menu button
-     *  (where the Food log arrow was) landed on the leaving Food log page, popped the chat and
-     *  left an empty screen. A pop is accepted only from the page on top of the back stack. */
-    @Test fun NB_07_tap_on_leaving_food_log_arrow_cannot_pop_the_chat() {
+    /** v0.15.0 field report: a quick second tap where a leaving page's Back arrow was landed on
+     *  the leaving page, popped the page under it and left an empty screen. A pop is accepted only
+     *  from the page on top of the back stack (NB-07). With tabs, Settings over Profile keeps a
+     *  Back arrow, so the same tap must leave Profile in place. */
+    @Test fun NB_07_tap_on_leaving_settings_arrow_cannot_pop_profile() {
         clickText("Continue with Google")
         waitText("Message Ahaarly")
-        clickIcon("Food log")
-        waitText("Nothing logged for this day.")
+        openSettings()
         compose.waitForIdle()
+        val arrow = compose.onAllNodesWithContentDescription("Back").onFirst().fetchSemanticsNode().boundsInRoot.center
         compose.mainClock.autoAdvance = false
         try {
             compose.onAllNodesWithContentDescription("Back").onFirst().performClick()
-            // Inside the exit transition: the Food log is still drawn over the chat header.
+            // Inside the exit transition: Settings is still drawn over the Profile header.
             compose.mainClock.advanceTimeBy(150)
-            compose.onAllNodesWithContentDescription("Chat menu", useUnmergedTree = true).onFirst().performClick()
+            compose.onRoot().performTouchInput { click(arrow) }
         } finally {
             compose.mainClock.autoAdvance = true
         }
         compose.waitForIdle()
-        waitText("Message Ahaarly")
-        compose.onNodeWithContentDescription("Chat menu").assertIsDisplayed()
-        compose.onAllNodesWithText("Nothing logged for this day.").assertCountEquals(0)
+        clickIcon("Settings")
+        waitText("Manage your app and connections")
+        compose.onAllNodesWithText("Message Ahaarly").assertCountEquals(0)
 
         // Tests share one process: leave it signed out, as the other flow expects.
-        openSettings()
         clickText("Sign out")
         waitText("Sign out of Ahaarly?")
         compose.onAllNodesWithText("Sign out", substring = false).onLast().performClick()

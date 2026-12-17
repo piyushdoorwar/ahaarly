@@ -70,17 +70,12 @@ import com.piyushdoorwar.ahaarly.data.db.isLocalHelp
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.piyushdoorwar.ahaarly.ui.components.LocalBackgroundMotionBlocked
@@ -105,6 +100,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -183,8 +180,6 @@ fun DayScreen(
     openFoodLogFor: (String) -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
-    profileName: String,
-    profilePhoto: java.io.File?,
     healthAvailable: Boolean,
     hydrationSync: Boolean,
     onUnauthorized: (Int, String) -> Unit,
@@ -392,22 +387,27 @@ fun DayScreen(
             editing == null && editingDrink == null) reviewing = null
     }
 
+    // NV-04: History is a sheet from the right edge. The drawer opens from the start side, so it is
+    // laid out in the opposite direction and its content gets the real direction back.
+    val layoutDirection = LocalLayoutDirection.current
+    val sheetSide = if (layoutDirection == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides sheetSide) {
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet(drawerState = drawer, windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) {
-            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openDashboard = openDashboard,
-                profileName = profileName, profilePhoto = profilePhoto, openProfile = openProfile, openSettings = openSettings,
-                drawerOpen = drawerOpen)
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                ChatMenu(vm, close = { scope.launch { drawer.close() } }, drawerOpen = drawerOpen)
+            }
         }
     }) {
-        CompositionLocalProvider(LocalBackgroundMotionBlocked provides (drawer.currentValue != DrawerValue.Closed ||
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection,
+            LocalBackgroundMotionBlocked provides (drawer.currentValue != DrawerValue.Closed ||
             drawer.targetValue != DrawerValue.Closed)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            ChatHeader(subtitle, onMenu = {
+            ChatHeader(subtitle, newChatEnabled = !action.busy, onNewChat = vm::newChat, onHistory = {
                 focusManager.clearFocus(force = true)
                 keyboard?.hide()
                 scope.launch { drawer.open() }
-            }, onFoods = openFoods, onFoodLog = openFoodLog,
-                onBackToFoodLog = onBackToFoodLog)
+            }, onBackToFoodLog = onBackToFoodLog)
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
@@ -831,10 +831,11 @@ fun DayScreen(
                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(AppIcons.info), null, Modifier.size(12.dp), tint = colors.muted)
-                Text("Estimates can be wrong. Check them before you save.", color = colors.muted,
-                    style = MaterialTheme.typography.labelSmall)
+                Text("Check estimates before you save.", color = colors.muted, maxLines = 1, softWrap = false,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }
         }
+    }
     }
     }
     barcodeNudgeEntry?.let { row ->
@@ -973,9 +974,9 @@ fun DayScreen(
 
 private fun ChatMessage.choiceBlocks(): JsonArray? = runCatching { Json.decodeFromString<JsonArray>(api_content) }.getOrNull()
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** NV-03: New chat on the left, the wordmark and day in the centre, History on the right. */
 @Composable
-private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit, onFoodLog: () -> Unit,
+private fun ChatHeader(subtitle: String, newChatEnabled: Boolean, onNewChat: () -> Unit, onHistory: () -> Unit,
     onBackToFoodLog: (() -> Unit)?,
 ) {
     val colors = LocalAhaarlyColors.current
@@ -984,18 +985,15 @@ private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBackToFoodLog != null) HeaderIcon(AppIcons.back, "Back to Food log", onClick = onBackToFoodLog)
-        HeaderIcon(AppIcons.menu, "Chat menu", onClick = onMenu)
+        HeaderIcon(AppIcons.newChat, "New chat", Modifier, enabled = newChatEnabled, onClick = onNewChat)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Ahaarly", style = MaterialTheme.typography.titleLarge)
             Text(subtitle, Modifier.widthIn(max = 220.dp), style = MaterialTheme.typography.labelSmall, color = colors.muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        TooltipBox(
-            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-            tooltip = { PlainTooltip { Text("Food log") } },
-            state = rememberTooltipState(),
-        ) { HeaderIcon(AppIcons.foodLog, "Food log", onClick = onFoodLog) }
-        HeaderIcon(AppIcons.list, "My Foods", onClick = onFoods)
+        HeaderIcon(AppIcons.list, "History", onClick = onHistory)
+        // Keeps the wordmark centred when the Back arrow adds a second icon on the left.
+        if (onBackToFoodLog != null) Spacer(Modifier.size(48.dp))
     }
     HorizontalDivider(color = colors.border)
 }
