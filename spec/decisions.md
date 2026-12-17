@@ -2174,3 +2174,14 @@ once the plan has a meal. The food chat no longer offers `propose_meal_plan` (pr
 version 2026-12-17.1); the app has no local account-deletion wipe for any data, so the
 plan follows the same rule as chats. Terms impact: none.
 
+## 2026-12-17 Settings puts Legal last; Profile becomes an overview with three pages (ST-25, PR-16..20)
+
+Legal sits next to Account management so the preference groups come first, and the Privacy
+switch group is renamed Data sharing. Glass size moves into Profile > Daily targets beside
+the other targets, saved with Save changes. Profile was growing past one screen, so it is an
+overview of three rows with their own pages, but with one shared draft and one Save so the
+existing save, failure and discard behaviour (PR-14) is not duplicated per page. Targets stay
+in Profile (one editor); the Dashboard opens them rather than editing them. Chosen over
+putting targets on the Dashboard (two editors for one number) and over separate Save per page
+(lost edits when moving between pages). Terms impact: none.
+

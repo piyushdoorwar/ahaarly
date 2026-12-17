@@ -121,10 +121,22 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
 - ST-10 **Keep photos** uses the shared form dropdown (PR-10). The choices are 7 days,
   30 days (default), 90 days, and Keep forever (DC-14). Selecting a value saves it immediately.
 - ST-20 **Glass size** for quick entries (QE-01): 200, 250 (default) or 300 mL, or a custom
-  value within DH-10's limits.
+  value within DH-10's limits. Moved on 2026-12-17: it is edited in Profile > Daily targets and
+  saved with Save changes (PR-17); Settings no longer has a Glass size section. The values,
+  limits and the Save reason below are unchanged.
   LK-27 slice: in the custom dialog, Save stays off with "Enter a glass size greater than 0
   and at most 100,000 mL." under the field, read as Save's state, from the same check that
   enables it. A comma decimal is accepted as in the other amount fields. The browser preview now includes the same control and validation as a fixture.
+
+- ST-25 **Settings order and Legal at the bottom** (approved 2026-12-17). The landing page
+  reads top to bottom: the account row with Sign out, **Connections** (Credits, Health
+  Connect, Backup, Usage), the preference groups (**Photos**, **Meal planning**, **Packaged
+  foods**, **Data sharing**), **About**, then **Legal** (Privacy Policy, Terms of Service)
+  directly above **Account management** (Request account deletion). The group that held the
+  catalog-sharing and diagnostics switches was called Privacy; it is renamed **Data sharing**
+  so it is not confused with the Privacy Policy link. Nothing else about the switches
+  changes. *(test: preview Settings lists Legal immediately before Account management and has no
+  Glass size or Privacy section)*
 
 ## Other settings screens
 
@@ -134,11 +146,11 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   collection, deletes queued telemetry on the device, and resets the anonymous install ID
   (`OB-05`).
 - ST-21 **Reliable preference persistence (LK-19).** On the Settings landing page,
-  retention, glass size, packaged-food saving, meal suggestions, catalog sharing and
+  retention, packaged-food saving, meal suggestions, catalog sharing and
   diagnostics use the persisted value as the source of truth. Show per-setting saving
   feedback immediately and disable conflicting preference changes until the write and
   required cleanup finish. On failure announce a safe inline error and offer retry of
-  the selected value (including a custom glass size). Never optimistically display an
+  the selected value. Never optimistically display an
   uncommitted switch value. Distinguish a failed write from a successful opt-out whose
   cleanup still needs retry; keep the latter switch off and block re-enabling that
   preference until cleanup finishes. Catalog opt-out waits for WorkManager cancellation

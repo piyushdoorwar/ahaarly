@@ -319,6 +319,39 @@ NB-05/06/10 draft browser prototype: shared discard dialog for changed Profile, 
 
 Implementation: canonical preview and native Profile header, selectable email, grouped forms, responsive pairs, visible units, pinned dirty-save footer, native form discard guard and preview regression checks. Native photo storage remains immediate as before; browser photo fixture remains staged until Save. Existing Goal (native) and Activity level (preview fixture) remain unchanged pending separate model-parity review. CI and device acceptance pending; no Terms or data-flow change.
 
+## PR-16..18 Profile overview and sub-pages (Approved 2026-12-17)
+
+Requested by the owner because Profile was growing long. Supersedes the single-page layout of
+PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each sub-page.
+
+- PR-16 **Overview and sub-pages.** The Profile tab opens a short overview: the identity header
+  (PR-11) and three rows, each with a one-line summary: **Personal information** (for example
+  "Born 1990 · Lose weight", or "Not set"), **Daily targets** ("2,000 kcal · 90 g protein ·
+  2,000 mL · 8,000 steps", leaving out unset targets) and **Food preferences** ("Vegetarian ·
+  1 allergy", or "Not set"). The gear for Settings stays in the header. A row opens its page
+  inside the Profile tab: a Back arrow returns to the overview and the tab bar stays. The
+  overview has no Save. Personal information holds Name, Birth year, Sex and Goal. Food
+  preferences holds the chip groups, Country, Foods I avoid and Anything else (MP-01, MP-61).
+- PR-17 **Daily targets.** One group replaces Daily nutrition goals and Dashboard targets:
+  Calories per day and Protein per day (a pair, PR-13), Fluids per day (mL), Steps per day and
+  **Glass size** (ST-20: 200, 250 or 300 mL chips, or a typed value within DH-10's limits, with
+  the same reason text when it is invalid). Glass size is saved with the other targets and no
+  longer saves instantly.
+- PR-18 **One draft, one Save.** All three pages share one set of unsaved edits for the visit.
+  Each page has the pinned Save changes (PR-14), which saves every edited field on any page.
+  Leaving a sub-page by Back, or Profile by another tab, with unsaved edits asks Keep editing or
+  Discard; Discard drops the edits on all pages. Moving between the overview and a page keeps
+  the edits. Photo changes stay immediate (PR-15).
+- PR-19 **Dashboard entry.** On the Dashboard, a **Set target** link and a new **Edit targets**
+  icon button in the Today header open Profile > Daily targets directly (Back goes to the
+  Profile overview; the Dashboard tab is one tap away). The Dashboard still never edits a
+  target itself.
+- PR-20 **Terms impact: none.** Layout and navigation only; the same data is stored, backed up
+  and sent as before (PR-07, HX-05). *(tests: overview rows and summaries; each page shows only
+  its fields; edits persist across pages; Save saves all pages' edits; Discard clears them all;
+  Daily targets includes Glass size and Settings does not; Dashboard Set target and Edit targets
+  open Daily targets)*
+
 PR-15 (Approved 2026-12-14): the avatar edit affordance opens a small action sheet with Change photo (or Replace photo when set) and Remove photo only when a photo exists. The replace action opens the existing picker; removal uses the existing photo update path. No persistent Remove photo link on Profile. Preserve accessible names, busy guard, cancel and existing persistence semantics (native immediate, preview staged). Implemented in preview and Android; existing picker and persistence paths retained. Visual review passed; unit CI rerun and physical-device acceptance pending.
 
 PR-14 / LK-21 Profile discard focus slice: safe keyboard entry on Keep editing; cancellation (including modal Back) preserves unsaved values and returns keyboard focus to the stable Profile Back control on Android. The canonical preview returns to the initiating Back control or focused field for Escape. Explicit Discard retains existing navigation and persistence semantics. Android and browser regression coverage added; CI and physical-device/TalkBack acceptance pending. NB predictive navigation remains Draft and unchanged.
