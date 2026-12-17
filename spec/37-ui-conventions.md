@@ -21,8 +21,9 @@ third-party service changes.
   app (36px, 44px on touch, in `/admin`), each with an accessible label and a tooltip in the
   app. They are never a text button inside a card. A **Retry** that answers a specific
   failure stays next to that failure's message, since it belongs to the message, not the
-  page. While the page is loading, its refresh icon is disabled, and the loading line in
-  the page reads "Refreshing ..." for TalkBack. *(test: Credits shows a "Refresh credits"
+  page. While the page is refreshing, its refresh icon stays in its slot and spins (static
+  glyph when motion is off) with a "Refreshing ..." label for TalkBack; the page adds no
+  loading text that moves content (LK-19a, HA-70c). *(test: Credits shows a "Refresh credits"
   header icon and no Refresh text button)*
 - UC-02 **One primary button style.** The app's primary actions use the shared
   `PrimaryButton` (48dp minimum height, `primary` fill, `surfaceRaised`/`muted` when

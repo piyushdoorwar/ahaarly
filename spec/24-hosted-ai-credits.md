@@ -338,9 +338,21 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   today's use against the cap, approximate cost per action (HA-24), **Redeem voucher**,
   link to Usage, and in the `play` build **Buy credits** (phase 2). The page refreshes the
   summary when it opens; a **Refresh credits** icon at the top right of the header refreshes
-  it again (UC-01), and the balance card holds no refresh button. First run (ST-16)
+  it again (UC-01), and the balance card holds no refresh button. Refreshing causes no layout
+  shift (HA-70c). First run (ST-16)
   explains that AI estimates use credits, that estimates are not medical advice, and
   offers Redeem voucher or (Play) Buy credits, or Skip.
+- HA-70c **No layout shift while credits refresh; Today's use is one compact block.**
+  While a refresh runs, the header **Refresh credits** icon keeps its 48dp slot and turns
+  into the spinning progress glyph (the dashboard's refresh control, LK-19a, static when
+  motion is off) labelled "Refreshing credits" for TalkBack; it is not tappable meanwhile.
+  The page adds no "Refreshing credits..." line, and the balance and every section below keep
+  their position while the new value replaces the old one. A failed refresh keeps the last
+  values on screen. **Today's use** shows one row, "Used today" with "3.50 of 10.00
+  credits" at the end, a meter of used over the daily cap beneath it, and one muted line
+  "Resets at 12:00 AM IST". It does not repeat the remaining amount (it is the cap minus
+  what the row already shows). *(test: preview Credits refresh shows a spinning header icon
+  and no refreshing text; Today's use has no "Remaining")*
 - HA-70a **Voucher redemption screen.** Credits has one prominent primary **Redeem voucher**
   button below the balance summary card that opens a dedicated subpage with a code field
   and **Redeem** action. Accept the voucher

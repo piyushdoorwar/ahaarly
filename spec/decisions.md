@@ -2142,3 +2142,12 @@ CL-20, OB per-event rejects.
 Kept as designed: a `401` stops the catalog draft worker (RL-26 test: the session is gone);
 the in-memory idempotency caches (a restart loses them, HA-84); the 6 per minute telemetry
 limit (the app retries `429` later). Open items went to `open-questions.md`.
+
+## 2026-12-17 Credits refresh spins in place; Today's use drops the remaining line (HA-70c)
+
+Tapping Refresh credits added a "Refreshing credits..." line inside the balance card and
+pushed everything below it down, then pulled it back (layout shift). The header icon now
+spins in its own slot, as the dashboard's step refresh does, and the values update in
+place. Today's use also repeated the same fact twice ("used of cap" and "remaining"), so
+it is now one used-of-cap row, a meter and a reset time. The backend field
+`remainingCapMicro` is unchanged; the app no longer shows it. Terms impact: none.
