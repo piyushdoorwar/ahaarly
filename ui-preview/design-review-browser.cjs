@@ -320,7 +320,8 @@ async function run(){
     await app.getByRole("button",{name:"Last 7 days",exact:true}).click();
     await screenshot("dashboard-week-360-light");
     await app.getByRole("button",{name:"Today",exact:true}).click();
-    await app.getByRole("button",{name:"Open meal plan",exact:true}).click();
+    // DH-26: the plan lives only in the Meal plan tab.
+    await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Meal plan",exact:true}).click();
     await app.getByRole("button",{name:"Lunch",exact:true}).click();
     await screenshot("plan-owning-chat-360-light");
     // MP-65 / LK-22: the fixed plan slot action opens its exact review.
