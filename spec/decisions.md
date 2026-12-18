@@ -2403,3 +2403,18 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   requirements would break references in decisions and tests.
 - Alternatives: delete the archived text (loses history); move it to a separate file
   (breaks section links). Terms and architecture impact: none.
+
+## 2026-12-18 Meal plan: planned-on date, hand edits, undo and add all (MP-75..79)
+
+- Observed: the fixed plan never expires, so an old plan looks current; any change, even
+  one portion, costs a chat round trip and credits; a change Claude made can only be undone
+  by asking again; and each meal is added to the log one tap at a time.
+- Owner: do all of it and decide the details; improvements come later.
+- Decision: show the date the plan was made and say so when it is from an earlier day
+  (nothing blocked); let me edit or remove an item by portion text and amount chips, locally;
+  keep one level of undo for any change; add every available meal to the log in one
+  transaction, each through its own review. Why: trust in what the plan shows, no credits for
+  small changes, fewer taps on a day I follow the plan.
+- Alternatives: expire or auto-clear an old plan (loses my edits); full nutrient editing
+  per item (the review table already does that after Add); several undo levels (more state
+  than the need justifies). Terms and architecture impact: none.
