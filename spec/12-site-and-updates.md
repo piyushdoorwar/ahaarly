@@ -188,6 +188,25 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   update the other. *(test: the `play` merged manifest has no `REQUEST_INSTALL_PACKAGES`
   and no updater component)*
 
+- UP-12 **Planned, not built (operator 2026-12-18): Play updates the app; the in-app GitHub
+  download goes away.** Today the `site` flavor checks `latest.json` (UP-01..UP-08) and
+  downloads and installs the APK from the GitHub release asset (SU-05a, UP-09), while the
+  `play` flavor has no updater. Once Play internal testing is the way testers and users get
+  builds, clean this up in one change:
+  1. Remove the in-app updater and its pieces: the update banner, **Check for updates** in
+     Settings > About, the update download and install flow, `REQUEST_INSTALL_PACKAGES` and
+     the install-source handling (UP-01..UP-08, ST update rows, preview fixtures).
+  2. Updates come from the Play Store automatically. The app may show a version-gate notice
+     for a build that is too old (RL-24) that points to the Play listing, not to a download.
+  3. Stop publishing the APK as an in-app update asset; what happens to the website's
+     Download button and to the existing `site` APK installs is open (UP-Q1).
+  4. Update the specs, Settings, the privacy text, the architecture diagrams (ARCH-01: the
+     GitHub download path leaves the update data flow) and the Terms if they describe the
+     updater, in the same change.
+  Do this as its own change after the Play track is the confirmed distribution; nothing
+  here is built yet. *(test, when built: no updater component, banner or install
+  permission in any flavor's merged manifest)*
+
 - UP-10 **The site APK carries phone CPU libraries only.** Measured 2026-12-17 on the
   v0.19.2 sources: the universal site release APK is 77.99 MB, of which the ML Kit OCR and
   barcode native libraries are 61.5 MB across four ABIs (x86 17.75, x86_64 17.61,

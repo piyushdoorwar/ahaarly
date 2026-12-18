@@ -2432,3 +2432,15 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   date line only when old (still one more line to read). Terms and architecture impact:
   none; dictation uses the same Android speech path as the food chat (privacy text already
   covers it).
+
+## 2026-12-18 Plan: Play updates the app and the in-app GitHub download is removed (UP-12)
+
+- Operator: builds are released through Google Play (internal testing from v0.19 on, then
+  the automatic upload from v0.22.0). The in-app update that downloads the APK from GitHub
+  (SU-05a) should go, and updating should be automatic through the Play Store.
+- Decision: record it as a planned requirement (12 UP-12) and an open question (UP-Q1, what
+  the website's Download button does). Nothing is built or changed now; it is work for later.
+- Why: two update paths for one app is more to maintain and to explain, and Play already
+  updates apps itself (UP-09). Alternatives: keep the site APK and its updater for people
+  outside Play (kept as the answer to UP-Q1 if wanted). Terms and architecture impact: none
+  now; UP-12 lists them for when it is built.
