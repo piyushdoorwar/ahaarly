@@ -114,7 +114,8 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   conversations, newest first, with **Open in chat** for each and **Plan in chat**.
 - NV-08 **Dashboard tab.** The tab opens the dashboard on **Today** (DH-01), with no back
   arrow. **Last 7 days** keeps its place in the screen.
-- NV-09 **Composer and totals on Chat.** The day totals stay on one row. At large text the
+- NV-09 **Composer and totals on Chat.** The day totals stay on one row, laid out as four
+  matching columns (TS-03 in [14](14-chat-interaction.md)). At large text the
   row scrolls sideways rather than wrapping. The empty-chat note reads "Check estimates
   before you save." on one line.
 - NV-10 **Profile and Settings reuse.** Settings keeps the sections in [04 Settings](04-settings.md)

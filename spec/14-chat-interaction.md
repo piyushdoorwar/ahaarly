@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented;
+Status: Approved (TS-03, FU-06 and the drink-row date rule added 2026-12-18, not built yet; proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented;
 latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-24/26 food review preparation and dismissal feedback implemented; LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
@@ -51,7 +51,11 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   chat using the text or photo already shared. Different entries in a proposal can
   have different dates. Proposal cards and the final review omit repeated food
   dates and times; tapping an item opens its editor, where its exact date and time
-  remain visible and editable before saving. The chat header identifies the open
+  remain visible and editable before saving. A drink row on a proposal card shows only
+  its name and amount ("Water · 250 mL"); it adds the date ("250 mL · Tue 15 Dec") only
+  when the drink's date differs from the open chat's food day, or from today in a
+  conversation with no fixed day (added 2026-12-18; observed: a water card showed
+  "2026-12-18" on today's chat until it was accepted). Terms impact: none. The chat header identifies the open
   food day and chat messages retain their sent times. When the date matters and
   remains unclear, ask me to clarify it.
 - Migrate each existing dated thread into that day's default chat. Preserve message,
@@ -341,6 +345,21 @@ one had a border.)*
   decorative to TalkBack, which reads the four figures.
 - TS-02 The strip stays as tall as now or shorter: the bar replaces no line of text and
   adds at most 8dp. It is hidden in a manually started chat, as now.
+- TS-03 **Four matching columns.** Added 2026-12-18; replaces the Energy part of TS-01.
+  *(Observed: the kcal figure, "kcal" and "of 2,000" ran into the Protein column on a 360dp
+  phone, and the first column sat lower than the three macro columns.)* Energy is a
+  column like the other three, a little wider (1.4 to 1 for each macro), and all four are
+  top-aligned with the same two lines:
+  - the label in `labelSmall` `muted`: "Calories" with no dot, then "Protein", "Carbs" and
+    "Fat" with their series dots as in TS-01;
+  - the value in `labelLarge` `ink` with tabular numbers: "1,240" for energy, "52 g" for a
+    macro. With a calorie target set, " / 2,000" follows the energy figure in `labelSmall`
+    `muted` on the same baseline.
+  Nothing in the row wraps or is cut at the default text size on a 360dp screen; at large
+  text the row scrolls sideways (NV-09). TalkBack reads "Calories 1,240 of 2,000 kcal"
+  and each macro as "Protein 52 grams". Colours, the bar and the panel are as in TS-01.
+  *(test)*
+- TS-04 **Terms impact: none.** Layout only; the figures are the same.
 
 ## Mic dictation
 
@@ -423,6 +442,13 @@ labels and what they do are fixed app strings, never written by Claude.
   Confirmed copies keep the normal receipt. Legacy copies with no surviving rows
   and no explicit resolution show **No active copy** rather than guessing they were
   discarded (they may have been logged and later removed). No change to the original log.
+- FU-06 **The time shares the button row.** Added 2026-12-18. When a Claude turn ends with
+  the follow-up buttons of its outcome card (FU-02, the saved proposal row), the turn's
+  sent time sits at the start of that row, before **Change...**, in `labelSmall` `muted`,
+  centred on the buttons, and the separate time line under the turn is not shown. When
+  the buttons wrap, the time stays at the start of the first line. A turn without those
+  buttons keeps its own time line (timestamps above). The time reads the same as before.
+  Terms impact: none. *(test)*
 - FU-05 **Log a portion** puts "1 <portion> <name>" in the composer for me to adjust and
   send; with that text, a key is not needed (QE-01). **Edit** opens the My Food editor
   (spec 13). **Save to My Foods** is the existing suggestion (spec 13, MF-12).

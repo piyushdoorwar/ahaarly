@@ -2326,3 +2326,18 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   as an achievement, which the app does not have); keep the plan panel behind a setting (the
   setting he just asked to remove for chat).
 - **Terms impact:** none. Navigation and layout only.
+
+## 2026-12-18 Chat totals as four matching columns; time beside the follow-up buttons; drink dates only when they differ (TS-03, FU-06)
+
+- Why: on a 360dp phone the energy figure, "kcal" and "of 2,000" ran into the Protein
+  column and sat lower than the macro columns. Under a saved proposal the time took a
+  line of its own below the Change... and Log again buttons. A drink on a proposal card
+  showed its ISO date even on today's chat, and the date went away once accepted.
+- Decision: energy becomes a column like the macros (label above, value below, a little
+  wider), with the target as a muted " / 2,000" after the figure. The turn's time moves
+  to the start of the follow-up button row when that row shows. A proposed drink shows
+  its date only when it differs from the chat's food day.
+- Alternatives: two rows of totals (taller strip, rejected by TS-02); dropping the calorie
+  target from the strip (loses data the dashboard and chat both rely on); the time at
+  the end of the button row (it then jumps when the buttons wrap).
+- Terms impact: none. Layout and display only.
