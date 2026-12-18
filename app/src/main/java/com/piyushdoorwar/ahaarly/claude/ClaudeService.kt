@@ -274,7 +274,8 @@ class ClaudeService internal constructor(
                 .systemOfBetaTextBlockParams(system.map {
                     mapper.readValue(it.toString(), BetaTextBlockParam::class.java)
                 })
-                .messages(messages.map { mapper.readValue(it.json, BetaMessageParam::class.java) })
+                // CL-08a: last guard, so a chat saved in a broken order cannot fail every request.
+                .messages(paired(messages).map { mapper.readValue(it.json, BetaMessageParam::class.java) })
                 .cacheControl(BetaCacheControlEphemeral.builder().build())
                 .addBeta("server-side-fallback-2026-07-01")
                 .fallbacks(BetaFallbacksParam.ofDefault())
@@ -333,6 +334,13 @@ class ClaudeService internal constructor(
 
 @JvmInline
 value class JsonObjectMessage(val json: String)
+
+/** CL-08a: the request's messages with every tool call and result paired as the API requires. */
+internal fun paired(messages: List<JsonObjectMessage>): List<JsonObjectMessage> {
+    val parsed = messages.map { Json.parseToJsonElement(it.json).jsonObject }
+    val repaired = com.piyushdoorwar.ahaarly.core.chat.ToolPairing.repair(parsed)
+    return if (repaired == parsed) messages else repaired.map { JsonObjectMessage(it.toString()) }
+}
 
 internal class InterruptedReply : IllegalStateException()
 

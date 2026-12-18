@@ -844,9 +844,14 @@ class DayChatRepository(
                 check(linkedMealProblem(dao.action(inherited.planId)?.storedMealPlan(), inherited, entries, drinks) == null)
             }
             // FR-05: save the retried exchange after any newer completed replies.
+            // CL-08a: a turn added while this request ran (a Meal plan Add to today's log) now sits
+            // before this one, so answer that turn's calls instead of the ones it already answered.
+            val follows = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }.lastOrNull()
+            val saved = if (follows?.id == completed.lastOrNull()?.id) waiting
+                else waiting.withToolResults(resultsFor(follows))
             check(dao.deleteUnanswered(chat, turnId) == 1)
             dao.clearStoppedReply(turnId)
-            dao.insert(waiting.copy(awaiting_reply = false, reply_failure = null))
+            dao.insert(saved.copy(awaiting_reply = false, reply_failure = null))
             hidden.forEach { dao.insert(it) }
             outcome.superseded?.let { dao.resolveProposal(it, PROPOSAL_SUPERSEDED) }
             dao.insert(
