@@ -1094,7 +1094,7 @@ const Ahaarly = (() => {
             ]), !f.synced && row("", button("Retry sync", ui.busy ? null : ["retryFood", f.id], "text"),
                 !writing && f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", ui.busy ? null : open("welcome"), "text")));
           })]);
-        })) : t("Nothing logged for this day.", "bodyMedium", "muted"),
+        })) : t("Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.", "bodyMedium", "muted"),
         byDate(pending, s.date).length > 0 && section("Removal pending", byDate(pending, s.date).map(f => col(
           t(f.name + " · " + number(f.kcal) + " kcal"),
           ui.foodRemovals?.includes(f.id) ? statusLine("Removing from Health Connect…", "running") : t(f.syncError, "label", "warning"),
@@ -1113,7 +1113,7 @@ const Ahaarly = (() => {
                 button("Remove from Health Connect",locked ? null : open("removeHealthRecord",{id:food.id}),"text")));
           })),
         sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from other apps", "bodyMedium", "muted"), t("Banana · Health Connect · 11:05 · 165 kcal"))
-      ], { ...opts, band: "Meals and totals for the day", actions: [icon("add", "Add food", ui.busy ? null : open("addFood"), true)], preBody: [(retry || ui.foodWrites?.length > 0 || ui.foodRemovals?.length > 0) &&
+      ], { ...opts, band: "Meals and totals for the day", preBody: [(retry || ui.foodWrites?.length > 0 || ui.foodRemovals?.length > 0) &&
         node("structured", { className: "fixed-date" }, [statusLine(retrying || !retry ? "Updating Health Connect…" : retry.message,
           retrying || !retry ? "running" : retry.remaining ? "failed" : "done")])] });
       }
@@ -1185,7 +1185,6 @@ const Ahaarly = (() => {
           link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
         ])),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui)),
-        section("Meal planning",preferenceSwitch("mealPlanSuggestion",sx,ui)),
         section("Packaged foods", preferenceSwitch("savePackagedFoods",sx,ui),preferenceSwitch("showLabelInsights", sx, ui)),
         section("Data sharing", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui)),
         section("About",
@@ -1510,7 +1509,8 @@ const Ahaarly = (() => {
           photoAction("Use sample nutrition label", ["sampleLabel"], "photos", "Preview fixture"),
           photoAction("Use second product label", ["sampleSecondLabel"], "photos", "Different product · preview fixture"),
           !data.editor && sheetAction("Scan barcode", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "packaged-food"),
-          !data.editor && D.planSuggestion(s,chat) && sheetAction(D.planSuggestion(s,chat), !ui.busy ? ["openMealPlan"] : null, "calendar")], "sheet");
+          !data.editor && sheetAction("Select food", !ui.busy ? open("pickFood", {}, true) : null, "saved-food"),
+          !data.editor && sheetAction("Enter manually", !ui.busy ? ["logManually"] : null, "edit")], "sheet");
       }
       case "localLabel": {
         const {food, reason} = D.labelReviewValidation(draft.name, draft.amount);
@@ -1604,13 +1604,13 @@ const Ahaarly = (() => {
           const scaled = D.scaleFood(source, D.amount(f.amount), f.unit);
           for (const [key] of nutrients) if (!(key in draft)) f[key] = scaled[key];
         }
-        return modal(data.manual ? "Log food manually" : "Edit item", [field("Name", "name", f.name), field("Food date (YYYY-MM-DD)", "date", f.date, "date"),
+        return modal(data.manual ? "Enter food manually" : "Edit item", [field("Name", "name", f.name), field("Food date (YYYY-MM-DD)", "date", f.date, "date"),
           row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)), !data.manual && toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
           row("split", field("Meal", "meal", f.meal, "select", meals), field("Time (HH:mm)", "time", f.time, "time")),
           nutrientFields(f), draft.more && nutrientFields(f, true),
           button(draft.more ? "Hide extra nutrients" : "More nutrients", ["formToggle", "more"], "text"),
           data.proposal && button("Remove item", ["removeProposalItem", data.index], "danger"),
-          node("entryEditFooter", { label: data.manual ? "Review and save" : "Apply", reason: source ? D.entryEditReason(f) : "This entry changed. Close and reopen it." })
+          node("entryEditFooter", { label: data.manual ? "Add to chat" : "Apply", reason: source ? D.entryEditReason(f) : "This entry changed. Close and reopen it." })
         ], "sheet");
       }
       case "pickFood": {
@@ -1622,12 +1622,8 @@ const Ahaarly = (() => {
       case "serving": {
         const f = s.foods.find(item => item.id === data.id) || product;
         return modal(f.name, [t("Saved per " + portion(f)), editAmount("Amount eaten", draft.amount ?? f.amount), field("Unit", "unit", draft.unit ?? f.unit),
-          node("drinkProposalFooter", {...savedServingFooter(f, draft), label:"Review", action:["reviewServing", data.id]})]);
+          node("drinkProposalFooter", {...savedServingFooter(f, draft), label:"Add to chat", action:["reviewServing", data.id]})]);
       }
-      case "addFood": return modal("Add food", [
-        sheetAction("Log manually", ["logManually"], "edit"),
-        sheetAction("Log saved food", open("pickFood", {}, true), "saved-food")
-      ], "sheet");
       case "logOptions": {
         const food = s.foodLog.find(item => item.id === data.id);
         if (!food) return null;
@@ -2002,7 +1998,6 @@ const Ahaarly = (() => {
   // cleanup failed stays off and locked until Retry finishes the cleanup.
   const preferenceSwitches = {
     savePackagedFoods: {label:"Save packaged foods to My Foods",name:"packaged-food saving",detail:"Save complete packaged products when you confirm a food log. When off, choose to save them separately."},
-    mealPlanSuggestion: {label:"Meal plan suggestion",name:"meal plan suggestion",detail:"Show the contextual planning shortcut in today's chat + menu. Existing plans and manual planning remain available."},
     showLabelInsights: { label: "Show label insights", name: "label insights",
       detail: "Show experimental nutrient labels for packaged foods. Changes only what you see." },
     shareCatalogProducts: { label: "Share new products with Ahaarly", name: "catalog sharing", cleanup: true,

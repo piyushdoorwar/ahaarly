@@ -322,12 +322,21 @@ const PreviewDemo = (() => {
   function planningRequest(text) {
     return /^plan (?:today['’]s meals|the rest of today|(?:my )?meals(?: for)? (?:today|tomorrow)|tomorrow['’]s meals)[.!]?$/i.test(String(text||"").trim());
   }
-  // MP-40/41/67: the chip opens the Meal plan tab and hides once the fixed plan has a meal.
-  function planSuggestion(state,chat) {
-    if(!chat||chat.date!==today||state.chats.find(c=>c.date===today)?.id!==chat.id||
-      state.settings.mealPlanSuggestion===false||state.mealPlanDismissedDay===today||
-      Object.keys(state.mealPlan?.slots||{}).length)return "";
-    return "Plan today's meals";
+  // MP-73: a food chosen from My Foods or entered by hand becomes a local chat turn, no AI.
+  const chosenFoodReplies={my_food:"From My Foods. Review before saving.",manual:"Entered by you. Review before saving."};
+  function chosenFoodText(food) {
+    const quantity=Number(food.amount);
+    const shown=Number.isFinite(quantity)?String(Number(quantity.toFixed(2))):String(food.amount??"");
+    return [shown,food.unit,food.name].map(part=>String(part??"").trim()).filter(Boolean).join(" ");
+  }
+  function chosenFoodChatTurn(food, date, time) {
+    const source=food.source==="my_food"?"my_food":"manual";
+    const proposalFood={...food,source,date:food.date||date,time:food.time||time,meal:food.meal||"Other"};
+    return [
+      { role: "user", text: chosenFoodText(proposalFood), date, time },
+      { role: "assistant", text: chosenFoodReplies[source], date, time,
+        proposal: { foods: [proposalFood], drinks: [] } }
+    ];
   }
 
   // MP-60..69: one fixed plan (state.mealPlan) edited by a small planner chat, never a chat card.
@@ -674,7 +683,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planTodayChat,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, planSuggestion, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planTodayChat,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

@@ -16,14 +16,15 @@ test("MP-38 MP-67 Today's plan reads the fixed plan and opens the Meal plan tab"
  assert.ok(complete.some(n=>n.text==="All planned meals logged"));assert.ok(!complete.some(n=>n.text==="Next meal"));
  s.mealPlan.slots={};assert.ok(!dash().some(n=>n.title==="Today's plan"));
 });
-test("MP-40..42 MP-67 suggestion is daily-only, hides once a plan exists and respects dismiss and preference",()=>{
- const s=V.seed(),chat=s.chats[0];assert.equal(V.planSuggestion(s,chat),"Plan today's meals");
- s.foodLog=[];assert.equal(V.planSuggestion(s,chat),"Plan today's meals");
- assert.equal(V.planSuggestion(s,s.chats[1]),"");s.settings.mealPlanSuggestion=false;assert.equal(V.planSuggestion(s,chat),"");
- s.settings.mealPlanSuggestion=true;s.mealPlanDismissedDay=V.today;assert.equal(V.planSuggestion(s,chat),"");
- delete s.mealPlanDismissedDay;s.mealPlan={slots:{lunch:{title:"Dal",items:[{name:"Dal",portion:"1 bowl",kcal:200,p:10,c:20,f:5,fiber:5}]}},chat:[]};
- assert.equal(V.planSuggestion(s,chat),"");
- s.mealPlan.slots={};assert.equal(V.planSuggestion(s,chat),"Plan today's meals");
+test("MP-73 a chosen food is a local chat turn with a proposal card and no AI",()=>{
+ const food={...V.dal,amount:1,unit:"bowl",source:"my_food",meal:"Lunch",date:V.today,time:"13:00",id:91};
+ const [user,reply]=V.chosenFoodChatTurn(food,V.today,"13:00");
+ assert.equal(user.role,"user");assert.equal(user.text,"1 bowl "+V.dal.name);
+ assert.equal(reply.text,"From My Foods. Review before saving.");
+ assert.equal(reply.proposal.foods.length,1);assert.equal(reply.proposal.foods[0].source,"my_food");
+ const [,manual]=V.chosenFoodChatTurn({...food,source:"manual"},V.today,"13:00");
+ assert.equal(manual.text,"Entered by you. Review before saving.");
+ assert.equal(V.chosenFoodText({name:"Poha",amount:1.5,unit:"bowl"}),"1.5 bowl Poha");
 });
 test("MP-67 a typed planning request in the food chat points to the Meal plan tab",()=>{
  const s=V.seed(),chat=s.chats[0];
@@ -51,20 +52,24 @@ test("MP-01..04 structured preferences preserve unknown IDs and don't infer coun
  assert.ok(V.profileBlockReason({notes:"x".repeat(301),notesEdited:true}));assert.equal(V.profileBlockReason({notes:"x".repeat(301)}),"");
 });
 
-test("MP-40 planning shortcut lives in the day chat + menu only",()=>{
+test("MP-70 the day chat + menu offers Select food and Enter manually and no planning action",()=>{
  const s=V.seed(),chat=s.chats[0];s.chats=s.chats.filter(c=>c.id!==41);s.dayChat=chat.id;
  const ui={page:"day",data:{},photos:[],composer:"keep draft",modal:{id:"attachments",data:{editor:false}}};
  const menu=()=>nodes(V.overlay(s,ui));
  assert.ok(!JSON.stringify(V.page(s,ui).footer).includes("openMealPlan"));
- assert.ok(!JSON.stringify(V.page(s,ui).footer).includes("Dismiss meal plan suggestion"));
  const labels=()=>menu().map(n=>n.label);
- assert.ok(labels().includes("Plan today's meals"));
- assert.deepEqual(menu().find(n=>n.label==="Plan today's meals").action,["openMealPlan"]);
- assert.ok(labels().includes("Take photo"));assert.ok(labels().includes("Scan barcode"));
+ for(const label of ["Take photo","Choose photos","Scan barcode","Select food","Enter manually"])assert.ok(labels().includes(label),label);
+ assert.ok(!labels().some(l=>/^Plan /.test(l||"")));
+ assert.ok(!JSON.stringify(menu()).includes("openMealPlan"));
+ assert.deepEqual(menu().find(n=>n.label==="Enter manually").action,["logManually"]);
  ui.photos=Array(4).fill("sample");assert.equal(menu().find(n=>n.label==="Take photo").action,null);
- assert.ok(menu().find(n=>n.label==="Plan today's meals").action);
- ui.photos=[];
- s.foodLog=[];assert.ok(labels().includes("Plan today's meals"));
- ui.modal.data.editor=true;assert.ok(!labels().includes("Plan today's meals"));
- ui.modal.data.editor=false;s.settings.mealPlanSuggestion=false;assert.ok(!labels().includes("Plan today's meals"));
+ assert.ok(menu().find(n=>n.label==="Select food").action);
+ ui.photos=[];ui.modal.data.editor=true;assert.ok(!labels().includes("Select food"));
+});
+test("FL-13 the Food log has no Add button and Settings has no meal plan switch",()=>{
+ const s=V.seed();
+ const log=V.page(s,{page:"foodLog",data:{},fields:{}});
+ assert.ok(!JSON.stringify(log).includes("Add food"));
+ const settings=JSON.stringify(V.page(s,{page:"settings",data:{},fields:{}}));
+ assert.ok(!settings.includes("Meal plan suggestion"));
 });

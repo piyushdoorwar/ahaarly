@@ -1712,6 +1712,15 @@ function review(foods, drinks = [], saveFood) {
   close(true);
   open("review", { source: "manual" });
 }
+// MP-73: Select food and Enter manually post a local chat turn; the proposal card is the review.
+function chosenFoodTime(date) { return date === V.today ? new Date().toTimeString().slice(0, 5) : "12:00"; }
+function addChosenFoodTurn(food) {
+  const chat = day();
+  chat.messages.push(...V.chosenFoodChatTurn({ ...food, id: food.id ?? nextId() }, food.date, food.time));
+  close(true);
+  persist();
+  draw();
+}
 function beginFoodDraft(id, draft = null) {
   if (ui.page === "foodDetail") back(true);
   rememberChatDraft();
@@ -2433,8 +2442,8 @@ function dispatch(action) {
       break;
     }
     case "logManually": {
-      const time = state.date === V.today ? new Date().toTimeString().slice(0, 5) : "12:00";
-      open("editItem", { manual: { name: "", amount: 1, unit: "serving", meal: "Other", date: state.date, time, source: "manual" } }, true);
+      const date = day().date || V.today;
+      open("editItem", { manual: { name: "", amount: 1, unit: "serving", meal: "Other", date, time: chosenFoodTime(date), source: "manual" } }, true);
       break;
     }
     case "applyItem": {
@@ -2451,7 +2460,8 @@ function dispatch(action) {
       changed.amount = amount(changed.amount);
       const finalReason = V.entryEditReason(changed);
       if (finalReason) { notify(finalReason); break; }
-      if (data.manual || data.id) {
+      if (data.manual) addChosenFoodTurn(changed);
+      else if (data.id) {
         review([changed]);
       } else { rows[index] = changed; close(); }
       break;
@@ -2461,7 +2471,8 @@ function dispatch(action) {
       if (!f) break;
       const checked = V.savedServingValidation(f, draft);
       if (checked.reason) break;
-      review([{ ...scaleFood(checked.basis, checked.amount, checked.unit), id: undefined, myFoodId:f.id, source: "my_food", date: state.date, time: "14:30", meal: "Snack" }]);
+      const date = day().date || V.today;
+      addChosenFoodTurn({ ...scaleFood(checked.basis, checked.amount, checked.unit), id: nextId(), myFoodId:f.id, source: "my_food", date, time: chosenFoodTime(date), meal: "Other" });
       break;
     }
     case "deleteLog": {
