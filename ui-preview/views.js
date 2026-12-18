@@ -1295,6 +1295,8 @@ const Ahaarly = (() => {
         const addAction = !entry || planning ? null : projection.state === "available" ? ["planAdd", slot] : null;
         const day = key => D.planDayTotal(plan, slots, key);
         const summary = D.planSummary(plan, slots, s.profile);
+        const plannedLine = D.planPlannedLine(plan, slots);
+        const available = D.planAvailableSlots(s, slots);
         const tabs = node("structured", { className: "plan-tabs" }, slots.map(id => {
           const tab = D.planTabDetail(s, plan, id);
           return node("planTab", { label: D.planSlotLabel(id), detail: tab.detail, state: tab.state, selected: id === slot,
@@ -1304,8 +1306,10 @@ const Ahaarly = (() => {
           row("between nowrap", t(entry ? entry.title : D.planSlotLabel(slot), "title"),
             { ...t("Updated", "label", "accent"), className: "plan-updated", hidden: !updated }),
           entry ? [
-            entry.items.map(i => row("between nowrap plan-item", col(t(i.name, "bodyMedium"), t(i.portion, "label", "muted")),
-              t(number(i.kcal) + " kcal", "bodyMedium", "muted"))),
+            // MP-76: tap an item to edit its portion and amount, or remove it.
+            entry.items.map((i, index) => node("planItem", { name: "Edit " + i.name, action: planning || ui.busy ? null : open("planItem", { slot, index }) },
+              [row("between nowrap plan-item", col(t(i.name, "bodyMedium"), t(i.portion, "label", "muted")),
+                t(number(i.kcal) + " kcal", "bodyMedium", "muted"))])),
             t(D.planMacroLine(entry.items), "label", "muted")
           ] : [t("Nothing planned", "bodyMedium", "muted"), t("Ask below to plan this meal.", "label", "muted")]
         ]);
@@ -1322,13 +1326,16 @@ const Ahaarly = (() => {
           preBody: [node("structured", { className: "plan-fixed" }, [
             node("structured", { className: "plan-summary col" }, [
               row("between nowrap", t("Your plan", "title"), hasPlan && icon("more", "Plan options", planning ? null : open("planOptions"), true)),
+              plannedLine && t(plannedLine, "label", "muted"),
               meters,
               t(hasPlan ? "Carbs " + number(day("c")) + " g · Fat " + number(day("f")) + " g · Estimates, not medical advice." : "Estimates, not medical advice.", "label", "muted")]),
             tabs,
             table,
-            button(addLabel, addAction, projection.state === "available" ? "primary" : "secondary", true)
+            button(addLabel, addAction, projection.state === "available" ? "primary" : "secondary", true),
+            // MP-78: every available meal at once, each with its own review.
+            available.length >= 2 && button("Add all " + available.length + " meals to today's log", planning || ui.busy ? null : ["planAddAll"], "text", true)
           ])],
-          footer: [row("preference-chips", D.planPrompts(plan, slots, slot).map(text => chip(text, planning ? null : ["planPrompt", text], false))),
+          footer: [row("preference-chips", D.planPrompts(plan, slots, slot, today).map(text => chip(text, planning ? null : ["planPrompt", text], false))),
             node("plannerComposer", { text: ui.planText || "", disabled: planning })] });
       }
       case "profile": {
@@ -1890,7 +1897,22 @@ const Ahaarly = (() => {
       case "finishExistingFood": return modal("You have an unfinished food draft", [
         button("Resume draft", ["resumeFoodChat"], "text"), cancel()
       ]);
-      case "planOptions": return modal("Plan options",[sheetAction("Clear plan",open("clearPlan",{},true),"delete",{danger:true})],"sheet");
+      case "planOptions": return modal("Plan options",[
+        s.mealPlan?.undo && sheetAction("Undo last change",["planUndo"],"undo"),
+        sheetAction("Clear plan",open("clearPlan",{},true),"delete",{danger:true})],"sheet");
+      case "planItem": {
+        // MP-76: portion text, an amount and Remove item; no Claude call.
+        const item = s.mealPlan?.slots?.[data.slot]?.items?.[data.index];
+        if (!item) return modal("Edit item", [t("This item is no longer in the plan."), row("end", button("Close", ["close"], "text"))]);
+        const scale = draft.amount ?? 1;
+        return modal("Edit " + item.name, [
+          node("field", { label: "Portion", key: "portion", value: draft.portion ?? item.portion, input: "text", outlined: true }),
+          t("Amount", "label", "muted"),
+          node("structured", { className: "row wrap" }, D.planScales.map(v => chip(D.planScaleLabel(v), ["form", "amount", v], v === scale))),
+          t(number(item.kcal * scale) + " kcal · " + number(item.p * scale) + " g protein", "bodyMedium"),
+          row("end", button("Remove item", ["planItemRemove", data.slot, data.index], "text"), button("Cancel", ["close"], "text"),
+            button("Save", ["planItemSave", data.slot, data.index], "primary"))]);
+      }
       case "clearPlan": return modal("Clear your meal plan?", [t("This empties every meal in the plan. Food you already logged stays."),
         row("end", button("Keep plan", ["close"], "text"), button("Clear plan", ["planClear"], "danger"))]);
       case "discardDraft": return modal("Discard this draft?", [t("This clears the temporary conversation and its photos."),

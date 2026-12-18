@@ -31,6 +31,7 @@ import com.piyushdoorwar.ahaarly.core.plan.PlanGlance
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -93,6 +94,9 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
     val meal = plan.meal(slot)
     val state = states[slot] ?: PlanMealState.AVAILABLE
     val hasPlan = plan.hasPlan(chosen)
+    val today = java.time.LocalDate.now()
+    val available = chosen.filter { plan.meal(it) != null && (states[it] ?: PlanMealState.AVAILABLE) == PlanMealState.AVAILABLE }
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     val list = rememberLazyListState()
     androidx.compose.runtime.LaunchedEffect(plan.chat.size, ui.busy) {
         if (plan.chat.isNotEmpty()) list.animateScrollToItem(plan.chat.size)
@@ -112,6 +116,9 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
                         PlanGlance.meter("Protein", plan.protein(chosen), about?.proteinTarget, "g"),
                     ).forEach { PlanMeter(it, Modifier.weight(1f)) }
                 } else Text("Nothing planned yet.", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                PlanGlance.plannedLine(plan, chosen, today)?.let {
+                    Text(it, style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                }
                 Text(if (hasPlan) PlanGlance.dayMacros(plan, chosen) else "Estimates, not medical advice.",
                     style = MaterialTheme.typography.labelMedium, color = colors.muted)
             }
@@ -134,8 +141,11 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
                     Text("Nothing planned", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                     Text("Ask below to plan this meal.", style = MaterialTheme.typography.labelMedium, color = colors.muted)
                 } else {
-                    meal.items.forEach {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                    meal.items.forEachIndexed { index, it ->
+                        // MP-76: tap an item to edit its portion and amount, or remove it.
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable(enabled = !ui.busy && !ui.adding, onClickLabel = "Edit ${it.name}") { editing = index },
+                            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(it.name, style = MaterialTheme.typography.bodyMedium, color = colors.ink)
                                 Text(it.portion, style = MaterialTheme.typography.bodySmall, color = colors.muted)
@@ -156,6 +166,9 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
                     PlanMealState.AVAILABLE -> "Add to today's log"
                 })
             }
+            // MP-78: every available meal at once, each with its own review.
+            if (available.size >= 2) TextButton(onClick = { vm.addAllToLog(chosen) }, Modifier.fillMaxWidth(),
+                enabled = !ui.busy && !ui.adding) { Text("Add all ${available.size} meals to today's log") }
             if (state == PlanMealState.PENDING || ui.notice != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(ui.notice ?: "Open today's chat to review and save.", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.labelMedium, color = colors.muted)
@@ -165,7 +178,7 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
         },
         footer = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                PlanGlance.prompts(plan, chosen, slot).forEach {
+                PlanGlance.prompts(plan, chosen, slot, today).forEach {
                     AssistChip(onClick = { vm.ask(it) }, enabled = !ui.busy, label = { ChipLabel(it) })
                 }
             }
@@ -200,10 +213,22 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
         }
     }
     if (planOptions) ActionSheet(onDismiss = { planOptions = false }, title = "Plan options") {
+        // MP-77: one level of undo, for Claude's changes and mine.
+        if (plan.undo != null) ActionSheetRow("Undo last change", enabled = !ui.busy && !ui.adding) {
+            planOptions = false; vm.undo()
+        }
         ActionSheetRow("Clear plan", icon = AppIcons.delete, danger = true, enabled = !ui.busy) {
             planOptions = false; confirmClear = true
         }
     }
+    val editIndex = editing
+    val editMeal = meal
+    val editItem = editMeal?.items?.getOrNull(editIndex ?: -1)
+    if (editIndex != null && editItem != null) EditItemDialog(editItem,
+        onDismiss = { editing = null },
+        onRemove = { editing = null; vm.removeItem(slot, editIndex) },
+        onSave = { portion, scale -> editing = null; vm.editItem(slot, editIndex, portion, scale) })
+    else if (editIndex != null) editing = null
     if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
         title = { Text("Clear your meal plan?") },
         text = { Text("This empties every meal in the plan. Food you already logged stays.") },

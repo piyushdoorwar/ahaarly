@@ -130,6 +130,7 @@
       "discardChanges",
       "discardDraft",
       "planOptions",
+      "planItem",
       "clearPlan",
       "profileCountry",
       "profilePhotoActions",

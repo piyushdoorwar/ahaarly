@@ -85,4 +85,50 @@ class FixedMealPlanTest {
             .getValue("properties").jsonObject.getValue("items").jsonObject
         assertEquals("0", items.getValue("minItems").toString())
     }
+
+    private val planned = FixedMealPlan(mapOf("lunch" to meal("lunch", item("Roti", 200.0), item("Dal", 300.0)), "dinner" to meal("dinner", item("Paneer", 500.0))))
+
+    @Test fun MP_75_a_change_stamps_the_planned_on_date_and_the_line_follows_it() {
+        val result = apply(listOf(meal("lunch", item("Dal tadka", 700.0)))) as SkillValidation.Valid
+        assertEquals("2026-12-17", result.payload.plannedOn)
+        val plan = result.payload
+        assertEquals("Planned today", PlanGlance.plannedLine(plan, all, today))
+        assertEquals("Planned 17 Dec. Ask for a fresh plan for today.", PlanGlance.plannedLine(plan, all, today.plusDays(1)))
+        assertEquals("Planned earlier. Ask for a fresh plan for today.", PlanGlance.plannedLine(plan.copy(plannedOn = null), all, today))
+        assertNull(PlanGlance.plannedLine(FixedMealPlan(), all, today))
+        assertEquals(listOf("Plan my day", "Swap lunch for something lighter"), PlanGlance.prompts(plan, all, "lunch", today.plusDays(1)))
+        assertEquals(listOf("Swap lunch for something lighter", "More protein at lunch"), PlanGlance.prompts(plan, all, "lunch", today))
+    }
+
+    @Test fun MP_76_an_amount_scales_every_nutrient_and_keeps_the_portion_honest() {
+        val edited = planned.editItem("lunch", 0, "1 bowl", 2.0).meal("lunch")!!.items[0]
+        assertEquals(400.0, edited.calories, 0.001)
+        assertEquals(30.0, edited.protein, 0.001)
+        assertEquals("2 × 1 bowl", edited.portion)
+        val again = planned.editItem("lunch", 0, "1 bowl", 2.0).editItem("lunch", 0, "2 × 1 bowl", 0.5).meal("lunch")!!.items[0]
+        assertEquals("½ × 1 bowl", again.portion)
+        assertEquals("3 rotis", planned.editItem("lunch", 0, "3 rotis", 1.0).meal("lunch")!!.items[0].portion)
+        assertEquals(200.0, planned.editItem("lunch", 0, "1 bowl", 1.0).meal("lunch")!!.items[0].calories, 0.001)
+    }
+
+    @Test fun MP_76_removing_an_item_and_then_the_last_item_clears_the_slot() {
+        val one = planned.removeItem("lunch", 0)
+        assertEquals(listOf("Dal"), one.meal("lunch")!!.items.map { it.name })
+        assertNull(one.removeItem("lunch", 0).meal("lunch"))
+        assertEquals(one, one.removeItem("lunch", 5))
+    }
+
+    @Test fun MP_77_undo_restores_one_level_after_a_change_or_an_edit_and_clear_drops_it() {
+        assertNull(planned.undone().undo)
+        val dated = planned.copy(plannedOn = "2026-12-10")
+        val changed = dated.merge(listOf(meal("dinner", item("Khichdi"))), "2026-12-17")
+        assertEquals("2026-12-17", changed.plannedOn)
+        val back = changed.undone()
+        assertEquals("Paneer", back.meal("dinner")!!.items.single().name)
+        assertEquals("2026-12-10", back.plannedOn)
+        assertNull(back.undo)
+        val edited = dated.editItem("lunch", 0, null, 2.0)
+        assertEquals(dated.slots, edited.undone().slots)
+        assertEquals(null, changed.cleared().undo)
+    }
 }

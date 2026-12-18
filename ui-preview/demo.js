@@ -379,8 +379,10 @@ const PreviewDemo = (() => {
     if(/clear|remove/.test(lower)&&named.length)return {reply:"Cleared "+named[0]+".",changes:{[named[0]]:{title:"",items:[]}}};
     return {reply:"Here is a plan for your meals, fitted to your targets.",changes:Object.fromEntries(slots.map(id=>[id,planSampleSlots[id]]))};
   }
-  function mergePlan(plan,changes){
-    const next={slots:{...(plan?.slots||{})}};
+  // MP-75, MP-77: a change stamps the planned-on date and keeps the previous plan as one undo level.
+  const planSnapshot=plan=>({slots:{...(plan?.slots||{})},plannedOn:plan?.plannedOn??null});
+  function mergePlan(plan,changes,stamp=today){
+    const next={...(plan||{}),slots:{...(plan?.slots||{})},plannedOn:stamp||plan?.plannedOn||null,undo:planSnapshot(plan)};
     for(const [id,change] of Object.entries(changes)){
       if(!planSlotIds.includes(id))continue;
       if(change.items.length)next.slots[id]={title:change.title,items:change.items.map(i=>({...i}))};
@@ -388,6 +390,42 @@ const PreviewDemo = (() => {
     }
     return next;
   }
+  // MP-76: edit one item by hand. The amount scales every nutrient and the portion text stays honest.
+  const planScales=[0.5,0.75,1,1.5,2];
+  const planScaleLabel=scale=>({0.5:"½×",0.75:"¾×",1:"1×",1.5:"1½×",2:"2×"}[scale]||scale+"×");
+  function planScaledItem(item,scale,portion){
+    const text=String(portion??"").trim().slice(0,60);
+    const label=text&&text!==item.portion?text:scale===1?item.portion
+      :(planScaleLabel(scale).replace("×","")+" × "+item.portion.replace(/^[0-9.½¾ ]+ × /,"")).slice(0,60);
+    const k=["kcal","p","c","f","fiber"];
+    return {...item,portion:label,...Object.fromEntries(k.map(key=>[key,Number(item[key]||0)*scale]))};
+  }
+  function planEditItem(plan,slot,index,portion,scale){
+    const meal=plan?.slots?.[slot];
+    if(!meal?.items?.[index])return plan;
+    const items=meal.items.map((item,i)=>i===index?planScaledItem(item,scale,portion):item);
+    return {...plan,slots:{...plan.slots,[slot]:{...meal,items}},undo:planSnapshot(plan)};
+  }
+  function planRemoveItem(plan,slot,index){
+    const meal=plan?.slots?.[slot];
+    if(!meal?.items?.[index])return plan;
+    const items=meal.items.filter((_,i)=>i!==index);
+    const slots={...plan.slots};
+    if(items.length)slots[slot]={...meal,items};else delete slots[slot];
+    return {...plan,slots,undo:planSnapshot(plan)};
+  }
+  function planUndo(plan){
+    if(!plan?.undo)return plan;
+    return {...plan,slots:{...plan.undo.slots},plannedOn:plan.undo.plannedOn,undo:null};
+  }
+  // MP-75: when the plan was made; an earlier or undated plan says so and invites a fresh one.
+  function planPlannedLine(plan,slots,day=today){
+    if(!slots.some(id=>plan?.slots?.[id]?.items?.length))return null;
+    if(plan.plannedOn===day)return "Planned today";
+    if(!plan.plannedOn)return "Planned earlier. Ask for a fresh plan for today.";
+    return "Planned "+new Date(plan.plannedOn+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"})+". Ask for a fresh plan for today.";
+  }
+  const planStale=(plan,slots,day=today)=>slots.some(id=>plan?.slots?.[id]?.items?.length)&&plan.plannedOn!==day;
   // MP-74: the day summary, tab detail lines, the meal's macro line and chips that follow the selected meal.
   const planNumber=value=>Math.round(value).toLocaleString("en-US");
   function planSummary(plan,slots,profile){
@@ -408,10 +446,11 @@ const PreviewDemo = (() => {
     if(projected==="pending")return {detail:"Pending",state:"pending",spoken:kcal+", pending"};
     return {detail:kcal,state:"planned",spoken:kcal};
   }
-  function planPrompts(plan,slots,slot){
+  function planPrompts(plan,slots,slot,day){
     const meal=planSlotLabel(slot).toLowerCase();
     if(!slots.some(id=>plan.slots?.[id]?.items?.length))return ["Plan my day"];
     if(!plan.slots?.[slot]?.items?.length)return ["Plan my day","Plan "+meal];
+    if(day&&planStale(plan,slots,day))return ["Plan my day","Swap "+meal+" for something lighter"];
     return ["Swap "+meal+" for something lighter","More protein at "+meal];
   }
   const planLink=(chat,slot)=>({chatId:chat.id,planId:"tab",date:today,slot:planSlotLabel(slot)});
@@ -425,6 +464,8 @@ const PreviewDemo = (() => {
     const reviewIndex=chat.messages.findIndex(m=>m.proposal&&!m.proposal.resolution&&sameFixtureLink(m.proposal.planLink,link)&&m.proposal.foods.length>0);
     return {state:reviewIndex>=0?"pending":"available",reviewIndex};
   }
+  // MP-78: the slots that are planned and still available to add.
+  const planAvailableSlots=(state,slots)=>slots.filter(id=>state.mealPlan?.slots?.[id]?.items?.length&&planSlotProjection(state,id).state==="available");
   const planSlotTime={breakfast:"08:15",lunch:"13:05",snack:"16:30",dinner:"19:30"};
   function planSlotProposal(state,slot){
     const chat=planTodayChat(state);
@@ -736,7 +777,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planPlannedLine,planStale,planAvailableSlots,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

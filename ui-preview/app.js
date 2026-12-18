@@ -497,6 +497,7 @@ function block(d) {
       chip.setAttribute("aria-pressed", Boolean(d.selected));
       return chip;
     }
+    case "planItem": return add(act("plan-item-button", d.name, d.action, []), children());
     case "planTab": {
       // MP-74: equal-width meal tabs with a second line for calories or state.
       const detail = el("span", "plan-tab-detail" + (d.state === "logged" || d.state === "pending" ? " done" : ""));
@@ -1400,6 +1401,20 @@ function planSend(retryText) {
     setTimeout(() => { if (ui.page === "mealPlan") scrollToLatest(); });
   });
   draw();
+}
+// MP-65/78: add each slot's turn to today's chat; returns the first new proposal's message index, or -1.
+function addPlannedMeals(slots) {
+  const chat = V.planTodayChat(state);
+  if (!chat) return -1;
+  let first = -1;
+  for (const slot of slots) {
+    const built = V.planSlotProposal(state, slot);
+    if (!built) continue;
+    chat.messages.push({ role: "user", text: built.text, date: V.today, time: new Date().toTimeString().slice(0, 5) },
+      { role: "assistant", text: "From your meal plan. Review before saving.", proposal: built.proposal });
+    if (first < 0) first = chat.messages.length - 1;
+  }
+  return first;
 }
 function simulate(operation, complete, scope = null) {
   if (ui.busy) return;
@@ -2985,19 +3000,49 @@ function dispatch(action) {
     case "planAdd": {
       // MP-65: no AI call. A message and a proposal are added to today's chat; CF-11 still gates the write.
       if (ui.busy || V.planSlotProjection(state, a).state !== "available") break;
-      const built = V.planSlotProposal(state, a);
-      if (!built) break;
+      const first = addPlannedMeals([a]);
+      if (first < 0) break;
       const chat = V.planTodayChat(state);
-      chat.messages.push({ role: "user", text: built.text, date: V.today, time: new Date().toTimeString().slice(0, 5) },
-        { role: "assistant", text: "From your meal plan. Review before saving.", proposal: built.proposal });
       persist();
       switchTab("day");
-      selectChat(chat, chat.messages.length - 1);
-      open("review", { source: "chat", message: chat.messages.length - 1 });
+      selectChat(chat, first);
+      open("review", { source: "chat", message: first });
       break;
     }
+    case "planAddAll": {
+      // MP-78: every available meal in one step, each with its own review; nothing is written until each is confirmed.
+      if (ui.busy) break;
+      const slots = V.planAvailableSlots(state, V.planSlots(state.profile));
+      if (slots.length < 2) break;
+      const first = addPlannedMeals(slots);
+      if (first < 0) break;
+      const chat = V.planTodayChat(state);
+      persist();
+      switchTab("day");
+      selectChat(chat, first);
+      open("review", { source: "chat", message: first });
+      break;
+    }
+    case "planItemSave": {
+      // MP-76: no Claude call, no credits.
+      if (ui.busy) break;
+      state.mealPlan = V.planEditItem(state.mealPlan, a, b, draft.portion, draft.amount ?? 1);
+      ui.planUpdated = [];
+      close(); break;
+    }
+    case "planItemRemove":
+      if (ui.busy) break;
+      state.mealPlan = V.planRemoveItem(state.mealPlan, a, b);
+      ui.planUpdated = [];
+      close(); break;
+    case "planUndo":
+      // MP-77: one level, for Claude's changes and mine.
+      if (ui.busy) break;
+      state.mealPlan = V.planUndo(state.mealPlan);
+      ui.planUpdated = [];
+      close(); notify("Last change undone"); break;
     case "planClear":
-      state.mealPlan = { ...(state.mealPlan || {}), slots: {} };
+      state.mealPlan = { ...(state.mealPlan || {}), slots: {}, plannedOn: null, undo: null };
       ui.planUpdated = [];
       close(); notify("Plan cleared"); break;
     case "refreshCredits":
