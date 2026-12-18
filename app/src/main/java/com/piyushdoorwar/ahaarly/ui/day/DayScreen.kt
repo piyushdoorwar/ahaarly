@@ -653,6 +653,11 @@ fun DayScreen(
                                     }
                                 }
                             }
+                            val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
+                            // FU-06: the time moves onto the follow-up row whenever that row shows.
+                            val timeOnFollowUps = followUpsCarryTime(
+                                saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty() || receipts.isNotEmpty() || packagedOutcomes.isNotEmpty(),
+                                currentRows.size, standaloneDrinks.size, messageActions.any { it.storedMealPlan() != null })
                             val receiptContent: @Composable () -> Unit = {
                                 if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
                                 else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
@@ -679,7 +684,6 @@ fun DayScreen(
                                         else -> Unit
                                     }
                                 }
-                                val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
                                 if (currentRows.isNotEmpty() || standaloneDrinks.isNotEmpty()) {
                                     val ids = currentRows.map(FoodEntry::id)
                                     val single = currentRows.singleOrNull()?.takeIf { standaloneDrinks.isEmpty() }
@@ -691,7 +695,8 @@ fun DayScreen(
                                     ReceiptFollowUps(enabled = followUpsEnabled,
                                         onChange = if (ids.isEmpty()) null else ({ changeFromCard(ids, single?.name) }),
                                         onLogAgain = { vm.logAgain(ids, standaloneDrinks.map(DrinkEntry::id)) },
-                                        onSave = saveable?.let { row -> { openFoodFromEntry(row.id, null) } })
+                                        onSave = saveable?.let { row -> { openFoodFromEntry(row.id, null) } },
+                                        time = message.created_at.takeIf { timeOnFollowUps })
                                 }
                             }
                             val presentation = ReceiptPresentation(proposal, proposedDrinks,
@@ -716,6 +721,7 @@ fun DayScreen(
                                                     resolution = resolution(message),
                                                     onSaveFood = { openFoodFromEntry(it.id, null) },
                                                     copiedLocally = message.isCopiedReply(),
+                                                    foodDay = chat.daily ?: today,
                                                     packagedLine = { row, enabled ->
                                                         val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
                                                         val capture = marker?.packagedSave()
@@ -762,7 +768,7 @@ fun DayScreen(
                                 MealPlanCard(plan, mealPlans ?: MealPlanProjection())
                             }
                             if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
-                            Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
+                            if (!timeOnFollowUps) Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
                                 else Alignment.CenterStart) { MessageMeta(message.created_at) }
                         }
                     }
