@@ -317,11 +317,13 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
 - MP-71 **The planner chat looks like the food chat.** The Meal plan tab's chat (MP-62)
   uses the same message bubbles, spacing, rounded composer, send button, progress row and
   inline error with Retry as the day chat (DC-07, DC-08, spec 30), so the two read as one
-  product. It has no + button: the planner takes text only, so no camera, photo or barcode
-  actions. The prompt chips (MP-62) sit above the composer in the shared chip style (UC-16),
-  and Dictate follows the shared composer. The plan table keeps its fixed place above the
+  product. It has no + button: the planner takes text and dictation only, so no camera, photo or
+  barcode actions. Like the food chat's composer, an empty field shows the **Dictate** mic as
+  its round button and a field with text shows a small mic beside **Send**, with the same
+  listening state and errors (spec 14). The prompt chips (MP-62) sit above the composer in
+  the shared chip style (UC-16). The plan table keeps its fixed place above the
   chat (MP-60, MP-64). Visual only: what is sent, the two-sentence answer rule (MP-62) and
-  credits are unchanged. *(tests: the planner composer shows the field and Send and no
+  credits are unchanged. *(tests: the planner composer shows the field, Dictate and Send and no
   attach action; the ui-preview matches the app, LK-25)*
 - MP-72 **Terms and architecture impact.** None new: Select food and Enter manually use
   foods already saved on the device or typed by me, with no AI request, and MP-71 is a
@@ -332,14 +334,16 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   Meal plan tab should look better, work more directly and show its numbers more clearly.
   It changes only how the fixed plan (MP-60) is shown and offered; what is stored, sent and
   validated is unchanged. From the top:
-  1. **Day summary.** A heading "Your plan" with **Plan options** (`more`) on its right,
-     which holds **Clear plan** (with the MP-60 confirmation) while the plan has items;
-     the Clear plan button under the chat goes away. Under it, two meters: **Calories**
-     ("1,925 of 2,000 kcal") and **Protein** ("78 of 90 g"), each a thin bar in the accent
-     colour that fills to the target and stays full past it, in spec 17's neutral wording,
-     never red. Without a target the meter shows the value alone and no bar. A muted line
-     follows: "Carbs 300 g · Fat 61 g · Estimates, not medical advice." With nothing
-     planned the meters give way to "Nothing planned yet." and the same disclaimer.
+  1. **Day summary.** No heading. **Plan options** (`more`) is an icon in the page header,
+     at the right of "Meal plan", while the plan has items; it holds **Undo last change**
+     (MP-77) and **Clear plan** (with the MP-60 confirmation). The screen opens on two
+     meters: **Calories** ("1,925 of 2,000 kcal") and **Protein** ("78 of 90 g"), each a
+     thin bar in the accent colour that fills to the target and stays full past it, in spec
+     17's neutral wording, never red. Without a target the meter shows the value alone and no
+     bar. A muted line follows: "Carbs 300 g · Fat 61 g · Estimates, not medical advice."
+     With nothing planned the meters give way to "Nothing planned yet." and the same
+     disclaimer. *(Amended 2026-12-18: the "Your plan" heading, and the Clear plan button
+     under the chat before it, are gone; the options icon moved to the header.)*
   2. **Slot tabs.** Equal-width tabs, one per chosen meal (MP-61), each with the meal name
      and a second line: its planned calories ("495 kcal"), "Empty", or, when its entries are
      logged or pending (MP-66), a check icon with "Logged" or "Pending". The selected tab
@@ -359,15 +363,14 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   lines and states, chips per selected meal, Clear plan only in Plan options)* Terms impact:
   none; display only, the same AI-estimated content. Architecture impact: none.
 
-- MP-75 **The plan says when it was made (approved 2026-12-18).** The plan records the food
-  day (DC-03) on which Claude last changed it, its **planned on** date. Under the "Your plan"
-  heading a muted line reads "Planned today" or, for an earlier day, "Planned 15 Dec. Ask
-  for a fresh plan for today.". A plan stored without a date reads "Planned earlier. Ask for
-  a fresh plan for today.". With nothing planned there is no line. An old plan is never
-  hidden or blocked: **Add to today's log** still adds to today. When the plan is from an
-  earlier day the prompt chips (MP-74.4) lead with **Plan my day**. Manual edits (MP-76) do
-  not change the date; Undo (MP-77) restores the date the plan had. *(test: today, earlier
-  and undated lines; the chip order)*
+- MP-75 **The plan remembers the day it was made (approved 2026-12-18; amended the same
+  day).** The plan records the food day (DC-03) on which Claude last changed it, its **planned
+  on** date, with no line or label for it on the screen. When the plan is from an earlier day,
+  or has no date, the prompt chips (MP-74.4) lead with **Plan my day** so a fresh plan is the
+  first offer. Nothing is hidden or blocked: **Add to today's log** still adds to today.
+  Manual edits (MP-76) do not change the date; Undo (MP-77) restores the date the plan had.
+  *(test: the date is stamped by a Claude change; the chip order for a plan from today and
+  from an earlier day; no date line on the screen)*
 - MP-76 **Edit an item by hand.** Tapping an item row opens **Edit item**: the portion text
   (at most 60 characters), **Amount** chips (1/2x, 3/4x, 1x, 1 1/2x, 2x of the item as it
   stands) with the resulting calories and protein shown, **Remove item** and **Save**. The
@@ -388,17 +391,12 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   not edited. **Clear plan** (with its confirmation) also drops the level. The saved copy is
   part of the plan in backups, additive like the plan itself (MP-68). *(test: undo after a
   Claude change and after a manual edit, one level only, Clear drops it)*
-- MP-78 **Add every planned meal at once.** When two or more slots are in the available
-  state (MP-66), a secondary **Add all N meals to today's log** button sits under **Add to
-  today's log**. It does what MP-65 does for each of those slots, in one local transaction:
-  one turn and one review per slot, all or none, skipping slots that are logged or pending.
-  It opens today's chat at the first new review. Nothing is written to Health Connect until
-  I confirm each review (CF-11). It is disabled while the planner is working or a meal is
-  being added, and hidden when fewer than two slots are available. *(test: N turns and N
-  linked reviews, logged and pending slots skipped, a failure adds none, no Claude request)*
+- MP-78 *(Withdrawn 2026-12-18.)* An **Add all meals** button was specified and built, then
+  removed on the owner's review: meals are added one at a time with **Add to today's log**
+  (MP-65), which also gives the Meal plan screen more room for the chat.
 - MP-79 **Terms and architecture impact.** None: the same AI-estimated content, shown with a
   date and edited by me on the device; no new service, store, dependency, data flow or trust
-  boundary, so no diagram change (ARCH-01). The preview mirrors MP-75 to MP-78 (LK-25).
+  boundary, so no diagram change (ARCH-01). The preview mirrors MP-75 to MP-77 (LK-25).
 
 *(tests: slot tabs follow Profile; merge replaces only the listed slots; a rejected call
 leaves the table; empty `items` clears a slot; Add to today's log makes a review with
@@ -503,15 +501,15 @@ For the Meal plan tab (MP-60..79). The old chat-card steps are archived with the
   Connect until I confirm. Check the tab shows **Pending**, then **Logged** after confirming,
   and that deleting the entries clears it. Tap it twice quickly and check only one
   proposal is created.
-- Open a plan made on an earlier day (or one with no date) and check the line under "Your
-  plan" says so and the chips lead with **Plan my day**; a plan made today says "Planned today".
+- Open a plan made on an earlier day (or one with no date) and check the chips lead with
+  **Plan my day**; with a plan made today they lead with Swap and More protein. No date line
+  appears either way, and there is no "Your plan" heading.
 - Tap an item, scale it to 2x and Save. Check calories and protein double, the portion reads
   "2 x ...", no Claude request or credit use occurs, and removing the last item clears the slot.
-- After a Claude change and after a hand edit, choose **Plan options > Undo last change** and
-  check the previous plan and date return and a second undo is not offered.
-- With three meals available, tap **Add all 3 meals to today's log** and check one turn and
-  one review per meal, nothing in Health Connect until each is confirmed, and that logged
-  or pending meals are skipped.
+- After a Claude change and after a hand edit, open **Plan options** in the header and choose
+  **Undo last change**; check the previous plan and date return and a second undo is not offered.
+- In the planner chat, check the composer has Dictate (the mic as its round button when empty,
+  a small mic beside Send with text) and no + button, and that there is no Add all button.
 - Open **Plan options > Clear plan** and check the confirmation appears and the plan
   empties only on confirm.
 - Say "I don't eat okra", tap **Add** and check okra appears in Foods I avoid and is

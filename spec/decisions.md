@@ -2418,3 +2418,17 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
 - Alternatives: expire or auto-clear an old plan (loses my edits); full nutrient editing
   per item (the review table already does that after Add); several undo levels (more state
   than the need justifies). Terms and architecture impact: none.
+
+## 2026-12-18 Meal plan screen: options in the header, no date line, no Add all, dictation in the planner (MP-71, MP-74, MP-75, MP-78)
+
+- Observed: the owner reviewed the built Meal plan screen. The "Your plan" heading with its
+  options icon, the "Planned earlier" line and the Add all button took room the planner chat
+  needs.
+- Decision: Plan options moves to the page header and the heading goes; the date line goes
+  (the plan still records the day and old plans still lead with Plan my day); Add all is
+  withdrawn, since meals are added one at a time; the planner composer gains Dictate like the
+  food chat, still with no + button.
+- Why: more room for the chat and a screen closer to the food chat. Alternatives: keep the
+  date line only when old (still one more line to read). Terms and architecture impact:
+  none; dictation uses the same Android speech path as the food chat (privacy text already
+  covers it).
