@@ -75,6 +75,18 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
     (at most three) and the same tick, but does not require another full scroll.
   - Everything else in GA-05b, GA-05d and GA-05e is unchanged: the server contract, the
     append-only acceptance record, the offline behaviour and the declined-sheet rule.
+  - **Phase 1, Android first (operator 2026-12-18).** The server half of GA-05d
+    (`terms_required`, `identity.terms_acceptances`, `acceptedTermsVersion`) is not built, so
+    the first Android build works without it. After Google returns the ID token the app keeps
+    it in memory only, shows step 1, and calls `POST /api/v1/auth/google` only after the user
+    agrees; so no account exists before acceptance, as above. The accepted version and time
+    are kept in local DataStore (never in the profile sync). A token that has expired by then
+    makes the app say "Your sign-in timed out. Sign in again."; the second sign-in skips step 1
+    because that version is already accepted on this phone. Reinstall or Clear data asks
+    again. The version is the new `<meta name="ahaarly-terms-version">` on the Terms page (a
+    date; only a material change, TM-04, moves it), bundled by the build with the page body.
+    The server record and its migration stay a separate backend task (GA-05d); until it
+    ships, acceptance is not provable server-side and Terms section 2 must not claim it is.
   *(test: Agree disabled until scrolled and ticked; a short document counts as read; Not now
   stores nothing; update flow does not require the scroll; bundled version matches the
   page)*
