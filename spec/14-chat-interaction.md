@@ -249,7 +249,9 @@ Claude call in either chat.
   are omitted from Claude's history until successfully retried. Retry keeps the original
   message ID, send time, food-day context and retained photos. If later exchanges already
   completed, a successful retry brings the original message and its reply to the end of
-  the conversation, using the latest completed context. Each failed attempt remains
+  the conversation, using the latest completed context. If another exchange completes
+  while the attempt is in flight, the saved message's tool results are rebuilt for the
+  message it now follows (06 CL-08a). Each failed attempt remains
   attached to its original message until a retry succeeds or the user discards it.
 
 ## Markdown, copy, and timestamps

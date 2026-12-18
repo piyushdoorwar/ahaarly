@@ -157,6 +157,19 @@ unchanged.
   with its original tool-use ID as app context on the next user turn.
   A `discarded` result carries `"reason": "user_discarded"` (SK-08). A call the app
   rejects is answered in the same turn with an `is_error` result instead (SK-04, SK-05).
+- CL-08a Every request pairs tool calls and results the way the API requires. Each
+  `tool_result` sits at the start of the user message right after the assistant message
+  that holds its `tool_use`, and every `tool_use` in a replayed assistant message is
+  answered there. A user turn saved after another exchange that completed while it was in
+  flight (a local turn such as a meal plan Add to today's log, FR-06) gets its tool
+  results rebuilt for the message it now follows, so the stored order stays valid. As a
+  last guard before any request is sent, the app checks the assembled messages: a result
+  whose call is not in the message just before it is dropped, a call left with no result
+  gets an `is_error` result saying no result was recorded, and results move ahead of other
+  content. A chat already saved in a broken order therefore still works. *(test: a
+  multi-turn conversation of AI proposals, lookups, chosen foods, quick reads, barcode and
+  meal plan turns, a retry and a local turn added mid-request, checked by a fake API that
+  rejects any unpaired request the way the real one does)*
 - CL-09 Assistant content blocks (including thinking blocks) are stored verbatim in
   `message.api_content` and replayed unchanged. The thread is append-only: no earlier
   message is ever edited or removed in what is sent (current models check this).

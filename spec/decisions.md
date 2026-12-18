@@ -2473,3 +2473,27 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   cannot be skipped. Why: users who decline still see each explanation once, and the setup
   keeps its purpose. Alternative rejected: a Skip all link on steps 2..5. Terms and
   architecture impact: none.
+
+## 2026-12-18 Tool calls and results always pair in a request (CL-08a, FR-06)
+
+- Observed: on v0.22.0 a food chat failed every reply with the API's 400 "unexpected
+  `tool_use_id` found in `tool_result` blocks". The stored history can fall out of order:
+  a user turn's tool results are fixed against the last completed message when the request
+  starts, and FR-06 moves the turn to the end when it is saved. A local turn added while
+  the request was running (Add to today's log on the Meal plan tab does not wait for the
+  chat) then sits between the turn and the call it answers. From then on every request in
+  that chat replays the broken pair and fails, retry included.
+- Decision: rebuild the saved turn's results for the message it now follows, and check
+  every assembled request before sending: drop a result with no matching call in the
+  previous message, answer an unanswered call with an `is_error` result, and put results
+  first. The check repairs chats already saved in a broken order. Why: the API rejects the
+  whole request for one unpaired block, so one bad turn made the chat unusable.
+- Why the checks missed it: the CL-05f live check sends hand-built request shapes, one
+  tool round trip at a time, never a history assembled by the app's repository; no unit
+  test ran a multi-turn conversation through the repository against an API that enforces
+  pairing. A CI test now does (CL-08a), with local turns, lookups, a retry and a turn added
+  mid-request. Alternatives: block the Meal plan Add while a chat reply runs (still leaves
+  broken chats on devices, rejected alone); drop the whole history after a 400 (loses
+  context, rejected). Terms impact: none (no new feature, data flow or AI output).
+  Architecture impact: none (request assembly inside the app).
+
