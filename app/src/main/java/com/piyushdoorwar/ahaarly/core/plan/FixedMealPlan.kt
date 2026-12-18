@@ -49,6 +49,44 @@ internal data class FixedMealPlan(
     companion object { const val MAX_CHAT = 24 }
 }
 
+/** MP-74: what the Meal plan tab shows at a glance, independent of Compose. */
+internal object PlanGlance {
+    private fun whole(value: Double) = String.format(java.util.Locale.US, "%,d", Math.round(value))
+
+    /** One meter line: "1,925 of 2,000 kcal" and a 0..1 fill, or the value alone without a target. */
+    data class Meter(val label: String, val text: String, val fill: Float?)
+
+    fun meter(label: String, value: Double, target: Int?, unit: String): Meter {
+        val goal = target?.takeIf { it > 0 }
+        return Meter(label, whole(value) + (goal?.let { " of ${whole(it.toDouble())}" } ?: "") + " $unit",
+            goal?.let { (value / it).coerceIn(0.0, 1.0).toFloat() })
+    }
+
+    fun dayTotal(plan: FixedMealPlan, chosen: List<String>, pick: (PlannedItem) -> Double): Double =
+        chosen.sumOf { plan.meal(it)?.items.orEmpty().sumOf(pick) }
+
+    fun dayMacros(plan: FixedMealPlan, chosen: List<String>): String =
+        "Carbs ${whole(dayTotal(plan, chosen, PlannedItem::carbohydrate))} g · " +
+            "Fat ${whole(dayTotal(plan, chosen, PlannedItem::fat))} g · Estimates, not medical advice."
+
+    fun mealLine(items: List<PlannedItem>): String =
+        "${whole(items.sumOf { it.calories })} kcal · ${whole(items.sumOf { it.protein })} g protein · " +
+            "${whole(items.sumOf { it.carbohydrate })} g carbs · ${whole(items.sumOf { it.fat })} g fat"
+
+    fun slotCalories(plan: FixedMealPlan, slot: String): String? =
+        plan.meal(slot)?.let { "${whole(it.items.sumOf(PlannedItem::calories))} kcal" }
+
+    /** Chips follow the selected meal: plan the day, plan this meal, or change it. */
+    fun prompts(plan: FixedMealPlan, chosen: List<String>, slot: String): List<String> {
+        val meal = MealSlots.label(slot).lowercase(java.util.Locale.ROOT)
+        return when {
+            !plan.hasPlan(chosen) -> listOf("Plan my day")
+            plan.meal(slot) == null -> listOf("Plan my day", "Plan $meal")
+            else -> listOf("Swap $meal for something lighter", "More protein at $meal")
+        }
+    }
+}
+
 internal object FixedMealPlanning {
     private val json = Json { ignoreUnknownKeys = true }
 

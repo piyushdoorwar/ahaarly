@@ -1,6 +1,35 @@
 package com.piyushdoorwar.ahaarly.ui.plan
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import com.piyushdoorwar.ahaarly.core.plan.PlanGlance
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,9 +44,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,11 +70,9 @@ import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.util.Locale
 
-private val prompts = listOf("Plan my day", "Swap dinner for something lighter")
-
 private fun kcal(value: Double) = String.format(Locale.US, "%,d", Math.round(value))
 
-/** MP-60..66: a fixed plan table with slot tabs, and a small planner chat below it. */
+/** MP-60..66, MP-74: a day summary, meal tabs with their calories, a fixed table and a small planner chat. */
 @Composable
 internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?) -> Boolean) {
     val plan by vm.plan.collectAsStateWithLifecycle()
@@ -61,11 +86,13 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
     val slot = picked.takeIf { it in chosen } ?: chosen.first()
     var text by rememberSaveable { mutableStateOf("") }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var planOptions by rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(ui.review) {
         ui.review?.let { if (openToday(it)) vm.noticeShown() }
     }
     val meal = plan.meal(slot)
     val state = states[slot] ?: PlanMealState.AVAILABLE
+    val hasPlan = plan.hasPlan(chosen)
     val list = rememberLazyListState()
     androidx.compose.runtime.LaunchedEffect(plan.chat.size, ui.busy) {
         if (plan.chat.isNotEmpty()) list.animateScrollToItem(plan.chat.size)
@@ -73,16 +100,32 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
 
     SettingsPage("Meal plan", null, groupSpacing = AhaarlySpacing.s,
         fixed = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            // MP-74: the day at a glance, with Clear plan kept in Plan options.
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your plan", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    if (hasPlan) TooltipIconButton(AppIcons.more, "Plan options", tint = colors.muted, enabled = !ui.busy) { planOptions = true }
+                }
+                if (hasPlan) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                    listOf(
+                        PlanGlance.meter("Calories", plan.kcal(chosen), about?.calorieTarget, "kcal"),
+                        PlanGlance.meter("Protein", plan.protein(chosen), about?.proteinTarget, "g"),
+                    ).forEach { PlanMeter(it, Modifier.weight(1f)) }
+                } else Text("Nothing planned yet.", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                Text(if (hasPlan) PlanGlance.dayMacros(plan, chosen) else "Estimates, not medical advice.",
+                    style = MaterialTheme.typography.labelMedium, color = colors.muted)
+            }
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 chosen.forEach { id ->
-                    AhaarlyFilterChip(selected = id == slot, onClick = { picked = id }, label = { ChipLabel(MealSlots.label(id)) })
+                    PlanTab(MealSlots.label(id), PlanGlance.slotCalories(plan, id), states[id] ?: PlanMealState.AVAILABLE,
+                        selected = id == slot, modifier = Modifier.weight(1f)) { picked = id }
                 }
             }
             // MP-64: a fixed height, so a change never moves the chat below it.
             val shape = MaterialTheme.shapes.large
-            Column(Modifier.fillMaxWidth().height(160.dp).background(colors.surface, shape).border(1.dp, colors.border, shape)
+            Column(Modifier.fillMaxWidth().height(168.dp).background(colors.surface, shape).border(1.dp, colors.border, shape)
                 .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(meal?.title ?: MealSlots.label(slot), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     if (slot in ui.updated) Text("Updated", style = MaterialTheme.typography.labelMedium, color = colors.accent)
@@ -93,20 +136,17 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
                 } else {
                     meal.items.forEach {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                            Text("${it.name} · ${it.portion}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.ink)
-                            Text("${kcal(it.calories)} kcal", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                            Column(Modifier.weight(1f)) {
+                                Text(it.name, style = MaterialTheme.typography.bodyMedium, color = colors.ink)
+                                Text(it.portion, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                            }
+                            Text("${kcal(it.calories)} kcal", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                color = colors.muted)
                         }
                     }
-                    Text("${kcal(meal.items.sumOf { it.calories })} kcal · ${kcal(meal.items.sumOf { it.protein })} g protein",
-                        style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                    Text(PlanGlance.mealLine(meal.items), style = MaterialTheme.typography.labelMedium, color = colors.muted)
                 }
             }
-            val dayKcal = plan.kcal(chosen)
-            Text(
-                if (dayKcal > 0) "Planned today: ${kcal(dayKcal)}" + (about?.calorieTarget?.let { " of $it" } ?: "") + " kcal · " +
-                    "${kcal(plan.protein(chosen))}" + (about?.proteinTarget?.let { " of $it" } ?: "") + " g protein. Estimates, not medical advice."
-                else "Estimates, not medical advice.",
-                style = MaterialTheme.typography.labelMedium, color = colors.muted)
             // MP-65/66: no AI call; the state follows the linked rows.
             PrimaryButton(onClick = { vm.addToLog(slot) }, Modifier.fillMaxWidth(),
                 enabled = meal != null && !ui.busy && !ui.adding && state == PlanMealState.AVAILABLE) {
@@ -125,18 +165,15 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
         },
         footer = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                prompts.forEach { AssistChip(onClick = { vm.ask(it) }, enabled = !ui.busy, label = { ChipLabel(it) }) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                OutlinedTextField(text, { text = it.take(600) }, Modifier.weight(1f), enabled = !ui.busy,
-                    placeholder = { Text("Ask to plan or change a meal") }, maxLines = 3)
-                TooltipIconButton(AppIcons.send, "Send", enabled = !ui.busy && text.isNotBlank()) {
-                    vm.ask(text); text = ""
+                PlanGlance.prompts(plan, chosen, slot).forEach {
+                    AssistChip(onClick = { vm.ask(it) }, enabled = !ui.busy, label = { ChipLabel(it) })
                 }
             }
+            // MP-71: the same rounded composer as the food chat, text only.
+            PlannerComposer(text, { text = it.take(600) }, enabled = !ui.busy) { vm.ask(text); text = "" }
         }) {
         item(key = "intro") {
-            if (plan.chat.isEmpty()) Text("Ask Claude to plan your meals. Only the table above changes.",
+            if (plan.chat.isEmpty()) Text("Ask for a whole day or one meal. Only the table above changes.",
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
         }
         items(plan.chat.size, key = { "msg-$it" }) { index ->
@@ -161,8 +198,10 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
                 }
             }
         }
-        if (plan.hasPlan(chosen)) item(key = "clear") {
-            TextButton(onClick = { confirmClear = true }, enabled = !ui.busy) { Text("Clear plan") }
+    }
+    if (planOptions) ActionSheet(onDismiss = { planOptions = false }, title = "Plan options") {
+        ActionSheetRow("Clear plan", icon = AppIcons.delete, danger = true, enabled = !ui.busy) {
+            planOptions = false; confirmClear = true
         }
     }
     if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
@@ -174,4 +213,87 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
 
 private object PreferenceDefaults {
     val slots = MealSlots.all.toSet()
+}
+
+/** MP-74: one day meter, a label and value over a thin accent bar that stays full past the target. */
+@Composable
+private fun PlanMeter(meter: PlanGlance.Meter, modifier: Modifier = Modifier) {
+    val colors = LocalAhaarlyColors.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(meter.label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = colors.muted)
+            Text(meter.text, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.ink)
+        }
+        meter.fill?.let { fill ->
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(colors.border)) {
+                Box(Modifier.fillMaxWidth(fill).fillMaxHeight().clip(CircleShape).background(colors.accent))
+            }
+        }
+    }
+}
+
+/** MP-74: an equal-width meal tab with its calories, Empty, or its logged or pending state. */
+@Composable
+private fun PlanTab(label: String, calories: String?, state: PlanMealState, selected: Boolean,
+                    modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val detail = when {
+        calories == null -> "Empty"
+        state == PlanMealState.LOGGED -> "Logged"
+        state == PlanMealState.PENDING -> "Pending"
+        else -> calories
+    }
+    val spoken = listOfNotNull(label, calories ?: "empty",
+        when (state) { PlanMealState.LOGGED -> "logged"; PlanMealState.PENDING -> "pending"; else -> null }.takeIf { calories != null })
+        .joinToString(", ")
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        modifier.heightIn(min = 52.dp).clip(shape)
+            .background(if (selected) colors.primaryTint else colors.surface)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) colors.accent else colors.border, shape)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = spoken; this.selected = selected; role = Role.Tab }
+            .padding(horizontal = AhaarlySpacing.xxs, vertical = AhaarlySpacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = colors.ink, textAlign = TextAlign.Center)
+        val done = calories != null && state != PlanMealState.AVAILABLE
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
+            if (done && state == PlanMealState.LOGGED) Icon(painterResource(AppIcons.check), null, Modifier.size(14.dp), tint = colors.accent)
+            Text(detail, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = if (done) colors.accent else colors.muted, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** MP-71: the food chat's rounded composer, text and Send only. */
+@Composable
+private fun PlannerComposer(text: String, onText: (String) -> Unit, enabled: Boolean, onSend: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    var focused by remember { mutableStateOf(false) }
+    val canSend = enabled && text.isNotBlank()
+    Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.extraLarge,
+        border = BorderStroke(1.dp, if (focused) colors.accent else colors.border)) {
+        Row(Modifier.fillMaxWidth().padding(AhaarlySpacing.xs), verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
+            BasicTextField(
+                value = text, onValueChange = onText, enabled = enabled,
+                modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
+                cursorBrush = SolidColor(colors.accent), minLines = 1, maxLines = 4,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                decorationBox = { edit ->
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m)) {
+                        if (text.isEmpty()) Text("Ask to plan or change a meal", color = colors.muted, style = MaterialTheme.typography.bodyLarge)
+                        edit()
+                    }
+                },
+            )
+            FilledIconButton(onClick = onSend, enabled = canSend, modifier = Modifier.size(48.dp), shape = CircleShape,
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.primary, contentColor = colors.onPrimary,
+                    disabledContainerColor = colors.surfaceRaised, disabledContentColor = colors.muted)) {
+                Icon(painterResource(AppIcons.send), "Send", Modifier.size(24.dp))
+            }
+        }
+    }
 }
