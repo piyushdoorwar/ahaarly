@@ -92,8 +92,8 @@ fun ProfileScreen(
     vm: SettingsViewModel, email: String, onBack: () -> Unit, openSettings: () -> Unit,
     updateNotice: (@Composable () -> Unit)? = null, onSaved: () -> Unit = {},
     leaveRequest: (() -> Unit)? = null, onLeaveHandled: () -> Unit = {},
-    /** PR-19: a page to open on arrival, such as Daily targets from the Dashboard. */
-    openSection: String? = null, onSectionOpened: () -> Unit = {},
+    /** PR-19: shows only this page, as Daily targets on the Dashboard tab; Back and Save leave by onBack. */
+    fixedSection: String? = null,
     signingOut: Boolean = false, accountActionBusy: Boolean = false, onSignOut: () -> Unit = {},
 ) {
     val preferences by vm.settings.collectAsStateWithLifecycle()
@@ -125,11 +125,8 @@ fun ProfileScreen(
     var steps by rememberSaveable { mutableStateOf(dashboardTargets.steps?.toString().orEmpty()) }
     var notes by rememberSaveable { mutableStateOf(saved.notes) }
     // PR-16/18: the three pages share one draft, so edits survive moving between them.
-    var sectionKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var sectionKey by rememberSaveable { mutableStateOf(fixedSection) }
     val section = ProfileSection.fromKey(sectionKey)
-    LaunchedEffect(openSection) {
-        ProfileSection.fromKey(openSection)?.let { sectionKey = it.key; onSectionOpened() }
-    }
     val savedGlass = settings.dashboard.quickGlassMl
     fun glassText(ml: Double) = if (ml % 1.0 == 0.0) ml.toInt().toString() else ml.toString()
     var glass by rememberSaveable { mutableStateOf(glassText(savedGlass)) }
@@ -179,7 +176,7 @@ fun ProfileScreen(
                 // The stable header is also the keyboard return target for system Back.
                 discardFocus.capture(backOpener)
                 discard = true
-            } else if (section != null) sectionKey = null else onBack()
+            } else if (section != null && fixedSection == null) sectionKey = null else onBack()
         }
     }
     // NV-06: leaving Profile by a tab asks first when there are unsaved edits, as Back does.
@@ -207,9 +204,10 @@ fun ProfileScreen(
                 vm.saveProfile(name,
                     AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim(), foodPreferences),
                     fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), glassParsed) {
-                    // PR-18: after Save a page returns to the overview with its edits committed.
-                    sectionKey = null
+                    // PR-18: after Save a page returns to the overview with its edits committed;
+                    // PR-19: Daily targets on the Dashboard tab returns to the Dashboard.
                     onSaved()
+                    if (fixedSection == null) sectionKey = null else onBack()
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -357,7 +355,7 @@ fun ProfileScreen(
                 confirmSignOut = true
                 discardForSignOut = false
             } else {
-                val leave = leaveAction ?: { sectionKey = null }.takeIf { section != null } ?: onBack
+                val leave = leaveAction ?: { sectionKey = null }.takeIf { section != null && fixedSection == null } ?: onBack
                 leaveAction = null
                 resetDrafts()
                 leave()

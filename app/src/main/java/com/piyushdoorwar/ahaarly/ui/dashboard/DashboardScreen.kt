@@ -79,12 +79,10 @@ internal val dashboardDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE
 
 @Composable
 internal fun DashboardScreen(
-    vm: DashboardViewModel, openProfile: () -> Unit, // opens Profile > Daily targets (PR-19)
-    openMealPlan: () -> Unit, openFoodLog: (LocalDate) -> Unit,
+    vm: DashboardViewModel, openProfile: () -> Unit, // opens Daily targets on the Dashboard tab (PR-19)
+    openFoodLog: (LocalDate) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val fixedPlan by vm.fixedPlan.collectAsStateWithLifecycle()
-    val planStates by vm.planStates.collectAsStateWithLifecycle()
     val health by vm.health.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
     val sourceChoices = settings?.dashboardSources
@@ -202,10 +200,10 @@ internal fun DashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(dashboardSectionSpacing(detail, period)),
                 ) {
                     if (detail == null) {
-                        // PR-19: opens Profile > Daily targets; the Dashboard never edits a target itself.
+                        // PR-19: opens Daily targets on this tab; the Dashboard never edits a target itself.
                         pageBand("Dashboard", "Nutrition, hydration and activity", null) {
-                            if (period == DashboardPeriod.TODAY && detail == null) {
-                                TooltipIconButton(AppIcons.edit, "Edit targets", onClick = openProfile)
+                            if (period == DashboardPeriod.TODAY) {
+                                TooltipIconButton(AppIcons.goals, "Daily targets", onClick = openProfile)
                             }
                         }
                         item(key = "period") {
@@ -254,14 +252,15 @@ internal fun DashboardScreen(
                                     state = health.statuses[metric.source] ?: SourceStatus.UNCHECKED,
                                     headerActions = {
                                         connectionIcon(metric.source)
+                                        // DH-25: the food log is a header icon, not a button in the card.
+                                        if (metric.source == DashboardSource.NUTRITION) {
+                                            TooltipIconButton(AppIcons.foodLog, "Open food log for ${selectedDay.format(dashboardDate)}",
+                                                LocalAhaarlyColors.current.muted) { openFoodLog(selectedDay) }
+                                        }
                                         if (viewLabel != null) {
                                             TooltipIconButton(AppIcons.next, viewLabel, LocalAhaarlyColors.current.muted) { openDetail(metric.source) }
                                         }
-                                    }) {
-                                    if (metric.source == DashboardSource.NUTRITION) {
-                                        DashboardOutlineAction(AppIcons.foodLog, "Open food log") { openFoodLog(selectedDay) }
-                                    }
-                                }
+                                    })
                             }
                         }
                     } else {
@@ -272,11 +271,6 @@ internal fun DashboardScreen(
                                 onDetails = { openDetail(DashboardSource.NUTRITION) }) {
                                 connectionIcon(DashboardSource.NUTRITION)
                             }
-                        }
-                        val planChosen = com.piyushdoorwar.ahaarly.core.plan.MealSlots.chosen(
-                            settings?.aboutMe?.foodPreferences?.mealSlots ?: com.piyushdoorwar.ahaarly.core.plan.MealSlots.all.toSet())
-                        if (fixedPlan.hasPlan(planChosen)) item(key = "today-plan") {
-                            TodayPlanCard(fixedPlan, planChosen, planStates, settings?.dashboard?.targetsOn(today)?.calories, openMealPlan)
                         }
                         item(key = "hydration") {
                             val point = metrics.getValue(DashboardMetric.FLUIDS).last()

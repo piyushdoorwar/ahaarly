@@ -264,8 +264,6 @@ class MainActivity : ComponentActivity() {
                 val profileOnStack = remember(currentEntry) { runCatching { nav.getBackStackEntry("profile") }.isSuccess }
                 val activeTab = visibleTabFor(currentRoute, profileOnStack)
                 var profileLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
-                // PR-19: a Profile page to open on arrival, such as Daily targets from the Dashboard.
-                var profileSection by remember { mutableStateOf<String?>(null) }
                 // NV-14: the tabs visited, so Back returns to where I was; UC-14: each tab keeps its place.
                 val tabTrail = remember { TabTrail() }
                 LaunchedEffect(currentRoute) {
@@ -305,7 +303,7 @@ class MainActivity : ComponentActivity() {
 
                 val selectTab: (AppTab) -> Unit = { tab ->
                     // NV-06: leaving Profile by a tab asks first when it has unsaved edits.
-                    if (currentRoute == "profile" && tab != AppTab.PROFILE) profileLeave = { goToTab(tab) }
+                    if ((currentRoute == "profile" && tab != AppTab.PROFILE) || currentRoute == "dashboard_targets") profileLeave = { goToTab(tab) }
                     else goToTab(tab)
                 }
                 androidx.compose.runtime.CompositionLocalProvider(
@@ -436,8 +434,8 @@ class MainActivity : ComponentActivity() {
                             telemetry.setActiveScreen("dashboard")
                             telemetry.recordFeature("dashboard_opened", "dashboard")
                         }
-                        DashboardScreen(dashboard, { profileSection = "targets"; selectTab(AppTab.PROFILE) },
-                            openMealPlan = { goToTab(AppTab.MEAL_PLAN) }) { date ->
+                        // PR-19: Daily targets opens on the Dashboard tab, so Profile keeps its own place.
+                        DashboardScreen(dashboard, { nav.navigate("dashboard_targets") { launchSingleTop = true } }) { date ->
                             nav.navigate("food_log/$date")
                         }
                     }
@@ -521,6 +519,18 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
+                    composable("dashboard_targets") { entry ->
+                        val currentAuth by auth.state.collectAsStateWithLifecycle()
+                        val currentAccount = currentAuth as? AuthGateState.SignedIn
+                        if (currentAccount != null) ProfileScreen(settings, currentAccount.account.email, onBack = { nav.popFrom(entry) },
+                            openSettings = {}, fixedSection = "targets",
+                            leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
+                            updateNotice = updateRequired?.let { requirement ->
+                                { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
+                            },
+                            onSaved = { auth.syncLocalProfile() },
+                        )
+                    }
                     composable("profile") { entry ->
                         val currentAuth by auth.state.collectAsStateWithLifecycle()
                         val currentAccount = currentAuth as? AuthGateState.SignedIn
@@ -530,7 +540,6 @@ class MainActivity : ComponentActivity() {
                             accountActionBusy = currentAccount.deletionRequest.busy || currentAccount.deletionRequest.dialogOpen,
                             onSignOut = auth::signOut,
                             leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
-                            openSection = profileSection, onSectionOpened = { profileSection = null },
                             updateNotice = updateRequired?.let { requirement ->
                                 { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
                             },
@@ -636,7 +645,7 @@ class MainActivity : ComponentActivity() {
 /** NV-01: which tab a route belongs to; pages opened from a tab screen hide the bar. */
 internal fun tabFor(route: String?): AppTab? = when (route) {
     "day", "day_from_log" -> AppTab.CHAT
-    "dashboard" -> AppTab.DASHBOARD
+    "dashboard", "dashboard_targets" -> AppTab.DASHBOARD
     "food_log", "food_log/{date}", "my_foods" -> AppTab.FOOD_LOG
     "meal_plan" -> AppTab.MEAL_PLAN
     "profile", "settings" -> AppTab.PROFILE

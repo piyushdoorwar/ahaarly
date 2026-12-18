@@ -46,4 +46,9 @@ class NavigationTabsTest {
         }
         assertNull(visibleTabFor("food_editor_chat", true))
     }
+
+    @Test fun `PR-19 NV-15 Daily targets from the Dashboard is a Dashboard page and never remembered`() {
+        assertEquals(AppTab.DASHBOARD, tabFor("dashboard_targets"))
+        assertFalse(isRememberedTabRoute("dashboard_targets"))
+    }
 }
