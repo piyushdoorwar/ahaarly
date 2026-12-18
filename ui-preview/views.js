@@ -76,12 +76,14 @@ const Ahaarly = (() => {
     const macros = [["Protein", "p", "series1", 4], ["Carbs", "c", "series2", 4], ["Fat", "f", "series3", 9]];
     const energy = macros.map(([, key, color, factor]) => [sum(rows, key) * factor, color]).filter(([amount]) => amount > 0);
     return node("structured", { className: "day-totals col" }, [
+      // TS-03: four top-aligned columns, label above value; the target follows the kcal figure.
       node("structured", { className: "totals-figures" }, [
-        row("baseline", t(number(sum(rows, "kcal")), "title"), t("kcal", "label", "muted"),
-          target && t("of " + number(target), "label", "muted")),
+        col(row("nowrap macro-label", t("Calories", "label", "muted")),
+          row("baseline nowrap", t(number(sum(rows, "kcal")), "label totals-value"),
+            target && t("/ " + number(target), "label totals-target", "muted"))),
         macros.map(([label, key, color]) => col(
           row("nowrap macro-label", node("structured", { className: "macro-dot " + color }), t(label, "label", "muted")),
-          t(number(sum(rows, key)) + " g", "label")))
+          t(number(sum(rows, key)) + " g", "label totals-value")))
       ]),
       node("meter", { values: energy, segmented: true, decorative: true })
     ]);
@@ -312,10 +314,14 @@ const Ahaarly = (() => {
     return card(
       edits ? node("structured", { className: "row editing-strip" }, [node("inlineIcon", { name: "edit" }),
         t(adds ? "Editing " + edits + (edits === 1 ? " entry" : " entries") + ", adding " + adds
-          : "Editing " + edits + " logged " + (edits === 1 ? "entry" : "entries"), "title")]) : t("Nutrition estimate", "title"),
+          : "Editing " + edits + " logged " + (edits === 1 ? "entry" : "entries"), "title")])
+        : t(proposal.copiedFrom ? "Copied entries to review" : "Nutrition estimate", "title"),
+      proposal.copiedFrom && row("nowrap copied-from", node("inlineIcon", { name: "copy" }), t("Copied from " + dateLabel(proposal.copiedFrom), "label", "muted")),
       proposal.foods.map((f, i) => [node("proposal", { food: f, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
         f.source !== "my_food" && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food")]),
-      proposal.drinks.map((d, i) => link(d.name, number(d.amount) + " mL", busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }), "", "drink")),
+      // Spec 14: a proposed drink shows its date only when it differs from the chat's food day.
+      proposal.drinks.map((d, i) => link(d.name, [number(d.amount) + " mL", d.date && d.date !== (s.chats.find(c => c.id === s.dayChat)?.date || today) && dateLabel(d.date)].filter(Boolean).join(" · "),
+        busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }), "", "drink")),
       row("between", t("Total", "title"), t(number(sum(proposal.foods, "kcal")) + " kcal", "title")),
       readonly ? t("Replaced by the proposal below", "label", "muted") : [
         stale && t("This entry changed since Claude proposed this", "label", "warning"),
@@ -742,6 +748,7 @@ const Ahaarly = (() => {
   }
   function chatTurn(m, index, priorDate, s, busy, editor = false, running, ui) {
     const photos = m.photos || (m.photo ? [m.photo] : []);
+    const followUps = turnFollowUps(m, index, s, busy, editor);
     return node("chatMessage", { index }, [
       m.date && m.date !== priorDate && t(dateLabel(m.date), "label", "muted"),
       m.steps?.length && node("finishedSteps", { steps: m.steps }),
@@ -758,7 +765,21 @@ const Ahaarly = (() => {
       !editor && m.avoidedFoodOffer && avoidedFoodFixture(m.avoidedFoodOffer, index, ui, s),
       turnOutcomes(m, index, s, ui, busy),
       !m.proposal && equivalentButtons(s, m.equivalentOffers, busy),
-      m.time && t(m.time, "label turn-time " + m.role, "muted")
+      followUps ? followUps : m.time && t(m.time, "label turn-time " + m.role, "muted")
+    ]);
+  }
+  // FU-02, FU-06: a saved turn's Change... and Log again buttons share one row with its time.
+  function turnFollowUps(m, index, s, busy, editor) {
+    if (editor || m.role !== "assistant" || !m.saved || typeof m.saved !== "object") return null;
+    const foods = s.foodLog.filter(food => m.saved.foods?.includes(food.id));
+    const drinks = s.drinks.filter(d => m.saved.drinks?.includes(d.id) && !d.foodEntryId);
+    if (!foods.length && !drinks.length) return null;
+    const single = foods.length === 1 && !drinks.length ? foods[0] : null;
+    return node("structured", { className: "row follow-ups" }, [
+      m.time && t(m.time, "label turn-time", "muted"),
+      foods.length > 0 && chip("Change...", busy ? null : ["changeFromCard", index]),
+      chip("Log again", busy ? null : ["logAgain", index]),
+      single && single.source !== "my_food" && !single.myFoodId && chip("Save to My Foods", busy ? null : open("foodEditor", { fromLog: single.id }))
     ]);
   }
   const chatStatus = (busy, problem) => busy ? statusLine("Working on your request…", "running")

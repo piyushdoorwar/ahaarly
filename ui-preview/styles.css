@@ -559,7 +559,14 @@
 .calendar-day { inset: 7px 0 0; font-size: 9px; line-height: 1; }
 .titleSmall { font-size: 14px; line-height: 20px; font-weight: 600; }
 .day-totals { padding: 12px 20px; border-bottom: 1px solid var(--border); gap: 4px; }
-.totals-figures { display: grid; grid-template-columns: 1.35fr repeat(3, 1fr); align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.totals-figures { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); align-items: start; gap: 8px; font-variant-numeric: tabular-nums; }
+.totals-figures .macro-label { min-height: 16px; }
+.totals-value { font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+.totals-target { font-size: 11px; line-height: 16px; white-space: nowrap; }
+.follow-ups { gap: 8px; }
+.follow-ups .turn-time { margin-right: 4px; }
+.copied-from { gap: 6px; }
+.copied-from .icon { width: 14px; height: 14px; }
 .totals-figures .col, .totals-figures .baseline { gap: 3px; }
 .baseline { align-items: baseline; }
 .macro-dot { height: 8px; width: 8px; border-radius: 50%; flex: none; }

@@ -2353,6 +2353,31 @@ function dispatch(action) {
       break;
     }
     case "chatAction": handleChatAction(a, b); break;
+    case "changeFromCard": {
+      // FU-03: Change... never sends; it starts the composer text and keeps any draft after it.
+      const m = day().messages[a];
+      const foods = state.foodLog.filter(food => m?.saved?.foods?.includes(food.id));
+      if (!foods.length || ui.busy) break;
+      ui.composer = (foods.length === 1 ? "Change the " + foods[0].name + ": " : "Change ") + (ui.composer || "");
+      draw();
+      app.querySelector(".composer textarea")?.focus();
+      return;
+    }
+    case "logAgain": {
+      // FU-04: a copied proposal with no Claude call, dated on the open chat's food day.
+      const chat = day(), m = chat.messages[a];
+      if (!m?.saved || ui.busy) break;
+      const date = chat.date || V.today, time = chosenFoodTime(date);
+      const strip = ({ synced, syncError, ...rest }) => rest;
+      const foods = state.foodLog.filter(food => m.saved.foods?.includes(food.id))
+        .map(food => ({ ...strip(food), id: nextId(), date, time }));
+      const drinks = state.drinks.filter(d => m.saved.drinks?.includes(d.id) && !d.foodEntryId)
+        .map(d => ({ ...strip(d), id: nextId(), date, time }));
+      if (!foods.length && !drinks.length) break;
+      chat.messages.push({ role: "assistant", text: "", date, time, proposal: { foods, drinks, copiedFrom: m.date || date } });
+      persist();
+      break;
+    }
     case "starter":
       ui.composer = a;
       draw();
