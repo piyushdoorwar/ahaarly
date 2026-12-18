@@ -6,6 +6,11 @@
       "Current and draft browser journey"
     ],
     [
+      "onboarding",
+      "ON-01..16 (39)",
+      "Browser journey + onboarding.test.js"
+    ],
+    [
       "deletionReceipt",
       "GA-L2a/L6",
       "Account deletion fixtures/unit tests"
@@ -114,7 +119,11 @@
       "terms",
       "privacyPolicy",
       "installer",
-      "resetDemo"
+      "resetDemo",
+      "sysPermission",
+      "driveConsent",
+      "leaveSetup",
+      "redeemOnb"
     ],
     "Chat, navigation and profile (DC, CS, NB, PR, MP)": [
       "menu",

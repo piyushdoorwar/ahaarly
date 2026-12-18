@@ -8,6 +8,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | Page | Requirement family | Review evidence / planned check |
 | --- | --- | --- |
 | signIn | GA-05/05b..f | Current and draft browser journey |
+| onboarding | ON-01..16 (39) | Browser journey + onboarding.test.js |
 | deletionReceipt | GA-L2a/L6 | Account deletion fixtures/unit tests |
 | privacy | GA-L1, RL-16 | Manual review |
 | day | DC, CS, SK, CF, MP | Browser journey |
@@ -30,7 +31,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 
 ## Overlay groups
 
-**Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `installer`, `resetDemo`.
+**Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `installer`, `resetDemo`, `sysPermission`, `driveConsent`, `leaveSetup`, `redeemOnb`.
 
 **Chat, navigation and profile (DC, CS, NB, PR, MP)**: `menu`, `chatOptions`, `rename`, `attachments`, `pickPhoto`, `photo`, `dictation`, `messageActions`, `share`, `chooseEntry`, `discardChanges`, `discardDraft`, `profileCountry`, `profilePhotoActions`, `finishExistingFood`.
 

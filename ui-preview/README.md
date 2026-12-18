@@ -47,6 +47,13 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   to set one bowl to 85 g, then send the message again and review the two-bowl estimate.
 - Send `I had an iced latte`, then choose Regular or Large. Send `I had another iced latte`
   in the same chat to try the remembered choice.
+- Sign in as Ananya Rao to see the onboarding setup (spec 39): a stepper, the in-app Terms reader
+  (scroll to the end, tick, agree), one Permissions screen with simulated system dialogs, Drive
+  backup, Credits with a voucher, and Done. Switch **Connections** to **Onboarding: Drive backup
+  exists** to see Restore or Start fresh, **Onboarding: credits sync slow** for the calm credits
+  message, **Health Connect unavailable** for that row, or **Offline** for failures. Reload
+  mid-way to check it resumes at the same step. Settings > Permissions and Run setup again
+  (ON-14) are not in the preview yet.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and

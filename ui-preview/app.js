@@ -2,6 +2,7 @@
 
 const V = Ahaarly;
 const N = PreviewNavigation;
+const O = PreviewOnboarding;
 // Kept from the folder's old name so demo data saved in the browser survives the rename.
 const storageKey = "ahaarly-figma-preview-v1";
 const app = document.querySelector("#app");
@@ -26,7 +27,8 @@ if (state.signed) {
 }
 function initialUi() {
   return {
-    page: state.signed && !state.previewRequiredTermsVersion ? "day" : "signIn",
+    page: state.onboarding && !state.onboarding.finished ? "onboarding" : state.signed && !state.previewRequiredTermsVersion ? "day" : "signIn",
+    onboarding: state.onboarding || null,
     data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
     chatDrafts: {}, remainingPhotos: [], referenceText: "", dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
@@ -177,6 +179,14 @@ function fieldControl(d) {
       refreshEntryEditReason();
     }
     if (ui.modal?.id === "foodEditor") refreshFoodChanges();
+    if (ui.modal?.id === "redeemOnb") {
+      const redeem = app.querySelector('.dialog button[aria-label="Redeem"]');
+      // The button is rendered without an action while the field is empty, so bind it here.
+      if (redeem) {
+        redeem.disabled = !input.value.trim();
+        redeem.onclick = input.value.trim() ? () => dispatch(["onbRedeem"]) : null;
+      }
+    }
     if (ui.modal?.id === "localLabel") {
       const footer = app.querySelector(".dialog [data-local-label-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.localLabelFooter);
@@ -479,9 +489,40 @@ function block(d) {
         shape("path",{d,class:"thali-steam thali-motion thali-steam-"+i});
       return add(el("div","auth-art"),[svg]);
     }
+    case "stepper": {
+      const list=el("ol","onb-stepper");list.setAttribute("aria-label",d.announce);
+      for(const step of d.steps){
+        const item=el("li","onb-step is-"+step.state);
+        if(step.state==="current")item.setAttribute("aria-current","step");
+        const dot=el("span","onb-dot");
+        if(step.state==="done")dot.append(labelIcon("check"));
+        else if(step.state==="skipped")dot.append(el("span","onb-dash"));
+        else dot.append(el("span","onb-num",String(step.number)));
+        const sr=el("span","sr-only",step.label+", "+(step.state==="skipped"?"skipped":step.state==="done"?"done":step.state==="current"?"current":"not started"));
+        add(item,[dot,sr]);list.append(item);
+      }
+      // No visible "Step N of 6" text: the numbered marks already show it. TalkBack gets it from the list label.
+      return add(el("div","onb-progress"),[list]);
+    }
+    case "termsReader": {
+      const box=el("div","terms-reader");box.tabIndex=0;box.setAttribute("role","region");box.setAttribute("aria-label","Terms of Service, scroll to the end");
+      for(const [h,body] of TERMS_SAMPLE)add(box,[el("h3","",h),el("p","t bodyMedium",body)]);
+      const end=el("p","label muted terms-end",d.read?"End of the Terms":"Scroll to the end to continue");end.setAttribute("aria-live","polite");box.append(end);
+      const check=()=>{if(!d.read&&box.scrollTop+box.clientHeight>=box.scrollHeight-4)dispatch(["onbTermsRead"]);};
+      box.addEventListener("scroll",()=>{ui.onbReaderScroll=box.scrollTop;check();});
+      requestAnimationFrame(()=>{if(ui.onbReaderScroll)box.scrollTop=ui.onbReaderScroll;check();});
+      return box;
+    }
+    case "onbRow": {
+      const content=[add(el("span","icon-tile"),[labelIcon(d.icon)]),
+        add(el("span","copy"),[el("strong","",d.title),el("small","",d.reason)]),
+        el("span","onb-state is-"+d.status,d.label)];
+      const row=d.action?act("onb-row",d.title+", "+d.label,d.action,content):add(el("div","onb-row"),content);
+      return row;
+    }
     case "termsCheckbox": {
       const label=el("label","terms-check");const input=el("input");input.type="checkbox";input.checked=d.checked;input.disabled=d.disabled;
-      input.addEventListener("change",()=>dispatch(["togglePreviewTerms",input.checked]));
+      input.addEventListener("change",()=>dispatch([d.action||"togglePreviewTerms",input.checked]));
       return add(label,[input,el("span","","I am 18 or older and I agree to the Terms of Service and Privacy Policy")]);
     }
     case "voucherTermsConsent": {
@@ -1293,6 +1334,7 @@ function go(page, data = {}) {
   if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
 }
 function back(force = false) {
+  if (ui.page === "onboarding") { onbBack(); return; }
   // PR-16/18: Back on a Profile page returns to the overview; unsaved edits ask first.
   if (ui.page === "profile" && ui.data?.section) {
     if (ui.modal) { dispatch(["close"]); return; }
@@ -2109,12 +2151,119 @@ function startOrphanRecovery(id,kind,modal=null) {
     if (ui.modal) focusOverlay();
   },350);
 }
+const TERMS_SAMPLE=[
+  ["1. About Ahaarly","Ahaarly lets you log food and drink by chatting and saves what you approve to Health Connect. This is sample text for the preview; the real Terms are read from the website copy bundled with the app."],
+  ["2. Estimates, not advice","Nutrition figures are estimates produced by AI and label data. They can be wrong. They are general information and are not medical advice. Check anything that matters with a qualified professional."],
+  ["3. Who can use it","You must be 18 or older. You sign in with a Google account, and you are responsible for activity on it."],
+  ["4. Your data","Your food log, chats and photos stay on your phone and, if you turn on backup, in your own Google Drive. Diagnostics and usage are on by default and can be turned off in Settings."],
+  ["5. Credits and vouchers","AI estimates use credits. Credits and vouchers have no cash value and may expire as shown in the app."],
+  ["6. Accepting these terms","Acceptance is recorded in the app with the version and time. A material change is shown in the app and must be accepted to keep using the service."],
+  ["7. Changes and contact","We may update these Terms. The current version is always available on the website and in the app. Questions can be sent to the address on the website."]
+];
+function setOnb(next){state.onboarding=ui.onboarding=next;persist();}
+function startOnboarding(step=1,facts={}){
+  let onb=O.start();
+  if(step>1)onb={...onb,step,marks:{terms:"done"}};
+  onb=O.preSatisfy(onb,facts);
+  ui.onbReaderScroll=0;ui.page="onboarding";ui.history=[];setOnb(onb);enterStep();
+}
+function enterStep(){
+  clearTimeout(ui.onbTimer);
+  const onb=ui.onboarding;if(!onb||O.stepKey(onb)!=="credits"||onb.credits.state!=="new")return;
+  setOnb({...onb,credits:{...onb.credits,state:"loading"}});
+  const slow=["credits-unknown","offline","onboarding-credits-slow"].includes(ui.mode);
+  ui.onbTimer=setTimeout(()=>{
+    const cur=ui.onboarding;if(!cur||O.stepKey(cur)!=="credits"||cur.credits.state!=="loading")return;
+    setOnb({...cur,credits:{...cur.credits,state:slow?"unavailable":"loaded"}});draw();
+  },slow?2600:1200);
+}
+function onbAdvance(mark){setOnb(O.advance(ui.onboarding,mark));ui.error="";enterStep();}
+function onbBack(){
+  if(ui.modal){dispatch(["close"]);return;}
+  if(ui.busy)return;
+  const onb=ui.onboarding;
+  if(onb.step===1){open("leaveSetup");return;}
+  if(O.canGoBack(onb)){clearTimeout(ui.onbTimer);setOnb(O.goBack(onb));enterStep();}
+}
+function onbQueueNext(){
+  const queue=ui.onbQueue||[];
+  if(!queue.length){
+    delete ui.onbQueue;close(true);
+    if(ui.onbAuto){delete ui.onbAuto;const sum=O.permissionSummary(ui.onboarding,ui.mode!=="health-unavailable");onbAdvance(sum.anyAllowed?"done":"skipped");}
+    return;
+  }
+  const [key,...rest]=queue;ui.onbQueue=rest;
+  if(ui.modal)close(true);
+  open("sysPermission",{key});
+}
+function onbAction(id,a,b){
+  const onb=ui.onboarding;
+  switch(id){
+    case "onbTermsRead": if(!onb.terms.read)setOnb({...onb,terms:{...onb.terms,read:true}}); return true;
+    case "onbTermsCheck": setOnb({...onb,terms:{...onb.terms,checked:!!a}}); return true;
+    case "onbAgree": {
+      if(!O.termsFeedback(onb.terms).enabled)return true;
+      setOnb({...onb,terms:{...onb.terms,pending:true,error:""}});draw();
+      simulate("onbTerms",(online,mode)=>{
+        const cur=ui.onboarding;
+        if(!online||mode==="terms-acceptance-failure"){setOnb({...cur,terms:{...cur.terms,pending:false,error:"Couldn't record agreement. Check your connection and retry."}});return;}
+        state.previewTermsVersion=V.termsVersion;state.signed=true;
+        selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today));ui.page="onboarding";
+        setOnb({...cur,terms:{...cur.terms,pending:false}});onbAdvance("done");
+      });
+      return true;
+    }
+    case "onbLeave": open("leaveSetup"); return true;
+    case "onbLeaveConfirm":
+      close(true);state.signed=false;delete state.onboarding;ui.onboarding=null;ui.page="signIn";ui.history=[];persist();return true;
+    case "onbNext": onbAdvance("done"); return true;
+    case "onbAsk": ui.onbQueue=[];open("sysPermission",{key:a}); return true;
+    case "onbAllowAll": ui.onbQueue=O.permissionQueue(onb,ui.mode!=="health-unavailable");ui.onbAuto=true;onbQueueNext(); return true;
+    case "onbPermission":
+      // ON-06: the one Health Connect request covers every type, so the Settings switches that depend on it turn on
+      // (nutrition write, reads, hydration write, and sharing with Claude); the row says so and Settings can turn any off.
+      if(a==="health"&&b)for(const key of O.HEALTH_SWITCHES)state.settings[key]=true;
+      setOnb({...onb,perms:{...onb.perms,[a]:b?"allowed":"denied"}});onbQueueNext(); return true;
+    case "onbPermissionsDone": onbAdvance(O.permissionSummary(onb,ui.mode!=="health-unavailable").anyAllowed?"done":"skipped"); return true;
+    case "onbGetHealth": notify("Opens the Health Connect page in Google Play."); return true;
+    case "onbSkip": onbAdvance("skipped"); return true;
+    case "onbDrive":
+      close(true);
+      if(!a)return true;
+      setOnb({...onb,backup:{state:"busy",error:""}});
+      simulate("onbDrive",(online,mode)=>{
+        const cur=ui.onboarding;
+        if(!online){setOnb({...cur,backup:{state:"new",error:"Couldn't connect to Google Drive. Check your connection and retry."}});return;}
+        setOnb({...cur,backup:{state:mode==="onboarding-backup-found"?"found":"on",error:""}});
+      });
+      return true;
+    case "onbRestore": simulate("onbRestore",online=>{const cur=ui.onboarding;
+      if(!online){setOnb({...cur,backup:{state:"found",error:"Couldn't restore. Check your connection and retry."}});return;}
+      setOnb({...cur,backup:{state:"restored",error:""}});}); return true;
+    case "onbFresh": setOnb({...onb,backup:{state:"on",error:""}}); return true;
+    case "onbRedeem": {
+      const code=String(ui.modal?.draft?.code||"").trim();if(!code)return true;
+      close(true);
+      simulate("onbRedeem",online=>{const cur=ui.onboarding;
+        if(!online){notify("Couldn't redeem. Check your connection and retry.");return;}
+        setOnb({...cur,credits:{...cur.credits,state:"loaded",redeemed:true}});});
+      return true;
+    }
+    case "onbDone": onbAdvance(a); return true;
+    case "onbFinish": setOnb(O.finish(onb));ui.page="day";ui.history=[];ui.data={};
+      selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today)); return true;
+  }
+  return false;
+}
 function finishPreviewSignIn() {
   delete state.deletionCheckRequired;
   delete state.deletionCheckFixtureAccepted;
   state.signed=true;
   selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today));
-  if(!state.askedNutrition){state.askedNutrition=true;open("welcome");}
+  if(!state.onboarding?.finished){
+    // ON-13: an install that is already signed in sees the setup once, starting after Terms.
+    startOnboarding(2,{granted:state.settings?.nutrition?["health"]:[],driveConnected:!!state.drive,creditsAvailable:false});
+  }
 }
 function declineTermsFixture() {
   if(!ui.termsGate||ui.termsGate.pending)return;
@@ -2139,6 +2288,7 @@ function startTermsFixture() {
 }
 function dispatch(action) {
   const [id, a, b, replace] = action;
+  if (id.startsWith("onb") && ui.onboarding && onbAction(id, a, b)) { draw(); return; }
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
@@ -2203,6 +2353,7 @@ function dispatch(action) {
           if(mode==="auth-deleted"){ui.authFixture="deleted";return;}
           if(mode==="auth-rebind"){ui.authFixture="rebind";return;}
           const gate=V.termsGate(state,mode==="terms-updated"||state.previewRequiredTermsVersion?"updated":"first");
+          if(gate&&gate.kind==="first"&&mode!=="auth-waitlist"){startOnboarding(1);return;}
           if(gate){ui.termsGate=gate;open("termsAcceptance");return;}
           if(mode==="auth-waitlist"){ui.authFixture="waitlist";return;}
         }

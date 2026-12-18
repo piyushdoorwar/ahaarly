@@ -4,6 +4,7 @@ const Ahaarly = (() => {
   const D = typeof module === "object" ? require("./demo.js") : PreviewDemo;
   const I = typeof module === "object" ? require("./label-insights.js") : PreviewInsights;
   const N = typeof module === "object" ? require("./navigation-review.js") : PreviewNavigation;
+  const O = typeof module === "object" ? require("./onboarding.js") : PreviewOnboarding;
   const { today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, product, dateLabel, addDate,
     number, portion, macros, sum, packagedAmount } = D;
 
@@ -946,6 +947,79 @@ const Ahaarly = (() => {
     ["Diagnostics and usage", "The Android app sends anonymous feature usage counts and crash reports by default. You can turn this off in Settings."]
   ];
 
+  // 39 ON-01..ON-16: the six-step setup. Actions sit in the footer so they stay on screen.
+  function onboardingPage(s, ui) {
+    const onb = ui.onboarding, busy = !!ui.busy, healthOk = ui.mode !== "health-unavailable", key = O.stepKey(onb);
+    const stepper = node("stepper", { steps: O.stepStates(onb), announce: O.announcement(onb) });
+    const go = (label, action, variant = "primary") => button(label, busy ? null : action, variant, true);
+    let body = [], footer = [];
+    switch (key) {
+      case "terms": {
+        const f = O.termsFeedback(onb.terms);
+        body = [t("Before you start", "large"),
+          t("Nutrition estimates can be wrong and are not medical advice."),
+          t("Your food log, chats and photos stay on this phone, and in your own Google Drive if you turn on backup."),
+          node("termsReader", { read: onb.terms.read }),
+          row("auth-links", button("Privacy Policy", onb.terms.pending ? null : open("privacyPolicy"), "text")),
+          node("termsCheckbox", { checked: onb.terms.checked, disabled: !f.checkEnabled, action: "onbTermsCheck" }),
+          f.reason && node("status", { text: f.reason, state: onb.terms.pending ? "running" : onb.terms.error ? "failed" : "waiting", live: true }),
+          t("Draft preview only. No real agreement is recorded.", "label", "muted")];
+        footer = [button(f.label, f.enabled ? ["onbAgree"] : null, "primary", true),
+          button("Not now", onb.terms.pending ? null : ["onbLeave"], "text", true)];
+        break;
+      }
+      case "welcome":
+        body = [row("auth-brand", mark(true), t("Welcome to Ahaarly", "large")),
+          t("Log what you eat by chatting. Ahaarly turns it into entries with the nutrients Health Connect accepts.", "bodyLarge"),
+          t("Figures are estimates and are not medical advice.", "bodyLarge"),
+          t("Next: a few permissions, an optional backup, and credits. It takes about a minute and you can skip any step.", "bodyMedium", "muted")];
+        footer = [go("Continue", ["onbNext"])];
+        break;
+      case "permissions": {
+        const rows = O.permissionRows(onb, healthOk), action = O.permissionAction(onb, healthOk);
+        body = [t("Allow what Ahaarly needs", "large"),
+          t("Android asks for each one in turn. You can say no to any of them.", "bodyMedium", "muted"),
+          rows.map(r => node("onbRow", { icon: r.icon, title: r.title, reason: r.reason, status: r.status, label: r.label,
+            action: busy || r.status === "allowed" || r.status === "unavailable" ? null : ["onbAsk", r.key] })),
+          !healthOk && statusLine("Health Connect isn't available on this phone. Logging still works without it.", "waiting"),
+          !healthOk && button("Get Health Connect", ["onbGetHealth"], "text")];
+        footer = [go(action.label, action.queue.length ? ["onbAllowAll"] : ["onbPermissionsDone"]),
+          action.queue.length ? go("Skip for now", ["onbSkip"], "text") : null];
+        break;
+      }
+      case "backup": {
+        const b = onb.backup;
+        body = [t("Back up to your Google Drive", "large"),
+          t("Ahaarly can keep a copy of your food log, chats and photos in your own Google Drive. Nothing goes to the Ahaarly server.", "bodyLarge"),
+          t("You can change this later in Settings > Backup.", "bodyMedium", "muted"),
+          b.state === "found" && card(t("Backup found", "title"), t("Latest: 16 Dec 2026 \u00b7 214 entries \u00b7 38 photos", "bodyMedium", "muted"),
+            t("Restore it to bring your log to this phone, or start fresh. Starting fresh leaves the existing backup in Drive.", "bodyMedium")),
+          (b.state === "on" || b.state === "restored") && statusLine(b.state === "restored" ? "Backup restored and turned on." : "Backup is on.", "done"),
+          b.state === "busy" && statusLine("Connecting to Google Drive\u2026", "running"),
+          b.error && statusLine(b.error, "failed")];
+        footer = b.state === "found" ? [go("Restore it", ["onbRestore"]), go("Start fresh", ["onbFresh"], "secondary")]
+          : b.state === "on" || b.state === "restored" ? [go("Continue", ["onbDone", "done"])]
+          : [button(b.state === "busy" ? "Connecting\u2026" : b.error ? "Retry" : "Back up to Google Drive", busy ? null : open("driveConsent"), "primary", true),
+            go("Not now", ["onbSkip"], "text")];
+        break;
+      }
+      case "credits": {
+        const c = O.creditsView(onb);
+        body = [t("AI credits", "large"),
+          t("Estimates from chat use credits. Logging by hand, My Foods and barcode lookups work without them.", "bodyLarge"),
+          t("New accounts start with none. If you have a voucher, redeem it now.", "bodyMedium", "muted"),
+          c.text && node("status", { text: c.text, state: c.state === "loading" ? "running" : c.state === "unavailable" ? "waiting" : "done", live: true })];
+        footer = onb.credits.redeemed ? [go("Continue", ["onbDone", "done"])]
+          : [go("Redeem voucher", open("redeemOnb")), go("Skip", ["onbSkip"], "text")];
+        break;
+      }
+      default:
+        body = [t("You're all set", "large"), t("Here is where things stand. Anything off can be turned on later in Settings.", "bodyMedium", "muted"),
+          O.doneSummary(onb, healthOk).map(r => node("onbRow", { icon: r.on ? "check" : "info", title: r.label, reason: r.text, status: r.on ? "allowed" : "denied", label: r.on ? "On" : "Off", action: null }))];
+        footer = [go("Start logging", ["onbFinish"])];
+    }
+    return { title: "", children: [stepper, ...body].flat(Infinity).filter(Boolean), footer: footer.filter(Boolean), className: "onboarding" };
+  }
   function draftSignIn(s,ui,receipt=false) {
     const busy=!!ui.busy;
     const state=receipt?"receipt":requiresUpdate(s,ui)?"update":ui.recoveryFixture?"recovery":ui.authFixture||"signIn";
@@ -1053,6 +1127,7 @@ const Ahaarly = (() => {
           t("Continue with a verified Google account to use Ahaarly. Your food log, daily chats, and photos stay on this phone.", "bodyLarge", "muted"),
           card(node("google", { action: open("google"), busy: ui.busy?.operation === "signIn" }), t("By continuing you confirm you are 18 or older and agree to the Terms of Service", "bodySmall", "muted"), ui.error && t(ui.error, "bodyMedium", "warning"))],
         button("Terms of Service", ui.busy ? null : open("terms"), "text"), button("Privacy Policy", ui.busy ? null : go("privacy"), "text"))], { className: "sign-in" });
+      case "onboarding": return onboardingPage(s, ui);
       case "privacy": return screen("Privacy", [officialLink("Full privacy policy","https://ahaarly.com/privacy/"),privacy.map(([title, description]) => section(title,t(description))), button("Request account deletion", open("accountDeletion"), "danger")], {...opts,className:"settings-subpage legal-reading"});
       case "day": {
         const busy = ui.busy?.scope === current;
@@ -1483,6 +1558,21 @@ const Ahaarly = (() => {
           button("Not now",feedback.dismissible?["declinePreviewTerms"]:null,"text",true)
         ],"sheet",{noOutside:true,noClose:true});
       }
+      case "sysPermission": {
+        const copy = { health: ["Allow Ahaarly to access Health Connect?", "Read and write nutrition, hydration, weight, height, steps and active calories you choose."],
+          camera: ["Allow Ahaarly to take pictures?", "Used for photos of food and labels, and barcodes."],
+          mic: ["Allow Ahaarly to record audio?", "Used only while you dictate what you ate."] }[data.key];
+        return modal(copy[0], [t("System dialog (preview)", "label", "muted"), t(copy[1]),
+          row("end", button("Don't allow", ["onbPermission", data.key, false], "text"), button("Allow", ["onbPermission", data.key, true]))], "alert", { noOutside: true });
+      }
+      case "driveConsent": return modal("Allow Ahaarly to use Google Drive?", [t("Google sheet (preview)", "label", "muted"),
+        t("Ahaarly keeps its backup in a private app folder. It cannot see your other Drive files."),
+        row("end", button("Cancel", ["onbDrive", false], "text"), button("Allow", ["onbDrive", true]))], "alert", { noOutside: true });
+      case "leaveSetup": return modal("Leave setup?", [t("You'll be signed out. Nothing is saved until you agree to the Terms."),
+        row("end", button("Stay", ["close"], "text"), button("Leave", ["onbLeaveConfirm"], "danger"))]);
+      case "redeemOnb": return modal("Redeem voucher", [field("Voucher code", "code", draft.code || "", "text"),
+        t("Any code works in this preview.", "label", "muted"),
+        row("end", button("Cancel", ["close"], "text"), button("Redeem", String(draft.code || "").trim() ? ["onbRedeem"] : null))]);
       case "termsDeclined": return modal("Not now",[
         t("Access stays closed until you agree. Your data is not deleted."),
         button("Sign out",["signOut"],"secondary",true),
@@ -2118,7 +2208,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, creditsRing, creditsFixture, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, onboarding: O, onboardingPage, creditsRing, creditsFixture, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
