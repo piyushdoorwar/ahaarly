@@ -564,7 +564,7 @@ const PreviewDemo = (() => {
     const logged = state.foodLog.filter(item => item.date === date);
     const logSummary = logged.length
       ? logged.map(row => row.name + " · " + portion(row) + " · " + number(row.kcal) + " kcal").join("\n")
-      : "Nothing logged for this day. Tell the chat what you ate, or tap + to add food.";
+      : "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.";
     // MP-67: the food chat does not plan; it points to the Meal plan tab.
     if(planningRequest(text))
       return {text:"Meal planning happens in the Meal plan tab. Open it to plan your meals."};
