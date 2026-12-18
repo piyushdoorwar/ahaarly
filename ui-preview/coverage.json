@@ -129,6 +129,7 @@
       "chooseEntry",
       "discardChanges",
       "discardDraft",
+      "planOptions",
       "clearPlan",
       "profileCountry",
       "profilePhotoActions",

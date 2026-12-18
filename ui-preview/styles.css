@@ -702,7 +702,18 @@ button.proposal-edit { min-height: 48px; }
 :root[data-preview-text="large"] #app .day-totals .totals-figures * { white-space: nowrap; }
 
 /* MP-60..64: the plan table keeps its size so edits never shift the page. */
-.plan-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.plan-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.plan-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 6px 4px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+.plan-tab.selected { border: 1.5px solid var(--accent); background: var(--primaryTint); }
+.plan-tab-label { font-size: 14px; line-height: 20px; font-weight: 600; }
+.plan-tab-detail { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+.plan-tab-detail.done { color: var(--accent); }
+.plan-tab-detail .icon { width: 14px; height: 14px; }
+.plan-summary { gap: 6px; }
+.plan-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.plan-meter { gap: 4px; font-variant-numeric: tabular-nums; }
+.plan-meter .meter { height: 6px; }
+.plan-item .col { gap: 0; }
 .plan-fixed { display: flex; flex-direction: column; gap: 8px; padding: 12px 20px 8px; flex: none; border-bottom: 1px solid var(--border); }
 .plan-table { border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; background: var(--surface); gap: 6px; height: 160px; overflow: auto; flex: none; }
 .plan-updated { font-weight: 600; }

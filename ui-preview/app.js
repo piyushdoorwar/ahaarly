@@ -497,6 +497,14 @@ function block(d) {
       chip.setAttribute("aria-pressed", Boolean(d.selected));
       return chip;
     }
+    case "planTab": {
+      // MP-74: equal-width meal tabs with a second line for calories or state.
+      const detail = el("span", "plan-tab-detail" + (d.state === "logged" || d.state === "pending" ? " done" : ""));
+      add(detail, d.state === "logged" ? [labelIcon("check"), el("span", "", d.detail)] : [d.detail]);
+      const tab = act("plan-tab" + (d.selected ? " selected" : ""), d.name, d.action, [el("span", "plan-tab-label", d.label), detail]);
+      tab.setAttribute("aria-pressed", Boolean(d.selected));
+      return tab;
+    }
     case "tabBar": {
       const nav = el("nav", "tab-bar");
       nav.setAttribute("aria-label", "Main");

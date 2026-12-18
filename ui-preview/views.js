@@ -1275,7 +1275,7 @@ const Ahaarly = (() => {
       case "healthPermissions": return screen("Health Connect permissions",
         Object.entries(healthLabels).map(([key, label]) => toggle(label, !!sx[key], ["managePermission", key])), opts);
       case "mealPlan": {
-        // MP-60..69: one fixed plan, slot tabs and a small planner chat; nothing here is a chat card.
+        // MP-60..69, MP-74: one fixed plan, read at a glance, edited by a small planner chat; nothing here is a chat card.
         const plan = s.mealPlan || { slots: {}, chat: [] };
         const slots = D.planSlots(s.profile);
         const slot = slots.includes(ui.planSlot) ? ui.planSlot : slots[0];
@@ -1283,36 +1283,45 @@ const Ahaarly = (() => {
         const projection = D.planSlotProjection(s, slot);
         const planning = ui.busy?.operation === "planner";
         const updated = (ui.planUpdated || []).includes(slot);
-        const kcalTarget = Number(s.profile.calories), proteinTarget = Number(s.profile.protein);
-        const dayKcal = D.planDayTotal(plan, slots, "kcal"), dayProtein = D.planDayTotal(plan, slots, "p");
         const hasPlan = slots.some(id => plan.slots[id]);
         const addLabel = projection.state === "logged" ? "Logged" : projection.state === "pending" ? "Review pending in chat" : "Add to today's log";
         const addAction = !entry || planning ? null : projection.state === "available" ? ["planAdd", slot] : null;
+        const day = key => D.planDayTotal(plan, slots, key);
+        const summary = D.planSummary(plan, slots, s.profile);
+        const tabs = node("structured", { className: "plan-tabs" }, slots.map(id => {
+          const tab = D.planTabDetail(s, plan, id);
+          return node("planTab", { label: D.planSlotLabel(id), detail: tab.detail, state: tab.state, selected: id === slot,
+            action: ["planSlot", id], name: D.planSlotLabel(id) + ", " + tab.spoken });
+        }));
         const table = node("structured", { className: "plan-table col" }, [
           row("between nowrap", t(entry ? entry.title : D.planSlotLabel(slot), "title"),
             { ...t("Updated", "label", "accent"), className: "plan-updated", hidden: !updated }),
           entry ? [
-            entry.items.map(i => row("between nowrap", t(i.name + " · " + i.portion, "bodyMedium"),
+            entry.items.map(i => row("between nowrap plan-item", col(t(i.name, "bodyMedium"), t(i.portion, "label", "muted")),
               t(number(i.kcal) + " kcal", "bodyMedium", "muted"))),
-            t(number(D.planItemsTotal(entry.items, "kcal")) + " kcal · " + number(D.planItemsTotal(entry.items, "p")) + " g protein", "label", "muted")
+            t(D.planMacroLine(entry.items), "label", "muted")
           ] : [t("Nothing planned", "bodyMedium", "muted"), t("Ask below to plan this meal.", "label", "muted")]
         ]);
+        const meters = hasPlan ? node("structured", { className: "plan-meters" }, summary.meters.map(m =>
+          node("structured", { className: "plan-meter col" }, [row("between nowrap", t(m.label, "label", "muted"), t(m.text, "label")),
+            m.share != null && { ...meter([m.share, "accent"]), className: "plan-meter-bar" }])))
+          : t("Nothing planned yet.", "bodyMedium", "muted");
         return screen("Meal plan", [
           plan.chat.length ? plan.chat.map(m => node("structured", { className: "planner-msg " + m.role }, [t(m.text, "bodyMedium", m.role === "user" ? "" : "muted")]))
-            : t("Ask Claude to plan your meals. Only the table above changes.", "bodyMedium", "muted"),
+            : t("Ask for a whole day or one meal. Only the table above changes.", "bodyMedium", "muted"),
           planning && statusLine("Updating your plan…", "running"),
-          ui.planError && col(t(ui.planError, "bodyMedium", "warning"), button("Retry", ["planRetry"], "text")),
-          hasPlan && button("Clear plan", planning ? null : open("clearPlan"), "text")
+          ui.planError && col(t(ui.planError, "bodyMedium", "warning"), button("Retry", ["planRetry"], "text"))
         ], { ...opts, className: "plan-screen",
           preBody: [node("structured", { className: "plan-fixed" }, [
-            row("plan-tabs", slots.map(id => chip(D.planSlotLabel(id), ["planSlot", id], id === slot))),
+            node("structured", { className: "plan-summary col" }, [
+              row("between nowrap", t("Your plan", "title"), hasPlan && icon("more", "Plan options", planning ? null : open("planOptions"), true)),
+              meters,
+              t(hasPlan ? "Carbs " + number(day("c")) + " g · Fat " + number(day("f")) + " g · Estimates, not medical advice." : "Estimates, not medical advice.", "label", "muted")]),
+            tabs,
             table,
-            t(dayKcal ? "Planned today: " + number(dayKcal) + (kcalTarget ? " of " + number(kcalTarget) : "") + " kcal · " +
-              number(dayProtein) + (proteinTarget ? " of " + number(proteinTarget) : "") + " g protein. Estimates, not medical advice."
-              : "Estimates, not medical advice.", "label", "muted"),
             button(addLabel, addAction, projection.state === "available" ? "primary" : "secondary", true)
           ])],
-          footer: [row("preference-chips", ["Plan my day", "Swap dinner for something lighter"].map(text => chip(text, planning ? null : ["planPrompt", text], false))),
+          footer: [row("preference-chips", D.planPrompts(plan, slots, slot).map(text => chip(text, planning ? null : ["planPrompt", text], false))),
             node("plannerComposer", { text: ui.planText || "", disabled: planning })] });
       }
       case "profile": {
@@ -1874,6 +1883,7 @@ const Ahaarly = (() => {
       case "finishExistingFood": return modal("You have an unfinished food draft", [
         button("Resume draft", ["resumeFoodChat"], "text"), cancel()
       ]);
+      case "planOptions": return modal("Plan options",[sheetAction("Clear plan",open("clearPlan",{},true),"delete",{danger:true})],"sheet");
       case "clearPlan": return modal("Clear your meal plan?", [t("This empties every meal in the plan. Food you already logged stays."),
         row("end", button("Keep plan", ["close"], "text"), button("Clear plan", ["planClear"], "danger"))]);
       case "discardDraft": return modal("Discard this draft?", [t("This clears the temporary conversation and its photos."),

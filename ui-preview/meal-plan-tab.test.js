@@ -11,7 +11,7 @@ const planned=()=>{
 
 test("MP-60 MP-61 slot tabs follow the meals chosen in Profile",()=>{
  const state=V.seed();
- const tabs=screen=>nodes({children:screen.preBody}).filter(n=>n.type==="chip").map(n=>n.label);
+ const tabs=screen=>nodes({children:screen.preBody}).filter(n=>n.type==="planTab").map(n=>n.label);
  assert.deepEqual(tabs(V.page(state,{page:"mealPlan"})),["Breakfast","Lunch","Snack","Dinner"]);
  state.profile.mealSlots=["lunch","dinner"];
  assert.deepEqual(tabs(V.page(state,{page:"mealPlan"})),["Lunch","Dinner"]);
@@ -34,7 +34,8 @@ test("MP-60 MP-64 the table shows the selected slot, totals and no chat card",()
  const screen=V.page(state,{page:"mealPlan",planSlot:"lunch",planUpdated:["lunch"]});
  const all=texts(screen);
  assert.ok(all.includes("Dal, roti and salad"));
- assert.ok(all.some(t=>/^Planned today: .* of 2,?000 kcal/.test(t)));
+ assert.ok(all.some(t=>/^[\d,]+ of 2,000 kcal$/.test(t)));
+ assert.ok(all.some(t=>/^Carbs \d+ g · Fat \d+ g · Estimates, not medical advice\.$/.test(t)));
  assert.ok(all.includes("Updated"));
  assert.ok(all.includes("Add to today's log"));
  const empty=V.page(V.seed(),{page:"mealPlan"});
@@ -69,5 +70,28 @@ test("MP-62 the planner updates busy state in place and offers prompt chips",()=
  assert.ok(texts(busy).includes("Updating your plan…"));
  const addButton=nodes({children:busy.preBody}).find(n=>n.type==="button"&&n.label==="Add to today's log");
  assert.equal(addButton.action,null);
- assert.ok(texts(V.page(state,{page:"mealPlan"})).includes("Plan my day"));
+ assert.ok(texts(V.page(V.seed(),{page:"mealPlan"})).includes("Plan my day"));
+ assert.ok(texts(V.page(state,{page:"mealPlan",planSlot:"lunch"})).includes("Swap lunch for something lighter"));
+});
+
+test("MP-74 the plan reads at a glance: meters, tab lines, macro line, chips and options",()=>{
+ const state=planned();
+ const screen=V.page(state,{page:"mealPlan",planSlot:"lunch"});
+ const pre=nodes({children:screen.preBody});
+ const tabs=pre.filter(n=>n.type==="planTab");
+ assert.deepEqual(tabs.map(n=>n.detail),["350 kcal","495 kcal","110 kcal","660 kcal"]);
+ assert.equal(tabs.find(n=>n.selected).name,"Lunch, 495 kcal");
+ assert.ok(texts(screen).includes("495 kcal · 21 g protein · 80 g carbs · 11 g fat"));
+ assert.ok(texts(screen).includes("Rolled oats")===false&&texts(screen).includes("1 bowl, 250 g"));
+ assert.ok(pre.some(n=>n.label==="Plan options"));
+ assert.ok(!nodes({children:screen.children}).some(n=>n.label==="Clear plan"));
+ assert.deepEqual(V.planPrompts(state.mealPlan,V.planSlots(state.profile),"lunch"),["Swap lunch for something lighter","More protein at lunch"]);
+ const emptySlot=V.mergePlan(state.mealPlan,{snack:{title:"",items:[]}});
+ assert.deepEqual(V.planPrompts(emptySlot,V.planSlots(state.profile),"snack"),["Plan my day","Plan snack"]);
+ assert.equal(V.planTabDetail(state,emptySlot,"snack").detail,"Empty");
+ const turn=V.plannerTurn("More protein at lunch",V.planSlots(state.profile));
+ assert.deepEqual(Object.keys(turn.changes),["lunch"]);
+ const none=V.page(V.seed(),{page:"mealPlan"});
+ assert.ok(texts(none).includes("Nothing planned yet."));
+ assert.ok(!nodes({children:none.preBody}).some(n=>n.label==="Plan options"));
 });

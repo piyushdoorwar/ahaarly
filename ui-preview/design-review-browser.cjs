@@ -322,7 +322,7 @@ async function run(){
     await app.getByRole("button",{name:"Today",exact:true}).click();
     // DH-26: the plan lives only in the Meal plan tab.
     await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Meal plan",exact:true}).click();
-    await app.getByRole("button",{name:"Lunch",exact:true}).click();
+    await app.getByRole("button",{name:/^Lunch, /}).click();
     await screenshot("plan-owning-chat-360-light");
     // MP-65 / LK-22: the fixed plan slot action opens its exact review.
     await select("text","large");
