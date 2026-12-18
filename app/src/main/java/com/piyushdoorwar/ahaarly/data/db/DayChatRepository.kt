@@ -226,6 +226,19 @@ class DayChatRepository(
         return saved.single()
     }
 
+    /** MP-73: a food from My Foods or typed by hand becomes a local turn with one proposal row, no AI. */
+    internal suspend fun saveChosenFood(chat: String, daily: LocalDate?, row: FoodEntry,
+        settings: Settings, now: ZonedDateTime): FoodEntry {
+        require(row.status == "proposed" && row.proposal_message_id == null)
+        require(row.source == "my_food" || row.source == "manual")
+        check(dao.entry(row.id) == null) { "This food was already added to the chat." }
+        val text = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.text(row.quantity, row.unit, row.name)
+        val saved = saveLocalTurn(chat, daily, text, QuickRead(emptyList(), true), settings, now,
+            localProposalRows = listOf(row),
+            localReply = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.reply(row.source))
+        return saved.single()
+    }
+
     /** LR-05: send only a uniquely decoded barcode to the approved catalog, never the photo.
      * Saved foods retain their existing identity/portion authority. */
     internal suspend fun localLabelEditor(text: String, evidence: PhotoLabelRead): LocalLabelEntry.Editor? {

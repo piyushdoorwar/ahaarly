@@ -240,9 +240,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     internal val fixedPlan = container.mealPlanStore.plan.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000),
         com.piyushdoorwar.ahaarly.core.plan.FixedMealPlan())
-    internal val mealSuggestionSettings = container.settings.values.map {
-        it.mealPlanSuggestion to it.mealPlanDismissedDay
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val content = _selected.flatMapLatest { chat ->
         combine(dao.observeMessages(chat.id), dao.observeChatEntries(chat.id), dao.observeActions(chat.id),
@@ -397,6 +394,16 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 chat.id, chat.daily, row, container.settings.values.first(), ZonedDateTime.now(),
             )
             onSaved(saved)
+        }
+    }
+
+    /** MP-73: Select food and Enter manually post a local chat turn; the proposal card is the review. */
+    internal fun addChosenFood(row: FoodEntry, onSaved: () -> Unit) {
+        val chat = _selected.value
+        runAction(status = "Adding to chat…") {
+            container.chat.saveChosenFood(chat.id, chat.daily, row.copy(status = "proposed", proposal_message_id = null),
+                container.settings.values.first(), ZonedDateTime.now())
+            onSaved()
         }
     }
 

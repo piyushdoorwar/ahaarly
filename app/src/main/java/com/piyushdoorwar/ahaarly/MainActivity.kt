@@ -361,7 +361,6 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             openDashboard = { goToTab(AppTab.DASHBOARD) },
-                            openMealPlan = { goToTab(AppTab.MEAL_PLAN) },
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
                             calorieTarget = { date -> preferences?.dashboard?.targetsOn(date)?.calories },

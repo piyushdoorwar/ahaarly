@@ -515,7 +515,7 @@ fun FoodEditor(
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text(if (creating) "Log food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
+                Text(if (creating) "Enter food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     OutlinedTextField(name, { name = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
@@ -595,7 +595,7 @@ fun FoodEditor(
                             raw != initial && raw.nonNegative() != initial.nonNegative()
                         }
                         if (onReviewSave != null) onReviewSave(edited, changed) else onSave(edited)
-                    }) { Text(if (busy) progress ?: "Working…" else if (creating) "Review and save" else "Apply") }
+                    }) { Text(if (busy) progress ?: "Working…" else if (creating) "Add to chat" else "Apply") }
                     TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
                 }
             }

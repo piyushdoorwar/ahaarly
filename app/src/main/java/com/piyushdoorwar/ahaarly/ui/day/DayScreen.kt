@@ -66,7 +66,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
 import com.piyushdoorwar.ahaarly.data.db.isQuickReply
-import com.piyushdoorwar.ahaarly.data.db.isLocalBarcodeReply
+import com.piyushdoorwar.ahaarly.data.db.isLocalProposalReply
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalHelp
 import androidx.compose.material3.DrawerValue
@@ -177,7 +177,6 @@ fun DayScreen(
     openAiSetup: () -> Unit,
     openFoods: () -> Unit,
     openDashboard: () -> Unit,
-    openMealPlan: () -> Unit,
     openFoodLogFor: (String) -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
@@ -205,6 +204,7 @@ fun DayScreen(
     val today by vm.today.collectAsStateWithLifecycle()
     val openFoodLog = { openFoodLogFor((chat.daily ?: today).toString()) }
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
+    var chosenFood by remember(chat.id) { mutableStateOf<ChosenFoodStart?>(null) }
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
     var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
     val barcodeReviews = remember(chat.id) { mutableStateMapOf<String, BarcodeReviewDraft>() }
@@ -215,8 +215,6 @@ fun DayScreen(
     }
     val content by vm.content.collectAsStateWithLifecycle()
     val mealPlans by vm.mealPlans.collectAsStateWithLifecycle()
-    val fixedPlanExists = vm.fixedPlan.collectAsStateWithLifecycle().value.slots.isNotEmpty()
-    val suggestionSettings by vm.mealSuggestionSettings.collectAsStateWithLifecycle()
     // Spec 14: the totals strip follows the open default chat's day; a manual chat has none.
     val dayLog by remember(chat.daily) { chat.daily?.let(vm::log) ?: flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
@@ -597,7 +595,7 @@ fun DayScreen(
                                             Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
-                                } else if (!message.isQuickReply() || message.isLocalBarcodeReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
+                                } else if (!message.isQuickReply() || message.isLocalProposalReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
                                 if (message.isLocalHelp()) {
                                     TextButton(onClick = openAiSetup) { Text("View credits") }
                                     val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
@@ -709,7 +707,7 @@ fun DayScreen(
                                                         (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
                                                     onEdit = { openFoodEditor(it) },
                                                     onReview = { reviewing = message.id },
-                                                    readWithoutAi = message.isQuickReply() || message.isLocalBarcodeReply(),
+                                                    readWithoutAi = message.isQuickReply() || message.isLocalProposalReply(),
                                                     onDiscard = {
                                                         barcodeReviews.remove(message.id)
                                                         vm.discard(message.id)
@@ -779,8 +777,8 @@ fun DayScreen(
                 }
             }
             }
-            val suggestion = suggestionSettings?.let { (enabled, dismissed) ->
-                mealPlanSuggestionText(today, chat.daily, enabled, dismissed, fixedPlanExists)
+            chosenFood?.let { start ->
+                ChosenFoodFlow(start, chat.daily ?: today, savedFoods, vm, action.busy) { chosenFood = null }
             }
             val labelEditor by vm.labelEditor.collectAsStateWithLifecycle()
             labelEditor?.takeIf { it.chatId == chat.id && it.draft == draft }?.let { editor ->
@@ -812,8 +810,8 @@ fun DayScreen(
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 barcodeFlowActive = barcodeOpen || barcodeMatch != null || labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
-                mealPlanAction = suggestion,
-                onMealPlan = openMealPlan,
+                onSelectFood = { chosenFood = ChosenFoodStart.SAVED },
+                onEnterManually = { chosenFood = ChosenFoodStart.MANUAL },
                 focusRequester = composerFocus, canStopReply = action.canStopReply,
                 creditBalance = creditBalance,
                 onViewCredits = openAiSetup,
@@ -908,7 +906,7 @@ fun DayScreen(
             else -> null
         },
         readWithoutAi = thread.firstOrNull { it.id == reviewing }?.let {
-            it.isQuickReply() || it.isLocalBarcodeReply()
+            it.isQuickReply() || it.isLocalProposalReply()
         } == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )

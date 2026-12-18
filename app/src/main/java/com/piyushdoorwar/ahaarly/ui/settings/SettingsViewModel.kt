@@ -306,10 +306,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         container.telemetry.setDiagnosticsEnabled(enabled, persisted)
     }
 
-    fun setMealPlanSuggestion(enabled: Boolean) = writePreference(SettingsPreference.MEAL_SUGGESTION) {
-        container.settings.setMealPlanSuggestion(enabled)
-    }
-
     fun setShowLabelInsights(enabled: Boolean) = writePreference(SettingsPreference.LABEL_INSIGHTS) {
         container.settings.setShowLabelInsights(enabled)
     }

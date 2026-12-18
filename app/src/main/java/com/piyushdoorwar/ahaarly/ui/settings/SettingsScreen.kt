@@ -131,21 +131,6 @@ internal fun SettingsScreen(
                 }
             }
             item {
-                SettingsControlCard("Meal planning") {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Meal plan suggestion", style = MaterialTheme.typography.labelLarge)
-                            Text("Show a planning shortcut in today's chat + menu. Manual planning is always available.",
-                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                        }
-                        Switch(checked = value.mealPlanSuggestion, onCheckedChange = vm::setMealPlanSuggestion,
-                            enabled = preferences.canEdit(SettingsPreference.MEAL_SUGGESTION))
-                    }
-                    PreferenceFeedbackRow(preferences, SettingsPreference.MEAL_SUGGESTION, vm::retryPreference)
-                }
-            }
-            item {
                 SettingsControlCard("Packaged foods") {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {

@@ -376,6 +376,34 @@ class RepositoryReliabilityTest {
         assertEquals(2, dao.messages("chat").size)
     }
 
+    @Test fun `MP-73 a Select food turn stores the user text, the local reply and one my_food proposal row with no Claude request`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val chosen = row().copy(name = "Invented dal", quantity = 1.0, unit = "bowl", source = "my_food",
+            my_food_id = "food-1", proposal_message_id = null)
+        val proposal = chat.saveChosenFood("chat", date, chosen, settings.value, now)
+        val messages = dao.messages("chat")
+
+        assertEquals(listOf("user", "assistant"), messages.map { it.role })
+        assertEquals("1 bowl Invented dal", messages.first().text)
+        assertEquals("From My Foods. Review before saving.", messages.last().text)
+        assertTrue(messages.last().isLocalProposalReply())
+        assertFalse(messages.last().isReportableAiReply())
+        assertNull(messages.last().ai_model)
+        assertEquals(messages.last().id, proposal.proposal_message_id)
+        assertEquals("my_food", dao.entry(proposal.id)?.source)
+        assertEquals("proposed", dao.entry(proposal.id)?.status)
+        assertTrue(db.backupDao().loggedFoodIds().isEmpty())
+        assertTrue(health.food.isEmpty())
+
+        val typed = row(id = "00000000-0000-4000-8000-000000000002").copy(name = "Invented poha", quantity = 2.0, unit = "plate", source = "manual",
+            proposal_message_id = null)
+        chat.saveChosenFood("chat", date, typed, settings.value, now)
+        assertEquals("Entered by you. Review before saving.", dao.messages("chat").last().text)
+        assertEquals(4, dao.messages("chat").size)
+    }
+
     @Test fun `LR-05 catalog prefill creates only a local label proposal after explicit quantity`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val store = PhotoStore(context)
