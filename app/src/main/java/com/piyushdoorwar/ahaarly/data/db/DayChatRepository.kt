@@ -216,15 +216,6 @@ class DayChatRepository(
         }
     }
 
-    /**
-     * MP-78: every available planned meal in one transaction, one turn and one review each, all or
-     * none. Returns the first new message id, or null when nothing was added.
-     */
-    internal suspend fun addPlannedMeals(meals: List<Pair<String, com.piyushdoorwar.ahaarly.core.chat.PlannedMeal>>,
-        settings: Settings, now: ZonedDateTime): List<String> = db.withTransaction {
-        meals.mapNotNull { (slot, meal) -> addPlannedMeal(slot, meal, settings, now) }
-    }
-
     internal suspend fun saveBarcodeProposal(chat: String, daily: LocalDate?, row: FoodEntry,
         settings: Settings, now: ZonedDateTime, userId: String = RecordIds.new()): FoodEntry {
         require(row.status == "proposed" && row.proposal_message_id == null)

@@ -12,6 +12,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.Color
+import com.piyushdoorwar.ahaarly.ui.day.DictationControls
+import com.piyushdoorwar.ahaarly.ui.day.DictationStatus
+import com.piyushdoorwar.ahaarly.ui.day.DictationStatusLine
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
@@ -95,7 +100,6 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
     val state = states[slot] ?: PlanMealState.AVAILABLE
     val hasPlan = plan.hasPlan(chosen)
     val today = java.time.LocalDate.now()
-    val available = chosen.filter { plan.meal(it) != null && (states[it] ?: PlanMealState.AVAILABLE) == PlanMealState.AVAILABLE }
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     val list = rememberLazyListState()
     androidx.compose.runtime.LaunchedEffect(plan.chat.size, ui.busy) {
@@ -103,22 +107,19 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
     }
 
     SettingsPage("Meal plan", null, groupSpacing = AhaarlySpacing.s,
+        // MP-74: Plan options sits in the page header, so the summary needs no heading.
+        actions = {
+            if (hasPlan) TooltipIconButton(AppIcons.more, "Plan options", tint = colors.muted, enabled = !ui.busy) { planOptions = true }
+        },
         fixed = {
-            // MP-74: the day at a glance, with Clear plan kept in Plan options.
+            // MP-74: the day at a glance.
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Your plan", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = colors.ink)
-                    if (hasPlan) TooltipIconButton(AppIcons.more, "Plan options", tint = colors.muted, enabled = !ui.busy) { planOptions = true }
-                }
                 if (hasPlan) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                     listOf(
                         PlanGlance.meter("Calories", plan.kcal(chosen), about?.calorieTarget, "kcal"),
                         PlanGlance.meter("Protein", plan.protein(chosen), about?.proteinTarget, "g"),
                     ).forEach { PlanMeter(it, Modifier.weight(1f)) }
                 } else Text("Nothing planned yet.", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                PlanGlance.plannedLine(plan, chosen, today)?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = colors.muted)
-                }
                 Text(if (hasPlan) PlanGlance.dayMacros(plan, chosen) else "Estimates, not medical advice.",
                     style = MaterialTheme.typography.labelMedium, color = colors.muted)
             }
@@ -166,9 +167,6 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
                     PlanMealState.AVAILABLE -> "Add to today's log"
                 })
             }
-            // MP-78: every available meal at once, each with its own review.
-            if (available.size >= 2) TextButton(onClick = { vm.addAllToLog(chosen) }, Modifier.fillMaxWidth(),
-                enabled = !ui.busy && !ui.adding) { Text("Add all ${available.size} meals to today's log") }
             if (state == PlanMealState.PENDING || ui.notice != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(ui.notice ?: "Open today's chat to review and save.", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.labelMedium, color = colors.muted)
@@ -291,12 +289,15 @@ private fun PlanTab(label: String, calories: String?, state: PlanMealState, sele
     }
 }
 
-/** MP-71: the food chat's rounded composer, text and Send only. */
+/** MP-71: the food chat's rounded composer: Dictate and Send, and no + button. */
 @Composable
 private fun PlannerComposer(text: String, onText: (String) -> Unit, enabled: Boolean, onSend: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     var focused by remember { mutableStateOf(false) }
-    val canSend = enabled && text.isNotBlank()
+    val dictation = remember { DictationStatus() }
+    val hasText = text.isNotBlank()
+    val canSend = enabled && hasText && !dictation.listening
+    DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m))
     Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.extraLarge,
         border = BorderStroke(1.dp, if (focused) colors.accent else colors.border)) {
         Row(Modifier.fillMaxWidth().padding(AhaarlySpacing.xs), verticalAlignment = Alignment.Bottom,
@@ -314,10 +315,22 @@ private fun PlannerComposer(text: String, onText: (String) -> Unit, enabled: Boo
                     }
                 },
             )
-            FilledIconButton(onClick = onSend, enabled = canSend, modifier = Modifier.size(48.dp), shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.primary, contentColor = colors.onPrimary,
-                    disabledContainerColor = colors.surfaceRaised, disabledContentColor = colors.muted)) {
-                Icon(painterResource(AppIcons.send), "Send", Modifier.size(24.dp))
+            DictationControls(enabled, dictation, onTranscript = { onText((text + " " + it).trim().take(600)) }) { canDictate, dictate ->
+                // Empty: the mic is the round button. With text: a small mic beside Send, as in the food chat.
+                if (hasText && !dictation.listening) IconButton(enabled = canDictate, onClick = dictate, modifier = Modifier.size(48.dp)) {
+                    Icon(painterResource(AppIcons.voice), "Dictate", Modifier.size(22.dp), tint = colors.muted)
+                }
+                if (hasText || !dictation.listening) FilledIconButton(
+                    onClick = { if (hasText) onSend() else dictate() },
+                    enabled = if (hasText) canSend else canDictate,
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = if (hasText) "Send" else "Dictate" },
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (hasText) colors.primary else Color.Transparent,
+                        contentColor = if (hasText) colors.onPrimary else colors.muted,
+                        disabledContainerColor = if (hasText) colors.surfaceRaised else Color.Transparent,
+                        disabledContentColor = colors.muted),
+                ) { Icon(painterResource(if (hasText) AppIcons.send else AppIcons.voice), null, Modifier.size(24.dp)) }
             }
         }
     }

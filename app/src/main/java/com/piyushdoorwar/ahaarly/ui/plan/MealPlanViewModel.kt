@@ -184,29 +184,5 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { store.update { it.undone() }; _ui.update { it.copy(updated = emptySet(), error = null, notice = "Last change undone") } }
     }
 
-    /** MP-78: every available planned meal in one transaction, each with its own review. */
-    fun addAllToLog(chosen: List<String>) {
-        if (_ui.value.busy || _ui.value.adding) return
-        val slots = chosen.filter { slotStates.value[it] == PlanMealState.AVAILABLE }
-        if (slots.size < 2) return
-        _ui.update { it.copy(adding = true, notice = null, review = null) }
-        viewModelScope.launch {
-            try {
-                val plan = store.current()
-                val meals = slots.mapNotNull { id -> plan.meal(id)?.let { id to it } }
-                val now = ZonedDateTime.now()
-                val ids = container.chat.addPlannedMeals(meals, container.settings.values.first(), now)
-                val day = DayBoundary.dayOf(now.toInstant(), now.zone)
-                _ui.update { it.copy(
-                    review = ids.firstOrNull()?.let { id -> PlanReviewTarget("day:$day", id) },
-                    notice = if (ids.isEmpty()) "These meals already have a review or are logged."
-                    else "Added ${ids.size} meals to today's chat. Review and save each."
-                ) }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { _ui.update { it.copy(notice = "Couldn't add the meals. Nothing was added. Try again.") } }
-            finally { _ui.update { it.copy(adding = false) } }
-        }
-    }
-
     fun noticeShown() = _ui.update { it.copy(notice = null, review = null) }
 }

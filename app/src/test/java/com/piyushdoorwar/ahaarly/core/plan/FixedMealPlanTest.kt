@@ -88,15 +88,11 @@ class FixedMealPlanTest {
 
     private val planned = FixedMealPlan(mapOf("lunch" to meal("lunch", item("Roti", 200.0), item("Dal", 300.0)), "dinner" to meal("dinner", item("Paneer", 500.0))))
 
-    @Test fun MP_75_a_change_stamps_the_planned_on_date_and_the_line_follows_it() {
-        val result = apply(listOf(meal("lunch", item("Dal tadka", 700.0)))) as SkillValidation.Valid
-        assertEquals("2026-12-17", result.payload.plannedOn)
-        val plan = result.payload
-        assertEquals("Planned today", PlanGlance.plannedLine(plan, all, today))
-        assertEquals("Planned 17 Dec. Ask for a fresh plan for today.", PlanGlance.plannedLine(plan, all, today.plusDays(1)))
-        assertEquals("Planned earlier. Ask for a fresh plan for today.", PlanGlance.plannedLine(plan.copy(plannedOn = null), all, today))
-        assertNull(PlanGlance.plannedLine(FixedMealPlan(), all, today))
+    @Test fun MP_75_a_change_stamps_the_planned_on_date_and_an_old_plan_leads_with_plan_my_day() {
+        val plan = (apply(listOf(meal("lunch", item("Dal tadka", 700.0)))) as SkillValidation.Valid).payload
+        assertEquals("2026-12-17", plan.plannedOn)
         assertEquals(listOf("Plan my day", "Swap lunch for something lighter"), PlanGlance.prompts(plan, all, "lunch", today.plusDays(1)))
+        assertEquals(listOf("Plan my day", "Swap lunch for something lighter"), PlanGlance.prompts(plan.copy(plannedOn = null), all, "lunch", today))
         assertEquals(listOf("Swap lunch for something lighter", "More protein at lunch"), PlanGlance.prompts(plan, all, "lunch", today))
     }
 

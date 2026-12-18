@@ -346,26 +346,6 @@ class RepositoryReliabilityTest {
         assertNull(dao.message(message)?.ai_model)
     }
 
-    @Test fun `MP-78 add all creates one linked review per available meal, skips pending ones and rolls back on failure`() = runBlocking {
-        val context = RuntimeEnvironment.getApplication()
-        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
-        val now = date.atTime(15, 0).atZone(zone)
-        fun meal(slot: String) = com.piyushdoorwar.ahaarly.core.chat.PlannedMeal(slot, "Fixture $slot", listOf(
-            com.piyushdoorwar.ahaarly.core.chat.PlannedItem("Fixture $slot dal", "1 bowl", 200.0, 12.0, 30.0, 4.0, 5.0, emptyList(), emptyList())))
-        db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_all_link BEFORE INSERT ON chat_action WHEN NEW.type = 'plan_slot_response' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END")
-        assertTrue(runCatching { chat.addPlannedMeals(listOf("lunch" to meal("lunch"), "dinner" to meal("dinner")), settings.value, now) }.isFailure)
-        assertTrue(dao.messages("day:$date").isEmpty())
-        db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_all_link")
-        assertEquals(1, chat.addPlannedMeals(listOf("lunch" to meal("lunch")), settings.value, now).size)
-        val added = chat.addPlannedMeals(listOf("lunch" to meal("lunch"), "dinner" to meal("dinner"), "snack" to meal("snack")), settings.value, now)
-        assertEquals(2, added.size)
-        for (slot in listOf("lunch", "dinner", "snack")) {
-            val key = planSlotKey(slot, date.toString())
-            assertEquals(PlanMealState.PENDING, slotState(slot, date.toString(), dao.slotLinks(key), dao.slotEntries(key)))
-        }
-        assertTrue(db.backupDao().loggedFoodIds().isEmpty())
-    }
-
     @Test fun `BC-08 barcode scan creates a local chat proposal without confirming or writing health data`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))

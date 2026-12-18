@@ -795,7 +795,7 @@ function reviewTable(d) {
     add(el("div", "table"), [add(el("table"), [add(el("thead"), [header]), add(el("tbody"), [rows, total])])])
   ]);
 }
-// MP-62: the planner chat has its own small composer: text only, no photos or dictation.
+// MP-62: the planner chat has its own composer: the food chat's field, Dictate and Send, with no + button.
 function plannerComposer(d) {
   const field = el("textarea");
   field.value = d.text || "";
@@ -805,11 +805,12 @@ function plannerComposer(d) {
   field.setAttribute("aria-label", "Message the meal planner");
   field.disabled = d.disabled;
   const send = act("icon-button send", "Send", ["planSend"], [labelIcon("send")]);
+  const dictate = act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation", { target: "plan" }], [labelIcon("voice")]);
   const update = () => { send.disabled = d.disabled || !field.value.trim(); };
   update();
   field.addEventListener("input", () => { ui.planText = field.value; update(); });
   field.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!send.disabled) dispatch(["planSend"]); } });
-  return add(el("div", "col"), [add(el("div", "composer"), [field, send])]);
+  return add(el("div", "col"), [add(el("div", "composer"), [field, dictate, send])]);
 }
 function composer(d) {
   const field = el("textarea");
@@ -1402,7 +1403,7 @@ function planSend(retryText) {
   });
   draw();
 }
-// MP-65/78: add each slot's turn to today's chat; returns the first new proposal's message index, or -1.
+// MP-65: add each slot's turn to today's chat; returns the first new proposal's message index, or -1.
 function addPlannedMeals(slots) {
   const chat = V.planTodayChat(state);
   if (!chat) return -1;
@@ -2307,7 +2308,10 @@ function dispatch(action) {
       if (messages[a]?.unanswered && !ui.busy) messages.splice(a, 1);
       break;
     }
-    case "dictate": ui.composer = [ui.composer, "I had two rotis and a bowl of dal for lunch."].filter(Boolean).join(" "); close(true); break;
+    case "dictate":
+      if (ui.modal?.data?.target === "plan") ui.planText = [ui.planText, "Plan my dinner with more protein."].filter(Boolean).join(" ");
+      else ui.composer = [ui.composer, "I had two rotis and a bowl of dal for lunch."].filter(Boolean).join(" ");
+      close(true); break;
     case "captureSampleCamera": {
       const camera = m.camera;
       if (m.id !== "pickPhoto" || data.target !== "composer" || data.mode !== "camera" || !camera ||
@@ -3001,20 +3005,6 @@ function dispatch(action) {
       // MP-65: no AI call. A message and a proposal are added to today's chat; CF-11 still gates the write.
       if (ui.busy || V.planSlotProjection(state, a).state !== "available") break;
       const first = addPlannedMeals([a]);
-      if (first < 0) break;
-      const chat = V.planTodayChat(state);
-      persist();
-      switchTab("day");
-      selectChat(chat, first);
-      open("review", { source: "chat", message: first });
-      break;
-    }
-    case "planAddAll": {
-      // MP-78: every available meal in one step, each with its own review; nothing is written until each is confirmed.
-      if (ui.busy) break;
-      const slots = V.planAvailableSlots(state, V.planSlots(state.profile));
-      if (slots.length < 2) break;
-      const first = addPlannedMeals(slots);
       if (first < 0) break;
       const chat = V.planTodayChat(state);
       persist();

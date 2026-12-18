@@ -83,7 +83,8 @@ test("MP-74 the plan reads at a glance: meters, tab lines, macro line, chips and
  assert.equal(tabs.find(n=>n.selected).name,"Lunch, 495 kcal");
  assert.ok(texts(screen).includes("495 kcal · 21 g protein · 80 g carbs · 11 g fat"));
  assert.ok(texts(screen).includes("Rolled oats")===false&&texts(screen).includes("1 bowl, 250 g"));
- assert.ok(pre.some(n=>n.label==="Plan options"));
+ assert.ok(screen.actions.some(n=>n.label==="Plan options"));
+ assert.ok(!pre.some(n=>n.label==="Plan options")&&!texts(screen).includes("Your plan"));
  assert.ok(!nodes({children:screen.children}).some(n=>n.label==="Clear plan"));
  assert.deepEqual(V.planPrompts(state.mealPlan,V.planSlots(state.profile),"lunch"),["Swap lunch for something lighter","More protein at lunch"]);
  const emptySlot=V.mergePlan(state.mealPlan,{snack:{title:"",items:[]}});
@@ -93,24 +94,18 @@ test("MP-74 the plan reads at a glance: meters, tab lines, macro line, chips and
  assert.deepEqual(Object.keys(turn.changes),["lunch"]);
  const none=V.page(V.seed(),{page:"mealPlan"});
  assert.ok(texts(none).includes("Nothing planned yet."));
- assert.ok(!nodes({children:none.preBody}).some(n=>n.label==="Plan options"));
+ assert.equal(none.actions.length,0);
 });
 
-test("MP-75 the plan says when it was made and an old plan leads with Plan my day",()=>{
+test("MP-75 the plan records when it was made; an old plan leads with Plan my day and shows no date line",()=>{
  const state=planned();
  const slots=V.planSlots(state.profile);
  assert.equal(state.mealPlan.plannedOn,V.today);
- assert.equal(V.planPlannedLine(state.mealPlan,slots),"Planned today");
  const earlier={...state.mealPlan,plannedOn:V.addDate(V.today,-2)};
- assert.match(V.planPlannedLine(earlier,slots),/^Planned \d{1,2} \w{3}\. Ask for a fresh plan for today\.$/);
- assert.equal(V.planPlannedLine({...state.mealPlan,plannedOn:null},slots),"Planned earlier. Ask for a fresh plan for today.");
- assert.equal(V.planPlannedLine({slots:{}},slots),null);
  assert.deepEqual(V.planPrompts(earlier,slots,"lunch",V.today),["Plan my day","Swap lunch for something lighter"]);
  assert.deepEqual(V.planPrompts(state.mealPlan,slots,"lunch",V.today),["Swap lunch for something lighter","More protein at lunch"]);
- assert.ok(texts(V.page(state,{page:"mealPlan"})).includes("Planned today"));
  state.mealPlan=earlier;
- assert.ok(texts(V.page(state,{page:"mealPlan",planSlot:"lunch"})).some(t=>/^Planned .*Ask for a fresh plan/.test(t)));
- assert.equal(texts(V.page(V.seed(),{page:"mealPlan"})).some(t=>/^Planned/.test(t)),false);
+ assert.equal(texts(V.page(state,{page:"mealPlan",planSlot:"lunch"})).some(t=>/^Planned/.test(t)),false);
 });
 
 test("MP-76 an item is edited by hand: amount scales every nutrient, the portion stays honest, removing the last clears the slot",()=>{
@@ -154,20 +149,9 @@ test("MP-77 undo restores one level after a Claude change or a hand edit, and Cl
  assert.ok(!optionTexts({...base,undo:null}).includes("Undo last change"));
 });
 
-test("MP-78 add all is offered for two or more available meals and skips pending or logged ones",()=>{
+test("MP-71 the planner composer has the field, Dictate and Send and no add button; no Add all",()=>{
  const state=planned();
- const slots=V.planSlots(state.profile);
- const label=s=>nodes({children:V.page(s,{page:"mealPlan",planSlot:"lunch"}).preBody}).find(n=>n.type==="button"&&/^Add all/.test(n.label||""));
- assert.equal(V.planAvailableSlots(state,slots).length,4);
- assert.equal(label(state).label,"Add all 4 meals to today's log");
- assert.deepEqual(label(state).action,["planAddAll"]);
- const chat=V.planTodayChat(state);
- const built=V.planSlotProposal(state,"lunch");
- chat.messages.push({role:"user",text:built.text},{role:"assistant",proposal:built.proposal});
- assert.deepEqual(V.planAvailableSlots(state,slots),["breakfast","snack","dinner"]);
- assert.equal(label(state).label,"Add all 3 meals to today's log");
- state.mealPlan=V.planRemoveItem(V.planRemoveItem(state.mealPlan,"snack",0),"breakfast",0);
- state.mealPlan=V.planRemoveItem(V.planRemoveItem(V.planRemoveItem(state.mealPlan,"breakfast",0),"breakfast",0),"breakfast",0);
- assert.equal(label(state),undefined);
- assert.equal(label({...state,mealPlan:{slots:{},chat:[]}}),undefined);
+ const screen=V.page(state,{page:"mealPlan",planSlot:"lunch"});
+ assert.ok(nodes({children:screen.footer}).some(n=>n.type==="plannerComposer"));
+ assert.equal(nodes({children:[...screen.preBody,...screen.footer]}).some(n=>/^Add all/.test(n.label||"")),false);
 });

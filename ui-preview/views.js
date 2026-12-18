@@ -1295,8 +1295,6 @@ const Ahaarly = (() => {
         const addAction = !entry || planning ? null : projection.state === "available" ? ["planAdd", slot] : null;
         const day = key => D.planDayTotal(plan, slots, key);
         const summary = D.planSummary(plan, slots, s.profile);
-        const plannedLine = D.planPlannedLine(plan, slots);
-        const available = D.planAvailableSlots(s, slots);
         const tabs = node("structured", { className: "plan-tabs" }, slots.map(id => {
           const tab = D.planTabDetail(s, plan, id);
           return node("planTab", { label: D.planSlotLabel(id), detail: tab.detail, state: tab.state, selected: id === slot,
@@ -1323,17 +1321,15 @@ const Ahaarly = (() => {
           planning && statusLine("Updating your plan…", "running"),
           ui.planError && col(t(ui.planError, "bodyMedium", "warning"), button("Retry", ["planRetry"], "text"))
         ], { ...opts, className: "plan-screen",
+          // Plan options sit in the page header, so the summary needs no "Your plan" row.
+          actions: hasPlan ? [icon("more", "Plan options", planning ? null : open("planOptions"), true)] : [],
           preBody: [node("structured", { className: "plan-fixed" }, [
             node("structured", { className: "plan-summary col" }, [
-              row("between nowrap", t("Your plan", "title"), hasPlan && icon("more", "Plan options", planning ? null : open("planOptions"), true)),
-              plannedLine && t(plannedLine, "label", "muted"),
               meters,
               t(hasPlan ? "Carbs " + number(day("c")) + " g · Fat " + number(day("f")) + " g · Estimates, not medical advice." : "Estimates, not medical advice.", "label", "muted")]),
             tabs,
             table,
-            button(addLabel, addAction, projection.state === "available" ? "primary" : "secondary", true),
-            // MP-78: every available meal at once, each with its own review.
-            available.length >= 2 && button("Add all " + available.length + " meals to today's log", planning || ui.busy ? null : ["planAddAll"], "text", true)
+            button(addLabel, addAction, projection.state === "available" ? "primary" : "secondary", true)
           ])],
           footer: [row("preference-chips", D.planPrompts(plan, slots, slot, today).map(text => chip(text, planning ? null : ["planPrompt", text], false))),
             node("plannerComposer", { text: ui.planText || "", disabled: planning })] });

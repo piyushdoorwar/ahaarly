@@ -418,13 +418,6 @@ const PreviewDemo = (() => {
     if(!plan?.undo)return plan;
     return {...plan,slots:{...plan.undo.slots},plannedOn:plan.undo.plannedOn,undo:null};
   }
-  // MP-75: when the plan was made; an earlier or undated plan says so and invites a fresh one.
-  function planPlannedLine(plan,slots,day=today){
-    if(!slots.some(id=>plan?.slots?.[id]?.items?.length))return null;
-    if(plan.plannedOn===day)return "Planned today";
-    if(!plan.plannedOn)return "Planned earlier. Ask for a fresh plan for today.";
-    return "Planned "+new Date(plan.plannedOn+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"})+". Ask for a fresh plan for today.";
-  }
   const planStale=(plan,slots,day=today)=>slots.some(id=>plan?.slots?.[id]?.items?.length)&&plan.plannedOn!==day;
   // MP-74: the day summary, tab detail lines, the meal's macro line and chips that follow the selected meal.
   const planNumber=value=>Math.round(value).toLocaleString("en-US");
@@ -464,8 +457,6 @@ const PreviewDemo = (() => {
     const reviewIndex=chat.messages.findIndex(m=>m.proposal&&!m.proposal.resolution&&sameFixtureLink(m.proposal.planLink,link)&&m.proposal.foods.length>0);
     return {state:reviewIndex>=0?"pending":"available",reviewIndex};
   }
-  // MP-78: the slots that are planned and still available to add.
-  const planAvailableSlots=(state,slots)=>slots.filter(id=>state.mealPlan?.slots?.[id]?.items?.length&&planSlotProjection(state,id).state==="available");
   const planSlotTime={breakfast:"08:15",lunch:"13:05",snack:"16:30",dinner:"19:30"};
   function planSlotProposal(state,slot){
     const chat=planTodayChat(state);
@@ -777,7 +768,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planPlannedLine,planStale,planAvailableSlots,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

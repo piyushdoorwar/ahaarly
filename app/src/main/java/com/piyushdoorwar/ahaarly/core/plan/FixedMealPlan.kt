@@ -132,21 +132,7 @@ internal object PlanGlance {
     fun slotCalories(plan: FixedMealPlan, slot: String): String? =
         plan.meal(slot)?.let { "${whole(it.items.sumOf(PlannedItem::calories))} kcal" }
 
-    /**
-     * MP-75: when the plan was made, or null with nothing planned. A plan from an earlier day (or one
-     * stored without a date) says so and invites a fresh one.
-     */
-    fun plannedLine(plan: FixedMealPlan, chosen: List<String>, today: LocalDate): String? {
-        if (!plan.hasPlan(chosen)) return null
-        val day = plan.plannedOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        return when {
-            day == today -> "Planned today"
-            day == null -> "Planned earlier. Ask for a fresh plan for today."
-            else -> "Planned ${day.dayOfMonth} ${day.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)}. " +
-                "Ask for a fresh plan for today."
-        }
-    }
-
+    /** MP-75: the plan is from an earlier day (or has no date); it shows no line, only the chip order. */
     fun isStale(plan: FixedMealPlan, chosen: List<String>, today: LocalDate): Boolean =
         plan.hasPlan(chosen) && plan.plannedOn != today.toString()
 
