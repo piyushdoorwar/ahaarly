@@ -1,6 +1,6 @@
 # 31 Packaged food capture
 
-Status: Approved (existing requirements built; BC-05/LK-27 portion validation implemented (CI/device acceptance pending); PK-18/LK-25/26 catalog-sharing preview parity implemented (CI/browser acceptance pending); spec 33 learning integration planned; RSI-04/06 / PK-06 proposal-level evidence isolation implemented, CI pending). Previous status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
+Status: Approved (PK-17b wider sharing and one-line status approved 2026-12-18; existing requirements built; BC-05/LK-27 portion validation implemented (CI/device acceptance pending); PK-18/LK-25/26 catalog-sharing preview parity implemented (CI/browser acceptance pending); spec 33 learning integration planned; RSI-04/06 / PK-06 proposal-level evidence isolation implemented, CI pending). Previous status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
 saved but not shared until the LR-10 calibration is done. PK-Q1..PK-Q5 answered 2026-12-10 with the
 proposed defaults ([open questions](open-questions.md)).
 
@@ -187,6 +187,40 @@ and [28 Label reading](28-label-reading.md).
   privacy page's sharing paragraph says products already saved are included, and that the
   reading method is `on-device` or AI; clause 13 is unchanged (it already covers
   contributions). Terms review before the next tag (TM gate) applies. *(test)*
+- PK-17b **Every label food with a barcode is shared; the status is one small line.**
+  Approved 2026-12-18 (operator: "share everything that has a barcode or enough decent
+  information... it's going into draft, you're going to review yourself"). Every draft is
+  reviewed in `/admin` (SC-10), so the app no longer withholds a label product because a
+  detail is missing; it sends what it has and review fills or rejects the rest.
+  1. **What is enough.** A saved label food (any reader, chat or My Foods) is shared when it
+     has a valid barcode, a name, a per-100 g or ml basis and the four values the catalog
+     itself requires (energy, protein, carbohydrate, fat) with energy consistent with the
+     macros, the same checks the server applies. Brand, pack size and every other label
+     nutrient are sent when known and are no longer required. The PK-17 SC-18 barcode
+     mismatch and identity checks at capture still block, and seeding (SC-17) still needs
+     the complete capture of `seedReady`.
+  2. **Saved foods get one more sweep.** The PK-17a sweep runs once more per account under
+     the wider rule, so foods it skipped for a missing brand or pack size are queued. It
+     cannot tell which old captures were blocked by SC-18; such a draft carries
+     `barcodeMatch: not_seen` and no reader, so review treats it as unverified.
+  3. **Still not shared**, each for a reason the catalog or the operator set: no barcode
+     (the catalog is keyed by barcode, PK-Q7), nutrition typed or estimated rather than read
+     from a label (the catalog has no source for it yet, PK-Q6), a missing one of the four
+     required values, and cited web results until reviewed (SC-06).
+  4. **The status is one small line at the bottom.** On the food detail the "Shared catalog"
+     heading, paragraph and button are replaced by one muted `labelMedium` line with the
+     share icon, below the nutrition label, shown only for a food with a barcode: "Shared
+     with Ahaarly", "Sending to Ahaarly", "Already in the Ahaarly catalog", "Not shared:
+     sharing is off or you're signed out", "Daily sharing limit reached, it retries later",
+     "Not shared: the catalog couldn't accept these values", "Not shared: typed or estimated
+     nutrition", "Not shared: needs energy, protein, carbs and fat" and "Not sent yet". A
+     small **Try again** sits on the same line only for a send that failed or expired, and
+     **Send now** only for an eligible food with no send yet. In the chat receipt the share
+     status stays the last muted line of the product row.
+  Terms impact: none to the Terms. The privacy pages already say eligible label products
+  are sent with barcode, name, brand, pack size and label nutrition; brand and pack size
+  are now sent when known, which that sentence covers. Architecture: no change (same
+  outbox, worker and endpoint). *(test)*
 - PK-18 **First share.** Before the first automatic send, the app shows the one-time SC-08
   note with **OK** and **Turn off**; that first draft waits for the answer. Later
   sends are silent, and the receipt line says "Shared with Ahaarly". *(test)*

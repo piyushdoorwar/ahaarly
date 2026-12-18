@@ -2376,3 +2376,15 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   chips name the selected meal and Clear plan moves into Plan options. MP-71 (the planner
   composer matching the food chat) is built in the app in the same round. Terms impact:
   none.
+
+## 2026-12-18 Every label food with a barcode is shared, status shrinks to one line (PK-17b)
+
+- Observed: saved foods still said "Not shared: check brand, pack size and complete label
+  nutrition", and the food detail spent a heading, a paragraph and a button on it.
+- Operator: share everything with a barcode or enough information, since every draft is
+  reviewed; make the shared/not shared label small and near the bottom.
+- Decision: the app requires only what the server requires (barcode, name, basis, energy,
+  protein, carbs, fat, energy consistency); brand, pack size and other nutrients are sent
+  when known. One more saved-food sweep applies the wider rule. Typed or estimated foods and
+  foods without a barcode stay local until the catalog can hold them (PK-Q6, PK-Q7), because
+  the server accepts only `label_photo` and `web_search` sources and keys drafts by barcode.
