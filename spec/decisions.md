@@ -2290,3 +2290,21 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   Terms impact: none; credits clauses (9, 15) and the data clause (11) already cover it, and no
   new service, AI output or off-device flow exists in the range. Terms wording and Version date
   unchanged.
+
+## 2026-12-18 Food from My Foods or typed by hand is logged in the chat (MP-70, MP-73, FL-13, MP-42)
+
+- **Why:** the owner: logging from the Food log never showed up in the chat, so the day's
+  conversation missed meals. He wants Select food and a manual entry in the chat's + menu,
+  posted as if he had asked, following the normal proposal flow but with no AI tokens. The
+  Meal plan suggestion switch in Settings had nothing left to hide once planning left the + menu.
+- **Decision:** the + menu gains **Enter manually** beside **Select food**. Finishing either posts
+  my message and a local reply with the usual proposal card (MP-73), the same local-turn shape
+  as a scanned barcode. The Food log's Add button and sheet go (FL-13 superseded). The switch,
+  the leftover plan chip and the preview's planning action go; the stored value stays for backup
+  compatibility (MP-42, MP-Q6 answered).
+- **Alternatives:** keep the Food log entry and also post a chat turn from it (two ways to do
+  one thing, and a turn appearing in a chat I was not looking at); open the review table first
+  and post the turn after Confirm (the chat would miss proposals I dismiss, unlike every
+  other turn).
+- **Terms impact:** none. No new AI output, data flow or service; the Terms already cover food
+  I log myself. Architecture impact: none (ARCH-01): the existing local-turn path.

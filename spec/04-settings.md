@@ -106,7 +106,7 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
 
 ## Meal planning
 
-- MP-42 Settings includes **Meal plan suggestion**, on by default. Turning it off hides the contextual planning suggestion; the + menu no longer carries one (MP-70), so the switch's remaining scope is open question MP-Q6. Existing plans and manual planning remain available. The toggle is included in backups (spec 25).
+- MP-42 *(Superseded 2026-12-18.)* Settings has no **Meal plan suggestion** switch and no Meal planning section, since nothing in the chat suggests planning any more (MP-70, spec 25). The stored value stays only for backup compatibility.
 
 ## Model and effort
 

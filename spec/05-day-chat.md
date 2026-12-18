@@ -50,8 +50,9 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   **Take photo** and **Choose photos**, the field in the middle, then the **Dictate** mic
   and a filled up-arrow **Send** button on the right. Photo thumbnails sit above that row.
   Center the unfilled plus on a 48dp target on the same row as the microphone.
-  The + action sheet lists **Take photo**, **Choose photos**, **Scan barcode** and **Select food**
-  (MP-70, spec 25), which picks a saved food from My Foods with no AI call. It has no planning
+  The + action sheet lists **Take photo**, **Choose photos**, **Scan barcode**, **Select food**
+  and **Enter manually** (MP-70, MP-73, spec 25). The last two add a food to the chat as a
+  turn with a proposal card and no AI call. It has no planning
   shortcut, since planning lives in the Meal plan tab, and no meal planning chip or dismiss row
   sits above the composer.
   Send appears only when the draft has text or at least one photo, and stays visibly

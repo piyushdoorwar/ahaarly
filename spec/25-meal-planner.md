@@ -237,8 +237,8 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   accident. A slot whose items I changed after logging can be added again after I
   clear its Logged state by deleting the entries.
 - MP-67 **Other entry points.** The composer + menu no longer has a planning shortcut
-  (MP-70). The dashboard **Today's plan** panel (MP-38) and the plan suggestion chip (MP-41)
-  open the Meal plan tab; Today's plan shows the slot table read-only with **Open meal plan**. The food chat
+  (MP-70), and the plan suggestion chip (MP-41) is gone (2026-12-18). The Meal plan tab is
+  the way in. The food chat
   no longer exposes `propose_meal_plan`; typed planning requests in it answer with one
   line pointing to the Meal plan tab.
 - MP-68 **Existing plan cards.** Plan cards already in food chats stay visible and
@@ -254,19 +254,37 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   Architecture impact: a `meal_plan` conversation kind and a plan store; update the
   data-model diagram (ARCH-01) with the implementation.
 
-- MP-70 **Select food replaces the planning shortcut in the + menu (approved 2026-12-17).**
-  The day chat's + menu holds **Take photo**, **Choose photos**, **Scan barcode** and
-  **Select food** (`bookmark`, IC-04). **Plan today's meals** and **Plan the rest of today**
-  are removed from it, because planning lives in the Meal plan tab (MP-60, MP-67).
-  **Select food** opens the saved-food picker from My Foods (search there is local) and is
-  the same flow as **Log saved food** (FL-13, CF-10, LK-27): pick a food, confirm the amount
-  in the amount dialog, then the usual review table opens for the chat's food day. It makes
-  no Claude request, spends no credits and sends no digest; nothing is written to Health
-  Connect until I confirm the review table (CF-11). An empty My Foods shows the picker's
-  normal empty state (spec 13). Opening the menu costs nothing, and the camera, photos and
-  barcode actions keep their capacity and focus behaviour and 48dp targets.
-  *(tests: the menu lists the four actions and no planning action; Select food makes no
-  Claude request and records no usage row; the review table still gates the write)*
+- MP-70 **Select food replaces the planning shortcut in the + menu (approved 2026-12-17,
+  amended 2026-12-18).** The day chat's + menu holds **Take photo**, **Choose photos**,
+  **Scan barcode**, **Select food** (`bookmark`, IC-04) and **Enter manually** (`edit`).
+  **Plan today's meals** and **Plan the rest of today** are removed from it, because
+  planning lives in the Meal plan tab (MP-60, MP-67), and no planning chip sits above the
+  composer.
+  **Select food** opens the saved-food picker from My Foods (search there is local), then
+  the amount dialog with its LK-27 checks. **Enter manually** opens the food editor with
+  blank nutrition and the chat's food day (CF-10). Finishing either one adds a turn to the
+  chat, as if I had typed it, instead of opening the review table on its own (MP-73).
+  Neither makes a Claude request, spends credits or sends a digest; nothing is written to
+  Health Connect until I confirm the proposal card (CF-11). An empty My Foods shows the
+  picker's normal empty state (spec 13). Opening the menu costs nothing, and the camera,
+  photos and barcode actions keep their capacity and focus behaviour and 48dp targets.
+  *(tests: the menu lists the five actions and no planning action; Select food and Enter
+  manually make no Claude request and record no usage row; the proposal card still gates
+  the write)*
+- MP-73 **A chosen food is a chat turn (approved 2026-12-18).** Logging from the + menu
+  reads in the chat like any other meal: my message, then Ahaarly's reply with a proposal
+  card, saved in the chat's history and its backups like a barcode turn (BC-09). My message
+  is the amount, unit and name, for example "1 bowl Homemade dal". The reply is local text
+  with no AI: "From My Foods. Review before saving." for Select food and "Entered by you.
+  Review before saving." for Enter manually. The proposal card is the same card a Claude
+  reply gets (CF-01..CF-04, CF-11): I can edit, remove or confirm rows, and only Confirm
+  writes to Health Connect with `source = my_food` or `manual`. The turn is a local turn,
+  so it is never sent to Claude as a request, never counted in usage and never reported
+  (LG-05); later typed messages in the chat still carry it as history like the barcode
+  turn does. The composer draft and its photos are left as they were. A failed save
+  leaves the chat unchanged and shows the error under the composer.
+  *(test: MP-73 a Select food turn stores the user text, the local reply and one proposal
+  row with `my_food`, and makes no Claude request)*
 - MP-71 **The planner chat looks like the food chat.** The Meal plan tab's chat (MP-62)
   uses the same message bubbles, spacing, rounded composer, send button, progress row and
   inline error with Retry as the day chat (DC-07, DC-08, spec 30), so the two read as one
@@ -276,8 +294,9 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   chat (MP-60, MP-64). Visual only: what is sent, the two-sentence answer rule (MP-62) and
   credits are unchanged. *(tests: the planner composer shows the field and Send and no
   attach action; the ui-preview matches the app, LK-25)*
-- MP-72 **Terms and architecture impact.** None new: Select food uses foods already saved on
-  the device with no AI request, and MP-71 is a visual change. No service, store, dependency,
+- MP-72 **Terms and architecture impact.** None new: Select food and Enter manually use
+  foods already saved on the device or typed by me, with no AI request, and MP-71 is a
+  visual change. Terms impact of MP-73: none; the Terms already cover food I log myself. No service, store, dependency,
   data flow or trust boundary changes, so no diagram change (ARCH-01).
 
 *(tests: slot tabs follow Profile; merge replaces only the listed slots; a rejected call
@@ -324,7 +343,7 @@ Approved 2026-12-15: move the contextual planning action into the existing compo
 
 - MP-40 *(Superseded 2026-12-17 by MP-70: the + menu no longer offers a planning shortcut.)* Today's default daily chat offers **Plan today's meals** before the first confirmed food log and **Plan the rest of today** after it (including available other-app nutrition), within the existing + menu, once settings and the plan projection are loaded. It is absent when an active plan exists or a planning request has already started that food day; respect existing daily dismissal state for compatibility. Opening the menu costs no Claude call.
 - MP-41 *(Superseded 2026-12-17 by MP-70.)* Selecting the action closes the menu and sends that text as a normal user turn with the digest (MP-12), without modifying the composer draft or its attachments. Closing the menu without choosing an action is not dismissal of the planning shortcut. Planning requests retain the typed message-linked action, existing chat generation status and retry/discard paths. A pre-request failure permits reselecting the eligible shortcut. The digest is computed only on explicit send/retry and is not persisted as a replay text block.
-- MP-42 *(Scope open, MP-Q6, since MP-70 removed the + menu shortcut.)* The backed-up **Meal plan suggestion** switch, on by default, hides this shortcut when off. Past days, manually named chats and My Foods do not show it. Manual planning and existing plans remain available. No AI or Health Connect permission changes.
+- MP-42 *(Superseded 2026-12-18: with no shortcut and no chip left, Settings no longer shows **Meal plan suggestion**.)* The stored value stays in DataStore and in backups (`meal_plan_suggestion`) so older and newer backups still restore, but nothing reads it.
 - Keep camera, photos and barcode actions in the same menu, with their existing capacity and focus behavior. No extra footer row, additional AI request, or nutrition write. Dashboard navigation still opens the plan's owning conversation. Optional aggregate telemetry remains deferred.
 
 
