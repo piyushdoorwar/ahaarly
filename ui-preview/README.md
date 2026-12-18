@@ -142,7 +142,7 @@ RSI-06: in Day Chat or My Foods chat, attach the sample nutrition label and the 
 
 LK-22/40: nutrition confirmation, packaged portion, food editor and entry editor actions use a non-scrolling footer in the preview. The visual review workflow exercises local label review, checks that the final Save stays in the device and does not move when scrolling the nutrition content. Browser/device acceptance remains separate.
 
-Management review: Today's plan on the Dashboard reads the one fixed plan, with linked Logged status and Open meal plan; the daily chat + menu shows Plan today's meals only while the plan is empty, and it opens the Meal plan tab. Profile supports structured local draft choices, country search, food dislikes and a pinned Save with a local-save-failure fixture. Activity refresh has updated, empty, unchanged and transient failure fixtures. Preview planning output is synthetic, not personalized or allergy checked. No production change.
+Management review: the fixed plan shows only in the Meal plan tab, not on the Dashboard (DH-26), and the daily chat + menu has no planning action (MP-70). Profile supports structured local draft choices, country search, food dislikes and a pinned Save with a local-save-failure fixture. Activity refresh has updated, empty, unchanged and transient failure fixtures. Preview planning output is synthetic, not personalized or allergy checked. No production change.
 
 Management browser review additionally exercises the Today/weekly dashboard, updated/failure/empty steps, opening a plan's owning chat, structured Profile selections and save failure/retry, food log, Settings suggestion switch, Health Connect, Backup and Usage at 360px and 600px. Screenshots are synthetic review evidence; actual device acceptance remains pending.
 
@@ -187,6 +187,8 @@ Credits ring acceptance (NV-12): the ring on the right of the chat header shows 
 ## Still to design
 
 - **Meal plan (bottom tab):** built as MP-60..69 (fixed plan table, slot tabs, small planner chat). Day-by-day planning for other dates is out of scope.
-PR-16..19 / ST-25 preview: open Profile for the overview (Personal information, Daily targets, Food preferences). Edit a value on one page, go Back (Keep editing or Discard), and Save changes saves every page's edits. Glass size is under Daily targets. Settings lists Legal just above Account management, and the Dashboard header Edit targets icon opens Daily targets. No production change.
+PR-16..19 / ST-25 preview: open Profile for the overview (Personal information, Daily targets, Food preferences). Edit a value on one page, go Back (Keep editing or Discard), and Save changes saves every page's edits. Glass size is under Daily targets. Settings lists Legal just above Account management, and the Dashboard header Daily targets icon (flag) opens Daily targets on the Dashboard tab, where Back and Save return to the Dashboard (PR-19). No production change.
 
 NV-14 / UC-14/16/18 preview: open Food log, then Profile, then press Escape (the preview's system back): you return to Food log, then Chat, then nothing. Each tab keeps its scroll position while another is open. Selected chips show a check mark (the Today / Last 7 days switch does not). The preview models no page-to-page motion (NB-01 and NB-13 are checked on a device).
+
+DH-25 preview: Dashboard, Last 7 days. Calories and Protein open the food log from a header icon, and the daily average sits beside the selected day with its target and difference. No production change.

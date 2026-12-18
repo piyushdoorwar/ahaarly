@@ -51,3 +51,7 @@ test("NB-01 NB-13 one fade-through timing, disabled for reduced motion",()=>{
  assert.deepEqual(N.screenFadeTiming(false),{exit:90,enter:150});
  assert.equal(N.screenFadeTiming(true),null);
 });
+test("PR-19 NV-15 Daily targets opened from the Dashboard never becomes Profile's remembered place",()=>{
+ const ui={page:"profile",data:{section:"targets",dashboard:true},fields:{calories:"1800"},history:[{page:"dashboard",data:{},fields:{}}]};
+ assert.equal(N.tabPlace(ui).page,"dashboard");
+});

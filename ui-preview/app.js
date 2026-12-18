@@ -1287,8 +1287,9 @@ function back(force = false) {
   if (ui.page === "profile" && ui.data?.section) {
     if (ui.modal) { dispatch(["close"]); return; }
     const reason = V.busyReason(ui); if (reason) { notify(reason); return; }
-    if (!force && V.dirtyPage(state, ui)) { open("discardChanges", { profileOverview: true }); return; }
-    ui.fields = {}; ui.data = {}; return;
+    if (!force && V.dirtyPage(state, ui)) { open("discardChanges", { profileOverview: !ui.data.dashboard }); return; }
+    if (!ui.data.dashboard) { ui.fields = {}; ui.data = {}; return; }
+    force = true; // PR-19: Daily targets from the Dashboard goes back to the Dashboard.
   }
   if (!force && !ui.modal && backToPreviousTab()) return;
   if(!force&&ui.draftDesign){
@@ -2816,7 +2817,8 @@ function dispatch(action) {
         }catch{ui.profileSaveError="Couldn't save your profile. Your edits are unchanged. Try again.";return;}
         state=next;
         // PR-18: after Save, a page returns to the overview with its edits committed.
-        if (ui.page === "profile") { ui.fields = {}; ui.data = {}; }
+        if (ui.page === "profile" && ui.data?.dashboard) { ui.fields = {}; back(true); }
+        else if (ui.page === "profile") { ui.fields = {}; ui.data = {}; }
         notify("Profile saved locally");
       });
       break;

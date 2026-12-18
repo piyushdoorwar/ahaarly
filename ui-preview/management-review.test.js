@@ -1,20 +1,26 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict"),V=require("./views.js");
 const nodes=n=>n?[n,...(n.children||[]).flatMap(nodes)]:[];
-test("MP-38 MP-67 Today's plan reads the fixed plan and opens the Meal plan tab",()=>{
+test("DH-26 a day with a fixed plan shows no plan panel on the Dashboard",()=>{
  const s=V.seed();
- const dash=()=>nodes(V.page(s,{page:"dashboard",period:"Today",data:{}}));
- assert.ok(!dash().some(n=>n.title==="Today's plan"));
  s.mealPlan=V.mergePlan({slots:{},chat:[]},V.plannerTurn("Plan my day",V.planSlots(s.profile)).changes);
- const view=dash();
- assert.ok(view.some(n=>n.title==="Today's plan"));
- assert.ok(view.some(n=>n.text==="0 of 4 meals logged"));
- assert.ok(view.some(n=>n.text==="Next meal"));
- assert.deepEqual(view.find(n=>n.label==="Open meal plan").action,["tab","mealPlan"]);
- for(const slot of V.planSlots(s.profile)){const built=V.planSlotProposal(s,slot);s.foodLog.push({...built.proposal.foods[0],id:900+s.foodLog.length,fixturePlanLink:{...built.proposal.planLink}});}
- const complete=dash();
- assert.ok(complete.some(n=>n.text==="All planned meals logged"));assert.ok(!complete.some(n=>n.text==="Next meal"));
- s.mealPlan.slots={};assert.ok(!dash().some(n=>n.title==="Today's plan"));
+ const view=nodes(V.page(s,{page:"dashboard",period:"Today",data:{}}));
+ assert.ok(!view.some(n=>n.title==="Today's plan"));
+ assert.ok(!view.some(n=>n.label==="Open meal plan"));
+});
+test("DH-25 weekly nutrition cards open the food log from a header icon and keep the selected day",()=>{
+ const s=V.seed();
+ const cards=V.page(s,{page:"dashboard",period:"Last 7 days",weekDate:V.today,data:{}}).children.flat(Infinity).filter(n=>n&&n.type==="dashcard");
+ const calories=cards.find(n=>n.title==="Calories");
+ const header=nodes(calories.action);
+ const log=header.find(n=>n.label&&n.label.startsWith("Open food log for "));
+ assert.deepEqual(log.action,["openLog",V.today]);
+ const body=nodes({children:calories.children});
+ assert.ok(!body.some(n=>n.label==="Open food log"));
+ assert.ok(body.some(n=>n.text==="Daily average"));
+ assert.ok(body.some(n=>typeof n.text==="string"&&n.text.startsWith("Target ")));
+ const fluids=cards.find(n=>n.title==="Fluids");
+ assert.ok(!nodes(fluids.action).some(n=>n.label&&n.label.startsWith("Open food log")));
 });
 test("MP-73 a chosen food is a local chat turn with a proposal card and no AI",()=>{
  const food={...V.dal,amount:1,unit:"bowl",source:"my_food",meal:"Lunch",date:V.today,time:"13:00",id:91};

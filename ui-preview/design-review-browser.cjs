@@ -237,9 +237,12 @@ async function run(){
       await tab("Profile").click();await settings();await tab("Chat").click();await tab("Profile").click();await profile();
       await settings();await tab("Profile").click();await profile();
       await settings();await ta.getByRole("button",{name:"Backup",exact:true}).click();await tab("Profile").click();await profile();
-      await settings();await tab("Dashboard").click();await ta.getByRole("button",{name:"Edit targets",exact:true}).click();
+      // PR-19: Daily targets from the Dashboard returns to the Dashboard and leaves Profile its own page.
+      await settings();await tab("Dashboard").click();await ta.getByRole("button",{name:"Daily targets",exact:true}).click();
       await ta.getByRole("heading",{name:"Daily targets",exact:true}).waitFor();
-      await ta.getByRole("button",{name:"Back",exact:true}).click();await profile();
+      assert.equal(await tab("Dashboard").getAttribute("aria-current"),"page");
+      await ta.getByRole("button",{name:"Back",exact:true}).click();await ta.getByRole("heading",{name:"Dashboard",exact:true}).waitFor();
+      await tab("Profile").click();await profile();
       await settings();await tab("Food log").click();await tab("Profile").click();await profile();
       await tabPage.keyboard.press("Escape");await ta.locator(".food-log-totals").waitFor();
       assert.equal(await tab("Food log").getAttribute("aria-current"),"page");
@@ -296,9 +299,9 @@ async function run(){
     assert.equal(await nutrition.evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
     assert.equal(await nutrition.locator(".dashboard-macros .metric").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
     assert.ok(await nutrition.getByRole("button",{name:"View nutrition",exact:true}).isVisible());
-    assert.match(await app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Today's plan",exact:true})}).innerText(),/meals logged|All planned meals logged/);
-    await app.getByText("Today's plan",{exact:true}).scrollIntoViewIfNeeded();
-    await screenshot("dashboard-plan-360-light");
+    // DH-26: a fixed plan never shows on the Dashboard.
+    assert.equal(await app.getByRole("heading",{name:"Today's plan",exact:true}).count(),0);
+    await screenshot("dashboard-360-light");
     await select("connections","steps-refresh-updated");
     await activity.getByRole("button",{name:"Refresh steps",exact:true}).click();
     await activity.getByText("Refreshing steps…",{exact:true}).waitFor();
@@ -433,10 +436,9 @@ async function run(){
     await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Food log",exact:true}).click();
     await screenshot("food-log-600-dark-large");
     await openSettings();
-    await app.getByRole("switch",{name:"Meal plan suggestion",exact:true}).click();
-    await app.getByRole("switch",{name:"Meal plan suggestion",exact:true}).waitFor();
-    await page.waitForFunction(()=>document.querySelector('[aria-label="Meal plan suggestion"]')?.getAttribute("aria-checked")==="false");
-    await screenshot("settings-planning-preference-600-dark-large");
+    // MP-42: Settings has no meal plan switch.
+    assert.equal(await app.getByRole("switch",{name:"Meal plan suggestion",exact:true}).count(),0);
+    await screenshot("settings-600-dark-large");
     for(const [name,file] of [["Health Connect","health-connect"],["Backup","backup"],["Usage","usage"]]){
       await app.getByRole("button",{name,exact:true}).click();
       await screenshot(file+"-600-dark-large");

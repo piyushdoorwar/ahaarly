@@ -50,13 +50,20 @@ test("ST-25 Settings lists Legal immediately before Account management, with Dat
  assert.ok(titles.indexOf("Connections")<titles.indexOf("Photos"));assert.ok(titles.indexOf("About")<titles.indexOf("Legal"));
 });
 
-test("PR-19 the Dashboard Set target link and Edit targets icon open Profile > Daily targets",()=>{
+test("PR-19 the Dashboard Set target link and Daily targets icon open Daily targets on the Dashboard tab",()=>{
  const s=V.seed();s.profile.fluids=null;
  const dash=V.page(s,{page:"dashboard",period:"Today",data:{}});
- const edit=(dash.actions||[]).find(n=>n.label==="Edit targets");
- assert.deepEqual(edit.action,["tab","profile",{section:"targets"}]);
+ const goal=(dash.actions||[]).find(n=>n.label==="Daily targets");
+ assert.equal(goal.name,"goals");
+ const target=["go","profile",{section:"targets",dashboard:true}];
+ assert.deepEqual(goal.action,target);
+ assert.ok(!(dash.actions||[]).some(n=>n.label==="Edit targets"));
  const set=nodes({children:dash.children.concat(dash.preBody||[])}).filter(n=>n.label==="Set target");
- assert.ok(set.every(n=>JSON.stringify(n.action)===JSON.stringify(["tab","profile",{section:"targets"}])));
+ assert.ok(set.length&&set.every(n=>JSON.stringify(n.action)===JSON.stringify(target)));
+ const page=V.page(s,{page:"profile",fields:{},data:{section:"targets",dashboard:true},history:[{page:"dashboard",data:{}}]});
+ const bar=page.footer.find(n=>n.type==="tabBar");
+ assert.equal(bar.items.find(i=>i.active).key,"dashboard");
+ assert.ok(page.back);
 });
 
 test("ST-25a PR-21 sign out belongs only to the end of the Profile overview and deletion remains in Settings",()=>{

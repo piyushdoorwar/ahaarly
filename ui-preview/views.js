@@ -813,7 +813,7 @@ const Ahaarly = (() => {
             : node("dashboardAmount", { value: number(value), unit: m.unit })),
         target ? [meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]),
           note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
-        ] : {...button("Set target", ["tab", "profile", { section: "targets" }], "text", false, "add"), accessibleLabel: "Set " + m.label.toLowerCase() + " target"} // DH-02, as in the app
+        ] : {...button("Set target", go("profile", { section: "targets", dashboard: true }), "text", false, "add"), accessibleLabel: "Set " + m.label.toLowerCase() + " target"} // DH-02, as in the app
       ]);
     };
     const [calories, protein, hydration, steps] = dashboardMetrics;
@@ -858,17 +858,23 @@ const Ahaarly = (() => {
       const detail = m.key === "amount" ? "drinks" : "nutrition";
       const showValues = Boolean(ui.dailyValues?.[m.key]);
       const target = targetOf(m);
+      const met = completed.filter(point => point >= target).length;
+      // DH-25: actions are header icons; the average and the selected day share one row.
       return dashcard(m.label, "", row("nowrap dashboard-card-tools", sourceIcon(m.source),
+        m.source === "otherNutrition" && icon("food-log", "Open food log for " + dateLabel(date), ["openLog", date], true),
         label && icon("next", label, go(detail), true)),
-        compactGroup(node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
-          unit: completed.length ? m.unit : "" }),
-          note(completed.length ? "Daily average · " + completed.length + " of 6 completed days" : "No data on completed days"),
-          m.key !== "kcal" && completed.length > 0 && target > 0 &&
-            note("Target reached on " + completed.filter(point => point >= target).length + " of " + completed.length + " days with data and a target")),
+        node("structured", { className: "week-summary" }, [
+          compactGroup(note("Daily average"),
+            node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
+              unit: completed.length ? m.unit : "" }),
+            note(completed.length ? completed.length + " of 6 days" : "No data on completed days")),
+          node("structured", { className: "col week-selected" }, [compactGroup(note(dateLabel(date)),
+            t(value == null ? "No data" : number(value) + " " + m.unit, "title"),
+            note(target ? "Target " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)) : "No target recorded"))])
+        ]),
+        m.key !== "kcal" && completed.length > 0 && target > 0 &&
+          note("Target met on " + met + " of " + completed.length + " days with a target"),
         bars(points.map((point, index) => [recentDays[index], recentDays[index].slice(-2), point, point == null ? "No data" : number(point) + " " + m.unit]), date, "weekDate"),
-        compactGroup(t(dateLabel(date), "title"), t(value == null ? "No data" : number(value) + " " + m.unit),
-          note(target ? "Target " + number(target) + " " + m.unit : "No target recorded")),
-        m.source === "otherNutrition" && button("Open food log", ["openLog", date], "secondary"),
         node("rule"), button(showValues ? "Hide daily values" : "Daily values", ["dailyValues", m.key], "text"),
         showValues && recentDays.map((day, index) => link(dateLabel(day), points[index] == null ? "No data" : number(points[index]) + " " + m.unit, ["weekDate", day]))
       );
@@ -887,20 +893,6 @@ const Ahaarly = (() => {
           icon("add", "Add drink", open("editDrink", { date: today }), true),
           icon("next", "View drinks", go("drinks"), true)),
           stat(hydration, "No drinks logged")),
-        (()=>{ // MP-38/67: read-only view of the fixed plan; planning and logging happen in the Meal plan tab.
-          const plan=s.mealPlan||{slots:{}};const chosen=D.planSlots(s.profile);
-          const planned=chosen.filter(id=>plan.slots[id]?.items?.length);
-          if(!planned.length)return null;
-          const states=planned.map(id=>({id,state:D.planSlotProjection(s,id).state}));
-          const logged=states.filter(x=>x.state==="logged").length;
-          const next=states.find(x=>x.state!=="logged");
-          const nextMeal=next&&plan.slots[next.id];
-          return dashcard("Today's plan","meal-unknown",null,
-            note(logged+" of "+planned.length+" meals logged"),
-            next?col(note("Next meal"),t(nextMeal.title,"title"),note(D.planSlotLabel(next.id)+" · "+number(D.planItemsTotal(nextMeal.items,"kcal"))+" kcal"),
-              next.state==="pending"&&node("status",{text:"Review pending",state:"waiting"})):node("status",{text:"All planned meals logged",state:"done"}),
-            note("Planned total: "+number(D.planDayTotal(plan,chosen,"kcal"))+" kcal"+(s.profile.calories?" · Target "+number(s.profile.calories)+" kcal":"")),
-            button("Open meal plan",["tab","mealPlan"],"text",true));})(),
         dashcard("Activity", "footsteps", row("nowrap dashboard-card-tools", sourceIcon("steps"),
           ui.stepsRefreshing ? { ...icon("status-running", "Refreshing steps", null), tone: "refresh-running" }
             : icon("refresh", "Refresh steps", !checking && sx.steps && ui.mode !== "health-unavailable" ? ["refreshSteps"] : null, true)),
@@ -909,8 +901,8 @@ const Ahaarly = (() => {
           ]), stat(steps, "No step data"))
       ]
     ], { ...opts, className:"dashboard-screen" + (week ? " dashboard-week" : ""), band: "Nutrition, hydration and activity",
-      // PR-19: opens Profile > Daily targets; the Dashboard never edits a target itself.
-      actions: week ? [] : [icon("edit", "Edit targets", ["tab", "profile", { section: "targets" }], true)], preBody: [node("structured", { className: "dashboard-period" }, [period])] });
+      // PR-19: Daily targets opens on the Dashboard tab; the Dashboard never edits a target itself.
+      actions: week ? [] : [icon("goals", "Daily targets", go("profile", { section: "targets", dashboard: true }), true)], preBody: [node("structured", { className: "dashboard-period" }, [period])] });
   }
 
   const privacy = [
@@ -985,7 +977,8 @@ const Ahaarly = (() => {
   function page(s, ui) {
     const view = pageContent(s, ui);
     const profileChild = N.profileConnectionPage(ui);
-    const active = tabOf[ui.page] || (profileChild ? "profile" : null);
+    // PR-19: Daily targets opened from the Dashboard belongs to the Dashboard tab.
+    const active = ui.page === "profile" && ui.data?.dashboard ? "dashboard" : tabOf[ui.page] || (profileChild ? "profile" : null);
     if (!active) return view;
     const food = ui.page === "foodLog" || ui.page === "foods";
     const segments = node("segmented", { items: [
