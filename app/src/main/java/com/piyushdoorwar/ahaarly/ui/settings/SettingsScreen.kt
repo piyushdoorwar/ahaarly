@@ -303,24 +303,6 @@ internal fun PreferenceFeedbackRow(state: PreferenceWriteFeedback, key: Preferen
 }
 
 @Composable
-fun HostedAiIntroScreen(onRedeemVoucher: () -> Unit, onSkip: () -> Unit) {
-    SettingsPage("AI with credits", onSkip, groupSpacing = AhaarlySpacing.xl) {
-        item {
-            SettingsSection("AI estimates", separated = false) {
-                Text("Claude estimates use credits. Credits are charged for AI requests; limits may apply and AI may be paused.")
-                SettingsInfoNote("Nutrition estimates are not medical advice. You can still log simple entries, saved foods and water without AI.")
-            }
-        }
-        item {
-            AppNavigationRow("Redeem voucher", onRedeemVoucher, "Add credits to use hosted AI", icon = AppIcons.add)
-        }
-        item {
-            TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
-        }
-    }
-}
-
-@Composable
 internal fun SettingsPage(
     title: String, onBack: (() -> Unit)?, band: String? = null,
     footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = AhaarlySpacing.m,

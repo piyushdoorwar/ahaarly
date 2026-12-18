@@ -70,6 +70,11 @@ data class Settings(
     val mealPlanDismissedDay: String? = null,
     val showLabelInsights: Boolean = true,
     val deletionCheckRequired: Boolean = false,
+    /** ON-01: local only. Never in the profile sync, the backup export or the account's seen notices. */
+    val onboarding: com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress? = null,
+    /** ON-04 phase 1: the Terms version accepted on this phone, and when. Local only until GA-05d ships. */
+    val termsAcceptedVersion: String? = null,
+    val termsAcceptedAt: Long? = null,
 ) {
 }
 
@@ -81,6 +86,9 @@ class SettingsStore(private val context: Context) {
     private val profileName = stringPreferencesKey("profile_name")
     private val profilePhoto = stringPreferencesKey("profile_photo")
     private val nutritionPromptSeen = booleanPreferencesKey("nutrition_prompt_seen")
+    private val onboardingProgress = stringPreferencesKey("onboarding_progress")
+    private val termsAcceptedVersion = stringPreferencesKey("terms_accepted_version")
+    private val termsAcceptedAt = longPreferencesKey("terms_accepted_at")
 
     private val dashboard = stringPreferencesKey("dashboard_preferences")
     private val dashboardSources = stringSetPreferencesKey("dashboard_sources")
@@ -147,6 +155,11 @@ class SettingsStore(private val context: Context) {
             profileName = it[profileName].orEmpty(),
             profilePhoto = it[profilePhoto],
             nutritionPromptSeen = it[nutritionPromptSeen] ?: false,
+            onboarding = it[onboardingProgress]?.let { saved ->
+                runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress>(saved) }.getOrNull()
+            },
+            termsAcceptedVersion = it[termsAcceptedVersion],
+            termsAcceptedAt = it[termsAcceptedAt],
             dashboard = readDashboard(it[dashboard]),
             dashboardSources = DashboardSource.entries.filter { source -> source.name in it[dashboardSources].orEmpty() }.toSet(),
             hydrationSync = it[hydrationSync] ?: false,
@@ -184,6 +197,16 @@ class SettingsStore(private val context: Context) {
             } ?: false,
             dismissedBarcodeNudges = it[dismissedBarcodeNudges].orEmpty(),
         )
+    }
+
+    /** ON-01, ON-02: saved on every change so a rotation or process death resumes at the same step. */
+    suspend fun saveOnboarding(progress: com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress) =
+        context.settingsStore.edit { it[onboardingProgress] = Json.encodeToString(progress) }
+
+    /** ON-04 phase 1: remember the accepted Terms version on this phone. */
+    suspend fun acceptTerms(version: String, atEpochMs: Long) = context.settingsStore.edit {
+        it[termsAcceptedVersion] = version
+        it[termsAcceptedAt] = atEpochMs
     }
 
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }

@@ -56,6 +56,8 @@ import com.piyushdoorwar.ahaarly.ui.foods.CatalogSeedScreen
 import com.piyushdoorwar.ahaarly.ui.auth.AuthGateState
 import com.piyushdoorwar.ahaarly.ui.auth.AuthViewModel
 import com.piyushdoorwar.ahaarly.ui.auth.SignInScreen
+import com.piyushdoorwar.ahaarly.ui.onboarding.OnboardingScreen
+import com.piyushdoorwar.ahaarly.ui.onboarding.OnboardingTermsStep
 import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardScreen
 import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardViewModel
 import com.piyushdoorwar.ahaarly.ui.day.DayScreen
@@ -71,7 +73,6 @@ import com.piyushdoorwar.ahaarly.ui.settings.ProfileScreen
 import com.piyushdoorwar.ahaarly.ui.components.AppBottomBar
 import com.piyushdoorwar.ahaarly.ui.components.AppTab
 import com.piyushdoorwar.ahaarly.ui.plan.MealPlanScreen
-import com.piyushdoorwar.ahaarly.ui.settings.HostedAiIntroScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupRecoveryScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupStartup
@@ -100,6 +101,7 @@ class MainActivity : ComponentActivity() {
     private val dashboard: DashboardViewModel by viewModels()
     private val mealPlan: com.piyushdoorwar.ahaarly.ui.plan.MealPlanViewModel by viewModels()
     private val backup: BackupViewModel by viewModels()
+    private val onboarding: com.piyushdoorwar.ahaarly.ui.onboarding.OnboardingViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -142,6 +144,16 @@ class MainActivity : ComponentActivity() {
                         return@AhaarlyTheme
                     }
                     is AuthGateState.SignedOut -> {
+                        val termsGate = gate.terms
+                        if (termsGate != null) {
+                            // ON-04: step 1 runs before any account exists; nothing is sent until the user agrees.
+                            OnboardingTermsStep(
+                                gate = termsGate, onRead = auth::termsRead, onChecked = auth::termsChecked,
+                                onAgree = auth::agreeTerms, onDecline = auth::declineTerms,
+                                onOpenPrivacy = { safeStartActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            )
+                            return@AhaarlyTheme
+                        }
                         LaunchedEffect(gate.waitlist?.accountId) { checkWaitlistWithActivity() }
                         SignInScreen(
                             busy = gate.busy,
@@ -203,46 +215,38 @@ class MainActivity : ComponentActivity() {
                 val preferences by settings.settings.collectAsStateWithLifecycle()
                 val creditState by settings.credits.collectAsStateWithLifecycle()
                 val credits = creditState.forScope(preferences?.creditsScope, preferences?.cachedCredits)
-                var onboardingError by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
-                var openCreditsAfterIntro by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
                 if (preferences?.account?.id != signedIn.account.id || preferences == null) {
                     Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
                     return@AhaarlyTheme
                 }
-                if (preferences?.hostedAiIntroSeen == false) {
-                    val finish = { settings.markHostedAiIntroSeen(signedIn.account.id, auth::syncLocalProfile) { onboardingError = true } }
-                    HostedAiIntroScreen(
-                        onRedeemVoucher = {
-                            settings.markHostedAiIntroSeen(signedIn.account.id, {
-                                openCreditsAfterIntro = true
-                                auth.syncLocalProfile()
-                            }) { onboardingError = true }
-                        },
-                        onSkip = finish,
-                    )
-                    if (onboardingError) AlertDialog(onDismissRequest = { onboardingError = false },
-                        title = { Text("Couldn't save your choice") }, text = { Text("Try again. Your account and food data are unchanged.") },
-                        confirmButton = { TextButton(onClick = { onboardingError = false }) { Text("Close") } })
+                // Spec 39: one guided setup (Terms, Welcome, Permissions, Backup, Credits, Done) before Chat. The
+                // progress is local only (ON-01); an install with none starts after Terms (ON-13).
+                val onboardingProgress = preferences?.onboarding
+                LaunchedEffect(signedIn.account.id, onboardingProgress == null) {
+                    if (onboardingProgress == null) onboarding.ensureStarted(signedIn.account.id)
+                }
+                if (onboardingProgress == null) {
+                    Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
                     return@AhaarlyTheme
                 }
-                LaunchedEffect(openCreditsAfterIntro, preferences?.hostedAiIntroSeen) {
-                    if (openCreditsAfterIntro && preferences?.hostedAiIntroSeen == true) {
-                        nav.navigate("credits")
-                        openCreditsAfterIntro = false
-                    }
+                if (!onboardingProgress.finished) {
+                    OnboardingScreen(
+                        progress = onboardingProgress, account = signedIn.account, vm = onboarding,
+                        settings = settings, backup = backup,
+                        onSignOut = auth::signOut, onFinished = { auth.syncLocalProfile() },
+                        onRestored = {
+                            day.resetAfterRestore()
+                            auth.syncLocalProfile()
+                            foods.end()
+                        },
+                        onOpenTerms = { safeOpenUrl("https://ahaarly.com/terms/") },
+                    )
+                    return@AhaarlyTheme
                 }
                 val healthAvailable = settings.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
                 var askForNutrition by rememberSaveable { mutableStateOf(false) }
                 val permissionLauncher = rememberLauncherForActivityResult(settings.gateway.permissionContract()) {
                     settings.refreshPermissions()
-                }
-                LaunchedEffect(preferences?.nutritionPromptSeen) {
-                    if (preferences?.nutritionPromptSeen == false) {
-                        if (settings.offerNutritionPermission()) askForNutrition = true
-                        else if (healthAvailable) {
-                            settings.markNutritionPromptSeen(auth::syncLocalProfile)
-                        }
-                    }
                 }
                 val closeNutritionPrompt = {
                     askForNutrition = false

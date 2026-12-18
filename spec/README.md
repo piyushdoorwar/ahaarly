@@ -67,7 +67,7 @@ its row in the index below; a release review checks that every status matches th
 | 36 | [36-domain-move.md](36-domain-move.md) | Move the public host to `ahaarly.com` (hard cutover; the operator is the only user) | Approved 2026-12-17; Built; released in v0.18.2 and the old host removed 2026-12-17 (HSTS later, D12) |
 | 37 | [37-ui-conventions.md](37-ui-conventions.md) | Shared UI rules for the app and `/admin`: header actions, primary buttons, copy for codes, menus, tables, icons | Approved 2026-12-17 (UC-01..08 implemented; CI, device and live browser acceptance pending) |
 | 38 | [38-local-intent-router.md](38-local-intent-router.md) | Local intent router: lexical then optional on-device embedding match of plain chat entries, review card or choice chips, Claude only for the rest | Draft 2026-12-17 (research and design; nothing built) |
-| 39 | [39-onboarding.md](39-onboarding.md) | Onboarding: Terms reader, Welcome, one-screen Permissions, Drive backup and restore, Credits, Done, with a visible stepper | Approved 2026-12-18 (browser preview built except ON-14; Android not built) |
+| 39 | [39-onboarding.md](39-onboarding.md) | Onboarding: Terms reader, Welcome, one-screen Permissions, Drive backup and restore, Credits, Done, with a visible stepper | Approved 2026-12-18 (preview and Android built except ON-14; device acceptance pending; GA-05d server record not built) |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [operator-checklist.md](operator-checklist.md) | Operator-only setup and decisions | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |

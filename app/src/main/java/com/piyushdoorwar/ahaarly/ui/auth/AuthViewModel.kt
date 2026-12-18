@@ -13,6 +13,8 @@ import com.piyushdoorwar.ahaarly.core.auth.HydratedLocalProfile
 import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt
+import com.piyushdoorwar.ahaarly.core.onboarding.TermsGate
+import com.piyushdoorwar.ahaarly.ui.onboarding.TermsAsset
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome
@@ -32,7 +34,9 @@ sealed interface AuthGateState {
     data object Loading : AuthGateState
     data class SignedOut(val busy: Boolean = false, val error: String? = null,
         val deletion: DeletionNotice? = null, val rebind: Boolean = false,
-        val waitlist: WaitlistReceipt? = null, val recoveryOperation: RecoveryOperation? = null) : AuthGateState
+        val waitlist: WaitlistReceipt? = null, val recoveryOperation: RecoveryOperation? = null,
+        /** ON-04: set while the Terms step is open. The Google ID token waits in memory; no account exists yet. */
+        val terms: TermsGate? = null) : AuthGateState
     data class SignedIn(val account: SignedInAccount, val signingOut: Boolean = false,
         val deletionRequest: DeletionRequestFeedback = DeletionRequestFeedback()) : AuthGateState {
         val accountActionBusy: Boolean get() = signingOut || deletionRequest.busy
@@ -49,6 +53,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val sessionChanges = Mutex()
     private val profileSync = Mutex()
     private var pendingRebind: GoogleSignInResult? = null
+    /** ON-04: the verified Google token, held in memory only until the user agrees to the Terms. */
+    private class PendingTerms(val idToken: String, val deletion: DeletionNotice?, val waiting: WaitlistReceipt?)
+    private var pendingTerms: PendingTerms? = null
 
     init {
         viewModelScope.launch {
@@ -154,12 +161,60 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             GoogleIdTokenOutcome.Cancelled -> _state.value = current.copy(busy = false)
             is GoogleIdTokenOutcome.Failed -> _state.value = current.copy(busy = false, error = google.message)
             is GoogleIdTokenOutcome.Success -> viewModelScope.launch {
-                completeSignIn(google.idToken, deletion, current.waitlist)
+                if (needsTerms(deletion, current)) {
+                    // ON-04: nothing is sent to Ahaarly, so no account exists, until the user agrees.
+                    pendingTerms = PendingTerms(google.idToken, deletion, current.waitlist)
+                    _state.value = current.copy(busy = false, error = null, recoveryOperation = null, terms = TermsGate())
+                } else completeSignIn(google.idToken, deletion, current.waitlist)
             }
         }
     }
 
-    private suspend fun completeSignIn(idToken: String, deletion: DeletionNotice?, waiting: WaitlistReceipt?) {
+    /** ON-04 phase 1: a new sign-in needs the Terms step unless this phone already accepted the current version. */
+    private suspend fun needsTerms(deletion: DeletionNotice?, current: AuthGateState.SignedOut): Boolean {
+        if (deletion != null || current.waitlist != null || current.rebind) return false
+        val accepted = container.settings.values.first().termsAcceptedVersion
+        return accepted != TermsAsset.version(getApplication())
+    }
+
+    fun termsRead() = updateTerms { if (it.read) it else it.copy(read = true) }
+
+    fun termsChecked(checked: Boolean) = updateTerms { if (it.checkEnabled) it.copy(checked = checked) else it }
+
+    /** ON-04: leaving the Terms step discards the token and stores nothing. */
+    fun declineTerms() {
+        val current = _state.value as? AuthGateState.SignedOut ?: return
+        if (current.terms == null || current.terms.pending) return
+        pendingTerms = null
+        _state.value = AuthGateState.SignedOut(waitlist = current.waitlist)
+    }
+
+    fun agreeTerms() {
+        val current = _state.value as? AuthGateState.SignedOut ?: return
+        val gate = current.terms ?: return
+        val pending = pendingTerms ?: return
+        if (!gate.agreeEnabled) return
+        _state.value = current.copy(terms = gate.copy(pending = true, error = ""))
+        viewModelScope.launch {
+            try {
+                container.settings.acceptTerms(TermsAsset.version(getApplication()), System.currentTimeMillis())
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                updateTerms { it.copy(pending = false, error = "Couldn't save your agreement. Try again.") }
+                return@launch
+            }
+            pendingTerms = null
+            completeSignIn(pending.idToken, pending.deletion, pending.waiting, afterTerms = true)
+        }
+    }
+
+    private fun updateTerms(change: (TermsGate) -> TermsGate) {
+        val current = _state.value as? AuthGateState.SignedOut ?: return
+        val gate = current.terms ?: return
+        _state.value = current.copy(terms = change(gate))
+    }
+
+    private suspend fun completeSignIn(idToken: String, deletion: DeletionNotice?, waiting: WaitlistReceipt?, afterTerms: Boolean = false) {
         try {
             val result = container.authClient.exchangeGoogleIdToken(idToken,
                 cancelDeletion = deletion?.error == "deletion_pending",
@@ -195,7 +250,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 e.errorCode == "waitlist_account_mismatch" -> "Choose the Google account already on the waitlist."
                 else -> when (e.statusCode) {
                 403 -> "This Google account is disabled for Ahaarly."
-                401 -> "Google account verification failed. Use a verified Google account and try again."
+                401 -> if (afterTerms) "Your sign-in timed out. Sign in again." else "Google account verification failed. Use a verified Google account and try again."
                 409 -> "The account status changed. Sign in again to check its current status."
                 429 -> e.retryMessage()
                 BackendAuthClient.UPDATE_REQUIRED -> "Update required"

@@ -1,3 +1,7 @@
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -19,6 +23,30 @@ val hasReleaseSigning = signingEnv.values.all { !it.isNullOrBlank() }
 val signingEnvUpload = listOf("AHAARLY_UPLOAD_KEYSTORE_FILE", "AHAARLY_UPLOAD_KEYSTORE_PASSWORD",
     "AHAARLY_UPLOAD_KEY_ALIAS", "AHAARLY_UPLOAD_KEY_PASSWORD").associateWith { System.getenv(it) }
 val hasUploadSigning = signingEnvUpload.values.all { !it.isNullOrBlank() }
+
+// ON-04: copy the Terms body and its version out of the site page. Fails the build if either is missing.
+val generateTermsAsset = tasks.register("generateTermsAsset") {
+    val page = rootProject.file("site/terms/index.html")
+    val out = layout.buildDirectory.dir("generated/terms/assets")
+    inputs.file(page)
+    outputs.dir(out)
+    doLast {
+        val html = page.readText()
+        val match = Regex("""class="updated">Version: (\d{1,2}) ([A-Z][a-z]+) (\d{4})<""").find(html)
+            ?: error("The Terms page has no visible version date (ON-04)")
+        val month = Month.entries.first { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) == match.groupValues[2] }
+        val version = "%s-%02d-%02d".format(match.groupValues[3], month.value, match.groupValues[1].toInt())
+        val start = html.indexOf("<div class=\"page-body\">")
+        val end = html.lastIndexOf("</main>")
+        check(start in 0 until end) { "The Terms page body was not found (ON-04)" }
+        val dir = out.get().asFile
+        dir.mkdirs()
+        val body = html.substring(start, end)
+            .replace(Regex("""<section class="prose-card"><h2>Contents</h2>.*?</section>""", RegexOption.DOT_MATCHES_ALL), "")
+        File(dir, "terms-body.html").writeText(body)
+        File(dir, "terms-version.txt").writeText(version)
+    }
+}
 
 android {
     namespace = "com.piyushdoorwar.ahaarly"
@@ -89,6 +117,10 @@ android {
     // LI-15: both flavor runners consume the single shared ruleset and golden vectors.
     sourceSets.getByName("main").resources.srcDir(rootProject.file("shared/label-insights"))
 
+    // ON-04: the Terms page is bundled at build time, so the in-app reader works offline and can
+    // never differ from site/terms/index.html. The version is its visible "Version: 17 December 2026" date.
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/terms/assets").get().asFile)
+
     buildFeatures {
         buildConfig = true
         compose = true
@@ -105,6 +137,13 @@ android {
                 "META-INF/*.kotlin_module",
             )
         }
+    }
+}
+
+// ON-04: anything that reads the assets (merge, lint, packaging) runs after the Terms copy exists.
+tasks.configureEach {
+    if (name != "generateTermsAsset" && (Regex("merge.*Assets").matches(name) || name.startsWith("lint") || name.contains("LintReportModel") || name.contains("LintAnalyze"))) {
+        dependsOn(generateTermsAsset)
     }
 }
 
