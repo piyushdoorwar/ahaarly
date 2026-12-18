@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
+import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -135,7 +136,7 @@ internal fun DrinkLogScreen(
 
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("Drinks", back)
-        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(AhaarlySpacing.l),
+        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(), contentPadding = PaddingValues(AhaarlySpacing.l),
             verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             item {
                 DashboardCard(date.format(dashboardDate), AppIcons.drink, headerActions = {

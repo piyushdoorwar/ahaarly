@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.day
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
+import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
@@ -129,7 +130,7 @@ fun FoodLogScreen(
                 style = MaterialTheme.typography.bodyMedium)
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+            LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(), state = list,
                 contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 // NV-05: the header names the day; the switch to My Foods sits at the top.

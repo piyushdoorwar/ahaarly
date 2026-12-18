@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
+import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.data.db.TURN_STEPS
 import com.piyushdoorwar.ahaarly.data.db.MEAL_PLAN
 import com.piyushdoorwar.ahaarly.data.db.PLAN_MEAL_REQUEST
@@ -502,7 +503,7 @@ fun DayScreen(
             }
             Box(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth()) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().nestedScroll(historyScroll),
+                    modifier = Modifier.fillMaxSize().nestedScroll(historyScroll).edgeBounce(),
                     state = list,
                     contentPadding = PaddingValues(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.l),
                     verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl),

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
+import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
@@ -194,7 +195,7 @@ internal fun DashboardScreen(
             if (detail == DashboardSource.NUTRITION) SectionHeader("Nutrition", goBack)
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
-                    Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(),
+                    Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(),
                     state = list,
                     contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
                     verticalArrangement = Arrangement.spacedBy(dashboardSectionSpacing(detail, period)),
