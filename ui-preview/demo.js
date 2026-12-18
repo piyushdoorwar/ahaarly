@@ -124,6 +124,8 @@ const PreviewDemo = (() => {
     settings: { key: false, retention: "30 days", quickGlassMl:250, savePackagedFoods:true, mealPlanSuggestion:true, updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, shareSteps: false, activeCalories: false },
     drive: false, driveFiles: [], calls: [
       { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6", creditsMicro: 360000 },
+      { id: 15, feature: "Barcode lookups", input: 410, output: 60, write: 0, read: 0, date: addDate(today, -1), time: "19:05", model: "Claude Sonnet 4.6", creditsMicro: 120000 },
+      { id: 16, feature: "Chat titles", input: 140, output: 12, write: 0, read: 0, date: addDate(today, -1), time: "19:06", model: "Claude Sonnet 4.6", creditsMicro: 20000 },
       { id: 14, feature: "My Foods", input: 570, output: 120, write: 0, read: 0, date: addDate(today, -2), time: "11:32", model: "Claude Sonnet 4.6", creditsMicro: null }
     ], installed: false, update: "current", askedNutrition: false
   });

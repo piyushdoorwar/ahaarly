@@ -1380,58 +1380,59 @@ const Ahaarly = (() => {
           infoNote("Your API key stays on this device. Ahaarly adds no encryption to backups."))
       ], {...opts,className:"settings-subpage"});
       case "usage": {
+        // UL-09: credits only, never model names or tokens.
         const usagePeriod = ui.usagePeriod || "7 days";
         const days = usagePeriod === "Today" ? 0 : usagePeriod === "7 days" ? 6 : 29;
         const calls = s.calls.filter(c => c.date >= addDate(today, -days));
-        const tokens = c => c.input + c.output + c.write + c.read;
-        const callsLabel = count => count + (count === 1 ? " call" : " calls");
-        const mix = ["input", "output", "write", "read"].map(key => sum(calls, key));
-        const totalTokens = mix.reduce((a, b) => a + b, 0);
-        const features = [...new Set(calls.map(c => c.feature))].map(label => {
-          const rows = calls.filter(c => c.feature === label);
-          return { label, calls: rows.length, tokens: rows.reduce((total, c) => total + tokens(c), 0) };
-        }).sort((a, b) => b.tokens - a.tokens);
+        const credit = c => Number.isFinite(c.creditsMicro) ? c.creditsMicro : 0;
+        const formatCredits = micro => (Math.trunc(micro / 10000) / 100).toFixed(2);
+        const creditedCalls = calls.filter(c => Number.isFinite(c.creditsMicro));
+        const uncreditedCalls = calls.length - creditedCalls.length;
+        const totalCreditsMicro = creditedCalls.reduce((total, c) => total + c.creditsMicro, 0);
+        const features = usageFeatures.map(label => {
+          const value = calls.filter(c => usageFeature(c.feature) === label).reduce((total, c) => total + credit(c), 0);
+          return { label, value };
+        });
         const hourly = usagePeriod === "Today";
         const bucketKeys = hourly ? Array.from({ length: 24 }, (_, i) => String((i + 4) % 24).padStart(2, "0"))
           : Array.from({ length: days + 1 }, (_, i) => addDate(today, i - days));
         const buckets = bucketKeys.map(key => [key, hourly ? key + ":00" : dateLabel(key),
-          calls.filter(c => (hourly ? c.time.slice(0, 2) : c.date) === key).reduce((total, c) => total + tokens(c), 0)]);
+          calls.filter(c => (hourly ? c.time.slice(0, 2) : c.date) === key).reduce((total, c) => total + credit(c), 0)]);
         const peak = buckets.reduce((a, b) => b[2] > a[2] ? b : a);
         const selected = buckets.find(b => b[0] === ui.usageBar);
         const shown = selected || (peak[2] ? peak : null);
         const daysWithCalls = [...new Set(calls.map(c => c.date))].sort().reverse();
-        const creditedCalls = calls.filter(c => Number.isFinite(c.creditsMicro));
-        const uncreditedCalls = calls.length - creditedCalls.length;
-        const totalCreditsMicro = creditedCalls.reduce((sum, c) => sum + c.creditsMicro, 0);
-        const formatCredits = micro => (Math.trunc(micro / 10000) / 100).toFixed(2);
+        const balance = visibleCredits(ui);
+        const requests = calls.length + (calls.length === 1 ? " AI request" : " AI requests");
         return screen("Usage", [node("structured",{className:"usage-period"},["Today","7 days","30 days"].map(label=>({...chip(label,["usagePeriod",label],usagePeriod===label),check:true}))),
           statusCard(node("structured",{className:"settings-status-heading"},[
             node("structured",{className:"settings-heading-copy"},[t("Credits used","bodyMedium","muted"),
               t(!calls.length?"No AI requests yet":!creditedCalls.length?"—":formatCredits(totalCreditsMicro)+" credits","headline")]),
             s.calls.length>0&&icon("more","Usage options",ui.busy?null:open("usageOptions"),true)]),
-          visibleCredits(ui)&&t("Available balance: "+Math.floor(visibleCredits(ui).balanceMicro/1e6)+" credits","bodyMedium","muted"),
-          uncreditedCalls>0&&t(uncreditedCalls+(uncreditedCalls===1?" call has":" calls have")+" no credit record yet.","label","muted"),
-          node("structured",{className:"usage-totals"},[metrics(["Tokens",number(totalTokens)],["Calls",calls.length])])),
-          col(compactGroup(t(hourly ? "Tokens per hour" : "Tokens per day", "title"),
-            t(shown ? shown[1] + " · " + number(shown[2]) + " tokens" + (selected ? "" : " (peak)") : "No usage yet", "bodyMedium", "muted")),
+          t([calls.length ? requests : "", balance ? "Balance " + Math.floor(balance.balanceMicro/1e6) + " credits" : ""].filter(Boolean).join(" · "),"bodyMedium","muted"),
+          uncreditedCalls>0&&t(uncreditedCalls+(uncreditedCalls===1?" request is":" requests are")+" still being counted.","label","muted")),
+          col(compactGroup(t(hourly ? "Credits per hour" : "Credits per day", "title"),
+            t(shown ? shown[1] + " · " + formatCredits(shown[2]) + " credits" + (selected ? "" : " (peak)") : "No usage yet", "bodyMedium", "muted")),
             node("bars", { items: buckets, selected: selected?.[0], action: "usageBar", compact: true }),
             row("between", t(buckets[0][1], "label", "muted"), t(buckets.at(-1)[1], "label", "muted"))),
-          node("structured",{className:"usage-token-mix"},[t("Token mix","title"),
-            {...meter(...mix.map((value,i)=>[value,"series"+(i+1)]).filter(([value])=>value>0)),segmented:true,decorative:true},
-            ["Input","Output","Cache write","Cache read"].map((label,i)=>node("usageSwatch",{label,color:"series"+(i+1),value:number(mix[i]),share:(totalTokens?Math.round(mix[i]/totalTokens*100):0)+"%"}))]),
-          features.length > 0 && disclosure("Usage by feature",ui,"usageFeatures",features.map(part =>
-            row("between", t(part.label), t(callsLabel(part.calls) + " · " + number(part.tokens), "bodyMedium", "muted")))),
-          !calls.length&&t("No Claude calls in this period.","bodyMedium","muted"),
-          calls.length>0&&disclosure("API call history",ui,"usageCalls",daysWithCalls.length ? daysWithCalls.map(day => col(t(day === today ? "Today" : dateLabel(day), "label", "muted"),
-            calls.filter(c => c.date === day).map((c, index) => col(index > 0 && node("rule"), row("between", t(c.time + " · " + c.feature), t(number(tokens(c)), "label")),
-              t(c.model + " · in " + number(c.input) + " · out " + number(c.output) + " · cache " + number(c.read), "label", "muted"),
-              Number.isFinite(c.creditsMicro) && t(formatCredits(c.creditsMicro) + " credits", "label", "muted")))))
-            : t("No Claude calls in this period.", "bodyMedium", "muted")),
+          node("structured",{className:"usage-feature-mix"},[t("Where credits went","title"),
+            {...meter(...features.map((part,i)=>[part.value,"series"+(i+1)]).filter(([value])=>value>0)),segmented:true,decorative:true},
+            features.map((part,i)=>node("usageSwatch",{label:part.label,color:"series"+(i+1),value:formatCredits(part.value),share:(totalCreditsMicro?Math.round(part.value/totalCreditsMicro*100):0)+"%"}))]),
+          !calls.length&&t("No AI requests in this period.","bodyMedium","muted"),
+          calls.length>0&&disclosure("Request history",ui,"usageCalls",daysWithCalls.map(day => col(t(day === today ? "Today" : dateLabel(day), "label", "muted"),
+            calls.filter(c => c.date === day).map((c, index) => col(index > 0 && node("rule"),
+              row("between", t(c.time + " · " + usageFeature(c.feature)),
+                Number.isFinite(c.creditsMicro) ? t(formatCredits(c.creditsMicro) + " credits", "label") : t("Counting", "label", "muted"))))))),
           ui.usageCleared && node("status",{text:"Usage log cleared.",state:"done",live:true})], {...opts,className:"settings-subpage usage-screen"});
       }
       default: return screen("Ahaarly", [button("Open chat", go("day"))]);
     }
   }
+
+  // UL-09: four plain features; label-photo purposes belong to the feature they came from.
+  const usageFeatures = ["Chat", "My Foods", "Barcode lookups", "Chat titles"];
+  const usageFeature = feature => usageFeatures.includes(feature) ? feature
+    : /^My Foods/.test(feature || "") ? "My Foods" : "Chat";
 
   const healthShareKinds = ["weight", "height", "shareSteps", "activeCalories"];
   const healthLabels = { nutrition: "Nutrition access", otherNutrition: "Read nutrition from other apps", otherDrinks: "Read drinks from other apps", steps: "Read steps", syncDrinks: "Write hydration records", weight: "Read weight", height: "Read height", shareSteps: "Read steps for Claude", activeCalories: "Read active calories" };
@@ -1960,7 +1961,7 @@ const Ahaarly = (() => {
       case "clearUsage": {
         const feedback = removalFeedback(selectedModal,Boolean(ui.busy));
         return modal("Clear usage log?", [
-          t("This removes all saved API usage rows."),
+          t("This clears the usage history on this phone. Your credits and food logs stay as they are."),
           feedback.detail && node("status",{text:feedback.detail,state:feedback.pending ? "running" : selectedModal.error ? "failed" : "waiting",live:true}),
           row("end",button("Cancel",feedback.enabled ? ["close"] : null,"text"),
             button(feedback.label,feedback.enabled ? ["clearUsage"] : null,"danger"))
@@ -2082,7 +2083,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, creditsRing, creditsFixture, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, creditsRing, creditsFixture, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

@@ -323,10 +323,7 @@
 :root #app .usage-period .chip.selected {background:var(--primaryTint);color:var(--accent);}
 :root #app .usage-period .chip > .icon {width:18px;height:18px;flex:none;}
 :root #app .usage-period .chip:focus-visible {outline-offset:-3px;}
-:root #app .usage-totals .metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
-:root #app .usage-totals .metric {gap:0;}
-:root #app .usage-totals .metric strong {font-size:30px;line-height:36px;font-weight:600;letter-spacing:-.55px;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
-:root #app .usage-token-mix {display:flex;flex-direction:column;gap:8px;}
+:root #app .usage-feature-mix {display:flex;flex-direction:column;gap:8px;}
 :root #app .usage-mix-row {display:grid;grid-template-columns:10px minmax(0,1fr) auto minmax(34px,auto);align-items:center;column-gap:8px;min-height:32px;font-size:14px;font-variant-numeric:tabular-nums;}
 :root #app .usage-swatch {width:10px;height:10px;border-radius:3px;}
 :root #app .usage-mix-value,:root #app .usage-mix-share {text-align:end;}
@@ -337,7 +334,6 @@
 :root #app .usage-screen .settings-disclosure > button .disclosure-chevron {flex:none;}
 :root[data-preview-text="large"] #app .usage-period .chip {white-space:normal;font-size:18px;}
 :root[data-preview-text="large"] #app .usage-mix-row {font-size:18px;}
-:root[data-preview-text="large"] #app .usage-totals .metric strong {font-size:28px;line-height:1.25;}
 :root[data-preview-text="large"] #app .usage-screen .settings-disclosure > button {font-size:21px;}
 
 /* LK-51: associated text uses natural line height; keep the following content block separate. */
