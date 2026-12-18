@@ -17,7 +17,7 @@ one tap, still through the review.
 
 ## Which requirements are live (cleanup 2026-12-18)
 
-The Meal plan tab (MP-60..74) replaced the chat plan cards. The older requirements stay in
+The Meal plan tab (MP-60..79) replaced the chat plan cards. The older requirements stay in
 this file for history, marked **Archived**; they are not built, not tested and not
 acceptance criteria. Where a number appears in both lists, the live one governs.
 
@@ -484,7 +484,7 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): evaluate reuse of uncha
 
 ## Acceptance
 
-For the Meal plan tab (MP-60..74). The old chat-card steps are archived with their sections.
+For the Meal plan tab (MP-60..79). The old chat-card steps are archived with their sections.
 
 - Set a peanut allergy and a vegetarian diet, open the Meal plan tab and ask for a plan.
   Check no item contains peanuts or meat; force a plan with chicken through a test double
@@ -503,6 +503,15 @@ For the Meal plan tab (MP-60..74). The old chat-card steps are archived with the
   Connect until I confirm. Check the tab shows **Pending**, then **Logged** after confirming,
   and that deleting the entries clears it. Tap it twice quickly and check only one
   proposal is created.
+- Open a plan made on an earlier day (or one with no date) and check the line under "Your
+  plan" says so and the chips lead with **Plan my day**; a plan made today says "Planned today".
+- Tap an item, scale it to 2x and Save. Check calories and protein double, the portion reads
+  "2 x ...", no Claude request or credit use occurs, and removing the last item clears the slot.
+- After a Claude change and after a hand edit, choose **Plan options > Undo last change** and
+  check the previous plan and date return and a second undo is not offered.
+- With three meals available, tap **Add all 3 meals to today's log** and check one turn and
+  one review per meal, nothing in Health Connect until each is confirmed, and that logged
+  or pending meals are skipped.
 - Open **Plan options > Clear plan** and check the confirmation appears and the plan
   empties only on confirm.
 - Say "I don't eat okra", tap **Add** and check okra appears in Foods I avoid and is
