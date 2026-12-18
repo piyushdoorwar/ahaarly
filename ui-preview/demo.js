@@ -100,7 +100,7 @@ const PreviewDemo = (() => {
     ],
     healthOnly: [entry(37, { ...dal, name: "Poha", kcal: 250, date: addDate(today, -6), meal: "Breakfast", time: "08:40" })],
     foods: [
-      { ...product, id: 4 }, { ...curd, id: 5, name: "Plain curd", brand: "", size: "" }, { ...dal, id: 6, name: "Homemade dal", brand: "", size: "" },
+      { ...product, id: 4, source: "label_photo", catalogShare: "submitted" }, { ...curd, id: 5, name: "Plain curd", brand: "", size: "" }, { ...dal, id: 6, name: "Homemade dal", brand: "", size: "" },
       { id: 25, name: "Aloo sabzi (dry potato fry, less oil)", amount: 100, unit: "g", kcal: 115, p: 2, c: 20, f: 3 },
       { id: 26, name: "Biscoff Caramelized Cookie", brand: "Lotus", aliases: "Lotus Biscoff", amount: 25, unit: "g",
         equivalent: 25, equivalentUnit: "g", kcal: 119, p: 1.5, c: 18.25, f: 4.5, saturated_fat: 2, trans_fat: 0.05, sodium: 92.25, sugar: 9.25 },
@@ -724,7 +724,19 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  // PK-17b: one small share status line for a saved food with a barcode.
+  const catalogShareLine = (food, settings = {}) => {
+    if (!food?.code) return null;
+    const sent = { submitted: "Shared with Ahaarly", pending: "Sending to Ahaarly", already_listed: "Already in the Ahaarly catalog",
+      quota: "Daily sharing limit reached, it retries later", invalid: "Not shared: the catalog couldn't accept these values" }[food.catalogShare];
+    if (sent) return { text: sent };
+    if (["failed", "expired"].includes(food.catalogShare)) return { text: "Not sent yet", action: "Try again" };
+    if (settings.shareCatalogProducts === false) return { text: "Not shared: sharing is off or you're signed out" };
+    if (["manual", "ai_estimate"].includes(food.source)) return { text: "Not shared: typed or estimated nutrition" };
+    if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
+    return { text: "Not sent yet", action: "Send now" };
+  };
+  return { catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

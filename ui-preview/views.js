@@ -27,6 +27,12 @@ const Ahaarly = (() => {
   const button = (label, action, variant = "primary", block = false, name) => node("button", { label, action, variant, block, name });
   const icon = (name, label, action, tooltip = false) => node("icon", { name, label, action, tooltip });
   const glyph = name => node("inlineIcon", { name });
+  // PK-17b: the shared/not shared status is one muted line at the bottom of a saved food.
+  const shareStatusLine = (food, settings) => {
+    const line = D.catalogShareLine(food, settings);
+    return line && row("catalog-share-line", glyph("share"), t(line.text, "label", "muted"),
+      line.action && button(line.action, ["shareSavedFood", food.id], "text"));
+  };
   const statusLine = (text, state) => node("status", { text, state });
   const mealIcon = meal => ({
     Breakfast: "meal-breakfast", Lunch: "meal-lunch", Dinner: "meal-dinner", Snack: "meal-snack"
@@ -645,7 +651,7 @@ const Ahaarly = (() => {
       const titles = {created: "Saved to My Foods", matched: "Already in My Foods", different: "Update saved food", ready: "Save to My Foods?", ambiguous: "Saved food match needs review"};
       const title = titles[product.state];
       const share = {shared: "Shared with Ahaarly", queued: "Catalog sharing queued", ready: "Catalog sharing queued", already_listed: "Already in the Ahaarly catalog"}[product.share];
-      if (title || share) rows.push(receiptRow("saved-food", title || share, null, col(receiptItem(product.name), title && share && t(share, "label", "muted"), product.missing && t(product.missing, "label", "muted"))));
+      if (title || share) rows.push(receiptRow("saved-food", title || share, null, col(receiptItem(product.name), product.missing && t(product.missing, "label", "muted"), title && share && t(share, "label", "muted"))));
     }
     if (m.opened) rows.push(receiptRow("visibility", "Opened " + m.opened.label, null, null, button("Open again", ["openScreen", index], "text")));
     const a = m.action;
@@ -1175,7 +1181,8 @@ const Ahaarly = (() => {
           ]),
           insightAccess(sx,f,"saved"),
           ui.data?.barcodeMatch && t("This barcode is already in My Foods.", "bodyMedium", "muted"),
-          macroSplit(f), facts(f)
+          macroSplit(f), facts(f),
+          shareStatusLine(f, s.settings)
         ], { back, className: "food-detail", footer: [button("Update with AI", ["draftFood", f.id], "primary", true)],
           actions: [icon("edit", "Edit " + f.name, open("foodEditor", { id: f.id })), icon("delete", "Delete " + f.name, open("deleteSaved", { id: f.id }))] });
       }

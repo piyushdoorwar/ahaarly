@@ -2598,6 +2598,13 @@ function dispatch(action) {
       if (id === "syncDrinks") close();
       notify(online ? "Drinks synced" : "Couldn't sync to Health Connect"); break;
     }
+    case "shareSavedFood": {
+      // PK-17b: Send now or Try again queues one send; the preview settles it at once.
+      const food = state.foods.find(f => f.id === a);
+      if (!food?.code || ui.busy) break;
+      food.catalogShare = "submitted";
+      notify("Shared with Ahaarly"); break;
+    }
     case "recheckBarcode": {
       const food = state.foods.find(f => f.id === a);
       if (food?.code && !ui.busy) lookup(food.code, { origin: "foods", recheck: true, savedId: a, linked: true });

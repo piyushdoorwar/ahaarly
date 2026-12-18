@@ -720,3 +720,8 @@ button.proposal-edit { min-height: 48px; }
 .planner-msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; }
 .planner-msg.user { align-self: flex-end; background: var(--primaryTint); }
 .planner-msg.assistant { align-self: flex-start; background: var(--surfaceRaised); }
+
+/* PK-17b: the catalog share status is one muted line at the bottom of a saved food. */
+.catalog-share-line { align-items: center; gap: 6px; flex-wrap: wrap; }
+.catalog-share-line .icon { width: 14px; height: 14px; color: var(--muted); }
+.catalog-share-line .button { padding-inline: 8px; }
