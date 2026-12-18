@@ -89,14 +89,3 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
         }
     }
 }
-
-internal fun myFoodCatalogStatus(state: String): String = when (state) {
-    "pending" -> "Catalog submission pending"
-    "submitted" -> "Submitted for review"
-    "already_listed" -> "Already in the catalog"
-    "not_shared" -> "Not shared — check account and sharing settings"
-    "quota" -> "Daily sharing limit reached — try again another day"
-    "invalid" -> "Catalog rejected the product details — check the label"
-    "expired" -> "Catalog submission expired — review and retry"
-    else -> "Couldn't share — review and retry"
-}

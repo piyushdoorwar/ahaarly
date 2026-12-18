@@ -97,6 +97,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 private const val SESSION_PHOTOS = 6
+/** PK-17b: suffix on the sweep marker so the wider sharing rule sweeps saved foods once more. */
+internal const val WIDER_SHARING_SWEEP = ":pk17b"
 
 class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
@@ -243,16 +245,18 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
 
     /**
-     * PK-17a: once per account, share labels saved before automatic OCR sharing existed. Later saves
-     * decide at capture time (SC-18 blocks must not be bypassed), so this sweep never repeats.
+     * PK-17a/17b: once per account and rule, share labels saved before the current sharing rule.
+     * PK-17b widened the rule (brand and pack size optional), so the sweep runs once more under a
+     * new marker. Later saves decide at capture time.
      */
     private suspend fun shareSavedFoodsOnce() {
         val settings = container.settings.values.first()
         val owner = settings.account?.id ?: return
         val version = container.versionName ?: return
-        if (!settings.shareCatalogProducts || !settings.catalogSharingNoticeSeen || settings.catalogBackfillOwner == owner) return
+        val marker = owner + WIDER_SHARING_SWEEP
+        if (!settings.shareCatalogProducts || !settings.catalogSharingNoticeSeen || settings.catalogBackfillOwner == marker) return
         for (ref in repository.snapshot()) queueSavedFoodIfEligible(ref, owner, version)
-        container.settings.markCatalogBackfillDone(owner)
+        container.settings.markCatalogBackfillDone(marker)
     }
 
     /** PK-17a: queue one complete saved label food that has no catalog receipt yet. */

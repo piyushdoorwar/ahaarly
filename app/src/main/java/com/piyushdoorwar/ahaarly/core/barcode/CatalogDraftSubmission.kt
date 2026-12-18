@@ -46,22 +46,25 @@ internal data class CatalogDraftSubmission(
     }
 
     companion object {
-        /** PK-17/PK-17a: only complete label-derived product facts qualify; local OCR reads are eligible. */
+        /**
+         * PK-17/17a/17b: label-derived product facts qualify once they meet what the catalog itself
+         * requires (fromLabel); brand and pack size are sent when known. Seeding (SC-17) still needs
+         * the complete capture.
+         */
         fun automaticLabel(food: MyFood, barcode: String, match: LabelBarcodeMatch,
             version: String, reader: String?, capture: String): CatalogDraftSubmission? {
             if (capture !in setOf("chat", "my_foods", "seeding") ||
-                reader !in setOf("ocr_rules", "claude_text", "claude_image") || !CaptureQuestions.complete(food)) return null
+                reader !in setOf("ocr_rules", "claude_text", "claude_image")) return null
+            if (capture == "seeding" && !CaptureQuestions.complete(food)) return null
             val checked = fromLabel(food, barcode, match, version) ?: return null
-            if (checked.brand == null || checked.quantity == null) return null
+            if (capture == "seeding" && (checked.brand == null || checked.quantity == null)) return null
             return checked.copy(labelReader = reader, capture = capture)
         }
 
-        /** Explicitly reviewed saved label data: historical reader/photo-match is unknown. */
+        /** PK-17b: saved label data with a barcode; historical reader/photo-match is unknown. */
         fun fromSavedLabel(food: MyFood, version: String): CatalogDraftSubmission? {
-            if (!CaptureQuestions.complete(food)) return null
             val code = food.barcode ?: return null
             val draft = fromLabel(food, code, LabelBarcodeMatch.NOT_SEEN, version) ?: return null
-            if (draft.brand == null || draft.quantity == null) return null
             return draft.copy(labelReader = null, capture = null)
         }
 
