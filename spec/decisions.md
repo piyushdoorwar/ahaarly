@@ -2364,3 +2364,15 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   credits used, a request count with the balance, credits per day, where credits went by
   four plain features, and a one-line-per-request history. Tokens and models stay stored
   for telemetry (UL-01, RSI-01). UL-02 and UL-03 are replaced. Terms impact: none.
+
+## 2026-12-18 The meal plan reads at a glance (MP-74)
+
+- **Day meters, informative tabs, two-line items and chips that follow the meal.** Why:
+  Piyush found the Meal plan tab "still not optimal" in looks, in how it works and in how it
+  shows data. The day total was one long muted sentence, a tab showed nothing until opened,
+  item rows ran name and portion together, the chips always offered dinner, and Clear plan
+  sat at the end of the chat. Now the top reads as calories and protein meters with carbs
+  and fat, each tab shows its calories or state, items put the portion on a second line,
+  chips name the selected meal and Clear plan moves into Plan options. MP-71 (the planner
+  composer matching the food chat) is built in the app in the same round. Terms impact:
+  none.

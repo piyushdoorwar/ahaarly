@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 and implemented for dashboard and daily suggestions; CI, live Claude and device acceptance pending. MP-26/24a and MP-35 card action-feedback slices implemented (LK-20/24/26/27; CI/device acceptance pending). MP-51 telemetry is optional and deferred. Open planning questions are in
+Status: Approved 2026-12-11; MP-74 plan at a glance approved 2026-12-18; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 and implemented for dashboard and daily suggestions; CI, live Claude and device acceptance pending. MP-26/24a and MP-35 card action-feedback slices implemented (LK-20/24/26/27; CI/device acceptance pending). MP-51 telemetry is optional and deferred. Open planning questions are in
 [open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
@@ -298,6 +298,37 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   foods already saved on the device or typed by me, with no AI request, and MP-71 is a
   visual change. Terms impact of MP-73: none; the Terms already cover food I log myself. No service, store, dependency,
   data flow or trust boundary changes, so no diagram change (ARCH-01).
+
+- MP-74 **The plan reads at a glance (approved 2026-12-18).** Requested by the owner: the
+  Meal plan tab should look better, work more directly and show its numbers more clearly.
+  It changes only how the fixed plan (MP-60) is shown and offered; what is stored, sent and
+  validated is unchanged. From the top:
+  1. **Day summary.** A heading "Your plan" with **Plan options** (`more`) on its right,
+     which holds **Clear plan** (with the MP-60 confirmation) while the plan has items;
+     the Clear plan button under the chat goes away. Under it, two meters: **Calories**
+     ("1,925 of 2,000 kcal") and **Protein** ("78 of 90 g"), each a thin bar in the accent
+     colour that fills to the target and stays full past it, in spec 17's neutral wording,
+     never red. Without a target the meter shows the value alone and no bar. A muted line
+     follows: "Carbs 300 g · Fat 61 g · Estimates, not medical advice." With nothing
+     planned the meters give way to "Nothing planned yet." and the same disclaimer.
+  2. **Slot tabs.** Equal-width tabs, one per chosen meal (MP-61), each with the meal name
+     and a second line: its planned calories ("495 kcal"), "Empty", or, when its entries are
+     logged or pending (MP-66), a check icon with "Logged" or "Pending". The selected tab
+     has the selected-chip border. TalkBack reads "Lunch, 495 kcal, logged". Targets stay
+     48dp, and with large text the second line wraps instead of being cut.
+  3. **Meal table.** The fixed-height table (MP-64) lists each item on two lines: the name,
+     then its portion in muted text, with its calories on the right in tabular figures.
+     Its last line gives the meal's calories, protein, carbs and fat. The **Updated** mark
+     and **Add to today's log** with its states (MP-65, MP-66) are unchanged.
+  4. **Prompt chips follow the selected meal.** With no plan: **Plan my day**. With the
+     selected meal empty: **Plan my day** and **Plan lunch** (the meal's name). With it
+     planned: **Swap lunch for something lighter** and **More protein at lunch**. A chip
+     sends its words like a typed message (MP-62).
+  5. **Chat intro.** An empty planner chat says "Ask for a whole day or one meal. Only the
+     table above changes."
+  The preview mirrors all of it (LK-25). *(test: summary meters and macro line, tab second
+  lines and states, chips per selected meal, Clear plan only in Plan options)* Terms impact:
+  none; display only, the same AI-estimated content. Architecture impact: none.
 
 *(tests: slot tabs follow Profile; merge replaces only the listed slots; a rejected call
 leaves the table; empty `items` clears a slot; Add to today's log makes a review with
