@@ -2341,3 +2341,17 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   target from the strip (loses data the dashboard and chat both rely on); the time at
   the end of the button row (it then jumps when the buttons wrap).
 - Terms impact: none. Layout and display only.
+
+## 2026-12-18 Lists get an edge bounce of their own (LK-53)
+
+- Why: Piyush asked for the feel of apps where a list gives a little past its end and
+  comes back with motion; on his phone the chat did nothing visible at the top. The
+  2026-12-11 entry kept Android's stretch and ruled out a custom rubber band; he has now
+  asked for one.
+- Decision: one shared edge bounce on the main scrolling screens, a resisted pull capped at
+  96dp that springs back with no overshoot, plus a small capped bump when a fling reaches
+  an end. It replaces the stretch effect in the app and is off when system animations are
+  removed or a sheet is open.
+- Alternatives: keep Android's stretch (what he found flat); an iOS-style bouncy spring
+  with overshoot (reads as playful and slows everyday scrolling, against LK-18).
+- Terms impact: none. Motion only.
