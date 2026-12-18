@@ -237,8 +237,8 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   accident. A slot whose items I changed after logging can be added again after I
   clear its Logged state by deleting the entries.
 - MP-67 **Other entry points.** The composer + menu no longer has a planning shortcut
-  (MP-70), and the plan suggestion chip (MP-41) is gone (2026-12-18). The Meal plan tab is
-  the way in. The food chat
+  (MP-70), the plan suggestion chip (MP-41) is gone and the Dashboard's Today's plan panel is
+  gone (2026-12-18, DH-26). The Meal plan tab is the way in. The food chat
   no longer exposes `propose_meal_plan`; typed planning requests in it answer with one
   line pointing to the Meal plan tab.
 - MP-68 **Existing plan cards.** Plan cards already in food chats stay visible and
@@ -332,7 +332,7 @@ linked rows; planner chat absent from history and search; old plan cards read-on
 
 ## Today's plan on the dashboard
 
-- MP-38 The dashboard (spec 17) shows a **Today's plan** panel when today has an active
+- MP-38 *(Superseded 2026-12-18 by DH-26: the plan shows only in the Meal plan tab.)* The dashboard (spec 17) shows a **Today's plan** panel when today has an active
   plan: each meal with its title, calories and a **Logged** mark (MP-27), the planned total
   against the calorie target, and **Open in chat**, which opens today's chat at the plan
   card. The panel is read-only. With no plan for today it is hidden.

@@ -2308,3 +2308,21 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   other turn).
 - **Terms impact:** none. No new AI output, data flow or service; the Terms already cover food
   I log myself. Architecture impact: none (ARCH-01): the existing local-turn path.
+
+## 2026-12-18 Daily targets opens on the Dashboard tab; the Dashboard loses the plan panel (PR-19, NV-15, DH-25, DH-26)
+
+- **Why:** the owner: the Dashboard pencil opened Daily targets inside Profile, so Profile then
+  stayed on it, and Dashboard then Profile brought it back. A pencil also reads as editing on the
+  spot. He no longer wants the meal plan on the Dashboard, and the weekly cards spend room on a
+  text button.
+- **Decision:** the Dashboard's **Daily targets** (`flag` icon) and **Set target** open the Daily
+  targets page on the Dashboard tab's own stack; Back, Save and a Dashboard tap return there and
+  Profile keeps its own place (PR-19, NV-15 rule 3). The Today's plan panel goes (DH-26, MP-38
+  and DH-23 superseded, MP-Q2 answered). Weekly cards move Open food log to a header icon and put
+  the average and the selected day in one row (DH-25).
+- **Alternatives:** keep Daily targets in Profile and reset Profile to its overview on the next
+  tap (still moves me to another tab, and still surprises the next Profile tap); edit targets in
+  a Dashboard sheet (a second copy of the target fields and their checks); a trophy icon (reads
+  as an achievement, which the app does not have); keep the plan panel behind a setting (the
+  setting he just asked to remove for chat).
+- **Terms impact:** none. Navigation and layout only.

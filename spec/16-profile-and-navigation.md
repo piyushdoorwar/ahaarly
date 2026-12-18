@@ -59,14 +59,14 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
      needed: Profile shows the overview, or the Profile page that was open with its draft. The
      unsaved-edits question (NB-05) still asks first. *(test: Profile, Settings, tap Profile
      lands on the overview in one tap; Profile, Settings, Backup, tap Profile does the same)*
-  3. **A link that names a page.** The Dashboard **Edit targets** pencil and **Set target** link
-     (PR-19), Today's plan and the plan chip (MP-67) and the credits ring (NV-12) show exactly
-     the page they name. Any remembered place in the target tab, such as an open Settings or an
-     earlier Profile page, is dropped first, so a link can never land on Settings or on an older
-     page. Back after the link follows that page's own rule (Daily targets goes to the Profile
-     overview, PR-19); the tab I came from is one tap away. *(test: Profile, Settings, Dashboard,
-     Edit targets opens Daily targets; Settings, Chat, Dashboard, Edit targets opens Daily
-     targets, never Settings)*
+  3. **A link that names a page.** The Dashboard **Daily targets** button and **Set target**
+     link (PR-19, amended 2026-12-18) and the credits ring (NV-12) show exactly the page they
+     name. Any remembered place in the target tab, such as an open Settings or an earlier
+     Profile page, is dropped first, so a link can never land on Settings or on an older page.
+     Daily targets from the Dashboard opens on the Dashboard tab itself (PR-19), so Back and a
+     Dashboard tab tap return to the Dashboard and the Profile tab keeps its own place. *(test:
+     Profile, Settings, Dashboard, Daily targets opens Daily targets; then Profile shows the
+     Profile overview, not Daily targets; Dashboard, Daily targets, Back lands on Dashboard)*
   4. **No tab restores a stack that hides its own page.** Restoring a tab (NV-14) puts back
      scroll, selection and an open Profile page with its draft, and nothing else.
   The cause is not fully known: leaving Profile for another tab saves its back stack, Settings
@@ -421,15 +421,20 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
   Leaving a sub-page by Back, or Profile by another tab, with unsaved edits asks Keep editing or
   Discard; Discard drops the edits on all pages. Moving between the overview and a page keeps
   the edits. Photo changes stay immediate (PR-15).
-- PR-19 **Dashboard entry.** On the Dashboard, a **Set target** link and a new **Edit targets**
-  icon button in the Today header open Profile > Daily targets directly (Back goes to the
-  Profile overview; the Dashboard tab is one tap away). The Dashboard still never edits a
-  target itself. The link always lands on Daily targets, even when Settings or another Profile
-  page was open before (NV-15 rule 3).
+- PR-19 **Dashboard entry (amended 2026-12-18).** On the Dashboard, a **Set target** link and
+  a **Daily targets** icon button (Material Symbol `flag`) in the Today header open the Daily targets page
+  as a page of the Dashboard tab, not of Profile. It is the same page with the same fields,
+  checks, pinned Save changes (PR-14) and discard question (NV-06); the draft belongs to that
+  visit and is separate from any Profile draft. Back, Save and a Dashboard tab tap return to the
+  Dashboard; tapping another tab with unsaved edits asks first. The Profile tab is never changed by
+  it: tapping Profile afterwards shows Profile's own remembered place (NV-14). The Dashboard still
+  never edits a target itself. The pencil is gone, because a pencil reads as editing in place.
+  *(test: Dashboard, Daily targets, Back lands on Dashboard; Dashboard, Daily targets, Profile
+  shows the Profile overview; Save returns to Dashboard with the new target shown)*
 - PR-20 **Terms impact: none.** Layout and navigation only; the same data is stored, backed up
   and sent as before (PR-07, HX-05). *(tests: overview rows and summaries; each page shows only
   its fields; edits persist across pages; Save saves all pages' edits; Discard clears them all;
-  Daily targets includes Glass size and Settings does not; Dashboard Set target and Edit targets
+  Daily targets includes Glass size and Settings does not; Dashboard Set target and Daily targets
   open Daily targets)*
 - PR-21 **Sign out at the bottom of the Profile overview** (approved 2026-12-17). Below the
   three rows (PR-16) sits a **Sign out** action: a plain text row, 48dp high, in the style of
