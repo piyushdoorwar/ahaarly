@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b..GA-05f sign-in screen and post-sign-in Terms acceptance revised 2026-12-13, Draft, not built; CI/device acceptance and publication pending, PL-28)
+Status: Approved (GA-12 first-run setup replaced by spec 39, 2026-12-18; GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b..GA-05f sign-in screen and post-sign-in Terms acceptance revised 2026-12-13, Draft, not built; CI/device acceptance and publication pending, PL-28)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
@@ -72,7 +72,9 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   (`SessionStore`). Never include the session token or ID token in logs, URLs, or
   backups (`BK-03`). *(test)*
 - GA-05b **Explicit acceptance after Google sign-in (clickwrap), revised 2026-12-13, Draft,
-  not built.** Replaces GA-05's "By continuing" line and the earlier plan of a checkbox on
+  not built; the sheet becomes step 1 of the setup with an in-app reader that must be
+  scrolled to the end before the tick enables, and re-acceptance does not need the scroll,
+  revised 2026-12-18, see 39 ON-04.** Replaces GA-05's "By continuing" line and the earlier plan of a checkbox on
   the sign-in screen. The user signs in first; nothing is asked before **Continue with
   Google** (GA-05c). When the server answers that this Google account has not accepted the
   current Terms (GA-05d), the app shows the acceptance sheet over the sign-in screen,
@@ -163,7 +165,7 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   keeps working on the version it last knew; it never blocks on a version it has not seen.
   Agreeing appends a `Kind = updated` row. *(test)*
 - GA-05f **No questions before sign-in.** Install, then the sign-in screen, then the
-  acceptance sheet, then the app. There is no intro carousel, survey or profile question
+  acceptance sheet, then the setup (39), then the app. There is no intro carousel, survey or profile question
   before the account exists; profile, targets and AI setup stay optional and come later,
   where they are used (ST-16..ST-20, the existing nutrition prompt).
   Terms impact (GA-05b..GA-05f): Terms section 2 ("Accepting these terms") says acceptance
@@ -366,40 +368,12 @@ GA-06 / GA-L2a / LK-24–26 account feedback regression slice: the synthetic bro
 
 GA-L2/L2a / RSI-05 / LK-24 uncertain deletion submission recovery: persist a local-only boolean before the explicit POST; a failed checkpoint blocks dispatch. A valid acknowledged receipt still opens the existing pending-deletion gate. Known pre-dispatch failures and endpoint rate-limit/update rejections retain the ordinary retry path; lost/malformed responses, cancellation, unexpected server/session errors and ambiguous checkpoint cleanup require verified Google sign-in without cancellation or new-account intent, not another deletion POST. Authentication cleanup preserves the marker and all local logs, profile, BYOK and Drive data; startup refuses the cached session while marked, and only the existing verified sign-in/library guard or known rejection clears the marker. The marker is not a receipt or proof of deletion, is not exported or uploaded, and a subsequent sign-in can recover the authoritative reference or ordinary access. Preview synthetic lost-response/offline scenarios and native HTTP, marker persistence and state tests added. No server authorization, endpoint, mutation, or live account changes. CI and physical-device acceptance pending.
 
-## First-run permission setup (Draft, 2026-12-17)
+## First-run setup (superseded 2026-12-18)
 
-Operator question: many apps ask for the permissions they need at the start, in one
-guided step, instead of scattered prompts later. Feasible: yes, on Android. Each
-permission still shows its own system dialog (a request can name several at once, but
-Android shows them one after another, and a user can always deny), so the app adds one
-explainer screen in front of them rather than a combined dialog. Ahaarly uses camera
-(photos, barcodes), microphone (dictation), and Health Connect (nutrition and hydration
-write; hydration, weight, height, steps and active calories read), plus Drive access only
-if the user enables backup.
-
-- GA-12 **One setup step after sign-in and the Terms (GA-05b..f), then never again.**
-  A single screen lists what each permission does in one line and lets the user press
-  **Set up now** or **Skip for now**. **Set up now** runs the requests in this order with the
-  system dialogs: Health Connect (one request covering all the types the app reads and
-  writes, through its own permission screen, since nothing is saved without it), camera,
-  microphone. Each result shows a tick or "Skipped". Every denial is allowed and the app
-  works without it, with the existing in-context explanation when the feature is next
-  used (a denied camera shows how to enable it; Health Connect is asked again from the
-  review table). The step is shown once per install, is reachable later from Settings
-  (**Permissions**), and does not ask again for a permission the system has marked as
-  permanently denied (it links to the system settings instead). *(test)*
-- GA-12a **Play policy fit.** Each request has an in-app explanation that matches the
-  Play listing and the privacy page; Health Connect requests link the same privacy text the
-  Health Connect permission screen requires. Camera and microphone may still be requested
-  in context if the user skips the step: users usually grant them more readily when they
-  see the reason at the moment of use, so Skip must stay a first-class choice and nothing
-  may be pre-ticked. Prefer asking only what the user's first actions need if the setup step
-  tests badly (open: GA-Q-perm).
-- GA-12b **Acceptance.** Fresh install on a device with Health Connect and one without it
-  (the unavailable case shows the existing guidance and skips the step); denying each
-  permission in turn; revoking one in system settings and returning; rotation and process
-  death during the step resume at the same permission. Terms impact: none (no new data
-  access; wording shown here matches the privacy page).
+GA-12, GA-12a and GA-12b are replaced by [39 Onboarding](39-onboarding.md): a six-step
+setup (Terms, Welcome, Permissions, Backup, Credits, Done) with a visible stepper, run once
+per install and kept in local storage only (ON-01). Permission rules are ON-06 and ON-11;
+the Play-policy wording rule of GA-12a is ON-06.
 
 ## Sign-in nonce and token age (built after the fact, 2026-12-17)
 

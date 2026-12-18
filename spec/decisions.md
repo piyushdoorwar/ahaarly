@@ -2444,3 +2444,24 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   updates apps itself (UP-09). Alternatives: keep the site APK and its updater for people
   outside Play (kept as the answer to UP-Q1 if wanted). Terms and architecture impact: none
   now; UP-12 lists them for when it is built.
+
+## 2026-12-18 Onboarding: one guided six-step setup, local-only state (spec 39)
+
+- Observed: the operator found the first run haphazard: a credits page saying "not
+  available" while the account synced, then Health Connect, camera and microphone prompts
+  at separate moments, and Drive backup only in Settings.
+- Decision: one setup after sign-in with a visible stepper: Terms (in-app reader, scroll to
+  the end, then tick), Welcome, Permissions (one screen), Backup (with restore on a new
+  phone), Credits, Done. All permissions are asked once up front; denials are remembered
+  locally, never sent to the server, and re-asked only in context. Clearing data or
+  reinstalling runs the whole setup again. Credits stays inside the setup, skippable, with
+  no starter credits. No telemetry text or events in the setup; Diagnostics stays a Settings
+  switch, named in the Terms and Privacy Policy.
+- Why: one clear path, nothing left half-configured, and the operator wants users to
+  finish setup in minutes. This reverses the earlier recommendation of GA-Q-perm (b), which
+  asked camera and microphone only in context; they stay available in context as a
+  fallback. Alternatives: Health Connect only at launch (users still meet scattered
+  prompts); syncing the done flag with the account (rejected: the operator wants a reset to
+  ask everything again). Terms impact: the Terms and Privacy Policy gain the diagnostics
+  default-on sentence and the in-app reading step; set the review date at release.
+  Architecture impact: none expected (bundled Terms copy with a CI version check).

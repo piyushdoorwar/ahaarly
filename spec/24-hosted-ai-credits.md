@@ -339,9 +339,8 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   link to Usage, and in the `play` build **Buy credits** (phase 2). The page refreshes the
   summary when it opens; a **Refresh credits** icon at the top right of the header refreshes
   it again (UC-01), and the balance card holds no refresh button. Refreshing causes no layout
-  shift (HA-70c). First run (ST-16)
-  explains that AI estimates use credits, that estimates are not medical advice, and
-  offers Redeem voucher or (Play) Buy credits, or Skip.
+  shift (HA-70c). First run is the Credits step of
+  the setup in [39](39-onboarding.md) (ON-08), not a separate screen.
 - HA-70c **No layout shift while credits refresh; Today's use is one compact block.**
   While a refresh runs, the header **Refresh credits** icon keeps its 48dp slot and turns
   into the spinning progress glyph (the dashboard's refresh control, LK-19a, static when

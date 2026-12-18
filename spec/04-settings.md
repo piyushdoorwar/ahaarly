@@ -86,10 +86,10 @@ ST-07) are retired by [24 HA-01](24-hosted-ai-credits.md#phases). The app uses t
 session-authenticated hosted proxy; current credit, voucher and error behavior is specified
 in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
 
-- ST-16 After first sign-in (GA-05), a one-time hosted-AI introduction explains that
-  nutrition figures are estimates, not medical advice, and that AI requests use credits.
-  It offers **Redeem voucher** and **Skip**; no Anthropic account or key is required.
-  See HA-70 and the onboarding policy in spec 24.
+- ST-16 Replaced 2026-12-18 by [39 Onboarding](39-onboarding.md). The estimates-not-medical-advice
+  line moves to the Welcome step (ON-05) and credits are introduced at the Credits step
+  (ON-08). The separate one-time hosted-AI intro screen no longer exists. No Anthropic
+  account or key is required.
 - ST-17 Without usable credits, everything that does not call Claude works: the food log,
   My Foods
   (adding and editing by hand, barcode lookup and catalog hits, SC-04), logging a saved
