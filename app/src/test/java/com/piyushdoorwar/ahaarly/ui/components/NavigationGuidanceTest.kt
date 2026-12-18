@@ -64,5 +64,9 @@ class NavigationGuidanceTest {
         assertTrue(source("ui/day/FoodLogScreen.kt").contains("Tell the chat what you ate, or add food from its + menu."))
         assertTrue(source("ui/dashboard/DrinkLogScreen.kt").contains("No drinks logged. Tap + to add one."))
         assertTrue(source("ui/settings/UsageScreen.kt").contains("No AI requests yet"))
+        // UL-09: Usage never shows a model name or token counts.
+        val usage = source("ui/settings/UsageScreen.kt")
+        assertTrue(!usage.contains("call.model") && !usage.contains("Tokens per") && !usage.contains("Token mix"))
+        assertTrue(usage.contains("Where credits went") && usage.contains("Request history"))
     }
 }

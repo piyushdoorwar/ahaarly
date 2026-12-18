@@ -48,4 +48,18 @@ class UsageSummaryTest {
         assertEquals(0, preSwitchOnly.creditedCalls)
         assertEquals(1, preSwitchOnly.uncreditedCalls)
     }
+
+    @Test fun `UL-09 credits group into four plain features and fill the bars`() {
+        fun paid(at: Long, purpose: String, micro: Long?) = UsageCall(at, purpose, "model", 10, 5, 3, 2, creditsMicro = micro)
+        val week = UsageSummary(listOf(
+            paid(at(6, 9), "chat", 300_000), paid(at(6, 10), "chat_label_image", 100_000),
+            paid(at(5, 9), "my_food_label_text", 50_000), paid(at(5, 10), "barcode_web_search", 20_000),
+            paid(at(4, 9), "title", 10_000), paid(at(4, 10), "chat", null),
+        ), UsagePeriod.WEEK, today, zone)
+        assertEquals(UsageFeature.entries.toList(), week.byFeature.map { it.feature })
+        assertEquals(listOf(400_000L, 50_000L, 20_000L, 10_000L), week.byFeature.map { it.creditsMicro })
+        assertEquals(listOf(3, 1, 1, 1), week.byFeature.map { it.calls })
+        assertEquals(listOf(10_000L, 70_000L, 400_000L), week.buckets.takeLast(3).map { it.creditsMicro })
+        assertEquals(UsageFeature.CHAT, UsageFeature.of("something_new"))
+    }
 }
