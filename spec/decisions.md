@@ -2388,3 +2388,18 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   when known. One more saved-food sweep applies the wider rule. Typed or estimated foods and
   foods without a barcode stay local until the catalog can hold them (PK-Q6, PK-Q7), because
   the server accepts only `label_photo` and `web_search` sources and keys drafts by barcode.
+
+## 2026-12-18 Meal planner spec cleanup: archive the chat-card design (MP-20..74)
+
+- Observed: spec 25 still carried the chat-card design (plan cards, Replaced and Discarded,
+  Log this, the dashboard panel, the composer shortcut and Settings switch) next to the
+  Meal plan tab that replaced it (MP-60..74). The Acceptance section tested only the old
+  design, so no step described the tab that ships.
+- Decision: no behaviour change. Add a map of live, live-in-part and archived requirements
+  at the top of the spec, mark each superseded section **Archived** in place (numbers and
+  text kept so decisions and tests that cite them still resolve), shorten the status
+  header, rewrite Scope and Acceptance for the tab, and update the spec index row.
+- Why: spec-first needs the acceptance list to match what is built. Deleting the old
+  requirements would break references in decisions and tests.
+- Alternatives: delete the archived text (loses history); move it to a separate file
+  (breaks section links). Terms and architecture impact: none.

@@ -1,13 +1,38 @@
 # 25 Meal planner
 
-Status: Approved 2026-12-11; MP-74 plan at a glance approved 2026-12-18; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 and implemented for dashboard and daily suggestions; CI, live Claude and device acceptance pending. MP-26/24a and MP-35 card action-feedback slices implemented (LK-20/24/26/27; CI/device acceptance pending). MP-51 telemetry is optional and deferred. Open planning questions are in
-[open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
+Status: Approved. Preferences (MP-01..04), the digest, validator and easing-back guide
+(MP-10..13, MP-21, MP-30..32), remembering a change (MP-35, MP-36) and the Meal plan tab
+(MP-60..74, approved 2026-12-17 and 2026-12-18) are live in the spec; the chat-card design
+is archived (see below). CI, live Claude and device acceptance are pending, with the
+MP-65/66 handoff and atomicity regression among them. MP-51 telemetry is optional and
+deferred. Open planning questions are in [open-questions.md](open-questions.md)
+(MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
-suggest what to eat today or tomorrow: meals that fit my allergies, diet and focus, food
-that is available and in season where I live, and no repeat of what I had this week.
-If I went over my targets in the last few days, the plan eases back gently. I can change
-the plan in chat, and log a planned meal from it in one tap, still through the review.
+suggest what to eat: meals that fit my allergies, diet and focus, food that is available
+and in season where I live, and no repeat of what I had this week. If I went over my
+targets in the last few days, the plan eases back gently. The plan lives in the Meal plan
+tab (MP-60). I change it in the tab's small chat, and add a planned meal to today's log in
+one tap, still through the review.
+
+## Which requirements are live (cleanup 2026-12-18)
+
+The Meal plan tab (MP-60..74) replaced the chat plan cards. The older requirements stay in
+this file for history, marked **Archived**; they are not built, not tested and not
+acceptance criteria. Where a number appears in both lists, the live one governs.
+
+- **Live:** MP-01..04 (preferences), MP-10, MP-10a, MP-11, MP-12 (digest on the first
+  message of an empty plan, MP-62), MP-13, MP-21 and MP-21a (validator), MP-30..32 (easing
+  back), MP-35 and MP-36 (remembering a change), MP-45 (models and cost), MP-51 (telemetry,
+  deferred), MP-60..74.
+- **Live in part:** MP-20 (the tool name and the meal and item fields stand; `food_date`
+  and `scope` are gone, MP-63), MP-22 (only the rule that the tool call is the last call of
+  its turn, with the two-sentence answer of MP-62), MP-25 (only the rule that nothing in a
+  plan is written to Health Connect), MP-50 (only the first sentence about preferences;
+  the plan itself is stored as MP-62 and MP-68 describe).
+- **Archived:** MP-23, MP-24, MP-24a, MP-26, MP-26a, MP-27, MP-27a (plan cards, Replaced,
+  Discarded, Log this; MP-65 to MP-66 replace them), MP-38 (dashboard panel, DH-26),
+  MP-40..42 (composer shortcut, chip, Settings switch; MP-67, MP-70).
 
 When this spec is approved it governs where it overlaps
 [15 Lookup tools and health context](15-lookup-tools-and-health-context.md) (HX-05,
@@ -17,11 +42,11 @@ HX-06), [16 Profile](16-profile-and-navigation.md) (PR-05),
 
 ## Scope
 
-In: food preferences in Profile, a one-day plan for today (or the rest of today) or
-tomorrow, editing the plan in the day chat, a seven-day digest for planning, logging a
-planned meal, a **Today's plan** panel on the dashboard, and a contextual shortcut in the chat + menu.
+In: food preferences in Profile, one fixed plan in the Meal plan tab with its own small
+chat, a seven-day digest for planning, and adding a planned meal to today's log through
+the review table.
 
-Out, for now: plans for a whole week, recipes and cooking steps, grocery lists, a pantry,
+Out, for now: plans for a specific date or a whole week, recipes and cooking steps, grocery lists, a pantry,
 meal reminders and notifications, and allergen warnings when logging (MP-Q3).
 
 ## Food preferences in Profile
@@ -79,6 +104,8 @@ Engine slice: build and test the read-only digest adapter, plan schema, determin
   app supplies no seasonal data.
 
 ## The plan
+
+*Archived in part: see the map at the top. MP-20 (without `food_date` and `scope`), MP-21, MP-21a, MP-10a, MP-22 (last-call rule) and MP-25 (no Health Connect write) are live; MP-23, MP-24 and MP-24a describe plan cards that no longer exist.*
 
 - MP-20 New skill **SK-K Plan meals**, contract `propose_meal_plan`, in the food-logging
   chat only. All fields required (SK-01):
@@ -149,7 +176,9 @@ Engine slice: build and test the read-only digest adapter, plan schema, determin
   window. A plan counts toward the SK-24 schema budget; it is added only if the budget
   test still passes.
 
-## Logging a planned meal
+## Logging a planned meal (Archived: replaced by MP-65 and MP-66)
+
+*Archived 2026-12-18. The Log this button, its request lifecycle and its tests no longer apply; the Meal plan tab's Add to today's log (MP-65) and Logged state (MP-66) replace them.*
 
 Approved chat implementation: only today's active plan exposes Log this. Sending it preserves unrelated composer drafts, bypasses local quick-read, and rechecks the active plan and pending/logged state before inserting the turn. Retrying the same user turn retains the link. Reject a linked proposal targeting a different date, meal slot or existing entry; nothing is logged until the ordinary review is confirmed. Deleting all linked confirmed entries clears Logged. A replaced plan retains history but cannot initiate logging. Avoided-food confirmation adds only that food; it never changes allergy or other profile fields.
 
@@ -361,14 +390,16 @@ linked rows; planner chat absent from history and search; old plan cards read-on
 - MP-36 Claude cannot change allergies, diet, focus or country from chat (MP-04). If I ask,
   Claude offers to open Profile (SK-F `open_screen`).
 
-## Today's plan on the dashboard
+## Today's plan on the dashboard (Archived: removed by DH-26)
 
 - MP-38 *(Superseded 2026-12-18 by DH-26: the plan shows only in the Meal plan tab.)* The dashboard (spec 17) shows a **Today's plan** panel when today has an active
   plan: each meal with its title, calories and a **Logged** mark (MP-27), the planned total
   against the calorie target, and **Open in chat**, which opens today's chat at the plan
   card. The panel is read-only. With no plan for today it is hidden.
 
-## Composer planning shortcut
+## Composer planning shortcut (Archived: removed by MP-67 and MP-70)
+
+*Archived 2026-12-18. Nothing below is built or tested.*
 
 Approved 2026-12-15: move the contextual planning action into the existing composer + menu; no persistent suggestion strip or separate dismissal button. Keep the daily eligibility, settings preference, existing draft and preloaded digest path.
 
@@ -390,7 +421,9 @@ Approved 2026-12-15: move the contextual planning action into the existing compo
 - MP-51 Telemetry (spec 21) may count plans created, replaced and meals logged from a
   plan. It never carries plan content, preferences or dish names.
 
-## Changes to other specs on approval
+## Changes to other specs on approval (Archived: applied or superseded)
+
+*Archived 2026-12-18. HX-05 and PR-05 changes stand; the dashboard panel (17) and Settings switch (04) were removed by DH-26 and MP-42.*
 
 - HX-05: diet notes become **Anything else**; the About me block adds the food
   preferences.
@@ -410,24 +443,38 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): evaluate reuse of uncha
 
 ## Acceptance
 
-- Set a peanut allergy and a vegetarian diet, ask for a plan, and check no item contains
-  peanuts or meat; force a plan with chicken through a test double and check the validator
-  rejects it and Claude corrects it.
-- Log three heavy days in fixtures, ask for tomorrow's plan, and check it is lighter by at
-  most 300 kcal and not below the floor, and that the wording is neutral.
+For the Meal plan tab (MP-60..74). The old chat-card steps are archived with their sections.
+
+- Set a peanut allergy and a vegetarian diet, open the Meal plan tab and ask for a plan.
+  Check no item contains peanuts or meat; force a plan with chicken through a test double
+  and check the validator rejects it, the table keeps its previous values and Claude
+  corrects it.
+- Log three heavy days in fixtures and ask for a plan. Check it is lighter by at most 300
+  kcal a day, not below the floor, and the wording is neutral.
 - Check that dishes from the last 7 days do not reappear in a new plan unless I ask for
   them.
-- Tap **Log this** on lunch, confirm the review, and check the dashboard marks lunch
-  **Logged**; delete the entries and check the mark clears.
-- Ask for a change ("swap dinner for something lighter") and check the old card shows
-  **Replaced** and the dashboard follows the new plan.
-- Say "I don't eat okra", tap **Add**, and check okra appears in Foods I avoid and is
+- Ask for "Swap dinner for something lighter". Check only dinner changes, shows **Updated**,
+  the table keeps its size and selected tab, and the other slots are untouched.
+- Remove **Dinner** under Meals I plan in Profile. Check its tab disappears and its items
+  return when I add it back.
+- Tap **Add to today's log** on lunch. Check no Claude request or credit use happens, the
+  review table opens with rows labelled **From your meal plan**, and nothing reaches Health
+  Connect until I confirm. Check the tab shows **Pending**, then **Logged** after confirming,
+  and that deleting the entries clears it. Tap it twice quickly and check only one
+  proposal is created.
+- Open **Plan options > Clear plan** and check the confirmation appears and the plan
+  empties only on confirm.
+- Say "I don't eat okra", tap **Add** and check okra appears in Foods I avoid and is
   rejected in later plans.
-- Open today with no logs: the chip reads **Plan today's meals**; close it and check it
-  stays hidden until tomorrow; turn the Settings switch off and check it never appears.
-- Send a plain logging message and check no digest lookup happens.
+- Type a planning request in a food chat and check it answers with one line pointing to
+  the Meal plan tab.
+- Restore an older backup with no plan and check the current plan stays; restore one with
+  a plan and check it replaces it.
+- Send a plain logging message in a food chat and check no digest lookup happens.
 
-## Interaction polish integration (planned)
+## Interaction polish integration (Archived: described the chat plan cards)
+
+*Archived 2026-12-18. The Meal plan tab's stability and states are MP-64, MP-66 and MP-74; button feedback follows LK-26..30.*
 
 LK-20..25 (spec 30): Today's plan and plan cards retain stable identity while generating/editing, show timely pending/terminal state, expose the next meaningful action and progressively disclose swaps/advanced choices. Keep allergies, diet, provenance, explicit review and discard accessible. No saved/logged pulse until the corresponding commit, no duplicate log on retry. Preview generation, edits, discard, failure and retry.
 
