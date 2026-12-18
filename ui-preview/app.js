@@ -3085,3 +3085,51 @@ connections.addEventListener("change", () => {
 resetButton.addEventListener("click", () => dispatch(["open", "resetDemo"]));
 
 draw();
+
+// LK-53: main screens give a little past their ends and spring back; sheets and dialogs do not.
+(function edgeBounce() {
+  const max = 96;
+  let offset = 0, lastY = null, release = null, target = null;
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const scroller = event => {
+    const body = event.target?.closest?.(".body");
+    return body && !body.closest(".dialog") && !reduced() ? body : null;
+  };
+  const atStart = body => body.scrollTop <= 0;
+  const atEnd = body => Math.ceil(body.scrollTop + body.clientHeight) >= body.scrollHeight;
+  const paint = body => { body.style.transform = offset ? "translateY(" + offset + "px)" : ""; };
+  const settle = body => {
+    if (!body) return;
+    offset = 0;
+    body.style.transition = "transform 320ms cubic-bezier(0.2, 0, 0, 1)";
+    paint(body);
+    setTimeout(() => { if (!offset) body.style.transition = ""; }, 340);
+  };
+  const move = (body, delta) => {
+    body.style.transition = "";
+    if (offset && Math.sign(offset) !== Math.sign(delta)) offset = V.edgeRelease(offset, delta);
+    else if ((delta > 0 && atStart(body)) || (delta < 0 && atEnd(body))) offset = V.edgePull(offset, delta, max);
+    else return;
+    paint(body);
+  };
+  app.addEventListener("wheel", event => {
+    const body = scroller(event);
+    if (!body || !event.deltaY) return;
+    move(body, -event.deltaY);
+    clearTimeout(release);
+    if (offset) release = setTimeout(() => settle(body), 120);
+  }, { passive: true });
+  app.addEventListener("touchstart", event => {
+    target = scroller(event);
+    lastY = event.touches[0]?.clientY ?? null;
+  }, { passive: true });
+  app.addEventListener("touchmove", event => {
+    const y = event.touches[0]?.clientY;
+    if (!target || lastY == null || y == null) return;
+    move(target, y - lastY);
+    lastY = y;
+  }, { passive: true });
+  const end = () => { if (target && offset) settle(target); target = null; lastY = null; };
+  app.addEventListener("touchend", end, { passive: true });
+  app.addEventListener("touchcancel", end, { passive: true });
+})();
