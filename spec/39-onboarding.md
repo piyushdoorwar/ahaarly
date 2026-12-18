@@ -1,6 +1,6 @@
 # 39 Onboarding: one guided setup from Terms to Chat
 
-Status: Approved 2026-12-18 (design agreed with the operator; nothing built). Build order:
+Status: Approved 2026-12-18 (design agreed with the operator; browser preview built for ON-01..13, ON-16, 186 preview tests passed; ON-14 Settings > Permissions not in the preview; Android not built). Build order:
 spec (this commit), then the `ui-preview` prototype, then Android.
 
 A new user used to meet the Terms sheet, a credits page that could say "not available"
@@ -16,9 +16,10 @@ Terms acceptance in 19 GA-05b..GA-05f, which it changes only as OB-04 below says
 
 ## The flow
 
-Six steps, shown as a stepper at the top of every screen ("Step 3 of 6, Permissions"):
-a row of six marks, a tick on each finished or skipped step, the current one highlighted,
-the rest plain. The sign-in screen (GA-05c) comes before step 1 and is not counted.
+Six steps, shown as a stepper at the top of every screen: a row of six numbered marks, a
+tick on each finished step, a dash on each skipped one, the current one highlighted, the rest
+plain. There is no "Step N of 6" text on screen (operator 2026-12-18: the numbers already
+say where you are); the words exist only for TalkBack (ON-03). The sign-in screen (GA-05c) comes before step 1 and is not counted.
 
 | Step | Screen | Primary action | Skip |
 |---|---|---|---|
@@ -33,8 +34,7 @@ the rest plain. The sign-in screen (GA-05c) comes before step 1 and is not count
 
 - ON-01 **One setup, once per install.** After the Google sign-in and a successful account
   answer, the app opens step 1. Steps 1..6 are one route (`onboarding`) with one view
-  model; the stepper never disappears between steps. Finishing step 6, or **Skip all**
-  (ON-10), stores a local `onboardingDone` flag and opens Chat. The flag and every result
+  model; the stepper never disappears between steps. Finishing step 6 stores a local `onboardingDone` flag and opens Chat. The flag and every result
   below live in local DataStore only. They are never sent to the server, never put in the
   account's `SeenNoticesJson`, and never exported in a backup. `allowBackup` is already
   `false`, so a reinstall or **Clear data** starts the setup again and asks for everything
@@ -88,7 +88,8 @@ the rest plain. The sign-in screen (GA-05c) comes before step 1 and is not count
 - ON-06 **Permissions (step 3), one screen.** Three rows, each with a one-line reason that
   matches the Play listing and the privacy page (GA-12a):
   - **Health Connect** (nutrition, hydration, weight, height, steps and active calories as
-    in 03): "Saves what you approve and shows your activity." One request for all types.
+    in 03): "Saves what you approve, shows your activity, and lets Claude use it when you
+    ask." One request for all types.
   - **Camera**: "Photos of food and labels, and barcodes."
   - **Microphone**: "Say what you ate instead of typing."
   Each row shows Not asked, Allowed, or Skipped. Nothing is pre-ticked. **Allow all** runs
@@ -98,6 +99,14 @@ the rest plain. The sign-in screen (GA-05c) comes before step 1 and is not count
   tapped to ask for that one permission. Granted state is read from the system when the
   screen opens, so an already granted row starts as Allowed (ON-11). When Health Connect
   is unavailable the row says so (ON-09) and **Allow all** asks only the other two.
+  Allowing Health Connect here turns on everything that depends on it, since one request covers
+  every type: saving approved nutrition and hydration, the dashboard reads (nutrition and
+  drinks from other apps, steps, weight, height, active calories) and, by operator decision
+  2026-12-18, sharing those summaries with Claude when a chat question needs them (HX-01),
+  so nothing asks again and no switch is left half on. The Health Connect row says so in its
+  one line ("Saves what you approve, shows your activity, and lets Claude use it when you
+  ask."), and every switch can be turned off in Settings > Health Connect. The dashboard shows
+  no "Connect nutrition" prompt afterwards. Denying Health Connect changes nothing.
   Notification permission is not requested; the app does not post notifications. *(test:
   rows reflect granted state; order of requests; Skip asks nothing)*
 
@@ -132,12 +141,14 @@ the rest plain. The sign-in screen (GA-05c) comes before step 1 and is not count
   update is needed, the Health Connect row says so, offers the Play listing link, and the
   setup continues. Logging still works and sync stays off (03 HC-04). *(test)*
 
-- ON-10 **Back, Skip all and leaving.** Back goes to the previous step without losing its
+- ON-10 **Back, skipping one step at a time, and leaving.** Back goes to the previous step without losing its
   result. Back on step 1 asks "Leave setup?", and leaving behaves as **Not now** (signs the
   user out of the unfinished sign-in, ON-04). Step 2 has no Back, since step 1 is
-  already accepted and cannot be undone here. **Skip all** is a text action on steps 2..5; it marks every unfinished step
-  skipped, stores `onboardingDone` and opens Chat. Sign out stays reachable from the
-  overflow on steps 2..5. The system Back on step 6 finishes the setup.
+  already accepted and cannot be undone here. **There is no Skip all** (operator 2026-12-18):
+  skipping everything must not be easy. Each of steps 3, 4 and 5 has its own skip (**Skip for
+  now**, **Not now**, **Skip**), so a user who skips everything still passes through every
+  screen and reads its explanation; Welcome is a single **Continue**. Sign out stays
+  reachable from the overflow on steps 2..5. The system Back on step 6 finishes the setup.
 
 - ON-11 **Denials are local and not re-asked at launch.** Each permission result
   (granted, denied, permanently denied) and the Drive result are saved locally. After the
@@ -197,7 +208,10 @@ the rest plain. The sign-in screen (GA-05c) comes before step 1 and is not count
 
 ## Terms and architecture impact
 
-- **Terms impact (TM-01).** No new data collected and no new third party. The Terms and the
+- **Terms impact (TM-01).** No new data collected and no new third party, but allowing Health
+  Connect in the setup now also turns on sharing health summaries with Claude (ON-06), so the
+  Terms and Privacy Policy must say that this is on once Health Connect is allowed and where to
+  turn it off, and the Play Health Connect and data-safety declarations must match. The Terms and the
   Privacy Policy must (1) state that Diagnostics and usage is on by default, what it
   contains, and that it can be turned off in Settings > Diagnostics and usage; (2) say that
   acceptance happens in the app, after the user has read the Terms to the end on first

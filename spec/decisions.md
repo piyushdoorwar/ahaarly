@@ -2465,3 +2465,11 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   ask everything again). Terms impact: the Terms and Privacy Policy gain the diagnostics
   default-on sentence and the in-app reading step; set the review date at release.
   Architecture impact: none expected (bundled Terms copy with a CI version check).
+
+## 2026-12-18 Onboarding: no Skip all (spec 39 ON-10)
+
+- Operator: skipping the whole setup must not be easy. Decision: the stepper has no Skip all;
+  each of Permissions, Backup and Credits has its own skip, one step at a time, and Terms
+  cannot be skipped. Why: users who decline still see each explanation once, and the setup
+  keeps its purpose. Alternative rejected: a Skip all link on steps 2..5. Terms and
+  architecture impact: none.
