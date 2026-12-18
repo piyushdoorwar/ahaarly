@@ -2355,3 +2355,12 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
 - Alternatives: keep Android's stretch (what he found flat); an iOS-style bouncy spring
   with overshoot (reads as playful and slows everyday scrolling, against LK-18).
 - Terms impact: none. Motion only.
+
+## 2026-12-18 Usage shows credits only (UL-09)
+
+- **Usage drops tokens and model names.** Why: Piyush asked for a usage screen that stays
+  useful without the detail from the own-key days; with hosted credits (spec 24), users
+  pay in credits, so tokens, cache counts and model names only add noise. Usage now shows
+  credits used, a request count with the balance, credits per day, where credits went by
+  four plain features, and a one-line-per-request history. Tokens and models stay stored
+  for telemetry (UL-01, RSI-01). UL-02 and UL-03 are replaced. Terms impact: none.
