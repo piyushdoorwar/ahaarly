@@ -151,7 +151,6 @@ import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
-import com.piyushdoorwar.ahaarly.ui.update.UpdateBanner
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import java.io.File
 import java.time.Instant
@@ -414,7 +413,6 @@ fun DayScreen(
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-            UpdateBanner(updates, Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l))
             chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
             // Do not lay out a stale or placeholder thread while Room loads the selected chat.
             if (!content.loaded || content.chatId != chat.id) {

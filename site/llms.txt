@@ -17,7 +17,7 @@
 - Optional profile preferences, AI chat, photo analysis and supported model selection using your own Anthropic key. Anthropic bills you directly.
 - Usage log and estimated token costs; no guarantee of the provider's bill.
 - Optional Health Connect reading and writing, local export and reviewed Google Drive backup/restore.
-- Updates: the Google Play version offers new releases inside the app through Google Play; the website APK is a signed download with a published checksum and does not update itself.
+- Install and updates: from Google Play. Each new version must be installed before the app is used; the app asks through Google Play.
 
 ## Privacy
 

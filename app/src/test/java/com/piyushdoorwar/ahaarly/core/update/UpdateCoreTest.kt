@@ -1,8 +1,5 @@
 package com.piyushdoorwar.ahaarly.core.update
 
-import java.time.Duration
-import java.time.Instant
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,53 +35,35 @@ class UpdateCoreTest {
 }
 
 class PlayUpdatePolicyTest {
-    private fun info(availability: Int = PlayAvailability.AVAILABLE, flexible: Boolean = true, immediate: Boolean = true) =
-        PlayUpdateInfo(availability, 2300, flexible, immediate)
+    private fun info(availability: Int = PlayAvailability.AVAILABLE, immediate: Boolean = true) =
+        PlayUpdateInfo(availability, 2300, immediate)
 
-    @Test fun `UP-13 the check is due at most once every 24 hours`() {
-        val now = Instant.parse("2026-12-19T10:00:00Z")
-        assertTrue(PlayUpdatePolicy.isCheckDue(null, now))
-        assertFalse(PlayUpdatePolicy.isCheckDue(now.minus(Duration.ofHours(23)), now))
-        assertTrue(PlayUpdatePolicy.isCheckDue(now.minus(Duration.ofHours(24)), now))
-        assertTrue("clock moved back", PlayUpdatePolicy.isCheckDue(now.plus(Duration.ofHours(1)), now))
+    @Test fun `UP-14 any newer version routes to the immediate update`() {
+        assertEquals(PlayUpdateRoute.IMMEDIATE, PlayUpdatePolicy.route(info(), serverRequired = false))
+        assertEquals(PlayUpdateRoute.IMMEDIATE, PlayUpdatePolicy.route(info(PlayAvailability.IN_PROGRESS), serverRequired = false))
+        assertEquals(PlayUpdateRoute.IMMEDIATE, PlayUpdatePolicy.route(info(), serverRequired = true))
     }
 
-    @Test fun `UP-13 Later hides one version code and a newer one shows again`() {
-        assertTrue(PlayUpdatePolicy.isDismissed(2300, 2300))
-        assertFalse(PlayUpdatePolicy.isDismissed(2301, 2300))
-        assertFalse(PlayUpdatePolicy.isDismissed(2300, null))
+    @Test fun `UP-14 the Play listing when Play does not allow an immediate update`() {
+        assertEquals(PlayUpdateRoute.LISTING, PlayUpdatePolicy.route(info(immediate = false), serverRequired = false))
+        assertEquals("UP-13 4 a 426 with nothing newer on Play", PlayUpdateRoute.LISTING,
+            PlayUpdatePolicy.route(info(PlayAvailability.NOT_AVAILABLE), serverRequired = true))
+        assertEquals(PlayUpdateRoute.LISTING, PlayUpdatePolicy.route(null, serverRequired = true))
     }
 
-    @Test fun `UP-13 flexible by default and nothing when Play has no update`() {
-        assertEquals(PlayUpdateRoute.FLEXIBLE, PlayUpdatePolicy.route(info(), required = false))
-        assertEquals(PlayUpdateRoute.NONE, PlayUpdatePolicy.route(info(flexible = false), required = false))
-        assertEquals(PlayUpdateRoute.NONE, PlayUpdatePolicy.route(info(PlayAvailability.NOT_AVAILABLE), required = false))
-        assertEquals(PlayUpdateRoute.NONE, PlayUpdatePolicy.route(info(PlayAvailability.UNKNOWN), required = false))
-        assertEquals("a sideload or debug build reports nothing", PlayUpdateRoute.NONE, PlayUpdatePolicy.route(null, required = false))
+    @Test fun `UP-14 no update, no Play or an error never blocks`() {
+        assertEquals(PlayUpdateRoute.NONE, PlayUpdatePolicy.route(info(PlayAvailability.NOT_AVAILABLE), serverRequired = false))
+        assertEquals(PlayUpdateRoute.NONE, PlayUpdatePolicy.route(info(PlayAvailability.UNKNOWN), serverRequired = false))
+        assertEquals("a sideload or debug build", PlayUpdateRoute.NONE, PlayUpdatePolicy.route(null, serverRequired = false))
+        assertFalse(PlayUpdatePolicy.isNewer(null))
     }
 
-    @Test fun `UP-13 immediate only for the UP-10 gate, else the Play listing`() {
-        assertEquals(PlayUpdateRoute.IMMEDIATE, PlayUpdatePolicy.route(info(), required = true))
-        assertEquals(PlayUpdateRoute.IMMEDIATE, PlayUpdatePolicy.route(info(PlayAvailability.IN_PROGRESS), required = true))
-        assertEquals(PlayUpdateRoute.LISTING, PlayUpdatePolicy.route(info(immediate = false), required = true))
-        assertEquals(PlayUpdateRoute.LISTING, PlayUpdatePolicy.route(info(PlayAvailability.NOT_AVAILABLE), required = true))
-        assertEquals(PlayUpdateRoute.LISTING, PlayUpdatePolicy.route(null, required = true))
-        assertEquals("an available update alone never forces immediate", PlayUpdateRoute.FLEXIBLE,
-            PlayUpdatePolicy.route(info(), required = false))
-    }
-
-    @Test fun `UP-13 the status messages`() {
+    @Test fun `UP-14 the Settings statuses`() {
         assertEquals("Checking for updates\u2026", PlayUpdateCopy.status(PlayUpdateState.Idle, true, true, null))
         assertEquals("Could not check for updates", PlayUpdateCopy.status(PlayUpdateState.Idle, false, false, PlayUpdateCopy.CHECK_FAILED))
         assertEquals("Up to date", PlayUpdateCopy.status(PlayUpdateState.Idle, true, false, null))
         assertNull(PlayUpdateCopy.status(PlayUpdateState.Idle, false, false, null))
-        assertEquals("Update available", PlayUpdateCopy.status(PlayUpdateState.Available(1), true, false, null))
-        assertEquals("Downloading", PlayUpdateCopy.status(PlayUpdateState.Downloading(1, 0.5f), true, false, null))
-        assertEquals("Ready to restart", PlayUpdateCopy.status(PlayUpdateState.Ready(1), true, false, null))
-        assertEquals("Update cancelled", PlayUpdateCopy.status(PlayUpdateState.Failed(1, PlayUpdateCopy.CANCELLED), true, false, null))
-        assertEquals("A new version of Ahaarly is available", PlayUpdateCopy.AVAILABLE)
-        assertEquals("Update ready", PlayUpdateCopy.READY)
-        assertEquals("Update could not be installed", PlayUpdateCopy.FAILED)
+        assertEquals("Update required", PlayUpdateCopy.status(PlayUpdateState.Required(1, true), true, false, null))
     }
 
     @Test fun `UP-13 Play flow result codes`() {
@@ -94,12 +73,9 @@ class PlayUpdatePolicyTest {
     }
 
     @Test fun `UP-13 Play constants match the In-App Updates library`() {
+        assertEquals(1, PlayAvailability.NOT_AVAILABLE)
         assertEquals(2, PlayAvailability.AVAILABLE)
         assertEquals(3, PlayAvailability.IN_PROGRESS)
-        assertEquals(2, PlayInstall.DOWNLOADING)
-        assertEquals(11, PlayInstall.DOWNLOADED)
-        assertEquals(6, PlayInstall.CANCELED)
-        assertEquals(5, PlayInstall.FAILED)
         assertEquals(0, PlayUpdateType.FLEXIBLE)
         assertEquals(1, PlayUpdateType.IMMEDIATE)
     }
@@ -108,131 +84,96 @@ class PlayUpdatePolicyTest {
 class PlayUpdateFlowTest {
     private class FakePlay(var answer: PlayUpdateInfo? = null) : PlayUpdateSource {
         var asked = 0
-        var completed = 0
         override suspend fun info(): PlayUpdateInfo { asked++; return answer ?: error("Play unavailable") }
-        override fun complete() { completed++ }
     }
 
-    private class FakePrefs : PlayUpdatePrefs {
-        var last: Instant? = null
-        var dismissed: Int? = null
-        override suspend fun lastCheck() = last
-        override suspend fun recordCheck(at: Instant) { last = at }
-        override suspend fun dismissedVersionCode() = dismissed
-        override suspend fun dismiss(versionCode: Int) { dismissed = versionCode }
-    }
+    private val available = PlayUpdateInfo(PlayAvailability.AVAILABLE, 2300, immediateAllowed = true)
+    private val none = PlayUpdateInfo(PlayAvailability.NOT_AVAILABLE, 0, immediateAllowed = false)
 
-    private val now = Instant.parse("2026-12-19T10:00:00Z")
-    private val available = PlayUpdateInfo(PlayAvailability.AVAILABLE, 2300, flexibleAllowed = true, immediateAllowed = true)
+    private fun flow(play: FakePlay, events: MutableList<String> = mutableListOf()) =
+        PlayUpdateFlow(play, onEvent = { events += it })
 
-    private fun flow(play: FakePlay, prefs: FakePrefs = FakePrefs(), events: MutableList<String> = mutableListOf()) =
-        PlayUpdateFlow(play, prefs, clock = { now }, onEvent = { events += it })
-
-    @Test fun `UP-13 a fake Play drives the banner from available to ready to restarted`() = runBlocking {
-        val play = FakePlay(available)
+    @Test fun `UP-14 a newer version opens the Update Ahaarly screen, which starts Play's update`() = runBlocking {
         val events = mutableListOf<String>()
-        val flow = flow(play, events = events)
+        val flow = flow(FakePlay(available), events)
         flow.check(manual = false)
-        assertEquals(PlayUpdateState.Available(2300), flow.banner.first())
-
+        assertEquals(PlayUpdateState.Required(2300, immediateAllowed = true), flow.state.value)
         var started: Int? = null
-        flow.update { started = it; true }
-        assertEquals(PlayUpdateType.FLEXIBLE, started)
+        assertEquals(PlayUpdateRoute.IMMEDIATE, flow.update(serverRequired = false) { started = it; true })
+        assertEquals(PlayUpdateType.IMMEDIATE, started)
+        assertEquals(PlayUpdateState.Required(2300, true, message = null, autoStart = false), flow.state.value)
         flow.onFlowResult(PlayFlowResult.ACCEPTED)
-        assertEquals(PlayUpdateState.Downloading(2300, null), flow.state.value)
-        flow.onInstallState(PlayInstall.DOWNLOADING, 50, 200)
-        assertEquals(PlayUpdateState.Downloading(2300, 0.25f), flow.state.value)
-        flow.onInstallState(PlayInstall.DOWNLOADED, 200, 200)
-        assertEquals(PlayUpdateState.Ready(2300), flow.state.value)
-        flow.restart()
-        assertEquals(1, play.completed)
         assertEquals(listOf("available", "installed"), events)
     }
 
-    @Test fun `UP-13 cancelled at Play's prompt offers Try again, and so does a failure`() = runBlocking {
+    @Test fun `UP-14 a cancelled or failed update keeps the screen with Update`() = runBlocking {
         val events = mutableListOf<String>()
-        val flow = flow(FakePlay(available), events = events)
+        val flow = flow(FakePlay(available), events)
         flow.check(manual = false)
-        flow.update { true }
+        flow.update(serverRequired = false) { true }
         flow.onFlowResult(PlayFlowResult.CANCELLED)
-        assertEquals(PlayUpdateState.Failed(2300, "Update cancelled"), flow.state.value)
+        assertEquals(PlayUpdateState.Required(2300, true, "Update cancelled", autoStart = false), flow.state.value)
 
-        flow.update { true }
-        flow.onFlowResult(PlayFlowResult.ACCEPTED)
-        flow.onInstallState(PlayInstall.FAILED, 0, 0)
-        assertEquals(PlayUpdateState.Failed(2300, "Update could not be installed"), flow.state.value)
+        flow.check(manual = false)
+        assertEquals("coming back keeps the outcome and does not start again",
+            PlayUpdateState.Required(2300, true, "Update cancelled", autoStart = false), flow.state.value)
 
-        flow.update { false }
-        assertEquals(PlayUpdateState.Failed(2300, "Update could not be installed"), flow.state.value)
+        flow.update(serverRequired = false) { true }
+        flow.onFlowResult(PlayFlowResult.FAILED)
+        assertEquals("Update could not be installed", (flow.state.value as PlayUpdateState.Required).message)
+        flow.update(serverRequired = false) { false }
+        assertEquals("Update could not be installed", (flow.state.value as PlayUpdateState.Required).message)
         assertEquals(listOf("available", "cancelled", "failed", "failed"), events)
     }
 
-    @Test fun `UP-13 one update attempt at a time`() = runBlocking {
-        val flow = flow(FakePlay(available))
+    @Test fun `UP-14 the check runs on every start and foreground`() = runBlocking {
+        val play = FakePlay(none)
+        val flow = flow(play)
         flow.check(manual = false)
-        flow.update { true }
-        flow.onFlowResult(PlayFlowResult.ACCEPTED)
-        var startedAgain = false
-        flow.update { startedAgain = true; true }
-        assertFalse(startedAgain)
-    }
-
-    @Test fun `UP-13 Later hides that version code and a newer code shows again`() = runBlocking {
-        val play = FakePlay(available)
-        val prefs = FakePrefs()
-        val flow = flow(play, prefs)
         flow.check(manual = false)
-        flow.later()
-        assertEquals(2300, prefs.dismissed)
-        assertEquals(PlayUpdateState.Idle, flow.banner.first())
-        assertEquals("Settings still shows it", PlayUpdateState.Available(2300), flow.state.value)
-
-        play.answer = available.copy(versionCode = 2301)
-        flow.check(manual = true)
-        assertEquals(PlayUpdateState.Available(2301), flow.banner.first())
-
-        prefs.last = null
-        val restarted = flow(FakePlay(available), prefs)
-        restarted.check(manual = false)
-        assertEquals("the dismissal outlives the app", PlayUpdateState.Idle, restarted.banner.first())
-    }
-
-    @Test fun `UP-13 the automatic check runs once a day and is silent, the manual one says it failed`() = runBlocking {
-        val play = FakePlay(null)
-        val prefs = FakePrefs()
-        val flow = flow(play, prefs)
-        flow.check(manual = false)
-        assertNull(flow.checkError.value)
+        assertEquals(2, play.asked)
         assertEquals(PlayUpdateState.Idle, flow.state.value)
-        flow.check(manual = true)
-        assertEquals("Could not check for updates", flow.checkError.value)
-
-        play.answer = PlayUpdateInfo(PlayAvailability.NOT_AVAILABLE, 0, false, false)
-        flow.check(manual = true)
-        assertNull(flow.checkError.value)
-        assertTrue(flow.checked.value)
-        assertEquals(now, prefs.last)
-        val asked = play.asked
         play.answer = available
         flow.check(manual = false)
-        assertEquals("not due, so no new offer", PlayUpdateState.Idle, flow.state.value)
-        assertEquals(asked + 1, play.asked)
-    }
-
-    @Test fun `UP-13 back in the foreground with a downloaded update, Restart shows again`() = runBlocking {
-        val prefs = FakePrefs().apply { last = now }
-        val play = FakePlay(available.copy(installStatus = PlayInstall.DOWNLOADED))
-        val flow = flow(play, prefs)
+        assertTrue(flow.state.value is PlayUpdateState.Required)
+        play.answer = none
         flow.check(manual = false)
-        assertEquals(PlayUpdateState.Ready(2300), flow.banner.first())
+        assertEquals("installed elsewhere, the screen goes", PlayUpdateState.Idle, flow.state.value)
     }
 
-    @Test fun `UP-13 a required update runs the immediate flow or opens the listing`() = runBlocking {
-        var started: Int? = null
-        assertEquals(PlayUpdateRoute.IMMEDIATE, flow(FakePlay(available)).required { started = it; true })
-        assertEquals(PlayUpdateType.IMMEDIATE, started)
-        assertEquals(PlayUpdateRoute.LISTING, flow(FakePlay(available.copy(immediateAllowed = false))).required { true })
-        assertEquals(PlayUpdateRoute.LISTING, flow(FakePlay(null)).required { true })
-        assertEquals(PlayUpdateRoute.LISTING, flow(FakePlay(available)).required { false })
+    @Test fun `UP-14 no answer from Play never blocks; the manual check says it failed`() = runBlocking {
+        val flow = flow(FakePlay(null))
+        flow.check(manual = false)
+        assertEquals(PlayUpdateState.Idle, flow.state.value)
+        assertNull(flow.checkError.value)
+        flow.check(manual = true)
+        assertEquals("Could not check for updates", flow.checkError.value)
+        assertFalse(flow.checked.value)
+    }
+
+    @Test fun `UP-14 an update already in progress starts again on its own`() = runBlocking {
+        val play = FakePlay(available)
+        val flow = flow(play)
+        flow.check(manual = false)
+        flow.update(serverRequired = false) { true }
+        flow.onFlowResult(PlayFlowResult.CANCELLED)
+        play.answer = available.copy(availability = PlayAvailability.IN_PROGRESS)
+        flow.check(manual = false)
+        assertEquals(PlayUpdateState.Required(2300, true), flow.state.value)
+    }
+
+    @Test fun `UP-14 the listing when Play does not allow an immediate update`() = runBlocking {
+        val flow = flow(FakePlay(available.copy(immediateAllowed = false)))
+        flow.check(manual = false)
+        var started = false
+        assertEquals(PlayUpdateRoute.LISTING, flow.update(serverRequired = false) { started = true; true })
+        assertFalse(started)
+    }
+
+    @Test fun `UP-13 4 the server's 426 runs the immediate update or opens the listing`() = runBlocking {
+        assertEquals(PlayUpdateRoute.IMMEDIATE, flow(FakePlay(available)).update(serverRequired = true) { true })
+        assertEquals(PlayUpdateRoute.LISTING, flow(FakePlay(none)).update(serverRequired = true) { true })
+        assertEquals(PlayUpdateRoute.LISTING, flow(FakePlay(null)).update(serverRequired = true) { true })
+        assertEquals(PlayUpdateRoute.NONE, flow(FakePlay(none)).update(serverRequired = false) { true })
     }
 }

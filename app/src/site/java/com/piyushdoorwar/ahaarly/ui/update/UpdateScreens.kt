@@ -13,10 +13,10 @@ import com.piyushdoorwar.ahaarly.core.update.UpdateRequirement
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
-/** UP-12: no update banner in the site APK; updates come from Google Play. */
+/** UP-12, UP-14: the site APK has no in-app update, so it never shows the Update Ahaarly screen. */
 @Composable
 @Suppress("UNUSED_PARAMETER")
-fun UpdateBanner(updates: UpdateViewModel, modifier: Modifier = Modifier) = Unit
+fun RequiredUpdateGate(updates: UpdateViewModel): Boolean = false
 
 /** UP-10, UP-12: a server-required update opens ahaarly.com; no flavor installs an APK itself. */
 @Composable

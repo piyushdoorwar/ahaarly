@@ -14,14 +14,13 @@ import com.piyushdoorwar.ahaarly.core.update.PlayUpdateFlow
 import com.piyushdoorwar.ahaarly.core.update.PlayUpdateRoute
 import com.piyushdoorwar.ahaarly.core.update.PlayUpdateState
 import com.piyushdoorwar.ahaarly.data.update.PlayUpdateClient
-import com.piyushdoorwar.ahaarly.data.update.PlayUpdateStore
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** UP-13: Play's in-app update for the `play` flavor, plus the server's required-version gate (UP-10). */
+/** UP-14: every newer Play version must be installed before use; the server gate stays (UP-10). */
 class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as AhaarlyApp).container
     private val telemetry = container.telemetry
@@ -31,23 +30,18 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         backendVersion.currentRequirement())
 
     private val client = PlayUpdateClient(app)
-    private val flow = PlayUpdateFlow(client, PlayUpdateStore(app),
+    private val flow = PlayUpdateFlow(client,
         onEvent = { detail -> telemetry.recordFeature("update_action", "update", detail = detail) })
-    private val stopListening = client.listen(flow::onInstallState)
 
     val state: StateFlow<PlayUpdateState> = flow.state
-    val banner: StateFlow<PlayUpdateState> = flow.banner.stateIn(viewModelScope, SharingStarted.Eagerly, PlayUpdateState.Idle)
     val checking: StateFlow<Boolean> = flow.checking
 
-    /** UP-13 5: the Version row status beneath the installed version. */
+    /** UP-14 5: the Version row status beneath the installed version. */
     val status: StateFlow<String?> = combine(flow.state, flow.checked, flow.checking, flow.checkError) { s, checked, busy, error ->
         PlayUpdateCopy.status(s, checked, busy, error)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    init {
-        viewModelScope.launch { flow.check(manual = false) }
-    }
-
+    /** UP-14 1: MainActivity calls this on every start and return to the foreground. */
     fun onResume() {
         viewModelScope.launch { flow.check(manual = false) }
     }
@@ -56,29 +50,15 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { flow.check(manual = true) }
     }
 
-    fun update(launcher: ActivityResultLauncher<IntentSenderRequest>) {
-        viewModelScope.launch { flow.update { type -> client.start(type, launcher) } }
-    }
-
-    fun later() {
-        viewModelScope.launch { flow.later() }
-    }
-
-    fun restart() = flow.restart()
-
-    fun onFlowResult(resultCode: Int) = flow.onFlowResult(PlayFlowResult.fromCode(resultCode))
-
-    /** UP-13 4: Play's immediate update, or the Play listing when Play cannot offer one. */
-    fun updateRequired(launcher: ActivityResultLauncher<IntentSenderRequest>, openListing: () -> Unit) {
+    /** UP-14 3 and UP-13 4: Play's full-screen update, or the Play listing when Play cannot offer it. */
+    fun update(launcher: ActivityResultLauncher<IntentSenderRequest>, serverRequired: Boolean, openListing: () -> Unit) {
         viewModelScope.launch {
-            if (flow.required { type -> client.start(type, launcher) } == PlayUpdateRoute.LISTING) openListing()
+            if (flow.update(serverRequired) { type -> client.start(type, launcher) } == PlayUpdateRoute.LISTING) openListing()
         }
     }
 
+    fun onFlowResult(resultCode: Int) = flow.onFlowResult(PlayFlowResult.fromCode(resultCode))
+
     fun playStoreIntent(): Intent = Intent(Intent.ACTION_VIEW,
         "https://play.google.com/store/apps/details?id=com.piyushdoorwar.ahaarly".toUri())
-
-    override fun onCleared() {
-        stopListening()
-    }
 }

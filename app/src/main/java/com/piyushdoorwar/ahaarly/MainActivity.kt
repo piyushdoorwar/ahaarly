@@ -87,6 +87,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTheme
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import com.piyushdoorwar.ahaarly.ui.update.UpdateRequiredNotice
+import com.piyushdoorwar.ahaarly.ui.update.RequiredUpdateGate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -136,6 +137,8 @@ class MainActivity : ComponentActivity() {
                     BackupRecoveryScreen(backupStartup == BackupStartup.FAILED, backup::recover)
                     return@AhaarlyTheme
                 }
+                // UP-14: a newer version from Google Play is installed before the app is used.
+                if (RequiredUpdateGate(updates)) return@AhaarlyTheme
                 val authState by auth.state.collectAsStateWithLifecycle()
                 val updateRequired by updates.required.collectAsStateWithLifecycle()
                 when (val gate = authState) {

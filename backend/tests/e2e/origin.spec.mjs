@@ -35,7 +35,7 @@ function guardExternalRequests(page, baseURL) {
   return { unexpected, errors };
 }
 
-test("PB-08 / PB-09 / SU-03 / SU-04: home page hydrates download button, runs interactive review mock, and makes no unexpected external requests", async ({
+test("PB-08 / UP-14 / SU-03 / SU-04: home page links Google Play, runs interactive review mock, and makes no unexpected external requests", async ({
   page,
   baseURL,
 }) => {
@@ -47,12 +47,14 @@ test("PB-08 / PB-09 / SU-03 / SU-04: home page hydrates download button, runs in
   await expect(page.locator('a[href*="github.com/piyushdoorwar/ahaarly"]')).toHaveCount(0);
   await expect(page.getByText(/open source/i)).toHaveCount(0);
 
-  const primaryDownload = page.locator("[data-download]").first();
-  await expect(primaryDownload).toHaveAttribute(
-    "href",
-    "https://ahaarly.com/downloads/ahaarly-1.2.3.apk"
-  );
-  await expect(page.locator("[data-download-meta]").first()).toContainText("Version 1.2.3");
+  // UP-14 6: every home page install button opens the Google Play listing, never an APK.
+  await expect(page.locator("[data-download]")).toHaveCount(0);
+  const play = page.locator("[data-play-link]");
+  await expect(play).toHaveCount(3);
+  for (const link of await play.all()) {
+    await expect(link).toHaveAttribute("href", "https://play.google.com/store/apps/details?id=com.piyushdoorwar.ahaarly");
+  }
+  await expect(page.locator('a[href*="/downloads/"]')).toHaveCount(0);
 
   // WS-17: the site build uses vouchers; examples match the current review rows.
   await expect(page.getByText(/redeem a voucher or add credits/i)).toHaveCount(0);
@@ -86,7 +88,7 @@ test("SU-03 / SU-05a: a GitHub apk_url still links the site's own APK copy", asy
     version: "1.2.3",
     apk_url: "https://github.com/piyushdoorwar/ahaarly/releases/download/v1.2.3/ahaarly-1.2.3.apk",
   } }));
-  await page.goto("/");
+  await page.goto("/releases/");
   await expect(page.locator("[data-download]").first()).toHaveAttribute(
     "href",
     "https://ahaarly.com/downloads/ahaarly-1.2.3.apk"
@@ -96,14 +98,12 @@ test("SU-03 / SU-05a: a GitHub apk_url still links the site's own APK copy", asy
 for (const [scenario, manifest] of [
   ["missing version", {}],
 ]) {
-  test(`SU-03: ${scenario} leaves a local release link`, async ({ page, baseURL }) => {
+  test(`SU-03: ${scenario} leaves the Releases page link on its list`, async ({ page, baseURL }) => {
     guardExternalRequests(page, baseURL);
     await page.route("**/latest.json", (route) => route.fulfill({ json: manifest }));
-    await page.goto("/");
+    await page.goto("/releases/");
     const download = page.locator("[data-download]").first();
-    await expect(download).toHaveAttribute("href", "releases/");
-    await download.click();
-    await expect(page).toHaveURL(new URL("/releases/", baseURL).href);
+    await expect(download).toHaveAttribute("href", "#rel-list");
   });
 }
 
@@ -115,7 +115,7 @@ test("WS-09/10: APK activation acknowledges request without claiming completion 
     headers: { "Content-Disposition": 'attachment; filename="fixture.apk"' },
     body: "fixture",
   }));
-  await page.goto("/");
+  await page.goto("/releases/");
   const link = page.locator("[data-download]").first();
   await expect(link).toHaveAttribute("href", /ahaarly-1\.2\.3\.apk$/);
   await expect(page.locator("[data-download-meta]").first()).toContainText("Version 1.2.3");
@@ -148,11 +148,9 @@ test("WS-09/10: native no-JS download fallback remains a release link", async ({
   const context = await browser.newContext({ javaScriptEnabled: false });
   try {
     const page = await context.newPage();
-    await page.goto(new URL("/", baseURL).href);
+    await page.goto(new URL("/releases/", baseURL).href);
     const link = page.locator("[data-download]").first();
-    await expect(link).toHaveAttribute("href", "releases/");
-    await link.click();
-    await expect(page).toHaveURL(new URL("/releases/", baseURL).href);
+    await expect(link).toHaveAttribute("href", "#rel-list");
   } finally { await context.close(); }
 });
 

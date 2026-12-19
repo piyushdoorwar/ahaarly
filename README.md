@@ -68,7 +68,7 @@ flowchart TB
     end
 
     User --> UI
-    UI <-->|"play flavor only · In-App Updates API · flexible banner, immediate on 426 · nothing sent to Ahaarly"| PlayUpdate["Google Play on the phone"]
+    UI <-->|"play flavor only · In-App Updates API · every new version is a required immediate update · nothing sent to Ahaarly"| PlayUpdate["Google Play on the phone"]
     Core <-->|"Permissioned reads and confirmed writes"| HC["Android Health Connect"]
     UI <-->|"Google identity"| Google["Google sign-in"]
     Sync <-->|"Opt-in segments, snapshots and photos"| Drive["User's Google Drive appDataFolder"]
@@ -200,8 +200,10 @@ caps Android diagnostics with a Durable Object daily budget (80,000 points per d
 6 per minute per-IP rate limit. Inbound mail to `legal@`, `support@` and `privacy@ahaarly.com`
 is forwarded by Cloudflare Email Routing to the operator mailbox; nothing is sent from the domain.
 App updates come from Google Play: the `play` flavor asks Google Play on the phone through the
-In-App Updates API and sends nothing to Ahaarly, and the `site` flavor no longer checks
-`latest.json` or installs an APK itself; an API `426` opens Google Play or ahaarly.com (UP-12, UP-13).
+In-App Updates API on every start and sends nothing to Ahaarly, and any newer version must be
+installed before the app is used (UP-14). The `site` flavor no longer checks `latest.json` or
+installs an APK itself, and the website's install buttons open the Play listing. An API `426`
+opens Google Play or ahaarly.com (UP-12, UP-13, UP-10).
 The release jobs run `publish_android`, `prepare_site`, `site`, `verify`, then `publish_play`
 (Play internal track, from the GitHub release assets, off unless enabled); the `production`
 environment gates the signing and Play upload jobs.

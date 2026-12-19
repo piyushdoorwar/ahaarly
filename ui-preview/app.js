@@ -34,7 +34,6 @@ function initialUi() {
     chatDrafts: {}, remainingPhotos: [], referenceText: "", dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
     termsGate:state.signed&&state.previewRequiredTermsVersion?V.termsGate(state,"updated"):null,
     recoveryFixture: Boolean(state.deletionReceipt), draftDesign: true,
-    updateBanner: state.update === "available" && !state.installed
   };
 }
 let ui = initialUi();
@@ -3182,18 +3181,13 @@ function dispatch(action) {
       break;
     case "checkUpdates":
       simulate("updates", online => {
-        state.update = !online ? "failed" : state.installed ? "current" : "available";
-        ui.updateBanner = state.update === "available";
-        notify(!online ? "Could not check for updates" : state.installed ? "Up to date" : "Update available");
+        // UP-14: a newer version found by the check is a required update.
+        state.update = !online ? "failed" : state.installed ? "current" : "required";
+        notify(!online ? "Could not check for updates" : state.installed ? "Up to date" : "Update required");
       });
       break;
-    case "dismissUpdate": ui.updateBanner = false; break;
-    case "downloadUpdate":
-      state.update = "ready"; ui.updateBanner = true; close();
-      notify("Update ready");
-      break;
     case "install": {
-      state.installed = true; state.update = "current"; ui.updateBanner = false;
+      state.installed = true; state.update = "current"; delete ui.updateOutcome;
       close();
       if (ui.modal?.id === "barcode") lookup(ui.modal.data.code, ui.modal.data);
       notify("Ahaarly restarted on the new version");
