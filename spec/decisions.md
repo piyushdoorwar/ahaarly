@@ -2497,3 +2497,19 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   context, rejected). Terms impact: none (no new feature, data flow or AI output).
   Architecture impact: none (request assembly inside the app).
 
+
+## 2026-12-19 Terms and Privacy Policy move to version 19 December 2026 (TM-04, ON-04)
+
+- Decision: the operator approved the Terms and Privacy Policy edits that spec 39 requires
+  and chose a version bump. The Terms gain (1) in-app acceptance after reading the Terms to
+  the end (section 2), (2) Health Connect setup turning on health summaries for Claude
+  (section 7) and (3) Diagnostics and usage on by default and where to turn it off
+  (section 11). The Privacy Policy no longer says body and activity sharing is off by
+  default and names Settings > Diagnostics and usage. The visible version date is the
+  in-app acceptance version (ON-04), so it moves to 19 December 2026; the review date
+  (TM-05) is 2026-12-19. Why: the Health Connect default changes what Claude can read, so
+  the change is material rather than editorial.
+- Not built yet: the server Terms record and the re-acceptance prompt for existing users
+  (GA-05d, GA-05e). Until they ship, the new version applies to first acceptance on a new
+  install and does not prompt existing installs. Play Health Connect and data-safety
+  declarations must match the new text (operator task).
