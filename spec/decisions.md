@@ -2585,3 +2585,15 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   path and the `latest.json` read leave the update data flow, and a Google Play on-device
   boundary is added in the `play` flavor (ARCH-01). Telemetry: `update_action` stays and the
   Play flow reuses it; `update_error` hash_mismatch is no longer emitted.
+
+## 2026-12-19 A food chosen from My Foods reads as one quiet done-line (MP-73, LK-10)
+
+- Observed: on the phone, adding a food with + then Select food showed the sentence "From My
+  Foods. Review before saving." as plain body text, while Claude's own My Foods lookup shows
+  the quiet line "Checked your saved foods" with a done tick. The two looked unrelated.
+- Decision: the local reply becomes the line "From My Foods" with the same tick, size and
+  colour (LK-10), without "Review before saving". The proposal card below it is still the
+  review and still gates the write (CF-11), so nothing about the safety rule changes. Old
+  stored replies show the new line without any data migration. Enter manually, From your
+  meal plan and Read from label are unchanged for now and tracked as MP-Q-LINE. Terms impact:
+  none (wording and layout only). Architecture impact: none. Code is not built yet.

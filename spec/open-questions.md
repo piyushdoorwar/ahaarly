@@ -232,3 +232,5 @@ subscription later.
 | MF-Q6b | Require name, portion, calories, protein, total carbohydrate, and total fat. Zero is valid and unknown optional fields stay blank. | 13 |
 | MF-Q8, MF-Q10 | Include foods in whole-app backup. Suggest saving a recognizable branded item or repeat food once per conversation. | 13 |
 | CHAT-Q2, CHAT-Q3 | Copy on an explicit request with a resolved target. Deletion uses the existing review and removes the approved entry from both the local log and Health Connect. | 14 |
+
+| MP-Q-LINE | After "From My Foods" became a quiet done-line without "Review before saving" (25 MP-73, 2026-12-19), should the other local replies match: "Entered by you." (Enter manually), "From your meal plan." and "Read from label."? They still end with "Review before saving." | Open |

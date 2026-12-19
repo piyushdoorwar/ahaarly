@@ -139,8 +139,11 @@ before it is built in Compose.
   above the reply in `labelMedium` `muted` with the IC-05 done glyph sums them up, grouping
   repeats with a count ("Checked your saved foods, read 3 foods"). Tapping it expands the
   list of steps, one per line, each with its status glyph; a failed step shows in `warning`.
-  The line is collapsed by default and nothing about it is sent to Claude. *(test: repeated
-  steps of the same kind group into one entry with their count)*
+  The line is collapsed by default and nothing about it is sent to Claude. The local reply of
+  a food chosen from My Foods with the + menu (25 MP-73) uses the same line, "From My Foods",
+  with the same glyph, size and colour and nothing to expand, so both ways of using a saved
+  food look alike. *(test: repeated steps of the same kind group into one entry with their
+  count; the My Foods local reply renders as this line)*
 - LK-11 **Badges and meters.**
   - A badge is a pill: full radius, `labelSmall`, 2dp by 8dp padding, an optional 12dp icon.
     Tones: neutral (`surfaceRaised` with `muted`), good (`primaryTint` with `accent`), check
