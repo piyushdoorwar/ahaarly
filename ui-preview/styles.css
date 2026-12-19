@@ -486,16 +486,14 @@
 }
 .photo-view { --icon-button-on-dark: var(--onScrim); }
 .with-band { padding-top: 0; }
+/* LK-54: the page band is one flat bandStart fill with no decorative shapes. */
 .page-band {
-  isolation: isolate; position: relative; overflow: hidden; flex: none;
+  position: relative; flex: none;
   display: flex; align-items: center; gap: 4px;
-  margin: 8px -8px 0; padding: 8px; border-radius: 20px;
+  margin: 8px -8px 0; padding: 8px; border-radius: 16px;
   --icon-button-on-dark: var(--onBand);
-  color: var(--onBand); background: linear-gradient(120deg, var(--bandStart), var(--bandEnd));
+  color: var(--onBand); background: var(--bandStart);
 }
-.page-band::before, .page-band::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
-.page-band::before { width: 90px; aspect-ratio: 1; right: -40px; bottom: -66px; border: 10px solid var(--bandHighlight); }
-.page-band::after { width: 64px; aspect-ratio: 1; right: 55px; top: -44px; border: 1px solid var(--onBand); background: var(--primaryTint); opacity: .15; }
 .band-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 360px) { .page-band { margin-inline: 0; } }
 .page-band .icon-button { color: inherit; }
@@ -504,7 +502,6 @@
 :is(.app-header h1, .page-band h1, .dialog-header h2, .large) { letter-spacing: -.35px; }
 :is(.headline, .dashboard-amount) { letter-spacing: -.55px; }
 .dashboard-amount small { letter-spacing: 0; }
-.page-band h1 span { color: var(--bandHighlight); }
 .page-band p { margin: 2px 0 0; opacity: .85; font-size: 14px; line-height: 20px; }
 .pinned-header {
   position: absolute; z-index: 2; inset: 0 0 auto; background: var(--background);

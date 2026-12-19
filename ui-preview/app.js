@@ -1051,11 +1051,10 @@ function draw() {
   const body = add(el("div", "body" + (view.chat ? " chat-body" : "")), view.children.map(block));
   body.dataset.page = screenKey;
   if (view.band) {
-    const [first, ...rest] = view.title.split(" ");
     const band = add(el("header", "page-band"), [
       view.back !== false && act("icon-button", "Back", ["back"], [labelIcon("back")]),
       add(el("div", "band-copy"), [
-        add(el("h1", "", first), [rest.length && el("span", "", " " + rest.join(" "))]),
+        el("h1", "", view.title),
         el("p", "", view.band)
       ]),
       view.actions?.length && add(el("div", "header-actions"), view.actions.map(block))

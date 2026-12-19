@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,16 +40,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyShapeTokens
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
@@ -63,32 +57,16 @@ internal fun LazyListScope.pageBand(
     item(key = "page-band") {
         val colors = LocalAhaarlyColors.current
         val shape = AhaarlyShapeTokens.band
-        Box(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.s).clip(shape)) {
-            Canvas(Modifier.matchParentSize()) {
-                drawRect(Brush.linearGradient(listOf(colors.bandStart, colors.bandEnd),
-                    start = Offset.Zero, end = Offset(size.width, size.width * 0.577f)))
-                val highlight = colors.bandHighlight
-                val right = size.width
-                drawCircle(highlight, 40.dp.toPx(), Offset(right + 19.dp.toPx(), size.height + 32.dp.toPx()),
-                    style = Stroke(10.dp.toPx()))
-                drawCircle(colors.primaryTint.copy(alpha = .15f), 42.dp.toPx(), Offset(right - 83.dp.toPx(), -32.dp.toPx()))
-                drawCircle(colors.onBand.copy(alpha = .2f), 24.dp.toPx(), Offset(right + 2.dp.toPx(), 19.dp.toPx()),
-                    style = Stroke(1.dp.toPx()))
-                val glow = Offset(0f, 0f)
-                drawCircle(Brush.radialGradient(listOf(highlight.copy(alpha = .1f), highlight.copy(alpha = 0f)),
-                    center = glow, radius = 64.dp.toPx()), 64.dp.toPx(), glow)
-            }
+        // LK-54: one flat bandStart fill, no gradient, rings, disc or glow, and a one-colour title.
+        Box(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.s).clip(shape).background(colors.bandStart, shape)) {
             CompositionLocalProvider(LocalContentColor provides colors.onBand, LocalHeaderIconColor provides colors.onBand) {
                 Row(Modifier.fillMaxWidth().padding(AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                     verticalAlignment = Alignment.CenterVertically) {
                     // NV-02: a tab's own screen is a destination and has no Back arrow.
                     if (onBack != null) HeaderIcon(AppIcons.back, "Back", onBack)
                     CompactInfoGroup(Modifier.weight(1f)) {
-                        Text(buildAnnotatedString {
-                            append(title.substringBefore(' '))
-                            val rest = title.substringAfter(' ', "")
-                            if (rest.isNotEmpty()) withStyle(SpanStyle(color = colors.bandHighlight)) { append(" $rest") }
-                        }, Modifier.semantics { heading() }, color = colors.onBand, style = MaterialTheme.typography.titleLarge)
+                        Text(title, Modifier.semantics { heading() }, color = colors.onBand,
+                            style = MaterialTheme.typography.titleLarge)
                         Text(description, color = colors.onBand.copy(alpha = .85f),
                             style = MaterialTheme.typography.bodyMedium)
                     }

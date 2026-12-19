@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object AhaarlyShapeTokens {
-    val band = RoundedCornerShape(20.dp)
+    val band = RoundedCornerShape(16.dp) // LK-54, LK-57
     val pill = RoundedCornerShape(percent = 50)
     val swatch = RoundedCornerShape(3.dp)
 }
