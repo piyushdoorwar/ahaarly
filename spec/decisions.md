@@ -2542,3 +2542,23 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   together with the release asset merge (`:app:mergeSiteReleaseAssets
   :app:generateSiteReleaseLintVitalReportModel`, and the same for Play), which fails on this
   mistake without signing keys. The release ships as v0.22.2 (RL-23). Terms impact: none.
+
+## 2026-12-19 Play in-app updates for the `play` flavor (UP-13)
+
+- Observed: after v0.22.2 was published, the app installed from Play showed no update option.
+  The `play` flavor has no updater (UP-09), so a new version reached the phone only through
+  the Play Store.
+- Decision: add UP-13, planned and not built. The `play` flavor uses Google Play's In-App
+  Updates API: a flexible update banner by default (check at most daily, Later per version
+  code, Restart when downloaded), Play's immediate flow only for the UP-10 minimum-version
+  gate, and a link to the Play listing when Play cannot offer an immediate update. The
+  version comes from Play on the phone; nothing is sent to Ahaarly. Why: the in-app prompt
+  is what Play users expect, and it covers the fix-release case (a broken build) without a
+  GitHub download. Alternatives: let Play auto-update only (rejected: slow and not under
+  Ahaarly's control after a bad build); force immediate for every update (rejected: blocks
+  the app for a routine patch); reuse the `latest.json` banner with a Play link (rejected:
+  a second, weaker prompt that cannot install). UP-12 (removing the GitHub updater) is
+  unchanged and still open (UP-Q1).
+- Terms impact: when built, name Google Play as the source of in-app updates in section 10.
+  Privacy Policy: one line. Architecture impact: new `playImplementation` dependency and
+  an on-device Google Play trust boundary; diagrams and README change with the code (ARCH-01).

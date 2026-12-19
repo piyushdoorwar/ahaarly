@@ -183,8 +183,8 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 - UP-09 Two product flavors in one `distribution` dimension, with the same application ID
   and the same `versionCode` and `versionName` for a release tag: `site` (the APK on the
   site, with the updater and `REQUEST_INSTALL_PACKAGES`) and `play` (the AAB for Google
-  Play, without the updater, its Settings section, or that permission, since Play updates
-  apps itself). Both are signed with the same app signing key (RL-14), so either can
+  Play, without the GitHub updater, its Settings section, or that permission, since Play
+  updates apps itself; it prompts through Play's own in-app update, UP-13). Both are signed with the same app signing key (RL-14), so either can
   update the other. *(test: the `play` merged manifest has no `REQUEST_INSTALL_PACKAGES`
   and no updater component)*
 
@@ -196,8 +196,9 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   1. Remove the in-app updater and its pieces: the update banner, **Check for updates** in
      Settings > About, the update download and install flow, `REQUEST_INSTALL_PACKAGES` and
      the install-source handling (UP-01..UP-08, ST update rows, preview fixtures).
-  2. Updates come from the Play Store automatically. The app may show a version-gate notice
-     for a build that is too old (RL-24) that points to the Play listing, not to a download.
+  2. Updates come from the Play Store automatically, with the in-app prompt of UP-13. The app
+     may show a version-gate notice for a build that is too old (RL-24) that points to the
+     Play listing, not to a download.
   3. Stop publishing the APK as an in-app update asset; what happens to the website's
      Download button and to the existing `site` APK installs is open (UP-Q1).
   4. Update the specs, Settings, the privacy text, the architecture diagrams (ARCH-01: the
@@ -206,6 +207,60 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   Do this as its own change after the Play track is the confirmed distribution; nothing
   here is built yet. *(test, when built: no updater component, banner or install
   permission in any flavor's merged manifest)*
+
+- UP-13 **Planned, not built (operator 2026-12-19): the `play` flavor offers the update
+  inside the app through Google Play's In-App Updates API.** I installed from Play, saw no
+  update option, and the update arrives only when I open the Play Store. The `play` flavor
+  asks Play whether a newer version exists and, if so, lets me update without leaving Ahaarly.
+  The `site` flavor keeps its own updater (UP-01..UP-08) unchanged until UP-12 is built.
+  1. **Where.** The `play` flavor only, through the Play `AppUpdateManager` (the library is a
+     `playImplementation` dependency, so the `site` APK carries none of it). It sends nothing
+     to Ahaarly or `ahaarly.com`; Google Play on the phone decides whether an update is
+     available. A build not installed by Play (a debug build, a sideload, a phone without Play)
+     reports no update and shows nothing.
+  2. **When.** On app start in the foreground, at most once every 24 hours (the UP-01
+     cadence, kept in DataStore), and on demand from Settings > About. A failed or unavailable
+     check is silent except on the manual check, which says "Could not check for updates".
+  3. **Flexible by default.** When Play reports an update and allows a flexible update, the
+     quiet banner of UP-03 appears ("A new version of Ahaarly is available", **Update** and
+     **Later**; Later hides it for that version code, a newer one shows it again). **Update**
+     starts Play's flexible flow: Play asks for consent, the download runs in the background
+     with progress in the banner, and I keep using the app. When it has downloaded the banner
+     reads "Update ready" with **Restart**, which installs and reopens Ahaarly. If the app
+     returns to the foreground with an update already downloaded but not installed, the
+     **Restart** banner shows again. Cancelled at Play's prompt: "Update cancelled" with
+     **Try again**. Any other failure: "Update could not be installed" with **Try again**.
+     One update attempt at a time.
+  4. **Immediate only when required.** A build below the manifest minimum or an API `426`
+     (UP-10, RL-24) uses Play's immediate flow in place of the UP-10 APK flow: a full-screen
+     update that must finish before the app is used, beside the locally editable profile while
+     sync is paused. If Play does not allow an immediate update (no newer version has reached
+     this phone yet), the same **Update required** screen opens the app's Play listing
+     instead of a download. An update priority from Play alone never forces an immediate
+     update.
+  5. **Settings > About (`play`).** The Version row shows the installed version with its
+     status ("Up to date", "Update available", "Downloading", "Ready to restart") and the
+     refresh icon of UP-03a that runs the check. There is no automatic-check switch, because
+     the check reads Play on the phone and sends no data to Ahaarly. The **Update** action
+     uses the same flow as the banner (UP-04b: both entry points show one state).
+  6. **Policy in plain Kotlin.** The due check, the once-per-version dismissal, the choice
+     between flexible, immediate, listing and nothing (from Play's availability, the update
+     types it allows and the UP-10 gate), and the status-to-message mapping live in `core/`
+     with no Android imports; a thin Play wrapper behind an interface calls the library.
+  7. **Impact.** Terms: section 10 already names Google; the Terms name Google Play as the
+     source of in-app updates when this is built. Privacy Policy: one line that updates come
+     from Google Play and no data is sent to Ahaarly for them. Architecture (ARCH-01): a new
+     dependency and an on-device trust boundary (Google Play) in the `play` flavor; update the
+     draw.io source, the SVG and the README reference in the same change and verify against
+     the code. The dependency version comes from the official release page when it is added
+     (CLAUDE.md), never from memory.
+  *(test: due check; dismissal per version code and a newer code showing again; flexible,
+  immediate, listing and nothing from availability, allowed types and the UP-10 gate; the
+  status messages; a fake Play wrapper driving the banner from available to ready to
+  restarted, and through cancelled and failed; the `play` merged manifest keeps no
+  `REQUEST_INSTALL_PACKAGES` and the `site` APK has no Play update classes. Device: with an
+  older build installed from Play and a newer one on the internal track, open the app, see
+  the banner, update, restart and keep existing data.)*
 
 - UP-10 **The site APK carries phone CPU libraries only.** Measured 2026-12-17 on the
   v0.19.2 sources: the universal site release APK is 77.99 MB, of which the ML Kit OCR and
