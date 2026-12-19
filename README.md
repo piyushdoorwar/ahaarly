@@ -52,13 +52,14 @@ The following diagram shows the deployed service topology and the application pa
 flowchart TB
     User["Android user"]
     Operator["Operator browser / MCP client"]
+    Mailbox["Operator mailbox · verified forwarding destination"]
     Visitor["Website visitor / updater"]
 
     subgraph Device["Android · local-first trust boundary"]
         UI["Compose UI · chat, My Foods, dashboard, meal planner"]
         Core["Kotlin skills · OCR / barcode, local chat proposals, tool validation and review"]
         Data["Room · private log, chats, foods, plans / preferences, usage"]
-        Keys["DataStore · Tink / Android Keystore"]
+        Keys["DataStore · Tink / Android Keystore · scoped credits display cache"]
         Sync["WorkManager · incremental Drive backup"]
         UI <--> Core
         Core <-->|"Local proposals, including no-AI barcode scans"| Data
@@ -74,7 +75,8 @@ flowchart TB
     subgraph CF["Cloudflare edge"]
         Edge["DNS / HTTPS / routing"]
         Access["Zero Trust Access · admin and MCP"]
-        Worker["Telemetry Worker · /telemetry/*"]
+        Worker["Telemetry Worker · /telemetry/* · Durable Object 80k points/day Android budget · rate limit 6/min per IP"]
+        MailRt["Email Routing · legal@, support@, privacy@ · receive only"]
         Engine["Workers Analytics Engine"]
         Logs["Workers Logs"]
         Edge --> Access
@@ -84,7 +86,9 @@ flowchart TB
     end
 
     Core <-->|"Session-authenticated account / catalog APIs"| Edge
-    UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes not deployed"| Edge
+    UI -->|"POST /api/v1/auth/nonce before Google sign-in, also web delete-account page"| Edge
+    MailRt -->|"Forward inbound mail"| Mailbox
+    UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes deployed, hosted AI paused until the key is set"| Edge
     UI -->|"Explicit reply reports"| Edge
     UI -->|"Scrubbed app diagnostics and anonymous AI summaries"| Worker
     Visitor --> Edge
@@ -93,28 +97,30 @@ flowchart TB
     subgraph AWS["AWS Lightsail · Sydney · Docker Compose"]
         Tunnel["cloudflared tunnel connector"]
         API["◆ .NET 10 API · public site and release files"]
-        Identity["Account, session, admission, report and deletion services"]
+        Identity["Account, session, admission, report and deletion services · single-use auth nonce"]
+        Caches["In-process caches · auth nonces, voucher / catalog draft / admin form idempotency, health probe 5s"]
         Catalog["Barcode lookup · reviewed catalog and draft intake"]
         Admin["Protected admin · catalog review / accounts / reports / MCP"]
-        HostedAI["Hosted AI / credits code · not deployed (spec 24)"]
+        HostedAI["Hosted AI / credits · deployed, paused until the hosted key is set (spec 24)"]
         PG[("PostgreSQL 17 · identity and catalog schemas · sealed operator AI keys / AI check records")]
         Tunnel --> API
         API --> Identity
+        API --- Caches
         API --> Catalog
         API --> Admin
         Identity --> PG
         Catalog --> PG
         Admin --> PG
         API -.-> HostedAI
-        HostedAI -.->|"Credits schema: ledger, rate card, vouchers · not deployed"| PG
+        HostedAI -.->|"Credits schema: ledger, rate card, vouchers · deployed"| PG
     end
 
     Edge -->|"Public and app API routes"| Tunnel
     Access -->|"Authenticated operator routes"| Tunnel
     Identity -->|"Verify Google ID tokens"| Google
     Admin -.->|"Admin-only AI check · product data only · operator key (setup pending)"| Claude
-    Core -.->|"Implemented in Android · Ahaarly session; route pending deployment"| Edge
-    HostedAI -.->|"Proxy stream · Ahaarly key; pending deployment"| Claude
+    Core -.->|"Implemented in Android · Ahaarly session; route deployed, paused until the hosted key is set"| Edge
+    HostedAI -.->|"Streaming proxy · 504 on upstream timeout · Ahaarly key; paused until the key is set"| Claude
     HostedAI -.->|"Planned phase 2 · verify and consume Play purchases"| PlayBilling["Google Play Billing"]
     API -->|"Authenticated backend / VM / DB metrics"| Worker
     Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
@@ -122,14 +128,15 @@ flowchart TB
     Grafana -.->|"Alert rule definitions (OB-L6) · email activation pending"| Operator
 
     subgraph Delivery["Build, release and recovery"]
-        Actions["GitHub Actions · CI / tagged release"]
+        Actions["GitHub Actions · CI / tagged release · production environment gates signing"]
         Releases["GitHub Releases · signed APK / AAB"]
         GHCR["GHCR · tested backend image"]
         S3["Private S3 · deploy bundles / DB backups"]
         SSM["AWS Systems Manager · deploy / migrate"]
-        Play["Google Play · internal testing (PL-10, off until DS-24 enforced)"]
+        Play["Google Play · internal track (PL-10, off until enabled)"]
         Actions --> Releases
-        Actions -.->|"Upload-key signed AAB · inactive"| Play
+        Actions -.->|"publish_play job · production environment · after verify · inactive"| Play
+        Releases -.->|"Upload-key signed AAB and mapping from release assets"| Play
         Actions --> GHCR
         Actions --> S3
         Actions --> SSM
@@ -138,6 +145,7 @@ flowchart TB
     end
 
     SSM -->|"Staged rollout and readiness"| API
+    %% Release job chain: publish_android -> prepare_site -> site -> verify -> publish_play; the production environment gates the android (signing) and publish_play jobs.
     Releases -->|"Verified website APK publication"| API
     PG -->|"Backup / restore via host tooling"| S3
 
@@ -158,9 +166,9 @@ flowchart TB
     class Core kotlin
     class Claude claude
     class Google,Drive google
-    class Edge,Access,Worker,Engine,Logs,Tunnel cloudflare
+    class Edge,Access,Worker,Engine,Logs,Tunnel,MailRt cloudflare
     class SSM aws
-    class API,Identity,Catalog,Admin dotnet
+    class API,Identity,Catalog,Admin,Caches dotnet
     class PG postgres
     class Releases,GHCR github
     class Play google
@@ -182,7 +190,17 @@ that admin-only call sends product data, never account data, and stays off until
 secret and key are set. The telemetry path is separate
 from user-submitted reports; its allow-listed metrics exclude raw chat, nutrition and
 health values, photos and credentials. Access-protected operator mutations remain
-subject to origin authorization and protected POST checks.
+subject to origin authorization and protected POST checks. Before Google sign-in the
+Android app and the web delete-account page fetch a single-use nonce from
+`POST /api/v1/auth/nonce`; the ID token carries it and the API consumes it. The API also keeps
+small in-process caches (auth nonces, idempotency keys for voucher redemption, catalog drafts
+and admin forms, and a 5-second health probe), which reset on restart. The Telemetry Worker
+caps Android diagnostics with a Durable Object daily budget (80,000 points per day) and a
+6 per minute per-IP rate limit. Inbound mail to `legal@`, `support@` and `privacy@ahaarly.com`
+is forwarded by Cloudflare Email Routing to the operator mailbox; nothing is sent from the domain.
+The release jobs run `publish_android`, `prepare_site`, `site`, `verify`, then `publish_play`
+(Play internal track, from the GitHub release assets, off unless enabled); the `production`
+environment gates the signing and Play upload jobs.
 
 **Catalog workflow.** Scan or look up a product in My Foods and the reviewed catalog.
 For unknown packs, use label capture and user review; eligible contributions enter a

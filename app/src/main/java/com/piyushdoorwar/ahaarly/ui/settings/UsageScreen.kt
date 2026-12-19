@@ -53,6 +53,7 @@ import com.piyushdoorwar.ahaarly.core.credits.formatCreditAmount
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.usage.UsageBucket
 import com.piyushdoorwar.ahaarly.core.usage.UsageCall
+import com.piyushdoorwar.ahaarly.core.usage.UsageFeature
 import com.piyushdoorwar.ahaarly.core.usage.UsagePeriod
 import com.piyushdoorwar.ahaarly.core.usage.UsageSummary
 import com.piyushdoorwar.ahaarly.ui.components.SegmentedBar
@@ -64,36 +65,21 @@ import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.components.SwatchRow
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val count = NumberFormat.getIntegerInstance()
-private fun tokens(value: Long) = count.format(value)
-private fun purposeLabel(purpose: String) = when (purpose) {
-    "chat" -> "Chat"
-    "my_food" -> "My Foods"
-    "chat_label_text" -> "Chat · label OCR text"
-    "chat_label_image" -> "Chat · label image"
-    "my_food_label_text" -> "My Foods · label OCR text"
-    "my_food_label_image" -> "My Foods · label image"
-    "barcode_web_search" -> "Barcode web search (tokens only)"
-    "title" -> "Chat titles"
-    else -> purpose.replace('_', ' ').replaceFirstChar(Char::uppercase)
-}
-
-/** UL-02, UL-07, HA-72: period selector, headline credits and tokens, tokens over time, token mix, purpose, then the calls. */
+/** UL-09, UL-07, HA-72: period selector, credits used, credits over time, where credits went, then the requests. No model names or tokens. */
 @Composable
 fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val rows by vm.usage.collectAsStateWithLifecycle()
+    val credits by vm.credits.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val clearFeedback by vm.usageClear.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshCredits() }
     var period by rememberSaveable { mutableStateOf(UsagePeriod.WEEK) }
-    var showFeatures by rememberSaveable { mutableStateOf(false) }
     var showCalls by rememberSaveable { mutableStateOf(false) }
     var usageOptions by rememberSaveable { mutableStateOf(false) }
     var clearRequested by remember { mutableStateOf(false) }
@@ -144,7 +130,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         item {
             SettingsStatusCard {
                 val amount = when {
-                    summary.calls.isEmpty() -> "No recorded calls"
+                    summary.calls.isEmpty() -> "No AI requests yet"
                     summary.creditedCalls == 0 -> "—"
                     else -> "${formatCreditAmount(summary.creditsMicro)} credits"
                 }
@@ -161,50 +147,36 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         usageOptions = true
                     }
                 }
+                val supporting = listOfNotNull(
+                    summary.calls.size.takeIf { it > 0 }?.let { "$it ${if (it == 1) "AI request" else "AI requests"}" },
+                    credits.summary?.let { "Balance ${it.balanceCredits} credits" },
+                ).joinToString(" · ")
+                if (supporting.isNotEmpty()) Text(supporting, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 if (summary.uncreditedCalls > 0) {
                     Text(
-                        "${summary.uncreditedCalls} ${if (summary.uncreditedCalls == 1) "call has" else "calls have"} no credit record yet.",
+                        "${summary.uncreditedCalls} ${if (summary.uncreditedCalls == 1) "request is" else "requests are"} still being counted.",
                         color = colors.muted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
-                    Column(Modifier.weight(1f)) { Headline("Tokens", tokens(summary.mix.total)) }
-                    Column(Modifier.weight(1f)) { Headline("Calls", summary.calls.size.toString()) }
-                }
             }
         }
-        item { TokenBars(summary.buckets, period, zone) }
+        item { CreditBars(summary.buckets, period, zone) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text("Token mix", style = MaterialTheme.typography.titleMedium)
-                val mix = summary.mix
-                val parts = listOf(
-                    Triple(colors.series1, "Input", mix.input), Triple(colors.series2, "Output", mix.output),
-                    Triple(colors.series3, "Cache write", mix.cacheWrite), Triple(colors.series4, "Cache read", mix.cacheRead),
-                )
-                SegmentedBar(parts.map { it.first to it.third.toDouble() },
-                    parts.joinToString { "${it.second} ${tokens(it.third)} tokens" })
-                parts.forEach { (color, label, value) ->
-                    val share = if (mix.total > 0) (value * 100.0 / mix.total).roundToInt() else 0
-                    SwatchRow(color, label, tokens(value), "$share%")
+                Text("Where credits went", style = MaterialTheme.typography.titleMedium)
+                val swatches = listOf(colors.series1, colors.series2, colors.series3, colors.series4)
+                val parts = summary.byFeature
+                SegmentedBar(parts.mapIndexed { index, part -> swatches[index] to part.creditsMicro.toDouble() },
+                    parts.joinToString { "${it.feature.label} ${formatCreditAmount(it.creditsMicro)} credits" })
+                parts.forEachIndexed { index, part ->
+                    val share = if (summary.creditsMicro > 0) (part.creditsMicro * 100.0 / summary.creditsMicro).roundToInt() else 0
+                    SwatchRow(swatches[index], part.feature.label, formatCreditAmount(part.creditsMicro), "$share%")
                 }
             }
         }
-        if (summary.byPurpose.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-                SettingsDisclosure("Usage by feature", showFeatures) { showFeatures = !showFeatures }
-                if (showFeatures) summary.byPurpose.forEach { part ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = AhaarlySpacing.xs)) {
-                        Text(purposeLabel(part.purpose), Modifier.weight(1f).alignByBaseline())
-                        Text("${part.calls} ${if (part.calls == 1) "call" else "calls"} · ${tokens(part.tokens)}",
-                            Modifier.alignByBaseline(), color = colors.muted, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
-                    }
-                }
-            }
-        }
-        if (summary.calls.isNotEmpty()) item { SettingsDisclosure("API call history", showCalls) { showCalls = !showCalls } }
-        else item { Text("No Claude calls in this period.", color = colors.muted) }
+        if (summary.calls.isNotEmpty()) item { SettingsDisclosure("Request history", showCalls) { showCalls = !showCalls } }
+        else item { Text("No AI requests in this period.", color = colors.muted) }
         if (showCalls) summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
             item(key = "day-$day") {
                 Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelMedium,
@@ -214,15 +186,12 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 Column {
                     BetweenRowsDivider(index, modifier = Modifier.padding(bottom = AhaarlySpacing.s))
                     Row(Modifier.fillMaxWidth()) {
-                        Text("${Instant.ofEpochMilli(call.at).atZone(zone).format(time)} · ${purposeLabel(call.purpose)}",
-                            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Text(tokens(call.total), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
-                    }
-                    Text("${call.model} · in ${tokens(call.input)} · out ${tokens(call.output)} · cache ${tokens(call.cacheRead)}",
-                        color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                    call.creditsMicro?.let { credits ->
-                        Text("${formatCreditAmount(credits)} credits",
-                            color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
+                        Text("${Instant.ofEpochMilli(call.at).atZone(zone).format(time)} · ${UsageFeature.of(call.purpose).label}",
+                            Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.bodyMedium)
+                        val credit = call.creditsMicro
+                        Text(if (credit != null) "${formatCreditAmount(credit)} credits" else "Counting",
+                            Modifier.alignByBaseline(), color = if (credit != null) colors.ink else colors.muted,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                     }
                 }
             }
@@ -242,7 +211,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         onDismissRequest = vm::cancelUsageClear, title = { Text("Clear usage log?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text("This removes all saved API usage rows.")
+                Text("This clears the usage history on this phone. Your credits and food logs stay as they are.")
                 if (clearFeedback.busy) Text("Clearing…",
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 clearFeedback.error?.let {
@@ -267,35 +236,25 @@ internal fun UsageClearCancel(onClick: () -> Unit, enabled: Boolean) {
     TextButton(onClick = onClick, enabled = enabled, modifier = modifier) { Text("Cancel") }
 }
 
+/** UL-09: one-colour columns of settled credits, recessive baseline, peak labelled, tap a column to read it. */
 @Composable
-private fun Headline(label: String, value: String) {
-    val colors = LocalAhaarlyColors.current
-    CompactInfoGroup {
-        Text(label, color = colors.muted, style = MaterialTheme.typography.labelMedium)
-        Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-            color = colors.ink)
-    }
-}
-
-/** UL-02: one-colour columns, recessive baseline, peak labelled, tap a column to read it. */
-@Composable
-private fun TokenBars(buckets: List<UsageBucket>, period: UsagePeriod, zone: ZoneId) {
+private fun CreditBars(buckets: List<UsageBucket>, period: UsagePeriod, zone: ZoneId) {
     val colors = LocalAhaarlyColors.current
     var selected by remember(period) { mutableStateOf<Int?>(null) }
-    val peak = buckets.maxOfOrNull { it.tokens } ?: 0L
-    val peakIndex = buckets.indexOfFirst { it.tokens == peak && peak > 0 }
+    val peak = buckets.maxOfOrNull { it.creditsMicro } ?: 0L
+    val peakIndex = buckets.indexOfFirst { it.creditsMicro == peak && peak > 0 }
     val format = DateTimeFormatter.ofPattern(if (period == UsagePeriod.TODAY) "HH:mm" else "EEE d MMM", Locale.ENGLISH)
     fun label(index: Int) = Instant.ofEpochMilli(buckets[index].start).atZone(zone).format(format)
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         CompactInfoGroup {
-            Text(if (period == UsagePeriod.TODAY) "Tokens per hour" else "Tokens per day", style = MaterialTheme.typography.titleMedium)
+            Text(if (period == UsagePeriod.TODAY) "Credits per hour" else "Credits per day", style = MaterialTheme.typography.titleMedium)
             val shown = selected ?: peakIndex.takeIf { it >= 0 }
-            Text(shown?.let { "${label(it)} · ${tokens(buckets[it].tokens)} tokens${if (selected == null) " (peak)" else ""}" }
+            Text(shown?.let { "${label(it)} · ${formatCreditAmount(buckets[it].creditsMicro)} credits${if (selected == null) " (peak)" else ""}" }
                 ?: "No usage yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         }
         Canvas(
             Modifier.fillMaxWidth().height(140.dp)
-                .semantics { contentDescription = buckets.indices.joinToString { "${label(it)} ${buckets[it].tokens} tokens" } }
+                .semantics { contentDescription = buckets.indices.joinToString { "${label(it)} ${formatCreditAmount(buckets[it].creditsMicro)} credits" } }
                 .pointerInput(buckets) {
                     detectTapGestures { tap ->
                         val index = (tap.x / (size.width / buckets.size.toFloat())).toInt().coerceIn(0, buckets.lastIndex)
@@ -307,8 +266,8 @@ private fun TokenBars(buckets: List<UsageBucket>, period: UsagePeriod, zone: Zon
             val gap = (slot * 0.25f).coerceAtMost(8.dp.toPx()).coerceAtLeast(2.dp.toPx())
             val radius = 4.dp.toPx().coerceAtMost((slot - gap) / 2)
             buckets.forEachIndexed { index, bucket ->
-                if (bucket.tokens <= 0 || peak <= 0) return@forEachIndexed
-                val height = (size.height * bucket.tokens / peak.toFloat()).coerceAtLeast(2.dp.toPx())
+                if (bucket.creditsMicro <= 0 || peak <= 0) return@forEachIndexed
+                val height = (size.height * bucket.creditsMicro / peak.toFloat()).coerceAtLeast(2.dp.toPx())
                 val left = index * slot + gap / 2
                 val width = slot - gap
                 val top = size.height - height

@@ -24,6 +24,10 @@ googleid = "1.2.1"
 cameraX = "1.7.0"
 barcodeScanning = "17.3.0"
 textRecognition = "16.0.1"
+# UP-11: Google Play services (unbundled) ML Kit for the play flavor; versions from Google Maven 2026-12-17.
+gmsTextRecognition = "19.0.2"
+gmsTextRecognitionDevanagari = "16.0.2"
+gmsBarcodeScanning = "18.3.1"
 googleAuth = "22.0.0"
 junit = "4.13.2"
 # RL-28: stable release checked 2026-12-12.
@@ -70,6 +74,9 @@ camera-view = { module = "androidx.camera:camera-view", version.ref = "cameraX" 
 mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version.ref = "barcodeScanning" }
 mlkit-text-latin = { module = "com.google.mlkit:text-recognition", version.ref = "textRecognition" }
 mlkit-text-devanagari = { module = "com.google.mlkit:text-recognition-devanagari", version.ref = "textRecognition" }
+gms-mlkit-barcode-scanning = { module = "com.google.android.gms:play-services-mlkit-barcode-scanning", version.ref = "gmsBarcodeScanning" }
+gms-mlkit-text-latin = { module = "com.google.android.gms:play-services-mlkit-text-recognition", version.ref = "gmsTextRecognition" }
+gms-mlkit-text-devanagari = { module = "com.google.android.gms:play-services-mlkit-text-recognition-devanagari", version.ref = "gmsTextRecognitionDevanagari" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 

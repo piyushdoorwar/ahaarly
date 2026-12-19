@@ -11,7 +11,7 @@ Status: Approved
 | Pattern | MVVM + repositories | ViewModels expose `StateFlow<UiState>` |
 | DI | Manual (`AppContainer`) | App is small; no Hilt |
 | Local DB | Room (KSP) | Schema exported to `app/schemas/` and committed |
-| Settings | Jetpack DataStore (Preferences) | |
+| Settings | Jetpack DataStore (Preferences) | Account/session-scoped display-only credits summary (NV-12a), excluded from backups and sync |
 | Secret storage | DataStore + Tink AEAD, key in Android Keystore | `SessionStore` (Ahaarly session token); `ApiKeyStore` is removed with bring-your-own-key (24 HA-01); `EncryptedSharedPreferences` is deprecated |
 | Health | `androidx.health.connect:connect-client` | Stable 1.1.x |
 | Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) on the phone, pointed at the Ahaarly hosted AI proxy with the Ahaarly session (24 HA-10); the proxy forwards to Anthropic with Ahaarly's key | Android and backend code target the hosted path; deployment and live acceptance remain pending. See R-02 |

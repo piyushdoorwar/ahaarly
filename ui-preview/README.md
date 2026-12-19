@@ -47,6 +47,13 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   to set one bowl to 85 g, then send the message again and review the two-bowl estimate.
 - Send `I had an iced latte`, then choose Regular or Large. Send `I had another iced latte`
   in the same chat to try the remembered choice.
+- Sign in as Ananya Rao to see the onboarding setup (spec 39): a stepper, the in-app Terms reader
+  (scroll to the end, tick, agree), one Permissions screen with simulated system dialogs, Drive
+  backup, Credits with a voucher, and Done. Switch **Connections** to **Onboarding: Drive backup
+  exists** to see Restore or Start fresh, **Onboarding: credits sync slow** for the calm credits
+  message, **Health Connect unavailable** for that row, or **Offline** for failures. Reload
+  mid-way to check it resumes at the same step. Settings > Permissions and Run setup again
+  (ON-14) are not in the preview yet.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and
@@ -90,6 +97,8 @@ load the generated artwork. Compose and the preview each apply their own sizing 
 
 Drawer acceptance (MN-01/02/04, LK-05, NV-04): open the chat drawer with **Menu** on the left of the chat header (no Dashboard row or footer since NV-04), verify no search keyboard until explicit activation, type and clear, close and reopen. In light and dark themes, verify the icon centres and text start edges align for both search states, New chat and calendar/chat history. Search is filled and borderless at rest; its focus outline does not move the contents. New chat is borderless. With enough history and search results to overflow, scroll both ways: the brand, controls and Chats label must stay fixed. Check one- and two-digit dates and a narrow viewport. On Android repeat with the IME open, largest font size and TalkBack; the browser preview is not a substitute for actual IME and font rendering tests.
 
+ST-25a / PR-21: Profile overview ends with Sign out; Settings begins with Connections and has no account card. Confirmations keep Cancel as the safe action; unsaved Profile edits must be discarded before sign-out confirmation.
+
 Account-deletion acceptance (GA-L1): the Settings action is at the bottom after About, and the Privacy action uses the same danger colour. The preview confirmation never submits a real account request. Android copied-log and meal-plan discard acceptance: see FU-04a and MP-24a; the browser prototype does not implement those full flows.
 
 LK-31 acceptance: in Settings, turn **Check for updates automatically** off. The switch stays where it was with **Saving…** under it and ignores a second tap, then moves once the save finishes. Repeat in **Offline**: the switch keeps its saved value and says it couldn't save. Android: verify the same on the website build, with TalkBack reading the pending and error lines.
@@ -116,7 +125,7 @@ LK-26 clipboard acceptance: long-press a message and Copy; a successful fixture 
 
 LR-05 preview: in the food chat attachment menu choose **Use sample nutrition label** (a synthetic fixture), send with no AI key, verify catalog name is filled and quantity blank; enter 25 g and open the existing nutrition review (25 kcal, no automatic save). Cancel preserves the composer attachment. Android device acceptance uses a real decoded catalog barcode, a miss/offline lookup, a saved-food conflict and a clear label with no barcode.
 
-MP-26 / LK-24/26/27 preview: reset demo, open **Meal plan feedback fixture** in chat history, add a demo API key, tap Lunch Log this, observe Preparing review then Review pending (no real review/log write). Try Dinner in Offline mode, observe failure and retry in Working mode; tap rapidly and check only one action starts. Discard is a simulated local commit, including offline. The fixture is intentionally not a full meal-plan engine or real logging flow. Review on Android separately.
+MP-60..69 preview: sign in and open the **Meal plan** tab. Tap Plan my day, switch slot tabs, then Swap dinner for something lighter and see only Dinner change with an Updated mark. Add to today's log adds a message and an editable review to today's chat with no AI call (Review pending, then Logged after saving; deleting the entries clears Logged). Meals I plan in Profile changes the tabs. The chat's plan card from **Meal plan feedback fixture** is read-only. Planner replies are canned, not personalized or allergy checked. Review on Android separately.
 
 GA-L6/LK-26/27 recovery fixture: in Settings request simulated account deletion, confirm, then on the mock pending-deletion gate confirm Cancel request. Observe verification and blocked repeat actions; Offline retains the fixture with an error, Working simulates verified return to chat. No real account request or credentials are used. Reset exits the fixture.
 
@@ -140,7 +149,7 @@ RSI-06: in Day Chat or My Foods chat, attach the sample nutrition label and the 
 
 LK-22/40: nutrition confirmation, packaged portion, food editor and entry editor actions use a non-scrolling footer in the preview. The visual review workflow exercises local label review, checks that the final Save stays in the device and does not move when scrolling the nutrition content. Browser/device acceptance remains separate.
 
-Management review: Dashboard shows the active synthetic plan across chats with linked Logged status and Open in chat; discard the sample plan and open the current daily chat + menu to review the contextual planning shortcut. Profile supports structured local draft choices, country search, food dislikes and a pinned Save with a local-save-failure fixture. Activity refresh has updated, empty, unchanged and transient failure fixtures. Preview planning output is synthetic, not personalized or allergy checked. No production change.
+Management review: the fixed plan shows only in the Meal plan tab, not on the Dashboard (DH-26), and the daily chat + menu has no planning action (MP-70). Profile supports structured local draft choices, country search, food dislikes and a pinned Save with a local-save-failure fixture. Activity refresh has updated, empty, unchanged and transient failure fixtures. Preview planning output is synthetic, not personalized or allergy checked. No production change.
 
 Management browser review additionally exercises the Today/weekly dashboard, updated/failure/empty steps, opening a plan's owning chat, structured Profile selections and save failure/retry, food log, Settings suggestion switch, Health Connect, Backup and Usage at 360px and 600px. Screenshots are synthetic review evidence; actual device acceptance remains pending.
 
@@ -150,7 +159,7 @@ ST-20/21/PK-19 Settings review: select a glass preset or Custom, enter 0 then a 
 
 ## Cross-surface acceptance
 
-See [coverage.md](coverage.md) for the screen/overlay inventory and open gates. The normal visual workflow now also exercises glass size, photo retention and packaged-food saving. The authenticated SC-22 fixture and public origin Playwright suite load a separate draft stylesheet only on loopback for WS-11/12 screenshots. Production styles and public routes are unchanged. Inspect CI artifacts before approving draft design choices.
+See [coverage.md](coverage.md) for the screen/overlay inventory and open gates. The normal visual workflow now also exercises photo retention and packaged-food saving in Settings, and glass size in Profile > Daily targets. The authenticated SC-22 fixture and public origin Playwright suite load a separate draft stylesheet only on loopback for WS-11/12 screenshots. Production styles and public routes are unchanged. Inspect CI artifacts before approving draft design choices.
 
 WS-13: public website refreshed to match the current Day Chat header, plus attachment chooser, review receipt and updated feature/install copy, with illustrated Dashboard/My Foods. The public E2E screenshot suite now checks the actual site CSS, not a draft overlay. Admin real-form contrast checks cover both themes. App preview remains separate; native draft choices are unchanged.
 
@@ -184,6 +193,9 @@ Credits ring acceptance (NV-12): the ring on the right of the chat header shows 
 
 ## Still to design
 
-- **Meal plan (bottom tab):** the tab currently lists existing plans and offers "Plan in
-  chat". It is not yet a good screen. Design it as its own section, not as a view of chat.
-  It needs a planning flow and a clear day-by-day view. Revisit after the other tabs are settled.
+- **Meal plan (bottom tab):** built as MP-60..69 (fixed plan table, slot tabs, small planner chat). Day-by-day planning for other dates is out of scope.
+PR-16..19 / ST-25 preview: open Profile for the overview (Personal information, Daily targets, Food preferences). Edit a value on one page, go Back (Keep editing or Discard), and Save changes saves every page's edits. Glass size is under Daily targets. Settings lists Legal just above Account management, and the Dashboard header Daily targets icon (flag) opens Daily targets on the Dashboard tab, where Back and Save return to the Dashboard (PR-19). No production change.
+
+NV-14 / UC-14/16/18 preview: open Food log, then Profile, then press Escape (the preview's system back): you return to Food log, then Chat, then nothing. Each tab keeps its scroll position while another is open. Selected chips show a check mark (the Today / Last 7 days switch does not). The preview models no page-to-page motion (NB-01 and NB-13 are checked on a device).
+
+DH-25 preview: Dashboard, Last 7 days. Calories and Protein open the food log from a header icon, and the daily average sits beside the selected day with its target and difference. No production change.

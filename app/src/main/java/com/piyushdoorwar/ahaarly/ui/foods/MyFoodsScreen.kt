@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
+import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.LocalHeaderIconColor
@@ -164,11 +166,16 @@ fun MyFoodsScreen(
     val visible = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(q) }
         .sortedBy { it.food.name?.lowercase() }
     val selected = foods.firstOrNull { it.id == selectedId }
-    if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
+    ScreenFade(selected?.id) { displayedId, active ->
+    val displayed = foods.firstOrNull { it.id == displayedId }
+    if (displayed != null) {
+    val selected = displayed
+    FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
         onDelete = { vm.requestDeletion(selected) }, onUpdate = { selectedId = null; openChat(selected, null, false, false) },
         barcodeMatch = selected.id == matchedSavedId,
         catalogStatus = catalogReceipts.firstOrNull { it.foodId == selected.id }?.state,
         onShareCatalog = if (vm.canReviewSavedCatalog(selected.food)) ({ vm.shareReviewedSavedFood(selected) }) else null,
+        screenActive = active,
         modalActive = edit || barcodeOpen || match != null || attachBarcodeTo != null || deletion != null || storing,
         onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
             { attachBarcodeTo = selected }
@@ -180,7 +187,7 @@ fun MyFoodsScreen(
             { recheck = selected; barcodeOpen = true }
         } else null,
     )
-    else Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    } else if (displayedId == null) Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         val list = rememberLazyListState()
         val actions: @Composable () -> Unit = {
             val band = LocalHeaderIconColor.current != null
@@ -194,7 +201,7 @@ fun MyFoodsScreen(
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+            LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(), state = list,
                 contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 pageBand("My Foods", "Find and manage your saved foods", onBack, actions)
@@ -245,6 +252,7 @@ fun MyFoodsScreen(
             }
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
+    }
     }
     if (checkRecovery && recovery != null) AlertDialog(
         onDismissRequest = { if (!storing) checkRecovery = false },
@@ -519,7 +527,7 @@ fun FoodEditorChatScreen(
             session.foodId == null -> "Add food"
             else -> "Update food"
         }, ::close)
-        LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+        LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(), state = list,
             contentPadding = PaddingValues(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             itemsIndexed(turns, key = { _, turn -> turn.id }) { index, turn ->
                 Column turnContent@ {

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using Ahaarly.Api.Catalog;
@@ -7,8 +8,41 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ahaarly.Api.Credits;
 
-internal sealed record RedeemVoucherRequest(string? Code, string? AcceptedTermsVersion = null);
+internal sealed record RedeemVoucherRequest(string? Code, string? AcceptedTermsVersion = null, string? RequestId = null);
 internal sealed record AcceptTermsRequest(string? AcceptedTermsVersion);
+
+/// <summary>X-9: replays successful voucher redemption receipts on lost-response retries with the same Idempotency-Key.</summary>
+internal sealed class VoucherRedeemIdempotencyCache(TimeProvider time)
+{
+    private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
+    private readonly ConcurrentDictionary<string, (object Receipt, string CodeDigest, DateTimeOffset ExpiresAt)> _entries = new(StringComparer.Ordinal);
+
+    // The receipt replays only for the same code; a reused key with another code is a new redemption.
+    private static string Digest(string? code) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes((code ?? string.Empty).Trim().ToUpperInvariant())));
+
+    internal object? TryGet(Guid userId, string? key, string? code)
+    {
+        if (string.IsNullOrWhiteSpace(key) || key.Length > 128) return null;
+        if (_entries.TryGetValue($"{userId:N}:{key}", out var entry) && entry.ExpiresAt >= time.GetUtcNow() &&
+            entry.CodeDigest == Digest(code))
+            return entry.Receipt;
+        return null;
+    }
+
+    internal void Remember(Guid userId, string? key, string? code, object receipt)
+    {
+        if (string.IsNullOrWhiteSpace(key) || key.Length > 128) return;
+        var now = time.GetUtcNow();
+        if (_entries.Count > 10_000)
+        {
+            foreach (var (k, v) in _entries)
+                if (v.ExpiresAt < now) _entries.TryRemove(k, out _);
+        }
+        _entries[$"{userId:N}:{key}"] = (receipt, Digest(code), now + Ttl);
+    }
+}
 
 /// <summary>BE-3: caches the global 30-day approximate action costs in memory for 10 minutes.</summary>
 internal sealed class ApproximateActionCostsCache
@@ -168,11 +202,12 @@ internal static class CreditsEndpoints
         HttpContext http,
         CatalogDb db,
         VoucherService vouchers,
+        VoucherRedeemIdempotencyCache redeemIdempotency,
         CancellationToken cancellation)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (!http.Request.HasJsonContentType())
-            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+            return Results.Json(new { error = "unsupported_media_type" }, statusCode: StatusCodes.Status415UnsupportedMediaType);
 
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
             bodyLimit.MaxRequestBodySize = 4096;
@@ -191,12 +226,18 @@ internal static class CreditsEndpoints
         }
 
         var user = SessionAuthFilter.Require(http).User;
+        var idempotencyKey = http.Request.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+            idempotencyKey = body?.RequestId?.Trim();
+        if (redeemIdempotency.TryGet(user.Id, idempotencyKey, body?.Code) is { } cachedReceipt)
+            return Results.Ok(cachedReceipt);
+
         var clientIp = ExtractClientIp(http);
         var result = await vouchers.RedeemAsync(db, user.Id, clientIp, body?.Code, body?.AcceptedTermsVersion, cancellation);
 
-        return result.Outcome switch
+        if (result.Outcome == VoucherRedeemOutcome.Redeemed)
         {
-            VoucherRedeemOutcome.Redeemed => Results.Ok(new
+            var receipt = new
             {
                 creditsAdded = result.CreditsAdded,
                 creditsAddedMicro = result.CreditsAddedMicro,
@@ -205,7 +246,13 @@ internal static class CreditsEndpoints
                 balanceMicro = result.BalanceMicro,
                 balanceCredits = CreditsUnits.DisplayWholeCredits(result.BalanceMicro),
                 acceptedTermsVersion = result.CurrentTermsVersion,
-            }),
+            };
+            redeemIdempotency.Remember(user.Id, idempotencyKey, body?.Code, receipt);
+            return Results.Ok(receipt);
+        }
+
+        return result.Outcome switch
+        {
             VoucherRedeemOutcome.TermsRequired => Results.Conflict(new
             {
                 error = "terms_required",
@@ -234,7 +281,7 @@ internal static class CreditsEndpoints
     {
         http.Response.Headers.CacheControl = "no-store";
         if (!http.Request.HasJsonContentType())
-            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+            return Results.Json(new { error = "unsupported_media_type" }, statusCode: StatusCodes.Status415UnsupportedMediaType);
 
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
             bodyLimit.MaxRequestBodySize = 2048;

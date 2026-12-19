@@ -64,7 +64,8 @@ internal static class AiReportEndpoints
                 if (!await db.Reports.AsNoTracking().AnyAsync(row => row.Id == request.Id, ct)) throw;
             }
             return Results.NoContent();
-        }).AddEndpointFilter<SessionAuthFilter>(); // Account limits only; sign-in keeps its own IP bucket.
+        }).AddEndpointFilter<SessionAuthFilter>()
+          .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16 * 1024)); // Account limits only; sign-in keeps its own IP bucket.
     }
 }
 

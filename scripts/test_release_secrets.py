@@ -40,7 +40,9 @@ class ReleaseSecretsTests(unittest.TestCase):
 
     def test_pl_10_only_explicit_false_defers_play_credentials(self):
         self.assertFalse(MOD.play_enabled({"enforced": False}))
-        for evidence in ({"enforced": True}, {}, None, {"enforced": "false"}):
+        self.assertFalse(MOD.play_enabled({"enforced": False, "internal_track_before_acceptance": False}))
+        for evidence in ({"enforced": True}, {}, None, {"enforced": "false"},
+                         {"enforced": False, "internal_track_before_acceptance": True}):
             self.assertTrue(MOD.play_enabled(evidence))
 
     def test_pl_10_release_is_internal_and_requires_drive_acceptance(self):

@@ -118,8 +118,8 @@ fun ChatComposer(
     focusRequester: FocusRequester = remember(draftId) { FocusRequester() },
     canStopReply: Boolean = false,
     barcodeFlowActive: Boolean = false,
-    mealPlanAction: String? = null,
-    onMealPlan: (() -> Unit)? = null,
+    onSelectFood: (() -> Unit)? = null,
+    onEnterManually: (() -> Unit)? = null,
     creditBalance: Long? = null,
     onViewCredits: (() -> Unit)? = null,
 ) {
@@ -277,7 +277,7 @@ fun ChatComposer(
     val closeAttachments: () -> Unit = { attachmentSheet = null }
     when (attachmentSheet) {
         AttachmentSheet.Actions -> CaptureSheet("Add attachment", closeAttachments) {
-            Text("Photos and descriptions use AI credits. Some labels can be read on your device.",
+            Text("Photos and descriptions use AI credits. Saved and manual foods are free.",
                 color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodyMedium)
             capacity.reason?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
             AttachmentAction("Take photo", AppIcons.camera, enabled = capacity.canAddPhoto, reason = capacity.reason) {
@@ -290,9 +290,14 @@ fun ChatComposer(
                 closeAttachments()
                 onBarcode()
             }
-            if (mealPlanAction != null && onMealPlan != null) AttachmentAction(mealPlanAction, AppIcons.calendar, enabled = enabled) {
+            // MP-70: Select food and Enter manually add a chat turn with no AI call (MP-73).
+            if (onSelectFood != null) AttachmentAction("Select food", AppIcons.savedFood, enabled = enabled) {
                 closeAttachments()
-                onMealPlan()
+                onSelectFood()
+            }
+            if (onEnterManually != null) AttachmentAction("Enter manually", AppIcons.edit, enabled = enabled) {
+                closeAttachments()
+                onEnterManually()
             }
         }
         AttachmentSheet.Camera -> DraftCameraSheet(

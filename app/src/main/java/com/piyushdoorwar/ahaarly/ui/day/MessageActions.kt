@@ -76,10 +76,16 @@ internal fun MessageWithActions(
 
 @Composable
 internal fun MessageMeta(at: Long) {
+    MessageTime(at, Modifier.padding(top = AhaarlySpacing.xs))
+}
+
+/** The message's sent time in the device's time format (spec 14 timestamps). */
+@Composable
+internal fun MessageTime(at: Long, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
     Text(
-        DateFormat.getTimeFormat(context).format(Date(at)), Modifier.padding(top = AhaarlySpacing.xs),
+        DateFormat.getTimeFormat(context).format(Date(at)), modifier,
         color = colors.muted, style = MaterialTheme.typography.labelSmall,
     )
 }

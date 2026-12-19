@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,7 +54,7 @@ import java.time.LocalDate
 internal fun WeeklyCard(
     metric: DashboardMetric, points: List<MetricDay>, date: LocalDate, today: LocalDate,
     select: (LocalDate) -> Unit, state: com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus,
-    headerActions: @Composable () -> Unit, actions: @Composable () -> Unit,
+    headerActions: @Composable () -> Unit,
 ) {
     val insight = weeklyInsight(points, today)
     val colors = LocalAhaarlyColors.current
@@ -62,22 +63,27 @@ internal fun WeeklyCard(
 
     DashboardCard(metric.label, summary = true, headerActions = headerActions) {
         val average = insight.average
-        CompactInfoGroup {
-            Text(
-                average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-            )
-            DashboardNote(if (average == null) "No data on completed days"
-                else "Daily average · ${insight.dataDays} of ${points.count { it.date < today }} completed days")
-            if (metric != DashboardMetric.CALORIES && insight.targetDays > 0) {
-                DashboardNote("Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target")
+        // DH-25: the average and the selected day share one row; it wraps on narrow widths or large text.
+        FlowRow(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+        ) {
+            CompactInfoGroup {
+                DashboardNote("Daily average")
+                Text(
+                    average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                )
+                DashboardNote(if (average == null) "No data on completed days"
+                    else "${insight.dataDays} of ${points.count { it.date < today }} days")
             }
+            SelectedDay(metric, selected, today, state)
+        }
+        if (metric != DashboardMetric.CALORIES && insight.targetDays > 0) {
+            DashboardNote("Target met on ${insight.reachedDays} of ${insight.targetDays} days with a target")
         }
 
         WeekChart(metric, points, date, today, select)
-        SelectedDay(metric, selected, today, state)
-
-        actions()
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
                 .clickable(role = Role.Button, onClickLabel = if (showValues) "Hide daily values" else "Show daily values") {
@@ -127,15 +133,16 @@ private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalD
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
     val target = point.target
-    CompactInfoGroup(Modifier.fillMaxWidth()) {
-        Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall)
+    val placeholder = com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder(metric.source, state, actual)
+    CompactInfoGroup(horizontalAlignment = Alignment.End) {
+        Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End)
         Text(
-            if (com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder(metric.source, state, actual)) "—" else point.actualLabel(metric),
-            color = if (com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder(metric.source, state, actual)) colors.muted else colors.ink,
-            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            if (placeholder) "—" else point.actualLabel(metric),
+            color = if (placeholder) colors.muted else colors.ink,
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End,
         )
-        DashboardNote(point.targetLabel(metric))
-        if (target != null && actual != null) DashboardNote(metric.difference(actual, target))
+        DashboardNote(point.targetLabel(metric) +
+            if (target != null && actual != null) " · " + metric.difference(actual, target) else "")
     }
 }
 

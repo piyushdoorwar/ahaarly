@@ -8,10 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +43,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.DefaultNavTransitions
+import com.piyushdoorwar.ahaarly.ui.components.NavMotion
+import com.piyushdoorwar.ahaarly.ui.components.TabTrail
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -59,6 +56,8 @@ import com.piyushdoorwar.ahaarly.ui.foods.CatalogSeedScreen
 import com.piyushdoorwar.ahaarly.ui.auth.AuthGateState
 import com.piyushdoorwar.ahaarly.ui.auth.AuthViewModel
 import com.piyushdoorwar.ahaarly.ui.auth.SignInScreen
+import com.piyushdoorwar.ahaarly.ui.onboarding.OnboardingScreen
+import com.piyushdoorwar.ahaarly.ui.onboarding.OnboardingTermsStep
 import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardScreen
 import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardViewModel
 import com.piyushdoorwar.ahaarly.ui.day.DayScreen
@@ -74,7 +73,6 @@ import com.piyushdoorwar.ahaarly.ui.settings.ProfileScreen
 import com.piyushdoorwar.ahaarly.ui.components.AppBottomBar
 import com.piyushdoorwar.ahaarly.ui.components.AppTab
 import com.piyushdoorwar.ahaarly.ui.plan.MealPlanScreen
-import com.piyushdoorwar.ahaarly.ui.settings.HostedAiIntroScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupRecoveryScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupStartup
@@ -101,7 +99,9 @@ class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels()
     private val foods: MyFoodsViewModel by viewModels()
     private val dashboard: DashboardViewModel by viewModels()
+    private val mealPlan: com.piyushdoorwar.ahaarly.ui.plan.MealPlanViewModel by viewModels()
     private val backup: BackupViewModel by viewModels()
+    private val onboarding: com.piyushdoorwar.ahaarly.ui.onboarding.OnboardingViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -144,6 +144,16 @@ class MainActivity : ComponentActivity() {
                         return@AhaarlyTheme
                     }
                     is AuthGateState.SignedOut -> {
+                        val termsGate = gate.terms
+                        if (termsGate != null) {
+                            // ON-04: step 1 runs before any account exists; nothing is sent until the user agrees.
+                            OnboardingTermsStep(
+                                gate = termsGate, onRead = auth::termsRead, onChecked = auth::termsChecked,
+                                onAgree = auth::agreeTerms, onDecline = auth::declineTerms,
+                                onOpenPrivacy = { safeStartActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            )
+                            return@AhaarlyTheme
+                        }
                         LaunchedEffect(gate.waitlist?.accountId) { checkWaitlistWithActivity() }
                         SignInScreen(
                             busy = gate.busy,
@@ -203,47 +213,40 @@ class MainActivity : ComponentActivity() {
                     dismissButton = { TextButton({ resumeFoodDraft = false }) { Text("Cancel") } },
                 )
                 val preferences by settings.settings.collectAsStateWithLifecycle()
-                val credits by settings.credits.collectAsStateWithLifecycle()
-                var onboardingError by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
-                var openCreditsAfterIntro by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
+                val creditState by settings.credits.collectAsStateWithLifecycle()
+                val credits = creditState.forScope(preferences?.creditsScope, preferences?.cachedCredits)
                 if (preferences?.account?.id != signedIn.account.id || preferences == null) {
                     Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
                     return@AhaarlyTheme
                 }
-                if (preferences?.hostedAiIntroSeen == false) {
-                    val finish = { settings.markHostedAiIntroSeen(signedIn.account.id, auth::syncLocalProfile) { onboardingError = true } }
-                    HostedAiIntroScreen(
-                        onRedeemVoucher = {
-                            settings.markHostedAiIntroSeen(signedIn.account.id, {
-                                openCreditsAfterIntro = true
-                                auth.syncLocalProfile()
-                            }) { onboardingError = true }
-                        },
-                        onSkip = finish,
-                    )
-                    if (onboardingError) AlertDialog(onDismissRequest = { onboardingError = false },
-                        title = { Text("Couldn't save your choice") }, text = { Text("Try again. Your account and food data are unchanged.") },
-                        confirmButton = { TextButton(onClick = { onboardingError = false }) { Text("Close") } })
+                // Spec 39: one guided setup (Terms, Welcome, Permissions, Backup, Credits, Done) before Chat. The
+                // progress is local only (ON-01); an install with none starts after Terms (ON-13).
+                val onboardingProgress = preferences?.onboarding
+                LaunchedEffect(signedIn.account.id, onboardingProgress == null) {
+                    if (onboardingProgress == null) onboarding.ensureStarted(signedIn.account.id)
+                }
+                if (onboardingProgress == null) {
+                    Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
                     return@AhaarlyTheme
                 }
-                LaunchedEffect(openCreditsAfterIntro, preferences?.hostedAiIntroSeen) {
-                    if (openCreditsAfterIntro && preferences?.hostedAiIntroSeen == true) {
-                        nav.navigate("credits")
-                        openCreditsAfterIntro = false
-                    }
+                if (!onboardingProgress.finished) {
+                    OnboardingScreen(
+                        progress = onboardingProgress, account = signedIn.account, vm = onboarding,
+                        settings = settings, backup = backup,
+                        onSignOut = auth::signOut, onFinished = { auth.syncLocalProfile() },
+                        onRestored = {
+                            day.resetAfterRestore()
+                            auth.syncLocalProfile()
+                            foods.end()
+                        },
+                        onOpenTerms = { safeOpenUrl("https://ahaarly.com/terms/") },
+                    )
+                    return@AhaarlyTheme
                 }
                 val healthAvailable = settings.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
                 var askForNutrition by rememberSaveable { mutableStateOf(false) }
                 val permissionLauncher = rememberLauncherForActivityResult(settings.gateway.permissionContract()) {
                     settings.refreshPermissions()
-                }
-                LaunchedEffect(preferences?.nutritionPromptSeen) {
-                    if (preferences?.nutritionPromptSeen == false) {
-                        if (settings.offerNutritionPermission()) askForNutrition = true
-                        else if (healthAvailable) {
-                            settings.markNutritionPromptSeen(auth::syncLocalProfile)
-                        }
-                    }
                 }
                 val closeNutritionPrompt = {
                     askForNutrition = false
@@ -258,28 +261,53 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Continue") } },
                         dismissButton = { TextButton(onClick = closeNutritionPrompt) { Text("Not now") } })
                 }
-                // NV-01/NV-02: the five tabs. A tab replaces the screen above Chat, so Back from any
-                // other tab returns to Chat and Back from Chat leaves the app.
+                // NV-01/NV-02: the five tabs. A tab replaces the screen above Chat; Back returns to the
+                // tab I was on before (NV-14) and, from Chat with nothing before it, leaves the app.
                 val currentEntry by nav.currentBackStackEntryAsState()
                 val currentRoute = currentEntry?.destination?.route
-                val activeTab = tabFor(currentRoute)
+                val profileOnStack = remember(currentEntry) { runCatching { nav.getBackStackEntry("profile") }.isSuccess }
+                val activeTab = visibleTabFor(currentRoute, profileOnStack)
                 var profileLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
-                val goToTab: (AppTab) -> Unit = { tab ->
-                    val route = tabRoute(tab)
-                    when {
-                        route == null -> { nav.popBackStack("day", inclusive = false) }
-                        route == currentRoute -> Unit
-                        // Settings is a step inside Profile: the Profile tab returns to it, edits intact.
-                        tab == AppTab.PROFILE && currentRoute == "settings" -> nav.popBackStack("profile", inclusive = false)
-                        else -> nav.navigate(checkNotNull(route)) {
-                            popUpTo("day")
-                            launchSingleTop = true
+                // NV-14: the tabs visited, so Back returns to where I was; UC-14: each tab keeps its place.
+                val tabTrail = remember { TabTrail() }
+                LaunchedEffect(currentRoute) {
+                    // Only a tab's own page counts, not Settings, My Foods or a chat opened from Food log.
+                    val route = currentRoute
+                    if (NavMotion.isTabRoot(route)) activeTab?.let(tabTrail::visit)
+                }
+                var rememberedFoodLogDate by remember { mutableStateOf<LocalDate?>(null) }
+                fun pruneTabChildren() {
+                    // NV-15: pop child pages without saving them. Navigation Compose saves
+                    // the entire popped stack, so saving Settings with Profile would restore Settings.
+                    while (nav.currentDestination?.route != null && !isRememberedTabRoute(nav.currentDestination?.route)) {
+                        if (nav.currentDestination?.route == "food_log/{date}") {
+                            rememberedFoodLogDate = nav.currentBackStackEntry?.arguments?.getString("date")?.let(LocalDate::parse)
                         }
+                        if (nav.currentDestination?.route == "day_from_log") {
+                            nav.currentBackStackEntry?.savedStateHandle?.get<String>("return_to_log_chat")?.let { day.openChat(it) }
+                        }
+                        if (!nav.popBackStack()) break
                     }
                 }
+                val goToTab: (AppTab) -> Unit = { tab ->
+                    pruneTabChildren()
+                    val route = tabRoute(tab)
+                    when {
+                        route == null -> nav.popBackStack("day", inclusive = false, saveState = true)
+                        route == nav.currentDestination?.route -> Unit
+                        else -> nav.navigate(route) {
+                            popUpTo("day") { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                    // A saved stack created by a previous app version may still contain child pages.
+                    pruneTabChildren()
+                }
+
                 val selectTab: (AppTab) -> Unit = { tab ->
                     // NV-06: leaving Profile by a tab asks first when it has unsaved edits.
-                    if (currentRoute == "profile" && tab != AppTab.PROFILE) profileLeave = { goToTab(tab) }
+                    if ((currentRoute == "profile" && tab != AppTab.PROFILE) || currentRoute == "dashboard_targets") profileLeave = { goToTab(tab) }
                     else goToTab(tab)
                 }
                 androidx.compose.runtime.CompositionLocalProvider(
@@ -290,18 +318,17 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.weight(1f).fillMaxWidth()
                     .then(if (activeTab != null) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         else Modifier)) {
+                val motion = com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled()
                 NavHost(
                     nav,
                     startDestination = "day",
-                    predictivePopEnterTransition = { edge ->
-                        if (initialState.destination.route in settingsBackRoutes) EnterTransition.None
-                        else DefaultNavTransitions.predictivePopEnterTransition(this, edge)
-                    },
-                    predictivePopExitTransition = { edge ->
-                        if (initialState.destination.route in settingsBackRoutes) {
-                            slideOutHorizontally(tween(200, easing = LinearEasing)) { -it }
-                        } else DefaultNavTransitions.predictivePopExitTransition(this, edge)
-                    },
+                    // NB-01 / NB-13: one motion for every route, never the library's scale-down default.
+                    enterTransition = { NavMotion.enter(motion) },
+                    exitTransition = { NavMotion.exit(motion) },
+                    popEnterTransition = { NavMotion.enter(motion) },
+                    popExitTransition = { NavMotion.exit(motion) },
+                    predictivePopEnterTransition = { _ -> NavMotion.enter(motion) },
+                    predictivePopExitTransition = { _ -> NavMotion.exit(motion) },
                 ) {
                     val chatDestination: @Composable (NavBackStackEntry) -> Unit = { entry ->
                         LaunchedEffect(Unit) {
@@ -390,7 +417,7 @@ class MainActivity : ComponentActivity() {
                     composable("food_log") {
                         val today by day.today.collectAsStateWithLifecycle()
                         FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
-                            day = today, hydrationSync = preferences?.hydrationSync == true,
+                            day = rememberedFoodLogDate ?: today, hydrationSync = preferences?.hydrationSync == true,
                             onSaveEntry = { openEntryFood(it, null) },
                             onOpenAffectedDay = { affected ->
                                 val original = day.selected.value.id
@@ -411,13 +438,8 @@ class MainActivity : ComponentActivity() {
                             telemetry.setActiveScreen("dashboard")
                             telemetry.recordFeature("dashboard_opened", "dashboard")
                         }
-                        DashboardScreen(dashboard, { selectTab(AppTab.PROFILE) },
-                            openPlan = { chatId, messageId ->
-                                if (!day.action.value.busy) {
-                                    day.openChat(chatId, messageId)
-                                    nav.popBackStack("day", inclusive = false)
-                                }
-                            }) { date ->
+                        // PR-19: Daily targets opens on the Dashboard tab, so Profile keeps its own place.
+                        DashboardScreen(dashboard, { nav.navigate("dashboard_targets") { launchSingleTop = true } }) { date ->
                             nav.navigate("food_log/$date")
                         }
                     }
@@ -462,9 +484,7 @@ class MainActivity : ComponentActivity() {
                         val currentAccount = currentAuth as? AuthGateState.SignedIn
                         if (currentAccount != null) SettingsScreen(
                             settings, updates,
-                            account = currentAccount.account,
                             signingOut = currentAccount.signingOut,
-                            onSignOut = auth::signOut,
                             deletionRequest = currentAccount.deletionRequest,
                             onOpenDeletion = auth::openDeletionConfirmation,
                             onRequestDeletion = auth::requestDeletion,
@@ -503,9 +523,26 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
+                    composable("dashboard_targets") { entry ->
+                        val currentAuth by auth.state.collectAsStateWithLifecycle()
+                        val currentAccount = currentAuth as? AuthGateState.SignedIn
+                        if (currentAccount != null) ProfileScreen(settings, currentAccount.account.email, onBack = { nav.popFrom(entry) },
+                            openSettings = {}, fixedSection = "targets",
+                            leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
+                            updateNotice = updateRequired?.let { requirement ->
+                                { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
+                            },
+                            onSaved = { auth.syncLocalProfile() },
+                        )
+                    }
                     composable("profile") { entry ->
-                        ProfileScreen(settings, signedIn.account.email, onBack = { nav.popFrom(entry) },
+                        val currentAuth by auth.state.collectAsStateWithLifecycle()
+                        val currentAccount = currentAuth as? AuthGateState.SignedIn
+                        if (currentAccount != null) ProfileScreen(settings, currentAccount.account.email, onBack = { nav.popFrom(entry) },
                             openSettings = { nav.navigate("settings") },
+                            signingOut = currentAccount.signingOut,
+                            accountActionBusy = currentAccount.deletionRequest.busy || currentAccount.deletionRequest.dialogOpen,
+                            onSignOut = auth::signOut,
                             leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
                             updateNotice = updateRequired?.let { requirement ->
                                 { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
@@ -514,12 +551,14 @@ class MainActivity : ComponentActivity() {
                             onSaved = { auth.syncLocalProfile() },
                         )
                     }
-                    // NV-07: the Meal plan tab, a placeholder that lists plans from my chats.
+                    // NV-07 / MP-60: the Meal plan tab, one fixed plan with its own small chat.
                     composable("meal_plan") {
-                        MealPlanScreen(day, planInChat = { goToTab(AppTab.CHAT) }, openPlan = { chatId, messageId ->
-                            if (!day.action.value.busy) {
-                                day.openChat(chatId, messageId)
+                        MealPlanScreen(mealPlan, openToday = { target ->
+                            if (day.action.value.busy) false else {
+                                if (target == null) day.openToday()
+                                else day.openChat(target.chatId, jump = target.messageId, review = target.messageId)
                                 goToTab(AppTab.CHAT)
+                                true
                             }
                         })
                     }
@@ -554,6 +593,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 }
+                // NV-14: Back from a tab's own page returns to the previous tab. This is registered after
+                // the NavHost so it outranks the NavHost's own pop to Chat; a page's own handler (Profile's
+                // unsaved edits, a Dashboard detail, a sheet) is registered later still and wins over it.
+                BackHandler(enabled = NavMotion.isTabRoot(currentRoute) && tabTrail.previous != null) {
+                    tabTrail.back()?.let(goToTab)
+                }
                 activeTab?.let { AppBottomBar(it, selectTab) }
                 }
                 }
@@ -577,14 +622,11 @@ class MainActivity : ComponentActivity() {
 
     private fun runGoogleSignIn(deletion: com.piyushdoorwar.ahaarly.core.auth.DeletionNotice? = null, authorizedOnly: Boolean = false) {
         if (!auth.beginGoogleSignIn(deletion)) return
-        lifecycleScope.launch {
-            val outcome = try {
-                (application as AhaarlyApp).container.requestGoogleIdToken(this@MainActivity, authorizedOnly)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                auth.finishGoogleSignIn(com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome.Cancelled, deletion)
-                throw e
-            }
-            auth.finishGoogleSignIn(outcome, deletion)
+        auth.launchGoogleSignIn(deletion) {
+            val container = (application as AhaarlyApp).container
+            val nonce = runCatching { container.authClient.fetchAuthNonce() }.getOrNull()
+            if (nonce != null) com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper.requestIdToken(this@MainActivity, authorizedOnly, nonce)
+            else container.requestGoogleIdToken(this@MainActivity, authorizedOnly)
         }
     }
 
@@ -603,17 +645,24 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val settingsBackRoutes = setOf("settings", "credits", "voucher_redemption", "health_connect")
 
 /** NV-01: which tab a route belongs to; pages opened from a tab screen hide the bar. */
 internal fun tabFor(route: String?): AppTab? = when (route) {
     "day", "day_from_log" -> AppTab.CHAT
-    "dashboard" -> AppTab.DASHBOARD
+    "dashboard", "dashboard_targets" -> AppTab.DASHBOARD
     "food_log", "food_log/{date}", "my_foods" -> AppTab.FOOD_LOG
     "meal_plan" -> AppTab.MEAL_PLAN
     "profile", "settings" -> AppTab.PROFILE
     else -> null
 }
+
+/** NV-15: Profile's nested connection pages expose the tab bar when reached from Profile. */
+internal fun visibleTabFor(route: String?, profileOnStack: Boolean): AppTab? =
+    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "health_connect", "usage")) AppTab.PROFILE else null
+
+/** Only a tab's canonical page is a saved navigation root, never a nested page. */
+internal fun isRememberedTabRoute(route: String?): Boolean =
+    route != null && AppTab.entries.any { (tabRoute(it) ?: "day") == route }
 
 /** The root route of each tab; Chat is the start destination itself. */
 internal fun tabRoute(tab: AppTab): String? = when (tab) {

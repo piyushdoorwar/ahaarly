@@ -1,7 +1,7 @@
 {
   "add": "add",
-  "backup": "backup",
   "back": "arrow_back",
+  "backup": "backup",
   "calendar": "calendar_today",
   "camera": "photo_camera",
   "chat": "chat_bubble",
@@ -14,6 +14,7 @@
   "edit": "edit",
   "food_log": null,
   "footsteps": "footprint",
+  "goals": "flag",
   "info": "info",
   "key": "key",
   "link": "link",

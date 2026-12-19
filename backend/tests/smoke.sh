@@ -111,6 +111,8 @@ cat > "$temporary/fixture.yaml" <<YAML
 services:
   app:
     environment:
+      # GA-N4: plain HTTP to the local stub is allowed only outside Production.
+      ASPNETCORE_ENVIRONMENT: Staging
       GoogleAuth__CertsUrl: http://provider:8080/oauth2/v3/certs
   provider:
     image: python:3.13-alpine

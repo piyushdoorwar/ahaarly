@@ -5,12 +5,22 @@ const submit = document.getElementById("submit");
 const cancel = document.getElementById("cancel");
 let credential = null;
 
-function initialize() {
+async function initialize() {
   if (!window.google?.accounts?.id) {
     statusElement.textContent = "Google sign-in is unavailable. Reload this page to retry.";
     return;
   }
-  google.accounts.id.initialize({
+  let nonce;
+  try {
+    const res = await fetch("/api/v1/auth/nonce", { method: "POST", credentials: "omit", cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.nonce === "string" && data.nonce.length > 0) nonce = data.nonce;
+    }
+  } catch {
+    // Proceed without nonce if offline; submit will still fail cleanly.
+  }
+  const initConfig = {
     client_id: "362336860135-t916ki1gq06j0uqjff09rs9fj1gvlcp0.apps.googleusercontent.com",
     callback: (response) => {
       if (submit.disabled) return;
@@ -18,7 +28,9 @@ function initialize() {
       confirmation.hidden = !credential;
       statusElement.textContent = credential ? "Google account verified. Confirm your request below." : "Google sign-in failed.";
     },
-  });
+  };
+  if (nonce) initConfig.nonce = nonce;
+  google.accounts.id.initialize(initConfig);
   google.accounts.id.renderButton(document.getElementById("google-button"), { theme: "outline", size: "large" });
   statusElement.textContent = "Sign in with Google to continue.";
 }
@@ -42,11 +54,17 @@ submit.addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken }),
     });
-    const result = await response.json();
+    // SITE-4: branch on status first; error pages from the edge are HTML, not JSON.
+    const isJson = (response.headers.get("content-type") || "").includes("application/json");
+    const result = response.ok && isJson ? await response.json().catch(() => ({})) : {};
     if (response.ok && result.reference) {
       statusElement.textContent = "Your account deletion is under review. Reference: " + result.reference;
     } else if (response.status === 404) {
       statusElement.textContent = "There is no Ahaarly account for this Google account.";
+    } else if (response.status === 401 || response.status === 403) {
+      statusElement.textContent = "Google couldn't verify this account. Sign in again to retry.";
+    } else if (response.status === 429) {
+      statusElement.textContent = "Too many attempts. Please wait a few minutes and try again.";
     } else {
       statusElement.textContent = "Couldn't submit the request. Sign in again to retry.";
     }

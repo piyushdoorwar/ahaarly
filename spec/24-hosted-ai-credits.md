@@ -1,6 +1,6 @@
 # 24 Hosted AI and credits
 
-Status: Approved 2026-12-16 (phase 1 development is implemented on `main`, not yet deployed or release-ready. Android hosted-proxy cutover with per-request `Ahaarly-Request-Id`, BYOK removal, credits summary refresh and Usage credit settlement (`HA-72`/`UL-07`, device-local `credits_micro`), UL-06 USD UI and pricing guard removal, Credits/voucher UI and `ui-preview/` parity (`LK-25`), HA-71 low-credit UX, and Terms consent are implemented. Backend ledger, proxy, vouchers, rate card and limits, HA-61..64 admin pages, and pause counters are implemented. Remaining work: CI verification, operator Terms/Privacy review, production key/vouchers, deployment, and live/device acceptance). Rewritten from the earlier Draft: bring-your-own-key
+Status: Approved 2026-12-16 (phase 1 development is implemented on `main`, deployed since v0.18.0 and answering "paused" until the operator enters the hosted key in `/admin` (operator checklist R7), with live acceptance (R9) pending. Android hosted-proxy cutover with per-request `Ahaarly-Request-Id`, BYOK removal, credits summary refresh and Usage credit settlement (`HA-72`/`UL-07`, device-local `credits_micro`), UL-06 USD UI and pricing guard removal, Credits/voucher UI and `ui-preview/` parity (`LK-25`), HA-71 low-credit UX, and Terms consent are implemented. Backend ledger, proxy, vouchers, rate card and limits, HA-61..64 admin pages, and pause counters are implemented. Remaining work: CI verification, operator Terms/Privacy review, production key/vouchers, deployment, and live/device acceptance). Rewritten from the earlier Draft: bring-your-own-key
 is removed, every Claude call goes through the Ahaarly API, and credits come from vouchers
 first and Google Play Billing second. See `decisions.md` 2026-12-16.
 
@@ -338,9 +338,20 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   today's use against the cap, approximate cost per action (HA-24), **Redeem voucher**,
   link to Usage, and in the `play` build **Buy credits** (phase 2). The page refreshes the
   summary when it opens; a **Refresh credits** icon at the top right of the header refreshes
-  it again (UC-01), and the balance card holds no refresh button. First run (ST-16)
-  explains that AI estimates use credits, that estimates are not medical advice, and
-  offers Redeem voucher or (Play) Buy credits, or Skip.
+  it again (UC-01), and the balance card holds no refresh button. Refreshing causes no layout
+  shift (HA-70c). First run is the Credits step of
+  the setup in [39](39-onboarding.md) (ON-08), not a separate screen.
+- HA-70c **No layout shift while credits refresh; Today's use is one compact block.**
+  While a refresh runs, the header **Refresh credits** icon keeps its 48dp slot and turns
+  into the spinning progress glyph (the dashboard's refresh control, LK-19a, static when
+  motion is off) labelled "Refreshing credits" for TalkBack; it is not tappable meanwhile.
+  The page adds no "Refreshing credits..." line, and the balance and every section below keep
+  their position while the new value replaces the old one. A failed refresh keeps the last
+  values on screen. **Today's use** shows one row, "Used today" with "3.50 of 10.00
+  credits" at the end, a meter of used over the daily cap beneath it, and one muted line
+  "Resets at 12:00 AM IST". It does not repeat the remaining amount (it is the cap minus
+  what the row already shows). *(test: preview Credits refresh shows a spinning header icon
+  and no refreshing text; Today's use has no "Remaining")*
 - HA-70a **Voucher redemption screen.** Credits has one prominent primary **Redeem voucher**
   button below the balance summary card that opens a dedicated subpage with a code field
   and **Redeem** action. Accept the voucher
@@ -376,8 +387,8 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   line on the composer's AI actions.
 - HA-72 **Usage.** Each call row shows credits with two decimals; the period headline is
   credits used. UL-06's dollar estimate is removed.
-- HA-73 **Backups and sync** never contain credits, lots or purchases; they live only on
-  the server and follow the account. Local `usage_log.credits_micro` (UL-07) is
+- HA-73 **Backups and sync** never contain credits, lots or purchases; the authoritative records live on
+  the server and follow the account. NV-12a retains a local display-only summary, excluded from backups and sync. Local `usage_log.credits_micro` (UL-07) is
   device-local only and is excluded from local backups and Google Drive sync (see
   `decisions.md` 2026-12-16).
 
@@ -466,3 +477,19 @@ USD prices are `numeric(12,6)`.
   ₹20 lakh; reverse charge on Google's service fee and whether it forces registration
   from day one; the same for Anthropic and AWS; claiming Google's TCS and TDS; which
   turnover figure counts toward the threshold.
+
+## Idempotent redemption and catalog drafts (built after the fact, 2026-12-17)
+
+- HA-84 Voucher redemption accepts an `Idempotency-Key` header (or a `requestId` in the
+  body). A retry with the same key and the same code replays the first receipt instead of
+  returning "already redeemed". A reused key with a different code is a new redemption.
+  The cache is in memory and expires after 24 hours; after an API restart a retry gets the
+  normal "already redeemed" answer even though the credits were granted. Two simultaneous
+  requests with the same key are not merged; the second gets the normal error. *(test)*
+- HA-85 Catalog draft submissions accept the same header and replay the stored draft id
+  for the same user and key (SC-09). The draft daily quota resets at midnight IST.
+- HA-86 Admin forms that credit a user or create a voucher carry a one-time request id; the
+  server claims it atomically, so a double click or a replay applies the action once.
+- HA-87 A hosted AI request that is cancelled by the client or times out is settled at
+  the hold estimate when no output was measured (HA-14). A request dropped before the first
+  byte can therefore cost the whole estimate. Terms clause 9 says so, and the privacy page says that mail to ahaarly.com passes through Cloudflare Email Routing (DM-12).

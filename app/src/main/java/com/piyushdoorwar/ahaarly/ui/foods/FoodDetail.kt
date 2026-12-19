@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.core.barcode.savedCatalogLine
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
@@ -69,6 +70,7 @@ internal fun FoodDetailPage(
     onAddBarcode: (() -> Unit)? = null, showBarcodeNudge: Boolean = false,
     onDismissBarcodeNudge: () -> Unit = {},
     modalActive: Boolean = false,
+    screenActive: Boolean = true,
     catalogStatus: String? = null,
     onShareCatalog: (() -> Unit)? = null,
 ) {
@@ -82,7 +84,7 @@ internal fun FoodDetailPage(
     val updateOpener = remember(ref.id) { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
     modalFocus.RestoreWhenClosed(modalActive)
-    BackHandler(onBack = onBack)
+    BackHandler(enabled = screenActive, onBack = onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("", onBack) {
             if (onAddBarcode != null) HeaderIcon(AppIcons.packagedFood, "Add barcode", Modifier.focusRequester(barcodeOpener)) {
@@ -107,13 +109,14 @@ internal fun FoodDetailPage(
                 { modalFocus.capture(recheckOpener, editOpener); action() }
             }, Modifier.focusRequester(recheckOpener))
             FoodLabelInsights(food)
-            SavedCatalogContribution(food, catalogStatus, onShareCatalog)
             if (showBarcodeNudge && onAddBarcode != null) BarcodeNudgeLine("Add barcode", true,
                 { modalFocus.capture(nudgeOpener, editOpener); onAddBarcode() }, onDismissBarcodeNudge,
                 scanModifier = Modifier.focusRequester(nudgeOpener))
             if (barcodeMatch) Text("This barcode is already in My Foods.", color = colors.muted)
             MacroSplit(food)
             NutritionFactsLabel(food)
+            // PK-17b: the share status is one small line at the bottom, not a section.
+            SavedCatalogContribution(food, catalogStatus, onShareCatalog)
         }
         PrimaryButton({ modalFocus.capture(updateOpener, editOpener); onUpdate() },
             Modifier.focusRequester(updateOpener).widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m)) {
@@ -124,30 +127,20 @@ internal fun FoodDetailPage(
 
 @Composable
 private fun SavedCatalogContribution(food: MyFood, state: String?, onShare: (() -> Unit)?) {
-    if (state == null && onShare == null && food.barcode == null) return
+    if (food.barcode == null) return
     val colors = LocalAhaarlyColors.current
-    val confirm = remember(food) { androidx.compose.runtime.mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-        Text("Shared catalog", style = MaterialTheme.typography.titleSmall)
-        Text(state?.let { com.piyushdoorwar.ahaarly.data.catalog.myFoodCatalogStatus(it) }
-            ?: when {
-                onShare != null -> "No catalog submission recorded on this device."
-                food.source != MyFoodSource.LABEL_PHOTO -> "Not shared: no verified label-derived product data."
-                else -> "Not shared: check brand, pack size and complete label nutrition."
-            }, color = colors.muted)
-        if (onShare != null && state !in setOf("pending", "submitted", "already_listed")) {
-            androidx.compose.material3.TextButton(onClick = { confirm.value = true }) {
-                Text(if (state == null) "Submit saved product" else "Review and retry")
+    val line = savedCatalogLine(food, state, onShare != null)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(AppIcons.share), contentDescription = null, tint = colors.muted, modifier = Modifier.size(14.dp))
+        Text(line.text, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = colors.muted)
+        if (line.action != null && onShare != null) {
+            // PK-17a/17b: no confirmation step; one tap sends or retries.
+            androidx.compose.material3.TextButton(onClick = { onShare() }) {
+                Text(line.action, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
-    if (confirm.value && onShare != null) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirm.value = false },
-        title = { Text("Share this saved product?") },
-        text = { Text("Confirm that the barcode, brand, pack size and saved nutrition values match the printed label. Only product facts are shared for review, not your meals, photos or account details.") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm.value = false; onShare() }) { Text("Submit for review") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm.value = false }) { Text("Cancel") } },
-    )
 }
 
 @Composable

@@ -26,12 +26,20 @@ const PreviewNavigation = (() => {
     if(ui.page==="redeemVoucher")return !!String(ui.fields?.voucherCode||"").trim();
     if(ui.page==="foodChat")return !!(ui.foodMessages?.length||ui.draft||ui.composer||ui.photos?.length);
     if(ui.page!=="profile")return false;
+    // PR-17: glass size is part of the shared Profile draft though it is stored as a preference.
+    const glass=ui.fields?.glassMl;
+    if(glass!==undefined&&Number(glass)!==Number(state.settings?.quickGlassMl??250))return true;
     return Object.entries(ui.fields||{}).some(([key,value])=>{
       if(!Object.hasOwn(state.profile,key))return false;
       const old=state.profile[key];
       if(Array.isArray(value)||Array.isArray(old))return JSON.stringify(value??[])!==JSON.stringify(old??[]);
       return String(value??"")!==String(old??"");
     });
+  }
+  // PR-21: an unsaved Profile draft must be resolved before sign-out confirmation.
+  function profileSignOutDialog(state,ui) {
+    if(ui.page!=="profile"||ui.data?.section||ui.busy)return null;
+    return dirtyPage(state,ui)?"discardChanges":"signOut";
   }
   function busyReason(ui) {
     const operation=ui.busy?.operation;
@@ -42,6 +50,40 @@ const PreviewNavigation = (() => {
     if(ui.page==="day"&&ui.data?.foodLogBack&&ui.busy)return "Wait for the current chat action to finish.";
     return "";
   }
-  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,busyReason};
+  // NV-15: only canonical roots may be remembered. Nested settings and editor pages never are.
+  const tabRoots = ["day","dashboard","foodLog","mealPlan","profile"];
+  const isTabRoot = page => tabRoots.includes(page);
+  function tabPlace(ui) {
+    // PR-19: Daily targets from the Dashboard is a Dashboard page, never Profile's place.
+    const own=entry=>isTabRoot(entry.page)&&!entry.data?.foodLogBack&&!entry.data?.dashboard;
+    const root = own(ui) ? ui : [...(ui.history||[])].reverse().find(own);
+    if(!root)return null;
+    return {page:root.page,data:{...root.data},fields:{...root.fields},
+      date:root.date,returnScroll:root.returnScroll};
+  }
+  function profileConnectionPage(ui) {
+    return ["credits","backup","health","usage"].includes(ui.page) &&
+      (ui.history||[]).some(entry=>entry.page==="profile");
+  }
+  // NB-01: no offsets or scaling; all page changes share these timings.
+  function screenFadeTiming(reducedMotion) {
+    return reducedMotion ? null : {exit:90,enter:150};
+  }
+  function tabNoOp(ui,page,data) {
+    return ui.page===page&&!ui.modal&&!(ui.history||[]).length&&!Object.keys(data||{}).length;
+  }
+  // NV-14: the tabs visited, Chat as the base. Foods is the Food log tab's second segment.
+  const tabKey=page=>page==="foods"?"foodLog":page;
+  function recordTab(trail,page) {
+    const key=tabKey(page);
+    if(key==="day")return ["day"];
+    return (trail||["day"]).filter(item=>item!==key).concat(key);
+  }
+  // Back from a tab's own page: the previous tab and the trail without the current one, or null at the base.
+  function tabBack(trail) {
+    const list=trail||["day"];
+    return list.length<2?null:{page:list[list.length-2],trail:list.slice(0,-1)};
+  }
+  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,profileSignOutDialog,busyReason,isTabRoot,tabPlace,profileConnectionPage,screenFadeTiming,tabNoOp,tabKey,recordTab,tabBack};
 })();
 if(typeof module==="object")module.exports=PreviewNavigation;

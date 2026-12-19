@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Ahaarly.Api.Credits;
 using Ahaarly.Api.Identity;
@@ -7,6 +8,33 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace Ahaarly.Api.Catalog;
+
+/// <summary>X-8: remembers recently accepted (UserId, Idempotency-Key) draft IDs for 24 h so lost-response retries never duplicate or double-count quota.</summary>
+internal sealed class CatalogDraftIdempotencyCache(TimeProvider time)
+{
+    private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
+    private readonly ConcurrentDictionary<string, (Guid DraftId, DateTimeOffset ExpiresAt)> _entries = new(StringComparer.Ordinal);
+
+    internal Guid? TryGet(Guid userId, string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key) || key.Length > 128) return null;
+        if (_entries.TryGetValue($"{userId:N}:{key}", out var entry) && entry.ExpiresAt >= time.GetUtcNow())
+            return entry.DraftId;
+        return null;
+    }
+
+    internal void Remember(Guid userId, string? key, Guid draftId)
+    {
+        if (string.IsNullOrWhiteSpace(key) || key.Length > 128) return;
+        var now = time.GetUtcNow();
+        if (_entries.Count > 10_000)
+        {
+            foreach (var (k, v) in _entries)
+                if (v.ExpiresAt < now) _entries.TryRemove(k, out _);
+        }
+        _entries[$"{userId:N}:{key}"] = (draftId, now + Ttl);
+    }
+}
 
 internal static class ProductLookupEndpoint
 {
@@ -87,7 +115,8 @@ internal static class ProductLookupEndpoint
         app.MapPost("/api/v1/catalog/search", async (HttpContext http, ProductCatalog catalog, CancellationToken cancellation) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            if (!http.Request.HasJsonContentType()) return Results.StatusCode(415);
+            if (!http.Request.HasJsonContentType())
+                return Results.Json(new { error = "unsupported_media_type" }, statusCode: StatusCodes.Status415UnsupportedMediaType);
             if (http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()
                 is { IsReadOnly: false } limit) limit.MaxRequestBodySize = 4096;
             DiscoveryRequest? input;
@@ -120,11 +149,12 @@ internal static class ProductLookupEndpoint
         }).AddEndpointFilter<SessionAuthFilter>();
 
         app.MapPost("/api/v1/catalog/drafts", async (HttpContext http, ProductCatalog catalog,
+            CatalogDraftIdempotencyCache draftIdempotency,
             IConfiguration configuration, TimeProvider time, CancellationToken cancellation) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (!http.Request.HasJsonContentType())
-                return Results.StatusCode(415);
+                return Results.Json(new { error = "unsupported_media_type" }, statusCode: StatusCodes.Status415UnsupportedMediaType);
             // The draft contract only accepts product data, and never accepts label images.
             if (http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()
                 is { IsReadOnly: false } bodyLimit)
@@ -163,6 +193,9 @@ internal static class ProductLookupEndpoint
             }
 
             var user = SessionAuthFilter.Require(http).User;
+            var idempotencyKey = http.Request.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
+            if (draftIdempotency.TryGet(user.Id, idempotencyKey) is { } existingDraftId)
+                return Results.Json(new { Id = existingDraftId }, statusCode: 202);
             var admin = AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", user.Email);
             var seeder = CanSeed(configuration, user.Email);
             var seedingHeader = http.Request.Headers["X-Ahaarly-Catalog-Seeding"];
@@ -177,10 +210,14 @@ internal static class ProductLookupEndpoint
                 var draft = await catalog.SubmitAsync(product, user, seeder,
                     admin ? user.Email.ToLowerInvariant() : null, limit, cancellation);
                 if (draft is not null)
+                {
+                    draftIdempotency.Remember(user.Id, idempotencyKey, draft.Id);
                     return Results.Json(new { draft.Id }, statusCode: 202);
-                // SC-09: separate daily quota.
-                var now = time.GetUtcNow().UtcDateTime;
-                http.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling((now.Date.AddDays(1) - now).TotalSeconds))
+                }
+                // SC-09 / BE-22 / X-8: daily quota resets at IST midnight, matching credits.
+                var now = time.GetUtcNow();
+                var nextMidnight = Ahaarly.Api.Credits.CreditsUnits.IstNextMidnight(now);
+                http.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling((nextMidnight - now).TotalSeconds))
                     .ToString(System.Globalization.CultureInfo.InvariantCulture);
                 return Results.Json(new { error = "daily_draft_limit" }, statusCode: 429);
             }

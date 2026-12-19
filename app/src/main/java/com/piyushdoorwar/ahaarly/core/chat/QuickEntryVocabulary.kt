@@ -17,7 +17,9 @@ internal object QuickEntryVocabulary {
     val meals = mapOf("breakfast" to MealType.BREAKFAST, "nashta" to MealType.BREAKFAST,
         "lunch" to MealType.LUNCH, "khana" to MealType.LUNCH, "dinner" to MealType.DINNER, "snack" to MealType.SNACK)
     val water = setOf("water", "pani", "paani")
-    val fillers = listOf("i had", "i drank", "i ate", "just", "drank", "ate")
+    // QE-02a: leading command verbs are ignored; the remainder must still read fully (QE-03).
+    val fillers = listOf("i had", "i drank", "i ate", "just", "drank", "ate",
+        "add", "log", "had", "drink", "please add", "please log", "i have had", "i just had", "i just drank", "i just ate")
     val nutrientNames = mapOf("protein" to "protein_g", "carbs" to "carbs_g", "carbohydrates" to "carbs_g",
         "fat" to "fat_g", "fiber" to "fiber_g", "fibre" to "fiber_g")
     val numberPattern = "(?:[0-9]+/[0-9]+|[0-9]+(?:\\.[0-9]+)?|${numbers.keys.joinToString("|") { Regex.escape(it) }})"

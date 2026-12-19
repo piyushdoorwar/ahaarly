@@ -6,6 +6,11 @@
       "Current and draft browser journey"
     ],
     [
+      "onboarding",
+      "ON-01..16 (39)",
+      "Browser journey + onboarding.test.js"
+    ],
+    [
       "deletionReceipt",
       "GA-L2a/L6",
       "Account deletion fixtures/unit tests"
@@ -27,7 +32,7 @@
     ],
     [
       "dashboard",
-      "ND, DH, MP-38",
+      "ND, DH",
       "Browser journey"
     ],
     [
@@ -114,7 +119,11 @@
       "terms",
       "privacyPolicy",
       "installer",
-      "resetDemo"
+      "resetDemo",
+      "sysPermission",
+      "driveConsent",
+      "leaveSetup",
+      "redeemOnb"
     ],
     "Chat, navigation and profile (DC, CS, NB, PR, MP)": [
       "menu",
@@ -129,6 +138,9 @@
       "chooseEntry",
       "discardChanges",
       "discardDraft",
+      "planOptions",
+      "planItem",
+      "clearPlan",
       "profileCountry",
       "profilePhotoActions",
       "finishExistingFood"
@@ -139,7 +151,6 @@
       "editItem",
       "pickFood",
       "serving",
-      "addFood",
       "logOptions",
       "removeFood",
       "barcode",
@@ -159,7 +170,6 @@
       "removeHealthRecord"
     ],
     "Hydration and preferences (DH, ST, HC, UL)": [
-      "customGlass",
       "editDrink",
       "deleteDrink",
       "syncDrinks",

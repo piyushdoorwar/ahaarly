@@ -54,9 +54,14 @@ builder.Services.AddHostedService<ReportRetention>();
 builder.Services.AddHostedService<DeletionRetention>();
 builder.Services.AddSingleton<AccountRateLimit>();
 builder.Services.AddSingleton<AccountAdmission>();
+builder.Services.AddSingleton<AuthNonceStore>();
 builder.Services.AddHostedService<AccountAdmissionReconciliation>();
 builder.Services.AddSingleton<HostedAiConfigCache>();
 builder.Services.AddSingleton<ApproximateActionCostsCache>();
+builder.Services.AddSingleton<VoucherRedeemIdempotencyCache>();
+builder.Services.AddSingleton<CatalogDraftIdempotencyCache>();
+builder.Services.AddSingleton<AdminFormIdempotencyCache>();
+builder.Services.AddSingleton<AdminModelListCache>();
 builder.Services.AddSingleton<HostedAiKeyStore>();
 builder.Services.AddSingleton<CreditsLedger>();
 builder.Services.AddHostedService<CreditsMaintenanceService>();
@@ -174,7 +179,20 @@ app.MapCreditsEndpoints();
 app.Use((context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/admin"))
+    {
         context.Response.Headers["X-Robots-Tag"] = "noindex";
+    }
+    else
+    {
+        // SITE-2: the admin sets its own strict CSP; everywhere else forbid framing (the deletion page
+        // is otherwise clickjackable) and MIME sniffing. frame-ancestors alone cannot break page scripts.
+        var headers = context.Response.Headers;
+        headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+        headers.XFrameOptions = "DENY";
+        headers.XContentTypeOptions = "nosniff";
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        // DM-04: HSTS is set at Cloudflare after the operator's one-week wait (checklist D12), never by the origin.
+    }
     return next(context);
 });
 
@@ -243,7 +261,8 @@ if (releaseManifests is { } activeManifests)
     {
         if (!AndroidCompatibility.AppliesTo(context.Request.Path) ||
             await AndroidCompatibility.ReadMinimum(activeManifests, context.RequestAborted) is not { } minimum ||
-            !AndroidCompatibility.RequiresUpgrade(context.Request, minimum))
+            !AndroidCompatibility.RequiresUpgrade(context.Request, minimum,
+                AndroidCompatibility.AllowsUnversioned(context.Request.Path)))
         {
             await next(context);
             return;

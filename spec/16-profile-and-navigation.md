@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17. NV-03 and NV-04 revised and NV-12..13 added on 2026-12-17 (Menu drawer from the left and the credits ring, requested by the owner; built in the preview and Android on 2026-12-17) (device acceptance pending: the drawer's swipe from the start edge, the ring at large text, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13).
+Status: NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17. NV-03 and NV-04 revised and NV-12..13 added on 2026-12-17 (Menu drawer from the left and the credits ring, requested by the owner; built in the preview and Android on 2026-12-17) (device acceptance pending: the drawer's swipe from the start edge, the ring at large text, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13). PR-21: Sign out relocation implemented in Android and preview; CI/device acceptance pending.
 
 These requirements govern navigation where they overlap [04 Settings](04-settings.md),
 [13 My Foods](13-my-foods.md), [14 Chat interaction](14-chat-interaction.md),
@@ -16,11 +16,67 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   screen and does not add a back step. The active tab has `aria-current="page"`, the accent
   colour and its label. Each tab is at least 48dp high, with an icon (Material Symbols,
   outlined) above a text label. Labels are always shown and grow with the Text setting,
-  from 12sp at default to 14sp at large text; they do not truncate. System back from any
-  other tab returns to Chat, and back from Chat leaves the app; the tabs visited in between
-  are not replayed. The bar also shows on Settings, which counts as part of the Profile tab
+  from 12sp at default to 14sp at large text; they do not truncate. System back from a
+  tab returns to the tab I was on before (NV-14), and back from Chat with nothing before it
+  leaves the app. The bar also shows on Settings, which counts as part of the Profile tab
   (as in the UI preview); pages opened from a tab screen, such as Credits, Backup or a food
   editor, hide it.
+- NV-14 **Back returns to where I was, and tabs keep their place** (approved 2026-12-17,
+  after the owner found that Food log, then Profile, then Back landed on Chat). The app keeps
+  a trail of the tabs I visited, with Chat as its base. Opening a tab adds it to the end of
+  the trail (moving it there if it is already in the trail); opening Chat clears the trail
+  back to Chat. System back and the back arrow on a tab's own page go to the previous tab in
+  the trail and drop the current one; with only Chat left, back leaves the app (NB-08).
+  Pages opened from a tab (Settings, Credits, a food editor) pop first, one per back (NB-04),
+  and a guard such as Profile's unsaved-edits question (PR-18) still asks first. While another
+  tab is open, a tab keeps its place: scroll position, the selected day or segment, an open
+  Profile page and its unsaved draft, and the planner chat. Returning by back or by tapping
+  the tab restores it; only the process being killed resets it (UC-14).
+  *(test: Chat, Food log, Profile, back lands on Food log, then Chat; reopening a tab already
+  in the trail moves it to the end; opening Chat clears the trail; a scrolled Food log is at
+  the same position after Profile and back)*
+- NV-14a **A tab opens its own page, not a remembered Settings** (approved 2026-12-17, after
+  the owner went Settings, then Chat, then tapped Profile and landed on Settings). A tab's
+  remembered place (NV-14) covers its own state only: scroll position, selected day or
+  segment, and for Profile an open Profile page with its unsaved draft. Pages opened from a
+  tab (Settings, Credits, Backup, a food editor, My Foods) are not part of that place:
+  leaving one for another tab discards it, and tapping the tab later shows the tab's own page
+  (for Profile, the overview or the Profile page that was open, PR-16, PR-18). NV-15 sets
+  the full tap and link rules, and Back from a tab still lands on the previous tab (NV-14). *(tests: Settings, Chat, Profile shows the
+  overview; Profile, a Profile page, Chat, Profile shows that page with its draft; Settings,
+  Food log, Profile, Back lands on Food log)* Terms and architecture impact: none.
+- NV-15 **What a tab tap or a link lands on** (approved 2026-12-17, after the owner hit these on
+  the phone: Profile, then Settings, then the Profile tab stayed on Settings and only Back left
+  it; Settings, then Chat, then Profile returned to Settings; the Dashboard pencil opened
+  Settings instead of Daily targets). One set of rules for every way into a tab, each with a test.
+  1. **Tab bar, from another tab.** Shows that tab's own page and its own remembered state
+     (NV-14, NV-14a). It never lands on a page opened from the tab (Settings, Credits, Backup,
+     Health Connect, a food editor, My Foods). *(test: Settings, Chat, Profile shows the Profile
+     overview; Profile, Settings, Food log, Profile shows it too)*
+  2. **Tab bar, the tab I am already on.** On the tab's own page nothing happens (NV-Q2). On a
+     page opened from it (Settings from Profile; Credits, Backup or Health Connect from
+     Settings), one tap closes every such page and shows the tab's own page, so Back is never
+     needed: Profile shows the overview, or the Profile page that was open with its draft. The
+     unsaved-edits question (NB-05) still asks first. *(test: Profile, Settings, tap Profile
+     lands on the overview in one tap; Profile, Settings, Backup, tap Profile does the same)*
+  3. **A link that names a page.** The Dashboard **Daily targets** button and **Set target**
+     link (PR-19, amended 2026-12-18) and the credits ring (NV-12) show exactly the page they
+     name. Any remembered place in the target tab, such as an open Settings or an earlier
+     Profile page, is dropped first, so a link can never land on Settings or on an older page.
+     Daily targets from the Dashboard opens on the Dashboard tab itself (PR-19), so Back and a
+     Dashboard tab tap return to the Dashboard and the Profile tab keeps its own place. *(test:
+     Profile, Settings, Dashboard, Daily targets opens Daily targets; then Profile shows the
+     Profile overview, not Daily targets; Dashboard, Daily targets, Back lands on Dashboard)*
+  4. **No tab restores a stack that hides its own page.** Restoring a tab (NV-14) puts back
+     scroll, selection and an open Profile page with its draft, and nothing else.
+  The cause is not fully known: leaving Profile for another tab saves its back stack, Settings
+  included, and the Profile tab restores it, which explains rules 1 and 3. The code has a branch
+  for rule 2 that did not work for the owner, so diagnose it with the fix and fix it under this
+  rule. Terms and architecture impact: none.
+  Implementation: canonical tab roots alone are saved; child pages are popped without saving,
+  including a legacy restored child. Profile-owned connection pages expose its tab bar for
+  one-tap return (the Chat-origin Credits page still hides it). Browser and native regression
+  checks added; CI/device acceptance pending.
 - NV-03 **Chat header.** Revised 2026-12-17: **Menu** is on the left, a 48dp icon button
   with the Material Symbols `menu` icon, labelled "Menu", which opens the chat drawer
   (NV-04). The Ahaarly wordmark and the day label are centred. The credits ring (NV-12) is
@@ -51,14 +107,15 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   changes by a tab or by system back asks first, with the same keep editing or discard
   choice as PR-14. Settings opened from chat (`open_screen` `settings`) also returns to
   Profile.
-- NV-07 **Meal plan tab (placeholder).** For this pass the tab lists the meal plans found
-  in my conversations, newest first, with **Open in chat** for each, and a **Plan in chat**
-  action that opens Chat. It is not the final design. Its planning flow and day view are
-  open (see [open questions](open-questions.md), NV-Q1). Meal planning itself stays in
-  [25 Meal planner](25-meal-planner.md).
+- NV-07 **Meal plan tab.** A fixed plan table with slot tabs and a small planner chat
+  below it, kept out of the food chat; **Add to today's log** copies a slot to today's
+  chat without AI. Defined in [25 Meal planner](25-meal-planner.md) MP-60..69 (approved
+  2026-12-17, not built). Until it is built, the tab lists the plans found in my
+  conversations, newest first, with **Open in chat** for each and **Plan in chat**.
 - NV-08 **Dashboard tab.** The tab opens the dashboard on **Today** (DH-01), with no back
   arrow. **Last 7 days** keeps its place in the screen.
-- NV-09 **Composer and totals on Chat.** The day totals stay on one row. At large text the
+- NV-09 **Composer and totals on Chat.** The day totals stay on one row, laid out as four
+  matching columns (TS-03 in [14](14-chat-interaction.md)). At large text the
   row scrolls sideways rather than wrapping. The empty-chat note reads "Check estimates
   before you save." on one line.
 - NV-10 **Profile and Settings reuse.** Settings keeps the sections in [04 Settings](04-settings.md)
@@ -77,8 +134,8 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
     therefore shows 100, and a fully spent lot stops counting once it is empty. It
     uses the summary the app already refreshes on start, after each reply and on opening
     Credits or Usage (HA-15); the ring adds no request of its own. *(test)*
-  - **States.** Not known yet (no summary loaded this session, signed out, or the first
-    load failed): the track alone, with no number or arc, labelled "Credits, not loaded.
+  - **States.** Not known yet (signed out, or this account has never received a summary on this
+    device): the track alone, with no number or arc, labelled "Credits, not loaded.
     Open Credits". While a refresh runs, the ring keeps the last value, with no spinner.
     None left (no lots, or a balance of 0 or less): the number 0 and the track in
     `danger`, labelled "Credits: none left. Open Credits". Running low (10% or less): the
@@ -90,8 +147,21 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
     the link to Usage. A long press or hover shows the label as a tooltip (TooltipIconButton).
   - The ring replaces the drawer-footer credits meter planned in spec 30 (LK-11 note),
     since the drawer no longer has a footer.
+  - **Remembered across restarts (NV-12a, approved 2026-12-17).** The owner saw the ring
+    empty after closing and reopening the app, until the first refresh finished. The app
+    keeps the last credits summary it received (HA-15) on the device, for the signed-in
+    account, and draws the ring from it on the first frame of a cold start; Credits and
+    Usage show it too while their refresh runs. Every newer summary replaces it at once,
+    with no spinner and no layout shift (HA-70c); a failed or offline refresh keeps the
+    remembered value. It is cleared on sign-out, never shown to another account, and is
+    not in backups, sync or telemetry. It is a display only: a request that needs credits
+    still follows the server's answer (HA-71). *(tests: a cold start with a remembered
+    summary shows its percentage before any request completes; a newer summary replaces
+    it; a failed refresh keeps it; sign-out clears it; another account never sees it)*
 - NV-13 **Terms impact of NV-03, NV-04 and NV-12: none.** The ring shows the balance the
   Credits page already shows; no new data, request, AI output or third-party service.
+  Remembering it (NV-12a) adds a device-local copy of that summary: update the data-model
+  diagram with the implementation (ARCH-01). Terms impact of NV-12a: none.
 
 ## Chat header (superseded in part by NV-03)
 
@@ -153,7 +223,7 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.
 
-## Back navigation and screen transitions (NB-01..12, Draft 2026-12-13; not built)
+## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14, then revised again the same day to a fade only, implemented; CI/device acceptance pending; the rest Draft 2026-12-13, not built)
 
 The top-bar back arrow works through deep flows such as Settings, then Health Connect, but
 the system back gesture does not behave the same way: some pages slide, some fade, some
@@ -208,18 +278,26 @@ the "different place" report is most likely the double pop. Device check pending
 
 ### Requirements
 
-- NB-01 **One transition for every page change.** Every push and pop between full-screen
-  pages, whether `NavHost` routes or in-screen detail pages, uses the same transition, set
-  once on the `NavHost` (`enterTransition`, `exitTransition`, `popEnterTransition`,
-  `popExitTransition`, `predictivePopEnterTransition`, `predictivePopExitTransition`) and not
-  per route. The transition is Android's predictive back pattern (developer.android.com,
-  "Predictive back" design guide): the page being left scales from 100% to 90% while the page
-  underneath comes from 110% to 100%, with a fade through at 35% progress, using the
-  standard decelerate curve. Forward navigation uses the same parts the other way: the
-  new page scales from 90% to 100% and fades through over the page being left. The arrow pop runs it over 200 ms;
-  the gesture drives it by finger progress. No horizontal slide, no route-specific
-  animation, no `EnterTransition.None` for the page underneath. *(test: every route
-  registered in the `NavHost` resolves to the shared transition spec)*
+- NB-01 **One transition for every page change: the fade** (revised twice on 2026-12-17).
+  Every change of screen uses the one transition the bottom bar already uses: a short fade
+  through, the old page fading out over 90 ms and the new one in over 150 ms, with no
+  movement. That covers tab to tab, opening a page from a tab (Profile to Settings, Credits,
+  Backup, a food editor, My Foods), and going back by the arrow or the system gesture. It is
+  set once on the `NavHost` (`enterTransition`, `exitTransition`, `popEnterTransition`,
+  `popExitTransition`, `predictivePopEnterTransition`, `predictivePopExitTransition`) and
+  not per route, and in-screen detail pages use the same fade. No page slides, scales or is
+  shown from the four corners. Withdrawn: the earlier 2026-12-17 horizontal slide, because
+  the owner finds it odd next to the bottom bar and Settings, then Chat felt wrong with it,
+  and the 2026-12-13 scale-down. The back gesture commits the same fade; the page does not
+  follow the finger. Reduced motion follows NB-09. *(test: every route registered in the
+  `NavHost` resolves to the shared fade spec, and none of its transitions uses an offset or a
+  scale; a push, a pop and a tab-to-tab change all run the same fade)*
+  Implementation: all six NavHost transitions and Profile, Dashboard and My Foods detail
+  switches share the 90/150 ms fade-through. Reduced motion disables it; the preview uses
+  an inert outgoing snapshot. CI and device acceptance pending.
+- NB-13 **Tabs and pages share the fade.** Superseded by NB-01 (2026-12-17): there is no
+  slide anywhere, so a tab change and a page change look the same. Reduced motion follows
+  NB-09. *(test: tab-to-tab and push or pop transitions have no horizontal offset)*
 - NB-02 **Arrow and gesture do the same thing.** On every page the top-bar back arrow and
   the system back (gesture, three-button back, keyboard Escape where it already applies)
   call one handler per page, so they reach the same destination, run the same guards and
@@ -228,7 +306,9 @@ the "different place" report is most likely the double pop. Device check pending
   *(test: for each destination, a Compose UI test performs the arrow and, from the same
   starting state, `Espresso.pressBack()`/the activity's back dispatcher, and asserts the same
   resulting route, saved-state and visible page)*
-- NB-03 **Predictive preview everywhere.** The gesture previews the page underneath on every
+- NB-03 **Predictive preview everywhere.** *(Revised 2026-12-17 by NB-01: the preview, where
+  the platform shows one, is the shared fade, never a slide or a scale, and the page does not
+  follow the finger. Everything else here stands.)* The gesture previews the page underneath on every
   page, including in-screen detail pages and pages with guards. Back handling uses Navigation
   Compose's built-in predictive pop or `PredictiveBackHandler`; a plain always-on
   `BackHandler` that intercepts without progress is not used on a page, since it removes the
@@ -318,6 +398,53 @@ NB-05/06/10 draft browser prototype: shared discard dialog for changed Profile, 
 - PR-14 **Pinned Save changes.** Keep Save changes in a fixed bottom action area above navigation/keyboard insets. Enable only for changed, valid form values while not busy; no idle warning for unchanged data. Preserve failure feedback and drafts; do not enable duplicate writes. Back asks for confirmation if unsaved edits exist, with Keep editing and Discard. Already persisted photo changes are not undone by discarding form edits. Native predictive-back transition work remains separate (NB). Test unchanged, edited, reverted, invalid, saving, failure/retry, copyable email, photo actions and narrow/large-text layout in preview and Android.
 
 Implementation: canonical preview and native Profile header, selectable email, grouped forms, responsive pairs, visible units, pinned dirty-save footer, native form discard guard and preview regression checks. Native photo storage remains immediate as before; browser photo fixture remains staged until Save. Existing Goal (native) and Activity level (preview fixture) remain unchanged pending separate model-parity review. CI and device acceptance pending; no Terms or data-flow change.
+
+## PR-16..18 Profile overview and sub-pages (Approved 2026-12-17)
+
+Requested by the owner because Profile was growing long. Supersedes the single-page layout of
+PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each sub-page.
+
+- PR-16 **Overview and sub-pages.** The Profile tab opens a short overview: the identity header
+  (PR-11) and three rows, each with a one-line summary: **Personal information** (for example
+  "Born 1990 · Lose weight", or "Not set"), **Daily targets** ("2,000 kcal · 90 g protein ·
+  2,000 mL · 8,000 steps", leaving out unset targets) and **Food preferences** ("Vegetarian ·
+  1 allergy", or "Not set"). The gear for Settings stays in the header. A row opens its page
+  inside the Profile tab: a Back arrow returns to the overview and the tab bar stays. The
+  overview has no Save. Personal information holds Name, Birth year, Sex and Goal. Food
+  preferences holds the chip groups, Country, Foods I avoid and Anything else (MP-01, MP-61).
+- PR-17 **Daily targets.** One group replaces Daily nutrition goals and Dashboard targets:
+  Calories per day and Protein per day (a pair, PR-13), Fluids per day (mL), Steps per day and
+  **Glass size** (ST-20: 200, 250 or 300 mL chips, or a typed value within DH-10's limits, with
+  the same reason text when it is invalid). Glass size is saved with the other targets and no
+  longer saves instantly.
+- PR-18 **One draft, one Save.** All three pages share one set of unsaved edits for the visit.
+  Each page has the pinned Save changes (PR-14), which saves every edited field on any page.
+  Leaving a sub-page by Back, or Profile by another tab, with unsaved edits asks Keep editing or
+  Discard; Discard drops the edits on all pages. Moving between the overview and a page keeps
+  the edits. Photo changes stay immediate (PR-15).
+- PR-19 **Dashboard entry (amended 2026-12-18).** On the Dashboard, a **Set target** link and
+  a **Daily targets** icon button (Material Symbol `flag`) in the Today header open the Daily targets page
+  as a page of the Dashboard tab, not of Profile. It is the same page with the same fields,
+  checks, pinned Save changes (PR-14) and discard question (NV-06); the draft belongs to that
+  visit and is separate from any Profile draft. Back, Save and a Dashboard tab tap return to the
+  Dashboard; tapping another tab with unsaved edits asks first. The Profile tab is never changed by
+  it: tapping Profile afterwards shows Profile's own remembered place (NV-14). The Dashboard still
+  never edits a target itself. The pencil is gone, because a pencil reads as editing in place.
+  *(test: Dashboard, Daily targets, Back lands on Dashboard; Dashboard, Daily targets, Profile
+  shows the Profile overview; Save returns to Dashboard with the new target shown)*
+- PR-20 **Terms impact: none.** Layout and navigation only; the same data is stored, backed up
+  and sent as before (PR-07, HX-05). *(tests: overview rows and summaries; each page shows only
+  its fields; edits persist across pages; Save saves all pages' edits; Discard clears them all;
+  Daily targets includes Glass size and Settings does not; Dashboard Set target and Daily targets
+  open Daily targets)*
+- PR-21 **Sign out at the bottom of the Profile overview** (approved 2026-12-17). Below the
+  three rows (PR-16) sits a **Sign out** action: a plain text row, 48dp high, in the style of
+  the existing sign-out confirmation, with no icon tile. It opens the same confirmation as
+  before ("Sign out of Ahaarly?") with focus on Cancel (GA-06, LK-21); a confirmed sign-out
+  behaves as before (session cleared, local data kept). It shows on the overview only, not on
+  the three pages, and with unsaved Profile edits the existing question (PR-18) comes first.
+  *(tests: the overview ends with Sign out; the confirmation focuses Cancel; unsaved edits ask
+  first)* Terms impact: none; the same action in a new place. No architecture impact.
 
 PR-15 (Approved 2026-12-14): the avatar edit affordance opens a small action sheet with Change photo (or Replace photo when set) and Remove photo only when a photo exists. The replace action opens the existing picker; removal uses the existing photo update path. No persistent Remove photo link on Profile. Preserve accessible names, busy guard, cancel and existing persistence semantics (native immediate, preview staged). Implemented in preview and Android; existing picker and persistence paths retained. Visual review passed; unit CI rerun and physical-device acceptance pending.
 

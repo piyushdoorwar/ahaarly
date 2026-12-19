@@ -186,14 +186,15 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 
 ## Motion
 
-Minimal: default Material transitions, 150-200ms fades for card state changes, no bouncing
-added by the app (Android's own stretch overscroll stays). Respect the system "remove
+Minimal: default Material transitions, 150-200ms fades for card state changes. Lists give
+a little at their ends and spring back without overshoot (spec 30 LK-53, replacing
+Android's stretch overscroll). Respect the system "remove
 animations" setting. Spec 30 LK-14 to LK-19 set the few deliberate effects: one pulse and
 haptic on a save, elements that resize in place, icon cross-fades, dimmed backgrounds
 behind sheets, less motion for everyday actions, and feedback within 400ms.
 App-owned motion uses the foreground window's focus and system animator setting; the
 chat drawer also suppresses motion in the same-window chat behind it. Progress status
-remains readable while its spinner is still. Material owns modal scrims and list overscroll.
+remains readable while its spinner is still. Material owns modal scrims; LK-53 owns list edges.
 Item action menus contain at most five actions, with destructive actions last; sync
 recovery controls sit beside their status, not in the food-entry menu.
 

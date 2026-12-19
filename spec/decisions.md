@@ -376,6 +376,47 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   send on skip, back, failed verification or ordinary Settings visits. In My Foods, offer
   manual entry independently of the AI chat. Preserve draft contents on setup navigation.
 
+## 2026-12-17 Catalog sharing is automatic, including OCR reads and saved foods (PK-17a)
+
+- **Why:** the operator scanned and saved products in My Foods and still got a "Submit for
+  review" dialog. Cause in code: automatic sharing (PK-17) only accepted labels read by
+  Claude (`claude_text`, `claude_image`); local OCR reads (`ocr_rules`, the free path) were
+  excluded pending LR-10 calibration, and foods saved earlier fell to a manual button with a
+  confirm dialog. A manual step gets perhaps one in ten users; an on-by-default switch
+  gets most, and the catalog only grows if data arrives (SC-Q2).
+- **Decision:** OCR reads are eligible (not for seeding); an automatic sweep queues saved
+  label foods with no receipt; the dialog goes; the Settings switch is the only control.
+  Review in `/admin` (SC-10) is the quality gate and sees the reader path.
+- Alternatives: keep OCR excluded until the 50-pack calibration (slow, starves the catalog);
+  prompt once per session (still a manual step). Terms impact: privacy wording only.
+
+## 2026-12-17 Unbundled ML Kit in the Play flavor (UP-11)
+
+- Measured: Play AAB 44.77 MB to 16.28 MB; no `libmlkit_google_ocr_pipeline.so` or `libbarhopper_v3.so` in it; merged play manifest has the DEPENDENCIES meta-data; `testPlayDebugUnitTest` passes. Device acceptance (first-use model download, offline) pending.
+- Operator chose smaller Play downloads over offline-from-install OCR and scanning: models
+  come from Google Play services after install. Site flavor stays bundled. armeabi-v7a stays
+  in the site APK for now (SZ-Q1). Alternatives: bundled everywhere (16 MB per ABI more);
+  unbundled for site too (breaks devices without Play services).
+
+## 2026-12-17 Site APK without x86 libraries (UP-10)
+
+- Measured with unsigned release builds: site APK 77.99 MB to 42.53 MB after excluding
+  `x86` and `x86_64` from the site release variant (packaged libs: arm64-v8a and
+  armeabi-v7a only, checked with `unzip -l`). Play AAB 44.77 MB, unchanged (Play splits
+  per ABI). Remaining big parts: ML Kit OCR pipeline 11.1 MB and barcode 4.9 MB per ABI,
+  dex 12.5 MB. Not done, need the operator: drop armeabi-v7a (SZ-Q1), unbundled ML Kit
+  for the Play flavor (behaviour change: first-use model download).
+
+## 2026-12-17 Command verbs are quick-entry fillers (QE-02a)
+
+- **Why:** the operator's first hosted-AI day (10.84 credits, 18 calls) showed "add 250 ml
+  water" costing a full chat call (about 20,400 input tokens, cache write, 0.25 credits)
+  although QE-01 reads "250 ml water" with no AI. The parser's filler list had "i had",
+  "drank" and "ate" but not "add" or "log". Fix is vocabulary only: leading command verbs
+  are ignored; the rest of the message must still be fully understood (QE-03).
+- Alternatives: let Claude decide (what happens today, costly); a general natural-language
+  parser (guesses, breaks QE-03 all-or-nothing). Terms impact: none.
+
 ## 2026-12-10 Deterministic quick entries (QE-01..07, ST-20)
 
 - Match the whole text against explicit local grammar and the unique saved-food
@@ -2094,3 +2135,410 @@ short text; spec 30 still had the two-sentence version. Same meaning, no Terms i
   has 16 people who may enable backup); let CI refuse promotion (impossible, promotion is a
   manual Play Console step, so it stays a rule the operator follows). Terms impact: none.
 
+
+## 2026-12-17: the version gate covers AI, credits and reports without locking out older apps (UP-10, RL-24)
+
+Commit 5eddba54 extended the minimum-version gate to `/api/ai`, `/api/credits` and
+`/api/v1/reports`, but v0.18.2 sends no version on those calls, so setting any
+`min_supported` would have returned `426` to every installed v0.18.2 AI request.
+UP-10 now lists the routes and lets a request with no version through on those three
+routes only; a present version below the minimum is still refused.
+
+## 2026-12-17: release review of v0.18.2..main, what was fixed and what was kept (RL-24)
+
+Fixed: version gate for older apps on AI routes (UP-10), HSTS removed from the origin
+(DM-04), earlier photos replay as images again (CL-09; commit db810b2f had changed it),
+refresh signs out the token it sent, Google sign-in survives rotation, scanner no longer
+flashes on recheck, nonce lifetime and store bound, atomic admin request ids, voucher
+receipts bound to the code, the release secret check follows DS-24a, remaining actions
+pinned to SHAs. Behaviours built without a spec now have one: GA-N1..3, HA-84..87, WS-S1/2,
+CL-20, OB per-event rejects.
+
+Kept as designed: a `401` stops the catalog draft worker (RL-26 test: the session is gone);
+the in-memory idempotency caches (a restart loses them, HA-84); the 6 per minute telemetry
+limit (the app retries `429` later). Open items went to `open-questions.md`.
+
+## 2026-12-17 Credits refresh spins in place; Today's use drops the remaining line (HA-70c)
+
+Tapping Refresh credits added a "Refreshing credits..." line inside the balance card and
+pushed everything below it down, then pulled it back (layout shift). The header icon now
+spins in its own slot, as the dashboard's step refresh does, and the values update in
+place. Today's use also repeated the same fact twice ("used of cap" and "remaining"), so
+it is now one used-of-cap row, a meter and a reset time. The backend field
+`remainingCapMicro` is unchanged; the app no longer shows it. Terms impact: none.
+
+## 2026-12-17 Meal planning moves out of chat into a fixed plan with its own small chat (MP-60..69)
+
+Plan cards in the food chat mixed planning into the food log history, one card per
+change. The Meal plan tab now holds one plan table with slot tabs (the meals chosen in
+Profile) and a short planner chat that Claude uses only to edit that table, slot by
+slot. The planner chat is not in chat history. **Add to today's log** appends a message
+and a proposal to today's chat built from the plan's own estimates, with no AI call and
+no credits, and the review table still gates every write (CF-11). Chosen over
+migrating old plans (nothing converts; old cards stay read-only) and over plans for
+several dates (one plan, no date). Rest-of-day and tomorrow planning are dropped;
+the user asks Claude for the slots they want. Terms impact: none new (MP-69).
+
+## 2026-12-17 Meal plan tab: older backups keep the current plan, and the chip opens the tab (MP-67, MP-68)
+
+Restoring a backup that has no plan leaves the current plan alone instead of emptying it,
+because a restore should not silently delete planning work the backup never held. The
+composer shortcut and the plan suggestion chip open the Meal plan tab and the chip hides
+once the plan has a meal. The food chat no longer offers `propose_meal_plan` (prompt
+version 2026-12-17.1); the app has no local account-deletion wipe for any data, so the
+plan follows the same rule as chats. Terms impact: none.
+
+## 2026-12-17 Settings puts Legal last; Profile becomes an overview with three pages (ST-25, PR-16..20)
+
+Legal sits next to Account management so the preference groups come first, and the Privacy
+switch group is renamed Data sharing. Glass size moves into Profile > Daily targets beside
+the other targets, saved with Save changes. Profile was growing past one screen, so it is an
+overview of three rows with their own pages, but with one shared draft and one Save so the
+existing save, failure and discard behaviour (PR-14) is not duplicated per page. Targets stay
+in Profile (one editor); the Dashboard opens them rather than editing them. Chosen over
+putting targets on the Dashboard (two editors for one number) and over separate Save per page
+(lost edits when moving between pages). Terms impact: none.
+
+## 2026-12-17 Back returns to the previous tab; pages slide and tabs fade; design-tip guidance (NV-14, NB-01, NB-13, UC-11..21)
+
+The owner reported that Food log, then Profile, then Back landed on Chat, and that some back
+gestures shrink the page toward the centre from the four corners. The first was spec: NV-02
+said back from any tab returns to Chat. It now returns to the previous tab with a trail and
+each tab keeps its place (NV-14). The second was the library's default predictive back, which
+the 2026-12-13 NB-01 draft had even asked for; the owner disliked it, so NB-01 is a horizontal
+slide set explicitly for every route, and tab-to-tab changes fade (NB-13). The ten tips in the
+video are recorded as UC-11..UC-21 with what the app already met and what changes: the check
+mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose width on the site
+(UC-20). Terms impact: none.
+
+
+## 2026-12-17 Select food replaces the planning shortcut in the + menu; the planner chat looks like the food chat (MP-70..72)
+
+- **Why:** the owner moved planning into its own Meal plan tab (MP-60), so the + menu slot is
+  better used for picking a saved food directly, which needs no AI, no credits and no search by
+  Claude. The tab's planner chat also looked unlike the food chat, so it now shares its look.
+- **Decision:** the + menu is Take photo, Choose photos, Scan barcode and Select food, reusing
+  the Log saved food flow and its review table (CF-11). The planner chat uses the food chat's
+  bubbles, composer and chips without a + button. MP-40..42 are marked superseded; what the
+  Meal plan suggestion switch still controls is MP-Q6.
+- Alternatives: keep the planning shortcut beside Select food (crowds the menu and duplicates
+  the tab). Terms impact: none.
+
+## 2026-12-17 The credits ring is remembered across restarts (NV-12a)
+
+- **Why:** the owner closed and reopened the app and the percentage in the chat header was
+  blank until the first credits refresh finished. NV-12 said the ring shows only its track
+  until a summary loads in the session, so a cold start always began empty.
+- **Decision:** keep the last summary on the device for the signed-in account and show it at
+  once; replace it with each newer summary; keep it when a refresh fails. Cleared on sign-out.
+- Alternatives: show a spinner until loaded (still empty on open); persist only the percentage
+  (Credits and Usage would still start blank). Terms impact: none (the balance is already
+  shown). Architecture impact: one device-local entry (ARCH-01).
+
+## 2026-12-17 The chat opens at the newest message (DC-07a)
+
+- **Why:** on reopening the app the whole chat was seen scrolling down. The list started at the
+  top and CS-01's follow-the-newest rule then scrolled to the end, animated when motion is on.
+- **Decision:** the first frame is already at the end; animation stays for new replies only.
+  Scroll spot across tab switches (NV-14) and search jumps are unchanged. Terms impact: none.
+
+## 2026-12-17 A tab opens its own page, never a remembered Settings (NV-14a)
+
+- **Why:** Settings, then Chat, then the Profile tab landed on Settings. Cause in code: leaving
+  for Chat saves the Profile tab's back stack, Settings included, and tapping Profile restores
+  it. NV-14's "keep their place" and NV-02's "Settings is part of the Profile tab" allowed it.
+- **Decision:** a tab's place is its own state only; pages opened from a tab are dropped when
+  I leave for another tab. Other transition roughness is collected as NV-Q5. Terms impact: none.
+
+## 2026-12-17 Sign out moves to Profile; Settings drops the account block (ST-25a, PR-21)
+
+- **Why:** Settings opened with the avatar, name, email and Sign out, which Profile already
+  shows (PR-11). The owner wants Settings cleaner and Sign out beside the account details.
+- **Decision:** remove the block from Settings; put Sign out at the bottom of the Profile
+  overview with the same confirmation. Deletion stays in Settings. UI, preview and code follow
+  later. Terms impact: none.
+
+## 2026-12-17 One fade for every screen change, no slide (NB-01, NB-03, NB-13, ST-13)
+
+- **Why:** the owner likes how the bottom bar changes screens and dislikes the slide when going
+  from Profile to Settings; with the slide, Settings, then Chat felt wrong. The same day's earlier
+  decision (NB-01 slide, NB-13 pages slide) is reversed.
+- **Decision:** every push, pop and tab change uses the bottom bar's fade through (90 ms out,
+  150 ms in). The back gesture commits the same fade and the page does not follow the finger.
+  NB-02 (arrow and gesture are one handler) and the guards (NB-05, NB-06) are unchanged.
+  DESIGN.md Motion follows with the code. Alternatives: slide only for deeper pages (the
+  rejected design); no transition at all (a hard cut; the fade is already what the bar does).
+  Terms impact: none. Not built: the app and the NB-01 test change later.
+
+## 2026-12-17 Tab taps and links always land on the page they name (NV-15, PR-19)
+
+- **Why:** the owner reported three cases on the phone: with Settings open, the Profile tab did
+  nothing visible and only Back left it; Settings, then Chat, then Profile returned to Settings;
+  the Dashboard Edit targets pencil opened Settings, not Daily targets. NV-14 kept a tab's whole
+  place, Settings included, and PR-19 did not say a link beats it.
+- **Decision:** four rules (NV-15): a tab opens its own page; tapping the current tab closes the
+  pages opened from it; a named link drops any remembered place and shows its page; a restored
+  tab brings back only its own state. The first two were already NV-14a's intent; the code branch
+  for rule 2 failed on the owner's phone and is to be diagnosed with the fix. Terms impact: none.
+
+## 2026-12-17: privacy text names the device-local credits summary (NV-12a)
+
+- **Why:** release review of v0.20.0..HEAD. NV-12a keeps the last credit balance summary in
+  DataStore, scoped to the account and session, cleared on sign-out. The "Stored on your phone"
+  lists (site and in-app, RL-16) did not name it.
+- **Decision:** add one clause to both lists and set the privacy page date to 17 December 2026.
+  Terms impact: none; credits clauses (9, 15) and the data clause (11) already cover it, and no
+  new service, AI output or off-device flow exists in the range. Terms wording and Version date
+  unchanged.
+
+## 2026-12-18 Food from My Foods or typed by hand is logged in the chat (MP-70, MP-73, FL-13, MP-42)
+
+- **Why:** the owner: logging from the Food log never showed up in the chat, so the day's
+  conversation missed meals. He wants Select food and a manual entry in the chat's + menu,
+  posted as if he had asked, following the normal proposal flow but with no AI tokens. The
+  Meal plan suggestion switch in Settings had nothing left to hide once planning left the + menu.
+- **Decision:** the + menu gains **Enter manually** beside **Select food**. Finishing either posts
+  my message and a local reply with the usual proposal card (MP-73), the same local-turn shape
+  as a scanned barcode. The Food log's Add button and sheet go (FL-13 superseded). The switch,
+  the leftover plan chip and the preview's planning action go; the stored value stays for backup
+  compatibility (MP-42, MP-Q6 answered).
+- **Alternatives:** keep the Food log entry and also post a chat turn from it (two ways to do
+  one thing, and a turn appearing in a chat I was not looking at); open the review table first
+  and post the turn after Confirm (the chat would miss proposals I dismiss, unlike every
+  other turn).
+- **Terms impact:** none. No new AI output, data flow or service; the Terms already cover food
+  I log myself. Architecture impact: none (ARCH-01): the existing local-turn path.
+
+## 2026-12-18 Daily targets opens on the Dashboard tab; the Dashboard loses the plan panel (PR-19, NV-15, DH-25, DH-26)
+
+- **Why:** the owner: the Dashboard pencil opened Daily targets inside Profile, so Profile then
+  stayed on it, and Dashboard then Profile brought it back. A pencil also reads as editing on the
+  spot. He no longer wants the meal plan on the Dashboard, and the weekly cards spend room on a
+  text button.
+- **Decision:** the Dashboard's **Daily targets** (`flag` icon) and **Set target** open the Daily
+  targets page on the Dashboard tab's own stack; Back, Save and a Dashboard tap return there and
+  Profile keeps its own place (PR-19, NV-15 rule 3). The Today's plan panel goes (DH-26, MP-38
+  and DH-23 superseded, MP-Q2 answered). Weekly cards move Open food log to a header icon and put
+  the average and the selected day in one row (DH-25).
+- **Alternatives:** keep Daily targets in Profile and reset Profile to its overview on the next
+  tap (still moves me to another tab, and still surprises the next Profile tap); edit targets in
+  a Dashboard sheet (a second copy of the target fields and their checks); a trophy icon (reads
+  as an achievement, which the app does not have); keep the plan panel behind a setting (the
+  setting he just asked to remove for chat).
+- **Terms impact:** none. Navigation and layout only.
+
+## 2026-12-18 Chat totals as four matching columns; time beside the follow-up buttons; drink dates only when they differ (TS-03, FU-06)
+
+- Why: on a 360dp phone the energy figure, "kcal" and "of 2,000" ran into the Protein
+  column and sat lower than the macro columns. Under a saved proposal the time took a
+  line of its own below the Change... and Log again buttons. A drink on a proposal card
+  showed its ISO date even on today's chat, and the date went away once accepted.
+- Decision: energy becomes a column like the macros (label above, value below, a little
+  wider), with the target as a muted " / 2,000" after the figure. The turn's time moves
+  to the start of the follow-up button row when that row shows. A proposed drink shows
+  its date only when it differs from the chat's food day.
+- Alternatives: two rows of totals (taller strip, rejected by TS-02); dropping the calorie
+  target from the strip (loses data the dashboard and chat both rely on); the time at
+  the end of the button row (it then jumps when the buttons wrap).
+- Terms impact: none. Layout and display only.
+
+## 2026-12-18 Lists get an edge bounce of their own (LK-53)
+
+- Why: Piyush asked for the feel of apps where a list gives a little past its end and
+  comes back with motion; on his phone the chat did nothing visible at the top. The
+  2026-12-11 entry kept Android's stretch and ruled out a custom rubber band; he has now
+  asked for one.
+- Decision: one shared edge bounce on the main scrolling screens, a resisted pull capped at
+  96dp that springs back with no overshoot, plus a small capped bump when a fling reaches
+  an end. It replaces the stretch effect in the app and is off when system animations are
+  removed or a sheet is open.
+- Alternatives: keep Android's stretch (what he found flat); an iOS-style bouncy spring
+  with overshoot (reads as playful and slows everyday scrolling, against LK-18).
+- Terms impact: none. Motion only.
+
+## 2026-12-18 Usage shows credits only (UL-09)
+
+- **Usage drops tokens and model names.** Why: Piyush asked for a usage screen that stays
+  useful without the detail from the own-key days; with hosted credits (spec 24), users
+  pay in credits, so tokens, cache counts and model names only add noise. Usage now shows
+  credits used, a request count with the balance, credits per day, where credits went by
+  four plain features, and a one-line-per-request history. Tokens and models stay stored
+  for telemetry (UL-01, RSI-01). UL-02 and UL-03 are replaced. Terms impact: none.
+
+## 2026-12-18 The meal plan reads at a glance (MP-74)
+
+- **Day meters, informative tabs, two-line items and chips that follow the meal.** Why:
+  Piyush found the Meal plan tab "still not optimal" in looks, in how it works and in how it
+  shows data. The day total was one long muted sentence, a tab showed nothing until opened,
+  item rows ran name and portion together, the chips always offered dinner, and Clear plan
+  sat at the end of the chat. Now the top reads as calories and protein meters with carbs
+  and fat, each tab shows its calories or state, items put the portion on a second line,
+  chips name the selected meal and Clear plan moves into Plan options. MP-71 (the planner
+  composer matching the food chat) is built in the app in the same round. Terms impact:
+  none.
+
+## 2026-12-18 Every label food with a barcode is shared, status shrinks to one line (PK-17b)
+
+- Observed: saved foods still said "Not shared: check brand, pack size and complete label
+  nutrition", and the food detail spent a heading, a paragraph and a button on it.
+- Operator: share everything with a barcode or enough information, since every draft is
+  reviewed; make the shared/not shared label small and near the bottom.
+- Decision: the app requires only what the server requires (barcode, name, basis, energy,
+  protein, carbs, fat, energy consistency); brand, pack size and other nutrients are sent
+  when known. One more saved-food sweep applies the wider rule. Typed or estimated foods and
+  foods without a barcode stay local until the catalog can hold them (PK-Q6, PK-Q7), because
+  the server accepts only `label_photo` and `web_search` sources and keys drafts by barcode.
+
+## 2026-12-18 Meal planner spec cleanup: archive the chat-card design (MP-20..74)
+
+- Observed: spec 25 still carried the chat-card design (plan cards, Replaced and Discarded,
+  Log this, the dashboard panel, the composer shortcut and Settings switch) next to the
+  Meal plan tab that replaced it (MP-60..74). The Acceptance section tested only the old
+  design, so no step described the tab that ships.
+- Decision: no behaviour change. Add a map of live, live-in-part and archived requirements
+  at the top of the spec, mark each superseded section **Archived** in place (numbers and
+  text kept so decisions and tests that cite them still resolve), shorten the status
+  header, rewrite Scope and Acceptance for the tab, and update the spec index row.
+- Why: spec-first needs the acceptance list to match what is built. Deleting the old
+  requirements would break references in decisions and tests.
+- Alternatives: delete the archived text (loses history); move it to a separate file
+  (breaks section links). Terms and architecture impact: none.
+
+## 2026-12-18 Meal plan: planned-on date, hand edits, undo and add all (MP-75..79)
+
+- Observed: the fixed plan never expires, so an old plan looks current; any change, even
+  one portion, costs a chat round trip and credits; a change Claude made can only be undone
+  by asking again; and each meal is added to the log one tap at a time.
+- Owner: do all of it and decide the details; improvements come later.
+- Decision: show the date the plan was made and say so when it is from an earlier day
+  (nothing blocked); let me edit or remove an item by portion text and amount chips, locally;
+  keep one level of undo for any change; add every available meal to the log in one
+  transaction, each through its own review. Why: trust in what the plan shows, no credits for
+  small changes, fewer taps on a day I follow the plan.
+- Alternatives: expire or auto-clear an old plan (loses my edits); full nutrient editing
+  per item (the review table already does that after Add); several undo levels (more state
+  than the need justifies). Terms and architecture impact: none.
+
+## 2026-12-18 Meal plan screen: options in the header, no date line, no Add all, dictation in the planner (MP-71, MP-74, MP-75, MP-78)
+
+- Observed: the owner reviewed the built Meal plan screen. The "Your plan" heading with its
+  options icon, the "Planned earlier" line and the Add all button took room the planner chat
+  needs.
+- Decision: Plan options moves to the page header and the heading goes; the date line goes
+  (the plan still records the day and old plans still lead with Plan my day); Add all is
+  withdrawn, since meals are added one at a time; the planner composer gains Dictate like the
+  food chat, still with no + button.
+- Why: more room for the chat and a screen closer to the food chat. Alternatives: keep the
+  date line only when old (still one more line to read). Terms and architecture impact:
+  none; dictation uses the same Android speech path as the food chat (privacy text already
+  covers it).
+
+## 2026-12-18 Plan: Play updates the app and the in-app GitHub download is removed (UP-12)
+
+- Operator: builds are released through Google Play (internal testing from v0.19 on, then
+  the automatic upload from v0.22.0). The in-app update that downloads the APK from GitHub
+  (SU-05a) should go, and updating should be automatic through the Play Store.
+- Decision: record it as a planned requirement (12 UP-12) and an open question (UP-Q1, what
+  the website's Download button does). Nothing is built or changed now; it is work for later.
+- Why: two update paths for one app is more to maintain and to explain, and Play already
+  updates apps itself (UP-09). Alternatives: keep the site APK and its updater for people
+  outside Play (kept as the answer to UP-Q1 if wanted). Terms and architecture impact: none
+  now; UP-12 lists them for when it is built.
+
+## 2026-12-18 Onboarding: one guided six-step setup, local-only state (spec 39)
+
+- Observed: the operator found the first run haphazard: a credits page saying "not
+  available" while the account synced, then Health Connect, camera and microphone prompts
+  at separate moments, and Drive backup only in Settings.
+- Decision: one setup after sign-in with a visible stepper: Terms (in-app reader, scroll to
+  the end, then tick), Welcome, Permissions (one screen), Backup (with restore on a new
+  phone), Credits, Done. All permissions are asked once up front; denials are remembered
+  locally, never sent to the server, and re-asked only in context. Clearing data or
+  reinstalling runs the whole setup again. Credits stays inside the setup, skippable, with
+  no starter credits. No telemetry text or events in the setup; Diagnostics stays a Settings
+  switch, named in the Terms and Privacy Policy.
+- Why: one clear path, nothing left half-configured, and the operator wants users to
+  finish setup in minutes. This reverses the earlier recommendation of GA-Q-perm (b), which
+  asked camera and microphone only in context; they stay available in context as a
+  fallback. Alternatives: Health Connect only at launch (users still meet scattered
+  prompts); syncing the done flag with the account (rejected: the operator wants a reset to
+  ask everything again). Terms impact: the Terms and Privacy Policy gain the diagnostics
+  default-on sentence and the in-app reading step; set the review date at release.
+  Architecture impact: none expected (bundled Terms copy with a CI version check).
+
+## 2026-12-18 Onboarding: no Skip all (spec 39 ON-10)
+
+- Operator: skipping the whole setup must not be easy. Decision: the stepper has no Skip all;
+  each of Permissions, Backup and Credits has its own skip, one step at a time, and Terms
+  cannot be skipped. Why: users who decline still see each explanation once, and the setup
+  keeps its purpose. Alternative rejected: a Skip all link on steps 2..5. Terms and
+  architecture impact: none.
+
+## 2026-12-18 Tool calls and results always pair in a request (CL-08a, FR-06)
+
+- Observed: on v0.22.0 a food chat failed every reply with the API's 400 "unexpected
+  `tool_use_id` found in `tool_result` blocks". The stored history can fall out of order:
+  a user turn's tool results are fixed against the last completed message when the request
+  starts, and FR-06 moves the turn to the end when it is saved. A local turn added while
+  the request was running (Add to today's log on the Meal plan tab does not wait for the
+  chat) then sits between the turn and the call it answers. From then on every request in
+  that chat replays the broken pair and fails, retry included.
+- Decision: rebuild the saved turn's results for the message it now follows, and check
+  every assembled request before sending: drop a result with no matching call in the
+  previous message, answer an unanswered call with an `is_error` result, and put results
+  first. The check repairs chats already saved in a broken order. Why: the API rejects the
+  whole request for one unpaired block, so one bad turn made the chat unusable.
+- Why the checks missed it: the CL-05f live check sends hand-built request shapes, one
+  tool round trip at a time, never a history assembled by the app's repository; no unit
+  test ran a multi-turn conversation through the repository against an API that enforces
+  pairing. A CI test now does (CL-08a), with local turns, lookups, a retry and a turn added
+  mid-request. Alternatives: block the Meal plan Add while a chat reply runs (still leaves
+  broken chats on devices, rejected alone); drop the whole history after a 400 (loses
+  context, rejected). Terms impact: none (no new feature, data flow or AI output).
+  Architecture impact: none (request assembly inside the app).
+
+
+## 2026-12-19 Terms and Privacy Policy move to version 19 December 2026 (TM-04, ON-04)
+
+- Decision: the operator approved the Terms and Privacy Policy edits that spec 39 requires
+  and chose a version bump. The Terms gain (1) in-app acceptance after reading the Terms to
+  the end (section 2), (2) Health Connect setup turning on health summaries for Claude
+  (section 7) and (3) Diagnostics and usage on by default and where to turn it off
+  (section 11). The Privacy Policy no longer says body and activity sharing is off by
+  default and names Settings > Diagnostics and usage. The visible version date is the
+  in-app acceptance version (ON-04), so it moves to 19 December 2026; the review date
+  (TM-05) is 2026-12-19. Why: the Health Connect default changes what Claude can read, so
+  the change is material rather than editorial.
+- Not built yet: the server Terms record and the re-acceptance prompt for existing users
+  (GA-05d, GA-05e). Until they ship, the new version applies to first acceptance on a new
+  install and does not prompt existing installs. Play Health Connect and data-safety
+  declarations must match the new text (operator task).
+
+## 2026-12-19 Terms version moves the backend default too; preflight runs the backend tests (RL-21, RL-23, HA-70b)
+
+- Observed: the v0.22.1 release run failed in "Build, test and push backend image":
+  `HA_70b_default_terms_version_is_the_date_on_the_published_terms_page` expected the
+  backend default `2026-12-17` and the published Terms page says 19 December 2026. v0.22.1
+  is not moved or deleted (RL-23); the fix ships as v0.22.2.
+- Decision: `VoucherService.DefaultTermsVersion` becomes `2026-12-19`. This also corrects
+  the note in the entry above: the backend version is the one voucher redemption and credit
+  purchase check, so existing accounts are asked to accept the new Terms at their next
+  redemption (the app already shows the checkbox when `currentTermsVersion` differs).
+  The wider re-acceptance prompt (GA-05d, GA-05e) is still not built.
+- Why the preflight passed: RL-21 step 4 ran the Android checks only, while CI also runs the
+  backend tests on the tagged commit. RL-21 step 4 now includes the backend unit tests
+  (`dotnet test backend/Ahaarly.Api.Tests`), so a Terms or backend-version mismatch fails
+  before the tag. Terms impact: none beyond the entry above.
+
+## 2026-12-19 Terms asset runs before every lint task, and the preflight builds the release lint model (ON-04, RL-21)
+
+- Observed: the v0.22.1 release run failed "Build and sign the Site APK" and "Build and sign
+  the Play AAB". Gradle rejected `generateSiteReleaseLintVitalReportModel` because it reads
+  the Terms asset folder that `generateTermsAsset` writes, with no declared dependency. The
+  dependency rule listed task names one by one and missed the lint-vital model task, which
+  only the release build runs; debug builds, unit tests and lint passed.
+- Decision: every task whose name contains `Lint` now depends on `generateTermsAsset`
+  (ON-04), instead of a list of names. The preflight also runs the release lint-vital model
+  together with the release asset merge (`:app:mergeSiteReleaseAssets
+  :app:generateSiteReleaseLintVitalReportModel`, and the same for Play), which fails on this
+  mistake without signing keys. The release ships as v0.22.2 (RL-23). Terms impact: none.

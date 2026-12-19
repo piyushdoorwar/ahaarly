@@ -75,6 +75,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ steps.tag.outputs.revision }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Verify DS-24 device acceptance before release
         id: drive
@@ -86,11 +87,10 @@ jobs:
       - name: Verify Nutrition Insights remains disabled (LI-22)
         run: python3 scripts/check_label_insights_release.py
 
-  android:
-    name: Build and sign Android
+  android_tests:
+    name: Android unit tests and schema check
     needs: prepare
     runs-on: ubuntu-latest
-    environment: production
     env:
       AHAARLY_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
@@ -124,45 +124,165 @@ jobs:
             ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache --rerun-tasks :app:kspPlayDebugKotlin
           fi
           python3 scripts/test_sync_schema.py
-      - name: Decode keystores
+
+  android_site:
+    name: Build and sign the Site APK
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AHAARLY_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          cache-read-only: true
+      - name: Decode keystore
         env:
           AHAARLY_KEYSTORE_BASE64: ${{ secrets.AHAARLY_KEYSTORE_BASE64 }}
-          AHAARLY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.AHAARLY_UPLOAD_KEYSTORE_BASE64 }}
         run: |
-          for s in AHAARLY_KEYSTORE_BASE64 AHAARLY_UPLOAD_KEYSTORE_BASE64; do
-            if [ -z "${!s}" ]; then echo "::error::Missing secret $s (see README, Releases)"; exit 1; fi
-          done
+          if [ -z "$AHAARLY_KEYSTORE_BASE64" ]; then echo "::error::Missing secret AHAARLY_KEYSTORE_BASE64 (see README, Releases)"; exit 1; fi
           echo "$AHAARLY_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "$AHAARLY_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-      - name: Build signed APK and AAB
+      - name: Build signed APK
         env:
           AHAARLY_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
           AHAARLY_KEYSTORE_PASSWORD: ${{ secrets.AHAARLY_KEYSTORE_PASSWORD }}
           AHAARLY_KEY_ALIAS: ${{ secrets.AHAARLY_KEY_ALIAS }}
           AHAARLY_KEY_PASSWORD: ${{ secrets.AHAARLY_KEY_PASSWORD }}
+        run: |
+          for s in AHAARLY_KEYSTORE_PASSWORD AHAARLY_KEY_ALIAS AHAARLY_KEY_PASSWORD; do
+            if [ -z "${!s}" ]; then echo "::error::Missing secret $s (see README, Releases)"; exit 1; fi
+          done
+          ./gradlew --no-daemon --max-workers=1 assembleSiteRelease
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - name: Verify signature and collect files
+        env:
+          EXPECTED_RELEASE_CERT_SHA256: ${{ vars.AHAARLY_RELEASE_CERT_SHA256 }}
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)
+          mkdir -p dist
+          cp app/build/outputs/apk/site/release/app-site-release.apk "dist/ahaarly-$AHAARLY_VERSION.apk"
+          gzip -9 -c app/build/outputs/mapping/siteRelease/mapping.txt > "dist/ahaarly-$AHAARLY_VERSION-mapping.txt.gz"
+          apk_certs=$("$apksigner" verify --print-certs "dist/ahaarly-$AHAARLY_VERSION.apk" | grep -v -i "sha-1")
+          printf '%s\n' "$apk_certs"
+          apk_sha256=$(printf '%s\n' "$apk_certs" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/[^0-9a-fA-F]/, "", $2); print tolower($2); exit}')
+          if [ -z "$apk_sha256" ]; then echo "::error::Could not extract APK certificate SHA-256"; exit 1; fi
+          if [ -n "$EXPECTED_RELEASE_CERT_SHA256" ]; then
+            expected=$(printf '%s' "$EXPECTED_RELEASE_CERT_SHA256" | tr -cd '0-9a-fA-F' | tr 'A-F' 'a-f')
+            if [ "$apk_sha256" != "$expected" ]; then
+              echo "::error::APK signing certificate SHA-256 mismatch (got $apk_sha256, expected $expected)"
+              exit 1
+            fi
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-site
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  android_play:
+    name: Build and sign the Play AAB
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AHAARLY_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          cache-read-only: true
+      - name: Decode upload keystore
+        env:
+          AHAARLY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.AHAARLY_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$AHAARLY_UPLOAD_KEYSTORE_BASE64" ]; then echo "::error::Missing secret AHAARLY_UPLOAD_KEYSTORE_BASE64 (see README, Releases)"; exit 1; fi
+          echo "$AHAARLY_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+      - name: Build signed AAB
+        env:
           AHAARLY_UPLOAD_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
           AHAARLY_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.AHAARLY_UPLOAD_KEYSTORE_PASSWORD }}
           AHAARLY_UPLOAD_KEY_ALIAS: ${{ secrets.AHAARLY_UPLOAD_KEY_ALIAS }}
           AHAARLY_UPLOAD_KEY_PASSWORD: ${{ secrets.AHAARLY_UPLOAD_KEY_PASSWORD }}
         run: |
-          for s in AHAARLY_KEYSTORE_PASSWORD AHAARLY_KEY_ALIAS AHAARLY_KEY_PASSWORD AHAARLY_UPLOAD_KEYSTORE_PASSWORD AHAARLY_UPLOAD_KEY_ALIAS AHAARLY_UPLOAD_KEY_PASSWORD; do
+          for s in AHAARLY_UPLOAD_KEYSTORE_PASSWORD AHAARLY_UPLOAD_KEY_ALIAS AHAARLY_UPLOAD_KEY_PASSWORD; do
             if [ -z "${!s}" ]; then echo "::error::Missing secret $s (see README, Releases)"; exit 1; fi
           done
-          ./gradlew --no-daemon --max-workers=1 assembleSiteRelease bundlePlayRelease
+          ./gradlew --no-daemon --max-workers=1 bundlePlayRelease
       - name: Remove keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/upload.jks"
+        run: rm -f "$RUNNER_TEMP/upload.jks"
       - name: Verify signature and collect files
+        env:
+          EXPECTED_UPLOAD_CERT_SHA256: ${{ vars.AHAARLY_UPLOAD_CERT_SHA256 }}
         run: |
-          apksigner=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)
           mkdir -p dist
-          cp app/build/outputs/apk/site/release/app-site-release.apk "dist/ahaarly-$AHAARLY_VERSION.apk"
           cp app/build/outputs/bundle/playRelease/app-play-release.aab "dist/ahaarly-$AHAARLY_VERSION.aab"
-          gzip -9 -c app/build/outputs/mapping/siteRelease/mapping.txt > "dist/ahaarly-$AHAARLY_VERSION-mapping.txt.gz"
           gzip -9 -c app/build/outputs/mapping/playRelease/mapping.txt > "dist/ahaarly-$AHAARLY_VERSION-play-mapping.txt.gz"
-          "$apksigner" verify --print-certs "dist/ahaarly-$AHAARLY_VERSION.apk" | grep -v -i "sha-1"
           jarsigner -verify "dist/ahaarly-$AHAARLY_VERSION.aab" > "$RUNNER_TEMP/aab-signature.log"
           grep -Fx "jar verified." "$RUNNER_TEMP/aab-signature.log"
+          aab_sha256=$(keytool -printcert -jarfile "dist/ahaarly-$AHAARLY_VERSION.aab" | awk '/SHA256:/ {gsub(/[^0-9a-fA-F]/, "", $2); print tolower($2); exit}')
+          if [ -z "$aab_sha256" ]; then echo "::error::Could not extract AAB upload certificate SHA-256"; exit 1; fi
+          echo "AAB upload certificate SHA-256 digest: $aab_sha256"
+          if [ -n "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
+            expected=$(printf '%s' "$EXPECTED_UPLOAD_CERT_SHA256" | tr -cd '0-9a-fA-F' | tr 'A-F' 'a-f')
+            if [ "$aab_sha256" != "$expected" ]; then
+              echo "::error::AAB upload certificate SHA-256 mismatch (got $aab_sha256, expected $expected)"
+              exit 1
+            fi
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-play
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    name: Collect signed Android release
+    # RL-04: runs only when the tests and both signed builds passed.
+    needs: [prepare, android_tests, android_site, android_play]
+    runs-on: ubuntu-latest
+    env:
+      AHAARLY_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-site
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-play
+          path: dist
+      - name: Write checksums
+        run: |
+          for f in "ahaarly-$AHAARLY_VERSION.apk" "ahaarly-$AHAARLY_VERSION.aab" \
+                   "ahaarly-$AHAARLY_VERSION-mapping.txt.gz" "ahaarly-$AHAARLY_VERSION-play-mapping.txt.gz"; do
+            [ -s "dist/$f" ] || { echo "::error::Missing $f"; exit 1; }
+          done
           (cd dist && sha256sum ahaarly-* > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -379,17 +499,25 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.version }}
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: android-release
-          path: dist
+      - name: Download published AAB and mapping from GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern SHA256SUMS --pattern "ahaarly-$VERSION.aab" --pattern "ahaarly-$VERSION-play-mapping.txt.gz"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: website-release
           path: publication
       - name: Verify signed artifacts and prepare shared release notes
         run: |
-          (cd dist && sha256sum --check --strict SHA256SUMS)
+          (
+            cd dist
+            grep -E "  (ahaarly-$VERSION\.aab|ahaarly-$VERSION-play-mapping\.txt\.gz)$" SHA256SUMS > SHA256SUMS.play
+            test "$(wc -l < SHA256SUMS.play)" -eq 2
+            sha256sum --check --strict SHA256SUMS.play
+          )
           test -s "dist/ahaarly-$VERSION.aab"
           gzip -dc "dist/ahaarly-$VERSION-play-mapping.txt.gz" > mapping.txt
           mkdir -p whatsnew

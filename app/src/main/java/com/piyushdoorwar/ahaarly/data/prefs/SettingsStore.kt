@@ -1,6 +1,10 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
+import androidx.datastore.preferences.core.Preferences
+import com.piyushdoorwar.ahaarly.core.credits.CreditsCacheScope
+import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
+import com.piyushdoorwar.ahaarly.core.credits.RememberedCredits
 
 import android.content.Context
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -49,11 +53,15 @@ data class Settings(
     val hydrationSync: Boolean = false,
     val account: SignedInAccount? = null,
     val accountCheckedAt: Long? = null,
+    val creditsScope: CreditsCacheScope? = null,
+    val cachedCredits: CreditsSummary? = null,
     val waitlist: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt? = null,
     val profileSyncVersion: String? = null,
     val diagnosticsEnabled: Boolean = true,
     val shareCatalogProducts: Boolean = true,
     val catalogSharingNoticeSeen: Boolean = false,
+    /** PK-17a: the account for which the one-time saved-foods sharing sweep has run. */
+    val catalogBackfillOwner: String? = null,
     val quickNoticeSeen: Boolean = false,
     val hostedAiIntroSeen: Boolean = false,
     val dismissedBarcodeNudges: Set<String> = emptySet(),
@@ -62,6 +70,11 @@ data class Settings(
     val mealPlanDismissedDay: String? = null,
     val showLabelInsights: Boolean = true,
     val deletionCheckRequired: Boolean = false,
+    /** ON-01: local only. Never in the profile sync, the backup export or the account's seen notices. */
+    val onboarding: com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress? = null,
+    /** ON-04 phase 1: the Terms version accepted on this phone, and when. Local only until GA-05d ships. */
+    val termsAcceptedVersion: String? = null,
+    val termsAcceptedAt: Long? = null,
 ) {
 }
 
@@ -73,6 +86,9 @@ class SettingsStore(private val context: Context) {
     private val profileName = stringPreferencesKey("profile_name")
     private val profilePhoto = stringPreferencesKey("profile_photo")
     private val nutritionPromptSeen = booleanPreferencesKey("nutrition_prompt_seen")
+    private val onboardingProgress = stringPreferencesKey("onboarding_progress")
+    private val termsAcceptedVersion = stringPreferencesKey("terms_accepted_version")
+    private val termsAcceptedAt = longPreferencesKey("terms_accepted_at")
 
     private val dashboard = stringPreferencesKey("dashboard_preferences")
     private val dashboardSources = stringSetPreferencesKey("dashboard_sources")
@@ -80,6 +96,8 @@ class SettingsStore(private val context: Context) {
     private val localOwner = stringPreferencesKey("verified_local_owner")
     private val localSubjectHash = stringPreferencesKey("verified_local_subject_hash")
     private val signedInAccount = stringPreferencesKey("signed_in_account")
+    private val creditsGeneration = stringPreferencesKey("credits_cache_generation")
+    private val creditsCache = stringPreferencesKey("credits_display_cache")
     private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
     private val deletionCheckRequired = booleanPreferencesKey("deletion_check_required")
     private val waitlistReceipt = stringPreferencesKey("waitlist_receipt")
@@ -91,6 +109,7 @@ class SettingsStore(private val context: Context) {
     private val mealPlanSuggestion = booleanPreferencesKey("meal_plan_suggestion")
     private val mealPlanDismissedDay = stringPreferencesKey("meal_plan_dismissed_day")
     private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
+    private val catalogBackfillOwner = stringPreferencesKey("catalog_backfill_owner")
     private val dismissedBarcodeNudges = stringSetPreferencesKey("dismissed_barcode_nudges")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
     private val onboardingMilestones = stringSetPreferencesKey("telemetry_onboarding_milestones")
@@ -104,6 +123,30 @@ class SettingsStore(private val context: Context) {
 
     private fun today() = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
 
+    private fun accountIn(prefs: Preferences): SignedInAccount? =
+        prefs[signedInAccount]?.let { runCatching { Json.decodeFromString<SignedInAccount>(it) }.getOrNull() }
+
+    private fun scopeIn(prefs: Preferences): CreditsCacheScope? =
+        accountIn(prefs)?.id?.let { id -> prefs[creditsGeneration]?.let { CreditsCacheScope(id, it) } }
+
+    suspend fun prepareCreditsScope(accountId: String): CreditsCacheScope? {
+        val prefs = context.settingsStore.edit {
+            if (accountIn(it)?.id == accountId && it[creditsGeneration] == null) {
+                it[creditsGeneration] = UUID.randomUUID().toString()
+            }
+        }
+        return scopeIn(prefs)?.takeIf { it.accountId == accountId }
+    }
+
+    suspend fun rememberCredits(scope: CreditsCacheScope, summary: CreditsSummary): Boolean {
+        val prefs = context.settingsStore.edit {
+            if (scopeIn(it) == scope) {
+                it[creditsCache] = Json.encodeToString(RememberedCredits.from(scope, summary))
+            }
+        }
+        return scopeIn(prefs) == scope
+    }
+
     val values = context.settingsStore.data.map {
         Settings(
             photoDays = it[photoDays] ?: PhotoPolicy.DEFAULT_RETENTION_DAYS,
@@ -112,6 +155,11 @@ class SettingsStore(private val context: Context) {
             profileName = it[profileName].orEmpty(),
             profilePhoto = it[profilePhoto],
             nutritionPromptSeen = it[nutritionPromptSeen] ?: false,
+            onboarding = it[onboardingProgress]?.let { saved ->
+                runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress>(saved) }.getOrNull()
+            },
+            termsAcceptedVersion = it[termsAcceptedVersion],
+            termsAcceptedAt = it[termsAcceptedAt],
             dashboard = readDashboard(it[dashboard]),
             dashboardSources = DashboardSource.entries.filter { source -> source.name in it[dashboardSources].orEmpty() }.toSet(),
             hydrationSync = it[hydrationSync] ?: false,
@@ -119,6 +167,10 @@ class SettingsStore(private val context: Context) {
                 runCatching { Json.decodeFromString<SignedInAccount>(saved) }.getOrNull()
             },
             accountCheckedAt = it[accountCheckedAt],
+            creditsScope = scopeIn(it),
+            cachedCredits = it[creditsCache]?.let { raw ->
+                runCatching { Json.decodeFromString<RememberedCredits>(raw).forScope(scopeIn(it)) }.getOrNull()
+            },
             deletionCheckRequired = it[deletionCheckRequired] ?: false,
             waitlist = it[waitlistReceipt]?.let { value -> runCatching {
                 Json.decodeFromString<com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt>(value).takeIf { receipt -> receipt.valid() }
@@ -131,6 +183,7 @@ class SettingsStore(private val context: Context) {
             mealPlanSuggestion = it[mealPlanSuggestion] ?: true,
             mealPlanDismissedDay = it[mealPlanDismissedDay],
             catalogSharingNoticeSeen = it[catalogSharingNoticeSeen] ?: false,
+            catalogBackfillOwner = it[catalogBackfillOwner],
             hostedAiIntroSeen = it[signedInAccount]?.let { encoded ->
                 runCatching { Json.decodeFromString<SignedInAccount>(encoded) }.getOrNull()?.let { account ->
                     com.piyushdoorwar.ahaarly.core.auth.HostedAiIntroPolicy.seen(account, it[hostedAiIntroAccounts].orEmpty())
@@ -144,6 +197,16 @@ class SettingsStore(private val context: Context) {
             } ?: false,
             dismissedBarcodeNudges = it[dismissedBarcodeNudges].orEmpty(),
         )
+    }
+
+    /** ON-01, ON-02: saved on every change so a rotation or process death resumes at the same step. */
+    suspend fun saveOnboarding(progress: com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress) =
+        context.settingsStore.edit { it[onboardingProgress] = Json.encodeToString(progress) }
+
+    /** ON-04 phase 1: remember the accepted Terms version on this phone. */
+    suspend fun acceptTerms(version: String, atEpochMs: Long) = context.settingsStore.edit {
+        it[termsAcceptedVersion] = version
+        it[termsAcceptedAt] = atEpochMs
     }
 
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
@@ -213,9 +276,12 @@ class SettingsStore(private val context: Context) {
         return accepted
     }
 
-    suspend fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?) = context.settingsStore.edit {
+    /** PR-17: the glass size is saved with the targets; null leaves it as it is. */
+    suspend fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, glassMl: Double? = null) = context.settingsStore.edit {
+        require(glassMl == null || com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl(glassMl))
         val targets = DailyTargets(about.calorieTarget, about.proteinTarget, fluids, steps)
-        it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).withTargets(today(), targets))
+        val updated = readDashboard(it[dashboard]).withTargets(today(), targets)
+        it[dashboard] = Json.encodeToString(glassMl?.let { ml -> updated.copy(glassMl = ml) } ?: updated)
         it[profileName] = name
         it[aboutMe] = Json.encodeToString(about)
         it[profileSyncVersion] = UUID.randomUUID().toString()
@@ -230,7 +296,9 @@ class SettingsStore(private val context: Context) {
         return previous
     }
 
-    internal suspend fun restoreBackup(value: BackupPreferences, profile: BackupProfile, photo: String?) =
+    internal suspend fun restoreBackup(value: BackupPreferences, profile: BackupProfile, photo: String?) {
+        // MP-68: only a backup that carries a plan replaces the current one.
+        value.mealPlan?.let { restored -> FixedMealPlanStore(context).update { restored } }
         context.settingsStore.edit {
             // BK-22, ST-06: model and effort from older backups are ignored.
             it[photoDays] = value.photoDays
@@ -244,6 +312,7 @@ class SettingsStore(private val context: Context) {
             ))
             if (photo == null) it.remove(profilePhoto) else it[profilePhoto] = photo
         }
+    }
     suspend fun setShared(kind: HealthKind, on: Boolean) = context.settingsStore.edit {
         val current = it[shared].orEmpty()
         it[shared] = if (on) current + kind.key else current - kind.key
@@ -278,6 +347,10 @@ class SettingsStore(private val context: Context) {
     suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long, syncedProfile: String? = null,
         verifiedSignIn: Boolean = false) =
         context.settingsStore.edit {
+            if (accountIn(it)?.id != account.id || verifiedSignIn) {
+                it.remove(creditsCache)
+                it[creditsGeneration] = UUID.randomUUID().toString()
+            }
             it[signedInAccount] = Json.encodeToString(account)
             it.remove(waitlistReceipt)
             it[accountCheckedAt] = checkedAtEpochMs
@@ -298,6 +371,8 @@ class SettingsStore(private val context: Context) {
     suspend fun clearAccount() = context.settingsStore.edit {
         it.remove(signedInAccount)
         it.remove(accountCheckedAt)
+        it.remove(creditsCache)
+        it.remove(creditsGeneration)
     }
 
     suspend fun applyHydratedProfile(hydrated: HydratedLocalProfile) = context.settingsStore.edit {
@@ -402,6 +477,8 @@ class SettingsStore(private val context: Context) {
     suspend fun dismissBarcodeNudge(key: String) = context.settingsStore.edit {
         it[dismissedBarcodeNudges] = it[dismissedBarcodeNudges].orEmpty() + key
     }
+
+    suspend fun markCatalogBackfillDone(owner: String) = context.settingsStore.edit { it[catalogBackfillOwner] = owner }
 
     suspend fun markCatalogSharingNoticeSeen() = context.settingsStore.edit {
         it[catalogSharingNoticeSeen] = true

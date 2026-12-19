@@ -28,7 +28,7 @@ test("LK-27 the saved food dialog disables Review with its reason", () => {
   state.foods = [...state.foods, food];
   const ui = { page: "foodLog", fields: {}, modal: { id: "serving", data: { id: food.id }, draft: { amount: "0" } } };
   const footer = V.overlay(state, ui).children.find(n => n.type === "drinkProposalFooter");
-  assert.equal(footer.label, "Review");
+  assert.equal(footer.label, "Add to chat");
   assert.deepEqual(footer.action, ["reviewServing", food.id]);
   assert.equal(footer.field, "amount");
   assert.equal(footer.reason, "Enter a positive amount eaten.");

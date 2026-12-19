@@ -2,7 +2,7 @@
 
 The two SVGs are self-contained, with embedded vector service marks and no remote image dependencies. Open the corresponding uncompressed `.drawio` file in [diagrams.net](https://app.diagrams.net/) for editable nodes, labels, icons and connectors. Export an SVG with a white background after edits, replace the matching SVG, and update the detailed Mermaid reference in the root README if architecture changes. The overview diagrams consolidate some connections for readability; the collapsed Mermaid references retain the full service-level paths.
 
-- `ahaarly-platform.drawio` / `ahaarly-platform.svg`: product, infrastructure, observability and deployment.
+- `ahaarly-platform.drawio` / `ahaarly-platform.svg`: product, infrastructure, observability and deployment. DataStore includes the account/session-scoped credits display cache (NV-12a); the hosted ledger remains authoritative.
 - `ahaarly-learning.drawio` / `ahaarly-learning.svg`: foreground execution and isolated, default-off learning foundations.
 
 ## Required maintenance (ARCH-01)

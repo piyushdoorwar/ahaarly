@@ -19,6 +19,7 @@ internal object AppIcons {
     val edit = R.drawable.ic_edit
     val foodLog = R.drawable.ic_food_log
     val footsteps = R.drawable.ic_footsteps
+    val goals = R.drawable.ic_goals
     val info = R.drawable.ic_info
     val key = R.drawable.ic_key
     val link = R.drawable.ic_link

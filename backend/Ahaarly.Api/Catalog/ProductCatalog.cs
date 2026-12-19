@@ -318,7 +318,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
             return existing;
         if (!seeder)
         {
-            var day = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+            var day = Ahaarly.Api.Credits.CreditsUnits.IstDay(time.GetUtcNow());
             // PB-15: this upsert bypasses the context, so it sets the row metadata itself.
             var npgsql = database.Database.IsNpgsql();
             var used = await database.Database.ExecuteSqlRawAsync(npgsql ? QuotaUpsert : QuotaUpsert.Replace(QuotaTable, "draft_quotas"),

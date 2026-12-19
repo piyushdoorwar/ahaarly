@@ -25,12 +25,17 @@ class PromptVersionTest {
         // Static baseline unchanged; the optional non-strict LR-07 variant derives from the pinned schema.
         "2026-12-12.2" to "58fbec7ee55f840fbdd47e3a669fa1af3e35592ec20d08b6c365e0746bc3933a",
         "2026-12-13.1" to "76707d0e04dcf9d571754df521fef68863a30a89dfa9fe72bcc03bfe5f94f03c",
+        // MP-67: the food chat no longer offers propose_meal_plan and points to the Meal plan tab.
+        "2026-12-17.1" to "99c861f2614a48ac432bf5e0060a38e2dab9af74bb18e408160603615805c2cc",
+        // CL-20e: only change is the shared cache_control marker on the instruction block.
+        "2026-12-17.2" to "bc430e03418aa92bc36062a3bd5d4b9262bcb1f3221bac62e1c3ddff0bc7710f",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {
         val assets = File("src/main/assets")
         val tools = (RequestPlan.logToolNames + RequestPlan.editorToolNames).distinct().sorted()
-        assertEquals(tools.toSet(), assets.listFiles()!!.filter { it.extension == "json" }.map { it.nameWithoutExtension }.toSet())
+        // MP-62: the planner chat's single tool is its own isolated request, not part of the chat baseline.
+        assertEquals(tools.toSet(), assets.listFiles()!!.filter { it.extension == "json" }.map { it.nameWithoutExtension }.toSet() - "planner_meal_plan")
         val blocks = buildList {
             add("chat")
             add(RequestPlan.system().toString())
