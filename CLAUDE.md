@@ -45,7 +45,9 @@ Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
 - **Tool schemas for Claude are hand-written JSON.** Never generate schemas from classes
   (crashes on Android).
 - **Stored Claude turns are append-only.** Keep completed content blocks intact within the
-  bounded request window described in [spec 14](spec/14-chat-interaction.md).
+  bounded request window described in [spec 14](spec/14-chat-interaction.md). The only
+  exceptions are photos: past retention (CL-09a), and read once, so earlier photos replay
+  as a text marker (CL-09c).
 - **Colours, type, shapes come from `ui/theme` tokens** ([DESIGN.md](DESIGN.md)). Never
   hard-code a colour in a composable.
 - **No emojis** in UI text, code, docs or commits. Icons are Material Symbols.

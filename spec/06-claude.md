@@ -172,12 +172,35 @@ unchanged.
   rejects any unpaired request the way the real one does)*
 - CL-09 Assistant content blocks (including thinking blocks) are stored verbatim in
   `message.api_content` and replayed unchanged. The thread is append-only: no earlier
-  message is ever edited or removed in what is sent (current models check this).
+  message is ever edited or removed in what is sent (current models check this). The two
+  exceptions are CL-09a (photos past retention) and CL-09c (photos are read once).
 - CL-09a Exception: once a day's photos are removed by retention (DC-14), that day's
   history can no longer be replayed exactly. Chatting on such a day replays earlier turns
   as plain text only (no thinking blocks; each removed photo becomes
   `[photo removed after N days]`). The exact accepted shape is verified against the API
   at M3 and recorded in `decisions.md`.
+- CL-09c **Photos are read once (approved 2026-12-19).** A photo goes to
+  Claude only in the requests of the turn that carries it: its first call, the lookups
+  and corrections of that same turn, a retry of that turn, and a label photo the turn
+  releases (LR-07). Every later request replays each earlier photo as one short text
+  marker, `[photo read on this turn; what it showed is in the reply that follows]`, in
+  place of its image block. The turn's own text, app context (barcode header, label OCR
+  text, catalog facts) and tool results are replayed unchanged, and so is Claude's reply,
+  which is the photo's text record. The request that carries new photos adds one app note
+  after them, for that request only: later turns get only text, so Claude's reply (its
+  text, or the proposal's items, note and `label` object) states what later turns need
+  from the photos, such as the foods and portions seen, brand, pack size, barcode and
+  label values read. The stored turn and the photo on the device are unchanged: the chat
+  still shows the photo and a backup restores the same transcript. Thinking blocks are
+  untouched (no earlier assistant message changes). Why: the operator saw chat requests of
+  4 to 8 credits on 2026-12-19; Sonnet photo turns re-sent every retained photo in the
+  12-message window and wrote 21,000 to 30,000 tokens to a cold cache (decisions.md). This
+  replaces the older-photo part of CL-09b; its settled-text candidate stays an evaluation.
+  Expected effect: a photo turn sends only its own photos, and a text turn after photos
+  sends none. Terms impact: none (fewer photo sends; no new data, recipient or purpose).
+  *(test: an earlier photo turn replays as text markers with its text kept; the latest
+  turn keeps its images and the read-once note; a photo removed by retention still follows
+  CL-09a)*
 - CL-09b **Approved, near-term.** Evaluate sending less optional history on long chats.
   Prefer omitting older photos and condensing settled turns when the next request can still
   resolve references to foods, dates, quantities, label sources and entries to correct.

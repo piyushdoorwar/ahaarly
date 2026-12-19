@@ -2762,3 +2762,30 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   native sheets keep Material's timing; LK-80 covers vouchers only until Play credit packs
   exist. Each can be tightened after the phone check.
 - Terms impact: none (presentation and haptics only). Architecture: none.
+
+## 2026-12-19 Photos are read once (CL-09c, MF-18)
+
+- The operator saw Chat rows of 4.34, 5.55, 7.72 and 7.81 credits on 2026-12-19 beside rows
+  under 1.4. Learning telemetry for chat turns over 30 days: Sonnet (photo, MR-03) turns
+  average 21,000 to 24,000 cache-write tokens and up to about 30,000, with no cache read,
+  for 5.8 to 8.3 credits at rate card version 1 (cache write $2.50 per million on Sonnet).
+  Haiku and Sonnet caches are separate, so a photo turn's whole prompt is written cold.
+  The server prices real usage once per call; nothing is charged twice. A pair in the same
+  minute is one turn's second call reading the cache.
+- Part of the prompt was earlier photos: every retained photo in the 12-message window
+  went again as a full image on every request. A change on 2026-12-17 (db810b2) sent images
+  only for the latest turn, outside the spec (CL-09 said replay unchanged); the refactor
+  that moved replay into `DayChatReplay` minutes later (20ca2a8) dropped it, so production
+  kept full replay, which matched the spec.
+- Decision (the operator, 2026-12-19): a photo is processed once. Later requests replay
+  text: the turn's own text and app context, Claude's reply as the photo's record, and a
+  marker per photo. The photo turn carries a one-request note so Claude records what later
+  turns need. This is a second exception to CL-09's append-only replay beside CL-09a; the
+  CLAUDE.md rule on stored turns names it. Saving a chat item to My Foods should reuse that
+  record and the barcode instead of uploading the photo again (MF-18, approved, not built).
+- Cost of the change: Claude can no longer look at an earlier photo again; a question about
+  it is answered from its reply, or the user sends the photo again. The cache prefix now
+  changes at the previous photo turn once, which is far smaller than the images it drops.
+- Terms impact: none (fewer photo sends to the same processor for the same purpose).
+  Architecture: none (same components and flows; only what a request carries shrinks).
+

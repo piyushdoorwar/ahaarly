@@ -67,7 +67,7 @@ Invariants *(test)*:
 | role | TEXT | `user` `assistant` |
 | text | TEXT? | Visible text |
 | image_paths | TEXT? | **(new)** JSON array of app-private relative paths (a turn can hold several photos) |
-| api_content | TEXT? | **(new)** Exact assistant content blocks. User turns store their sent text, tool results, and ordered image paths, which reconstruct the same image blocks while photos are retained (CL-03, CL-09). |
+| api_content | TEXT? | **(new)** Exact assistant content blocks. User turns store their sent text, tool results, and ordered image paths, which reconstruct the image blocks for the turn that carries them; later requests replay a text marker per photo (CL-03, CL-09, CL-09c). |
 | awaiting_reply | INTEGER | True for unresolved user turns, including failed and interrupted attempts (FR-01..FR-05). |
 | reply_failure | TEXT? | Fixed reason code for an unresolved turn, added in schema 6. Null on an unresolved turn with no active attempt means interrupted. |
 | proposal_resolution | TEXT? | Schema 7. `superseded` or `target_changed` closes the proposal locally without changing the stored assistant content. |

@@ -176,7 +176,11 @@ as **Add food**.
   photo, Claude may use the label values instead. It must say which values changed and
   why. The editor marks those nutrients **Differs from your log** with the scaled value
   beside them. Saving the food does not change the logged entry.
-- MF-18 **Reuse what the chat already read (Draft, gap logged 2026-12-17, not urgent).**
+- MF-18 **Reuse what the chat already read (Approved 2026-12-19, not built yet).** The
+  operator's direction on 2026-12-19: a photo is processed once (CL-09c), so saving a chat
+  item to My Foods uses what the chat already captured from the photo (Claude's reply,
+  the `label` object, app OCR text, the decoded barcode, which is kept) and does not
+  upload the photo again.
   Operator observation: when I photograph a product in chat, the chat already holds a
   lot (the OCR text or Claude's reading, the `label` object of PK-06, per-100 values,
   brand, size, barcode, the proposal rows), yet **Save to My Foods** from that chat opens a
