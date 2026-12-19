@@ -102,21 +102,28 @@
               <title id="mealTitle">Sample lunch estimate, 522 kcal</title>
               <desc id="mealDescription">Two rotis, 240 kcal. Dal tadka, 190 kcal. Curd, 92 kcal. Review before saving.</desc>
               <defs>
+                <linearGradient id="liquid" x1="0%" y1="0%" x2="30%" y2="100%">
+                  <stop stop-color="#168464"/><stop offset=".52" stop-color="#076042"/><stop offset="1" stop-color="#053327"/>
+                </linearGradient>
+                <radialGradient id="lens" cx=".5" cy=".42" r=".66" fx=".30" fy=".07">
+                  <stop stop-color="#e3fff2" stop-opacity=".16"/><stop offset=".67" stop-color="#e3fff2" stop-opacity="0"/>
+                  <stop offset=".96" stop-color="#03201a" stop-opacity=".07"/><stop offset="1" stop-color="#bdffe4" stop-opacity=".03"/>
+                </radialGradient>
                 <clipPath id="plateCrop"><circle cx="290" cy="267" r="222"/></clipPath>
                 <clipPath id="estimateCrop"><circle cx="466" cy="426" r="94"/></clipPath>
               </defs>
               <g aria-hidden="true">
                 <circle cx="290" cy="270" r="226" fill="#d2b890"/>
-                <image id="lunchPhoto" href="assets/demo-meal.webp" x="57" y="28" width="480" height="480" clip-path="url(#plateCrop)"/>
-                <g fill="none" stroke="white" stroke-width="3" stroke-linecap="round">
+                <g clip-path="url(#plateCrop)"><image id="lunchPhoto" href="assets/demo-meal.webp" x="57" y="28" width="480" height="480"/></g>
+                <g id="pins" fill="none" stroke="white" stroke-width="3" stroke-linecap="round">
                   <path d="M119 270L178 332"/>
                   <path d="M356 66L330 145"/>
                   <path d="M486 214L433 279"/>
-                  <circle cx="178" cy="332" r="8" fill="#ffb247"/>
-                  <circle cx="330" cy="145" r="8" fill="#ffb247"/>
-                  <circle cx="433" cy="279" r="8" fill="#ffb247"/>
+                  <circle cx="178" cy="332" r="8" fill="#ffad32"/>
+                  <circle cx="330" cy="145" r="8" fill="#ffd54d"/>
+                  <circle cx="433" cy="279" r="8" fill="#47c7ab"/>
                 </g>
-                <g text-anchor="middle" fill="#103b29" font-size="23" font-weight="700">
+                <g id="labels" text-anchor="middle" fill="#103b29" font-size="23" font-weight="700">
                   <g transform="translate(5 207) rotate(-5 75 36)">
                     <rect width="150" height="74" rx="22" fill="#fffdf5"/>
                     <text x="75" y="31">2 rotis</text><text x="75" y="57" font-weight="500" font-size="20">240 kcal</text>
@@ -132,8 +139,10 @@
                 </g>
                 <circle cx="466" cy="426" r="100" stroke="#fffdf5" stroke-width="6" fill="#103b29"/>
                 <g clip-path="url(#estimateCrop)">
-                  <path id="waveBack" fill="#24825d" d="M370 350Q418 325 466 350T562 350V522H370Z"/>
-                  <path id="waveFront" fill="#096443" d="M370 350Q418 374 466 350T562 350V522H370Z"/>
+                  <path id="waveBack" fill="#36ac84" d="M370 350Q418 325 466 350T562 350V522H370Z"/>
+                  <path id="waveFront" fill="url(#liquid)" d="M370 350Q418 374 466 350T562 350V522H370Z"/>
+                  <circle cx="466" cy="426" r="94" fill="url(#lens)"/>
+                  <path d="M391 380Q415 339 468 338" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".46"/>
                 </g>
                 <g id="pour" visibility="hidden">
                   <path id="stream"/>

@@ -11,6 +11,11 @@
   const front = svg.querySelector("#waveFront"), back = svg.querySelector("#waveBack");
   const pour = svg.querySelector("#pour"), stream = svg.querySelector("#stream");
   const gleam = svg.querySelector("#gleam"), drops = pour.querySelectorAll("circle");
+  const labels = svg.querySelectorAll("#labels > g");
+  const pins = svg.querySelectorAll("#pins circle");
+  const lines = svg.querySelectorAll("#pins path");
+  const photo = svg.querySelector("#lunchPhoto");
+  const duration = 4100;
   const still = [front, back].map(path => path.getAttribute("d"));
   const dishes = [
     { kcal: 240, color: "#ffb23c", curve: [178, 332, 235, 160, 355, 260, 411, 378] },
@@ -41,7 +46,7 @@
       const point = k => (x + k*dy*scale).toFixed(1) + " " + (y - k*dx*scale).toFixed(1);
       left.push(point(1));
       right.push(point(-1));
-      if (i > 15 && i < 29) light.push(point(0.64));
+      if (i > 9 && i < 29) light.push(point(0.65));
     }
     pour.setAttribute("fill", color);
     stream.setAttribute("d", "M" + left.concat(right.reverse()).join("L") + "Z");
@@ -56,22 +61,47 @@
     });
   }
 
+  // The line grows out from each ingredient, then its caption settles into place.
+  const captions = Array.from(labels, label => label.getAttribute("transform"));
+  const offsets = [[59, 62], [-26, 79], [-53, 65]];
+  const progress = [];
+  function reveal(i, age) {
+    // Leave the other two groups untouched between their transitions.
+    age = Math.max(-0.1, Math.min(0.25, age));
+    if (progress[i] === age) return;
+    progress[i] = age;
+    const pin = ease(clamp((age + 0.10) / 0.17));
+    const line = ease(clamp((age + 0.08) / 0.19));
+    const remaining = (1 - clamp((age + 0.03) / 0.28)) ** 3;
+    const [x, y] = dishes[i].curve;
+    const [dx, dy] = offsets[i];
+    const shift = remaining * 0.25;
+    pins[i].setAttribute("r", 8 * pin + 3 * Math.sin(pin * Math.PI));
+    lines[i].setAttribute("d", `M${x} ${y}l${-dx * line} ${-dy * line}`);
+    labels[i].setAttribute("opacity", 1 - remaining);
+    labels[i].setAttribute("transform",
+      `translate(${dx * shift} ${dy * shift}) ${captions[i]} scale(${1 - 0.08 * remaining})`);
+  }
+
   function render(ms) {
     const beat = (ms - 130) / 1120;
     const index = Math.floor(beat), t = beat - index;
     const dish = dishes[index];
     pour.setAttribute("visibility", dish ? "visible" : "hidden");
-    if (dish) ribbon(dish, t);
+    const zoom = 1 + 0.042 * (1 - clamp(ms / duration)) ** 2;
+    photo.setAttribute("transform", `translate(290 267) scale(${zoom}) translate(-290 -267)`);
+    if (dish) ribbon(dish, clamp((t - 0.09) / 0.91));
 
     let amount = 0, ripple = 0;
     dishes.forEach(({ kcal }, i) => {
-      const age = Math.max(0, beat - i - 0.64);
-      amount += kcal * ease(clamp(age / 0.36));
+      reveal(i, beat - i);
+      const age = Math.max(0, beat - i - 0.68);
+      amount += kcal * ease(clamp(age / 0.32));
       ripple += 20 * Math.sin(age * 12) * Math.exp(-3 * age);
     });
     energy.textContent = amount > 0 ? String(Math.round(amount)) : "…";
     const y = 522 - 172 * amount / total;
-    const swing = 12 + ripple + 8 * Math.sin(ms / 165) * clamp((4100 - ms) / 650);
+    const swing = 12 + ripple + 8 * Math.sin(ms / 165) * clamp((duration - ms) / 650);
     const wave = height => 'M370 ' + y + 'Q418 ' + (y+height) + ' 466 ' + y + 'T562 ' + y + 'V522H370Z';
     front.setAttribute("d", wave(2 * swing));
     back.setAttribute("d", wave(-2 * swing));
@@ -80,6 +110,8 @@
   function finish() {
     cancelAnimationFrame(frame);
     frame = 0;
+    photo.removeAttribute("transform");
+    dishes.forEach((_, i) => reveal(i, 1));
     pour.setAttribute("visibility", "hidden");
     energy.textContent = String(total);
     front.setAttribute("d", still[0]);
@@ -91,7 +123,7 @@
     const start = performance.now();
     const tick = now => {
       const ms = Math.max(0, now - start);
-      if (ms >= 4100) return finish();
+      if (ms >= duration) return finish();
       render(ms);
       frame = requestAnimationFrame(tick);
     };

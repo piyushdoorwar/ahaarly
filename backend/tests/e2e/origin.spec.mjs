@@ -383,6 +383,8 @@ test("WS-13 no-JS mobile still exposes features, install and legal routes",async
  expect(await page.locator("html").evaluate(e=>e.scrollWidth)).toBeLessThanOrEqual(360);
  await expect(page.locator("#mockReview")).toBeHidden();
  // WS-20: a complete estimate and native Play links without script.
+ await expect(page.locator("#labels > g")).toHaveText([/2 rotis/, /Dal tadka/, /Curd/]);
+ await expect(page.locator("#labels > g[opacity]")).toHaveCount(0);
  await expect(page.locator("#mealEnergy")).toHaveText("522");
  await expect(page.locator("#replayMeal")).toBeHidden();
  await expect(page.locator(".hero [data-play-link]")).toBeVisible();
@@ -570,7 +572,43 @@ test("WS-20 meal illustration, replay, motion preference and Google Play badges"
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(total).toHaveText("522");
   await expect(replay).toBeHidden();
+  await expect(page.locator('#labels > g[opacity="1"]')).toHaveCount(3);
+  await expect(page.locator("#lunchPhoto[transform]")).toHaveCount(0);
   expect(await demoGeometry(page)).toEqual(initial);
   expect(unexpected).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("WS-20 V4 introduces each dish with its pour and restores all labels on exit", async ({ page, baseURL }) => {
+  guardExternalRequests(page, baseURL);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // Advance the animation deterministically, even on slow CI runners.
+  await page.clock.install({ time: new Date("2026-12-19T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-12-19T12:01:00Z"));
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const labels = page.locator("#labels > g");
+  const total = page.locator("#mealEnergy");
+  const initial = await demoGeometry(page);
+  const replay = () => page.locator("#replayMeal").evaluate(el => el.click());
+  const opacity = () => labels.evaluateAll(nodes => nodes.map(el => getComputedStyle(el).opacity));
+  await replay();
+  for (const [shown, subtotal] of [[1, "…"], [2, "240"], [3, "430"]]) {
+    await page.clock.runFor(shown === 1 ? 600 : 1120);
+    expect(await opacity()).toEqual(["1", shown >= 2 ? "1" : "0", shown === 3 ? "1" : "0"]);
+    await expect(total).toHaveText(subtotal);
+    expect(await demoGeometry(page)).toEqual(initial);
+  }
+  await page.clock.runFor(1400);
+  await expect(total).toHaveText("522");
+  await expect(page.locator("#lunchPhoto[transform]")).toHaveCount(0);
+  await replay();
+  await page.clock.runFor(600);
+  expect(await opacity()).toEqual(["1", "0", "0"]);
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  await expect(total).toHaveText("522");
+  expect(await opacity()).toEqual(["1", "1", "1"]);
+  await expect(page.locator("#lunchPhoto[transform]")).toHaveCount(0);
+  expect(await demoGeometry(page)).toEqual(initial);
 });
