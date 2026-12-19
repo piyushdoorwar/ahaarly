@@ -27,7 +27,7 @@ const Ahaarly = (() => {
   const center = (...children) => node("center", {}, children);
   const button = (label, action, variant = "primary", block = false, name) => node("button", { label, action, variant, block, name });
   const icon = (name, label, action, tooltip = false) => node("icon", { name, label, action, tooltip });
-  const glyph = name => node("inlineIcon", { name });
+  const glyph = (name, key) => node("inlineIcon", { name, key });
   // PK-17b: the shared/not shared status is one muted line at the bottom of a saved food.
   const shareStatusLine = (food, settings) => {
     const line = D.catalogShareLine(food, settings);
@@ -342,8 +342,8 @@ const Ahaarly = (() => {
       ]
     ]);
   }
-  const receiptRow = (name, title, amount, items, actions = null, sync = [], photo = null) => ({
-    content: node("structured", { className: "receipt-row" }, [photo ? node("mealThumb", { src: photo, size: 32 }) : glyph(name), col(
+  const receiptRow = (name, title, amount, items, actions = null, sync = [], photo = null, key = null) => ({
+    content: node("structured", { className: "receipt-row" }, [photo ? node("mealThumb", { src: photo, size: 32 }) : glyph(name, key), col(
       row("entry-heading", t(title, "titleSmall"), amount && t(amount, "label")),
       items, actions
     )]), sync
@@ -648,18 +648,19 @@ const Ahaarly = (() => {
       const entry = s.foodLog.find(food => food.id === suggestion.id);
       if (suggestion.dismissed) continue;
       const feedback = foodReviewFeedback(ui, s.dayChat, index, suggestion.id);
-      rows.push(receiptRow("saved-food", suggestion.done ? "Saved to My Foods" : "Save to My Foods?", null,
+      // LK-73, IC-01: the bookmark is filled once the food is saved.
+      rows.push(receiptRow(suggestion.done ? "saved-food-done" : "saved-food", suggestion.done ? "Saved to My Foods" : "Save to My Foods?", null,
         col(entry ? receiptItem(receiptFoodName(entry)) : !suggestion.done && t("This item is no longer available.", "label", "muted"),
           suggestion.done && statusLine("Saved", "done"), !suggestion.done && foodReviewStatus(feedback)),
         !suggestion.done && row("", chip("Save", feedback.enabled && entry ? ["reviewSuggestedFood", index, suggestion.id] : null),
-          chip("Not now", feedback.enabled ? ["dismissSuggestedFood", index, suggestion.id] : null))));
+          chip("Not now", feedback.enabled ? ["dismissSuggestedFood", index, suggestion.id] : null)), [], null, "suggested:" + s.dayChat + ":" + index + ":" + suggestion.id));
     }
     // PK-08..10/18: packaged confirmations belong to this receipt, not a second card.
     for (const product of m.packagedOutcomes || []) {
       const titles = {created: "Saved to My Foods", matched: "Already in My Foods", different: "Update saved food", ready: "Save to My Foods?", ambiguous: "Saved food match needs review"};
       const title = titles[product.state];
       const share = {shared: "Shared with Ahaarly", queued: "Catalog sharing queued", ready: "Catalog sharing queued", already_listed: "Already in the Ahaarly catalog"}[product.share];
-      if (title || share) rows.push(receiptRow("saved-food", title || share, null, col(receiptItem(product.name), product.missing && t(product.missing, "label", "muted"), title && share && t(share, "label", "muted"))));
+      if (title || share) rows.push(receiptRow(product.state === "created" ? "saved-food-done" : "saved-food", title || share, null, col(receiptItem(product.name), product.missing && t(product.missing, "label", "muted"), title && share && t(share, "label", "muted")), null, [], null, "packaged:" + s.dayChat + ":" + index + ":" + product.name));
     }
     if (m.opened) rows.push(receiptRow("visibility", "Opened " + m.opened.label, null, null, button("Open again", ["openScreen", index], "text")));
     const a = m.action;

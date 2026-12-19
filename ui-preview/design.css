@@ -507,3 +507,9 @@ button.onb-row {cursor:pointer;}
   #app .overlay.is-opening, #app .overlay.is-opening > .dialog, #app .overlay.picker-sheet.is-opening [data-filter] > * { animation: none; }
   #app .overlay.picker-sheet > .dialog { transition: none; }
 }
+
+/* LK-73: the outlined bookmark becomes the filled one with a 150ms cross-fade; the toast offers View. */
+#app .icon.is-filling { animation: glyph-fill var(--motion-small) var(--ease-standard) both; }
+@keyframes glyph-fill { from { opacity: 0; } to { opacity: 1; } }
+#toast .toast-action { margin-inline-start: var(--space-s); min-height: 32px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-weight: 600; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { #app .icon.is-filling { animation: none; } }

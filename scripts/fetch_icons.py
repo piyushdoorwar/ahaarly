@@ -48,7 +48,9 @@ def provenance(symbol):
 
 
 def vector(symbol):
-    svg = ET.fromstring(download(f"symbols/web/{symbol}/materialsymbolsoutlined/{symbol}_24px.svg"))
+    # IC-01: a selected state may use the same symbol with fill 1, named "<symbol>_fill1".
+    base = symbol.removesuffix("_fill1")
+    svg = ET.fromstring(download(f"symbols/web/{base}/materialsymbolsoutlined/{symbol}_24px.svg"))
     box = svg.get("viewBox", "0 0 24 24")
     if svg.tag != SVG + "svg" or box not in {"0 -960 960 960", "0 0 24 24"} or not len(svg):
         raise ValueError(f"Unexpected SVG format for {symbol}")

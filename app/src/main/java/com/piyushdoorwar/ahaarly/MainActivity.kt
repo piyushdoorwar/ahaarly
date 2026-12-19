@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -592,7 +593,15 @@ class MainActivity : ComponentActivity() {
                         color = LocalAhaarlyColors.current.surface,
                         border = androidx.compose.foundation.BorderStroke(1.dp, LocalAhaarlyColors.current.border),
                     ) {
-                        SaveConfirmationRow(event.text, event, Modifier.padding(16.dp))
+                        // LK-73: the snackbar offers View, which opens My Foods.
+                        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            SaveConfirmationRow(event.text, event, Modifier.weight(1f, fill = false).padding(vertical = 12.dp))
+                            if (currentRoute != "my_foods") TextButton(onClick = {
+                                foods.dismissSaveFeedback(event)
+                                nav.navigate("my_foods") { popUpTo("day"); launchSingleTop = true }
+                            }) { Text("View") }
+                        }
                     }
                 }
                 }

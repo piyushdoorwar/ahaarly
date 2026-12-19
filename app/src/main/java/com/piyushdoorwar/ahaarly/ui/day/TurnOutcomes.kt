@@ -138,6 +138,10 @@ internal fun TurnOutcomes(
     }
 }
 
+/** LK-73, IC-01: the saved-food bookmark is filled once the save has committed. */
+internal fun savedGlyph(@DrawableRes icon: Int, savedLocally: Boolean): Int =
+    if (savedLocally && icon == AppIcons.savedFood) AppIcons.savedFoodDone else icon
+
 @Composable
 internal fun OutcomeRow(
     @DrawableRes icon: Int, title: String, amount: String? = null, completed: Boolean = false,
@@ -150,7 +154,13 @@ internal fun OutcomeRow(
     Row(Modifier.fillMaxWidth().then(motion).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
         // LK-60: the collapsed summary row shows the same meal photo at 32dp; LK-56 ink glyph otherwise.
         if (photo != null) com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail(photo, 32.dp)
-        else Icon(painterResource(icon), null, Modifier.padding(top = 1.dp).size(20.dp), tint = colors.ink)
+        // LK-73: a food saved to My Foods turns the outlined bookmark into the filled one (150ms).
+        else androidx.compose.animation.Crossfade(savedGlyph(icon, savedLocally),
+            animationSpec = if (com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled())
+                com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SMALL)
+            else com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.instant(), label = "Saved glyph") { glyph ->
+            Icon(painterResource(glyph), null, Modifier.padding(top = 1.dp).size(20.dp), tint = colors.ink)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(title, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.titleSmall, color = colors.ink)

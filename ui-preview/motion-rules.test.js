@@ -91,3 +91,15 @@ test("LK-77 sheets rise in 300ms and leave in 200ms; dialogs fade and scale from
   assert.match(app,/duration: Motion\.ms\.quick, easing: Motion\.ease\.exit/);
   assert.match(app,/if \(id !== drawnOverlay\) shade\.classList\.add\("is-opening"\);/);
 });
+
+test("LK-73 a save to My Foods fills the bookmark once and the toast offers View",()=>{
+  const V=require("./demo.js"),app=read("app.js"),views=read("views.js"),drawn=new Map();
+  assert.equal(V.glyphFilling(drawn,"k","saved-food-done"),false,"already saved when first drawn");
+  assert.equal(V.glyphFilling(drawn,"j","saved-food"),false);
+  assert.equal(V.glyphFilling(drawn,"j","saved-food-done"),true);
+  assert.equal(V.glyphFilling(drawn,"j","saved-food-done"),false,"a redraw does not replay it");
+  assert.match(views,/suggestion\.done \? "saved-food-done" : "saved-food"/);
+  assert.match(css,/\.icon\.is-filling \{ animation: glyph-fill var\(--motion-small\) var\(--ease-standard\)/);
+  assert.match(app,/\{ label: "View", action: \["go", "foods"\] \}/);
+  assert.doesNotMatch(app,/notify\("Saved to My Foods"\)/,"every save to My Foods goes through savedToMyFoods");
+});

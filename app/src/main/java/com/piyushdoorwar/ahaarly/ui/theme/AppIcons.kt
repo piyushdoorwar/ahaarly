@@ -41,6 +41,7 @@ internal object AppIcons {
     val privacy = R.drawable.ic_privacy
     val refresh = R.drawable.ic_refresh
     val savedFood = R.drawable.ic_saved_food
+    val savedFoodDone = R.drawable.ic_saved_food_done
     val search = R.drawable.ic_search
     val send = R.drawable.ic_send
     val settings = R.drawable.ic_settings

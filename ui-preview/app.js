@@ -112,6 +112,13 @@ function labelIcon(name) {
   icon.append(use);
   return icon;
 }
+// LK-73: a bookmark that has just turned filled cross-fades in (150ms); a redraw does not replay it.
+const glyphsDrawn = new Map();
+function filledGlyph(icon, name, key) {
+  if (!key) return icon;
+  if (V.glyphFilling(glyphsDrawn, key, name)) icon.classList.add("is-filling");
+  return icon;
+}
 function foodTile(name) {
   const [initial] = (name || "").trim();
   if (!initial) return null;
@@ -488,7 +495,7 @@ function block(d) {
       item.setAttribute("aria-checked", String(d.selected));
       return item;
     }
-    case "inlineIcon": return labelIcon(d.name);
+    case "inlineIcon": return filledGlyph(labelIcon(d.name), d.name, d.key);
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
     case "structured": {
       const node = add(el("div", d.className), children());
@@ -1376,11 +1383,22 @@ function refreshFilter(key) {
   const filter = view?.children.find(node => node.type === "filter" && node.key === key);
   if (container && filter) container.replaceChildren(...filter.children.map(block));
 }
-function notify(message, duration = 3200) {
+function notify(message, duration = 3200, action = null) {
   toastNode.hidden = false;
   toastNode.textContent = message;
+  // LK-73: a toast may carry one text action, such as View after a save to My Foods.
+  if (action) {
+    const button = el("button", "toast-action", action.label);
+    button.type = "button";
+    button.addEventListener("click", () => { toastNode.hidden = true; dispatch(action.action); });
+    toastNode.append(" ", button);
+  }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toastNode.hidden = true; }, duration);
+}
+// LK-73: a save to My Foods confirms with View, the bookmark fills and the confirm haptic plays (phone only).
+function savedToMyFoods(message = "Saved to My Foods") {
+  notify(message, 3200, ui.page === "foods" ? null : { label: "View", action: ["go", "foods"] });
 }
 function persist() {
   try {
@@ -3001,7 +3019,7 @@ function dispatch(action) {
               if (a) state.settings.catalogSharingNoticeSeen = true;
               localStorage.setItem(storageKey,JSON.stringify(state));
               close(true);
-              notify(a ? "Saved to My Foods. Sample catalog review requested." : "Saved to My Foods");
+              savedToMyFoods(a ? "Saved to My Foods. Sample catalog review requested." : "Saved to My Foods");
             } catch (_) {
               state = previous;
               m.error = "Couldn't save the food. Your review is still here; try again.";
@@ -3078,7 +3096,7 @@ function dispatch(action) {
       state.foodSaveRecovery = null;
       if (review.sessionId && state.foodSession?.id === review.sessionId) state.foodSession = V.nextProductSession(state.foodSession);
       close();
-      notify(result === "saved" ? "Food was already saved." : "Saved to My Foods");
+      if (result === "saved") notify("Food was already saved."); else savedToMyFoods();
       break;
     }
     case "saveFood": {
@@ -3099,7 +3117,7 @@ function dispatch(action) {
         }
         upsert(state.foods, { ...source, equivalent: f.equivalent, equivalentUnit: f.equivalentUnit });
         close();
-        notify("Saved to My Foods");
+        savedToMyFoods();
         break;
       }
       if (source?.webResult) {
@@ -3150,7 +3168,7 @@ function dispatch(action) {
       }
       close(true);
       if (data.draft && ui.page === "foodChat") leaveFoodDraft(true);
-      notify("Saved to My Foods"); break;
+      savedToMyFoods(); break;
     }
     case "saveCatalogProduct": {
       if (m.id !== "shareCatalogProduct" || !data.food) break;
