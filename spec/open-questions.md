@@ -11,6 +11,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | IR-Q3 | Model delivery per flavor: Ahaarly host or GitHub for `site`, Play on-demand asset pack for `play` | Decide with IR-Q1 | 38 IR-09 |
 | IR-Q4 | Charge credits for local routing later? | No; local stays free (operator 2026-12-17) | 38 IR-08 |
 | UP-Q1 | When the in-app GitHub updater is removed (12 UP-12), what does the website's Download button do, and what happens to phones that installed the `site` APK? | Point the button at the Play listing; keep the APK file for sideloading only if you want it. Decide before UP-12 is built | 12 UP-12 |
+| MP-Q-LINE | After "From My Foods" became a quiet done-line without "Review before saving" (25 MP-73, 2026-12-19), should the other local replies match: "Entered by you." (Enter manually), "From your meal plan." and "Read from label."? They still end with "Review before saving." | Yes, same quiet line for all four, since the proposal card is the review | 25 MP-73, 30 LK-10 |
 | IR-Q5 | History window for the personal index | 90 days | 38 IR-02 |
 | PK-Q6 | Should foods whose nutrition was typed or estimated (with a barcode) also go to the catalog as drafts? The server accepts only `label_photo` and `web_search` sources, so this needs a new source value (for example `typed`) on the server first, then the app. | Yes, as source `typed`, flagged in review; server change first, then the app (31 PK-17b) | 27 SC-07, 31 PK-17b |
 | PK-Q7 | Should products without a barcode but with name, brand, pack size and label nutrition be shared? Catalog drafts are keyed by barcode, so this needs a no-barcode draft type and a way for lookups to find it. | Not yet; barcode lookups are the only way the catalog is read today | 27, 31 PK-17b |
@@ -232,5 +233,3 @@ subscription later.
 | MF-Q6b | Require name, portion, calories, protein, total carbohydrate, and total fat. Zero is valid and unknown optional fields stay blank. | 13 |
 | MF-Q8, MF-Q10 | Include foods in whole-app backup. Suggest saving a recognizable branded item or repeat food once per conversation. | 13 |
 | CHAT-Q2, CHAT-Q3 | Copy on an explicit request with a resolved target. Deletion uses the existing review and removes the approved entry from both the local log and Health Connect. | 14 |
-
-| MP-Q-LINE | After "From My Foods" became a quiet done-line without "Review before saving" (25 MP-73, 2026-12-19), should the other local replies match: "Entered by you." (Enter manually), "From your meal plan." and "Read from label."? They still end with "Review before saving." | Open |
