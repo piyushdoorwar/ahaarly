@@ -18,3 +18,24 @@ test("LK-54 the page band is one flat fill with no shapes and a one-colour title
   assert.ok(band.some(r=>r.sel===".page-band"&&/border-radius:\s*16px/.test(r.body)));
   assert.match(read("app.js"),/el\("h1", "", view\.title\)/);
 });
+
+test("LK-55 the preview stylesheets use only the seven type sizes with their line heights",()=>{
+  const scale={11:16,12:16,14:20,16:24,18:24,24:32,32:40};
+  // Exceptions: the nutrition facts label copy, the two icon annotations (calendar date, credits
+  // ring figure) and the large-text review setting, which approximates the system font scale.
+  const exempt=/facts|calendar-day|credits-ring-value|data-preview-text/;
+  const bad=[];
+  for(const file of ["styles.css","design.css"]){
+    for(const r of rulesFor(read(file),"")){
+      if(exempt.test(r.sel)||r.sel.includes("@font-face"))continue;
+      const size=r.body.match(/font-size:\s*(\d+)px/);
+      if(!size)continue;
+      const px=Number(size[1]);
+      if(!(px in scale)){bad.push(`${file}: ${r.sel} ${px}px`);continue;}
+      const line=r.body.match(/line-height:\s*(\d+)px/);
+      if(line&&Number(line[1])!==scale[px])bad.push(`${file}: ${r.sel} ${px}/${line[1]}`);
+    }
+  }
+  assert.deepEqual(bad,[]);
+  assert.match(read("views.js"),/totals-kcal/);
+});

@@ -132,7 +132,9 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
                 ) {
                     Text("Calories", color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(kcal, Modifier.alignByBaseline(), color = colors.ink, style = valueStyle, maxLines = 1, softWrap = false)
+                        // LK-55: the calorie figure leads the strip in titleMedium.
+                        Text(kcal, Modifier.alignByBaseline(), color = colors.ink, maxLines = 1, softWrap = false,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                         target?.let {
                             Text(" / $it", Modifier.alignByBaseline(), color = colors.muted, maxLines = 1, softWrap = false,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))

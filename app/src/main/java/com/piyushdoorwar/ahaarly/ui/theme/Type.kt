@@ -31,20 +31,26 @@ private fun style(size: Int, line: Int, weight: FontWeight, tracking: Float = 0f
     letterSpacing = tracking.sp,
 )
 
+/** LK-55: the one type scale. Seven sizes, each with one line height; weights 400, 500 and 600. */
+internal object AhaarlyTypeScale {
+    val lineHeights = mapOf(11 to 16, 12 to 16, 14 to 20, 16 to 24, 18 to 24, 24 to 32, 32 to 40)
+}
+
+// Material's display and headline slots are not used for their own sizes: they map onto the scale.
 val AhaarlyTypography = Typography(
-    displayLarge = style(57, 64, FontWeight.SemiBold, -1.1f),
-    displayMedium = style(45, 52, FontWeight.SemiBold, -0.9f),
-    displaySmall = style(36, 44, FontWeight.SemiBold, -0.7f),
-    headlineLarge = style(32, 40, FontWeight.SemiBold, -0.6f),
-    headlineMedium = style(30, 36, FontWeight.SemiBold, -0.55f),
-    headlineSmall = style(24, 32, FontWeight.SemiBold, -0.4f),
-    titleLarge = style(23, 30, FontWeight.SemiBold, -0.35f),
-    titleMedium = style(17, 24, FontWeight.SemiBold),
+    displayLarge = style(32, 40, FontWeight.SemiBold, -0.55f),
+    displayMedium = style(32, 40, FontWeight.SemiBold, -0.55f),
+    displaySmall = style(32, 40, FontWeight.SemiBold, -0.55f),
+    headlineLarge = style(32, 40, FontWeight.SemiBold, -0.55f),
+    headlineMedium = style(32, 40, FontWeight.SemiBold, -0.55f),
+    headlineSmall = style(24, 32, FontWeight.SemiBold, -0.35f),
+    titleLarge = style(24, 32, FontWeight.SemiBold, -0.35f),
+    titleMedium = style(18, 24, FontWeight.SemiBold),
     titleSmall = style(14, 20, FontWeight.SemiBold),
     bodyLarge = style(16, 24, FontWeight.Normal),
     bodyMedium = style(14, 20, FontWeight.Normal),
-    bodySmall = style(12, 17, FontWeight.Normal),
+    bodySmall = style(12, 16, FontWeight.Normal),
     labelLarge = style(14, 20, FontWeight.Medium),
     labelMedium = style(12, 16, FontWeight.Medium),
-    labelSmall = style(11, 15, FontWeight.Medium),
+    labelSmall = style(11, 16, FontWeight.Medium),
 )

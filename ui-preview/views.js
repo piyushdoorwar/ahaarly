@@ -86,7 +86,7 @@ const Ahaarly = (() => {
       // TS-03: four top-aligned columns, label above value; the target follows the kcal figure.
       node("structured", { className: "totals-figures" }, [
         col(row("nowrap macro-label", t("Calories", "label", "muted")),
-          row("baseline nowrap", t(number(sum(rows, "kcal")), "label totals-value"),
+          row("baseline nowrap", t(number(sum(rows, "kcal")), "label totals-value totals-kcal"),
             target && t("/ " + number(target), "label totals-target", "muted"))),
         macros.map(([label, key, color]) => col(
           row("nowrap macro-label", node("structured", { className: "macro-dot " + color }), t(label, "label", "muted")),

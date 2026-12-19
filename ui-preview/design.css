@@ -246,7 +246,7 @@
 :root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row > .icon:first-child {width:40px;height:40px;padding:10px;color:var(--accent);background:transparent;border:0;border-radius:0;}
 :root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row > .icon:last-child {width:20px;height:20px;flex:none;color:var(--muted);}
 :root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row .copy {min-width:0;gap:0;overflow-wrap:anywhere;}
-:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row:not(.sheet-action) strong {font-size:17px;font-weight:600;line-height:24px;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row:not(.sheet-action) strong {font-size:18px;font-weight:600;line-height:24px;}
 :root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row small {font-size:14px;line-height:20px;color:var(--muted);}
 :root #app .switch-row strong {font-weight:500;line-height:1.43;}
 :root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage,.profile-screen) .link-row:active {background:var(--surfaceRaised);}
@@ -261,7 +261,7 @@
 :root #app .drawer-destination .drawer-leading {width:40px;flex:0 0 40px;height:40px;color:var(--accent);}
 :root #app .drawer-destination .drawer-leading .icon, :root #app .drawer-destination > .icon:last-child {width:20px;height:20px;}
 :root #app .drawer-destination > .icon:last-child {color:var(--muted);}
-:root #app .drawer-destination .drawer-action-label {flex:1;min-width:0;overflow-wrap:anywhere;font-size:17px;font-weight:600;line-height:24px;}
+:root #app .drawer-destination .drawer-action-label {flex:1;min-width:0;overflow-wrap:anywhere;font-size:18px;font-weight:600;line-height:24px;}
 :root #app .drawer-destination:active {background:var(--surfaceRaised);}
 :root #app .drawer-destination:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
 :root[data-preview-text="large"] #app .drawer-destination .drawer-action-label {font-size:21px;line-height:1.4;}
@@ -307,7 +307,7 @@
 /* LK-50: quiet static information, associated with its owning action. */
 :root #app .settings-info-note {display:flex;align-items:flex-start;gap:8px;min-width:0;color:var(--muted);}
 :root #app .settings-info-note > .icon {width:16px;height:16px;flex:0 0 16px;margin-top:1px;color:var(--muted);}
-:root #app .settings-info-note > .t {flex:1;min-width:0;margin:0;font-size:12px;line-height:17px;font-weight:400;}
+:root #app .settings-info-note > .t {flex:1;min-width:0;margin:0;font-size:12px;line-height:16px;font-weight:400;}
 :root[data-preview-text="large"] #app .settings-info-note > .t {font-size:18px;line-height:1.45;}
 
 /* LK-51: a heading and supporting identity form ONE content block. */
@@ -330,7 +330,7 @@
 :root #app .usage-mix-share {color:var(--muted);}
 :root #app .usage-mix-label {overflow-wrap:anywhere;}
 :root #app .usage-screen .usage-bars {height:140px;}
-:root #app .usage-screen .settings-disclosure > button {display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;padding:0;min-height:48px;font-size:17px;line-height:24px;font-weight:600;color:var(--ink);}
+:root #app .usage-screen .settings-disclosure > button {display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;padding:0;min-height:48px;font-size:18px;line-height:24px;font-weight:600;color:var(--ink);}
 :root #app .usage-screen .settings-disclosure > button .disclosure-chevron {flex:none;}
 :root[data-preview-text="large"] #app .usage-period .chip {white-space:normal;font-size:18px;}
 :root[data-preview-text="large"] #app .usage-mix-row {font-size:18px;}
@@ -358,7 +358,7 @@
 :root[data-preview-text="large"] #app .link-row.sheet-action :is(strong,small) {font-size:18px;line-height:1.45;}
 
 /* Chart axis and bar labels use labelSmall (11/15, 500), like the app's TokenBars labels. */
-:root #app .bars button {font-size:11px;line-height:15px;font-weight:500;}
+:root #app .bars button {font-size:11px;line-height:16px;font-weight:500;}
 :root[data-preview-text="large"] #app .bars button {font-size:14px;line-height:1.35;}
 
 /* Foods I avoid: inline field and Add button, as in the app (field takes the row, button sits at its base). */

@@ -263,25 +263,25 @@ private fun TodayMetric(
         CompactInfoGroup {
             DashboardNote(metric.label)
             Box {
-                Text(" ", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.clearAndSetSemantics {})
+                Text(" ", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.clearAndSetSemantics {})
                 if (actual != null) {
                     Text(
                         buildAnnotatedString {
                             append(Numbers.text(actual, metric.unit))
                             if (metric != DashboardMetric.STEPS) {
                                 append(" ")
-                                withStyle(MaterialTheme.typography.bodyMedium.toSpanStyle().merge(SpanStyle(color = colors.muted))) {
+                                withStyle(MaterialTheme.typography.labelSmall.toSpanStyle().merge(SpanStyle(color = colors.muted))) {
                                     append(metric.unit)
                                 }
                             }
                         },
-                        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink,
+                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"), color = colors.ink,
                     )
                 } else {
                     val waiting = usesMetricPlaceholder(metric.source, state, actual)
                     val placeholder = if (waiting) "—" else emptyLabel
                     Text(placeholder, Modifier.align(Alignment.CenterStart),
-                        style = if (waiting) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium,
+                        style = if (waiting) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
                         color = if (waiting) colors.muted else colors.ink)
                 }
             }

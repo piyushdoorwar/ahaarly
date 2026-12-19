@@ -23,7 +23,7 @@ object AhaarlyShapeTokens {
 }
 
 object AhaarlyTextTokens {
-    val avatarLarge = 27.sp
+    val avatarLarge = 24.sp // LK-55: titleLarge
     val avatarCompact = 16.sp
     const val tabLabelBase = 12f
     const val tabLabelMax = 14f
