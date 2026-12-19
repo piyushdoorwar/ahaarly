@@ -137,3 +137,21 @@ internal fun mealPlanToolResult(toolId: String, row: ChatActionRow?): JsonObject
         put("logged", false)
     }.toString())
 }
+
+internal const val PLAN_SLOT_RESPONSE = "plan_slot_response"
+
+/** MP-65: links the assistant message made by Add to today's log to one slot on one food day. */
+internal fun planSlotKey(slot: String, date: String) = "$slot|$date"
+internal fun planSlotLink(messageId: String, slot: String, date: String) =
+    ChatActionRow("plan-slot:$messageId", messageId, PLAN_SLOT_RESPONSE, planSlotKey(slot, date), "shown")
+
+/** MP-66: Review pending while an open proposal exists, Logged once confirmed entries survive. */
+internal fun slotState(slot: String, date: String, links: List<ChatActionRow>, entries: List<FoodEntry>): PlanMealState {
+    val messages = links.filter { it.type == PLAN_SLOT_RESPONSE && it.payload == planSlotKey(slot, date) }.map { it.message_id }.toSet()
+    val rows = entries.filter { it.proposal_message_id in messages && it.meal_type == slot && it.date == date }
+    return when {
+        rows.any { it.isLogged() } -> PlanMealState.LOGGED
+        rows.any { it.status == "proposed" } -> PlanMealState.PENDING
+        else -> PlanMealState.AVAILABLE
+    }
+}

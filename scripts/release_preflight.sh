@@ -46,6 +46,9 @@ python3 scripts/test_live_claude_output.py
 python3 scripts/test_label_insights_release.py
 python3 scripts/check_label_insights_release.py
 (cd .github/scripts && python3 -m unittest test_release_generator)
+dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
+# ON-04: the release lint model reads the Terms asset; only a release build runs it.
+./gradlew --no-daemon --console=plain --max-workers=1 :app:mergeSiteReleaseAssets :app:generateSiteReleaseLintVitalReportModel :app:mergePlayReleaseAssets :app:generatePlayReleaseLintVitalReportModel
 ./gradlew --no-daemon --console=plain --max-workers=1 testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
 schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/11.json
 if [[ ! -s "$schema" ]]; then

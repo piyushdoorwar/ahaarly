@@ -60,8 +60,11 @@ def missing(needed: set[str], present: set[str]) -> list[str]:
 
 
 def play_enabled(evidence) -> bool:
-    # Only explicit false defers Play; malformed evidence fails closed at DS-24.
-    return not (isinstance(evidence, dict) and evidence.get("enforced") is False)
+    # DS-24a: the release uploads to Play when the gate is enforced or the operator allows the internal
+    # track first (the same rule as check_drive_acceptance.py --play-upload). Only explicit false with
+    # no internal-track flag defers Play; malformed evidence fails closed at DS-24.
+    return not (isinstance(evidence, dict) and evidence.get("enforced") is False
+                and evidence.get("internal_track_before_acceptance") is not True)
 
 
 def main() -> int:

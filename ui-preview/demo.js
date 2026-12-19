@@ -100,7 +100,7 @@ const PreviewDemo = (() => {
     ],
     healthOnly: [entry(37, { ...dal, name: "Poha", kcal: 250, date: addDate(today, -6), meal: "Breakfast", time: "08:40" })],
     foods: [
-      { ...product, id: 4 }, { ...curd, id: 5, name: "Plain curd", brand: "", size: "" }, { ...dal, id: 6, name: "Homemade dal", brand: "", size: "" },
+      { ...product, id: 4, source: "label_photo", catalogShare: "submitted" }, { ...curd, id: 5, name: "Plain curd", brand: "", size: "" }, { ...dal, id: 6, name: "Homemade dal", brand: "", size: "" },
       { id: 25, name: "Aloo sabzi (dry potato fry, less oil)", amount: 100, unit: "g", kcal: 115, p: 2, c: 20, f: 3 },
       { id: 26, name: "Biscoff Caramelized Cookie", brand: "Lotus", aliases: "Lotus Biscoff", amount: 25, unit: "g",
         equivalent: 25, equivalentUnit: "g", kcal: 119, p: 1.5, c: 18.25, f: 4.5, saturated_fat: 2, trans_fat: 0.05, sodium: 92.25, sugar: 9.25 },
@@ -120,10 +120,12 @@ const PreviewDemo = (() => {
       { id: 23, name: "Water", amount: 900, date: addDate(today, -3), time: "14:45", synced: true },
       { id: 24, name: "Water", amount: 500, date: addDate(today, -5), time: "12:15", synced: true }
     ],
-    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "" },
+    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "", mealSlots: ["breakfast", "lunch", "snack", "dinner"] },
     settings: { key: false, retention: "30 days", quickGlassMl:250, savePackagedFoods:true, mealPlanSuggestion:true, updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, shareSteps: false, activeCalories: false },
     drive: false, driveFiles: [], calls: [
       { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6", creditsMicro: 360000 },
+      { id: 15, feature: "Barcode lookups", input: 410, output: 60, write: 0, read: 0, date: addDate(today, -1), time: "19:05", model: "Claude Sonnet 4.6", creditsMicro: 120000 },
+      { id: 16, feature: "Chat titles", input: 140, output: 12, write: 0, read: 0, date: addDate(today, -1), time: "19:06", model: "Claude Sonnet 4.6", creditsMicro: 20000 },
       { id: 14, feature: "My Foods", input: 570, output: 120, write: 0, read: 0, date: addDate(today, -2), time: "11:32", model: "Claude Sonnet 4.6", creditsMicro: null }
     ], installed: false, update: "current", askedNutrition: false
   });
@@ -319,30 +321,151 @@ const PreviewDemo = (() => {
     }
     return "";
   }
-  // MP-26a/27a: fixture links are local to the originating chat and immutable plan/meal.
-  const fixtureSlot = meal => meal.slot || meal.title.split(" · ")[0];
-  function ensureFixturePlans(chat) {
-    const plans = chat.messages.map(m => m.mealPlanFixture).filter(Boolean);
-    let next = Math.max(0, ...plans.map(p => Number.isInteger(p.fixtureId) ? p.fixtureId : 0));
-    for (const p of plans) if (!Number.isInteger(p.fixtureId)) p.fixtureId = ++next;
-  }
-  // MP-38: cross-chat projection, not just the open conversation.
-  function activeTodayPlan(state) {
-    return state.chats.flatMap(chat=>chat.messages.map((message,index)=>({chat,index,plan:message.mealPlanFixture})))
-      .filter(x=>x.plan?.date===today&&!x.plan.discarded&&!x.plan.replaced).at(-1)||null;
-  }
   function planningRequest(text) {
     return /^plan (?:today['’]s meals|the rest of today|(?:my )?meals(?: for)? (?:today|tomorrow)|tomorrow['’]s meals)[.!]?$/i.test(String(text||"").trim());
   }
-  function planSuggestion(state,chat) {
-    if(!chat||chat.date!==today||state.chats.find(c=>c.date===today)?.id!==chat.id||
-      state.settings.mealPlanSuggestion===false||state.mealPlanDismissedDay===today||activeTodayPlan(state)||
-      state.chats.some(c=>c.messages.some(m=>m.role==="user"&&m.date===today&&planningRequest(m.text))))return "";
-    return state.foodLog.some(f=>f.date===today)||state.settings.otherNutrition?
-      "Plan the rest of today":"Plan today's meals";
+  // MP-73: a food chosen from My Foods or entered by hand becomes a local chat turn, no AI.
+  const chosenFoodReplies={my_food:"From My Foods. Review before saving.",manual:"Entered by you. Review before saving."};
+  function chosenFoodText(food) {
+    const quantity=Number(food.amount);
+    const shown=Number.isFinite(quantity)?String(Number(quantity.toFixed(2))):String(food.amount??"");
+    return [shown,food.unit,food.name].map(part=>String(part??"").trim()).filter(Boolean).join(" ");
   }
-  function fixturePlanTotal(plan) {
-    return plan.meals.reduce((total,m)=>total+Number(m.kcal??m.description?.match(/(\d+)\s*kcal/i)?.[1]??0),0);
+  function chosenFoodChatTurn(food, date, time) {
+    const source=food.source==="my_food"?"my_food":"manual";
+    const proposalFood={...food,source,date:food.date||date,time:food.time||time,meal:food.meal||"Other"};
+    return [
+      { role: "user", text: chosenFoodText(proposalFood), date, time },
+      { role: "assistant", text: chosenFoodReplies[source], date, time,
+        proposal: { foods: [proposalFood], drinks: [] } }
+    ];
+  }
+
+  // LK-53: the same pull, release and bump rules as the app's EdgeBouncePolicy.
+  const edgePull=(offset,delta,max)=>{
+    if(max<=0||!delta)return offset;
+    const resistance=Math.min(1,Math.max(0,1-Math.abs(offset)/max))*0.5;
+    return Math.min(max,Math.max(-max,offset+delta*resistance));
+  };
+  const edgeRelease=(offset,delta)=>!offset||!delta||Math.sign(offset)===Math.sign(delta)?offset:Math.abs(delta)>=Math.abs(offset)?0:offset+delta;
+
+  // MP-60..69: one fixed plan (state.mealPlan) edited by a small planner chat, never a chat card.
+  const planSlotIds=["breakfast","lunch","snack","dinner"];
+  const planSlotLabel=id=>preferenceCatalog.mealSlots[id]||id;
+  const planSlots=profile=>planSlotIds.filter(id=>(Array.isArray(profile?.mealSlots)?profile.mealSlots:planSlotIds).includes(id));
+  const planItemsTotal=(items,key)=>(items||[]).reduce((sum,i)=>sum+Number(i[key]||0),0);
+  const planDayTotal=(plan,slots,key)=>slots.reduce((sum,id)=>sum+planItemsTotal(plan.slots?.[id]?.items,key),0);
+  const planSampleSlots={
+    breakfast:{title:"Oats and banana",items:[{name:"Rolled oats",portion:"1 bowl, 40 g dry",kcal:150,p:5,c:27,f:3,fiber:4},{name:"Banana",portion:"1 medium",kcal:105,p:1,c:27,f:0,fiber:3},{name:"Curd",portion:"1 small bowl",kcal:95,p:5,c:7,f:5,fiber:0}]},
+    lunch:{title:"Dal, roti and salad",items:[{name:"Dal tadka",portion:"1 bowl, 250 g",kcal:210,p:11,c:27,f:7,fiber:7},{name:"Roti",portion:"2 rotis",kcal:240,p:8,c:44,f:4,fiber:6},{name:"Cucumber salad",portion:"1 plate",kcal:45,p:2,c:9,f:0,fiber:2}]},
+    snack:{title:"Roasted chana",items:[{name:"Roasted chana",portion:"1 handful, 30 g",kcal:110,p:6,c:18,f:2,fiber:5}]},
+    dinner:{title:"Paneer and vegetables",items:[{name:"Paneer bhurji",portion:"1 portion, 120 g",kcal:330,p:21,c:8,f:24,fiber:2},{name:"Roti",portion:"2 rotis",kcal:240,p:8,c:44,f:4,fiber:6},{name:"Mixed vegetables",portion:"1 bowl",kcal:90,p:3,c:14,f:3,fiber:5}]}
+  };
+  const planLighterDinner={title:"Moong dal khichdi",items:[{name:"Moong dal khichdi",portion:"1 bowl, 300 g",kcal:300,p:13,c:49,f:6,fiber:7},{name:"Curd",portion:"1 small bowl",kcal:95,p:5,c:7,f:5,fiber:0}]};
+  // Canned planner turn: one short reply plus only the slots that change (MP-63).
+  function plannerTurn(text,slots){
+    const lower=String(text||"").toLowerCase();
+    const named=slots.filter(id=>lower.includes(id));
+    if(named.length&&/swap|change|lighter|replace|instead|different/.test(lower)){
+      const id=named[0];
+      const change=id==="dinner"?planLighterDinner:{...planSampleSlots[id],title:planSampleSlots[id].title+" (lighter)",items:planSampleSlots[id].items.slice(0,2)};
+      return {reply:"Swapped "+id+" for a lighter option.",changes:{[id]:change}};
+    }
+    if(named.length&&/protein/.test(lower)){
+      const id=named[0],base=planSampleSlots[id];
+      return {reply:"Added more protein to "+id+".",changes:{[id]:{title:base.title+" with curd",items:[...base.items,{name:"Hung curd",portion:"1 small bowl, 100 g",kcal:100,p:10,c:4,f:5,fiber:0}]}}};
+    }
+    if(named.length&&/^plan /.test(lower))return {reply:"Planned "+named[0]+".",changes:{[named[0]]:planSampleSlots[named[0]]}};
+    if(/clear|remove/.test(lower)&&named.length)return {reply:"Cleared "+named[0]+".",changes:{[named[0]]:{title:"",items:[]}}};
+    return {reply:"Here is a plan for your meals, fitted to your targets.",changes:Object.fromEntries(slots.map(id=>[id,planSampleSlots[id]]))};
+  }
+  // MP-75, MP-77: a change stamps the planned-on date and keeps the previous plan as one undo level.
+  const planSnapshot=plan=>({slots:{...(plan?.slots||{})},plannedOn:plan?.plannedOn??null});
+  function mergePlan(plan,changes,stamp=today){
+    const next={...(plan||{}),slots:{...(plan?.slots||{})},plannedOn:stamp||plan?.plannedOn||null,undo:planSnapshot(plan)};
+    for(const [id,change] of Object.entries(changes)){
+      if(!planSlotIds.includes(id))continue;
+      if(change.items.length)next.slots[id]={title:change.title,items:change.items.map(i=>({...i}))};
+      else delete next.slots[id];
+    }
+    return next;
+  }
+  // MP-76: edit one item by hand. The amount scales every nutrient and the portion text stays honest.
+  const planScales=[0.5,0.75,1,1.5,2];
+  const planScaleLabel=scale=>({0.5:"½×",0.75:"¾×",1:"1×",1.5:"1½×",2:"2×"}[scale]||scale+"×");
+  function planScaledItem(item,scale,portion){
+    const text=String(portion??"").trim().slice(0,60);
+    const label=text&&text!==item.portion?text:scale===1?item.portion
+      :(planScaleLabel(scale).replace("×","")+" × "+item.portion.replace(/^[0-9.½¾ ]+ × /,"")).slice(0,60);
+    const k=["kcal","p","c","f","fiber"];
+    return {...item,portion:label,...Object.fromEntries(k.map(key=>[key,Number(item[key]||0)*scale]))};
+  }
+  function planEditItem(plan,slot,index,portion,scale){
+    const meal=plan?.slots?.[slot];
+    if(!meal?.items?.[index])return plan;
+    const items=meal.items.map((item,i)=>i===index?planScaledItem(item,scale,portion):item);
+    return {...plan,slots:{...plan.slots,[slot]:{...meal,items}},undo:planSnapshot(plan)};
+  }
+  function planRemoveItem(plan,slot,index){
+    const meal=plan?.slots?.[slot];
+    if(!meal?.items?.[index])return plan;
+    const items=meal.items.filter((_,i)=>i!==index);
+    const slots={...plan.slots};
+    if(items.length)slots[slot]={...meal,items};else delete slots[slot];
+    return {...plan,slots,undo:planSnapshot(plan)};
+  }
+  function planUndo(plan){
+    if(!plan?.undo)return plan;
+    return {...plan,slots:{...plan.undo.slots},plannedOn:plan.undo.plannedOn,undo:null};
+  }
+  const planStale=(plan,slots,day=today)=>slots.some(id=>plan?.slots?.[id]?.items?.length)&&plan.plannedOn!==day;
+  // MP-74: the day summary, tab detail lines, the meal's macro line and chips that follow the selected meal.
+  const planNumber=value=>Math.round(value).toLocaleString("en-US");
+  function planSummary(plan,slots,profile){
+    const meter=(label,value,target,unit)=>({label,
+      text:planNumber(value)+(target?" of "+planNumber(target):"")+" "+unit,
+      share:target?Math.min(100,Math.round(value/target*100)):null});
+    return {meters:[meter("Calories",planDayTotal(plan,slots,"kcal"),Number(profile?.calories)||0,"kcal"),
+      meter("Protein",planDayTotal(plan,slots,"p"),Number(profile?.protein)||0,"g")]};
+  }
+  const planMacroLine=items=>planNumber(planItemsTotal(items,"kcal"))+" kcal · "+planNumber(planItemsTotal(items,"p"))+" g protein · "+
+    planNumber(planItemsTotal(items,"c"))+" g carbs · "+planNumber(planItemsTotal(items,"f"))+" g fat";
+  function planTabDetail(state,plan,slot){
+    const entry=plan.slots?.[slot];
+    if(!entry?.items?.length)return {detail:"Empty",state:"empty",spoken:"empty"};
+    const kcal=planNumber(planItemsTotal(entry.items,"kcal"))+" kcal";
+    const projected=planSlotProjection(state,slot).state;
+    if(projected==="logged")return {detail:"Logged",state:"logged",spoken:kcal+", logged"};
+    if(projected==="pending")return {detail:"Pending",state:"pending",spoken:kcal+", pending"};
+    return {detail:kcal,state:"planned",spoken:kcal};
+  }
+  function planPrompts(plan,slots,slot,day){
+    const meal=planSlotLabel(slot).toLowerCase();
+    if(!slots.some(id=>plan.slots?.[id]?.items?.length))return ["Plan my day"];
+    if(!plan.slots?.[slot]?.items?.length)return ["Plan my day","Plan "+meal];
+    if(day&&planStale(plan,slots,day))return ["Plan my day","Swap "+meal+" for something lighter"];
+    return ["Swap "+meal+" for something lighter","More protein at "+meal];
+  }
+  const planLink=(chat,slot)=>({chatId:chat.id,planId:"tab",date:today,slot:planSlotLabel(slot)});
+  const planTodayChat=state=>state.chats.find(c=>c.date===today)||null;
+  // MP-66: Review pending / Logged are projected from linked rows, no stored flag.
+  function planSlotProjection(state,slot){
+    const chat=planTodayChat(state);
+    if(!chat)return {state:"available",reviewIndex:-1};
+    const link=planLink(chat,slot);
+    if(state.foodLog.some(f=>sameFixtureLink(f.fixturePlanLink,link)&&f.date===today&&f.meal===link.slot))return {state:"logged",reviewIndex:-1};
+    const reviewIndex=chat.messages.findIndex(m=>m.proposal&&!m.proposal.resolution&&sameFixtureLink(m.proposal.planLink,link)&&m.proposal.foods.length>0);
+    return {state:reviewIndex>=0?"pending":"available",reviewIndex};
+  }
+  const planSlotTime={breakfast:"08:15",lunch:"13:05",snack:"16:30",dinner:"19:30"};
+  function planSlotProposal(state,slot){
+    const chat=planTodayChat(state);
+    const entry=state.mealPlan?.slots?.[slot];
+    if(!chat||!entry?.items.length)return null;
+    const link=planLink(chat,slot);
+    return {text:"Had "+planSlotLabel(slot).toLowerCase()+" as planned: "+entry.items.map(i=>i.name.toLowerCase()).join(", "),
+      proposal:{planLink:link,fromPlan:true,drinks:[],foods:entry.items.map(i=>({name:i.name+" ("+i.portion+")",amount:1,unit:"serving",meal:link.slot,date:today,time:planSlotTime[slot],
+        kcal:i.kcal,p:i.p,c:i.c,f:i.f,fiber:i.fiber}))}};
   }
   function stepsProjection(settings,mode,read,checking=false) {
     if(!settings.steps||mode==="health-unavailable")return {value:null,detail:""};
@@ -363,6 +486,7 @@ const PreviewDemo = (() => {
     diet:{none:"No restriction",vegetarian:"Vegetarian",eggetarian:"Eggetarian",vegan:"Vegan",pescatarian:"Pescatarian",jain:"Jain"},
     addOns:{halal:"Halal",no_beef:"No beef",no_pork:"No pork",no_alcohol:"No alcohol"},
     focus:{high_protein:"High protein",high_fiber:"High fiber",low_fat:"Low fat",low_sugar:"Low sugar",low_sodium:"Low sodium",whole_foods:"Whole foods"},
+    mealSlots:{breakfast:"Breakfast",lunch:"Lunch",snack:"Snack",dinner:"Dinner"},
     cuisines:{indian_north:"Indian North",indian_south:"Indian South",indian_west:"Indian West",indian_east:"Indian East",chinese:"Chinese",italian:"Italian",mexican:"Mexican",mediterranean:"Mediterranean",middle_eastern:"Middle Eastern",thai:"Thai",japanese:"Japanese",western:"Western",other:"Other"}
   };
   const regionNames=new Intl.DisplayNames(["en"],{type:"region"});
@@ -375,59 +499,19 @@ const PreviewDemo = (() => {
   function toggleProfileChoice(profile,key,id) {
     if(!Object.hasOwn(preferenceCatalog[key]||{},id))return null;
     if(key==="diet")return profile.diet===id?"":id;
-    const old=Array.isArray(profile[key])?profile[key]:[];
+    const old=Array.isArray(profile[key])?profile[key]:key==="mealSlots"?Object.keys(preferenceCatalog.mealSlots):[];
+    // MP-61: at least one meal stays selected.
+    if(key==="mealSlots"&&old.length===1&&old[0]===id)return old;
     return old.includes(id)?old.filter(x=>x!==id):[...old,id];
-  }
-  function nextFixturePlanId(chat) {
-    ensureFixturePlans(chat);
-    return 1 + Math.max(0, ...chat.messages.map(m => m.mealPlanFixture?.fixtureId || 0));
-  }
-  function fixtureMealLink(chat, plan, meal) {
-    return {chatId:chat.id, planId:plan.fixtureId, date:plan.date, slot:fixtureSlot(meal)};
   }
   function sameFixtureLink(a,b) {
     return !!a && !!b && a.chatId === b.chatId && a.planId === b.planId &&
       a.date === b.date && a.slot === b.slot;
   }
-  function fixturePlanFor(chat, link) {
-    if (!chat || !link || chat.id !== link.chatId) return null;
-    return chat.messages.map(m => m.mealPlanFixture).find(p => p && p.fixtureId === link.planId &&
-      p.date === link.date && p.meals.some(meal => fixtureSlot(meal) === link.slot)) || null;
-  }
-  function fixtureMealProjection(chat, link, log) {
-    const plan = fixturePlanFor(chat, link);
-    if (!plan) return {state:"available", reviewIndex:-1, requestIndex:-1};
-    const logged = log.some(f => sameFixtureLink(f.fixturePlanLink, link) && f.date === link.date && f.meal === link.slot);
-    const reviewIndex = chat.messages.findIndex(m => m.proposal && !m.proposal.resolution &&
-      sameFixtureLink(m.proposal.planLink, link) && m.proposal.foods.length > 0);
-    const requestIndex = !plan.discarded && !plan.replaced && plan.date === today ? chat.messages.findIndex(m =>
-      sameFixtureLink(m.fixtureRequest?.link, link) && ["awaiting", "retry"].includes(m.fixtureRequest.status)) : -1;
-    return {state:logged ? "logged" : reviewIndex >= 0 || requestIndex >= 0 ? "pending" : "available", reviewIndex, requestIndex};
-  }
-  function fixtureRequestReason(chat, message, log) {
-    const request = message?.fixtureRequest;
-    const plan = fixturePlanFor(chat, request?.link);
-    if (!request || !["awaiting", "retry"].includes(request.status) || !plan ||
-        plan.discarded || plan.replaced || plan.date !== today)
-      return "This meal-plan request is obsolete. Discard it or log through ordinary chat.";
-    const {state, reviewIndex} = fixtureMealProjection(chat, request.link, log);
-    if (state === "logged" || reviewIndex >= 0 || chat.messages.some(m => m !== message &&
-        sameFixtureLink(m.fixtureRequest?.link, request.link) && ["awaiting","retry"].includes(m.fixtureRequest.status)))
-      return "This meal already has a linked request, review or saved entry.";
-    return "";
-  }
-  function invalidateFixtureRequests(chat, plan) {
-    for (const m of chat.messages) {
-      const r = m.fixtureRequest;
-      if (r?.link.chatId === chat.id && r.link.planId === plan.fixtureId && ["awaiting","retry"].includes(r.status))
-        r.status = "obsolete";
-    }
-  }
   function fixtureReviewReason(review, log, chat, replacedReview = null) {
     const link = review?.planLink;
     if (!link) return "";
     // Open reviews survive replacement, but orphan/wrong-slot/edit-existing proposals cannot save.
-    if (!fixturePlanFor(chat, link)) return "This linked meal no longer exists. Discard the review.";
     if (!review.foods.length || review.foods.some(f => f.before || f.id != null ||
         f.date !== link.date || f.meal !== link.slot))
       return "Keep at least one new food in the original planned meal and date.";
@@ -439,13 +523,6 @@ const PreviewDemo = (() => {
         sameFixtureLink(m.proposal.planLink, link) && m.proposal.foods.length))
       return "Another review is open for this planned meal. Discard the duplicate review.";
     return "";
-  }
-  function fixtureMealProposal(link) {
-    const foods = link.slot === "Lunch" ? [dal, roti] : link.slot === "Breakfast"
-      ? [{...roti,name:"Oats and banana",amount:1,unit:"bowl",kcal:350,p:12,c:55,f:9}]
-      : [{...dal,name:"Paneer",amount:1,unit:"portion",kcal:420,p:25,c:16,f:28}];
-    return {planLink:{...link}, foods:foods.map(f => ({...f,date:link.date,meal:link.slot,
-      time:link.slot === "Breakfast" ? "08:15" : link.slot === "Lunch" ? "13:05" : "19:30"})),drinks:[]};
   }
 
   // CF-11 / LK-27: review and dispatch share the same blockers.
@@ -538,6 +615,10 @@ const PreviewDemo = (() => {
   }
 
   // CS-01: content growth alone never changes follow intent.
+  // DC-07a: initial positioning is instant, with a remembered manual history offset only on tab return.
+  function initialChatScroll(height, remembered, explicitlyOpened, following) {
+    return explicitlyOpened || following !== false || remembered == null ? height : remembered;
+  }
   function chatFollowAfterScroll(following, towardHistory, atEnd) {
     return towardHistory ? false : atEnd || following;
   }
@@ -556,16 +637,10 @@ const PreviewDemo = (() => {
     const logged = state.foodLog.filter(item => item.date === date);
     const logSummary = logged.length
       ? logged.map(row => row.name + " · " + portion(row) + " · " + number(row.kcal) + " kcal").join("\n")
-      : "No foods logged for this day.";
-    if(planningRequest(text)) {
-      const planDate=/tomorrow/i.test(text)?addDate(today,1):today;
-      const rest=/rest of today/i.test(text);
-      const meals=[{title:"Breakfast · sample meal",description:"350 kcal",slot:"Breakfast",kcal:350},
-        {title:"Lunch · sample meal",description:"460 kcal",slot:"Lunch",kcal:460},
-        {title:"Dinner · sample meal",description:"420 kcal",slot:"Dinner",kcal:420}];
-      return {text:"Sample plan for visual review only. Not personalized or allergy-checked.",mealPlanFixture:{
-        fixtureId:nextFixturePlanId(chat),date:planDate,scope:rest?"rest_of_day":"full_day",meals:rest?meals.slice(1):meals}};
-    }
+      : "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.";
+    // MP-67: the food chat does not plan; it points to the Meal plan tab.
+    if(planningRequest(text))
+      return {text:"Meal planning happens in the Meal plan tab. Open it to plan your meals."};
     // MP-35 preview: explicit durable preference request creates an offer, not a profile write.
     if (/^i don[’\x27]t eat okra[.!]?$/.test(input.trim()))
       return {text:"Would you like me to remember that?", avoidedFoodOffer:{name:"okra",state:"ready"}};
@@ -681,7 +756,19 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  // PK-17b: one small share status line for a saved food with a barcode.
+  const catalogShareLine = (food, settings = {}) => {
+    if (!food?.code) return null;
+    const sent = { submitted: "Shared with Ahaarly", pending: "Sending to Ahaarly", already_listed: "Already in the Ahaarly catalog",
+      quota: "Daily sharing limit reached, it retries later", invalid: "Not shared: the catalog couldn't accept these values" }[food.catalogShare];
+    if (sent) return { text: sent };
+    if (["failed", "expired"].includes(food.catalogShare)) return { text: "Not sent yet", action: "Try again" };
+    if (settings.shareCatalogProducts === false) return { text: "Not shared: sharing is off or you're signed out" };
+    if (["manual", "ai_estimate"].includes(food.source)) return { text: "Not shared: typed or estimated nutrition" };
+    if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
+    return { text: "Not sent yet", action: "Send now" };
+  };
+  return { catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

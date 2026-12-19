@@ -26,6 +26,7 @@ import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import java.time.Instant
 import java.time.Duration
 import java.time.LocalDate
@@ -320,6 +321,31 @@ class RepositoryReliabilityTest {
         assertTrue(db.drinkDao().loggedIds().isEmpty())
     }
 
+    @Test fun `MP-65 MP-66 concurrent fixed plan review creates exactly one linked proposal and rolls back failure`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val meal = com.piyushdoorwar.ahaarly.core.chat.PlannedMeal("lunch", "Fixture meal", listOf(
+            com.piyushdoorwar.ahaarly.core.chat.PlannedItem("Fixture dal", "1 bowl", 200.0, 12.0, 30.0, 4.0, 5.0, emptyList(), emptyList())))
+        val key = planSlotKey("lunch", date.toString())
+        db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_plan_link BEFORE INSERT ON chat_action WHEN NEW.type = 'plan_slot_response' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END")
+        assertTrue(runCatching { chat.addPlannedMeal("lunch", meal, settings.value, now) }.isFailure)
+        assertTrue(dao.messages("day:$date").isEmpty())
+        assertTrue(dao.entries(date.toString()).isEmpty())
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_plan_link")
+        val results = kotlinx.coroutines.coroutineScope {
+            listOf(async { chat.addPlannedMeal("lunch", meal, settings.value, now) },
+                async { chat.addPlannedMeal("lunch", meal, settings.value, now) }).map { it.await() }
+        }
+        val message = results.filterNotNull().single()
+        assertEquals(listOf("user", "assistant"), dao.messages("day:$date").map { it.role })
+        assertEquals(message, dao.slotLinks(key).single().message_id)
+        assertEquals(message, dao.slotEntries(key).single().proposal_message_id)
+        assertEquals(PlanMealState.PENDING, slotState("lunch", date.toString(), dao.slotLinks(key), dao.slotEntries(key)))
+        assertTrue(db.backupDao().loggedFoodIds().isEmpty())
+        assertNull(dao.message(message)?.ai_model)
+    }
+
     @Test fun `BC-08 barcode scan creates a local chat proposal without confirming or writing health data`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
@@ -348,6 +374,34 @@ class RepositoryReliabilityTest {
             runBlocking { chat.saveBarcodeProposal("chat", date, scanned, settings.value, now) }
         }
         assertEquals(2, dao.messages("chat").size)
+    }
+
+    @Test fun `MP-73 a Select food turn stores the user text, the local reply and one my_food proposal row with no Claude request`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val chosen = row().copy(name = "Invented dal", quantity = 1.0, unit = "bowl", source = "my_food",
+            my_food_id = "food-1", proposal_message_id = null)
+        val proposal = chat.saveChosenFood("chat", date, chosen, settings.value, now)
+        val messages = dao.messages("chat")
+
+        assertEquals(listOf("user", "assistant"), messages.map { it.role })
+        assertEquals("1 bowl Invented dal", messages.first().text)
+        assertEquals("From My Foods. Review before saving.", messages.last().text)
+        assertTrue(messages.last().isLocalProposalReply())
+        assertFalse(messages.last().isReportableAiReply())
+        assertNull(messages.last().ai_model)
+        assertEquals(messages.last().id, proposal.proposal_message_id)
+        assertEquals("my_food", dao.entry(proposal.id)?.source)
+        assertEquals("proposed", dao.entry(proposal.id)?.status)
+        assertTrue(db.backupDao().loggedFoodIds().isEmpty())
+        assertTrue(health.food.isEmpty())
+
+        val typed = row(id = "00000000-0000-4000-8000-000000000002").copy(name = "Invented poha", quantity = 2.0, unit = "plate", source = "manual",
+            proposal_message_id = null)
+        chat.saveChosenFood("chat", date, typed, settings.value, now)
+        assertEquals("Entered by you. Review before saving.", dao.messages("chat").last().text)
+        assertEquals(4, dao.messages("chat").size)
     }
 
     @Test fun `LR-05 catalog prefill creates only a local label proposal after explicit quantity`() = runBlocking {

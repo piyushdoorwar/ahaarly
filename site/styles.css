@@ -375,6 +375,8 @@ img { max-width: 100%; display: block; }
 .page-hero .updated { font-size: 14px; }
 .page-body { padding: clamp(32px, 5vw, 56px) 0 clamp(64px, 8vw, 96px); }
 .narrow { max-width: 820px; }
+/* UC-20: reading text stays between 45 and 75 characters a line. */
+.narrow p, .narrow li { max-width: 72ch; }
 
 .prose-card { padding: 24px 26px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .prose-card + .prose-card { margin-top: 16px; }

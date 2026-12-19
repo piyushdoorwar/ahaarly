@@ -54,7 +54,6 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
             val food = runCatching { Json.decodeFromString<MyFood>(saved.data) }.getOrNull() ?: return false
             return submission.matchesSavedFood(food)
         }
-        var terminalState = "not_shared"
         val outcome = try {
             runCatalogDraftAttempt(
                 submission = submission,
@@ -63,14 +62,7 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
                 savedSession = { app.sessions.useSaved() },
                 client = app.authClient,
                 alwaysRecheck = true,
-                onTerminalHttp = { statusCode, _ ->
-                    terminalState = when (statusCode) {
-                        429 -> "quota"
-                        400 -> "invalid"
-                        401, 403 -> "not_shared"
-                        else -> "failed"
-                    }
-                },
+                clientDraftId = row.operationId,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             audit("uncertain")
@@ -78,9 +70,7 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
         }
         return when (outcome) {
             CatalogDraftAttempt.RETRY -> retry()
-            CatalogDraftAttempt.SHARED -> finish("submitted")
-            CatalogDraftAttempt.ALREADY_LISTED -> finish("already_listed")
-            CatalogDraftAttempt.NOT_SHARED -> finish(terminalState)
+            else -> finish(checkNotNull(outcome.myFoodState))
         }
     }
 
@@ -98,15 +88,4 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
             }
         }
     }
-}
-
-internal fun myFoodCatalogStatus(state: String): String = when (state) {
-    "pending" -> "Catalog submission pending"
-    "submitted" -> "Submitted for review"
-    "already_listed" -> "Already in the catalog"
-    "not_shared" -> "Not shared — check account and sharing settings"
-    "quota" -> "Daily sharing limit reached — try again another day"
-    "invalid" -> "Catalog rejected the product details — check the label"
-    "expired" -> "Catalog submission expired — review and retry"
-    else -> "Couldn't share — review and retry"
 }

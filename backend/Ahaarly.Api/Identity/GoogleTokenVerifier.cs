@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -10,7 +12,50 @@ internal sealed record GoogleIdentity(
     string Sub,
     string Email,
     string DisplayName,
-    string? PictureUrl);
+    string? PictureUrl,
+    string? Nonce = null);
+
+/// <summary>X-3: short-lived single-use nonces bound to Google ID tokens to block token replay.</summary>
+internal sealed class AuthNonceStore(TimeProvider time)
+{
+    // Long enough for a person to read the deletion confirmation before signing in with Google.
+    private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(15);
+    private const int MaxEntries = 10_000;
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _active = new(StringComparer.Ordinal);
+
+    internal string Issue()
+    {
+        var now = time.GetUtcNow();
+        if (_active.Count >= MaxEntries)
+        {
+            Prune(now);
+            // Still full of live nonces: drop the one that expires first so memory stays bounded.
+            if (_active.Count >= MaxEntries && _active.MinBy(pair => pair.Value) is { Key: { } oldest })
+                _active.TryRemove(oldest, out _);
+        }
+        var nonce = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        _active[nonce] = now + Ttl;
+        return nonce;
+    }
+
+    internal bool TryConsume(string? nonce)
+    {
+        if (string.IsNullOrWhiteSpace(nonce) || nonce.Length > 128)
+            return false;
+        if (!_active.TryRemove(nonce, out var expiresAt))
+            return false;
+        return expiresAt >= time.GetUtcNow();
+    }
+
+    private void Prune(DateTimeOffset now)
+    {
+        foreach (var (key, expiresAt) in _active)
+        {
+            if (expiresAt < now)
+                _active.TryRemove(key, out _);
+        }
+    }
+}
 
 internal interface IGoogleJwksRetriever
 {
@@ -33,6 +78,7 @@ internal sealed class GoogleTokenVerifier
     public GoogleTokenVerifier(
         IConfiguration config,
         TimeProvider timeProvider,
+        IHostEnvironment? env = null,
         IGoogleJwksRetriever? jwksRetriever = null)
     {
         webClientId = config["GoogleAuth:WebClientId"]?.Trim() ?? "";
@@ -42,9 +88,10 @@ internal sealed class GoogleTokenVerifier
         var certsUrl = config["GoogleAuth:CertsUrl"]?.Trim();
         if (string.IsNullOrWhiteSpace(certsUrl))
             certsUrl = "https://www.googleapis.com/oauth2/v3/certs";
+        var allowLocalHttp = env is null || !env.IsProduction();
         if (!Uri.TryCreate(certsUrl, UriKind.Absolute, out var certsUri) ||
             certsUri.Scheme != Uri.UriSchemeHttps &&
-            !(certsUri.Scheme == Uri.UriSchemeHttp && (certsUri.IsLoopback || certsUri.Host == "provider")))
+            !(allowLocalHttp && certsUri.Scheme == Uri.UriSchemeHttp && (certsUri.IsLoopback || certsUri.Host == "provider")))
             throw new InvalidOperationException("GoogleAuth:CertsUrl must use HTTPS.");
 
         time = timeProvider;
@@ -94,6 +141,21 @@ internal sealed class GoogleTokenVerifier
         };
 
         var result = await handler.ValidateTokenAsync(idToken, parameters);
+        // BE-18: refresh Google JWKS immediately on unknown kid so key rotation never causes a 12-hour outage.
+        if (!result.IsValid && result.Exception is SecurityTokenSignatureKeyNotFoundException)
+        {
+            configuration.RequestRefresh();
+            try
+            {
+                oidc = await configuration.GetConfigurationAsync(cancellation);
+                parameters.IssuerSigningKeys = oidc.SigningKeys;
+                result = await handler.ValidateTokenAsync(idToken, parameters);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellation.IsCancellationRequested)
+            {
+                throw new HttpRequestException("Google signing keys are unavailable.", ex);
+            }
+        }
         if (!result.IsValid || result.ClaimsIdentity is not { } claims)
             return null;
 
@@ -115,7 +177,16 @@ internal sealed class GoogleTokenVerifier
             !Uri.TryCreate(picture, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
             picture = null;
 
-        return new GoogleIdentity(sub, email, name, picture);
+        var iatRaw = Claim(claims, "iat");
+        if (iatRaw is not null && long.TryParse(iatRaw, out var iatSeconds))
+        {
+            var issuedAt = DateTimeOffset.FromUnixTimeSeconds(iatSeconds);
+            if (time.GetUtcNow() - issuedAt > TimeSpan.FromMinutes(10))
+                return null;
+        }
+
+        var nonce = Claim(claims, "nonce");
+        return new GoogleIdentity(sub, email, name, picture, nonce);
     }
 
     private static string? Claim(ClaimsIdentity identity, string type)

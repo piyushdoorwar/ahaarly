@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
-import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
@@ -8,7 +7,6 @@ import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
+import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
@@ -50,10 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -70,7 +66,6 @@ import androidx.compose.ui.unit.Dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.ui.auth.DeletionRequestFeedback
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
@@ -93,7 +88,7 @@ import java.util.Locale
 @Composable
 internal fun SettingsScreen(
     vm: SettingsViewModel, updates: UpdateViewModel,
-    account: SignedInAccount, signingOut: Boolean, onSignOut: () -> Unit,
+    signingOut: Boolean,
     deletionRequest: DeletionRequestFeedback, onOpenDeletion: () -> Unit,
     onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
     onBack: () -> Unit,
@@ -104,47 +99,11 @@ internal fun SettingsScreen(
     val credits by vm.credits.collectAsStateWithLifecycle()
     val preferences by vm.preferenceWrites.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
-    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val accountActionBusy = signingOut || deletionRequest.busy
-    val signOutOpener = remember(account.id) { FocusRequester() }
-    val signOutFocus = rememberModalFocusOwner()
-    // Do not try to restore a disabled opener during an actual sign-out.
-    signOutFocus.RestoreWhenClosed(confirmSignOut || signingOut)
-    val deletionOpener = remember(account.id) { FocusRequester() }
+    val deletionOpener = remember { FocusRequester() }
     val deletionFocus = rememberModalFocusOwner()
     deletionFocus.RestoreWhenClosed(deletionRequest.dialogOpen || deletionRequest.busy)
     SettingsPage("Settings", onBack, band = "Manage your app and connections") {
-        item {
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = colors.surfaceRaised,
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(AhaarlySpacing.l),
-                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(AppIcons.person), null, Modifier.size(20.dp), tint = colors.accent)
-                    }
-                    CompactInfoGroup(Modifier.weight(1f)) {
-                        Text(account.displayName, style = MaterialTheme.typography.labelLarge)
-                        Text(account.email, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    TextButton(
-                        enabled = !accountActionBusy && !deletionRequest.dialogOpen,
-                        onClick = { signOutFocus.capture(signOutOpener); confirmSignOut = true },
-                        modifier = Modifier.focusRequester(signOutOpener),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = colors.danger,
-                            disabledContentColor = colors.muted,
-                        ),
-                    ) {
-                        Text(if (signingOut) "Signing out..." else "Sign out")
-                    }
-                }
-            }
-        }
         item {
             Column(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.m),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
@@ -159,10 +118,6 @@ internal fun SettingsScreen(
                     AppNavigationRow("Backup", onBackup, "Google Drive and backup files", icon = AppIcons.backup)
                     AppNavigationRow("Usage", onUsage, "Claude requests and token use", icon = AppIcons.dashboard)
                 }
-                SettingsSection("Legal", separated = false) {
-                    AppNavigationRow("Privacy Policy", onPrivacy, "How Ahaarly handles your data", icon = AppIcons.privacy)
-                    AppNavigationRow("Terms of Service", onTerms, "Eligibility and conditions of use", icon = AppIcons.info)
-                }
             }
         }
         settings?.let { value ->
@@ -174,28 +129,6 @@ internal fun SettingsScreen(
                     SelectField("Keep photos", value.photoDays, options,
                         enabled = preferences.canEdit(SettingsPreference.PHOTO_RETENTION), onSelect = vm::setPhotoDays)
                     PreferenceFeedbackRow(preferences, SettingsPreference.PHOTO_RETENTION, vm::retryPreference)
-                }
-            }
-            item {
-                SettingsControlCard("Glass size") {
-                    GlassSizeField(value.dashboard.quickGlassMl, vm::setGlassSize,
-                        enabled = preferences.canEdit(SettingsPreference.GLASS_SIZE))
-                    PreferenceFeedbackRow(preferences, SettingsPreference.GLASS_SIZE, vm::retryPreference)
-                }
-            }
-            item {
-                SettingsControlCard("Meal planning") {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Meal plan suggestion", style = MaterialTheme.typography.labelLarge)
-                            Text("Show a planning shortcut in today's chat + menu. Manual planning is always available.",
-                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                        }
-                        Switch(checked = value.mealPlanSuggestion, onCheckedChange = vm::setMealPlanSuggestion,
-                            enabled = preferences.canEdit(SettingsPreference.MEAL_SUGGESTION))
-                    }
-                    PreferenceFeedbackRow(preferences, SettingsPreference.MEAL_SUGGESTION, vm::retryPreference)
                 }
             }
             item {
@@ -227,7 +160,7 @@ internal fun SettingsScreen(
                 }
             }
             item {
-                SettingsSection("Privacy") {
+                SettingsSection("Data sharing") {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -273,6 +206,15 @@ internal fun SettingsScreen(
                 })
             }
         }
+        // ST-25: Legal sits directly above Account management, after the preference groups and About.
+        item {
+            Column(Modifier.fillMaxWidth()) {
+                SettingsSection("Legal", separated = false) {
+                    AppNavigationRow("Privacy Policy", onPrivacy, "How Ahaarly handles your data", icon = AppIcons.privacy)
+                    AppNavigationRow("Terms of Service", onTerms, "Eligibility and conditions of use", icon = AppIcons.info)
+                }
+            }
+        }
         item {
             SettingsControlCard("Account management") {
                 Text("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.",
@@ -286,12 +228,6 @@ internal fun SettingsScreen(
         }
     }
     if (deletionRequest.dialogOpen) AccountDeletionDialog(deletionRequest, accountActionBusy, onRequestDeletion, onDismissDeletion)
-    if (confirmSignOut && !deletionRequest.dialogOpen) {
-        SignOutDialog(onConfirm = {
-            confirmSignOut = false
-            onSignOut()
-        }, onCancel = { confirmSignOut = false })
-    }
 }
 
 /** GA-06 / LK-21: keyboard entry is the safe action; dismissal never signs out. */
@@ -367,28 +303,12 @@ internal fun PreferenceFeedbackRow(state: PreferenceWriteFeedback, key: Preferen
 }
 
 @Composable
-fun HostedAiIntroScreen(onRedeemVoucher: () -> Unit, onSkip: () -> Unit) {
-    SettingsPage("AI with credits", onSkip, groupSpacing = AhaarlySpacing.xl) {
-        item {
-            SettingsSection("AI estimates", separated = false) {
-                Text("Claude estimates use credits. Credits are charged for AI requests; limits may apply and AI may be paused.")
-                SettingsInfoNote("Nutrition estimates are not medical advice. You can still log simple entries, saved foods and water without AI.")
-            }
-        }
-        item {
-            AppNavigationRow("Redeem voucher", onRedeemVoucher, "Add credits to use hosted AI", icon = AppIcons.add)
-        }
-        item {
-            TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
-        }
-    }
-}
-
-@Composable
 internal fun SettingsPage(
     title: String, onBack: (() -> Unit)?, band: String? = null,
     footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = AhaarlySpacing.m,
-    backModifier: Modifier = Modifier, actions: @Composable () -> Unit = {}, items: LazyListScope.() -> Unit,
+    backModifier: Modifier = Modifier, actions: @Composable () -> Unit = {},
+    /** MP-60: content that stays fixed under the header while the list below it scrolls. */
+    fixed: (@Composable () -> Unit)? = null, items: LazyListScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
@@ -407,9 +327,14 @@ internal fun SettingsPage(
             }
             HorizontalDivider(color = colors.border)
         }
+        if (fixed != null) Column(
+            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth()
+                .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+        ) { fixed() }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
-                Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+                Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(), state = list,
                 contentPadding = if (band == null) PaddingValues(AhaarlySpacing.l) else PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(groupSpacing),
             ) {

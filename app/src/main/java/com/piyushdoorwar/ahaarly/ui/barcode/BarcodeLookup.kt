@@ -13,6 +13,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -70,8 +73,11 @@ internal fun BarcodeLookup(
     val dismissAndReset = { vm.reset(); onDismiss() }
 
     val sessionKey = "${recheck?.id.orEmpty()}|${recheck?.food?.barcode.orEmpty()}|${onSeedMiss != null}"
+    // The ViewModel default is scanning; hold the first frame until it matches this session (recheck never scans).
+    var ready by remember(sessionKey) { mutableStateOf(false) }
     LaunchedEffect(sessionKey) {
         vm.ensureInitialized(sessionKey, recheck, onSeedMiss != null)
+        ready = true
     }
 
     LaunchedEffect(vm) {
@@ -89,6 +95,8 @@ internal fun BarcodeLookup(
             }
         }
     }
+
+    if (!ready) return
 
     val code = canonicalBarcode(state.input)
     val entryIssue = barcodeEntryIssue(state.input)

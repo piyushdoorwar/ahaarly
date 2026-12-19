@@ -83,7 +83,9 @@ public sealed class CatalogAdminTests
             Assert.Contains("class=\"status-bar\"", html);
             Assert.Contains("class=\"band\"", html);
             Assert.Contains("script-src 'self'", csp);
-            Assert.Contains("<script src=\"/assets/catalog-admin-actions.js\" defer></script>", html);
+            Assert.Matches("<script src=\"/assets/catalog-admin-actions\\.js\\?v=\\d+\" defer></script>", html);
+            Assert.Matches("<link rel=\"stylesheet\" href=\"/assets/catalog-admin\\.css\\?v=\\d+\">", html);
+            Assert.Matches("admin-icons\\.svg\\?v=\\d+#", html);
             Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<script\\b").Cast<System.Text.RegularExpressions.Match>());
         }
         var actions = await admin.GetStringAsync("/assets/catalog-admin-actions.js");
@@ -112,14 +114,14 @@ public sealed class CatalogAdminTests
         {
             var html = await admin.GetStringAsync(path);
             foreach (System.Text.RegularExpressions.Match use in
-                System.Text.RegularExpressions.Regex.Matches(html, "admin-icons\\.svg#([a-z0-9_]+)"))
+                System.Text.RegularExpressions.Regex.Matches(html, "admin-icons\\.svg(?:\\?v=\\d+)?#([a-z0-9_]+)"))
             {
                 var name = use.Groups[1].Value;
                 Assert.Contains(name, roles);
                 Assert.Contains($"id=\"{name}\"", sprite);
             }
             var sidebar = html[html.IndexOf("aria-label=\"Admin\"", StringComparison.Ordinal)..html.IndexOf("</nav>", StringComparison.Ordinal)];
-            var navIcons = System.Text.RegularExpressions.Regex.Matches(sidebar, "admin-icons\\.svg#([a-z0-9_]+)")
+            var navIcons = System.Text.RegularExpressions.Regex.Matches(sidebar, "admin-icons\\.svg(?:\\?v=\\d+)?#([a-z0-9_]+)")
                 .Select(match => match.Groups[1].Value).ToArray();
             Assert.Equal(navIcons.Length, navIcons.Distinct().Count());
             Assert.Contains("class=\"account-email\"", html);
@@ -488,6 +490,21 @@ public sealed class CatalogAdminTests
         Assert.Equal("Reviewed name", fetched.GetProperty("product").GetProperty("name").GetString());
         await Tool(admin, "delete_draft", new { draft_id = current, reason = "Use another photo" });
         Assert.Empty((await Tool(admin, "list_drafts", new { })).GetProperty("drafts").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ADM_1_mcp_identity_cannot_approve_its_own_draft()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        var draft = await Tool(admin, "add_product", CatalogFixtures.Product);
+        var id = draft.GetProperty("draftId").GetString()!;
+        var approval = await Rpc(admin, "tools/call", new { name = "approve_draft", arguments = new { draft_id = id } });
+        Assert.True(approval.GetProperty("isError").GetBoolean());
+        using var phone = await PhoneAsync(harness, google);
         Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
     }
 

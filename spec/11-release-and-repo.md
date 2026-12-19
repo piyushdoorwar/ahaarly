@@ -31,9 +31,16 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
 - RL-04 Build `assembleRelease` with R8 on, signed with the keystore from the `production`
   environment (or repo) secrets: `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`,
   `AHAARLY_KEY_ALIAS`, `AHAARLY_KEY_PASSWORD`. Keep signing secrets out of job-level `env`
-  and scope them to step-level `env` on only the keystore decode and release signing steps
-  (after unit tests). The keystore is decoded to the runner temp dir and deleted immediately
-  after the signing step. Pin workflow actions to full commit SHAs.
+  and scope them to step-level `env` on only the keystore decode and release signing steps.
+  The Android release runs as parallel jobs on the tagged commit: unit tests and the
+  Room schema check (`android_tests`), the Site APK signed with the release key
+  (`android_site`) and the Play AAB signed with the upload key (`android_play`). Each
+  signing job decodes only its own keystore to the runner temp dir and deletes it
+  immediately after the signing step, and verifies its own signature and certificate pin.
+  The `android` collect job runs only when all three succeed (`needs`), writes `SHA256SUMS`
+  and uploads the `android-release` artifact that publication reads; so nothing is
+  collected, published or deployed from a commit whose tests failed, and a failed signing
+  job stops the release. Pin workflow actions to full commit SHAs.
 - RL-05 Create a GitHub Release for the tag with `ahaarly-<version>.apk`, `ahaarly-<version>.aab`,
   `ahaarly-<version>-mapping.txt.gz` (OB-06c) and `SHA256SUMS` attached, and notes generated from the commits since the previous tag.
   The APK signature is checked with `apksigner verify` before upload. Tags below `v1.0.0`
@@ -43,7 +50,7 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   available and accepts the tag as input. A separate `main` CI run need not finish first:
   the release workflow tests and builds the exact tagged commit, and gates publication and
   production changes on those checks. All builds and publication files come from the
-  tagged commit. The Android build feeds GitHub publication and website preparation. The
+  tagged commit. The Android jobs (RL-04) feed GitHub publication and website preparation. The
   backend build feeds the database backup, migration, and API rollout independently. Once
   the APK is published and the API is ready, switch the website and updater live and verify
   the release: `latest.json` names the tag and the GitHub `apk_url` (SU-05a), and both the
@@ -78,7 +85,7 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   3. the Terms review date (TM-05) is today, after the Terms were read against every
      change since the last tag and updated where needed (the former UL-06 pricing-date
      check is removed because the rate card lives on the server, 24 HA-21);
-  4. unit tests for both flavors, lint, `public_guard.py --history`, the SQLite upgrade and
+  4. unit tests for both flavors, the backend unit tests (`dotnet test`, as CI runs them), lint, `public_guard.py --history`, the SQLite upgrade and
      sync-schema tests, release generator tests and DS-24 acceptance evidence check pass.
      `scripts/check_drive_acceptance.py` verifies the recorded device acceptance against
      a fingerprint of the tested sync implementation; the tagged release prepare job
@@ -322,3 +329,12 @@ official release pages for the current stable version and pin it in
 For LK-20..25 and WS-08/09, require a preview-first interaction review and real device/browser acceptance evidence before marking implementation Built: light/dark where supported, narrow/wide, large text, keyboard/TalkBack, reduced motion, delayed/offline/failed requests, duplicate activation and input-to-visible-feedback measurements. Do not expand the existing public release approval or require a framework migration. CI tests should cover state/semantics and regression contracts; visual and measured acceptance may require manual checks.
 
 Extend the LK-25 UI acceptance gate to LK-26..32 / WS-10: preview and real device/browser checks cover stable button states, clipboard feedback, visible disabled reasons, error correction, persisted toggle failure, contextual menu focus/dismissal and no-JS admin/public fallback. Optional gesture or visual prototypes require separate acceptance before implementation, including equivalent non-gesture interaction, cancellation, contrast and performance. No build status change merely from documenting these requirements.
+- RL-31 **The release build finds the unit-test dependencies in the Gradle cache.** The
+  release `android` job reads the Gradle cache and never writes it (RL-04). With no cache
+  of its own it restores the newest Gradle home cache written by any CI job on `main`. Only
+  the CI job that resolves the full unit-test classpath ("Android build, tests and lint")
+  writes that cache; the emulator smoke job reads it but does not write, so the release
+  cannot land on a cache that lacks the Robolectric artifacts and then depend on a live
+  Maven Central download (which answered `429` on 2026-12-17). A `429` from Maven Central is
+  an outage under RL-23: re-run the failed jobs.
+

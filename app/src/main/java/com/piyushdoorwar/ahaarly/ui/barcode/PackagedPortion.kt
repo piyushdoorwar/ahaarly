@@ -11,7 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -151,7 +151,7 @@ internal fun PackagedPortion(
                 FoodDatePicker(day, today, enabled = true) { day = it }
                 OutlinedTextField(time, { time = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm), optional") },
                     singleLine = true, isError = issue == PackagedReviewIssue.TIME)
-                FilterChip(selectMeal, { selectMeal = !selectMeal }, label = { ChipLabel("Meal · ${meal.label}") },
+                AhaarlyFilterChip(selectMeal, { selectMeal = !selectMeal }, label = { ChipLabel("Meal · ${meal.label}") },
                     leadingIcon = { Icon(painterResource(meal.icon()), null) })
                 if (selectMeal) MealType.entries.forEach { option ->
                     TextButton(onClick = { meal = option; selectMeal = false }) { Text(option.label) }

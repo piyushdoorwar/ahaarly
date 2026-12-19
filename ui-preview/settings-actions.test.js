@@ -13,7 +13,7 @@ test("LK-27 profile optional fields and precise bounds", () => {
 });
 test("LK-27 profile gate recovers when input is corrected", () => {
   const state = V.seed();
-  const ui = {page:"profile",fields:{calories:"499"}};
+  const ui = {page:"profile",data:{section:"targets"},fields:{calories:"499"}};
   const get = () => V.page(state,ui).footer.find(n=>n.type==="profileSave");
   assert.match(get().reason,/calories/);
   ui.fields.calories = "500";

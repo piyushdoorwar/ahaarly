@@ -44,6 +44,18 @@ class NavigationSmokeTest {
         waitText("Manage your app and connections")
     }
 
+    /** PR-21 / ST-25a: Sign out moved to the Profile overview; deletion remains in Settings. */
+    private fun signOutFromProfile() {
+        compose.onAllNodesWithText("Sign out", substring = false).assertCountEquals(0)
+        clickTab("Profile")
+        waitText("Personal information")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Sign out", substring = false))
+        clickText("Sign out")
+        waitText("Sign out of Ahaarly?")
+        compose.onAllNodesWithText("Sign out", substring = false).onLast().performClick()
+        waitText("Continue with Google")
+    }
+
     @Test fun actualNavigationPersistsWaterFoodBackupAndClearsSession() {
         clickText("Continue with Google")
         waitText("Message Ahaarly")
@@ -108,10 +120,7 @@ class NavigationSmokeTest {
 
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitText("Manage your app and connections")
-        clickText("Sign out")
-        waitText("Sign out of Ahaarly?")
-        compose.onAllNodesWithText("Sign out", substring = false).onLast().performClick()
-        waitText("Continue with Google")
+        signOutFromProfile()
         assertNull(runBlocking { app.container.sessions.useSaved() })
         assertEquals(1, runBlocking { app.container.database.drinkDao().loggedIds().size })
     }
@@ -141,9 +150,6 @@ class NavigationSmokeTest {
         compose.onAllNodesWithText("Message Ahaarly").assertCountEquals(0)
 
         // Tests share one process: leave it signed out, as the other flow expects.
-        clickText("Sign out")
-        waitText("Sign out of Ahaarly?")
-        compose.onAllNodesWithText("Sign out", substring = false).onLast().performClick()
-        waitText("Continue with Google")
+        signOutFromProfile()
     }
 }

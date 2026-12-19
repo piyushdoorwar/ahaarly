@@ -43,3 +43,13 @@ test("NV-04 the drawer opens from the start edge with search, New chat and the c
  assert.ok(all.some(n=>n.type==="drawerAction"&&n.label==="New chat"));
  assert.ok(!all.some(n=>n.type==="drawerAction"&&n.label==="Dashboard"));
 });
+
+test("NV-12a cold restart and offline keep the last owner-scoped display balance",()=>{
+ const initial=V.rememberedCredits(null,"a",V.creditsFixture("working"));
+ const restarted=JSON.parse(JSON.stringify(initial));
+ assert.equal(V.creditsRing(V.rememberedCredits(restarted,"a",V.creditsFixture("offline")).summary).percent,62);
+ assert.equal(V.creditsRing(V.rememberedCredits(restarted,"a",V.creditsFixture("credits-low")).summary).percent,8);
+ assert.equal(V.rememberedCredits(restarted,"b",null),null);
+ assert.equal(V.rememberedCredits(restarted,null,null),null);
+ assert.equal(V.creditsRing(V.creditsFixture("credits-unknown")).state,"unknown");
+});

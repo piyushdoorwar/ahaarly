@@ -14,3 +14,10 @@ test("CS-01 jump control only appears for paused history with content below and 
     assert.equal(V.showJumpToLatest(following, canScrollForward, active), !following && canScrollForward && active);
   }
 });
+
+test("DC-07a cold or explicit chat opens snap to newest, a paused tab restores its offset",()=>{
+  assert.equal(V.initialChatScroll(1000,undefined,false,true),1000);
+  assert.equal(V.initialChatScroll(1000,30,true,false),1000);
+  assert.equal(V.initialChatScroll(1000,30,false,false),30);
+  assert.equal(V.initialChatScroll(1000,30,false,true),1000);
+});
