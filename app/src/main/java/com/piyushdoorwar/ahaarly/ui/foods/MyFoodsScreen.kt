@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
 import com.piyushdoorwar.ahaarly.ui.components.EmptyDrawing
+import com.piyushdoorwar.ahaarly.ui.components.pressFeel
 import com.piyushdoorwar.ahaarly.ui.components.EmptyState
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
@@ -409,8 +410,10 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val type = MaterialTheme.typography
     val product = listOfNotNull(food.brand, food.size).filter(String::isNotBlank).joinToString(", ")
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pressFeel(interaction), // LK-64
+        shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.border),
+        interactionSource = interaction) {
         Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
             verticalAlignment = Alignment.CenterVertically) {
             FoodInitialTile(food.name.orEmpty())

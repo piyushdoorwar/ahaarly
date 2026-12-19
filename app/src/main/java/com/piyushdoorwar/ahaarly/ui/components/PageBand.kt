@@ -132,7 +132,7 @@ internal fun InteractiveCard(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val underline by animateFloatAsState(if (pressed || focused) 1f else 0f, AhaarlyMotion.inPlace(appMotionDuration(AhaarlyMotion.SMALL)), label = "Card highlight")
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(colors.surfaceRaised)
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).pressFeel(interaction, enabled).clip(shape).background(colors.surfaceRaised)
         .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
         .clickable(interactionSource = interaction, enabled = enabled, role = Role.Button, onClick = onClick)
         .drawWithContent {

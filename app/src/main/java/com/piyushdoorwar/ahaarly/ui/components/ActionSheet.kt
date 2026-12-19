@@ -81,7 +81,7 @@ internal fun ActionSheetRow(
     val focused by interactions.collectIsFocusedAsState()
     val focusOutline = if (enabled && focused) Modifier.border(2.dp, colors.accent, MaterialTheme.shapes.medium) else Modifier
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).then(focusOutline)
+        modifier.fillMaxWidth().heightIn(min = 56.dp).pressFeel(interactions, enabled).then(focusOutline)
             .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = horizontalInset, vertical = AhaarlySpacing.s),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),

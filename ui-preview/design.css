@@ -433,3 +433,17 @@ button.onb-row {cursor:pointer;}
 .onb-state {flex:none;font-size:12px;line-height:16px;font-weight:600;color:var(--muted);}
 .onb-state.is-allowed {color:var(--accent);}
 :root[data-preview-text="large"] .onb-row small {font-size:14px;line-height:20px;}
+
+/* LK-64: buttons, tappable cards and rows scale to 0.97 while held and settle back, beside the
+   existing pressed colour. No overshoot, and nothing moves with reduced motion. */
+#app :is(.button, .link-row, .saved-food, .starter, .chip, .log-entry-content, .onb-row, .drawer-action, .choice-option, .icon-button, .tab-item, .plan-tab, .sample-photo-choice) {
+  transition: scale var(--motion-card) var(--ease-standard), background-color var(--motion-small) var(--ease-standard), color var(--motion-small) var(--ease-standard);
+}
+#app :is(.button, .link-row, .saved-food, .starter, .chip, .log-entry-content, .onb-row, .drawer-action, .choice-option, .icon-button, .tab-item, .plan-tab, .sample-photo-choice):active:not(:disabled) {
+  scale: .97; /* the scale property, so a control's own translate is kept */
+  transition-duration: var(--motion-press);
+}
+@media (prefers-reduced-motion: reduce) {
+  #app :is(.button, .link-row, .saved-food, .starter, .chip, .log-entry-content, .onb-row, .drawer-action, .choice-option, .icon-button, .tab-item, .plan-tab, .sample-photo-choice) { transition: none; }
+  #app :is(.button, .link-row, .saved-food, .starter, .chip, .log-entry-content, .onb-row, .drawer-action, .choice-option, .icon-button, .tab-item, .plan-tab, .sample-photo-choice):active { scale: none; }
+}

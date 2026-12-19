@@ -43,7 +43,7 @@ internal fun AppNavigationRow(
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape)
+        modifier.fillMaxWidth().heightIn(min = 56.dp).pressFeel(interactions, enabled).clip(shape)
             .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
             .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = AhaarlySpacing.s),

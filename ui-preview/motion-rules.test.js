@@ -24,3 +24,10 @@ test("LK-82 reduced motion and low-end phones select the fallback transitions",(
   assert.equal(M.reduced({matchMedia:()=>({matches:true})}),true);
   assert.equal(M.play({animate(){throw new Error("must not animate");}},[],{}, {matchMedia:()=>({matches:true})}),null);
 });
+
+test("LK-64 held controls scale to 0.97 and reduced motion keeps them still",()=>{
+  assert.match(css,/:active:not\(:disabled\) \{\s*scale: \.97;[^\n]*\n\s*transition-duration: var\(--motion-press\);/);
+  const reduced=css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.match(reduced,/:active \{ scale: none; \}/);
+  assert.equal(M.scale.pressed,0.97);
+});

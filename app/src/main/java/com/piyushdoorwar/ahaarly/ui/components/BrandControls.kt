@@ -138,10 +138,12 @@ fun PrimaryButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
+    val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 48.dp).pressFeel(interaction, enabled), // LK-64
         enabled = enabled,
+        interactionSource = interaction,
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.primary,
             contentColor = colors.onPrimary,
