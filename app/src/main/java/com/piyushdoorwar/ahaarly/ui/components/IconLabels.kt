@@ -1,11 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,7 +102,7 @@ internal fun ActivityProgress(
         val angle by rememberInfiniteTransition(label = "Activity progress").animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 900, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.linear(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SPINNER)),
         label = "Rotation",
         )
         angle

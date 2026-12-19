@@ -1,8 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -92,7 +90,7 @@ private class EdgeBounceState {
 }
 
 private suspend fun settle(state: EdgeBounceState, velocity: Float) {
-    animate(state.offset, 0f, velocity, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { value, _ ->
+    animate(state.offset, 0f, velocity, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.spatial()) { value, _ ->
         state.offset = value
     }
 }

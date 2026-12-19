@@ -3,6 +3,7 @@
 const V = Ahaarly;
 const N = PreviewNavigation;
 const O = PreviewOnboarding;
+const Motion = PreviewMotion;
 // Kept from the folder's old name so demo data saved in the browser survives the rename.
 const storageKey = "ahaarly-figma-preview-v1";
 const app = document.querySelector("#app");
@@ -3315,9 +3316,9 @@ draw();
   const settle = body => {
     if (!body) return;
     offset = 0;
-    body.style.transition = "transform 320ms cubic-bezier(0.2, 0, 0, 1)";
+    body.style.transition = "transform " + Motion.ms.sheet + "ms " + Motion.ease.standard; // LK-62 spatial settle
     paint(body);
-    setTimeout(() => { if (!offset) body.style.transition = ""; }, 340);
+    setTimeout(() => { if (!offset) body.style.transition = ""; }, Motion.ms.sheet + 20);
   };
   const move = (body, delta) => {
     body.style.transition = "";

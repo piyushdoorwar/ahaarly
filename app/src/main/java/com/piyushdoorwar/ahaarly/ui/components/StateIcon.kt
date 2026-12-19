@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -18,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 
-internal const val ICON_MOTION_MILLIS = 150
+internal const val ICON_MOTION_MILLIS = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SMALL
 internal const val ICON_TRANSITION_SCALE = 0.8f
 
 internal enum class IconMotion { NONE, FADE, FADE_SCALE_BLUR }
@@ -44,18 +43,18 @@ internal fun <T> StateIcon(
         modifier = modifier,
         contentAlignment = Alignment.Center,
         transitionSpec = {
-            val enter = fadeIn(tween(ICON_MOTION_MILLIS))
-            val exit = fadeOut(tween(ICON_MOTION_MILLIS))
+            val enter = fadeIn(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.enter(ICON_MOTION_MILLIS))
+            val exit = fadeOut(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.exit(ICON_MOTION_MILLIS))
             if (motion == IconMotion.FADE_SCALE_BLUR) {
-                ((enter + scaleIn(tween(ICON_MOTION_MILLIS), initialScale = ICON_TRANSITION_SCALE)) togetherWith
-                    (exit + scaleOut(tween(ICON_MOTION_MILLIS), targetScale = ICON_TRANSITION_SCALE))).using(null)
+                ((enter + scaleIn(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.enter(ICON_MOTION_MILLIS), initialScale = ICON_TRANSITION_SCALE)) togetherWith
+                    (exit + scaleOut(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.exit(ICON_MOTION_MILLIS), targetScale = ICON_TRANSITION_SCALE))).using(null)
             } else (enter togetherWith exit).using(null)
         },
         label = "State icon",
     ) { icon ->
         val blur = if (motion == IconMotion.FADE_SCALE_BLUR) {
             val radius by transition.animateFloat(
-                transitionSpec = { tween(ICON_MOTION_MILLIS) }, label = "Icon blur",
+                transitionSpec = { com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(ICON_MOTION_MILLIS) }, label = "Icon blur",
             ) { phase -> if (phase == EnterExitState.Visible) 0f else 1.5f }
             if (radius > 0f) Modifier.blur(radius.dp) else Modifier
         } else Modifier

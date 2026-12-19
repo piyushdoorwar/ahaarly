@@ -10,6 +10,18 @@
   --page-gutter: var(--space-l);
   --field-border: #7f8b84;
   --touch-target: 48px;
+  /* LK-62: the one motion scale, the same tokens as ui/theme AhaarlyMotion. */
+  --motion-press: 100ms;
+  --motion-small: 150ms;
+  --motion-quick: 200ms;
+  --motion-card: 250ms;
+  --motion-sheet: 300ms;
+  --motion-transform: 350ms;
+  --motion-page: 400ms;
+  --motion-credits: 600ms;
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* LK-58: the one shadow, only on what floats over scrolling content. */
   --floating-shadow: 0 2px 8px rgb(0 0 0 / .16);
 }
@@ -404,7 +416,7 @@
 .onb-dot .icon {width:16px;height:16px;}
 .onb-step.is-current .onb-dot {border-color:var(--accent);color:var(--accent);background:var(--primaryTint);}
 .onb-step.is-done .onb-dot {border-color:var(--accent);background:var(--accent);color:var(--onPrimary);}
-.onb-step.is-done .onb-dot .icon {animation:onb-tick .2s ease-out;}
+.onb-step.is-done .onb-dot .icon {animation:onb-tick var(--motion-quick) var(--ease-enter);}
 .onb-step.is-skipped .onb-dot {border-color:var(--borderStrong);color:var(--muted);background:var(--surfaceRaised);}
 .onb-dash {display:block;width:10px;height:2px;background:currentColor;border-radius:999px;}
 @keyframes onb-tick {from {transform:scale(.4);opacity:0;} to {transform:scale(1);opacity:1;}}

@@ -5,7 +5,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -73,10 +72,10 @@ internal fun FinishedSteps(actions: List<ChatActionRow>) {
         val duration = receiptMotionDuration(appMotionEnabled())
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(animationSpec = tween(duration), expandFrom = Alignment.Top) +
-                fadeIn(animationSpec = tween(duration)),
-            exit = shrinkVertically(animationSpec = tween(duration), shrinkTowards = Alignment.Top) +
-                fadeOut(animationSpec = tween(duration)),
+            enter = expandVertically(animationSpec = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(duration), expandFrom = Alignment.Top) +
+                fadeIn(animationSpec = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.enter(duration)),
+            exit = shrinkVertically(animationSpec = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(duration), shrinkTowards = Alignment.Top) +
+                fadeOut(animationSpec = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.exit(duration)),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 steps.forEach { step ->

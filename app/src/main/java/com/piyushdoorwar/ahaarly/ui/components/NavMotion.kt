@@ -3,7 +3,6 @@ package com.piyushdoorwar.ahaarly.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -25,10 +24,10 @@ internal object NavMotion {
     fun isTabSwitch(from: String?, to: String?): Boolean = isTabRoot(from) && isTabRoot(to) && from != to
 
     fun enter(motion: Boolean): EnterTransition =
-        if (motion) fadeIn(tween(ENTER_MS, delayMillis = EXIT_MS)) else EnterTransition.None
+        if (motion) fadeIn(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.enter(ENTER_MS, delay = EXIT_MS)) else EnterTransition.None
 
     fun exit(motion: Boolean): ExitTransition =
-        if (motion) fadeOut(tween(EXIT_MS)) else ExitTransition.None
+        if (motion) fadeOut(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.exit(EXIT_MS)) else ExitTransition.None
 }
 
 /** In-screen detail pages use the same fade as navigation destinations. */

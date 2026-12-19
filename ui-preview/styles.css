@@ -523,7 +523,7 @@
 .page-band p { margin: 2px 0 0; opacity: .85; font-size: 14px; line-height: 20px; }
 .pinned-header {
   position: absolute; z-index: 2; inset: 0 0 auto; background: var(--background);
-  min-height: 52px; padding-block: 2px; opacity: 0; pointer-events: none; transition: opacity 150ms;
+  min-height: 52px; padding-block: 2px; opacity: 0; pointer-events: none; transition: opacity var(--motion-small) var(--ease-enter);
 }
 .my-foods .pinned-header, .settings-screen .pinned-header { min-height: 52px; padding-block: 2px; }
 .pinned-header.is-pinned { opacity: 1; pointer-events: auto; }

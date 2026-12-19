@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -16,7 +15,7 @@ import androidx.compose.ui.Modifier
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 
-internal const val RECEIPT_MOTION_MILLIS = 200
+internal const val RECEIPT_MOTION_MILLIS = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.QUICK
 
 internal fun receiptMotionDuration(animationsEnabled: Boolean): Int =
     if (animationsEnabled) RECEIPT_MOTION_MILLIS else 0
@@ -56,8 +55,8 @@ internal fun ReceiptTransition(
         transitionSpec = {
             if (animateReceiptChange(initialState.hasProposal, targetState.hasProposal, targetState.hasLogged, animationsEnabled)) {
                 val duration = receiptMotionDuration(animationsEnabled)
-                (fadeIn(tween(duration)) togetherWith fadeOut(tween(duration)))
-                    .using(SizeTransform(clip = true) { _, _ -> tween(duration) })
+                (fadeIn(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.enter(duration)) togetherWith fadeOut(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.exit(duration)))
+                    .using(SizeTransform(clip = true) { _, _ -> com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(duration) })
             } else {
                 (EnterTransition.None togetherWith ExitTransition.None).using(null)
             }

@@ -1,11 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.auth
 
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +47,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlin.math.PI
 import kotlin.math.cos
 
-internal const val SignInLoopMillis = 8000
+internal const val SignInLoopMillis = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SIGN_IN_LOOP
 
 /** Seamless eased cycle; offsets stagger the decorative elements without changing the period. */
 internal fun artworkWave(phase: Float, offset: Float = 0f): Float =
@@ -113,7 +111,7 @@ private fun SignInArtwork(animate: Boolean, modifier: Modifier = Modifier) {
     val phase = if (allowed) {
         val transition = rememberInfiniteTransition(label = "sign-in artwork")
         val progress by transition.animateFloat(initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(SignInLoopMillis, easing = LinearEasing), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.linear(SignInLoopMillis), RepeatMode.Restart),
             label = "thali loop")
         progress
     } else 0f

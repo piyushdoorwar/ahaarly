@@ -1,7 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -176,7 +175,7 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                     current -> colors.primary
                     pressed -> colors.primaryTint
                     else -> Color.Transparent
-                }, tween(appMotionDuration(120)), label = "Chat row")
+                }, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(appMotionDuration(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SMALL)), label = "Chat row")
                 val iconColor = when {
                     current -> com.piyushdoorwar.ahaarly.ui.theme.LightAhaarlyColors.primaryTint
                     pressed -> colors.accent
@@ -402,7 +401,7 @@ private fun MenuButton(label: String, icon: Int, enabled: Boolean, onClick: () -
     val fill by animateColorAsState(when {
         pressed -> colors.primaryTint
         else -> Color.Transparent
-    }, tween(appMotionDuration(120)), label = "Menu row")
+    }, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(appMotionDuration(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SMALL)), label = "Menu row")
     val tint = if (!enabled) colors.muted else if (pressed) colors.accent else colors.ink
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(fill)
         .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)

@@ -3,8 +3,6 @@ package com.piyushdoorwar.ahaarly.ui.components
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -58,7 +56,7 @@ internal class SavedFoodFeedback(private val now: () -> Long = { SystemClock.ela
     }
 }
 
-internal const val SAVE_FEEDBACK_MILLIS = 200
+internal const val SAVE_FEEDBACK_MILLIS = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.QUICK
 
 /** Exactly one pulse, with no layout size changes. */
 internal fun savePulse(progress: Float): Float =
@@ -77,7 +75,7 @@ internal fun SaveFeedback(event: SaveFeedbackEvent?, content: @Composable (Float
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         if (!motion) return@LaunchedEffect
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(SAVE_FEEDBACK_MILLIS, easing = LinearEasing))
+        progress.animateTo(1f, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.linear(SAVE_FEEDBACK_MILLIS))
     }
     val displayed = if (motion) progress.value else 1f
     content(displayed, Modifier.graphicsLayer {

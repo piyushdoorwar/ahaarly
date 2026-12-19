@@ -3,7 +3,6 @@ package com.piyushdoorwar.ahaarly.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -47,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyShapeTokens
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -87,8 +87,8 @@ internal fun PinnedPageBar(
     val pinned by remember(state) { derivedStateOf { state.firstVisibleItemIndex > 0 } }
     // LK-04: drawn over the list (callers put it in a Box after the list), so it takes no layout space
     // and the content does not jump when it fades in.
-    val duration = appMotionDuration(150)
-    AnimatedVisibility(pinned, modifier, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
+    val duration = appMotionDuration(AhaarlyMotion.SMALL)
+    AnimatedVisibility(pinned, modifier, enter = fadeIn(AhaarlyMotion.enter(duration)), exit = fadeOut(AhaarlyMotion.exit(duration))) {
         Row(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)
             .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.xs), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
             verticalAlignment = Alignment.CenterVertically) {
@@ -131,7 +131,7 @@ internal fun InteractiveCard(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
-    val underline by animateFloatAsState(if (pressed || focused) 1f else 0f, tween(appMotionDuration(120)), label = "Card highlight")
+    val underline by animateFloatAsState(if (pressed || focused) 1f else 0f, AhaarlyMotion.inPlace(appMotionDuration(AhaarlyMotion.SMALL)), label = "Card highlight")
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(colors.surfaceRaised)
         .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
         .clickable(interactionSource = interaction, enabled = enabled, role = Role.Button, onClick = onClick)

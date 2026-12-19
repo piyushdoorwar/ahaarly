@@ -1,7 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.onboarding
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -79,7 +78,7 @@ private fun StepMark(number: Int, state: StepState) {
     LaunchedEffect(state, motion) {
         if (state == StepState.DONE && motion) {
             scale.snapTo(0.4f)
-            scale.animateTo(1f, tween(200))
+            scale.animateTo(1f, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.enter(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.QUICK))
         } else scale.snapTo(1f)
     }
     Surface(
