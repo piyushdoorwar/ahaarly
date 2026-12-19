@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -103,7 +102,7 @@ private fun TabItem(tab: AppTab, active: Boolean, modifier: Modifier, onClick: (
 @Composable
 internal fun FoodTabSwitch(myFoods: Boolean, onFoodLog: () -> Unit, onMyFoods: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
-    val shape = MaterialTheme.shapes.medium
+    val shape = MaterialTheme.shapes.large // LK-57: 16dp track, 12dp segments
     Row(modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().clip(shape).background(colors.surfaceRaised)
         .padding(AhaarlySpacing.xxs).semantics { selectableGroup() },
         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
@@ -117,9 +116,10 @@ private fun SwitchOption(label: String, selected: Boolean, modifier: Modifier, o
     val colors = LocalAhaarlyColors.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.medium
+    // LK-58: the selected segment shows with a surface fill, no shadow.
     Box(modifier.heightIn(min = 48.dp)
-        .then(if (selected) Modifier.shadow(1.dp, shape).background(colors.surface, shape) else Modifier)
+        .then(if (selected) Modifier.background(colors.surface, shape) else Modifier)
         .clip(shape)
         .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
         .selectable(selected = selected, interactionSource = interaction, indication = LocalIndication.current,

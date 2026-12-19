@@ -56,6 +56,7 @@ import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import com.piyushdoorwar.ahaarly.ui.theme.floatingShadow
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -101,12 +102,11 @@ internal fun JumpToLatestButton(modifier: Modifier = Modifier, onClick: () -> Un
     val colors = LocalAhaarlyColors.current
     Surface(
         onClick = onClick,
-        modifier = modifier.padding(bottom = AhaarlySpacing.s).size(48.dp),
+        modifier = modifier.padding(bottom = AhaarlySpacing.s).size(48.dp).floatingShadow(CircleShape),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
         contentColor = colors.ink,
         border = BorderStroke(1.dp, colors.border),
-        shadowElevation = 2.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

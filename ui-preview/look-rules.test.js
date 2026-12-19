@@ -59,3 +59,17 @@ test("LK-57 the preview uses only the five corner radii",()=>{
   assert.deepEqual(bad,[]);
   assert.ok(rulesFor(css,".segmented").some(r=>r.sel.endsWith(".segmented")&&/border-radius:\s*16px/.test(r.body)));
 });
+
+test("LK-58 only jump to latest and the toast carry the one floating shadow",()=>{
+  const users=[];
+  for(const file of ["styles.css","design.css"])
+    for(const r of rulesFor(read(file),"")){
+      const m=r.body.match(/box-shadow:\s*([^;}]+)/);
+      if(!m||/^\s*(none|inset)/.test(m[1]))continue;
+      if(r.sel.includes("--floating-shadow")||/^:root/.test(r.sel)&&!r.sel.includes("#app"))continue;
+      assert.equal(m[1].trim(),"var(--floating-shadow)",r.sel);
+      users.push(r.sel.trim().split(/\s+/).pop());
+    }
+  assert.deepEqual(users.sort(),["#toast",".jump-to-latest"]);
+  assert.match(css,/--floating-shadow:\s*0 2px 8px rgb\(0 0 0 \/ \.16\)/);
+});

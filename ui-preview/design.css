@@ -10,7 +10,14 @@
   --page-gutter: var(--space-l);
   --field-border: #7f8b84;
   --touch-target: 48px;
+  /* LK-58: the one shadow, only on what floats over scrolling content. */
+  --floating-shadow: 0 2px 8px rgb(0 0 0 / .16);
 }
+:root[data-theme="dark"] { --floating-shadow: 0 2px 8px rgb(0 0 0 / .32); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --floating-shadow: 0 2px 8px rgb(0 0 0 / .32); }
+}
+#toast { box-shadow: var(--floating-shadow); }
 :root[data-theme="dark"] { --field-border: #757a77; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --field-border: #757a77; }
@@ -375,7 +382,7 @@
 
 /* CS-01: float above the fixed footer without taking space from chat history. */
 :root #app .day-chat-footer { position: relative; }
-:root #app .jump-to-latest { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 2; width: 48px; height: 48px; min-width: 48px; min-height: 48px; border-radius: 50%; border: 1px solid var(--borderStrong); background: var(--surface); color: var(--ink); box-shadow: 0 2px 6px #0002; }
+:root #app .jump-to-latest { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 2; width: 48px; height: 48px; min-width: 48px; min-height: 48px; border-radius: 50%; border: 1px solid var(--borderStrong); background: var(--surface); color: var(--ink); box-shadow: var(--floating-shadow); }
 :root #app .jump-to-latest[hidden] { display: none; }
 :root #app .jump-to-latest .icon { transform: rotate(-90deg); }
 
