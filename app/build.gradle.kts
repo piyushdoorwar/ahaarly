@@ -198,6 +198,8 @@ dependencies {
     "playImplementation"(libs.gms.mlkit.barcode.scanning)
     "playImplementation"(libs.gms.mlkit.text.latin)
     "playImplementation"(libs.gms.mlkit.text.devanagari)
+    // UP-13: Play in-app updates in the Play AAB only; the site APK carries none of it.
+    "playImplementation"(libs.play.app.update)
     implementation(libs.google.play.auth)
     implementation(libs.work.runtime)
 

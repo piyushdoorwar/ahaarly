@@ -236,7 +236,6 @@ fun DayScreen(
     val scope = rememberCoroutineScope()
     val drafts by vm.drafts.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
-    val updateState by updates.banner.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val entries = content.entries.takeIf { content.chatId == chat.id }.orEmpty()
     val drinksByMessage = remember(content) {
@@ -415,13 +414,7 @@ fun DayScreen(
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-            UpdateBanner(
-                state = updateState,
-                onUpdate = updates::update,
-                onLater = updates::later,
-                onOpenPermission = { openIntent(updates.permissionSettingsIntent()) },
-                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l),
-            )
+            UpdateBanner(updates, Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l))
             chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
             // Do not lay out a stale or placeholder thread while Room loads the selected chat.
             if (!content.loaded || content.chatId != chat.id) {

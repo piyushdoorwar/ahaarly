@@ -1,4 +1,4 @@
-"""UP-09: inspect the actual merged debug manifests after building both flavors."""
+"""UP-09, UP-12: inspect the actual merged debug manifests after building both flavors."""
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -34,6 +34,8 @@ for key in ("versionCode", "versionName"):
 for variant, root in (("site", site), ("play", play)):
     actual = {permission for permission in permissions(root) if permission.startswith(HEALTH_PREFIX)}
     assert actual == HEALTH_PERMISSIONS, (variant, actual)
-assert INSTALL in permissions(site) and has_receiver(site)
-assert INSTALL not in permissions(play) and not has_receiver(play)
-print("UP-09: site and Play manifest separation verified")
+# UP-12: no flavor installs an APK itself, so neither asks for the install permission.
+for variant, root in (("site", site), ("play", play)):
+    assert INSTALL not in permissions(root), variant
+    assert not has_receiver(root), variant
+print("UP-09, UP-12: site and Play manifests verified; no install permission or receiver")

@@ -291,7 +291,8 @@ const Ahaarly = (() => {
     return { label: pair[busy ? 1 : 0], enabled: !busy };
   }
   const requiresUpdate = (s, ui) => ui.mode === "update-required" && !s.installed;
-  const requiredUpdate = detail => card(t("Update required", "title"), t(detail), button("Update", open("installer"), "primary"));
+  // UP-13 4: a required update runs Play's immediate flow in place of the app.
+  const requiredUpdate = detail => card(t("Update required", "title"), t(detail), button("Update", ["install"], "primary"));
   const failureCopy = {
     network: "Check your internet connection, then retry.",
     auth: "Key rejected. Check your Anthropic API key in Settings.",
@@ -944,7 +945,7 @@ const Ahaarly = (() => {
     ["Google Drive backup", "If connected, changes to chats, logs, My Foods, profile and photos are copied to hidden Drive storage within minutes, including on mobile data. Photos follow your retention setting; restore points may keep older copies until they expire. No app-level encryption; API keys, sign-in tokens and Health Connect records are excluded."],
     ["Sent to Anthropic", "The Android app uses your own key to send text, photos and relevant context to Claude for estimates."],
     ["Dictation", "Android turns speech into text. Ahaarly saves the text you send as a message."],
-    ["Update check", "The Android app checks for a newer version. You can turn off automatic checks."],
+    ["App updates", "The app installed from Google Play asks Google Play on your phone for a newer version. Nothing is sent to Ahaarly for this."],
     ["Diagnostics and usage", "The Android app sends anonymous feature usage counts and crash reports by default. You can turn this off in Settings."]
   ];
 
@@ -1028,7 +1029,7 @@ const Ahaarly = (() => {
       receipt:[t("Deletion request submitted","large"),t("Reference: "+(s.deletionReceipt?.reference||"Unavailable")),
         s.deletionReceipt?.date&&t("Requested: "+dateLabel(s.deletionReceipt.date)),t("Your local and Drive data remain unchanged. Preview only.","bodyMedium","muted"),
         button("Continue to sign in",["continueDeletionReceipt"],"primary",true)],
-      update:[t("Update required","large"),t("Install a newer version to sign in."),button("Update",open("installer"),"primary",true)],
+      update:[t("Update required","large"),t("Install a newer version to sign in."),button("Update",["install"],"primary",true)],
       recovery:[t("Your account deletion is under review","large"),s.deletionReceipt&&t("Reference: "+s.deletionReceipt.reference),
         t("Your local and Drive data remain yours.","bodyMedium","muted"),button(recoveryFeedback("cancel",busy).label,busy?null:open("fixtureRecovery"),"primary",true),
         button("Sign out",busy?null:["exitRecoveryFixture"],"text")],
@@ -1134,7 +1135,10 @@ const Ahaarly = (() => {
         const busy = ui.busy?.scope === current;
         const dayLog = current.date ? byDate(s.foodLog, current.date) : [];
         const preBody = [
-          ui.updateBanner && card(t("Ahaarly 0.5.0 is available", "title"), row("", button("Update", open("installer"), "text"), button("Later", ["dismissUpdate"], "text"))),
+          // UP-13: Play's flexible update; Later hides this version, Restart installs a downloaded one.
+          ui.updateBanner && (s.update === "ready"
+            ? card(t("Update ready", "title"), row("", button("Restart", ["install"], "text")))
+            : card(t("A new version of Ahaarly is available", "title"), row("", button("Update", open("installer"), "text"), button("Later", ["dismissUpdate"], "text")))),
           current.date && totalsStrip(dayLog, Number(s.profile.calories))
         ].filter(Boolean);
         return screen("Ahaarly", [
@@ -1287,13 +1291,15 @@ const Ahaarly = (() => {
         section("About",
           node("version", {
             label: s.installed ? "Version 0.5.0" : "Version 0.4.0",
-            status: ui.busy?.operation === "updates" ? "Checking for updates…" : s.update === "failed" ? "Couldn't check for updates"
-              : s.update === "available" ? "Ahaarly 0.5.0 is available" : "Ahaarly is up to date",
+            status: ui.busy?.operation === "updates" ? "Checking for updates…" : s.update === "failed" ? "Could not check for updates"
+              : s.update === "available" ? "Update available" : s.update === "ready" ? "Ready to restart" : "Up to date",
             warning: s.update === "failed",
             action: ui.busy ? null : ["checkUpdates"]
           }),
-          s.update === "available" && button("Download and install", open("installer"), "primary", true),
-          autoUpdateSwitch(sx, ui), link("Source code and licence", "", open("source"))),
+          // UP-13 5: no automatic-check switch; the check reads Google Play on the phone.
+          s.update === "available" && button("Update", open("installer"), "primary", true),
+          s.update === "ready" && button("Restart", ["install"], "primary", true),
+          link("Source code and licence", "", open("source"))),
         section("Legal", node("structured", { className: "settings-navigation" }, [
           link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy"),
           link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
@@ -2093,7 +2099,7 @@ const Ahaarly = (() => {
             button(feedback.label,feedback.enabled ? ["clearUsage"] : null,"danger"))
         ]);
       }
-      case "installer": return confirm("Install update?", "Ahaarly 0.5.0 is ready to install in this preview.", "Install", ["install"]);
+      case "installer": return confirm("Update Ahaarly?", "Google Play downloads the update while you keep using the app. In this preview it finishes at once.", "Update", ["downloadUpdate"]);
       case "source": return modal("Source code and licence", [t("Ahaarly · Open source Android app"), t("github.com/piyushdoorwar/ahaarly", "bodyMedium", "muted"), button("Close", ["close"])]);
       case "terms": return modal("Terms of Service", [t("18 or older. Nutrition estimates and experimental label insights are general information, not medical advice."), officialLink("Read full Terms of Service","https://ahaarly.com/terms/"), button("Close", ["close"])]);
       case "privacyPolicy": return modal("Privacy policy", [t("Ahaarly uses Google sign-in to verify your identity. Chats, photos and logged entries stay on the device. Optional connections let you sync approved nutrition and hydration or keep backups in your own Drive."), button("Close", ["close"])]);
@@ -2185,12 +2191,6 @@ const Ahaarly = (() => {
     const {reason, field} = D.savedServingValidation(f, draft);
     return {reason, field};
   }
-  function autoUpdateSwitch(sx, ui) {
-    const saving = ui.busy?.operation === "updatesAuto";
-    return node("switch", { label: "Check for updates automatically", checked: !!sx.updates,
-      action: ui.busy ? null : ["toggle", "updates"], pending: saving,
-      detail: saving ? "Saving\u2026" : ui.updatesAutoError || "", warning: !saving && Boolean(ui.updatesAutoError) });
-  }
   // BK-05a / LK-27: use the same gate for the reviewed backup's controls and dispatch.
   function restoreBlockReason(ui) {
     if (ui.busy) return "Wait for the backup operation to finish.";
@@ -2209,7 +2209,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, onboarding: O, onboardingPage, creditsRing, creditsFixture, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, onboarding: O, onboardingPage, creditsRing, creditsFixture, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

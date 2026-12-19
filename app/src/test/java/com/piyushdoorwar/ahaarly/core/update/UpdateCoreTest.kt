@@ -2,46 +2,20 @@ package com.piyushdoorwar.ahaarly.core.update
 
 import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateCoreTest {
-    @Test fun `RL-27 the shared release manifest is accepted by the Android parser`() {
-        val text = checkNotNull(javaClass.getResourceAsStream("/contracts/release.json"))
-            .bufferedReader().use { it.readText() }
-        val release = checkNotNull(LatestRelease.parse(text))
-        assertEquals(AppVersion(0, 2, 11), release.appVersion)
-        assertEquals(AppVersion(0, 2, 10), release.minimumVersion)
-        assertEquals("v0.2.11", release.tag)
-        assertEquals("https://github.com/piyushdoorwar/ahaarly/releases/download/v0.2.11/ahaarly-0.2.11.apk", release.apkUrl)
-        assertEquals("a".repeat(64), release.apkSha256)
-        assertEquals(1254439L, release.apkSize)
-        assertEquals("2026-12-08T10:00:00Z", release.publishedAt)
-        assertEquals("Invented release", release.notes)
-    }
-
-    @Test fun `UP-10 a manifest minimum blocks only releases below it`() {
-        val release = LatestRelease.parse(manifest().dropLast(1) + ""","min_supported":"0.0.2"}""")!!
-        val old = BackendVersionGate("0.0.1")
-        old.readManifest(release.minimumVersion)
-        assertEquals(UpdateRequirement(AppVersion(0, 0, 2)), old.currentRequirement())
-        assertFalse(old.currentRequirement()!!.accepts(AppVersion(0, 0, 1)))
-        assertTrue(old.currentRequirement()!!.accepts(release.appVersion))
-        for (version in listOf("0.0.2", "0.0.10", "0.0.0-dev")) {
-            val gate = BackendVersionGate(version)
-            gate.readManifest(release.minimumVersion)
-            assertNull(gate.currentRequirement())
-        }
-    }
-
-    @Test fun `UP-10 a live 426 overrides a stale manifest`() {
+    @Test fun `UP-10 a live 426 requires an update and the strictest minimum wins`() {
         val gate = BackendVersionGate("0.0.1")
+        assertNull(gate.currentRequirement())
         gate.rejected(AppVersion(0, 2, 10))
-        gate.readManifest(AppVersion(0, 0, 1))
+        gate.rejected(AppVersion(0, 0, 1))
         assertFalse(gate.currentRequirement()!!.accepts(AppVersion(0, 2, 9)))
         assertTrue(gate.currentRequirement()!!.accepts(AppVersion(0, 2, 10)))
 
@@ -50,18 +24,6 @@ class UpdateCoreTest {
         assertEquals(UpdateRequirement(null), unknown.currentRequirement())
     }
 
-    private val sha = "a".repeat(64)
-    private fun manifest(
-        version: String = "0.0.2",
-        tag: String = "v$version",
-        url: String = "https://github.com/piyushdoorwar/ahaarly/releases/download/v$version/ahaarly-$version.apk",
-        hash: String = sha,
-        size: Long = 1_254_439,
-        schema: Int = 1,
-    ) = """{"schema":$schema,"version":"$version","tag":"$tag","published_at":"2026-12-08T10:00:00Z",
-        "apk_url":"$url","apk_sha256":"$hash","apk_size":$size,"notes_url":null,"notes":"x","extra":1}"""
-
-    // UP-02
     @Test fun `UP-02 versions compare numerically per part`() {
         assertTrue(AppVersion.parse("0.0.10")!! > AppVersion.parse("0.0.9")!!)
         assertTrue(AppVersion.parse("1.0.0")!! > AppVersion.parse("0.99.99")!!)
@@ -73,98 +35,204 @@ class UpdateCoreTest {
             assertNull(it, AppVersion.parse(it))
         }
     }
+}
 
-    // UP-02, UP-03
-    @Test fun `UP-02 dev build never offers`() =
-        assertFalse(UpdatePolicy.shouldOffer("0.0.0-dev", AppVersion(9, 9, 9), null))
+class PlayUpdatePolicyTest {
+    private fun info(availability: Int = PlayAvailability.AVAILABLE, flexible: Boolean = true, immediate: Boolean = true) =
+        PlayUpdateInfo(availability, 2300, flexible, immediate)
 
-    @Test fun `UP-03 newer release is offered, same or older is not`() {
-        assertTrue(UpdatePolicy.shouldOffer("0.0.1", AppVersion(0, 0, 2), null))
-        assertFalse(UpdatePolicy.shouldOffer("0.0.2", AppVersion(0, 0, 2), null))
-        assertFalse(UpdatePolicy.shouldOffer("0.1.0", AppVersion(0, 0, 9), null))
+    @Test fun `UP-13 the check is due at most once every 24 hours`() {
+        val now = Instant.parse("2026-12-19T10:00:00Z")
+        assertTrue(PlayUpdatePolicy.isCheckDue(null, now))
+        assertFalse(PlayUpdatePolicy.isCheckDue(now.minus(Duration.ofHours(23)), now))
+        assertTrue(PlayUpdatePolicy.isCheckDue(now.minus(Duration.ofHours(24)), now))
+        assertTrue("clock moved back", PlayUpdatePolicy.isCheckDue(now.plus(Duration.ofHours(1)), now))
     }
 
-    @Test fun `UP-03 Later hides only that version`() {
-        assertFalse(UpdatePolicy.shouldOffer("0.0.1", AppVersion(0, 0, 2), "0.0.2"))
-        assertTrue(UpdatePolicy.shouldOffer("0.0.1", AppVersion(0, 0, 3), "0.0.2"))
+    @Test fun `UP-13 Later hides one version code and a newer one shows again`() {
+        assertTrue(PlayUpdatePolicy.isDismissed(2300, 2300))
+        assertFalse(PlayUpdatePolicy.isDismissed(2301, 2300))
+        assertFalse(PlayUpdatePolicy.isDismissed(2300, null))
     }
 
-    @Test fun `UP-03a a release dismissed from chat is still installable from Settings`() {
-        val latest = AppVersion(0, 0, 2)
-        assertFalse(UpdatePolicy.shouldOffer("0.0.1", latest, "0.0.2"))
-        assertTrue(UpdatePolicy.isInstallable("0.0.1", latest))
-        assertFalse(UpdatePolicy.isInstallable("0.0.2", latest))
-        assertFalse(UpdatePolicy.isInstallable("0.0.0-dev", latest))
+    @Test fun `UP-13 flexible by default and nothing when Play has no update`() {
+        assertEquals(PlayUpdateRoute.FLEXIBLE, PlayUpdatePolicy.route(info(), required = false))
+        assertEquals(PlayUpdateRoute.NONE, PlayUpdatePolicy.route(info(flexible = false), required = false))
+        assertEquals(PlayUpdateRoute.NONE, PlayUpdatePolicy.route(info(PlayAvailability.NOT_AVAILABLE), required = false))
+        assertEquals(PlayUpdateRoute.NONE, PlayUpdatePolicy.route(info(PlayAvailability.UNKNOWN), required = false))
+        assertEquals("a sideload or debug build reports nothing", PlayUpdateRoute.NONE, PlayUpdatePolicy.route(null, required = false))
     }
 
-    // UP-01
-    @Test fun `UP-01 check is due once a day`() {
-        val now = Instant.parse("2026-12-08T10:00:00Z")
-        assertTrue(UpdatePolicy.isCheckDue(null, now))
-        assertFalse(UpdatePolicy.isCheckDue(now.minus(Duration.ofHours(23)), now))
-        assertTrue(UpdatePolicy.isCheckDue(now.minus(Duration.ofHours(24)), now))
-        assertTrue("clock moved back", UpdatePolicy.isCheckDue(now.plus(Duration.ofHours(1)), now))
+    @Test fun `UP-13 immediate only for the UP-10 gate, else the Play listing`() {
+        assertEquals(PlayUpdateRoute.IMMEDIATE, PlayUpdatePolicy.route(info(), required = true))
+        assertEquals(PlayUpdateRoute.IMMEDIATE, PlayUpdatePolicy.route(info(PlayAvailability.IN_PROGRESS), required = true))
+        assertEquals(PlayUpdateRoute.LISTING, PlayUpdatePolicy.route(info(immediate = false), required = true))
+        assertEquals(PlayUpdateRoute.LISTING, PlayUpdatePolicy.route(info(PlayAvailability.NOT_AVAILABLE), required = true))
+        assertEquals(PlayUpdateRoute.LISTING, PlayUpdatePolicy.route(null, required = true))
+        assertEquals("an available update alone never forces immediate", PlayUpdateRoute.FLEXIBLE,
+            PlayUpdatePolicy.route(info(), required = false))
     }
 
-    // UP-08
-    @Test fun `UP-08 only allowed https hosts`() {
-        assertTrue(UpdateUrls.isAllowedManifestUrl(UpdateUrls.MANIFEST_URL))
-        assertFalse(UpdateUrls.isAllowedManifestUrl("http://ahaarly.com/latest.json"))
-        assertFalse(UpdateUrls.isAllowedManifestUrl("https://evil.example/latest.json"))
-        assertTrue(UpdateUrls.isAllowedApkUrl("https://github.com/piyushdoorwar/ahaarly/releases/download/v1.0.0/a.apk"))
-        assertTrue(UpdateUrls.isAllowedApkUrl("https://release-assets.githubusercontent.com/x?sig=1"))
-        assertTrue(UpdateUrls.isAllowedApkUrl("https://ahaarly.com/downloads/ahaarly-1.0.0.apk"))
-        assertTrue(UpdateUrls.isAllowedApkUrl("https://ahaarly.com/downloads/ahaarly-0.12.34.apk"))
-        assertFalse(UpdateUrls.isAllowedApkUrl("http://ahaarly.com/downloads/ahaarly-1.0.0.apk"))
-        assertFalse(UpdateUrls.isAllowedApkUrl("https://ahaarly.com/latest.json"))
-        assertFalse(UpdateUrls.isAllowedApkUrl("https://ahaarly.com/downloads/../other.apk"))
-        assertFalse(UpdateUrls.isAllowedApkUrl("https://ahaarly.com/downloads/%2e%2e/ahaarly-1.0.0.apk"))
-        assertFalse(UpdateUrls.isAllowedApkUrl("https://ahaarly.com/downloads/ahaarly-1.0.0-rc1.apk"))
-        assertFalse(UpdateUrls.isAllowedApkUrl("https://github.com.evil.example/a.apk"))
-        assertFalse(UpdateUrls.isAllowedApkUrl("https://user@github.com/a.apk"))
-        assertFalse(UpdateUrls.isAllowedApkUrl("not a url"))
+    @Test fun `UP-13 the status messages`() {
+        assertEquals("Checking for updates\u2026", PlayUpdateCopy.status(PlayUpdateState.Idle, true, true, null))
+        assertEquals("Could not check for updates", PlayUpdateCopy.status(PlayUpdateState.Idle, false, false, PlayUpdateCopy.CHECK_FAILED))
+        assertEquals("Up to date", PlayUpdateCopy.status(PlayUpdateState.Idle, true, false, null))
+        assertNull(PlayUpdateCopy.status(PlayUpdateState.Idle, false, false, null))
+        assertEquals("Update available", PlayUpdateCopy.status(PlayUpdateState.Available(1), true, false, null))
+        assertEquals("Downloading", PlayUpdateCopy.status(PlayUpdateState.Downloading(1, 0.5f), true, false, null))
+        assertEquals("Ready to restart", PlayUpdateCopy.status(PlayUpdateState.Ready(1), true, false, null))
+        assertEquals("Update cancelled", PlayUpdateCopy.status(PlayUpdateState.Failed(1, PlayUpdateCopy.CANCELLED), true, false, null))
+        assertEquals("A new version of Ahaarly is available", PlayUpdateCopy.AVAILABLE)
+        assertEquals("Update ready", PlayUpdateCopy.READY)
+        assertEquals("Update could not be installed", PlayUpdateCopy.FAILED)
     }
 
-    // SU-05 / UP-04
-    @Test fun `SU-05 valid manifest parses and ignores unknown keys`() {
-        val r = LatestRelease.parse(manifest())
-        assertNotNull(r)
-        r!!
-        assertEquals(AppVersion(0, 0, 2), r.appVersion)
-        assertEquals(sha, r.apkSha256)
-        assertNotNull(
-            "PB-09 transition manifest accepts first-party download URL",
-            LatestRelease.parse(manifest(url = "https://ahaarly.com/downloads/ahaarly-0.0.2.apk")),
-        )
+    @Test fun `UP-13 Play flow result codes`() {
+        assertEquals(PlayFlowResult.ACCEPTED, PlayFlowResult.fromCode(-1))
+        assertEquals(PlayFlowResult.CANCELLED, PlayFlowResult.fromCode(0))
+        assertEquals(PlayFlowResult.FAILED, PlayFlowResult.fromCode(1))
     }
 
-    @Test fun `SU-05 empty or invalid manifests are rejected`() {
-        assertNull(LatestRelease.parse("{}"))
-        assertNull(LatestRelease.parse("not json"))
-        assertNull(LatestRelease.parse(manifest(schema = 2)))
-        assertNull(LatestRelease.parse(manifest(version = "0.0.2-rc1")))
-        assertNull(LatestRelease.parse(manifest(tag = "v9.9.9")))
-        assertNull(LatestRelease.parse(manifest(url = "https://evil.example/a.apk")))
-        assertNull(LatestRelease.parse(manifest(hash = "ABC")))
-        assertNull(LatestRelease.parse(manifest(size = 0)))
+    @Test fun `UP-13 Play constants match the In-App Updates library`() {
+        assertEquals(2, PlayAvailability.AVAILABLE)
+        assertEquals(3, PlayAvailability.IN_PROGRESS)
+        assertEquals(2, PlayInstall.DOWNLOADING)
+        assertEquals(11, PlayInstall.DOWNLOADED)
+        assertEquals(6, PlayInstall.CANCELED)
+        assertEquals(5, PlayInstall.FAILED)
+        assertEquals(0, PlayUpdateType.FLEXIBLE)
+        assertEquals(1, PlayUpdateType.IMMEDIATE)
     }
 }
 
-class InstallOutcomeTest {
-    @Test fun `UP-04a installer statuses map to banner messages`() {
-        assertEquals(InstallOutcome.Succeeded, InstallOutcome.fromStatus(0))
-        assertEquals(InstallOutcome.Failed("Update cancelled", canRetry = true), InstallOutcome.fromStatus(3))
-        val conflict = InstallOutcome.fromStatus(5) as InstallOutcome.Failed
-        assertFalse(conflict.canRetry)
-        assertTrue(conflict.message.contains("different key"))
-        assertEquals(InstallOutcome.Failed("Update could not be installed", canRetry = true), InstallOutcome.fromStatus(1))
+class PlayUpdateFlowTest {
+    private class FakePlay(var answer: PlayUpdateInfo? = null) : PlayUpdateSource {
+        var asked = 0
+        var completed = 0
+        override suspend fun info(): PlayUpdateInfo { asked++; return answer ?: error("Play unavailable") }
+        override fun complete() { completed++ }
     }
 
-    @Test fun `UP-04a status constants match the Android SDK`() {
-        // Values of android.content.pm.PackageInstaller.STATUS_*; they are frozen public API.
-        assertEquals(0, InstallOutcome.STATUS_SUCCESS)
-        assertEquals(3, InstallOutcome.STATUS_FAILURE_ABORTED)
-        assertEquals(5, InstallOutcome.STATUS_FAILURE_CONFLICT)
-        assertEquals(7, InstallOutcome.STATUS_FAILURE_INCOMPATIBLE)
+    private class FakePrefs : PlayUpdatePrefs {
+        var last: Instant? = null
+        var dismissed: Int? = null
+        override suspend fun lastCheck() = last
+        override suspend fun recordCheck(at: Instant) { last = at }
+        override suspend fun dismissedVersionCode() = dismissed
+        override suspend fun dismiss(versionCode: Int) { dismissed = versionCode }
+    }
+
+    private val now = Instant.parse("2026-12-19T10:00:00Z")
+    private val available = PlayUpdateInfo(PlayAvailability.AVAILABLE, 2300, flexibleAllowed = true, immediateAllowed = true)
+
+    private fun flow(play: FakePlay, prefs: FakePrefs = FakePrefs(), events: MutableList<String> = mutableListOf()) =
+        PlayUpdateFlow(play, prefs, clock = { now }, onEvent = { events += it })
+
+    @Test fun `UP-13 a fake Play drives the banner from available to ready to restarted`() = runBlocking {
+        val play = FakePlay(available)
+        val events = mutableListOf<String>()
+        val flow = flow(play, events = events)
+        flow.check(manual = false)
+        assertEquals(PlayUpdateState.Available(2300), flow.banner.first())
+
+        var started: Int? = null
+        flow.update { started = it; true }
+        assertEquals(PlayUpdateType.FLEXIBLE, started)
+        flow.onFlowResult(PlayFlowResult.ACCEPTED)
+        assertEquals(PlayUpdateState.Downloading(2300, null), flow.state.value)
+        flow.onInstallState(PlayInstall.DOWNLOADING, 50, 200)
+        assertEquals(PlayUpdateState.Downloading(2300, 0.25f), flow.state.value)
+        flow.onInstallState(PlayInstall.DOWNLOADED, 200, 200)
+        assertEquals(PlayUpdateState.Ready(2300), flow.state.value)
+        flow.restart()
+        assertEquals(1, play.completed)
+        assertEquals(listOf("available", "installed"), events)
+    }
+
+    @Test fun `UP-13 cancelled at Play's prompt offers Try again, and so does a failure`() = runBlocking {
+        val events = mutableListOf<String>()
+        val flow = flow(FakePlay(available), events = events)
+        flow.check(manual = false)
+        flow.update { true }
+        flow.onFlowResult(PlayFlowResult.CANCELLED)
+        assertEquals(PlayUpdateState.Failed(2300, "Update cancelled"), flow.state.value)
+
+        flow.update { true }
+        flow.onFlowResult(PlayFlowResult.ACCEPTED)
+        flow.onInstallState(PlayInstall.FAILED, 0, 0)
+        assertEquals(PlayUpdateState.Failed(2300, "Update could not be installed"), flow.state.value)
+
+        flow.update { false }
+        assertEquals(PlayUpdateState.Failed(2300, "Update could not be installed"), flow.state.value)
+        assertEquals(listOf("available", "cancelled", "failed", "failed"), events)
+    }
+
+    @Test fun `UP-13 one update attempt at a time`() = runBlocking {
+        val flow = flow(FakePlay(available))
+        flow.check(manual = false)
+        flow.update { true }
+        flow.onFlowResult(PlayFlowResult.ACCEPTED)
+        var startedAgain = false
+        flow.update { startedAgain = true; true }
+        assertFalse(startedAgain)
+    }
+
+    @Test fun `UP-13 Later hides that version code and a newer code shows again`() = runBlocking {
+        val play = FakePlay(available)
+        val prefs = FakePrefs()
+        val flow = flow(play, prefs)
+        flow.check(manual = false)
+        flow.later()
+        assertEquals(2300, prefs.dismissed)
+        assertEquals(PlayUpdateState.Idle, flow.banner.first())
+        assertEquals("Settings still shows it", PlayUpdateState.Available(2300), flow.state.value)
+
+        play.answer = available.copy(versionCode = 2301)
+        flow.check(manual = true)
+        assertEquals(PlayUpdateState.Available(2301), flow.banner.first())
+
+        prefs.last = null
+        val restarted = flow(FakePlay(available), prefs)
+        restarted.check(manual = false)
+        assertEquals("the dismissal outlives the app", PlayUpdateState.Idle, restarted.banner.first())
+    }
+
+    @Test fun `UP-13 the automatic check runs once a day and is silent, the manual one says it failed`() = runBlocking {
+        val play = FakePlay(null)
+        val prefs = FakePrefs()
+        val flow = flow(play, prefs)
+        flow.check(manual = false)
+        assertNull(flow.checkError.value)
+        assertEquals(PlayUpdateState.Idle, flow.state.value)
+        flow.check(manual = true)
+        assertEquals("Could not check for updates", flow.checkError.value)
+
+        play.answer = PlayUpdateInfo(PlayAvailability.NOT_AVAILABLE, 0, false, false)
+        flow.check(manual = true)
+        assertNull(flow.checkError.value)
+        assertTrue(flow.checked.value)
+        assertEquals(now, prefs.last)
+        val asked = play.asked
+        play.answer = available
+        flow.check(manual = false)
+        assertEquals("not due, so no new offer", PlayUpdateState.Idle, flow.state.value)
+        assertEquals(asked + 1, play.asked)
+    }
+
+    @Test fun `UP-13 back in the foreground with a downloaded update, Restart shows again`() = runBlocking {
+        val prefs = FakePrefs().apply { last = now }
+        val play = FakePlay(available.copy(installStatus = PlayInstall.DOWNLOADED))
+        val flow = flow(play, prefs)
+        flow.check(manual = false)
+        assertEquals(PlayUpdateState.Ready(2300), flow.banner.first())
+    }
+
+    @Test fun `UP-13 a required update runs the immediate flow or opens the listing`() = runBlocking {
+        var started: Int? = null
+        assertEquals(PlayUpdateRoute.IMMEDIATE, flow(FakePlay(available)).required { started = it; true })
+        assertEquals(PlayUpdateType.IMMEDIATE, started)
+        assertEquals(PlayUpdateRoute.LISTING, flow(FakePlay(available.copy(immediateAllowed = false))).required { true })
+        assertEquals(PlayUpdateRoute.LISTING, flow(FakePlay(null)).required { true })
+        assertEquals(PlayUpdateRoute.LISTING, flow(FakePlay(available)).required { false })
     }
 }

@@ -11,7 +11,7 @@ This README describes the architecture in `main`. The [release manifest](https:/
 | Open | What to check |
 | --- | --- |
 | [Ahaarly website](https://ahaarly.com/) · [APK downloads](https://ahaarly.com/releases/) · [Privacy policy](https://ahaarly.com/privacy/) | The live site and the Android build offered for download. |
-| [In-app update manifest](https://ahaarly.com/latest.json) | The version, APK URL, and checksum the Android updater sees. |
+| [Release manifest](https://ahaarly.com/latest.json) | The version, APK URL, checksum and `min_supported` floor the backend reads. The app no longer reads it (UP-12); installed v0.22.x site builds still do to reach the first build without an updater. |
 | [API health](https://ahaarly.com/api/health) · [API admin](https://ahaarly.com/admin) | PostgreSQL readiness and the Access-protected operator console: catalog, review, accounts, reports, deletion requests and the gated learning view. |
 | [Telemetry health](https://ahaarly.com/telemetry/health) · [Cloudflare telemetry Worker](https://dash.cloudflare.com/eac1a135b1dfe709e3d8ad2371b84f15/workers/services/view/ahaarly-telemetry/production) | Check the telemetry route. Open **Observability** on the Worker for logs, errors, and invocation details. |
 | [Grafana Android](https://epiclatte2878.grafana.net/d/ahaarly-android-obs) · [Grafana backend](https://epiclatte2878.grafana.net/d/ahaarly-backend-obs) | Android usage, crash-free installs, Health Connect activity and anonymous AI execution/review metrics. Backend covers the VM, .NET, PostgreSQL, API traffic and barcode catalog. [Operational overview definition](telemetry/grafana/ahaarly-overview.json) and additional audience dashboards are in the repo; see [telemetry setup](telemetry/README.md) for live import and remaining data-source dependencies. |
@@ -53,7 +53,7 @@ flowchart TB
     User["Android user"]
     Operator["Operator browser / MCP client"]
     Mailbox["Operator mailbox · verified forwarding destination"]
-    Visitor["Website visitor / updater"]
+    Visitor["Website visitor"]
 
     subgraph Device["Android · local-first trust boundary"]
         UI["Compose UI · chat, My Foods, dashboard, meal planner"]
@@ -68,6 +68,7 @@ flowchart TB
     end
 
     User --> UI
+    UI <-->|"play flavor only · In-App Updates API · flexible banner, immediate on 426 · nothing sent to Ahaarly"| PlayUpdate["Google Play on the phone"]
     Core <-->|"Permissioned reads and confirmed writes"| HC["Android Health Connect"]
     UI <-->|"Google identity"| Google["Google sign-in"]
     Sync <-->|"Opt-in segments, snapshots and photos"| Drive["User's Google Drive appDataFolder"]
@@ -171,7 +172,7 @@ flowchart TB
     class API,Identity,Catalog,Admin,Caches dotnet
     class PG postgres
     class Releases,GHCR github
-    class Play google
+    class Play,PlayUpdate google
     class Actions actions
     class Grafana grafana
     class S3 storage
@@ -198,6 +199,9 @@ and admin forms, and a 5-second health probe), which reset on restart. The Telem
 caps Android diagnostics with a Durable Object daily budget (80,000 points per day) and a
 6 per minute per-IP rate limit. Inbound mail to `legal@`, `support@` and `privacy@ahaarly.com`
 is forwarded by Cloudflare Email Routing to the operator mailbox; nothing is sent from the domain.
+App updates come from Google Play: the `play` flavor asks Google Play on the phone through the
+In-App Updates API and sends nothing to Ahaarly, and the `site` flavor no longer checks
+`latest.json` or installs an APK itself; an API `426` opens Google Play or ahaarly.com (UP-12, UP-13).
 The release jobs run `publish_android`, `prepare_site`, `site`, `verify`, then `publish_play`
 (Play internal track, from the GitHub release assets, off unless enabled); the `production`
 environment gates the signing and Play upload jobs.
@@ -375,7 +379,7 @@ git push origin "$release_tag"
 
 For a manual run from `main`, use `gh workflow run release.yml --ref main -f "tag=$release_tag"`.
 
-Release signs and publishes the APK and AAB while it builds and deploys the API. It updates the website and Android updater after both paths pass, then checks API readiness and the public APK checksum. Use **Re-run failed jobs** to retry a failed stage. A failed API readiness check restores the previous API and keeps the current site live.
+Release signs and publishes the APK and AAB while it builds and deploys the API. It updates the website and its release manifest after both paths pass, then checks API readiness and the public APK checksum. Use **Re-run failed jobs** to retry a failed stage. A failed API readiness check restores the previous API and keeps the current site live.
 
 Keep the existing Android signing key for upgrades. Release reads `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`, and `AHAARLY_KEY_PASSWORD` from [GitHub Actions secrets](https://github.com/piyushdoorwar/ahaarly/settings/secrets/actions). For initial setup, [`scripts/create_release_keystore.sh`](scripts/create_release_keystore.sh) creates the key at `~/.android-keys/ahaarly-release.jks` and sets those secrets. Back up the key and password offline. UP-09/RL-14: enroll the existing release key as the Play app signing key, and configure a separate upload keystore using `AHAARLY_UPLOAD_KEYSTORE_BASE64`, `AHAARLY_UPLOAD_KEYSTORE_PASSWORD`, `AHAARLY_UPLOAD_KEY_ALIAS`, and `AHAARLY_UPLOAD_KEY_PASSWORD`; [`scripts/create_upload_keystore.sh`](scripts/create_upload_keystore.sh) creates that key at `~/.android-keys/ahaarly-upload.jks` and sets those secrets (run both scripts in a real terminal). CI signs the site APK with the release key and the Play AAB with the upload key; Play re-signs installs with the app signing key. PL-10: once DS-24 device acceptance is enforced, Release also uploads the AAB to the Play internal testing track with `AHAARLY_PLAY_SERVICE_ACCOUNT_JSON`; until then that step is skipped and the secret is not required. See the [release specification](spec/11-release-and-repo.md) for the version code and signing rules.
 

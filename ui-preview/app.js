@@ -3050,16 +3050,6 @@ function dispatch(action) {
     case "setPreference": if(ui.page==="settings"&&V.validPreviewPreference(a,b))savePreference(a,b);break;
     case "toggle":
       if (V.preferenceSwitches[a]) savePreference(a, !(state.settings[a] ?? true));
-      else if (a === "updates") {
-        // LK-31: the saved value changes only after the write; a failure keeps it and says so.
-        if (ui.busy) break;
-        const wanted = !state.settings.updates;
-        delete ui.updatesAutoError;
-        simulate("updatesAuto", online => {
-          if (online) state.settings.updates = wanted;
-          else ui.updatesAutoError = "Couldn't save automatic checks. Try again.";
-        });
-      }
       else if (V.healthSwitches[a]) {
         // LK-31: turning on asks for the permission first; either way the value changes only once saved.
         if (ui.busy) break;
@@ -3194,15 +3184,19 @@ function dispatch(action) {
       simulate("updates", online => {
         state.update = !online ? "failed" : state.installed ? "current" : "available";
         ui.updateBanner = state.update === "available";
-        notify(!online ? "Couldn't check for updates" : state.installed ? "You're up to date" : "Update available");
+        notify(!online ? "Could not check for updates" : state.installed ? "Up to date" : "Update available");
       });
       break;
     case "dismissUpdate": ui.updateBanner = false; break;
+    case "downloadUpdate":
+      state.update = "ready"; ui.updateBanner = true; close();
+      notify("Update ready");
+      break;
     case "install": {
       state.installed = true; state.update = "current"; ui.updateBanner = false;
       close();
       if (ui.modal?.id === "barcode") lookup(ui.modal.data.code, ui.modal.data);
-      notify("Demo update installed");
+      notify("Ahaarly restarted on the new version");
       break;
     }
     default: return;

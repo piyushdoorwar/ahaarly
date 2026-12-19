@@ -78,7 +78,6 @@ import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
-import com.piyushdoorwar.ahaarly.ui.update.UpdateUiState
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import java.time.Instant
 import java.time.ZoneId
