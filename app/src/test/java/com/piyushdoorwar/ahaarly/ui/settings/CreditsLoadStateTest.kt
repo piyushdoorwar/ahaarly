@@ -108,4 +108,17 @@ class CreditsLoadStateTest {
             voucherRedemptionError(500, "secret_server_detail", null),
         )
     }
+
+    @Test
+    fun `HA-48 a waiting voucher page starts with no code, a fresh key and the voucher kept on failure`() {
+        val voucher = com.piyushdoorwar.ahaarly.core.credits.WaitingVoucher("v-1", 100, 60, "2027-03-19T18:29:59Z", "7KQ2")
+        val typed = VoucherRedemptionState().withCode("AHRL-1234-5678-9ABC")
+        val ready = typed.forVoucher(voucher)
+        assertEquals("", ready.code)
+        assertEquals(voucher, ready.voucher)
+        assertTrue(ready.requestId != typed.requestId)
+        val failed = ready.started().failed("This code can't be used")
+        assertEquals(voucher, failed.voucher)
+        assertEquals(ready.requestId, failed.requestId)
+    }
 }

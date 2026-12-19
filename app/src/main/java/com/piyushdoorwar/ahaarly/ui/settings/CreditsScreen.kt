@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,6 +20,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.credits.CreditLot
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
+import com.piyushdoorwar.ahaarly.core.credits.WaitingVoucher
+import com.piyushdoorwar.ahaarly.core.credits.waitingVoucherLine
 import com.piyushdoorwar.ahaarly.core.credits.formatCreditAmount
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
@@ -40,6 +43,7 @@ internal fun CreditsScreen(
     onBack: () -> Unit,
     onUsage: () -> Unit,
     onRedeemVoucher: () -> Unit,
+    onRedeemWaiting: (WaitingVoucher) -> Unit = {},
 ) {
     val state by vm.credits.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshCredits() }
@@ -64,7 +68,7 @@ internal fun CreditsScreen(
                     }
                     PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
                 }
-                else -> CreditsSummaryContent(state, vm::refreshCredits, onRedeemVoucher)
+                else -> CreditsSummaryContent(state, vm::refreshCredits, onRedeemVoucher, onRedeemWaiting)
             }
         }
         item { AppNavigationRow("Usage", onUsage, "AI requests and token use", icon = AppIcons.dashboard) }
@@ -76,6 +80,7 @@ private fun CreditsSummaryContent(
     state: CreditsLoadState,
     onRefresh: () -> Unit,
     onRedeemVoucher: () -> Unit,
+    onRedeemWaiting: (WaitingVoucher) -> Unit,
 ) {
     val summary = checkNotNull(state.summary)
     val colors = LocalAhaarlyColors.current
@@ -87,6 +92,15 @@ private fun CreditsSummaryContent(
             if (state.error != null) {
                 Text(state.error, color = colors.warning, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Retry") }
+            }
+        }
+        // HA-48: vouchers assigned to this account wait below the balance, each with its own Redeem.
+        if (summary.waitingVouchers.isNotEmpty()) {
+            SettingsSection("Waiting for you", separated = false) {
+                summary.waitingVouchers.forEachIndexed { index, voucher ->
+                    if (index > 0) BetweenRowsDivider(index)
+                    WaitingVoucherRow(voucher) { onRedeemWaiting(voucher) }
+                }
             }
         }
         PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
@@ -129,6 +143,22 @@ private fun CreditsSummaryContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WaitingVoucherRow(voucher: WaitingVoucher, onRedeem: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        CompactInfoGroup(Modifier.weight(1f)) {
+            Text("${voucher.credits} credits", color = colors.ink, style = MaterialTheme.typography.bodyMedium)
+            Text(waitingVoucherLine(voucher), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        }
+        OutlinedButton(onClick = onRedeem) { Text("Redeem") }
     }
 }
 

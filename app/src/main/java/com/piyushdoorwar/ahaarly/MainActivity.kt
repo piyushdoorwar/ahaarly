@@ -516,6 +516,11 @@ class MainActivity : ComponentActivity() {
                                 settings.clearVoucherRedemption()
                                 nav.navigate("voucher_redemption")
                             },
+                            { waiting ->
+                                // HA-48: one tap on a waiting voucher opens its page, already redeeming.
+                                settings.selectWaitingVoucher(waiting)
+                                nav.navigate("voucher_redemption")
+                            },
                         )
                     }
                     composable("voucher_redemption") { entry ->

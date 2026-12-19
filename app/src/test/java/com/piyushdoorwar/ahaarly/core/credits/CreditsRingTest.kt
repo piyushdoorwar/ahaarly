@@ -56,4 +56,38 @@ class CreditsRingTest {
         assertEquals(CreditsRingState.Ok, ok.state)
         assertEquals("Credits: 11% left. Open Credits", ok.label)
     }
+
+    @Test
+    fun `HA-48 NV-12 a waiting voucher adds a dot and says so in the label`() {
+        val waiting = summary(125_000_000, lot(200, 125)).copy(
+            waitingVouchers = listOf(WaitingVoucher("v-1", 100, 60, "2027-03-19T18:29:59Z", "7KQ2")),
+        )
+        val ring = creditsRing(waiting)
+        assertEquals(true, ring.voucherWaiting)
+        assertEquals("Credits: 62% left, voucher waiting. Open Credits", ring.label)
+        val none = creditsRing(summary(0).copy(waitingVouchers = waiting.waitingVouchers))
+        assertEquals("Credits: none left, voucher waiting. Open Credits", none.label)
+        assertEquals(false, creditsRing(summary(125_000_000, lot(200, 125))).voucherWaiting)
+    }
+
+    @Test
+    fun `HA-48 the summary decodes waiting vouchers and the app words them in IST`() {
+        val decoded = CreditsSummary.decode(
+            """{"balanceMicro":0,"balanceCredits":0,"lots":[],
+              "today":{"usedMicro":0,"dailyCapMicro":10000000,"remainingCapMicro":10000000,"resetsAt":"2026-12-16T18:30:00Z"},
+              "approximateCosts":{"available":false},"currentTermsVersion":"2026-12-16","termsAccepted":false,
+              "waitingVouchers":[{"id":"v-1","credits":100,"validityDays":60,"redeemBy":"2027-03-19T18:29:59Z","codeLast4":"7KQ2"}]}""",
+        )
+        val voucher = decoded.waitingVouchers.single()
+        assertEquals(100, voucher.credits)
+        assertEquals("Lasts 60 days after you redeem it. Redeem by 19 Mar 2027.", waitingVoucherLine(voucher))
+        assertEquals("1 voucher waiting", waitingVouchersLine(1))
+        assertEquals("2 vouchers waiting", waitingVouchersLine(2))
+        // An older server sends no list.
+        assertEquals(emptyList<WaitingVoucher>(), CreditsSummary.decode(
+            """{"balanceCredits":0,"lots":[],
+              "today":{"usedMicro":0,"dailyCapMicro":1,"remainingCapMicro":1,"resetsAt":"2026-12-16T18:30:00Z"},
+              "approximateCosts":{"available":false},"currentTermsVersion":"2026-12-16","termsAccepted":true}""",
+        ).waitingVouchers)
+    }
 }

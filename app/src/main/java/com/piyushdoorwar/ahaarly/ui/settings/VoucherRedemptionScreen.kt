@@ -55,6 +55,7 @@ internal fun VoucherRedemptionScreen(
     val termsCheckedState = remember { mutableStateOf(false) }
     val termsChecked by termsCheckedState
     val code = redemption.code
+    val waiting = redemption.voucher
     val summary = credits.summary
     val needsTerms = summary != null && !summary.termsAccepted
     val pending = redemption.submitting
@@ -101,7 +102,7 @@ internal fun VoucherRedemptionScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = redemption.receipt != null || (
-                    summary != null && !credits.loading && !pending && code.isNotBlank() &&
+                    summary != null && !credits.loading && !pending && (waiting != null || code.isNotBlank()) &&
                         (!needsTerms || termsChecked)
                     ),
             ) {
@@ -126,6 +127,14 @@ internal fun VoucherRedemptionScreen(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     if (!credits.loading) TextButton(onClick = vm::refreshCredits) { Text("Retry") }
+                }
+            } else if (waiting != null) {
+                // HA-48: a waiting voucher shows its credits and dates in place of the code field.
+                SettingsStatusCard {
+                    Text("${waiting.credits} credits", style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.shakeOn(redemptionError))
+                    Text(com.piyushdoorwar.ahaarly.core.credits.waitingVoucherLine(waiting), color = colors.muted,
+                        style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
                 SettingsSection("Voucher code", separated = false) {

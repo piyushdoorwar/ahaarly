@@ -19,16 +19,30 @@ data class CreditsSummary(
     val currentTermsVersion: String,
     val termsAccepted: Boolean,
     val recentRequests: List<RecentCreditRequest> = emptyList(),
+    /** HA-48: vouchers assigned to this account's email, soonest redeem-by first. Never the code. */
+    val waitingVouchers: List<WaitingVoucher> = emptyList(),
 ) {
     companion object {
         fun decode(raw: String): CreditsSummary = creditsJson.decodeFromString(raw)
     }
 }
 
+/** HA-48: a voucher assigned to the signed-in account's email, ready to redeem with one tap. */
+@Serializable
+data class WaitingVoucher(
+    val id: String,
+    val credits: Int,
+    val validityDays: Int,
+    val redeemBy: String,
+    val codeLast4: String = "",
+)
+
+/** HA-41 / HA-48: a redemption names either a typed [code] or a waiting voucher's [voucherId], never both. */
 @Serializable
 data class VoucherRedemptionRequest(
-    val code: String,
+    val code: String? = null,
     val acceptedTermsVersion: String? = null,
+    val voucherId: String? = null,
 )
 
 @Serializable
@@ -82,6 +96,19 @@ data class RecentCreditRequest(
     val status: String,
     val startedAt: String,
 )
+
+/** HA-48: "1 voucher waiting" or "2 vouchers waiting". */
+fun waitingVouchersLine(count: Int): String = if (count == 1) "1 voucher waiting" else "$count vouchers waiting"
+
+/** HA-48: "Lasts 60 days after you redeem it. Redeem by 19 Mar 2027." with the date in IST. */
+fun waitingVoucherLine(voucher: WaitingVoucher): String {
+    val date = runCatching {
+        java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)
+            .withZone(java.time.ZoneId.of("Asia/Kolkata"))
+            .format(java.time.Instant.parse(voucher.redeemBy))
+    }.getOrDefault(voucher.redeemBy)
+    return "Lasts ${voucher.validityDays} days after you redeem it. Redeem by $date."
+}
 
 fun formatCreditAmount(microCredits: Long): String =
     BigDecimal.valueOf(microCredits, 6).setScale(2, RoundingMode.DOWN).toPlainString()

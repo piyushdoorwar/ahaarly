@@ -85,6 +85,14 @@ internal fun CreditsRingButton(ring: CreditsRing, onClick: () -> Unit, modifier:
                         maxLines = 1, softWrap = false)
                 }
             }
+            // HA-48: a waiting voucher adds a small accent dot at the ring's top end; the label says it too.
+            if (ring.voucherWaiting) {
+                val accent = colors.accent
+                Canvas(Modifier.size(28.dp)) {
+                    val r = 3.5.dp.toPx()
+                    drawCircle(accent, r, androidx.compose.ui.geometry.Offset(size.width - r, r))
+                }
+            }
         }
     }
 }

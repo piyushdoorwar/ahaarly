@@ -193,6 +193,21 @@ class BackendAuthClientHttpTest {
         assertEquals("2026-12-16", body.getValue("acceptedTermsVersion").jsonPrimitive.content)
     }
 
+    @Test fun `HA-48 a waiting voucher is redeemed by its id with no code in the body`() = runBlocking {
+        replies.add(Response(200, """{
+          "creditsAdded":100,"creditsAddedMicro":100000000,"expiresAt":"2027-02-17T18:29:59Z",
+          "debtRepaidMicro":0,"balanceMicro":100000000,"balanceCredits":100,
+          "acceptedTermsVersion":"2026-12-16"
+        }"""))
+
+        client.redeemVoucher(session, "", null, requestId = "tap-1", voucherId = "0193f0aa-0000-7000-8000-000000000001")
+
+        val body = Json.parseToJsonElement(request().body).jsonObject
+        assertEquals("0193f0aa-0000-7000-8000-000000000001", body.getValue("voucherId").jsonPrimitive.content)
+        assertEquals(false, body.containsKey("code"))
+        assertEquals(false, body.containsKey("acceptedTermsVersion"))
+    }
+
     @Test fun `HA-70b Terms conflict exposes only the authoritative current Terms version`() = runBlocking {
         replies.add(Response(409,
             """{"error":"terms_required","currentTermsVersion":"2026-12-17"}"""))

@@ -33,6 +33,8 @@ internal fun creditsLoadError(statusCode: Int?): String =
 
 data class VoucherRedemptionState(
     val code: String = "",
+    /** HA-48: the waiting voucher this page redeems by id, in place of a typed code. */
+    val voucher: com.piyushdoorwar.ahaarly.core.credits.WaitingVoucher? = null,
     val submitting: Boolean = false,
     val receipt: VoucherRedemptionReceipt? = null,
     val error: String? = null,
@@ -49,6 +51,10 @@ data class VoucherRedemptionState(
         )
 
     fun started(): VoucherRedemptionState = copy(submitting = true, error = null, termsVersionConflict = false)
+
+    /** HA-48: ready to redeem one waiting voucher, with a fresh idempotency key. */
+    fun forVoucher(waiting: com.piyushdoorwar.ahaarly.core.credits.WaitingVoucher): VoucherRedemptionState =
+        VoucherRedemptionState(voucher = waiting)
 
     fun succeeded(receipt: VoucherRedemptionReceipt): VoucherRedemptionState =
         copy(code = "", submitting = false, receipt = receipt, error = null, termsVersionConflict = false)

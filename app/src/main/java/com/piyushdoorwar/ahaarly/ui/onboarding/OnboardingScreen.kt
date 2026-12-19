@@ -199,7 +199,11 @@ fun OnboardingScreen(
         }
         OnboardingStep.PERMISSIONS -> PermissionsStep(progress, account, vm, signOutAction)
         OnboardingStep.BACKUP -> BackupStep(progress, account, vm, backup, signOutAction, onRestored)
-        OnboardingStep.CREDITS -> CreditsStep(progress, vm, settings, signOutAction) { voucher = true }
+        OnboardingStep.CREDITS -> CreditsStep(progress, vm, settings, signOutAction) { waiting ->
+            // HA-48: with a voucher waiting for this account, Redeem voucher opens the page for it.
+            if (waiting != null) settings.selectWaitingVoucher(waiting) else settings.clearVoucherRedemption()
+            voucher = true
+        }
         OnboardingStep.DONE -> {
             BackHandler { onFinished() }
             // LK-63: the end of setup is one of the five moments: the confirm haptic and, once on this
@@ -378,7 +382,7 @@ private fun BackupStep(progress: OnboardingProgress, account: SignedInAccount, v
 
 @Composable
 private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, settings: SettingsViewModel,
-    topAction: (@Composable () -> Unit)?, onRedeem: () -> Unit) {
+    topAction: (@Composable () -> Unit)?, onRedeem: (com.piyushdoorwar.ahaarly.core.credits.WaitingVoucher?) -> Unit) {
     val credits by settings.credits.collectAsStateWithLifecycle()
     var gaveUp by rememberSaveable { mutableStateOf(false) }
     // ON-08: ask for the account and credits sync once, and stop waiting after 10 seconds without an error screen.
@@ -388,8 +392,10 @@ private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, s
         gaveUp = true
     }
     val loaded = credits.summary != null
+    val waiting = credits.summary?.waitingVouchers?.firstOrNull()?.takeIf { !progress.creditsRedeemed }
     val text = when {
         progress.creditsRedeemed -> "Voucher redeemed. Credits added."
+        waiting != null -> "A voucher for ${waiting.credits} credits is waiting for you."
         loaded -> if ((credits.summary?.balanceCredits ?: 0) > 0) "You have credits." else "You have no credits yet."
         gaveUp || credits.error != null -> OnboardingProgress.CREDITS_UNAVAILABLE
         else -> "Checking your credits…"
@@ -398,7 +404,7 @@ private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, s
         actions = {
             if (progress.creditsRedeemed) Primary("Continue") { vm.advance(StepMark.DONE) }
             else {
-                Primary("Redeem voucher", onClick = onRedeem)
+                Primary("Redeem voucher") { onRedeem(waiting) }
                 Skip("Skip") { vm.advance(StepMark.SKIPPED) }
             }
         }) {

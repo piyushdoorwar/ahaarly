@@ -145,11 +145,22 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         _voucherRedemption.value = _voucherRedemption.value.withCode(code)
     }
 
+    /**
+     * HA-48: Redeem on a waiting voucher opens its page. When the account has already accepted the
+     * current Terms the tap is the redemption, so it starts at once; otherwise the page asks first.
+     */
+    fun selectWaitingVoucher(voucher: com.piyushdoorwar.ahaarly.core.credits.WaitingVoucher) {
+        if (_voucherRedemption.value.submitting) return
+        _voucherRedemption.value = VoucherRedemptionState().forVoucher(voucher)
+        if (credits.value.summary?.termsAccepted == true) redeemVoucher(acceptedTermsVersion = null)
+    }
+
     fun redeemVoucher(acceptedTermsVersion: String?) {
         val currentRedemption = _voucherRedemption.value
         val code = currentRedemption.code
+        val waiting = currentRedemption.voucher
         if (currentRedemption.submitting || currentRedemption.receipt != null) return
-        if (code.isBlank()) {
+        if (waiting == null && code.isBlank()) {
             _voucherRedemption.value = currentRedemption.failed("Enter a voucher code.")
             return
         }
@@ -164,7 +175,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     _voucherRedemption.value = _voucherRedemption.value.failed("Sign in again to redeem a voucher.")
                     return@launch
                 }
-                val receipt = container.authClient.redeemVoucher(session, code, acceptedTermsVersion, currentRedemption.requestId)
+                val receipt = container.authClient.redeemVoucher(
+                    session, code, acceptedTermsVersion, currentRedemption.requestId, voucherId = waiting?.id)
                 if (container.settings.values.first().creditsScope != scope) return@launch
                 _voucherRedemption.value = _voucherRedemption.value.succeeded(receipt)
                 _credits.value = _credits.value.copy(
@@ -174,6 +186,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                         balanceMicro = null,
                         currentTermsVersion = receipt.acceptedTermsVersion,
                         termsAccepted = true,
+                        // HA-48: the redeemed voucher leaves the waiting list before the refresh lands.
+                        waitingVouchers = _credits.value.summary?.waitingVouchers.orEmpty().filterNot { it.id == waiting?.id },
                     ),
                     loading = false,
                     error = null,
@@ -207,7 +221,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } catch (_: Exception) {
                 _voucherRedemption.value = _voucherRedemption.value.failed(
-                    "Couldn't redeem the voucher. Your code is still here; retry when online.",
+                    if (waiting != null) "Couldn't redeem the voucher. Retry when online."
+                    else "Couldn't redeem the voucher. Your code is still here; retry when online.",
                 )
             }
         }

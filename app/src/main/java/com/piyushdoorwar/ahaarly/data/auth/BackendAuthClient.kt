@@ -109,11 +109,17 @@ class BackendAuthClient internal constructor(
 
     suspend fun redeemVoucher(
         sessionToken: String,
-        code: String,
+        code: String?,
         acceptedTermsVersion: String?,
         requestId: String? = null,
+        voucherId: String? = null,
     ): VoucherRedemptionReceipt = withContext(Dispatchers.IO) {
-        val body = Json.encodeToString(VoucherRedemptionRequest(code, acceptedTermsVersion))
+        // HA-48: a waiting voucher is redeemed by its id; the code stays out of the body then.
+        val body = Json.encodeToString(VoucherRedemptionRequest(
+            code = code.takeIf { voucherId == null },
+            acceptedTermsVersion = acceptedTermsVersion,
+            voucherId = voucherId,
+        ))
         VoucherRedemptionReceipt.decode(request(
             method = "POST",
             path = "/api/credits/vouchers/redeem",

@@ -5,7 +5,7 @@ import java.time.Instant
 /** NV-12: what the chat header's credits ring shows. */
 enum class CreditsRingState { Unknown, None, Low, Ok }
 
-data class CreditsRing(val state: CreditsRingState, val percent: Int?, val label: String)
+data class CreditsRing(val state: CreditsRingState, val percent: Int?, val label: String, val voucherWaiting: Boolean = false)
 
 /**
  * NV-12: the share of credits left is the balance (after holds and debt) over the granted total
@@ -22,9 +22,12 @@ fun creditsRing(summary: CreditsSummary?, now: Instant = Instant.now()): Credits
     }
     val granted = activeLots.sumOf { it.initialMicro ?: it.remainingMicro }
     val percent = if (granted > 0 && balance > 0) (balance * 100 / granted).coerceIn(0L, 100L).toInt() else 0
+    // HA-48: a voucher assigned to this account adds a dot and ", voucher waiting" to the label.
+    val waiting = summary.waitingVouchers.isNotEmpty()
+    val more = if (waiting) ", voucher waiting" else ""
     return when {
-        percent <= 0 -> CreditsRing(CreditsRingState.None, 0, "Credits: none left. Open Credits")
-        percent <= 10 -> CreditsRing(CreditsRingState.Low, percent, "Credits: $percent% left, running low. Open Credits")
-        else -> CreditsRing(CreditsRingState.Ok, percent, "Credits: $percent% left. Open Credits")
+        percent <= 0 -> CreditsRing(CreditsRingState.None, 0, "Credits: none left$more. Open Credits", waiting)
+        percent <= 10 -> CreditsRing(CreditsRingState.Low, percent, "Credits: $percent% left, running low$more. Open Credits", waiting)
+        else -> CreditsRing(CreditsRingState.Ok, percent, "Credits: $percent% left$more. Open Credits", waiting)
     }
 }
