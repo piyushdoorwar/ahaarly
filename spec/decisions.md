@@ -2632,3 +2632,21 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   home page drops the website-build update copy. Architecture: platform diagram and README
   show the on-device Google Play boundary; the website no longer serves an updater.
 
+## 2026-12-19 Every new version is a required update; Download opens Google Play (UP-14, UP-Q1)
+
+- Operator answer to UP-Q1 and the required-update question: updates come from Google Play
+  only, and every new release gets a pop-up that has to be completed, so that no one runs a
+  build many versions behind an API that has moved on.
+- Decision: UP-14. Any newer version that Play reports for this phone opens a full-screen
+  Update Ahaarly screen and Play's immediate update, with no Later; cancel or failure keeps
+  the screen with Update; no Play answer never blocks. The check runs on every start and
+  foreground. The flexible banner of UP-13 3 is removed. The home page's Download buttons
+  open the Play listing; the Releases page keeps its APK history until UP-Q2 is settled.
+- Gaps the implementer filled: a release reaches each phone through Play on Play's schedule,
+  so the server gate (`min_supported`, UP-10) remains the real protection for an
+  incompatible API; offline with a known update still blocks; the Play listing is only
+  visible to testers until open testing (M10c), so the website's button opens a page most
+  visitors cannot install from until then.
+- Terms impact: none beyond UP-13. Privacy Policy: one sentence. Architecture: label of the
+  Play boundary only.
+

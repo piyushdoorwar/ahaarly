@@ -42,10 +42,11 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
     Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,
     rendered once to `social-card.png`, pinned in the public guard, RL-10).
-- SU-03 The Download button and version label come from `latest.json` (SU-05). The button
-  links to the site's own copy, `/downloads/ahaarly-<version>.apk`, built from the
-  manifest's version, not to `apk_url`. If the manifest cannot be loaded, the button falls
-  back to the Releases page (`/releases/`).
+- SU-03 The home page's Download buttons open the Google Play listing (UP-14 6, 2026-12-19).
+  The Releases page's Download button and version label still come from `latest.json`
+  (SU-05) and link the site's own copy, `/downloads/ahaarly-<version>.apk`, built from the
+  manifest's version, not to `apk_url`; if the manifest cannot be loaded, that button falls
+  back to the release list.
 - SU-04 The site sets no cookies and collects nothing about visitors beyond Cloudflare Web
   Analytics: the cookieless beacon (`static.cloudflareinsights.com`) on every page except
   the 404, which counts page views, referrers, country and browser in aggregate, with no
@@ -202,8 +203,8 @@ release, the in-app update downloads the APK from the GitHub release instead of 
      app no longer reads the manifest minimum.
   3. The release workflow keeps publishing `latest.json` and the APK asset: installed
      v0.22.x site builds still read them to reach this release, the backend reads the
-     manifest for `min_supported` (UP-10), and the website's Download button links the APK.
-     What the Download button and `site` installs become later stays open (UP-Q1).
+     manifest for `min_supported` (UP-10), and the Releases page lists the APK. The home
+     page's Download buttons open Google Play (UP-14 6, UP-Q1 answered 2026-12-19).
   4. Update the Privacy Policy (the daily version-file check goes away), the specs, the
      telemetry notes and the architecture diagrams (ARCH-01: the GitHub download path
      leaves the update data flow) in the same change. The Terms already name Google; they
@@ -212,7 +213,8 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   manifest parser or APK installer remains in either flavor; the `426` notice opens the right
   place per flavor.)*
 
-- UP-13 **Decided 2026-12-19, implemented with UP-12 (CI and device acceptance pending): the `play` flavor offers the update
+- UP-13 **Decided 2026-12-19, implemented with UP-12 (CI and device acceptance pending); items
+  2, 3 and 5 are replaced by UP-14: the `play` flavor offers the update
   inside the app through Google Play's In-App Updates API.** I installed from Play, saw no
   update option, and the update arrives only when I open the Play Store. The `play` flavor
   asks Play whether a newer version exists and, if so, lets me update without leaving Ahaarly.
@@ -264,6 +266,55 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   `REQUEST_INSTALL_PACKAGES` and the `site` APK has no Play update classes. Device: with an
   older build installed from Play and a newer one on the internal track, open the app, see
   the banner, update, restart and keep existing data.)*
+
+- UP-14 **Every new version is a required update (operator 2026-12-19). Replaces UP-13 2's
+  24-hour cadence, UP-13 3 (the flexible banner, Later and Restart) and UP-13 5's flexible
+  statuses; UP-13 1, 4, 6 and 7 stand. Planned, built with this change.** "I don't want
+  people who are running the app 10 versions behind and then the API becomes backward
+  incompatible. Every time we do an update, they get a pop-up to update and they have to go
+  through that."
+  1. **When.** The `play` flavor asks Play on every app start and every return to the
+     foreground, and on demand from Settings > About. The check reads Play on the phone and
+     sends nothing to Ahaarly.
+  2. **Blocking.** When Play reports a newer version (`UPDATE_AVAILABLE`, or an update
+     already in progress), a full-screen **Update Ahaarly** screen takes the place of the
+     app ("A new version of Ahaarly is ready. Update to keep using the app.") and starts
+     Play's immediate update. The update must finish before the app is used. There is no
+     Later and no flexible download. Play installs the new version and reopens Ahaarly;
+     local data stays.
+  3. **Cancelled or failed.** If I close Play's update screen or it fails, the Update Ahaarly
+     screen stays, says "Update cancelled" or "Update could not be installed", and **Update**
+     starts Play's update again. If Play does not allow an immediate update for that version,
+     **Update** opens the app's Play listing instead.
+  4. **Gaps, decided by the implementer (2026-12-19).**
+     - Play only knows about a release once it has reached this phone (staged rollout,
+       track membership and Play's own refresh can delay that). Until then the app runs.
+     - A build that Play cannot answer for (a debug build, a sideload, a phone without Play,
+       or an error from Play) is never blocked by this rule.
+     - With a newer version known and no connection, the screen still blocks, because the
+       rule is that a known update is installed before use; Play's update fails until the
+       phone is online.
+     - This rule does not protect the API by itself. The server gate stays the guarantee
+       (UP-10): a release that breaks older clients also raises `min_supported`, so the API
+       answers `426` to any build that Play has not updated yet.
+  5. **Settings > About (`play`).** The Version row shows "Checking for updates…", "Up to
+     date", "Could not check for updates" or "Update required", with the refresh icon.
+  6. **Website.** Every Download button on the home page opens the Google Play listing
+     ("Get it on Google Play"); the install steps describe installing from Google Play.
+     The website no longer offers the APK as the way to install (UP-Q1, 2026-12-19). The
+     Releases page keeps its history and APK files for now; removing the `site` APK from the
+     release workflow and the Releases page is a separate change (UP-Q2). Phones that
+     installed the `site` APK get no prompt; they see the Play listing on the website.
+  7. **Impact.** Terms: none beyond UP-13 (section 10 names Google Play). Privacy Policy:
+     the App updates text says each new version must be installed before use. Site: the
+     Download buttons and install steps. Architecture: the Play boundary is already drawn;
+     its label changes from a flexible banner to a required update. Telemetry: `update_action`
+     keeps `available`, `installed`, `cancelled` and `failed`.
+  *(test: any newer version from Play routes to the immediate update, or to the listing when
+  immediate is not allowed; no update, no Play or an error never blocks; the check runs on
+  every start and foreground; a cancelled or failed update keeps the screen with Update;
+  Settings statuses. Device: with an older build from Play and a newer one on the internal
+  track, open the app, see Update Ahaarly, update, and keep existing data.)*
 
 - UP-10 **The site APK carries phone CPU libraries only.** Measured 2026-12-17 on the
   v0.19.2 sources: the universal site release APK is 77.99 MB, of which the ML Kit OCR and

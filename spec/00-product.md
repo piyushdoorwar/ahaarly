@@ -93,7 +93,7 @@ passing.
 | M10 | Play closed test | At least 12 testers opted in for 14 consecutive days (the Play rule for new personal developer accounts; check the current wording before starting); crashes and ANRs from the test are fixed |
 | M10b | Play Billing credit packs (spec 24 phase 2), built during the closed test | Pack prices confirmed (HA-Q1); the Play payments profile is set up; on the closed track, a license tester buys each pack, logs a meal, and sees the balance drop; a refunded test purchase claws back its credits (HA-57) |
 | M10c | Open beta in India | Open testing on Play, available in India only, with a tester cap; the server account cap and waitlist (GA-09..GA-11) live; credit packs on sale (M10b); the load test (PB-11), alerts (PB-12) and Cloudflare Tunnel health alerts (PB-L1) done |
-| M11 | Play production | Moved to production once the open beta shows the VM, review time and budget can take more users; the account cap stays as a safety valve; the site keeps serving the APK build, which uses vouchers only (HA-50) |
+| M11 | Play production | Moved to production once the open beta shows the VM, review time and budget can take more users; the account cap stays as a safety valve; the website links the Play listing and no longer offers the APK as the way to install (UP-14); the `site` build uses vouchers only (HA-50) |
 
 ## Risks
 
