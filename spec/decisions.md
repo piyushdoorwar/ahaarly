@@ -2597,3 +2597,16 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   stored replies show the new line without any data migration. Enter manually, From your
   meal plan and Read from label are unchanged for now and tracked as MP-Q-LINE. Terms impact:
   none (wording and layout only). Architecture impact: none. Code is not built yet.
+
+## 2026-12-19 All local logging replies are the same quiet done-line (MP-73, LK-10, MP-Q-LINE)
+
+- Decision: the operator answered MP-Q-LINE with "match all". Select food, Enter manually,
+  Add to today's log and a label turn now all reply with one quiet done-line ("From My
+  Foods", "Entered by you", "From your meal plan", "Read from label") in the style of
+  "Checked your saved foods", without "Review before saving"; the proposal card stays the
+  review and the only write gate (CF-11). MP-Q-LINE is closed.
+- Code gaps to close when this is built: `ChosenFood.SAVED_REPLY` and `MANUAL_REPLY`, the
+  meal-plan reply in `DayChatRepository`, the browser preview texts in `ui-preview`
+  (`demo.js`, `app.js`, `management-review.test.js`); the label reply already reads "Read
+  from label" in the app and only the preview adds the sentence. Terms impact: none.
+  Architecture impact: none. Not built yet.

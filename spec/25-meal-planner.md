@@ -304,14 +304,14 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   reads in the chat like any other meal: my message, then Ahaarly's reply with a proposal
   card, saved in the chat's history and its backups like a barcode turn (BC-09). My message
   is the amount, unit and name, for example "1 bowl Homemade dal". The reply is local text
-  with no AI. For Select food it is the one quiet line "From My Foods" with the done glyph,
-  drawn exactly like "Checked your saved foods" (30 LK-10: `labelMedium`, `muted`, IC-05
-  done glyph, no sentence under it), so a food chosen from My Foods and a food Claude found
-  there read the same. The old sentence "From My Foods. Review before saving." is gone; the
-  review is still the proposal card below the line, which only Confirm turns into a write
-  (CF-11). A chat saved earlier with the old sentence shows the new line (display only, no
-  migration of stored text). Enter manually keeps "Entered by you. Review before saving."
-  until the operator says otherwise (open question MP-Q-LINE). The proposal card is the same card a Claude
+  with no AI, and it is always one quiet line with the done glyph, drawn exactly like
+  "Checked your saved foods" (30 LK-10: `labelMedium`, `muted`, IC-05 done glyph, no sentence
+  under it): "From My Foods" for Select food, "Entered by you" for Enter manually, "From
+  your meal plan" for Add to today's log (MP-58) and "Read from label" for a label turn
+  (28), so every local way of logging reads the same as a food Claude found. The old
+  sentences ending "Review before saving." are gone; the review is still the proposal card
+  below the line, which only Confirm turns into a write (CF-11). A chat saved earlier with
+  an old sentence shows the new line (display only, no migration of stored text). The proposal card is the same card a Claude
   reply gets (CF-01..CF-04, CF-11): I can edit, remove or confirm rows, and only Confirm
   writes to Health Connect with `source = my_food` or `manual`. The turn is a local turn,
   so it is never sent to Claude as a request, never counted in usage and never reported
@@ -321,7 +321,7 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   *(test: MP-73 a Select food turn stores the user text, the local reply and one proposal
   row with `my_food`, and makes no Claude request; the reply is drawn as the finished-step
   line "From My Foods" with the done glyph and an old stored "From My Foods. Review before
-  saving." draws the same line)*
+  saving." draws the same line; the four local replies are the four lines above)*
 - MP-71 **The planner chat looks like the food chat.** The Meal plan tab's chat (MP-62)
   uses the same message bubbles, spacing, rounded composer, send button, progress row and
   inline error with Retry as the day chat (DC-07, DC-08, spec 30), so the two read as one
