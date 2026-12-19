@@ -1,12 +1,30 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.Role
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.ui.components.DialogHeader
+import com.piyushdoorwar.ahaarly.ui.components.pressFeel
+import com.piyushdoorwar.ahaarly.ui.components.staggerIn
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -27,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
-import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.foods.number
@@ -99,24 +116,72 @@ private fun SavedServingDialog(
     }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
+/**
+ * LK-72: "Choose a saved food" is a bottom sheet that opens at half height and drags to full
+ * height, with search pinned at the top. Each 56dp row shows the lettered tile, name, serving and
+ * kcal. On first open the visible rows fade in 20ms apart (at most eight). Choosing a food
+ * highlights its row, the sheet leaves, and the proposal card grows in (LK-68). Search, selection
+ * and focus rules are unchanged.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SavedFoodPicker(foods: List<FoodReference>, onDismiss: () -> Unit, onPick: (FoodReference) -> Unit) {
+    val colors = LocalAhaarlyColors.current
     var query by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Choose a saved food") }, text = {
-        Column {
-            OutlinedTextField(query, { query = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Search My Foods") }, singleLine = true)
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                val list = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(folded(query)) }
-                if (foods.isEmpty()) Text("No saved foods yet. Save one in My Foods first.", Modifier.padding(top = AhaarlySpacing.s))
-                else if (list.isEmpty()) Text("No matching saved foods.", Modifier.padding(top = AhaarlySpacing.s))
-                list.forEach { menu -> SavedFoodPickerRow(menu.food.label) { onPick(menu) } }
+    var chosen by remember { mutableStateOf<String?>(null) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = colors.surface, contentColor = colors.ink) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            Column(Modifier.padding(horizontal = AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                DialogHeader("Choose a saved food", onDismiss)
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(),
+                    label = { Text("Search My Foods") }, singleLine = true)
+            }
+            val list = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(folded(query)) }
+            LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = AhaarlySpacing.s)) {
+                if (foods.isEmpty()) item { Text("No saved foods yet. Save one in My Foods first.", Modifier.padding(AhaarlySpacing.l)) }
+                else if (list.isEmpty()) item { Text("No matching saved foods.", Modifier.padding(AhaarlySpacing.l)) }
+                itemsIndexed(list, key = { _, ref -> ref.id }) { index, menu ->
+                    SavedFoodPickerRow(menu.food.label, food = menu.food, highlighted = chosen == menu.id,
+                        modifier = Modifier.staggerIn(query.isEmpty(), index, AhaarlyMotion.PICKER_STAGGER, 8)) {
+                        if (chosen != null) return@SavedFoodPickerRow
+                        chosen = menu.id
+                        scope.launch {
+                            sheet.hide()
+                            onPick(menu)
+                        }
+                    }
+                }
             }
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+    }
 }
 
-/** LK-22: one full-width target per saved food, including long wrapping names. */
+/** LK-22, LK-72: one full-width 56dp target per saved food, including long wrapping names. */
 @Composable
-internal fun SavedFoodPickerRow(label: String, onPick: () -> Unit) {
-    ActionSheetRow(title = label, horizontalInset = AhaarlySpacing.s, onClick = onPick)
+internal fun SavedFoodPickerRow(
+    label: String, modifier: Modifier = Modifier, food: MyFood? = null, highlighted: Boolean = false, onPick: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp).pressFeel(interaction)
+            .background(if (highlighted) colors.primaryTint else colors.surface)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onPick)
+            .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FoodInitialTile(food?.name ?: label)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+            food?.serving?.takeIf(String::isNotBlank)?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+            }
+        }
+        food?.nutrients?.get("kcal")?.let {
+            Text("${displayAmount(it, "kcal")} kcal", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = colors.ink)
+        }
+    }
 }

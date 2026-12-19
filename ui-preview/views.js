@@ -1761,8 +1761,9 @@ const Ahaarly = (() => {
       case "pickFood": {
         const query = (draft.query || "").toLowerCase();
         const list = s.foods.filter(f => [f.name, f.brand, f.aliases].join(" ").toLowerCase().includes(query));
+        // LK-72: a bottom sheet at half height that drags to full, with search pinned at the top.
         return modal("Choose a saved food", [field("Search My Foods", "query", draft.query || "", "search"), node("filter", { key: "query" },
-          [list.length ? list.map(f => foodRow(f, open("serving", { id: f.id }),s.settings)) : t("No matching saved foods.")]), cancel()]);
+          [list.length ? list.map(f => foodRow(f, open("serving", { id: f.id }),s.settings)) : t("No matching saved foods.")]), cancel()], "sheet picker-sheet");
       }
       case "serving": {
         const f = s.foods.find(item => item.id === data.id) || product;

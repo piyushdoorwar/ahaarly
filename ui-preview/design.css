@@ -478,3 +478,32 @@ button.onb-row {cursor:pointer;}
 @keyframes photo-land { from { opacity: 0; scale: 2.5; } to { opacity: 1; scale: 1; } }
 #app .photo-view .photo-viewport { touch-action: none; }
 @media (prefers-reduced-motion: reduce) { #app .photo-attachment.is-landing { animation: none; } }
+
+/* LK-77: sheets rise with the scrim (300ms, decelerate) and leave faster (200ms, accelerate, in
+   app.js); dialogs fade and scale from 0.95 (200ms). */
+#app .overlay.is-opening { animation: scrim-in var(--motion-sheet) var(--ease-enter) both; }
+#app .overlay.is-opening:is(.sheet, .capture-sheet) > .dialog { animation: sheet-rise var(--motion-sheet) var(--ease-enter) both; }
+#app .overlay.is-opening:is(.alert, :not(.sheet, .capture-sheet, .drawer, .context, .photo-view)) > .dialog { animation: dialog-in var(--motion-quick) var(--ease-enter) both; }
+@keyframes scrim-in { from { background-color: transparent; } }
+@keyframes sheet-rise { from { translate: 0 100%; } to { translate: 0 0; } }
+@keyframes dialog-in { from { opacity: 0; scale: .95; } to { opacity: 1; scale: 1; } }
+/* LK-72: the saved-food picker opens at half height and drags to full; search stays pinned. */
+#app .overlay.picker-sheet > .dialog { height: 50%; max-height: 92%; transition: height var(--motion-sheet) var(--ease-standard); }
+#app .overlay.picker-sheet.is-expanded > .dialog { height: 92%; }
+#app .overlay.picker-sheet .dialog-body > .field:first-child { position: sticky; top: calc(-1 * var(--space-s)); z-index: 1; background: var(--surface); padding-block: var(--space-s); }
+#app .picker-sheet [data-filter] > * { min-height: 56px; }
+#app .picker-sheet .is-chosen, #app .picker-sheet .is-chosen .saved-food { background: var(--primaryTint); }
+#app .sheet-handle { display: grid; place-items: center; width: 100%; min-height: 24px; padding: 0; border: 0; background: transparent; touch-action: none; }
+#app .sheet-handle > span { width: 32px; height: 4px; border-radius: 999px; background: var(--borderStrong); }
+#app .overlay.picker-sheet.is-opening [data-filter] > * { animation: turn-replied var(--motion-quick) var(--ease-enter) both; }
+#app .overlay.picker-sheet.is-opening [data-filter] > :nth-child(2) { animation-delay: 20ms; }
+#app .overlay.picker-sheet.is-opening [data-filter] > :nth-child(3) { animation-delay: 40ms; }
+#app .overlay.picker-sheet.is-opening [data-filter] > :nth-child(4) { animation-delay: 60ms; }
+#app .overlay.picker-sheet.is-opening [data-filter] > :nth-child(5) { animation-delay: 80ms; }
+#app .overlay.picker-sheet.is-opening [data-filter] > :nth-child(6) { animation-delay: 100ms; }
+#app .overlay.picker-sheet.is-opening [data-filter] > :nth-child(7) { animation-delay: 120ms; }
+#app .overlay.picker-sheet.is-opening [data-filter] > :nth-child(n+8) { animation-delay: 140ms; }
+@media (prefers-reduced-motion: reduce) {
+  #app .overlay.is-opening, #app .overlay.is-opening > .dialog, #app .overlay.picker-sheet.is-opening [data-filter] > * { animation: none; }
+  #app .overlay.picker-sheet > .dialog { transition: none; }
+}

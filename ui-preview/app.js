@@ -143,6 +143,21 @@ function landing(src) {
   ui.landingPhotos = list.filter(item => item !== src);
   return true;
 }
+// LK-72, LK-77: the open sheet slides away, then the action runs; never during reduced motion.
+let leavingSheet = false;
+function leaveSheet(action, highlight = false) {
+  if (leavingSheet) { leavingSheet = false; return false; }
+  const shade = app.querySelector(".overlay.sheet:not(.photo-view), .overlay.capture-sheet");
+  const dialog = shade?.querySelector(".dialog");
+  if (!shade || !dialog || Motion.reduced() || (ui.overlayHistory?.length && !highlight)) return false;
+  if (highlight) (focusOrigin || document.activeElement)?.closest?.(".saved-food, .saved-food-insight-row")?.classList.add("is-chosen");
+  const run = () => { leavingSheet = true; if (action[0] === "open") ui.pickerExpanded = false; dispatch(action); };
+  shade.animate([{ backgroundColor: getComputedStyle(shade).backgroundColor }, { backgroundColor: "transparent" }],
+    { duration: Motion.ms.quick, easing: Motion.ease.exit, fill: "forwards" });
+  dialog.animate([{ translate: "0 0" }, { translate: "0 100%" }], { duration: Motion.ms.quick, easing: Motion.ease.exit, fill: "forwards" })
+    .finished.then(run, run);
+  return true;
+}
 // LK-71: grow the viewer from its thumbnail, shrink it back on close, and drag down to dismiss.
 function photoParts() {
   const overlay = app.querySelector(".overlay.photo-view");
@@ -1029,8 +1044,25 @@ function composer(d) {
     reason
   ]);
 }
+// LK-77: which overlay was drawn last, so a new sheet or dialog enters once.
+let drawnOverlay = null;
 function overlayLayer(overlay, id) {
   const shade = el("div", "overlay " + overlay.kind);
+  if (id !== drawnOverlay) shade.classList.add("is-opening");
+  if (String(overlay.kind).includes("picker-sheet")) {
+    // LK-72: opens at half height; the handle (or a drag on it) takes it to full height.
+    if (ui.pickerExpanded) shade.classList.add("is-expanded");
+    const handle = act("sheet-handle", ui.pickerExpanded ? "Show less" : "Show more", ["togglePickerHeight"], [el("span", "")]);
+    let start = null;
+    handle.addEventListener("pointerdown", event => { start = event.clientY; });
+    handle.addEventListener("pointerup", event => {
+      if (start == null) return;
+      const moved = event.clientY - start; start = null;
+      if (Math.abs(moved) > 24) { event.preventDefault(); if ((moved < 0) !== !!ui.pickerExpanded) dispatch(["togglePickerHeight"]); else if (moved > 0) dispatch(["close"]); }
+    });
+    shade.dataset.handle = "";
+    shade.append(handle);
+  }
   const dialog = el("section", "dialog");
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-label", overlay.title || (overlay.kind === "drawer" ? "Chat menu" : "Actions"));
@@ -1055,6 +1087,7 @@ function overlayLayer(overlay, id) {
   add(dialog, [body, pinned&&add(el("footer","review-action-footer"),[block(last)]),
     overlay.footer && add(el("footer", "drawer-footer"), overlay.footer.flat(Infinity).filter(Boolean).map(block))]);
   shade.append(dialog);
+  if (shade.dataset.handle !== undefined) dialog.prepend(shade.querySelector(".sheet-handle"));
   shade.addEventListener("click", event => { if (event.target === shade && !overlay.noOutside) dispatch(["close"]); });
   return shade;
 }
@@ -1265,6 +1298,7 @@ function draw() {
   }
   countUpTotals();
   growPhoto();
+  drawnOverlay = ui.modal?.id || null;
   if (pendingFocus) {
     const requested = pendingFocus;
     pendingFocus = null;
@@ -2417,6 +2451,11 @@ function dispatch(action) {
   const [id, a, b, replace] = action;
   // LK-71: the viewer shrinks back into its thumbnail before it closes; nothing redraws meanwhile.
   if (id === "close" && ui.modal?.id === "photo" && shrinkPhoto()) return;
+  // LK-72: choosing a saved food highlights its row and the sheet leaves before the next step.
+  if (id === "open" && a === "serving" && ui.modal?.id === "pickFood" && leaveSheet(action, true)) return;
+  // LK-77: a sheet closes faster than it opened (200ms, accelerate).
+  if (id === "close" && leaveSheet(action)) return;
+  if (id === "togglePickerHeight") { ui.pickerExpanded = !ui.pickerExpanded; draw(); return; }
   if (id.startsWith("onb") && ui.onboarding && onbAction(id, a, b)) { draw(); return; }
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;

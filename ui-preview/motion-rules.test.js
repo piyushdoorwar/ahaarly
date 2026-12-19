@@ -72,3 +72,22 @@ test("LK-70 and LK-71 the shutter scales to 0.9, photos land, the viewer grows a
   assert.match(app,/Motion\.choose\("shared", \{ reducedMotion: Motion\.reduced\(\), lowEndDevice: Motion\.lowEnd\(\) \}\)/);
   assert.match(app,/if \(id === "close" && ui\.modal\?\.id === "photo" && shrinkPhoto\(\)\) return;/);
 });
+
+test("LK-72 the saved-food picker is a half-height sheet with pinned search and 20ms row stagger",()=>{
+  const app=read("app.js"),views=read("views.js");
+  assert.match(views,/cancel\(\)\], "sheet picker-sheet"\);/);
+  assert.match(css,/\.overlay\.picker-sheet > \.dialog \{ height: 50%;/);
+  assert.match(css,/\.overlay\.picker-sheet\.is-expanded > \.dialog \{ height: 92%; \}/);
+  assert.match(css,/\.dialog-body > \.field:first-child \{ position: sticky;/);
+  assert.match(css,/\[data-filter\] > :nth-child\(2\) \{ animation-delay: 20ms; \}/);
+  assert.match(css,/\[data-filter\] > :nth-child\(n\+8\) \{ animation-delay: 140ms; \}/,"the stagger stops after eight rows");
+  assert.match(app,/ui\.modal\?\.id === "pickFood" && leaveSheet\(action, true\)/);
+});
+
+test("LK-77 sheets rise in 300ms and leave in 200ms; dialogs fade and scale from 0.95",()=>{
+  const app=read("app.js");
+  assert.match(css,/> \.dialog \{ animation: sheet-rise var\(--motion-sheet\) var\(--ease-enter\) both; \}/);
+  assert.match(css,/@keyframes dialog-in \{ from \{ opacity: 0; scale: \.95; \}/);
+  assert.match(app,/duration: Motion\.ms\.quick, easing: Motion\.ease\.exit/);
+  assert.match(app,/if \(id !== drawnOverlay\) shade\.classList\.add\("is-opening"\);/);
+});
