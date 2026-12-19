@@ -329,6 +329,9 @@ an operator decision that can be overruled (`decisions.md` 2026-12-19).
 - **Architecture impact (ARCH-01).** None: no new service, store, dependency or trust
   boundary. The address is one more column on the existing voucher row, and waiting
   vouchers come back in the existing credits summary.
+- **Implementation (2026-12-19).** Built in the backend (migration `AssignedVouchers`), admin,
+  `ui-preview/` (Connections > Voucher waiting) and the app. Pending: deploying the migration,
+  and checking on a phone the one-tap redemption, the ring's dot and the setup step.
 
 ## Google Play Billing (phase 2)
 
