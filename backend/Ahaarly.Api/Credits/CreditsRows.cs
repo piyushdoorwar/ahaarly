@@ -156,6 +156,8 @@ internal sealed class CreditVoucher : TrackedRow
     public string? RevokedBy { get; set; }
     public string? RevokeReason { get; set; }
     public string? Note { get; init; }
+    /// <summary>HA-45: normalised email the voucher waits for; null for a plain code. Cleared on account deletion (HA-49).</summary>
+    public string? AssignedEmail { get; set; }
 }
 
 /// <summary>HA-41: one redemption of a voucher by an account. UserId becomes null on account deletion (HA-81).</summary>

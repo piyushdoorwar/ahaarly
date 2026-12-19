@@ -64,8 +64,18 @@ internal static class AdminVoucherEndpoints
         var rows = await db.CreditVouchers.AsNoTracking()
             .OrderByDescending(v => v.CreatedAt).ThenByDescending(v => v.Id)
             .Skip((page - 1) * 50).Take(51).ToArrayAsync(ct);
+        // HA-49: whether an account with each assigned address exists now.
+        var assigned = rows.Where(v => v.AssignedEmail is not null).Select(v => v.AssignedEmail!).Distinct().ToArray();
+        var withAccount = new HashSet<string>(StringComparer.Ordinal);
+        if (assigned.Length > 0)
+        {
+            var emails = await db.Users.AsNoTracking()
+                .Where(u => assigned.Contains(u.Email.ToLower())).Select(u => u.Email).ToListAsync(ct);
+            foreach (var email in emails)
+                withAccount.Add(email.Trim().ToLowerInvariant());
+        }
         return AdminViews.Vouchers(rows, page, db.Now(), vouchers.Configured, abuse.GetPrefixStats(),
-            http.Request.Query["tab"].ToString());
+            http.Request.Query["tab"].ToString(), withAccount);
     }
 
     private static async Task<IResult> Create(HttpContext http, CatalogDb db, VoucherService vouchers,
@@ -97,7 +107,7 @@ internal static class AdminVoucherEndpoints
         }
 
         var result = await vouchers.CreateAsync(db, actor, credits, validity, redeemBy, max,
-            form.Get("note"), ct);
+            form.Get("note"), ct, form.Get("assignedEmail"));
         if (result.Outcome != VoucherCreateOutcome.Created)
             idempotency.Release(actor, "voucher-create", requestId);
         return result.Outcome == VoucherCreateOutcome.Created

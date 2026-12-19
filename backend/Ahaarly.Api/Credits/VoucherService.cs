@@ -30,6 +30,9 @@ internal sealed record VoucherRedeemResult(
     string? CurrentTermsVersion = null,
     int? RetryAfterSeconds = null);
 
+/// <summary>HA-48: a voucher assigned to the signed-in account's email that it can redeem now. Never holds the code.</summary>
+internal sealed record WaitingVoucher(Guid Id, int Credits, int ValidityDays, DateTimeOffset RedeemBy, string CodeLast4);
+
 internal sealed record VoucherPrefixFailureStat(
     string Prefix,
     int FailuresLastHour,
@@ -310,6 +313,79 @@ internal sealed class VoucherService(
             : "INVALID";
     }
 
+    internal const int MaxAssignedEmailLength = 254;
+    internal const string AssignedPrefix = "ASSIGNED";
+    internal const int MaxWaitingVouchers = 10;
+
+    /// <summary>HA-45: trims and lower-cases an email (no Gmail dot or plus folding); null when it is not a plausible address.</summary>
+    internal static string? NormalizeEmail(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+        var email = raw.Trim().ToLowerInvariant();
+        if (email.Length > MaxAssignedEmailLength || email.Any(char.IsWhiteSpace))
+            return null;
+        var at = email.IndexOf('@');
+        if (at <= 0 || at != email.LastIndexOf('@'))
+            return null;
+        var domain = email[(at + 1)..];
+        var dot = domain.IndexOf('.');
+        return dot > 0 && dot < domain.Length - 1 ? email : null;
+    }
+
+    /// <summary>HA-46: vouchers assigned to the account's sign-in email that are active and not yet redeemed by it.</summary>
+    internal static async Task<IReadOnlyList<WaitingVoucher>> ListWaitingAsync(
+        CatalogDb db, Guid userId, DateTimeOffset now, CancellationToken cancellation)
+    {
+        var rawEmail = await db.Users.AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => u.Email).SingleOrDefaultAsync(cancellation);
+        if (NormalizeEmail(rawEmail) is not { } email)
+            return [];
+
+        var candidates = await db.CreditVouchers.AsNoTracking()
+            .Where(v => v.AssignedEmail == email && v.RevokedAt == null && v.RedemptionCount < v.MaxRedemptions)
+            .ToListAsync(cancellation);
+        if (candidates.Count == 0)
+            return [];
+        var ids = candidates.Select(v => v.Id).ToArray();
+        var redeemed = await db.VoucherRedemptions.AsNoTracking()
+            .Where(r => r.UserId == userId && ids.Contains(r.VoucherId))
+            .Select(r => r.VoucherId).ToListAsync(cancellation);
+        // SQLite (tests) cannot compare a DateTimeOffset, so the redeem-by check runs in memory.
+        return candidates
+            .Where(v => v.RedeemBy > now && !redeemed.Contains(v.Id))
+            .OrderBy(v => v.RedeemBy).ThenBy(v => v.Id)
+            .Take(MaxWaitingVouchers)
+            .Select(v => new WaitingVoucher(v.Id, v.Credits, v.ValidityDays, v.RedeemBy, v.CodeLast4))
+            .ToArray();
+    }
+
+    /// <summary>HA-49: on account deletion an assigned voucher loses the address; an unredeemed one is revoked.</summary>
+    internal static async Task ReleaseAssignedOnAccountDeletionInTxAsync(
+        CatalogDb db, string? accountEmail, DateTimeOffset now, CancellationToken cancellation)
+    {
+        if (NormalizeEmail(accountEmail) is not { } email)
+            return;
+        var assigned = await db.CreditVouchers.Where(v => v.AssignedEmail == email).ToListAsync(cancellation);
+        foreach (var voucher in assigned)
+        {
+            voucher.AssignedEmail = null;
+            if (voucher.RevokedAt is null && voucher.RedemptionCount < voucher.MaxRedemptions)
+            {
+                voucher.RevokedAt = now;
+                voucher.RevokedBy = RowActor.System;
+                voucher.RevokeReason = "Assigned account deleted";
+                db.Audit.Add(new CatalogAudit
+                {
+                    Action = "voucher_revoked",
+                    Channel = RowActor.System,
+                    Reason = "Assigned account deleted",
+                    After = JsonSerializer.Serialize(new { voucherId = voucher.Id, last4 = voucher.CodeLast4, assigned = true }),
+                });
+            }
+        }
+    }
+
     internal static string HashNormalizedCode(byte[] pepper, string normalizedCode) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(pepper, Encoding.UTF8.GetBytes(normalizedCode)));
 
@@ -321,10 +397,22 @@ internal sealed class VoucherService(
         DateTimeOffset? redeemBy,
         int maxRedemptions,
         string? note,
-        CancellationToken cancellation)
+        CancellationToken cancellation,
+        string? assignedEmail = null)
     {
         if (VoucherPepper is not { } pepper)
             return new VoucherCreateResult(VoucherCreateOutcome.NotConfigured, Error: "HostedAi:VoucherPepper is not configured.");
+
+        // HA-45: an optional email makes the voucher wait in that account's app; it is single-use.
+        string? normalizedEmail = null;
+        if (!string.IsNullOrWhiteSpace(assignedEmail))
+        {
+            normalizedEmail = NormalizeEmail(assignedEmail);
+            if (normalizedEmail is null)
+                return new VoucherCreateResult(VoucherCreateOutcome.InvalidInput, Error: "Enter a valid email address to assign the voucher to.");
+            if (maxRedemptions != 1)
+                return new VoucherCreateResult(VoucherCreateOutcome.InvalidInput, Error: "A voucher assigned to an email can be redeemed once.");
+        }
 
         if (credits is < 1 or > 1_000)
             return new VoucherCreateResult(VoucherCreateOutcome.InvalidInput, Error: "Credits must be between 1 and 1,000.");
@@ -355,6 +443,7 @@ internal sealed class VoucherService(
             MaxRedemptions = maxRedemptions,
             RedemptionCount = 0,
             Note = trimmedNote,
+            AssignedEmail = normalizedEmail,
         };
         db.CreditVouchers.Add(voucher);
         db.Audit.Add(new CatalogAudit
@@ -370,6 +459,8 @@ internal sealed class VoucherService(
                 validityDays,
                 redeemBy = effectiveRedeemBy,
                 maxRedemptions,
+                // HA-49: the audit records that the voucher is assigned, never the address.
+                assigned = normalizedEmail is not null,
             }),
         });
         await db.SaveChangesAsync(cancellation);
@@ -436,7 +527,8 @@ internal sealed class VoucherService(
         string clientIp,
         string? rawCode,
         string? acceptedTermsVersion,
-        CancellationToken cancellation)
+        CancellationToken cancellation,
+        Guid? voucherId = null)
     {
         if (VoucherPepper is not { } pepper)
             return new VoucherRedeemResult(VoucherRedeemOutcome.ServiceUnavailable);
@@ -454,15 +546,24 @@ internal sealed class VoucherService(
         if (abuseTracker.CheckRetryAfterSeconds(userId, clientIp) is { } retrySeconds)
             return new VoucherRedeemResult(VoucherRedeemOutcome.RateLimited, RetryAfterSeconds: retrySeconds);
 
-        var prefix = ExtractSafePrefix(rawCode);
-        var normalized = NormalizeCode(rawCode);
-        if (normalized is null)
+        // HA-48: a request names either a code or a waiting voucher's id, never both.
+        var byId = voucherId is { } requestedId && requestedId != Guid.Empty;
+        var prefix = byId ? AssignedPrefix : ExtractSafePrefix(rawCode);
+        if (byId && !string.IsNullOrWhiteSpace(rawCode))
+        {
+            abuseTracker.RecordFailure(userId, clientIp, prefix, "malformed");
+            return new VoucherRedeemResult(VoucherRedeemOutcome.Invalid);
+        }
+        var normalized = byId ? null : NormalizeCode(rawCode);
+        if (!byId && normalized is null)
         {
             abuseTracker.RecordFailure(userId, clientIp, prefix, "malformed");
             return new VoucherRedeemResult(VoucherRedeemOutcome.Invalid);
         }
 
-        var hash = HashNormalizedCode(pepper, normalized);
+        var hash = normalized is null ? null : HashNormalizedCode(pepper, normalized);
+        var accountEmail = NormalizeEmail(await db.Users.AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => u.Email).SingleOrDefaultAsync(cancellation));
 
         await _redeemGate.WaitAsync(cancellation);
         try
@@ -470,7 +571,16 @@ internal sealed class VoucherService(
             return await ledger.RunWithAccountLockAsync(db, userId, async (account, now) =>
             {
                 CreditVoucher? voucher;
-                if (db.Database.IsNpgsql())
+                if (byId)
+                {
+                    var id = voucherId!.Value;
+                    voucher = db.Database.IsNpgsql()
+                        ? await db.CreditVouchers
+                            .FromSqlInterpolated($"SELECT * FROM credits.vouchers WHERE \"Id\" = {id} FOR UPDATE")
+                            .SingleOrDefaultAsync(cancellation)
+                        : await db.CreditVouchers.SingleOrDefaultAsync(v => v.Id == id, cancellation);
+                }
+                else if (db.Database.IsNpgsql())
                 {
                     voucher = await db.CreditVouchers
                         .FromSqlInterpolated($"SELECT * FROM credits.vouchers WHERE \"CodeHash\" = {hash} FOR UPDATE")
@@ -480,6 +590,15 @@ internal sealed class VoucherService(
                 {
                     voucher = await db.CreditVouchers
                         .SingleOrDefaultAsync(v => v.CodeHash == hash, cancellation);
+                }
+
+                // HA-47: an assigned voucher is redeemed only by the account signed in with its address;
+                // by id, only an assigned voucher can be redeemed.
+                if (voucher is not null && (voucher.AssignedEmail is not null || byId) &&
+                    (voucher.AssignedEmail is null || !string.Equals(voucher.AssignedEmail, accountEmail, StringComparison.Ordinal)))
+                {
+                    abuseTracker.RecordFailure(userId, clientIp, prefix, byId ? "not_assigned" : "assigned_other");
+                    return new VoucherRedeemResult(VoucherRedeemOutcome.Invalid);
                 }
 
                 if (voucher is null)

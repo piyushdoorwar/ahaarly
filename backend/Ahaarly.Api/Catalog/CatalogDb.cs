@@ -321,6 +321,8 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         vouchers.Property(row => row.RevokedBy).HasMaxLength(320);
         vouchers.Property(row => row.RevokeReason).HasMaxLength(500);
         vouchers.Property(row => row.Note).HasMaxLength(500);
+        vouchers.Property(row => row.AssignedEmail).HasMaxLength(254);
+        vouchers.HasIndex(row => row.AssignedEmail);
 
         var redemptions = model.Entity<VoucherRedemption>();
         redemptions.ToTable("voucher_redemptions", CreditsSchema);

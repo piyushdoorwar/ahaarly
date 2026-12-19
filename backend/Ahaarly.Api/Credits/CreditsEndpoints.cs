@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ahaarly.Api.Credits;
 
-internal sealed record RedeemVoucherRequest(string? Code, string? AcceptedTermsVersion = null, string? RequestId = null);
+internal sealed record RedeemVoucherRequest(string? Code, string? AcceptedTermsVersion = null, string? RequestId = null, Guid? VoucherId = null);
 internal sealed record AcceptTermsRequest(string? AcceptedTermsVersion);
 
 /// <summary>X-9: replays successful voucher redemption receipts on lost-response retries with the same Idempotency-Key.</summary>
@@ -137,6 +137,8 @@ internal static class CreditsEndpoints
         var remainingDailyCapMicro = Math.Max(0L, effectiveDailyCapMicro - userTodayUsedMicro);
 
         var approximate = await ComputeApproximateActionCostsAsync(db, rateCard, approximateCache, now, cancellation);
+        // HA-48: vouchers assigned to this account's email; never the code or the address.
+        var waiting = await VoucherService.ListWaitingAsync(db, user.Id, now, cancellation);
 
         // Every summary refresh runs this, so take the latest 50 in SQL on PostgreSQL; SQLite (tests)
         // cannot order a DateTimeOffset, so it orders in memory.
@@ -194,6 +196,14 @@ internal static class CreditsEndpoints
                 resetsAt = istNextMidnightUtc,
             },
             approximateCosts = approximate,
+            waitingVouchers = waiting.Select(v => new
+            {
+                id = v.Id,
+                credits = v.Credits,
+                validityDays = v.ValidityDays,
+                redeemBy = v.RedeemBy,
+                codeLast4 = v.CodeLast4,
+            }).ToArray(),
             recentRequests,
         });
     }
@@ -229,11 +239,14 @@ internal static class CreditsEndpoints
         var idempotencyKey = http.Request.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
         if (string.IsNullOrWhiteSpace(idempotencyKey))
             idempotencyKey = body?.RequestId?.Trim();
-        if (redeemIdempotency.TryGet(user.Id, idempotencyKey, body?.Code) is { } cachedReceipt)
+        // HA-48: the receipt replays for the same code, or for the same waiting voucher id.
+        var replayKey = body?.VoucherId is { } waitingId ? $"voucher:{waitingId:D}" : body?.Code;
+        if (redeemIdempotency.TryGet(user.Id, idempotencyKey, replayKey) is { } cachedReceipt)
             return Results.Ok(cachedReceipt);
 
         var clientIp = ExtractClientIp(http);
-        var result = await vouchers.RedeemAsync(db, user.Id, clientIp, body?.Code, body?.AcceptedTermsVersion, cancellation);
+        var result = await vouchers.RedeemAsync(db, user.Id, clientIp, body?.Code, body?.AcceptedTermsVersion, cancellation,
+            body?.VoucherId);
 
         if (result.Outcome == VoucherRedeemOutcome.Redeemed)
         {
@@ -247,7 +260,7 @@ internal static class CreditsEndpoints
                 balanceCredits = CreditsUnits.DisplayWholeCredits(result.BalanceMicro),
                 acceptedTermsVersion = result.CurrentTermsVersion,
             };
-            redeemIdempotency.Remember(user.Id, idempotencyKey, body?.Code, receipt);
+            redeemIdempotency.Remember(user.Id, idempotencyKey, replayKey, receipt);
             return Results.Ok(receipt);
         }
 

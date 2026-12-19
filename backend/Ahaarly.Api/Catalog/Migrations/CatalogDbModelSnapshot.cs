@@ -893,6 +893,10 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AssignedEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
                     b.Property<string>("CodeHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -950,6 +954,8 @@ namespace Ahaarly.Api.Catalog.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedEmail");
 
                     b.HasIndex("CodeHash")
                         .IsUnique();

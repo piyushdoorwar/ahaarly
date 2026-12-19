@@ -6,7 +6,8 @@ internal static partial class AdminViews
 {
     // HA-61: one panel with three tabs; only the selected tab's content is rendered.
     internal static IResult Vouchers(CreditVoucher[] rows, int page, DateTimeOffset now, bool configured,
-        IReadOnlyList<VoucherPrefixFailureStat> failures, string tab = "create")
+        IReadOnlyList<VoucherPrefixFailureStat> failures, string tab = "create",
+        IReadOnlySet<string>? emailsWithAccount = null)
     {
         tab = tab is "issued" or "failures" ? tab : "create";
         var create = configured ? $"""
@@ -17,6 +18,7 @@ internal static partial class AdminViews
             <label>Validity after redemption<select name="validityDays"><option value="30">30 days</option><option value="60">60 days</option></select></label>
             <label>Redeem by (IST)<input type="date" name="redeemBy"><small>Leave blank for 90 days from creation.</small></label>
             <label>Maximum redemptions<input type="number" name="maxRedemptions" min="1" max="10000" step="1" value="1" required></label>
+            <label class="wide">Assign to email<input type="email" name="assignedEmail" maxlength="254" autocomplete="off" spellcheck="false"><small>Optional. The voucher waits in that account's app; it can be redeemed once.</small></label>
             <label class="wide">Private note<textarea name="note" maxlength="500" rows="2"></textarea></label>
             </div>
             <div class="actions" data-admin-action-bar><button class="primary">Create voucher</button></div></form>
@@ -41,7 +43,7 @@ internal static partial class AdminViews
                 <button class="small">Revoke</button></form>
                 """ : "";
             return $"""
-                <tr><td class="wrap"><code>Ending {H(v.CodeLast4)}</code><small class="cell-note">{Show(v.Note)}</small></td>
+                <tr><td class="wrap"><code>Ending {H(v.CodeLast4)}</code>{Assignment(v, emailsWithAccount)}<small class="cell-note">{Show(v.Note)}</small></td>
                 <td class="num">{v.Credits}</td><td class="num">{v.ValidityDays} days</td><td>{Date(v.RedeemBy)}</td><td>{badge}</td>
                 <td class="num">{v.RedemptionCount} / {v.MaxRedemptions}</td><td class="num">{(state == "Active" ? v.MaxRedemptions - v.RedemptionCount : 0)}</td>
                 <td>{(revoke.Length == 0 ? "—" : revoke)}</td></tr>
@@ -75,6 +77,15 @@ internal static partial class AdminViews
             """);
     }
 
+    // HA-49: an assigned voucher shows who it is for and whether that account exists yet.
+    private static string Assignment(CreditVoucher voucher, IReadOnlySet<string>? emailsWithAccount)
+    {
+        if (voucher.AssignedEmail is not { } email)
+            return "";
+        var found = emailsWithAccount?.Contains(email) == true;
+        return $"""<small class="cell-note" data-assigned-email>For {H(email)} · {(found ? "Account found" : "No account yet")}</small>""";
+    }
+
     // The full code appears only in the successful POST response, never in a GET URL or receipt.
     internal static IResult VoucherCreated(string code, CreditVoucher voucher) => Page("Voucher created", $"""
         <section class="panel" data-one-time-voucher>
@@ -83,6 +94,7 @@ internal static partial class AdminViews
         <p>The full code will not be shown again. Share it only with the intended recipients.</p>
         <div class="admin-copy voucher-code" data-copy-kind="voucher"><code class="admin-copy-value" data-voucher-code>{H(code)}</code></div>
         <p>{voucher.Credits} credits per redemption · {voucher.ValidityDays} days validity · {voucher.MaxRedemptions} maximum redemptions.</p>
+        {(voucher.AssignedEmail is { } email ? $"<p data-assigned-email>It will show on the Credits page of the account signed in with {H(email)}.</p>" : "")}
         <div class="actions"><a class="button primary" href="/admin/vouchers?tab=issued">Done</a><a class="button" href="/admin/vouchers">Create another voucher</a></div></section>
         """);
 

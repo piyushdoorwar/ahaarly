@@ -95,6 +95,8 @@ internal static class AccountDeletionEndpoints
             row.DeletedAt = now;
             // HA-81: forfeit remaining credits, delete AI request records, and unlink accounting/ledger rows.
             await CreditsLedger.ForfeitOnAccountDeletionInTxAsync(db, userId, now, ct);
+            // HA-49: vouchers assigned to the address lose it; an unredeemed one is revoked.
+            await VoucherService.ReleaseAssignedOnAccountDeletionInTxAsync(db, email, now, ct);
             // FK cascade removes sessions and draft quotas, SetNull unlinks catalog drafts.
             db.Users.Remove(user);
             await db.SaveChangesAsync(ct);
