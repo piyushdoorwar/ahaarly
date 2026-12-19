@@ -2662,3 +2662,26 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   rollback. Nothing on the website links it.
 - Terms impact: none. Privacy Policy: unchanged (it already says updates come from Google Play).
 
+## 2026-12-19 A calmer, richer app look from Uber and Zomato patterns (LK-54..61)
+
+- Operator asked for small styling changes that make the app feel premium rather than
+  generic, learning from Uber and Zomato, then approved all eight proposed ideas: "I agree
+  on it. So we should apply it into the spec. And if there are some conflicting changes, we
+  would have to overwrite".
+- Decision: flat page band; one seven-size type scale; green only where it means
+  something; five corner radii; one shadow only for floating elements; plain column heads
+  with tiles only on meal and table headers; the user's own kept meal photo on Food log
+  rows and the proposal card; three original empty-state drawings. Sources are listed in
+  spec 30.
+- Overwritten: LK-03 and LK-04 (gradient, decorative shapes, two-tone title, 20dp radius),
+  LK-06 (40dp tiles on content cards), LK-09 (tinted capital column heads), LK-43 (accent
+  row glyph), DESIGN.md's type sizes (17, 23 and 30 move to 18, 24 and 32), radii (8dp
+  thumbnails, 20dp band) and the no-shadow rule (one floating shadow allowed), and IC-07
+  (the lettered tile is neutral, no longer green).
+- Gaps filled: the chat's totals strip stays compact (LK-02), so its calorie figure steps
+  up to `titleMedium` rather than the display size; the Food log still gets no Add action
+  in its empty state (FL-13); the nutrition facts panel keeps its own label sizes.
+- Left for its own change: the admin band (spec 29 WS-07) still matches the old gradient
+  band and keeps `bandHighlight`; it changes only with a spec 29 edit.
+- Terms impact: none (presentation only; LK-60 shows a photo the user already keeps on the
+  phone, with no new data flow). Architecture: none.

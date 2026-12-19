@@ -14,7 +14,7 @@ before implementing changes in Compose.
 |---|---|---|---|
 | `primary` | `#0E7A43` | `#0E7A43` | Filled primary buttons and the logo tile |
 | `onPrimary` | `#FFFFFF` | `#FFFFFF` | Text/icons on primary |
-| `accent` | `#0E7A43` | `#3CC27A` | Links, focus indicators, selected states |
+| `accent` | `#0E7A43` | `#3CC27A` | Links, focus indicators, selected states, good status (LK-56) |
 | `onAccent` | `#FFFFFF` | `#071C12` | Text/icons on bright accent controls |
 | `primaryTint` | `#EEF7F1` | `#1B2A21` | Selected chip, user message bubble |
 | `background` | `#FCFCFC` | `#141414` | Screen background |
@@ -31,10 +31,10 @@ before implementing changes in Compose.
 | `warning` | `#805000` | `#E3A443` | "Check this" (low confidence), sync failed |
 | `scrim` | `#000000` | `#000000` | Full-screen photo viewer backdrop |
 | `onScrim` | `#FFFFFF` | `#FFFFFF` | Icons on the photo viewer backdrop |
-| `bandStart` | `#084928` | `#084928` | Page band gradient start |
-| `bandEnd` | `#06371E` | `#06371E` | Page band gradient end |
+| `bandStart` | `#084928` | `#084928` | Page band fill (flat, LK-54) |
+| `bandEnd` | `#06371E` | `#06371E` | Long-running progress track (BK-24a); no longer on the page band |
 | `onBand` | `#FFFFFF` | `#FFFFFF` | Page band text and actions |
-| `bandHighlight` | `#3CC27A` | `#3CC27A` | Page band title accent and rings |
+| `bandHighlight` | `#3CC27A` | `#3CC27A` | Not used by the app since LK-54; kept for the admin band (WS-07) |
 | `series1` | `#2A78D6` | `#3987E5` | Chart category 1 (protein, input tokens) |
 | `series2` | `#EB6834` | `#D95926` | Chart category 2 (carbohydrate, output tokens) |
 | `series3` | `#1BAF7A` | `#199E70` | Chart category 3 (fat, cache write) |
@@ -50,28 +50,57 @@ read clearly in dark mode. Branded filled buttons use `primary` and white. Shell
 menus, and sheets use the current theme's background and surface roles. System bars follow
 the same mode. Dynamic colour and Android's automatic recolouring are disabled.
 
+**Green means something (LK-56).** `primary` and `accent` mark only: the screen's main
+action, a selected or focused state, a link, progress fills and good status (badges,
+done states). Everything else that used green for decoration takes a neutral role:
+leading glyphs on rows and cards use `ink`, trailing chevrons and info glyphs `muted`,
+table column labels `muted`, secondary labels `muted` or `body`. The domain icon tile
+(LK-59) and the user message bubble keep their `primaryTint`. Red (`danger`) stays for
+errors and destructive actions only.
+
 ## Typography
 
 DM Sans (bundled, OFL), weights 400, 500, 600. The original font and licence come from
 [Google Fonts](https://github.com/google/fonts/tree/main/ofl/dmsans).
 
+One type scale (LK-55). Seven sizes, 11, 12, 14, 16, 18, 24 and 32, each with one line
+height; no other size is used in `ui/` or the preview.
+
 | Style | Size / line | Weight | Use |
 |---|---|---|---|
-| `headlineMedium` | 30 / 36 | 600 | Empty conversation prompt |
-| `titleLarge` | 23 / 30 | 600 | Screen titles and app wordmark |
-| `titleMedium` | 17 / 24 | 600 | Card titles, date |
-| `bodyLarge` | 16 / 24 | 400 | Messages, inputs |
+| `headlineMedium` | 32 / 40 | 600 | Empty conversation prompt; the main figure on Dashboard and the food page |
+| `titleLarge` | 24 / 32 | 600 | Screen and dialog titles, page band title, app wordmark |
+| `titleMedium` | 18 / 24 | 600 | Card titles, date, the day-totals calorie figure |
+| `titleSmall` | 14 / 20 | 600 | Table and section headers |
+| `bodyLarge` | 16 / 24 | 400 | Messages, inputs, starters |
 | `bodyMedium` | 14 / 20 | 400 | Rows, secondary content |
-| `labelLarge` | 14 / 20 | 500 | Buttons |
-| `labelMedium` | 12 / 16 | 500 | Chips, tags, macro labels |
+| `labelLarge` | 14 / 20 | 500 | Buttons, row figures |
+| `labelMedium` | 12 / 16 | 500 | Chips, tags, macro and column labels |
+| `labelSmall` | 11 / 16 | 500 | Units beside a figure, badges, estimate note, chart axes |
+
+A heading is either the same size as the text under it (set apart by weight) or a clear
+step up the scale, never one or two pixels larger. A big figure pairs `headlineMedium` with
+its unit in `labelSmall` `muted`. Two places keep their own sizes and are not part of the
+scale: the nutrition facts panel, which copies a printed label (its 700 and 800 weights
+too), and the calendar date fitted inside the drawer icon. Weights are 400, 500 and 600
+everywhere else.
 
 Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 
 ## Shape and spacing
 
-- Corner radius: 12dp for buttons and fields, 16dp for cards, and 24dp for composer and
-  sheets' top corners. Compact tags and thumbnails use 6–8dp. The composer actions are round.
-- Borders are purposeful, not universal: no resting border on navigation rows or simple filled actions; keep semantic field/focus/state boundaries and complex content separation. No elevation shadows (tonal elevation 0).
+- Corner radius (LK-57): five values only. 6dp for tags, chips, thumbnails and the lettered
+  tile; 12dp for buttons, fields, icon tiles, segments and other controls; 16dp for cards,
+  starters, message bubbles, the page band, the drawer edge and segmented-control tracks;
+  24dp for the composer, dialogs and sheets' top corners; full for pills, badges, meters,
+  avatars and round icon buttons. A control inside a padded track uses the next value down
+  (a 16dp track with 4dp padding holds 12dp segments).
+- Borders are purposeful, not universal: no resting border on navigation rows or simple filled actions; keep semantic field/focus/state boundaries and complex content separation.
+- Elevation (LK-58): cards, rows, bands, tabs and segments have no shadow (tonal elevation 0);
+  a selected segment shows with a `surface` fill. Only an element that floats over scrolling
+  content has one shared shadow, 0 2dp 8dp in `scrim` at 16% (32% in dark): the
+  jump-to-latest button and the toast or snackbar. Sheets and dialogs use the scrim, not a
+  shadow.
 - Approved spacing scale 2 (badges only), 4, 8, 12, 16, 24, 32dp. All full-screen pages target a centered 640dp maximum width and a single 16dp horizontal gutter; the preview uses the equivalent 16px. Native migration is tracked in spec/30-app-look.md.
 - One canonical app design, with no competing gutter or composer variants. Theme, device and text sizing remain independent review controls.
 - Minimum touch target 48dp.
@@ -126,16 +155,18 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Top bar**: three-dot chat menu on the left, Ahaarly wordmark centred, My Foods icon on
   the right (PR-01). Date text and day navigation arrows sit directly on the background in the row
   below. A quiet divider separates the header from the conversation.
-- **Day totals**: four aligned figures above a 4dp macro energy bar. Protein, carbs and
-  fat use the chart series colours on their dots and bar segments. Figures use ink.
+- **Day totals**: four aligned figures above a 4dp macro energy bar. Calories lead in
+  `titleMedium` with "kcal" in `labelSmall` `muted`; protein, carbs and fat use
+  `labelLarge` (LK-55). Protein, carbs and fat use the chart series colours on their dots
+  and bar segments. Figures use ink.
 - **Turn outcomes**: one outlined card with icon-led rows and a shared Health Connect
   status where applicable. A linked drink appears under its food. Packaged saves,
   matches, incomplete captures and catalog contribution status use icon-led rows
   in the same card; saved-food snapshots have no nested border. Keep general
   follow-ups below the card and row-specific actions next to their outcome.
-- **Page band**: Dashboard, Food log, My Foods and Settings open with an inset, 20dp
-  rounded green gradient. One row holds Back, the two-tone title with its description
-  below, and the actions. Icons keep 48dp targets. Actions repeat in a plain pinned bar
+- **Page band**: Dashboard, Food log, My Foods and Settings open with an inset, 16dp
+  rounded, flat `bandStart` band with no decorative shapes (LK-54). One row holds Back, the
+  title in one colour (`onBand`) with its description below, and the actions. Icons keep 48dp targets. Actions repeat in a plain pinned bar
   after the band scrolls away. Insets, shapes and contrast follow spec 30.
 - **Page band icon buttons** keep their `onBand` glyph. The ripple and pressed state
   tint the band beneath the glyph, and keyboard focus uses an `onBand` outline. Tooltips
@@ -155,10 +186,21 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   The 64dp-minimum footer grows if accessibility text needs space, and its
   navigation-bar inset stays below the row. The settings glyph is centred in its 48dp
   trailing touch target.
-- **Domain icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph. Ordinary navigation uses the same alignment slot without a tile fill (LK-43).
-  Table headers use a 32dp tile and an 18dp glyph.
-- **Table cards**: a compact title and count, tinted uppercase column labels and tabular
-  figures. Food log meal entries use spacing and dividers between meal groups.
+- **Domain icon tile** (LK-59): only a meal or table header leads with a tile: 32dp, 12dp
+  corners, `primaryTint` fill and an 18dp `accent` glyph (Food log meal sections, the
+  proposal card, the review table). Every other card and row puts a plain 20dp `ink` glyph
+  in the same 40dp alignment slot, with no fill (LK-43).
+- **Table cards**: a compact title and count, column labels in `labelMedium` `muted`
+  sentence case on the card's own surface with a 1dp `border` line under them (no tinted
+  band, capitals or letter spacing, LK-59), and tabular figures. Food log meal entries use
+  spacing and dividers between meal groups.
+- **Meal photo thumbnail** (LK-60): a Food log row and the proposal card show the user's own
+  meal photo, when the entry came from a photo that is still kept, at 40dp (32dp in the
+  proposal card's header, in place of its meal tile) with 6dp corners and centre crop.
+  Without one, a Food log row shows the lettered tile, so every name starts on one edge.
+- **Empty-state drawing** (LK-61): an empty Food log day, an empty My Foods list and a
+  Dashboard day with no food show one flat food drawing (96dp, 64dp inside the Dashboard
+  card) above one `bodyMedium` line, and at most the one action that screen already offers.
 - **Badge**: full-radius label with a tinted fill, 2dp vertical and 8dp horizontal padding.
 - **Meter**: 6dp rounded border-colour track, with a labelled value nearby.
 - **My Foods row** uses a compact outlined card. The food name uses `titleMedium`, with
@@ -258,12 +300,13 @@ named in data, so the same thing always has the same icon.
   an indeterminate indicator), done `check_circle` in `muted`, failed `error` in `warning`,
   waiting `schedule` in `muted`. The same four mean the same thing on every screen.
 - IC-06 **Exceptions are listed here and nowhere else.** Today: the Food log plate (two
-  concentric circles, FL-01), until a Material Symbol replaces it. A new exception needs a
+  concentric circles, FL-01), until a Material Symbol replaces it; and the three empty-state
+  food drawings (LK-61), which are original artwork, not icons. A new exception needs a
   line in this list and a reason in `spec/decisions.md`.
 - IC-07 **Lettered tile when there is no picture.** A saved or packaged food with no
-  image shows a 40dp tile with the first letter of its name in `accent` on `primaryTint`,
-  6dp radius, as the profile avatar does with initials. Never a generic placeholder
-  picture.
+  image, and a Food log entry with no kept photo (LK-60), shows a 40dp tile with the first
+  letter of its name in `body` on `surfaceRaised`, 6dp radius (neutral since LK-56, so a real
+  photo is what stands out). Never a generic placeholder picture.
 
 - **Save feedback (LK-14/19)**: use one transient confirmation for a committed My Foods
   write, including edits, barcode association and serving equivalents. An existing receipt

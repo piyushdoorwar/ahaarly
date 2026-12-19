@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately)
+Status: Approved (LK-54..61 calmer look approved 2026-12-19, spec only: preview and native pending; LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -27,9 +27,12 @@ before it is built in Compose.
   used. Primary actions stay `primary` green with `onPrimary` text: there is one action colour,
   not a second one for buttons. Light and dark both follow the system setting, as now.
 - LK-02 **The chat stays quiet.** The chat header (PR-01), the totals strip, messages and the
-  composer keep their current layout. The band (LK-04) is for the other top-level pages,
+  composer keep their current layout (LK-55 only steps the totals' calorie figure up to
+  `titleMedium`). The band (LK-04) is for the other top-level pages,
   where a clear page name helps and space is not tight.
-- LK-03 **New tokens, no raw colours.** The band adds four tokens to `AhaarlyColors`, the
+- LK-03 **New tokens, no raw colours.** *(Revised by LK-54, 2026-12-19: the app band is a
+  flat `bandStart` fill; `bandEnd` stays for progress tracks and `bandHighlight` only for the
+  admin band.)* The band adds four tokens to `AhaarlyColors`, the
   same in light and dark (as `primary` is), derived exactly as the admin band (WS-07) so the
   two match:
 
@@ -50,22 +53,16 @@ before it is built in Compose.
   (and the Meal planner, spec 25, once built) open with a band instead of a plain top bar.
   Detail pages (Profile, AI setup, Health Connect, Usage, the food label page), editors and
   sheets keep the plain top bar with Back.
-  - **Shape.** The band sits 12dp in from the screen edges and 8dp below the status bar,
-    with a 20dp radius and 8dp horizontal and vertical padding, filled with a 120-degree
-    gradient from `bandStart` to `bandEnd`. No shadow.
+  - **Shape.** *(Revised by LK-54 and LK-38.)* The band sits on the 16dp page margin and
+    8dp below the status bar, with a 16dp radius and 12dp padding (LK-39), filled flat with
+    `bandStart`. No gradient, no shadow.
   - **Content.** One compact row has Back (or the drawer button, where the page has one) on the
     left, a text column next to it, and the page's actions on the right. Icons use `onBand`
-    and keep their 48dp touch targets. The text column has the title in `titleLarge`: the
-    first word in `onBand`, the rest in `bandHighlight` ("Food **log**", "My **Foods**"),
-    with one-word titles all in `onBand`. Below it, a `bodyMedium` line in `onBand` at 85%
+    and keep their 48dp touch targets. The text column has the title in `titleLarge`, all in
+    `onBand` (one colour since LK-54). Below it, a `bodyMedium` line in `onBand` at 85%
     says what the page is for or shows the fixed day label (FL-02). The row grows when text
     wraps on a narrow screen or at a larger font size. TalkBack reads the title as a heading.
-  - **Shapes.** Drawn on a Canvas behind the content and clipped to the band: a 10dp-wide
-    ring in `bandHighlight` partly off the bottom right corner, a soft `primaryTint` disc at
-    about 15% opacity partly off the top edge, a thin `onBand` ring at about 20% opacity, and
-    a faint `bandHighlight` glow at about 10% in the top left. They never sit behind the
-    title or description, and TalkBack ignores them. They are decoration, not icons, so
-    IC-01 and IC-06 do not apply.
+  - **Shapes.** *(Removed by LK-54, 2026-12-19.)* The band has no rings, disc or glow.
   - **Scrolling.** The band scrolls away with the page. Once it is out of view, a plain top
     bar (on `background`, `ink` title in one colour, the same Back and actions) fades in over
     150ms and stays pinned. It uses the same horizontal arrangement with 2dp vertical padding.
@@ -105,9 +102,10 @@ before it is built in Compose.
 
 ## Cards, tiles and starters
 
-- LK-06 **Domain icon tiles.** A content card that names a thing may lead with an icon tile: a 40dp square
-  with a 12dp radius in `primaryTint`, holding the role's icon (IC-03) at 20dp in `accent`.
-  A compact header (LK-09) uses a 32dp tile with an 18dp icon. The lettered tile (IC-07)
+- LK-06 **Domain icon tiles.** *(Narrowed by LK-59, 2026-12-19: only meal and table headers
+  keep a tile; other cards use a plain `ink` glyph.)* A compact header (LK-09) uses a 32dp
+  tile with a 12dp radius in `primaryTint`, holding the role's icon (IC-03) at 18dp in
+  `accent`. The lettered tile (IC-07)
   keeps its own look, since it stands for a food, not a kind.
 - LK-07 **Settings uses navigation rows (revised by LK-43..46).** AI setup, Health Connect,
   Backup and Usage form one Connections group; Privacy Policy and Terms of Service form a
@@ -130,8 +128,8 @@ before it is built in Compose.
   - A header row: a 32dp icon tile (the meal's icon, IC-04, or `restaurant` for a mixed
     proposal), the title in `titleSmall` `ink`, and the count at the trailing edge in
     `labelMedium` `muted` ("3 items").
-  - A column head as a `primaryTint` band with a 1dp `border` line under it, labels in
-    `labelSmall` capitals with 0.06em letter spacing in `accent`.
+  - A column head on the card's own surface with a 1dp `border` line under it, labels in
+    `labelMedium` sentence case in `muted`, no letter spacing (revised by LK-59).
   - Rows with 12dp vertical padding and a 1dp `border` line between them (none under the
     last). Numbers use tabular figures.
 - LK-10 **Finished steps are one quiet line.** While a turn runs, the status line stays as
@@ -565,7 +563,7 @@ Preview and native starter/label changes implemented; browser visual, CI and dev
 
 Reference: operator's Ahaarly Settings and Uber Account screenshots (2026-12-14). Uber shows filled shortcut/promotion surfaces only where useful, and a flat list of secondary destinations with aligned icons, titles and optional supporting copy. Ahaarly's screenshot repeats a container outline and tinted icon background for every destination. Related external reference: [Uber Base](https://base.uber.com/), [navigation header](https://base.uber.com/6d2425e9f/v/0/p/34a642-navigation-header), [elevation](https://base.uber.com/6d2425e9f/p/595594-elevation). This is an Ahaarly convention derived from the comparison, not an assertion that Uber uses our exact tokens.
 
-- LK-43 **Navigation is a row, not a card.** Use a single-column, flat, fully tappable row for ordinary destinations, even on tablets inside the centered column. Use a 40dp leading alignment slot with a plain 20dp accent glyph, no icon tile fill/outline; 12dp text gap; title in titleMedium/ink, optional bodyMedium/muted secondary line; 20dp muted trailing chevron for navigation to another screen. No chevron for toggles, direct actions or informational text. Minimum 56dp row height (48dp target minimum), 8dp vertical padding, 16dp page margin; wrap copy, do not clip. Group related rows by their heading and whitespace, not individual outlines. Preserve all existing destinations, actions, status, accessibility labels and navigation.
+- LK-43 **Navigation is a row, not a card.** Use a single-column, flat, fully tappable row for ordinary destinations, even on tablets inside the centered column. Use a 40dp leading alignment slot with a plain 20dp glyph (`ink` since LK-56), no icon tile fill/outline; 12dp text gap; title in titleMedium/ink, optional bodyMedium/muted secondary line; 20dp muted trailing chevron for navigation to another screen. No chevron for toggles, direct actions or informational text. Minimum 56dp row height (48dp target minimum), 8dp vertical padding, 16dp page margin; wrap copy, do not clip. Group related rows by their heading and whitespace, not individual outlines. Preserve all existing destinations, actions, status, accessibility labels and navigation.
 - LK-44 **Choose the surface by purpose.** Account identity and simple standalone action cards (starters, update shortcuts) may use surfaceRaised with 16dp radius, 16dp padding, no resting border and no shadow. Filled cards have 8–12dp separation; ordinary navigation rows need neither fill nor border. Complex nutrition/receipt/data cards retain their existing boundary where a fill alone is insufficient, especially in light theme. Editable fields, selection, errors, keyboard focus and other semantic boundaries retain appropriate outlines. No blanket removal of borders or icon tiles; domain illustrations/food tiles and table headers retain their purpose.
 - LK-45 **Interaction is not decoration.** Flat rows and filled actions show ripple/pressed fill and a visible accent focus outline or accent underline; never add a permanent neutral border to imply clickability. Keep the navigation chevron, accessible single row action and 48dp independent target for separate controls. Use existing green brand and DM Sans, not Uber's brand or assets.
 - LK-46 **Group and migrate consistently.** Settings: Connections (AI setup, Health Connect, Backup, Usage; the account block moved to Profile, ST-25a), Legal (Privacy Policy, Terms of Service), then existing preference/About/account management sections, with 24dp between major groups and 8dp inside them. Controls and descriptions keep their existing behavior and validation; retain sign-out and deletion affordances. Apply the shared navigation-row and filled-action convention to equivalent app destinations and simple actions (Settings/subpages, update shortcuts, drawer navigation, chat starters); audit other screens by semantic role before migration. Do not restyle complex receipts, input fields or food tiles just because they have a border. Keep one approved UI; no comparison modes. Spec and DESIGN.md are updated before code, then preview and Compose. Acceptance: light/dark, 360/412/600 widths, large text, focus, no resting borders on navigation, visible chevrons, normal scrolling and unchanged actions. Record partial implementation and outstanding screen-by-screen audit honestly.
@@ -626,6 +624,92 @@ WS-08/10 / LK-24/25 admin interaction regression slice: authenticated loopback b
 LK-36/38–40/43–47/51 native shared-component consistency slice: align action-sheet title/rows to the approved 16dp gutter, use 8dp spacing between independent sheet actions and header controls, add visible accent keyboard focus on ordinary header icons and sheet rows, and keep title/detail in compact wrapping groups. The page band's internal padding now matches the already-approved 12dp preview, with natural title/subtitle line spacing; the pinned header uses the 16dp page inset. Dialog headers allow title wrapping and the local label-edit form scrolls independently of its review/cancel actions at enlarged text, with 12dp field spacing. Existing flat navigation, card/table boundaries, confirmation, period tabs, nutrition provenance and app behavior remain unchanged. The direct-literal spacing guard extends to 17 additional shared/secondary screen sources; native smoke regression checks large-text navigation grouping and distinct 48dp header targets with 8dp separation. This is a targeted source audit and implementation, not complete cross-screen visual/device/TalkBack acceptance; CI and physical-device geometry remain pending.
 
 2026-12-15 MP-40..42 update: the existing contextual meal-planning action is in the shared day-chat composer + sheet, not a persistent suggestion row. Normal chat status and retry provide generation feedback; the existing draft, camera, photo and barcode paths are retained. Preview parity and regression coverage updated; CI and device/browser acceptance pending.
+
+## LK-54..61 Calmer, richer look (Approved 2026-12-19)
+
+Source: the operator found parts of the app's styling a little generic ("a bit like AI
+slop") and asked for small visual changes that make it feel premium, not a restructure,
+taking lessons from Uber and Zomato. Read on 2026-12-19: Uber's Base theming values
+(v6 and v8 on baseweb.design: one font scale of 12, 14, 16, 18, 20, 24 and 32 with paired
+line heights, a 4px sizing grid, four radii, shadows kept for floating layers), Uber's
+"How we scale design using patterns" (white, black and one accent; five core spacing
+sizes), Uber's 2018 brand redesign (black and white dominant, its blue used sparingly;
+illustrations of simple shapes and limited colour), Zomato's "Making design collaboration
+seamless with Sushi" (spacing fixed at 2, 4, 6, 8, 12, 16, 24 and 32; over 20 greys cut
+back) and "Developing the Zomato design system" (every call to action green, red only for
+deletion and cancellation, greys cut to three, palette to ten colours), and Zomato's iOS
+update post (more photos help people decide what to eat). The apps themselves were not
+opened. These are Ahaarly rules drawn from those patterns, in Ahaarly's own green and DM
+Sans; nothing of Uber's or Zomato's brand is used. Measured in the preview stylesheets on
+2026-12-19: 17 font sizes, about 12 corner radii, shadows on the selected segment and the
+jump-to-latest button, and a gradient band with three decorative shapes and a two-tone
+title. Where an earlier requirement disagrees, these win and the earlier text is marked.
+
+- LK-54 **The page band is flat.** Dashboard, Food log, My Foods and Settings keep their
+  band (LK-04) with a flat `bandStart` fill: no gradient, no rings, disc or glow, and the
+  title in one colour (`onBand`). Radius 16dp (LK-57), 12dp padding, on the 16dp page
+  margin. Contrast: white on `bandStart` about 10.5:1. *(test: the band composable draws no
+  shapes and uses one title colour)*
+- LK-55 **One type scale.** Text uses only the styles in DESIGN.md's typography table:
+  sizes 11, 12, 14, 16, 18, 24 and 32 with their line heights, weights 400, 500 and 600.
+  `titleMedium` moves from 17 to 18, `titleLarge` from 23 to 24, `headlineMedium` from
+  30/36 to 32/40. A heading is the same size as its text (set apart by weight) or a clear
+  step up, never one or two pixels larger. The big figure on the Dashboard nutrition
+  summary and on the food page is `headlineMedium` with its unit in `labelSmall` `muted`;
+  the chat's totals strip stays compact (LK-02) and leads with the calorie figure in
+  `titleMedium`. Exceptions: the nutrition facts panel (a copy of a printed label) and the
+  calendar date fitted inside the drawer icon. *(test: `ui/theme` Type defines only these
+  styles and no composable outside `ui/theme` sets a `fontSize` literal; the preview
+  stylesheets use only these sizes outside the two exceptions)*
+- LK-56 **Green means something.** `primary` and `accent` mark the main action, selected
+  and focused states, links, progress fills and good status. Leading glyphs on rows and
+  cards use `ink`; chevrons, info glyphs, column labels and secondary labels use `muted` or
+  `body`. Kept green: the meal and table header tile (LK-59), the user message bubble, the
+  profile avatar and the logo. The lettered tile (IC-07) becomes neutral. `danger` stays for
+  errors and destructive actions only.
+- LK-57 **Five corner radii.** 6dp (tags, chips, thumbnails, lettered tile), 12dp (buttons,
+  fields, icon tiles, segments, other controls), 16dp (cards, starters, message bubbles, page
+  band, drawer edge, segmented tracks), 24dp (composer, dialogs, sheets' top corners) and
+  full (pills, badges, meters, avatars, round icon buttons). A control inside a padded track
+  takes the next value down. Every other radius in `ui/` and the preview moves to the
+  nearest of these. *(test: shapes in `ui/theme` are only these five)*
+- LK-58 **Shadow only on what floats.** No shadow on cards, rows, bands, tabs or segments; a
+  selected segment uses a `surface` fill. One shared shadow (0 2dp 8dp, `scrim` at 16%, 32%
+  in dark) is allowed only on an element that floats over scrolling content: jump to latest
+  and the toast or snackbar. Sheets and dialogs keep the scrim instead.
+- LK-59 **Plain table heads; tiles only on meal and table headers.** Column heads on the
+  proposal card (CF-01), the review table (CF-11) and Food log meal sections use
+  `labelMedium` sentence case in `muted` on the card's surface with the 1dp `border` line
+  under them: no tinted band, capitals or letter spacing. The 32dp `primaryTint` icon tile
+  stays only where it leads a meal or table header. Other cards that named a thing with a
+  40dp tile (LK-06) put a plain 20dp `ink` glyph in the same slot. This finishes LK-43 for
+  every screen.
+- LK-60 **The user's own meal photo.** When an entry came from a chat message with a photo
+  and that photo is still kept (DC-14, ST-10), its Food log row (FL-08) shows the first
+  photo as a 40dp leading thumbnail, 6dp corners, centre crop; rows without one show the
+  lettered tile (IC-07), so every name starts on the same edge. The proposal card (CF-01)
+  and its collapsed summary row show the same photo at 32dp in place of the meal tile.
+  The thumbnail is part of the row: tapping the row does what it did, and TalkBack reads
+  the row as before (the image adds no label). Thumbnails are decoded at their display size
+  from the local file and cached; nothing is uploaded, sent to Claude, backed up again or
+  read from the network. When retention removes the photo, the row falls back to the tile.
+  *(test: a row whose photo is kept shows it; after removal it shows the lettered tile)*
+- LK-61 **Empty screens get one drawing.** An empty Food log day, an empty My Foods list
+  (not a search with no results) and a Dashboard day with no food show one flat drawing of
+  food (96dp; 64dp inside the Dashboard nutrition card) above one `bodyMedium` line, with at
+  most the one action that screen already offers (FL-13 still holds: the Food log adds no
+  Add action). The three drawings are original, simple shapes in two or three theme colours
+  (`primaryTint`, `accent`, `muted`), so they follow light and dark; TalkBack ignores them.
+  They are listed in IC-06 as the only artwork besides the logo and the Food log plate,
+  and the preview uses matching SVG copies. No photos of food, no stock art and no
+  animation.
+
+Preview first (LK-25): apply LK-54..61 in `ui-preview/` and check light and dark, 360 and
+600dp widths and large text before Compose. Spec only on 2026-12-19; preview and native
+implementation pending.
+Terms impact: none. These are presentation rules: no new feature, data flow, AI output or
+third-party service. LK-60 shows a photo the user already took and keeps on the phone.
+Architecture impact: none (ARCH-01).
 
 ## LK-53 Edge bounce (added 2026-12-18)
 

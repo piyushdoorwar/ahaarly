@@ -44,7 +44,8 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
 - FL-08 An entry row shows the name and amount, the time, kcal, and P/C/F on a second
   line, and a sync state: synced (no mark), **Saving to Health Connect** while
   `confirmed`, or **Not in Health Connect** with the reason when `sync_failed`. A drink
-  linked to the entry shows its mL on the row.
+  linked to the entry shows its mL on the row. The row leads with the entry's kept meal
+  photo or, without one, the lettered tile (spec 30 LK-60).
 - FL-09 Row actions do not sit in one fixed row of text buttons, which clips on a small
   phone. Tapping a row opens it (CF-02 editor via **Edit**); a three-dot button on the row,
   and long-press, open a menu with **Edit**, **Remove**, **Save to My Foods** (not for a

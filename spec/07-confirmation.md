@@ -5,7 +5,8 @@ Status: Approved (existing behavior built; CF-11 repeated date/time removed from
 - CF-01 A proposal renders as a table card in the thread, one row per item. Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
   "check this" tag; Claude's `note` shows in muted text under the name. If an item has extra
-  nutrients, the row shows "+5 more".
+  nutrients, the row shows "+5 more". A proposal from a photo shows that photo in the
+  card's header (spec 30 LK-60); column heads follow LK-59.
 - CF-02 Every cell is editable: tapping a row opens an editor with all fields: name,
   quantity, unit, meal type, time, the five core values, and a "More nutrients" section
   listing every catalog nutrient (filled ones first, the rest empty and addable). Numeric
