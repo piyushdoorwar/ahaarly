@@ -9,7 +9,7 @@ class FloatingShadowTest {
     @Test fun `LK-58 only floating elements use the one shared shadow`() {
         val relative = "src/main/java/com/piyushdoorwar/ahaarly/ui"
         val root = listOf(File(relative), File("app", relative)).first { it.isDirectory }
-        val raw = Regex("""\.shadow\(|shadowElevation\s*=\s*(?!0\.dp)""")
+        val raw = Regex("""\.shadow\(|shadowElevation\s*=(?!\s*0\.dp)""")
         val violations = root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "Elevation.kt" }
             .flatMap { file -> raw.findAll(file.readText()).map { "${file.name}: ${it.value}" } }.toList()
         assertTrue(violations.joinToString("\n"), violations.isEmpty())
