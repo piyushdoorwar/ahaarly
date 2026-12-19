@@ -1535,7 +1535,7 @@ function go(page, data = {}) {
   rememberChatDraft();
   // LK-75: remember the row or card that opens a page it grows into.
   if (["foodDetail", "nutrition", "drinks"].includes(page))
-    ui.growOrigin = (focusOrigin || document.activeElement)?.closest?.(".saved-food, .dashcard, .card")?.getBoundingClientRect?.() || null;
+    ui.growOrigin = (focusOrigin || document.activeElement)?.closest?.(".saved-food, .dashboard-card, .card")?.getBoundingClientRect?.() || null;
   ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields, date: state.date, chatId: state.dayChat,
     returnScroll: app.querySelector(".body")?.scrollTop, pageOpener:ui.modal?ui.overlayHistory[0]?.opener||ui.modal.opener:captureFocus(focusOrigin||document.activeElement) });
   close(true);

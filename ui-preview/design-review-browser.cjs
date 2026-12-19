@@ -270,7 +270,7 @@ async function run(){
       await ca.getByRole("dialog",{name:"Chat menu"}).locator('[data-chat-id="2"] .history-link').click();
       assert.equal(await atEnd(),true);
     }finally{await chatPage.close();}
-    // NB-01/NB-13: inspect the actual keyframes at dispatch, not after waiting for the fade.
+    // NB-01/LK-74: inspect the actual keyframes at dispatch, not after waiting for the fade through.
     const motionPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"no-preference"});
     try{
       await motionPage.goto(url);
@@ -281,10 +281,11 @@ async function run(){
         const incoming=document.querySelector("#app .app:not(.screen-fade-out)").getAnimations()[0];
         const outgoing=document.querySelector("#app .screen-fade-out").getAnimations()[0];
         return {enter:incoming.effect.getTiming(),exit:outgoing.effect.getTiming(),
-          frames:[...incoming.effect.getKeyframes(),...outgoing.effect.getKeyframes()]};
+          incoming:incoming.effect.getKeyframes(),outgoing:outgoing.effect.getKeyframes()};
       });
-      assert.equal(frames.enter.duration,150);assert.equal(frames.enter.delay,90);assert.equal(frames.exit.duration,90);
-      assert.ok(frames.frames.every(frame=>frame.opacity!==undefined&&frame.transform===undefined));
+      assert.equal(frames.enter.duration,130);assert.equal(frames.enter.delay,70);assert.equal(frames.exit.duration,70);
+      assert.ok([...frames.incoming,...frames.outgoing].every(frame=>frame.opacity!==undefined&&frame.transform===undefined&&frame.translate===undefined));
+      assert.equal(String(frames.incoming[0].scale),"0.98");assert.ok(frames.outgoing.every(frame=>frame.scale===undefined));
     }finally{await motionPage.close();}
     // Management journeys use a fresh synthetic signed-in account.
     await page.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;s.settings.steps=true;s.settings.key=true;
