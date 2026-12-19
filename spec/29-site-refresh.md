@@ -1,6 +1,6 @@
 # 29 Site refresh
 
-Status: Approved (WS-18..20 V3 homepage approved and implemented, release verification pending, 2026-12-19; WS-13 current-app public content and public/admin shared visual refresh implemented 2026-12-14; CI and live visual acceptance pending; release consolidation and framework migration excluded). Earlier work: Approved 2026-12-11; WS-08 admin, WS-09 public design guardrails and WS-10 button polish approved 2026-12-12, planned (public redesign still Draft); WS-11 field outlines and WS-12 spacing implemented for web under WS-13 (CI/visual acceptance pending); admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release consolidation and the remaining navigation changes (WS-01, WS-02 public pages) remain Draft; WS-04 current content refreshed by WS-13; existing WS-05 analytics boundaries retained; WS-06 remains a future conditional migration. WS-Q1 and WS-Q3 are answered (WS-06; WS-Q3 in WS-04 and PL-28). Open point WS-Q2 in
+Status: Approved (WS-18..20 V4 homepage approved and implemented, release verification pending, 2026-12-19; WS-13 current-app public content and public/admin shared visual refresh implemented 2026-12-14; CI and live visual acceptance pending; release consolidation and framework migration excluded). Earlier work: Approved 2026-12-11; WS-08 admin, WS-09 public design guardrails and WS-10 button polish approved 2026-12-12, planned (public redesign still Draft); WS-11 field outlines and WS-12 spacing implemented for web under WS-13 (CI/visual acceptance pending); admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release consolidation and the remaining navigation changes (WS-01, WS-02 public pages) remain Draft; WS-04 current content refreshed by WS-13; existing WS-05 analytics boundaries retained; WS-06 remains a future conditional migration. WS-Q1 and WS-Q3 are answered (WS-06; WS-Q3 in WS-04 and PL-28). Open point WS-Q2 in
 [open-questions.md](open-questions.md) is outside this approved slice. Where it overlaps
 [12 Site and updates](12-site-and-updates.md) (SU-01..SU-03, SU-05), this spec governs once
 approved.
@@ -45,7 +45,7 @@ looks like a different product. This spec records what was found and how to fix 
 
 ### WS-20 A meal becomes an estimate (approved 2026-12-19)
 
-The approved V3 home page extends WS-18 with a single 4.1-second sequence. Show the
+The approved V4 home page extends WS-18 with a single 4.1-second sequence. Show the
 fictional lunch photograph first. Each labelled ingredient pours into one
 illustrated estimate. Two rotis contribute 240 kcal, dal 190 and curd 92.
 The result is a sample estimate of 522 kcal. Nothing in this illustration
@@ -55,6 +55,12 @@ implies a save, a live analysis, or a daily goal.
   usable. Repeat the same meal in the WS-15/19 interactive demo directly below.
   Combine the walkthrough and demo, retain the nutrition detail, feature groups,
   data boundaries and installation requirements. Reduce repeated setup steps.
+- V4 reveals each pin, connecting line and label as its pour begins, in order
+  from rotis to dal to curd. Keep earlier labels visible. The photo settles
+  from 104.2% to 100% inside its fixed crop. Use a soft highlight over the green
+  liquid and keep the surrounding text, controls and estimate frame stationary.
+  The running estimate reaches 240, 430 and 522 kcal in turn. Replay starts the
+  sequence again. On interruption, show all three labels and the final total.
 - Run the illustration once when in view, in under five seconds. Allow replay,
   never loop or control scrolling. Reserve all geometry and keep the text
   alternative constant. Show the complete estimate without animation for
@@ -63,8 +69,9 @@ implies a save, a live analysis, or a daily goal.
 - All three UP-14 links use a locally bundled English Google Play badge with
   intrinsic dimensions and an accessible name. Check the listing and current
   brand artwork before publication. Keep the page framework-free.
-- *(test: WS-20)* Verify sample amounts, static fallback, replay, motion preference
-  changes, link destinations, image dimensions and stability across widths.
+- *(test: WS-20)* Verify the progressive labels and subtotals, static fallback,
+  replay, interruption, motion preference changes, link destinations, image
+  dimensions and stability across widths.
 
 Assets: reuse the approved generated ui-preview meal with the same RL-10 hash.
 The site uses the English vector export from pioug/google-play-badges
