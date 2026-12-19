@@ -326,10 +326,10 @@ const Ahaarly = (() => {
         t(adds ? "Editing " + edits + (edits === 1 ? " entry" : " entries") + ", adding " + adds
           : "Editing " + edits + " logged " + (edits === 1 ? "entry" : "entries"), "title")])
         : t(proposal.copiedFrom ? "Copied entries to review" : "Nutrition estimate", "title");
-    return card(
+    return node("card", { className: "proposal-card" }, [
       photo ? row("nowrap proposal-heading", node("mealThumb", { src: photo, size: 32 }), heading) : heading,
       proposal.copiedFrom && row("nowrap copied-from", node("inlineIcon", { name: "copy" }), t("Copied from " + dateLabel(proposal.copiedFrom), "label", "muted")),
-      proposal.foods.map((f, i) => [node("proposal", { food: f, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
+      proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
         f.source !== "my_food" && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food")]),
       // Spec 14: a proposed drink shows its date only when it differs from the chat's food day.
       proposal.drinks.map((d, i) => link(d.name, [number(d.amount) + " mL", d.date && d.date !== (s.chats.find(c => c.id === s.dayChat)?.date || today) && dateLabel(d.date)].filter(Boolean).join(" · "),
@@ -340,7 +340,7 @@ const Ahaarly = (() => {
         row("", button(edits ? "Review changes" : "Review and save", busy || stale ? null : open("review", { source: "chat", message: index })),
           button("Discard", busy || stale ? null : ["discardProposal", index], "text"))
       ]
-    );
+    ]);
   }
   const receiptRow = (name, title, amount, items, actions = null, sync = [], photo = null) => ({
     content: node("structured", { className: "receipt-row" }, [photo ? node("mealThumb", { src: photo, size: 32 }) : glyph(name), col(

@@ -130,6 +130,31 @@ function emptyDrawing(kind, size) {
   holder.innerHTML = '<svg viewBox="0 0 96 96" width="' + size + '" height="' + size + '" aria-hidden="true" focusable="false">' + emptyDrawings[kind] + "</svg>";
   return holder;
 }
+// LK-68: the first five proposal rows fade in 30ms apart; later rows come with the fifth.
+function withRow(node, row) {
+  if (row != null) node.style.setProperty("--row", String(Math.min(row, 4)));
+  return node;
+}
+// LK-68: after a save the totals strip counts from the old figures to the new ones (400ms).
+const shownTotals = new Map();
+function countUpTotals() {
+  [...document.querySelectorAll("#app .day-totals .totals-value")].forEach((figure, index) => {
+    const key = [ui.page, state.dayChat, state.date, index].join(":");
+    const text = figure.textContent;
+    const target = Number((text.match(/[0-9.,]+/) || [""])[0].replace(/,/g, ""));
+    const unit = text.replace(/^[0-9.,]+/, "");
+    const from = shownTotals.get(key);
+    shownTotals.set(key, target);
+    if (from == null || from === target || !Number.isFinite(target) || Motion.reduced()) return;
+    const start = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - start) / Motion.ms.page), eased = 1 - Math.pow(1 - t, 3);
+      figure.textContent = V.number(from + (target - from) * eased) + unit;
+      if (t < 1 && figure.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
 function mealThumb(src, size) {
   if (!src) return null;
   const image = el("img", "meal-thumb");
@@ -459,7 +484,7 @@ function block(d) {
     case "text": { const text = el("p", "t " + d.style + " " + d.tone, d.text); if (d.hidden) text.hidden = true; return text; }
     case "col": return add(el("div", "col"), children());
     case "row": return add(el("div", "row " + d.mode), children());
-    case "card": return add(el("div", "card"), children());
+    case "card": return add(el("div", "card" + (d.className ? " " + d.className : "")), children());
     case "section": return add(el("section", "section"), [
       d.title && add(el("h2", "t title row nowrap"), [d.glyph && labelIcon(d.glyph), el("span", "", d.title)]), children()
     ]);
@@ -761,7 +786,7 @@ function block(d) {
     case "nutrientLine": return add(el("div", "facts-nutrient" + (d.indented ? " indented" : "") + (d.separateValue ? " separate-value" : "")), [
       el("span", "nutrient-name", d.label), el("span", "", d.value)
     ]);
-    case "proposal": return act("look proposal-edit", "Edit " + d.food.name, d.action, [
+    case "proposal": return withRow(act("look proposal-edit", "Edit " + d.food.name, d.action, [
       add(el("div", "row between"), [
         add(el("span", "row nowrap"), [V.foodSourceIcon(d.food) && labelIcon(V.foodSourceIcon(d.food)), el("strong", "bodyMedium", d.food.name)]),
         el("strong", "bodyMedium", V.number(d.food.kcal) + " kcal")]),
@@ -769,7 +794,7 @@ function block(d) {
       el("p", "t label muted", V.macros(d.food)),
       d.was && el("p", "t label muted", "Edit · Was: " + d.was),
       d.food.low && el("span", "label warning badge", "Check this")
-    ]);
+    ]), d.row);
     case "usageSwatch": { const swatch=el("span","usage-swatch");swatch.style.background="var(--"+d.color+")";swatch.setAttribute("aria-hidden","true");return add(el("div","usage-mix-row"),[swatch,el("span","usage-mix-label",d.label),el("span","usage-mix-value",d.value),el("span","usage-mix-share",d.share)]); }
     case "metrics": return add(el("div", "metrics"), d.items.map(([label, value]) => add(el("div", "metric"), [el("span", "label muted", label), el("strong", "", String(value))])));
     case "meter": {
@@ -1170,6 +1195,7 @@ function draw() {
       scrollToLatest();
     }
   }
+  countUpTotals();
   if (pendingFocus) {
     const requested = pendingFocus;
     pendingFocus = null;

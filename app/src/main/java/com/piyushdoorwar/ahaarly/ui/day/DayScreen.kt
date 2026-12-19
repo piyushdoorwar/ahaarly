@@ -730,6 +730,7 @@ fun DayScreen(
                                                     copiedLocally = message.isCopiedReply(),
                                                     foodDay = chat.daily ?: today,
                                                     photo = mealPhoto,
+                                                    entering = entrances.claim("proposal:" + message.id, message.created_at),
                                                     packagedLine = { row, enabled ->
                                                         val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
                                                         val capture = marker?.packagedSave()

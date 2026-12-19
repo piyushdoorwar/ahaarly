@@ -457,3 +457,12 @@ button.onb-row {cursor:pointer;}
 @media (prefers-reduced-motion: reduce) {
   #app :is(.chat-message.is-sent, .chat-message.is-replied) { animation: none; }
 }
+
+/* LK-68: a new proposal card grows open from the status line and its first five rows fade in
+   30ms apart; later rows come with the fifth. */
+#app .chat-message.is-replied .proposal-card { animation: card-grow var(--motion-card) var(--ease-enter) both; transform-origin: top; }
+#app .chat-message.is-replied .proposal-card .proposal-edit { animation: turn-replied var(--motion-quick) var(--ease-enter) both; animation-delay: calc(var(--row, 0) * 30ms); }
+@keyframes card-grow { from { opacity: 0; clip-path: inset(0 0 100% 0 round 16px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 16px); } }
+@media (prefers-reduced-motion: reduce) {
+  #app .chat-message.is-replied :is(.proposal-card, .proposal-card .proposal-edit) { animation: none; }
+}

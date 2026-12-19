@@ -42,3 +42,13 @@ test("LK-66 and LK-67 a sent message and a reply enter once, never on reopening 
   assert.match(css,/@keyframes turn-sent \{ from \{ opacity: 0; translate: 0 12px; \}/);
   assert.match(css,/\.chat-message\.is-sent \{ animation: turn-sent var\(--motion-quick\) var\(--ease-enter\)/);
 });
+
+test("LK-68 the proposal card grows open, its rows stagger 30ms and the totals count up",()=>{
+  const app=read("app.js"),views=read("views.js");
+  assert.match(css,/\.is-replied \.proposal-card \{ animation: card-grow var\(--motion-card\) var\(--ease-enter\)/);
+  assert.match(css,/animation-delay: calc\(var\(--row, 0\) \* 30ms\)/);
+  assert.match(app,/Math\.min\(row, 4\)/,"rows after the fifth come with it");
+  assert.match(views,/node\("proposal", \{ food: f, row: i,/);
+  assert.match(app,/countUpTotals\(\);/);
+  assert.match(app,/\(now - start\) \/ Motion\.ms\.page/);
+});

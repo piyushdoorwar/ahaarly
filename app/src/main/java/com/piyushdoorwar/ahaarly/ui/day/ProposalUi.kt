@@ -17,6 +17,10 @@ import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
+import com.piyushdoorwar.ahaarly.ui.components.growOpen
+import com.piyushdoorwar.ahaarly.ui.components.countUp
+import com.piyushdoorwar.ahaarly.ui.components.staggerIn
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion
 import com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.core.format.Numbers
@@ -124,6 +128,8 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
                 horizontalArrangement = Arrangement.spacedBy(if (scrolls) AhaarlySpacing.l else AhaarlySpacing.s),
                 verticalAlignment = Alignment.Top) {
                 val kcal = Numbers.text(summary.kcal, "kcal")
+                // LK-68: after a save the figures count up from the old totals to the new ones.
+                val shownKcal = Numbers.text(countUp(summary.kcal), "kcal")
                 val target = calorieTarget?.let { Numbers.text(it.toDouble(), "kcal") }
                 Column(
                     (if (scrolls) Modifier else Modifier.weight(1.4f)).clearAndSetSemantics {
@@ -134,7 +140,7 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
                     Text("Calories", color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                     Row(verticalAlignment = Alignment.Bottom) {
                         // LK-55: the calorie figure leads the strip in titleMedium.
-                        Text(kcal, Modifier.alignByBaseline(), color = colors.ink, maxLines = 1, softWrap = false,
+                        Text(shownKcal, Modifier.alignByBaseline(), color = colors.ink, maxLines = 1, softWrap = false,
                             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                         target?.let {
                             Text(" / $it", Modifier.alignByBaseline(), color = colors.muted, maxLines = 1, softWrap = false,
@@ -144,6 +150,7 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
                 }
                 listOf("Protein", "Carbs", "Fat").forEachIndexed { index, label ->
                     val value = Numbers.withUnit(amounts[index], "g")
+                    val shownValue = Numbers.withUnit(countUp(amounts[index]), "g")
                     Column(
                         (if (scrolls) Modifier else Modifier.weight(1f)).clearAndSetSemantics {
                             contentDescription = "$label ${value.removeSuffix(" g")} grams"
@@ -154,16 +161,18 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
                             Box(Modifier.size(8.dp).background(series[index], CircleShape))
                             Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                         }
-                        Text(value, color = colors.ink, maxLines = 1, softWrap = false, style = valueStyle)
+                        Text(shownValue, color = colors.ink, maxLines = 1, softWrap = false, style = valueStyle)
                     }
                 }
             }
+            // LK-68: the macro bar segments grow to their new widths with the figures.
+            val grownShares = shares.map { countUp(it) }
             val present = shares.indices.filter { shares[it] > 0 }
             Row(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
                 .then(if (present.isEmpty()) Modifier.background(colors.border) else Modifier)
                 .clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
                 present.forEach { index ->
-                    val share = shares[index].toFloat().coerceAtLeast(Float.MIN_VALUE)
+                    val share = grownShares[index].toFloat().coerceAtLeast(Float.MIN_VALUE)
                     Box(Modifier.weight(share).height(4.dp).background(series[index]))
                 }
             }
@@ -185,10 +194,12 @@ fun ProposalCard(
     packagedLine: (@Composable (FoodEntry, Boolean) -> Boolean)? = null,
     foodDay: LocalDate? = null,
     photo: java.io.File? = null,
+    entering: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
+    // LK-68: a new card grows open from the status line, and its first five rows fade in 30ms apart.
     Surface(
-        modifier = Modifier.fillMaxWidth(), color = colors.surface,
+        modifier = Modifier.fillMaxWidth().growOpen(entering), color = colors.surface,
         border = BorderStroke(1.dp, colors.border), shape = MaterialTheme.shapes.large,
     ) {
         Column {
@@ -219,10 +230,11 @@ fun ProposalCard(
                 }
                 HorizontalDivider(color = colors.border)
             }
-            rows.forEach { row ->
+            rows.forEachIndexed { rowIndex, row ->
                 val item = row.foodItem()
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
+                    Modifier.fillMaxWidth().staggerIn(entering, rowIndex, AhaarlyMotion.PROPOSAL_STAGGER, 5)
+                        .heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
                         onEdit(row)
                     }.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m),
                     verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
