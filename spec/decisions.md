@@ -2529,3 +2529,16 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   backend tests on the tagged commit. RL-21 step 4 now includes the backend unit tests
   (`dotnet test backend/Ahaarly.Api.Tests`), so a Terms or backend-version mismatch fails
   before the tag. Terms impact: none beyond the entry above.
+
+## 2026-12-19 Terms asset runs before every lint task, and the preflight builds the release lint model (ON-04, RL-21)
+
+- Observed: the v0.22.1 release run failed "Build and sign the Site APK" and "Build and sign
+  the Play AAB". Gradle rejected `generateSiteReleaseLintVitalReportModel` because it reads
+  the Terms asset folder that `generateTermsAsset` writes, with no declared dependency. The
+  dependency rule listed task names one by one and missed the lint-vital model task, which
+  only the release build runs; debug builds, unit tests and lint passed.
+- Decision: every task whose name contains `Lint` now depends on `generateTermsAsset`
+  (ON-04), instead of a list of names. The preflight also runs the release lint-vital model
+  together with the release asset merge (`:app:mergeSiteReleaseAssets
+  :app:generateSiteReleaseLintVitalReportModel`, and the same for Play), which fails on this
+  mistake without signing keys. The release ships as v0.22.2 (RL-23). Terms impact: none.
