@@ -97,6 +97,17 @@
 .meal-thumb { display: block; flex: none; width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--surfaceRaised); }
 .proposal-heading > .meal-thumb, .receipt-row > .meal-thumb { width: 32px; height: 32px; }
 .log-entry > :is(.meal-thumb, .food-initial) { margin-top: 4px; }
+/* LK-61: one drawing above one line on an empty screen. */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-block: 16px; text-align: center; }
+.empty-drawing { display: block; line-height: 0; }
+.empty-drawing .fill-tint { fill: var(--primaryTint); }
+.empty-drawing .fill-accent { fill: var(--accent); }
+.empty-drawing .fill-muted { fill: var(--muted); }
+.empty-drawing :is(.line-accent, .line-muted, .line-tint) { fill: none; }
+.empty-drawing .line-accent { stroke: var(--accent); }
+.empty-drawing .line-muted { stroke: var(--muted); }
+.empty-drawing .line-tint { stroke: var(--primaryTint); }
+.empty-drawing .half { opacity: .5; }
 .dashboard-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 16px; }
 /* DH-25: weekly average and the selected day share one row and wrap on narrow widths. */
 .week-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 16px; }

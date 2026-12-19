@@ -58,6 +58,8 @@ import com.piyushdoorwar.ahaarly.core.dashboard.headerAction
 import com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.ui.components.RowGlyph
+import com.piyushdoorwar.ahaarly.ui.components.EmptyDrawing
+import com.piyushdoorwar.ahaarly.ui.components.EmptyState
 import com.piyushdoorwar.ahaarly.ui.components.RefreshActionIcon
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
@@ -136,6 +138,11 @@ internal fun NutritionCard(
         source()
         TooltipIconButton(AppIcons.next, "View nutrition", colors.muted, onClick = onDetails)
     }) {
+        // LK-61: a day with no food shows the 64dp drawing above one line instead of empty figures.
+        if (state == SourceStatus.READY && calories.actual == null && nutrients.isEmpty()) {
+            EmptyState(EmptyDrawing.DASHBOARD, "No food logged for this day yet.", size = 64.dp)
+            return@DashboardCard
+        }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             if (maxWidth >= 250.dp * fontScale) {

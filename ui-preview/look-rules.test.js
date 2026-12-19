@@ -97,3 +97,13 @@ test("LK-60 a row whose photo is kept shows it; after removal it shows the lette
   const thumb=rulesFor(css,".meal-thumb").find(r=>r.sel===".meal-thumb");
   assert.match(thumb.body,/border-radius:\s*6px/);assert.match(thumb.body,/object-fit:\s*cover/);
 });
+
+test("LK-61 empty screens get one still drawing in theme colours and one line",()=>{
+  const views=read("views.js"),app=read("app.js");
+  for(const kind of ["food-log","my-foods","dashboard"]) assert.match(views,new RegExp('emptyState", \\{ kind: "'+kind+'"'));
+  assert.match(views,/search \? t\("No matching foods\."/,"a search with no results gets no drawing");
+  assert.match(app,/aria-hidden="true" focusable="false"/);
+  const drawing=rulesFor(css,".empty-drawing").map(r=>r.body).join(";");
+  assert.doesNotMatch(drawing,/#[0-9a-f]{3,8}\b|rgb\(|animation/i);
+  assert.match(drawing,/var\(--primaryTint\)/);assert.match(drawing,/var\(--accent\)/);assert.match(drawing,/var\(--muted\)/);
+});

@@ -118,6 +118,17 @@ function foodTile(name) {
   tile.setAttribute("aria-hidden", "true");
   return tile;
 }
+// LK-61, IC-06: three original flat food drawings in theme colours; screen readers skip them.
+const emptyDrawings = {
+  "food-log": '<circle cx="48" cy="50" r="30" class="fill-tint"/><circle cx="48" cy="50" r="30" class="line-accent" stroke-width="3"/><circle cx="48" cy="50" r="19" class="line-accent half" stroke-width="2"/><rect x="8" y="40" width="4" height="36" rx="2" class="fill-muted"/><path d="M6 22v14M10 22v14M14 22v14M6 36h8" class="line-muted" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="86" cy="29.5" rx="5" ry="7.5" class="fill-muted"/><rect x="84" y="36" width="4" height="40" rx="2" class="fill-muted"/>',
+  "my-foods": '<rect x="24" y="26" width="48" height="58" rx="12" class="fill-tint"/><rect x="24" y="26" width="48" height="58" rx="12" class="line-accent" stroke-width="3"/><rect x="30" y="14" width="36" height="12" rx="6" class="fill-accent"/><ellipse cx="48" cy="55" rx="12" ry="7" class="fill-muted"/><path d="M39 55h18" class="line-tint" stroke-width="2" stroke-linecap="round"/>',
+  dashboard: '<path d="M14 54a34 26 0 0 0 68 0z" class="fill-accent"/><rect x="10" y="50" width="76" height="6" rx="3" class="fill-tint"/><rect x="38" y="80" width="20" height="6" rx="3" class="fill-accent"/><path d="M36 20v20M48 20v20M60 20v20" class="line-muted" stroke-width="3" stroke-linecap="round"/>'
+};
+function emptyDrawing(kind, size) {
+  const holder = el("span", "empty-drawing");
+  holder.innerHTML = '<svg viewBox="0 0 96 96" width="' + size + '" height="' + size + '" aria-hidden="true" focusable="false">' + emptyDrawings[kind] + "</svg>";
+  return holder;
+}
 function mealThumb(src, size) {
   if (!src) return null;
   const image = el("img", "meal-thumb");
@@ -316,6 +327,7 @@ function block(d) {
     }
     case "mealTile": return add(el("span", "icon-tile"), [labelIcon(d.name)]);
     case "mealThumb": return mealThumb(d.src, d.size);
+    case "emptyState": return add(el("div", "empty-state"), [emptyDrawing(d.kind, d.size || 96), el("p", "t bodyMedium muted", d.text)]);
     case "tableHeading": return add(el("div", "row table-heading"), [
       add(el("span", "icon-tile"), [labelIcon(d.name)]),
       el("strong", "titleSmall", d.label), el("span", "label muted", d.count === 1 ? "1 item" : d.count + " items")

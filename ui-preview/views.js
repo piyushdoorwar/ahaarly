@@ -920,11 +920,13 @@ const Ahaarly = (() => {
       week ? dashboardMetrics.map(weeklyCard) : [
         dashcard("Nutrition", "meal-unknown", row("nowrap dashboard-card-tools", sourceIcon("otherNutrition"),
           icon("next", "View nutrition", go("nutrition"), true)),
+          // LK-61: a day with no food shows the 64px drawing above one line.
+          !checking && !rows.length ? node("emptyState", { kind: "dashboard", size: 64, text: "No food logged for this day yet." }) : [
           node("structured", { className: "dashboard-metrics" }, [stat(calories), stat(protein)]),
           node("structured", { className: "dashboard-macros" }, [
             metrics(...[["c", "Carbs"], ["f", "Fat"], ["fiber", "Fibre"]]
               .map(([key, label]) => [label, rows.some(f => f[key] != null) ? number(sum(rows, key)) + " g" : "\u00a0"]))
-          ])),
+          ])]),
         dashcard("Hydration", "drink", row("nowrap dashboard-card-tools", sourceIcon("otherDrinks"),
           icon("add", "Add drink", open("editDrink", { date: today }), true),
           icon("next", "View drinks", go("drinks"), true)),
@@ -1207,7 +1209,7 @@ const Ahaarly = (() => {
             ]), !f.synced && row("", button("Retry sync", ui.busy ? null : ["retryFood", f.id], "text"),
                 !writing && f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", ui.busy ? null : open("welcome"), "text")));
           })]);
-        })) : t("Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.", "bodyMedium", "muted"),
+        })) : node("emptyState", { kind: "food-log", text: "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu." }),
         byDate(pending, s.date).length > 0 && section("Removal pending", byDate(pending, s.date).map(f => col(
           t(f.name + " · " + number(f.kcal) + " kcal"),
           ui.foodRemovals?.includes(f.id) ? statusLine("Removing from Health Connect…", "running") : t(f.syncError, "label", "warning"),
@@ -1248,7 +1250,8 @@ const Ahaarly = (() => {
           s.foodSession && card(t("Unfinished food", "title"), t(s.foodSession.draft?.name || "A food you were adding with AI", "bodyMedium", "muted"),
             row("", button("Resume", ["resumeFoodChat"], "text"), button("Discard", ["discardFoodSession"], "danger"))),
           node("filter", { key: "query" }, [
-            foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }),sx)) : t(search ? "No matching foods." : "No saved foods yet. Tap + to add one.", "bodyMedium", "muted")
+            foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }),sx)) : search ? t("No matching foods.", "bodyMedium", "muted")
+              : node("emptyState", { kind: "my-foods", text: "No saved foods yet. Tap + to add one." })
           ])
         ], { back, className: "my-foods", band: "Find and manage your saved foods", actions: [
           icon("packaged-food", "Barcode", s.canSeedCatalog === false ? open("scanner", { origin: "foods" }) : open("barcodeActions")),

@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.EmptyDrawing
+import com.piyushdoorwar.ahaarly.ui.components.EmptyState
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import androidx.compose.ui.focus.focusRequester
@@ -245,7 +247,11 @@ fun MyFoodsScreen(
                         }
                     }
                 }
-                if (visible.isEmpty()) item { Text(if (q.isEmpty()) "No saved foods yet. Tap + to add one." else "No matching foods.", color = colors.muted) }
+                // LK-61: an empty list gets the drawing; a search with no results does not.
+                if (visible.isEmpty()) item {
+                    if (q.isEmpty()) EmptyState(EmptyDrawing.MY_FOODS, "No saved foods yet. Tap + to add one.")
+                    else Text("No matching foods.", color = colors.muted)
+                }
                 items(visible, key = { it.id }) { ref ->
                     SavedFoodRow(ref.food) { selectedId = ref.id }
                 }

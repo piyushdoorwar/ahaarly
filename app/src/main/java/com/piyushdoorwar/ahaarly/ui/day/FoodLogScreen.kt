@@ -71,6 +71,8 @@ import com.piyushdoorwar.ahaarly.ui.components.FoodTabSwitch
 import com.piyushdoorwar.ahaarly.ui.components.FoodSourceIcon
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
+import com.piyushdoorwar.ahaarly.ui.components.EmptyDrawing
+import com.piyushdoorwar.ahaarly.ui.components.EmptyState
 import com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
@@ -157,7 +159,10 @@ fun FoodLogScreen(
                     }
                 }
                 item(key = "day-totals") { FoodLogTotals(logged) }
-                if (logged.isEmpty()) item(key = "empty-log") { Text("Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.", color = colors.muted) }
+                // LK-61: one drawing above one line; FL-13 still holds, so no Add action.
+                if (logged.isEmpty()) item(key = "empty-log") {
+                    EmptyState(EmptyDrawing.FOOD_LOG, "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.")
+                }
                 val meals = foodLogMeals(logged)
                 meals.forEachIndexed { index, (meal, entries) ->
                     item(key = "meal:${meal.key}") {
