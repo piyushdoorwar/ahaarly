@@ -1,6 +1,6 @@
 # 29 Site refresh
 
-Status: Approved (WS-13 current-app public content and public/admin shared visual refresh implemented 2026-12-14; CI and live visual acceptance pending; release consolidation and framework migration excluded). Earlier work: Approved 2026-12-11; WS-08 admin, WS-09 public design guardrails and WS-10 button polish approved 2026-12-12, planned (public redesign still Draft); WS-11 field outlines and WS-12 spacing implemented for web under WS-13 (CI/visual acceptance pending); admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release consolidation and the remaining navigation changes (WS-01, WS-02 public pages) remain Draft; WS-04 current content refreshed by WS-13; existing WS-05 analytics boundaries retained; WS-06 remains a future conditional migration. WS-Q1 and WS-Q3 are answered (WS-06; WS-Q3 in WS-04 and PL-28). Open point WS-Q2 in
+Status: Approved (WS-18..20 V3 homepage approved and implemented, release verification pending, 2026-12-19; WS-13 current-app public content and public/admin shared visual refresh implemented 2026-12-14; CI and live visual acceptance pending; release consolidation and framework migration excluded). Earlier work: Approved 2026-12-11; WS-08 admin, WS-09 public design guardrails and WS-10 button polish approved 2026-12-12, planned (public redesign still Draft); WS-11 field outlines and WS-12 spacing implemented for web under WS-13 (CI/visual acceptance pending); admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release consolidation and the remaining navigation changes (WS-01, WS-02 public pages) remain Draft; WS-04 current content refreshed by WS-13; existing WS-05 analytics boundaries retained; WS-06 remains a future conditional migration. WS-Q1 and WS-Q3 are answered (WS-06; WS-Q3 in WS-04 and PL-28). Open point WS-Q2 in
 [open-questions.md](open-questions.md) is outside this approved slice. Where it overlaps
 [12 Site and updates](12-site-and-updates.md) (SU-01..SU-03, SU-05), this spec governs once
 approved.
@@ -42,6 +42,90 @@ looks like a different product. This spec records what was found and how to fix 
   - The terms page from SU-02 (PL-Q5) does not exist yet.
 
 ## Requirements
+
+### WS-20 A meal becomes an estimate (approved 2026-12-19)
+
+The approved V3 home page extends WS-18 with a single 4.1-second sequence. Show the
+fictional lunch photograph first. Each labelled ingredient pours into one
+illustrated estimate. Two rotis contribute 240 kcal, dal 190 and curd 92.
+The result is a sample estimate of 522 kcal. Nothing in this illustration
+implies a save, a live analysis, or a daily goal.
+
+- Keep the headline, Google Play badge, credit disclosure and demo link immediately
+  usable. Repeat the same meal in the WS-15/19 interactive demo directly below.
+  Combine the walkthrough and demo, retain the nutrition detail, feature groups,
+  data boundaries and installation requirements. Reduce repeated setup steps.
+- Run the illustration once when in view, in under five seconds. Allow replay,
+  never loop or control scrolling. Reserve all geometry and keep the text
+  alternative constant. Show the complete estimate without animation for
+  reduced motion, no scripts or missing animation support. Stop background work
+  on exit. Retain the brief WS-18 demo and control effects.
+- All three UP-14 links use a locally bundled English Google Play badge with
+  intrinsic dimensions and an accessible name. Check the listing and current
+  brand artwork before publication. Keep the page framework-free.
+- *(test: WS-20)* Verify sample amounts, static fallback, replay, motion preference
+  changes, link destinations, image dimensions and stability across widths.
+
+Assets: reuse the approved generated ui-preview meal with the same RL-10 hash.
+The site uses the English vector export from pioug/google-play-badges
+(svg/en.svg, blob f01a95012743eac5ed291e433a8117565dd294b8). The export omits
+the outer border, which the site supplies in CSS. Google Play and the Google Play logo are trademarks of Google LLC.
+
+Terms and architecture impact: none. Static presentation and local assets only.
+No new runtime service, external requests, storage, AI calls or deployment changes.
+
+### WS-19 Homepage layout stability (approved 2026-12-19)
+
+The first WS-18 preview placed attachments after bottom navigation, increasing
+the demo height. Check actual geometry even for user input that a page-load
+layout shift metric might exclude.
+
+- The plus button toggles an explanatory popover above the composer, inside
+  the phone. If the sticky header would cover it, open beside the plus instead.
+  Close it with the same button, Close, Escape, outside activation or
+  focus leaving. Restore focus on explicit dismissal. Never open a real picker.
+  Attachments and review cannot overlap. Keep the review actions near the
+  proposal and make overflow keyboard-scrollable inside the sheet.
+- At a fixed width, opening and closing either layer, saving, discarding and
+  resetting keep the phone, composer, bottom navigation, nearby copy, reset
+  control and next section in place. Reserve space for changed content, including
+  narrow wrapping. Announcements must not add rows. Avoid forced page scrolling
+  for pointer actions. Keep keyboard focus visible and restore it on dismissal.
+- Set up the enhanced homepage layout before the first content paint. Preserve
+  no-script links. Constrain mobile navigation on short screens, dismiss it on
+  outside activation or focus leaving, and keep fragment targets clear of the bar.
+  The example nutrient table scrolls locally with a keyboard and its illustrative
+  controls have no active styling. Native feature expansions intentionally reflow.
+- *(test: WS-19)* Compare document positions during interactions including the
+  open state, without relying on the browser's layout shift score. Verify narrow
+  and wide layouts, reduced motion, both themes, repeated use and focus recovery.
+
+Terms and architecture impact: none. Existing static assets and fictional examples
+only. No new data collection, service, deployment or app behaviour.
+
+### WS-18 Public home page motion and hierarchy (approved 2026-12-19)
+
+Lead with the WS-20 lunch illustration and link to the matching Day Chat demo. Keep the headline, Google Play link
+(UP-14 supersedes the older APK wording), credit disclosure and review path
+visible from first paint. Group the fourteen feature descriptions by task in
+independent native disclosures. Open the first by default. Use simple rows,
+44px or larger summaries and a persistent open/closed indicator.
+
+- Keep the demo footprint stable through review, save, discard and reset.
+  Show the saved items with updated totals and a single check. Discard shows a
+  neutral receipt with unchanged totals and no check. Keep feedback immediate,
+  including focus restoration, Escape and announcements.
+- Outside WS-20, limit motion to the demo and controls. Draw the macro strip once on entry
+  (up to 400ms). Allow brief press feedback, a rotating disclosure indicator,
+  and a review sheet that enters and exits within 240ms. A saved receipt may
+  settle by at most 4px. No looping, scroll effects, hidden copy or input delays.
+- Reduced motion skips these effects including smooth scrolling. With scripts
+  disabled keep the example, feature disclosures and install links usable.
+  Check desktop and phone widths in both themes, keyboard operation, repeated
+  actions and reduced motion before release. *(test: WS-18)*
+
+Terms and architecture impact: none. Presentation only, using existing local
+assets and fictional data. No change to service calls, storage or deployment.
 
 WS-17 current credit and review copy (approved 2026-12-17): the website describes the site build's voucher-based credit top-up and does not imply that purchasing or directly adding credit packs is available before HA-50..58. The review illustrations follow CF-11: food rows do not repeat meal time or meal name, and saving locally does not imply that Health Connect is required. Illustrations remain fictional. Keep the current release route and native download fallback. Implemented on main; CI and visual acceptance pending.
 
