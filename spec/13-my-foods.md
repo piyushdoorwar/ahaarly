@@ -181,7 +181,7 @@ as **Add food**.
   operator's direction on 2026-12-19: a photo is processed once (CL-09c), so saving a chat
   item to My Foods uses what the chat already captured from the photo (Claude's reply,
   the `label` object, app OCR text, the decoded barcode, which is kept) and does not
-  upload the photo again. First step (approved 2026-12-19): the MF-12 session is seeded
+  upload the photo again. First step (approved and built 2026-12-19): the MF-12 session is seeded
   with that record and no photo. The record is, for each source turn that had photos, the
   app context sent with it (barcode header, label OCR text, catalog facts), Claude's reply
   to that turn, and the proposal's `label` object for this item. A label object or label

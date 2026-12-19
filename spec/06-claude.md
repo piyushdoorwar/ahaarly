@@ -179,7 +179,7 @@ unchanged.
   as plain text only (no thinking blocks; each removed photo becomes
   `[photo removed after N days]`). The exact accepted shape is verified against the API
   at M3 and recorded in `decisions.md`.
-- CL-09c **Photos are read once (approved 2026-12-19).** A photo goes to
+- CL-09c **Photos are read once (approved and built 2026-12-19).** A photo goes to
   Claude only in the requests of the turn that carries it: its first call, the lookups
   and corrections of that same turn, a retry of that turn, and a label photo the turn
   releases (LR-07). Every later request replays each earlier photo as one short text
