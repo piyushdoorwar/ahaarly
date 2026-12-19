@@ -2565,8 +2565,10 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
 
 ## 2026-12-19 Remove the in-app GitHub download now; build Play in-app updates (UP-12, UP-13)
 
-- Decision: the operator asked to remove the in-app GitHub update download now ("we don't
-  need that now"), moving UP-12 from planned to decided, and to build UP-13 with it. UP-01..UP-08,
+- Decision: the operator asked to remove the in-app GitHub update download ("we don't
+  need that now"), moving UP-12 from planned to decided, and to build UP-13 with it. The
+  operator then said only the spec is needed for now: the code is not built and the specs say
+  so. A draft of the code is parked in a git stash for when it is wanted. UP-01..UP-08,
   UP-03a, UP-03b, UP-04a and UP-04b are marked removed (kept for history). The `site` flavor
   keeps only the Version row; the version gate (UP-10) still shows **Update required** on an
   API `426`, opening Google Play (`play`) or ahaarly.com (`site`). The app no longer reads
