@@ -46,7 +46,7 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
                 style = MaterialTheme.typography.titleMedium)
             plan.meals.forEach { meal ->
                 HorizontalDivider(color = colors.border)
-                Text(meal.slot.replaceFirstChar(Char::uppercase), color = colors.accent, style = MaterialTheme.typography.labelMedium)
+                Text(meal.slot.replaceFirstChar(Char::uppercase), color = colors.muted, style = MaterialTheme.typography.labelMedium)
                 Text(meal.title, style = MaterialTheme.typography.titleMedium)
                 meal.items.forEach { item -> Text("${item.name} · ${item.portion}", style = MaterialTheme.typography.bodyMedium) }
                 Text("${displayAmount(meal.items.sumOf { it.calories }, "kcal")} kcal · ${displayAmount(meal.items.sumOf { it.protein }, "g")} g protein",

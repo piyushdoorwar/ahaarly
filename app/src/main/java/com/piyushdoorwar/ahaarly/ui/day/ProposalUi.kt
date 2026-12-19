@@ -245,7 +245,7 @@ fun ProposalCard(
                         color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
                     if (readWithoutAi) row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                     if (item.nutrients.isNotEmpty()) Text("+${item.nutrients.size} more nutrients",
-                        color = colors.accent, style = MaterialTheme.typography.labelMedium)
+                        color = colors.muted, style = MaterialTheme.typography.labelMedium)
                     originals[row.id]?.let { original ->
                         val before = foodEditChanges(original, row).joinToString(", ") { it.first }
                         if (before.isNotEmpty()) Text("Was: $before", color = colors.muted, style = MaterialTheme.typography.bodySmall)

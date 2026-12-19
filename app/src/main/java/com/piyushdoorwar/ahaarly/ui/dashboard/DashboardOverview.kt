@@ -113,7 +113,7 @@ internal fun DashboardCard(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
             verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                if (summary) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.accent)
+                if (summary) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.ink)
                 else IconTile(icon)
             }
             Text(

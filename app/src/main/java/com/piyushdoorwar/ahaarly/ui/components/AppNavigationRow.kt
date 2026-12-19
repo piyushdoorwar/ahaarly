@@ -52,7 +52,7 @@ internal fun AppNavigationRow(
     ) {
         icon?.let { glyph ->
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                Icon(painterResource(glyph), null, Modifier.size(20.dp), tint = if (enabled) colors.accent else colors.muted)
+                Icon(painterResource(glyph), null, Modifier.size(20.dp), tint = if (enabled) colors.ink else colors.muted) // LK-56
             }
         }
         CompactInfoGroup(Modifier.weight(1f)) {

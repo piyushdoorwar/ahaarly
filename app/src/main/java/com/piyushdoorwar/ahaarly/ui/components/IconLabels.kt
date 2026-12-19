@@ -62,9 +62,10 @@ internal fun FoodInitialTile(name: String, modifier: Modifier = Modifier) {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return
     val initial = trimmed.substring(0, trimmed.offsetByCodePoints(0, 1)).uppercase()
-    Box(modifier.size(40.dp).background(colors.primaryTint, MaterialTheme.shapes.small)
+    // LK-56, IC-07: neutral, so a real photo is what stands out.
+    Box(modifier.size(40.dp).background(colors.surfaceRaised, MaterialTheme.shapes.small)
         .clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        Text(initial, color = colors.accent, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Text(initial, color = colors.body, style = MaterialTheme.typography.titleMedium, maxLines = 1)
     }
 }
 

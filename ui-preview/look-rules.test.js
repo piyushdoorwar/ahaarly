@@ -39,3 +39,12 @@ test("LK-55 the preview stylesheets use only the seven type sizes with their lin
   assert.deepEqual(bad,[]);
   assert.match(read("views.js"),/totals-kcal/);
 });
+
+test("LK-56 row glyphs are ink and the lettered tile is neutral",()=>{
+  const initial=rulesFor(css,".food-initial").find(r=>/background/.test(r.body));
+  assert.match(initial.body,/background:\s*var\(--surfaceRaised\)/);
+  assert.match(initial.body,/color:\s*var\(--body\)/);
+  for(const needle of [".link-row > .icon:first-child",".drawer-destination .drawer-leading",".receipt-row > .icon"])
+    for(const r of rulesFor(css,needle).filter(r=>/(^|;|\s)color:/.test(r.body)))
+      assert.doesNotMatch(r.body,/(^|;|\s)color:\s*var\(--accent\)/,r.sel);
+});

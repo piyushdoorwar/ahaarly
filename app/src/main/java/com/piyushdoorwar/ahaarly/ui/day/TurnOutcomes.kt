@@ -146,7 +146,7 @@ internal fun OutcomeRow(
     val colors = LocalAhaarlyColors.current
     SaveFeedback(saveFeedback) { progress, motion ->
     Row(Modifier.fillMaxWidth().then(motion).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-        Icon(painterResource(icon), null, Modifier.padding(top = 1.dp).size(20.dp), tint = colors.accent)
+        Icon(painterResource(icon), null, Modifier.padding(top = 1.dp).size(20.dp), tint = colors.ink) // LK-56
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(title, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.titleSmall, color = colors.ink)
