@@ -57,7 +57,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.SourceHeaderAction
 import com.piyushdoorwar.ahaarly.core.dashboard.headerAction
 import com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder
 import com.piyushdoorwar.ahaarly.core.format.Numbers
-import com.piyushdoorwar.ahaarly.ui.components.IconTile
+import com.piyushdoorwar.ahaarly.ui.components.RowGlyph
 import com.piyushdoorwar.ahaarly.ui.components.RefreshActionIcon
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
@@ -114,7 +114,7 @@ internal fun DashboardCard(
             verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 if (summary) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.ink)
-                else IconTile(icon)
+                else RowGlyph(icon)
             }
             Text(
                 title, Modifier.weight(1f).semantics { heading() },

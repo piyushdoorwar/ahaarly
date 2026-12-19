@@ -211,7 +211,7 @@ fun ProposalCard(
             if (readWithoutAi) Text("Read without AI", Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
             if (rows.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().background(colors.primaryTint).padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s)) {
                     ColumnLabel("Item", Modifier.weight(1f))
                     ColumnLabel("Energy")
                 }
@@ -370,7 +370,7 @@ fun ReviewSheet(
                     ProposalTableHeader("Nutrition", records.size,
                         records.map { it.meal }.distinct().singleOrNull()?.icon() ?: AppIcons.mealUnknown)
                     Column(Modifier.horizontalScroll(scroll).width((152 + nutrients.size * 102).dp)) {
-                        Row(Modifier.background(colors.primaryTint).padding(vertical = AhaarlySpacing.s),
+                        Row(Modifier.padding(vertical = AhaarlySpacing.s),
                             verticalAlignment = Alignment.CenterVertically) {
                             ColumnLabel("Item / meal", Modifier.width(152.dp))
                             nutrients.forEach { ColumnLabel("${it.label} (${it.unit.symbol})", Modifier.width(102.dp).padding(end = AhaarlySpacing.s)) }
@@ -485,7 +485,7 @@ private fun ProposalTableHeader(title: String, count: Int, icon: Int) {
     val colors = LocalAhaarlyColors.current
     Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m),
         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(icon, compact = true)
+        IconTile(icon)
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = colors.ink)
         Text("$count ${if (count == 1) "item" else "items"}", style = MaterialTheme.typography.labelMedium, color = colors.muted)
     }
@@ -493,8 +493,8 @@ private fun ProposalTableHeader(title: String, count: Int, icon: Int) {
 
 @Composable
 private fun ColumnLabel(label: String, modifier: Modifier = Modifier) {
-    Text(label.uppercase(java.util.Locale.ROOT), modifier, color = LocalAhaarlyColors.current.accent,
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = .06.em))
+    // LK-59: a plain column head, sentence case in muted on the card's own surface.
+    Text(label, modifier, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.labelMedium)
 }
 
 @Composable

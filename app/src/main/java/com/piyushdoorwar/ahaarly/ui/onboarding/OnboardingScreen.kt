@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -220,8 +221,9 @@ private fun InfoRow(icon: Int, title: String, detail: String, label: String, onC
         onClick = onClick ?: {}, enabled = onClick != null) {
         Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-            Surface(shape = RoundedCornerShape(12.dp), color = colors.primaryTint, modifier = Modifier.size(36.dp)) {
-                Image(painterResource(icon), null, Modifier.padding(8.dp), colorFilter = ColorFilter.tint(colors.accent))
+            // LK-59: a plain ink glyph, no tile.
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Image(painterResource(icon), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(colors.ink))
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = colors.ink)

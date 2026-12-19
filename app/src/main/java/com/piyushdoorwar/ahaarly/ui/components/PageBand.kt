@@ -103,12 +103,21 @@ internal fun PinnedPageBar(
     }
 }
 
+/** LK-59: the 32dp tile leads only a meal or table header. */
 @Composable
-internal fun IconTile(@DrawableRes icon: Int, compact: Boolean = false) {
+internal fun IconTile(@DrawableRes icon: Int) {
     val colors = LocalAhaarlyColors.current
-    Box(Modifier.size(if (compact) 32.dp else 40.dp).background(colors.primaryTint, MaterialTheme.shapes.medium),
+    Box(Modifier.size(32.dp).background(colors.primaryTint, MaterialTheme.shapes.medium),
         contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, Modifier.size(if (compact) 18.dp else 20.dp), tint = colors.accent)
+        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = colors.accent)
+    }
+}
+
+/** LK-59, LK-43: every other card or row names its kind with a plain 20dp ink glyph in a 40dp slot. */
+@Composable
+internal fun RowGlyph(@DrawableRes icon: Int) {
+    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = LocalAhaarlyColors.current.ink)
     }
 }
 

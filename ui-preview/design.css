@@ -289,7 +289,6 @@
 
 /* DH-21..24: one purposeful surface per dashboard summary; no decorative nested cards. */
 :root #app .dashboard-screen .dashboard-card {border:0;background:var(--surfaceRaised);border-radius:16px;padding:16px;gap:12px;}
-:root #app .dashboard-screen .dashboard-card .card-title > .icon-tile {background:transparent;border:0;border-radius:0;width:24px;height:24px;}
 :root #app .dashboard-screen .dashboard-macros .metric {background:transparent;padding:0;border-radius:0;min-width:0;}
 :root #app .dashboard-screen .dashboard-macros .metrics {gap:12px;}
 :root #app .dashboard-screen .dashboard-card-tools .icon-button[aria-label="View nutrition"], :root #app .dashboard-screen .dashboard-card-tools .icon-button[aria-label="View drinks"] {color:var(--muted);}

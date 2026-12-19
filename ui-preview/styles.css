@@ -88,8 +88,11 @@
 .dashboard-card { padding: 16px; gap: 12px; }
 .card-title { display: flex; align-items: center; gap: 10px; }
 .card-title h2 { flex: 1; }
-.icon-tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--primaryTint); color: var(--accent); }
-.icon-tile .icon { width: 20px; height: 20px; }
+/* LK-59: the 32dp tile leads only a meal or table header; other cards use a plain ink glyph. */
+.icon-tile { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 12px; background: var(--primaryTint); color: var(--accent); }
+.icon-tile .icon { width: 18px; height: 18px; }
+.row-glyph { display: grid; place-items: center; flex: none; width: 40px; height: 40px; color: var(--ink); }
+.row-glyph .icon { width: 20px; height: 20px; }
 .dashboard-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 16px; }
 /* DH-25: weekly average and the selected day share one row and wrap on narrow widths. */
 .week-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 16px; }
@@ -517,13 +520,11 @@
 .dashboard-source-slot .accent { color: var(--accent); }
 .dashboard-source-slot .warning { color: var(--warning); }
 .dashboard-source-slot .muted { color: var(--muted); }
-.icon-tile { width: 40px; height: 40px; flex: none; }
 .meter { height: 6px; background: var(--border); }
 .meal-group { gap: 12px; }
 .meal-group + .meal-group { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 4px; }
 .meal-heading, .entry-heading { flex-wrap: nowrap; font-variant-numeric: tabular-nums; }
 .meal-heading { padding-inline-end: 48px; }
-.meal-heading .icon { color: var(--accent); }
 .meal-heading > :nth-child(2), .entry-heading > :first-child { flex: 1; min-width: 0; }
 .entry-heading > :first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .entry-heading > :last-child, .meal-heading > :last-child { white-space: nowrap; }
@@ -603,7 +604,7 @@
 .table-heading .icon-tile { width: 32px; height: 32px; }
 .table-heading .icon { width: 18px; height: 18px; }
 .table-head { justify-content: space-between; padding: 8px 12px; }
-.table-head, .review-table thead { background: var(--primaryTint); color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+.table-head, .review-table thead { background: transparent; color: var(--muted); font-size: 12px; line-height: 16px; font-weight: 500; } /* LK-59: plain head */
 .table-head { border-bottom: 1px solid var(--border); }
 .review-table th, .review-table td { font-variant-numeric: tabular-nums; padding-block: 12px; }
 .review-table tr:last-child > * { border-bottom: 0; }

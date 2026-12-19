@@ -70,6 +70,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.FoodTabSwitch
 import com.piyushdoorwar.ahaarly.ui.components.FoodSourceIcon
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
+import com.piyushdoorwar.ahaarly.ui.components.IconTile
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.ui.components.icon
@@ -162,7 +163,7 @@ fun FoodLogScreen(
                             if (index > 0) Spacer(Modifier.height(AhaarlySpacing.m))
                             Row(Modifier.fillMaxWidth().padding(end = 48.dp),
                                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(painterResource(meal.icon()), null, Modifier.size(20.dp), tint = colors.accent)
+                                IconTile(meal.icon()) // LK-59: a meal header leads with the tile
                                 Text(meal.label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                                 Text("${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", color = colors.muted,
                                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))

@@ -304,6 +304,7 @@ function block(d) {
       else if (d.live) status.setAttribute("aria-live", "polite");
       return status;
     }
+    case "mealTile": return add(el("span", "icon-tile"), [labelIcon(d.name)]);
     case "tableHeading": return add(el("div", "row table-heading"), [
       add(el("span", "icon-tile"), [labelIcon(d.name)]),
       el("strong", "titleSmall", d.label), el("span", "label muted", d.count === 1 ? "1 item" : d.count + " items")
@@ -422,7 +423,7 @@ function block(d) {
     }
     case "dashcard": return add(el("section", "card dashboard-card"), [
       add(el("div", "card-title"), [
-        d.name && add(el("span", "icon-tile"), [labelIcon(d.name)]), el("h2", "t title", d.title), d.action && block(d.action)
+        d.name && add(el("span", "row-glyph"), [labelIcon(d.name)]), el("h2", "t title", d.title), d.action && block(d.action)
       ]), children()
     ]);
     case "infoNote": { const glyph=labelIcon("info");glyph.setAttribute("aria-hidden","true");return add(el("div","settings-info-note"),[glyph,el("p","t label muted",d.text)]); }
@@ -514,7 +515,7 @@ function block(d) {
       return box;
     }
     case "onbRow": {
-      const content=[add(el("span","icon-tile"),[labelIcon(d.icon)]),
+      const content=[add(el("span","row-glyph"),[labelIcon(d.icon)]),
         add(el("span","copy"),[el("strong","",d.title),el("small","",d.reason)]),
         el("span","onb-state is-"+d.status,d.label)];
       const row=d.action?act("onb-row",d.title+", "+d.label,d.action,content):add(el("div","onb-row"),content);

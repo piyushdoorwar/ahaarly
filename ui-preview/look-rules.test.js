@@ -73,3 +73,14 @@ test("LK-58 only jump to latest and the toast carry the one floating shadow",()=
   assert.deepEqual(users.sort(),["#toast",".jump-to-latest"]);
   assert.match(css,/--floating-shadow:\s*0 2px 8px rgb\(0 0 0 \/ \.16\)/);
 });
+
+test("LK-59 plain column heads and tiles only on meal and table headers",()=>{
+  const head=rulesFor(css,".review-table thead").map(r=>r.body).join(";");
+  assert.doesNotMatch(head,/primaryTint|uppercase|letter-spacing/);
+  assert.match(head,/color:\s*var\(--muted\)/);
+  const app=read("app.js");
+  assert.equal((app.match(/"icon-tile"/g)||[]).length,2,"only the table heading and the meal tile use the tile");
+  assert.match(app,/case "mealTile"/);
+  assert.match(read("views.js"),/meal-heading", node\("mealTile"/);
+  assert.ok(rulesFor(css,".row-glyph").some(r=>/color:\s*var\(--ink\)/.test(r.body)));
+});

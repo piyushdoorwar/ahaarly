@@ -1186,7 +1186,7 @@ const Ahaarly = (() => {
           const entries = foodLog.filter(f => f.meal === meal).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
           if (!entries.length) return null;
           return node("structured", { className: "meal-group col" }, [
-            row("meal-heading", glyph(mealIcon(meal)), t(meal, "title"), t(number(sum(entries, "kcal")) + " kcal", "label", "muted")),
+            row("meal-heading", node("mealTile", { name: mealIcon(meal) }), t(meal, "title"), t(number(sum(entries, "kcal")) + " kcal", "label", "muted")),
             entries.map(f => {
             const drink = s.drinks.find(d => d.foodEntryId === f.id);
             const writing = ui.foodWrites?.includes(f.id);
