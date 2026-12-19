@@ -82,79 +82,22 @@ test("PB-08 / UP-14 / SU-03 / SU-04: home page links Google Play, runs interacti
   expect(errors).toEqual([]);
 });
 
-test("SU-03 / SU-05a: a GitHub apk_url still links the site's own APK copy", async ({ page, baseURL }) => {
-  guardExternalRequests(page, baseURL);
-  await page.route("**/latest.json", (route) => route.fulfill({ json: {
-    version: "1.2.3",
-    apk_url: "https://github.com/piyushdoorwar/ahaarly/releases/download/v1.2.3/ahaarly-1.2.3.apk",
-  } }));
-  await page.goto("/releases/");
-  await expect(page.locator("[data-download]").first()).toHaveAttribute(
-    "href",
-    "https://ahaarly.com/downloads/ahaarly-1.2.3.apk"
-  );
-});
-
-for (const [scenario, manifest] of [
-  ["missing version", {}],
-]) {
-  test(`SU-03: ${scenario} leaves the Releases page link on its list`, async ({ page, baseURL }) => {
-    guardExternalRequests(page, baseURL);
-    await page.route("**/latest.json", (route) => route.fulfill({ json: manifest }));
-    await page.goto("/releases/");
-    const download = page.locator("[data-download]").first();
-    await expect(download).toHaveAttribute("href", "#rel-list");
-  });
-}
-
-test("WS-09/10: APK activation acknowledges request without claiming completion or changing geometry", async ({ page, baseURL }) => {
-  guardExternalRequests(page, baseURL);
-  // Native browser download event from a synthetic attachment; never fetch the real APK.
-  await page.route("https://ahaarly.com/downloads/ahaarly-1.2.3.apk", route => route.fulfill({
-    contentType: "application/vnd.android.package-archive",
-    headers: { "Content-Disposition": 'attachment; filename="fixture.apk"' },
-    body: "fixture",
-  }));
-  await page.goto("/releases/");
-  const link = page.locator("[data-download]").first();
-  await expect(link).toHaveAttribute("href", /ahaarly-1\.2\.3\.apk$/);
-  await expect(page.locator("[data-download-meta]").first()).toContainText("Version 1.2.3");
-  // Focus may scroll the viewport (smooth scrolling is enabled on the site).
-  // Measure document coordinates, not viewport coordinates, after fonts and focus.
-  await page.evaluate(() => document.fonts.ready);
-  await link.focus();
-  await expect(link).toBeFocused();
-  const geometry = () => link.evaluate(el => {
-    const rect = el.getBoundingClientRect();
-    return { x: rect.left + window.scrollX, y: rect.top + window.scrollY,
-      width: rect.width, height: rect.height };
-  });
-  const before = await geometry();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
-  expect(download.suggestedFilename()).toBe("fixture.apk");
-  await expect(link.locator("[data-download-feedback]")).toHaveText("Download requested");
-  await expect(page.locator(".download-live-status")).toHaveText("Download requested. Check your browser downloads.");
-  const after = await geometry();
-  for (const key of ["x", "y", "width", "height"]) {
-    // Permit subpixel rounding only; still catch any real layout shift.
-    expect(Math.abs(after[key] - before[key]), "download geometry: " + key).toBeLessThanOrEqual(0.5);
+test("SU-03 / UP-14: the website offers no APK, with or without JavaScript", async ({ browser, baseURL }) => {
+  for (const javaScriptEnabled of [true, false]) {
+    const context = await browser.newContext({ javaScriptEnabled });
+    try {
+      const page = await context.newPage();
+      for (const path of ["/", "/releases/"]) {
+        await page.goto(new URL(path, baseURL).href);
+        await expect(page.locator('a[href*="/downloads/"], a[href$=".apk"], [data-download], [data-apk-link], [data-checksum]')).toHaveCount(0);
+        await expect(page.locator("[data-play-link]").first()).toHaveAttribute(
+          "href", "https://play.google.com/store/apps/details?id=com.piyushdoorwar.ahaarly");
+      }
+    } finally { await context.close(); }
   }
-  await expect(link.locator("[data-download-feedback]")).toHaveText("");
-  await expect(page.locator(".download-live-status")).toHaveText("");
-  await expect(link).toHaveAttribute("href", /ahaarly-1\.2\.3\.apk$/);
 });
 
-test("WS-09/10: native no-JS download fallback remains a release link", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  try {
-    const page = await context.newPage();
-    await page.goto(new URL("/releases/", baseURL).href);
-    const link = page.locator("[data-download]").first();
-    await expect(link).toHaveAttribute("href", "#rel-list");
-  } finally { await context.close(); }
-});
-
-test("PB-08 / PB-09 / SU-02: releases page renders release notes, SHA-256 checksum, and a first-party APK", async ({
+test("PB-08 / SU-02 / UP-14: releases page renders release notes and no APK", async ({
   page,
   baseURL,
 }) => {
@@ -168,12 +111,8 @@ test("PB-08 / PB-09 / SU-02: releases page renders release notes, SHA-256 checks
   await expect(latestCard.locator("h3")).toHaveText("Ahaarly 1.2.3");
   await expect(latestCard.locator(".badge-latest")).toHaveText("Latest");
   await expect(latestCard.locator(".changelog .md")).toContainText("Packaged food catalog");
-  await expect(latestCard.locator('.release-links a[href*="ahaarly-1.2.3.apk"]')).toBeVisible();
+  await expect(latestCard.locator(".release-links")).toHaveCount(0);
   await expect(page.locator('a[href*="github.com/piyushdoorwar/ahaarly"]')).toHaveCount(0);
-
-  const checksum = page.locator("[data-checksum]");
-  await expect(checksum).toBeVisible();
-  await expect(page.locator("[data-checksum-value]")).toHaveText(/^[0-9a-f]{64}$/);
 
   expect(unexpected).toEqual([]);
   expect(errors).toEqual([]);
@@ -204,7 +143,7 @@ test("PB-08 / SU-02 / SU-04: privacy page, SEO/static assets, and beacon-free cu
   const notFoundRes = await page.goto("/definitely-not-a-page");
   expect(notFoundRes?.status()).toBe(404);
   await expect(page.locator(".code")).toHaveText("404");
-  await expect(page.getByRole("link", { name: "Android downloads" })).toHaveAttribute("href", "/releases/");
+  await expect(page.getByRole("link", { name: "Releases", exact: true })).toHaveAttribute("href", "/releases/");
   expect(beaconRequests).toEqual([]);
   expect(
     errors.filter((msg) => !msg.includes("status of 404"))

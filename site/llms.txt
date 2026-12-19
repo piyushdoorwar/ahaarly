@@ -30,7 +30,7 @@
 
 ## Install
 
-Download the signed APK, allow the installation in Android, sign in with Google, optionally set up your Anthropic API key, and optionally connect Health Connect.
+Install Ahaarly from Google Play, sign in with Google, optionally set up your Anthropic API key, and optionally connect Health Connect.
 
 ## Links
 

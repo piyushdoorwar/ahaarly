@@ -9,7 +9,6 @@
   const emptyEl = $("rel-empty");
   const listEl = $("rel-list");
 
-  let latest = null;
   let releases = null;
 
   const esc = (s) =>
@@ -70,9 +69,6 @@
 
   function renderRelease(r, isLatest) {
     const notes = String(r.notes || "").trim();
-    // SU-03: the site's own copy, not apk_url (the updater's GitHub asset, SU-05a).
-    const apk = isLatest && latest && latest.version === r.version
-      ? `https://ahaarly.com/downloads/ahaarly-${r.version}.apk` : "";
     return `<article class="release${isLatest ? " latest" : ""}">
       <div class="release-head">
         <h3>Ahaarly ${esc(r.version)}</h3>
@@ -88,7 +84,6 @@
             </details>`
           : ""
       }
-      ${apk ? `<div class="release-links"><a data-apk-link href="${esc(apk)}">${icon("download")}<span class="btn-label">Download APK<small data-download-feedback aria-hidden="true"></small></span></a></div>` : ""}
     </article>`;
   }
 
@@ -98,15 +93,10 @@
       emptyEl.classList.remove("hidden");
       return;
     }
-    // The latest is the one the app is offered (latest.json); before that loads, the newest.
-    const latestVersion = latest && latest.version ? latest.version : releases[0].version;
+    // UP-14 6: the newest listed version is marked Latest; the website offers no APK.
+    const latestVersion = releases[0].version;
     listEl.innerHTML = releases.map((r) => renderRelease(r, r.version === latestVersion)).join("");
   }
-
-  document.addEventListener("ahaarly:latest", (e) => {
-    latest = e.detail;
-    render();
-  });
 
   (async function init() {
     try {
