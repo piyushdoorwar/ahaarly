@@ -307,7 +307,7 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   with no AI, and it is always one quiet line with the done glyph, drawn exactly like
   "Checked your saved foods" (30 LK-10: `labelMedium`, `muted`, IC-05 done glyph, no sentence
   under it): "From My Foods" for Select food, "Entered by you" for Enter manually, "From
-  your meal plan" for Add to today's log (MP-58) and "Read from label" for a label turn
+  your meal plan" for Add to today's log (MP-65) and "Read from label" for a label turn
   (28), so every local way of logging reads the same as a food Claude found. The old
   sentences ending "Review before saving." are gone; the review is still the proposal card
   below the line, which only Confirm turns into a write (CF-11). A chat saved earlier with
