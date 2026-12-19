@@ -110,6 +110,10 @@
             When you redeem a voucher, its code is sent to the server for validation; the
             server stores a keyed hash of issued codes and records the account's redemption,
             but does not store the code you entered as plain text.
+            If the operator assigns a voucher to your email address, the server stores that
+            address with the voucher and shows the voucher only to the account signed in with
+            it, ready to redeem. The address is removed from the voucher if that account is
+            deleted. Ahaarly sends no email or notification about it.
             This installation's food log is tied to the first verified account that signs in.
             Signing out revokes the session when the app can reach the server.</p>
             <p>Your chat history, food and drink logs, photos and Health Connect records stay
