@@ -47,9 +47,20 @@ test("NV-15 nested Settings and Backup preserve only the Profile root and one ta
  assert.equal(N.tabPlace({page:"settings",history:[]}),null);
 });
 
-test("NB-01 NB-13 one fade-through timing, disabled for reduced motion",()=>{
- assert.deepEqual(N.screenFadeTiming(false),{exit:90,enter:150});
+test("NB-01 LK-74 one 200ms fade-through timing with a 0.98 scale, disabled for reduced motion",()=>{
+ assert.deepEqual(N.screenFadeTiming(false),{exit:70,enter:130,scale:.98});
  assert.equal(N.screenFadeTiming(true),null);
+ assert.equal(N.screenTransition("day","dashboard",false).kind,"fade");
+ assert.equal(N.screenTransition("day","dashboard",true),null);
+});
+test("LK-75 LK-76 rows grow into their page; Profile, Settings and setup steps move on the X axis",()=>{
+ assert.deepEqual(N.screenTransition("foods","foodDetail",false),{kind:"grow",opening:true,duration:350});
+ assert.deepEqual(N.screenTransition("nutrition","dashboard",false),{kind:"grow",opening:false,duration:350});
+ assert.deepEqual(N.screenTransition("profile:overview","profile:targets",false),{kind:"axis",direction:1,duration:250});
+ assert.deepEqual(N.screenTransition("backup","settings",false),{kind:"axis",direction:-1,duration:250});
+ assert.deepEqual(N.screenTransition("onboarding:3","onboarding:2",false),{kind:"axis",direction:-1,duration:250});
+ assert.equal(N.screenTransition("profile:overview","day",false).kind,"fade");
+ assert.equal(N.screenTransition("credits","usage",false).kind,"fade");
 });
 test("PR-19 NV-15 Daily targets opened from the Dashboard never becomes Profile's remembered place",()=>{
  const ui={page:"profile",data:{section:"targets",dashboard:true},fields:{calories:"1800"},history:[{page:"dashboard",data:{},fields:{}}]};

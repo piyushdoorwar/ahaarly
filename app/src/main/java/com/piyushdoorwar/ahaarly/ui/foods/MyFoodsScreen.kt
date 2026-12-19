@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.growsIntoPage
+
 import com.piyushdoorwar.ahaarly.ui.components.EmptyDrawing
 import com.piyushdoorwar.ahaarly.ui.components.pressFeel
 import com.piyushdoorwar.ahaarly.ui.components.listRowMotion
@@ -174,6 +176,8 @@ fun MyFoodsScreen(
     val displayed = foods.firstOrNull { it.id == displayedId }
     if (displayed != null) {
     val selected = displayed
+    // LK-75: the page grows out of the row that opened it and shrinks back into it on Back.
+    Box(Modifier.fillMaxSize().growsIntoPage("food:" + selected.id)) {
     FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
         onDelete = { vm.requestDeletion(selected) }, onUpdate = { selectedId = null; openChat(selected, null, false, false) },
         barcodeMatch = selected.id == matchedSavedId,
@@ -191,6 +195,7 @@ fun MyFoodsScreen(
             { recheck = selected; barcodeOpen = true }
         } else null,
     )
+    }
     } else if (displayedId == null) Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         val list = rememberLazyListState()
         val actions: @Composable () -> Unit = {
@@ -255,7 +260,7 @@ fun MyFoodsScreen(
                     else Text("No matching foods.", color = colors.muted)
                 }
                 items(visible, key = { it.id }) { ref ->
-                    Box(listRowMotion()) { SavedFoodRow(ref.food) { selectedId = ref.id } } // LK-69
+                    Box(listRowMotion().growsIntoPage("food:" + ref.id)) { SavedFoodRow(ref.food) { selectedId = ref.id } } // LK-69, LK-75
                 }
             }
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)

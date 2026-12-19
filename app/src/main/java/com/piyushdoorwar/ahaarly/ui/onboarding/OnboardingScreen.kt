@@ -183,7 +183,10 @@ fun OnboardingScreen(
         if (progress.step in OnboardingStep.WELCOME..OnboardingStep.CREDITS) {
             { TextButton(onClick = onSignOut) { Text("Sign out") } }
         } else null
-    when (progress.step) {
+    // LK-76: setup steps move on the shared X axis, forward to the right.
+    com.piyushdoorwar.ahaarly.ui.components.AxisContent(progress.step,
+        { from, to -> to.ordinal.compareTo(from.ordinal).takeIf { it != 0 } }) { step ->
+    when (step) {
         OnboardingStep.TERMS, OnboardingStep.WELCOME -> OnboardingFrame(progress.stepStates(), progress.announcement(),
             actions = { Primary("Continue") { vm.advance(StepMark.DONE) } }, topAction = signOutAction) {
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
@@ -208,6 +211,7 @@ fun OnboardingScreen(
                 }
             }
         }
+    }
     }
 }
 

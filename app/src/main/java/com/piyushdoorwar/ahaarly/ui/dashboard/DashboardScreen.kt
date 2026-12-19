@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.ui.components.growsIntoPage
+
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import androidx.activity.compose.BackHandler
@@ -181,8 +183,11 @@ internal fun DashboardScreen(
     fun openDetail(source: DashboardSource) { detail = source }
     ScreenFade(detail) { detail, _ ->
     if (detail == DashboardSource.HYDRATION) {
-        DrinkLogScreen(vm, selectedDay, today, zone, localDrinks, externalDrinks, settings,
-            health.statuses[DashboardSource.HYDRATION], goBack, { connect(DashboardSource.HYDRATION) }, { revision++ })
+        // LK-75: the drink log grows out of the Drinks card.
+        Box(Modifier.fillMaxSize().growsIntoPage("dashboard:hydration")) {
+            DrinkLogScreen(vm, selectedDay, today, zone, localDrinks, externalDrinks, settings,
+                health.statuses[DashboardSource.HYDRATION], goBack, { connect(DashboardSource.HYDRATION) }, { revision++ })
+        }
         return@ScreenFade
     }
     val list = when {
@@ -190,7 +195,8 @@ internal fun DashboardScreen(
         period == DashboardPeriod.WEEK -> weekList
         else -> todayList
     }
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    Box(Modifier.fillMaxSize().then(if (detail == DashboardSource.NUTRITION) Modifier.growsIntoPage("dashboard:nutrition") else Modifier)
+        .safeDrawingPadding()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (detail == DashboardSource.NUTRITION) SectionHeader("Nutrition", goBack)
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -267,18 +273,22 @@ internal fun DashboardScreen(
                     } else {
                         item(key = "nutrition") {
                             val status = health.statuses[DashboardSource.NUTRITION] ?: SourceStatus.UNCHECKED
+                            Box(Modifier.growsIntoPage("dashboard:nutrition")) { // LK-75
                             NutritionCard(days.getValue(today), metrics.getValue(DashboardMetric.CALORIES).last(),
                                 metrics.getValue(DashboardMetric.PROTEIN).last(), status, openProfile,
                                 onDetails = { openDetail(DashboardSource.NUTRITION) }) {
                                 connectionIcon(DashboardSource.NUTRITION)
                             }
+                            }
                         }
                         item(key = "hydration") {
                             val point = metrics.getValue(DashboardMetric.FLUIDS).last()
                             val status = health.statuses[DashboardSource.HYDRATION] ?: SourceStatus.UNCHECKED
+                            Box(Modifier.growsIntoPage("dashboard:hydration")) { // LK-75
                             HydrationCard(point, status, openProfile, onDetails = { openDetail(DashboardSource.HYDRATION) },
                                 addDrink = { DrinkQuickAdd(vm, today, today, zone, settings, iconOnly = true) }) {
                                 connectionIcon(DashboardSource.HYDRATION)
+                            }
                             }
                         }
                         item(key = "activity") {

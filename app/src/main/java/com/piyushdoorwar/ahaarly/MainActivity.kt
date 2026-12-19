@@ -326,13 +326,14 @@ class MainActivity : ComponentActivity() {
                 NavHost(
                     nav,
                     startDestination = "day",
-                    // NB-01 / NB-13: one motion for every route, never the library's scale-down default.
-                    enterTransition = { NavMotion.enter(motion) },
-                    exitTransition = { NavMotion.exit(motion) },
-                    popEnterTransition = { NavMotion.enter(motion) },
-                    popExitTransition = { NavMotion.exit(motion) },
-                    predictivePopEnterTransition = { _ -> NavMotion.enter(motion) },
-                    predictivePopExitTransition = { _ -> NavMotion.exit(motion) },
+                    // NB-01 / LK-74..76: one fade through for every route, the shared X axis between Profile,
+                    // Settings and their pages; never the library's scale-down default.
+                    enterTransition = { NavMotion.enter(motion, initialState.destination.route, targetState.destination.route) },
+                    exitTransition = { NavMotion.exit(motion, initialState.destination.route, targetState.destination.route) },
+                    popEnterTransition = { NavMotion.enter(motion, initialState.destination.route, targetState.destination.route) },
+                    popExitTransition = { NavMotion.exit(motion, initialState.destination.route, targetState.destination.route) },
+                    predictivePopEnterTransition = { _ -> NavMotion.enter(motion, initialState.destination.route, targetState.destination.route) },
+                    predictivePopExitTransition = { _ -> NavMotion.exit(motion, initialState.destination.route, targetState.destination.route) },
                 ) {
                     val chatDestination: @Composable (NavBackStackEntry) -> Unit = { entry ->
                         LaunchedEffect(Unit) {

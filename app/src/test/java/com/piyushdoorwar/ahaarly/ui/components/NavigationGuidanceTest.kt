@@ -38,19 +38,44 @@ class NavigationGuidanceTest {
 
     private fun source(path: String) = File("src/main/java/com/piyushdoorwar/ahaarly/$path").readText()
 
-    @Test fun NB_01_no_navigation_transition_scales_a_page_and_the_library_default_is_not_used() {
+    @Test fun `NB-01 LK-74 one 200ms fade through with a 0_98 scale, set on the NavHost`() {
         val motion = source("ui/components/NavMotion.kt")
         val activity = source("MainActivity.kt")
-        listOf("scaleIn", "scaleOut", "scale(", "slideIntoContainer", "slideOutOfContainer", "slideInHorizontally", "slideOutHorizontally").forEach { assertFalse(it, motion.contains(it)) }
         assertFalse(activity.contains("DefaultNavTransitions"))
-        assertEquals(90, NavMotion.EXIT_MS)
-        assertEquals(150, NavMotion.ENTER_MS)
-        assertEquals(3, Regex("NavMotion\\.enter\\(motion\\)").findAll(activity).count())
-        assertEquals(3, Regex("NavMotion\\.exit\\(motion\\)").findAll(activity).count())
+        assertEquals(70, NavMotion.EXIT_MS)
+        assertEquals(130, NavMotion.ENTER_MS)
+        assertEquals(200, NavMotion.EXIT_MS + NavMotion.ENTER_MS)
+        assertTrue(motion.contains("initialScale = AhaarlyMotion.TAB_SCALE"))
+        listOf("scaleOut", "slideIntoContainer", "slideOutOfContainer").forEach { assertFalse(it, motion.contains(it)) }
+        assertEquals(3, Regex("NavMotion\\.enter\\(motion, initialState\\.destination\\.route, targetState\\.destination\\.route\\)").findAll(activity).count())
+        assertEquals(3, Regex("NavMotion\\.exit\\(motion, initialState\\.destination\\.route, targetState\\.destination\\.route\\)").findAll(activity).count())
         listOf("enterTransition", "exitTransition", "popEnterTransition", "popExitTransition",
             "predictivePopEnterTransition", "predictivePopExitTransition").forEach {
             assertTrue(it, activity.contains("$it = {"))
         }
+    }
+
+    @Test fun `LK-76 Profile, Settings and the pages they open share the X axis and nothing else does`() {
+        assertEquals(1, NavMotion.axis("profile", "settings"))
+        assertEquals(1, NavMotion.axis("settings", "backup"))
+        assertEquals(-1, NavMotion.axis("credits", "settings"))
+        assertEquals(-1, NavMotion.axis("voucher_redemption", "credits"))
+        assertNull(NavMotion.axis("day", "dashboard"))
+        assertNull(NavMotion.axis("profile", "day"))
+        assertNull(NavMotion.axis("credits", "usage"))
+        assertTrue(source("ui/settings/ProfileScreen.kt").contains("ScreenFade(section, axis = {"))
+        assertTrue(source("ui/onboarding/OnboardingScreen.kt").contains("AxisContent(progress.step,"))
+    }
+
+    @Test fun `LK-75 a My Foods row and a Dashboard card grow into the page they open`() {
+        val foods = source("ui/foods/MyFoodsScreen.kt")
+        assertEquals(2, Regex("growsIntoPage\\(\"food:\" \\+ (ref|selected)\\.id\\)").findAll(foods).count())
+        val dashboard = source("ui/dashboard/DashboardScreen.kt")
+        assertEquals(2, Regex("growsIntoPage\\(\"dashboard:nutrition\"\\)").findAll(dashboard).count())
+        assertEquals(2, Regex("growsIntoPage\\(\"dashboard:hydration\"\\)").findAll(dashboard).count())
+        val motion = source("ui/components/NavMotion.kt")
+        assertTrue(motion.contains("AhaarlyMotion.inPlace(AhaarlyMotion.TRANSFORM)"))
+        assertTrue("plain fade where shared elements are off (LK-82)", motion.contains("appTransitionKind() != TransitionKind.SHARED"))
     }
 
     @Test fun UC_16_every_filter_chip_goes_through_the_shared_chip() {

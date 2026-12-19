@@ -1190,9 +1190,9 @@ function draw() {
   const view = V.page(state, ui);
   const surface = el("main", "app " + (view.className || ""));
   surface.dataset.screen = ui.page === "profile" ? "profile:"+(ui.data.section||"overview")
-    : ui.page === "day" ? "day:"+state.dayChat : ui.page;
+    : ui.page === "day" ? "day:"+state.dayChat : ui.page === "onboarding" ? "onboarding:"+(ui.onboarding?.step||1) : ui.page;
   const fade = oldSurface?.dataset.screen && oldSurface.dataset.screen!==surface.dataset.screen && !oldDialog && !ui.modal
-    ? N.screenFadeTiming(matchMedia("(prefers-reduced-motion: reduce)").matches) : null;
+    ? N.screenTransition(oldSurface.dataset.screen, surface.dataset.screen, matchMedia("(prefers-reduced-motion: reduce)").matches) : null;
   const outgoing = fade ? oldSurface.cloneNode(true) : null;
   if(outgoing){
     outgoing.inert=true;
@@ -1276,8 +1276,29 @@ function draw() {
     app.append(outgoing);
     const outgoingBody=outgoing.querySelector(".body");
     if(outgoingBody)outgoingBody.scrollTop=oldBody?.scrollTop||0;
-    outgoing.animate([{opacity:1},{opacity:0}],{duration:fade.exit,fill:"forwards"}).finished.then(()=>outgoing.remove(),()=>outgoing.remove());
-    surface.animate([{opacity:0},{opacity:1}],{duration:fade.enter,delay:fade.exit,fill:"backwards"});
+    const done=()=>outgoing.remove();
+    if(fade.kind==="axis"){
+      // LK-76: shared X axis, about 30dp, forward to the right.
+      const shift=30*fade.direction;
+      outgoing.animate([{opacity:1,translate:"0 0"},{opacity:0,translate:(-shift)+"px 0"}],{duration:fade.duration,easing:Motion.ease.exit,fill:"forwards"}).finished.then(done,done);
+      surface.animate([{opacity:0,translate:shift+"px 0"},{opacity:1,translate:"0 0"}],{duration:fade.duration,easing:Motion.ease.enter,fill:"backwards"});
+    }else if(fade.kind==="grow"&&ui.growOrigin){
+      // LK-75: the page grows out of the row that opened it and shrinks back into it on Back.
+      const box=app.getBoundingClientRect(),r=ui.growOrigin;
+      const inset=`inset(${r.top-box.top}px ${box.right-r.right}px ${box.bottom-r.bottom}px ${r.left-box.left}px round 16px)`;
+      const open="inset(0px 0px 0px 0px round 0px)";
+      if(fade.opening){
+        outgoing.animate([{opacity:1},{opacity:0}],{duration:fade.duration,easing:Motion.ease.standard,fill:"forwards"}).finished.then(done,done);
+        surface.animate([{clipPath:inset,opacity:.6},{clipPath:open,opacity:1}],{duration:fade.duration,easing:Motion.ease.standard,fill:"backwards"});
+      }else{
+        outgoing.animate([{clipPath:open,opacity:1},{clipPath:inset,opacity:0}],{duration:fade.duration,easing:Motion.ease.standard,fill:"forwards"}).finished.then(done,done);
+        ui.growOrigin=null;
+      }
+    }else{
+      const timing=fade.kind==="fade"?fade:N.screenFadeTiming(false);
+      outgoing.animate([{opacity:1},{opacity:0}],{duration:timing.exit,easing:Motion.ease.exit,fill:"forwards"}).finished.then(done,done);
+      surface.animate([{opacity:0,scale:timing.scale},{opacity:1,scale:1}],{duration:timing.enter,delay:timing.exit,easing:Motion.ease.enter,fill:"backwards"});
+    }
   }
   const dayId = ui.page === "day" ? state.dayChat : null;
   const openingChat = dayId != null && (!unchanged || ui.openAtNewest);
@@ -1502,6 +1523,9 @@ function switchTab(page, data = {}, force = false, fromBack = false) {
 
 function go(page, data = {}) {
   rememberChatDraft();
+  // LK-75: remember the row or card that opens a page it grows into.
+  if (["foodDetail", "nutrition", "drinks"].includes(page))
+    ui.growOrigin = (focusOrigin || document.activeElement)?.closest?.(".saved-food, .dashcard, .card")?.getBoundingClientRect?.() || null;
   ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields, date: state.date, chatId: state.dayChat,
     returnScroll: app.querySelector(".body")?.scrollTop, pageOpener:ui.modal?ui.overlayHistory[0]?.opener||ui.modal.opener:captureFocus(focusOrigin||document.activeElement) });
   close(true);

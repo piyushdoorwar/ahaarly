@@ -192,7 +192,8 @@ fun ProfileScreen(
     }
     BackHandler(enabled = (dirty || action.busy || section != null) && !choosePhoto && !photoActions && !pickerPending && !discard) { requestBack() }
     val fieldColors = ahaarlyOutlinedFieldColors()
-    ScreenFade(section) { section, _ ->
+    // LK-76: a Profile subpage opens on the shared X axis, forward to the right.
+    ScreenFade(section, axis = { from, to -> if (from == null && to != null) 1 else if (from != null && to == null) -1 else null }) { section, _ ->
     val saveFooter: (@Composable () -> Unit)? = if (section == null) null else ({
         action.error?.let { Text(it, color = colors.warning,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }

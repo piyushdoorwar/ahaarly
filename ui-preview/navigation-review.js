@@ -65,9 +65,25 @@ const PreviewNavigation = (() => {
     return ["credits","backup","health","usage"].includes(ui.page) &&
       (ui.history||[]).some(entry=>entry.page==="profile");
   }
-  // NB-01: no offsets or scaling; all page changes share these timings.
+  // NB-01 as revised by LK-74: one 200ms fade through, the incoming page scaling from 0.98.
   function screenFadeTiming(reducedMotion) {
-    return reducedMotion ? null : {exit:90,enter:150};
+    return reducedMotion ? null : {exit:70,enter:130,scale:.98};
+  }
+  // LK-76: Profile, Settings and the pages they open, by depth.
+  const AXIS_DEPTH={"profile:overview":0,settings:1,credits:2,backup:2,health:2,usage:2,privacy:2,healthPermissions:3};
+  const axisDepth=screen=>screen in AXIS_DEPTH?AXIS_DEPTH[screen]:screen.startsWith("profile:")?1:null;
+  // LK-75: rows that grow into the page they open.
+  const GROWS={foods:["foodDetail"],dashboard:["nutrition","drinks"]};
+  // NB-01, LK-74..76: how one screen changes to the next; null for no motion.
+  function screenTransition(from,to,reducedMotion) {
+    if(reducedMotion||!from||!to||from===to)return null;
+    const step=s=>s.startsWith("onboarding:")?Number(s.slice(11)):null;
+    if(step(from)!=null&&step(to)!=null)return {kind:"axis",direction:Math.sign(step(to)-step(from)),duration:250};
+    if(GROWS[from]?.includes(to))return {kind:"grow",opening:true,duration:350};
+    if(GROWS[to]?.includes(from))return {kind:"grow",opening:false,duration:350};
+    const a=axisDepth(from),b=axisDepth(to);
+    if(a!=null&&b!=null&&a!==b)return {kind:"axis",direction:b>a?1:-1,duration:250};
+    return {kind:"fade",...screenFadeTiming(false)};
   }
   function tabNoOp(ui,page,data) {
     return ui.page===page&&!ui.modal&&!(ui.history||[]).length&&!Object.keys(data||{}).length;
@@ -84,6 +100,6 @@ const PreviewNavigation = (() => {
     const list=trail||["day"];
     return list.length<2?null:{page:list[list.length-2],trail:list.slice(0,-1)};
   }
-  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,profileSignOutDialog,busyReason,isTabRoot,tabPlace,profileConnectionPage,screenFadeTiming,tabNoOp,tabKey,recordTab,tabBack};
+  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,profileSignOutDialog,busyReason,isTabRoot,tabPlace,profileConnectionPage,screenFadeTiming,screenTransition,tabNoOp,tabKey,recordTab,tabBack};
 })();
 if(typeof module==="object")module.exports=PreviewNavigation;
