@@ -150,8 +150,9 @@ as **Add food**.
   (Add and edit a food) seeded with the logged item. It does not open a modal prefilled
   with the entry's fields. The seed is app context, not a message I typed. It contains
   the name, brand, size, amount and unit eaten, any weight or volume equivalent, and every
-  nutrient value of the entry. It also contains the text and photos from the source
-  conversation that describe the item, within the session's 6-photo limit. Claude's
+  nutrient value of the entry. It also contains the text from the source conversation
+  that describes the item and the chat's record of its photos (MF-18), never the photos
+  themselves. Claude's
   first reply is a `draft_my_food` card, which I can refine in that chat or edit before
   Save, as for **Add food**. *(test: the seed carries every entry nutrient)*
 - MF-13 Claude chooses the reference portion; the app does not take it from the entry.
@@ -180,7 +181,14 @@ as **Add food**.
   operator's direction on 2026-12-19: a photo is processed once (CL-09c), so saving a chat
   item to My Foods uses what the chat already captured from the photo (Claude's reply,
   the `label` object, app OCR text, the decoded barcode, which is kept) and does not
-  upload the photo again.
+  upload the photo again. First step (approved 2026-12-19): the MF-12 session is seeded
+  with that record and no photo. The record is, for each source turn that had photos, the
+  app context sent with it (barcode header, label OCR text, catalog facts), Claude's reply
+  to that turn, and the proposal's `label` object for this item. A label object or label
+  OCR text in the record counts as label evidence for MF-15 and MF-15a, as an attached
+  label photo did. Without photos the session runs on the fast tier (MR-03). The rest of
+  MF-18 (the gap editor with no Claude call) stays to build. *(test: the seed carries the
+  record and the label evidence, and no photo)*
   Operator observation: when I photograph a product in chat, the chat already holds a
   lot (the OCR text or Claude's reading, the `label` object of PK-06, per-100 values,
   brand, size, barcode, the proposal rows), yet **Save to My Foods** from that chat opens a
