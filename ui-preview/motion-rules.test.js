@@ -111,3 +111,11 @@ test("LK-78 a new profile photo fades and scales in from 0.9 over the initials",
   assert.match(css,/@keyframes avatar-in \{ from \{ opacity: 0; scale: \.9; \}/);
   assert.match(css,/\.avatar\.is-arriving \{ animation: avatar-in var\(--motion-card\) var\(--ease-enter\) both; \}/);
 });
+
+test("LK-79 a committed backup fills to the end, then the button returns with a drawn check",()=>{
+  const app=read("app.js"),views=read("views.js");
+  assert.match(app,/ui\.backupPercent !== 100 && !Motion\.reduced\(\)/);
+  assert.match(app,/serviceTimer = setTimeout\(next, Motion\.ms\.sheet\)/);
+  assert.match(views,/ui\.backupDone \? node\("structured", \{ className: "backup-done" \}/);
+  assert.match(css,/\.backup-done \.icon \{ animation: check-draw var\(--motion-sheet\)/);
+});

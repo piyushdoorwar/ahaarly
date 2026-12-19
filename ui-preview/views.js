@@ -1481,11 +1481,14 @@ const Ahaarly = (() => {
         statusCard(statusHeading("Google Drive",s.drive?demo.email:null,s.drive && icon("more","Google Drive options",ui.busy?null:open("driveMore"),true)), s.drive ? [
           ui.busy?.operation === "driveBackup" ? null : s.drivePaused ? t("Backups are paused. Open Google Drive options to retry disconnect or reconnect.","bodyMedium","warning") : s.driveError ? t(s.driveError, "bodyMedium", "warning")
             : ui.mode === "backup-overdue" && !ui.backupChecked ? t("12 changes waiting to back up", "bodyMedium", "muted")
-            : ui.backupChecked ? t("Backup is up to date · Backed up just now", "bodyMedium", "muted")
+            : ui.backupChecked ? (ui.backupDone ? node("structured", { className: "backup-fresh" }, [t("Backup is up to date · Backed up just now", "bodyMedium", "muted")])
+              : t("Backup is up to date · Backed up just now", "bodyMedium", "muted"))
             : s.driveFiles.length ? t("Backed up 2 hours ago", "bodyMedium", "muted")
             : t("First backup waiting for Wi-Fi or unmetered data", "bodyMedium", "muted"),
           ui.busy?.operation !== "driveBackup" && !s.drivePaused && ui.mode === "backup-overdue" && !ui.backupChecked && !s.driveError && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
           ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
+            // LK-79: after a backup commits, the button comes back with a check that draws itself.
+            : ui.backupDone ? node("structured", { className: "backup-done" }, [button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true, "check")])
             : button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true),
           !s.drivePaused && infoNote("Changes back up automatically, including on mobile data after the first backup.")
         ] : [t("Back up changes to hidden storage in your Google account within minutes when online. After the first backup, mobile data may be used. Keep up to five restore points.", "bodyMedium", "muted"),

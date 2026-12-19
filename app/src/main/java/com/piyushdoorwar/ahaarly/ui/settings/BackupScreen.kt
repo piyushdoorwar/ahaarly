@@ -20,6 +20,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
+import com.piyushdoorwar.ahaarly.ui.components.SaveTick
 import android.app.Activity
 import android.text.format.Formatter
 import androidx.activity.result.IntentSenderRequest
@@ -97,6 +98,9 @@ fun BackupScreen(
     val backingUp = uploading || (state.busy && state.driveBackup)
     val connected = drive?.owner == account.id && drive?.error != REVOKE_FAILED
     val disconnectPending = drive?.owner == account.id && drive?.error == REVOKE_FAILED
+    // LK-79: when a backup commits, the progress fills to the end, then the button returns with a
+    // check that draws itself; the first completed backup also plays the confirm haptic (LK-63).
+    val morph = rememberBackupMorph(backingUp, drive?.lastTime)
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -158,10 +162,15 @@ fun BackupScreen(
                                 state.driveBackup && state.failed && manualFailureStillCurrent(state.failedAt, current.lastTime)
                             }
                             val statusText = current.error ?: manualError ?: backupDriveSummary(current, pending, now)
-                            if (!backingUp) Text(statusText,
-                                color = if (current.error != null || manualError != null) colors.warning else colors.muted,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            // LK-79: the "last backed up" line cross-fades to the new time.
+                            if (!backingUp && !morph.finishing) androidx.compose.animation.Crossfade(statusText,
+                                animationSpec = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.QUICK),
+                                label = "Last backup") { text ->
+                                Text(text,
+                                    color = if (current.error != null || manualError != null) colors.warning else colors.muted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            }
                             if (!backingUp && current.error == null) incrementalOverdueSince(pending?.oldest, now)?.let { since ->
                                 val date = since.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
                                 Text("No backup since $date", color = colors.warning, style = MaterialTheme.typography.bodyMedium)
@@ -182,10 +191,14 @@ fun BackupScreen(
                         if (!INCREMENTAL_BACKUP_ENABLED && state.driveBackup && state.failed && current?.error == null && !backingUp) {
                             state.message?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                         }
-                        if (backingUp) BackupProgressControl(transfer ?: BackupTransferProgress(BackupTransferPhase.PREPARING))
+                        if (backingUp || morph.finishing) BackupProgressControl(transfer ?: BackupTransferProgress(BackupTransferPhase.PREPARING),
+                            complete = morph.finishing)
                         else PrimaryButton(onClick = { if (accessRemoved) vm.connectDrive(account) else vm.backUpNow() },
                             modifier = Modifier.fillMaxWidth(), enabled = !state.busy) {
-                            Text(if (accessRemoved) "Connect again" else "Back up now")
+                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                                if (morph.tick != null) SaveTick(morph.tick, colors.onPrimary)
+                                Text(if (accessRemoved) "Connect again" else "Back up now")
+                            }
                         }
                         if (current != null && INCREMENTAL_BACKUP_ENABLED && !accessRemoved) {
                             SettingsInfoNote("Changes back up automatically, including on mobile data after the first backup.")
@@ -379,11 +392,53 @@ private fun formatDriveTime(time: Instant): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .format(time.atZone(ZoneId.systemDefault()))
 
+/** LK-79: a backup that has just committed, seen as two short steps after the upload ends. */
+internal class BackupMorph(val finishing: Boolean, val tick: Float?)
+
+/** LK-79: true when the upload just ended with a new last-backup time, so the backup committed. */
+internal fun backupCommitted(wasBackingUp: Boolean, backingUp: Boolean, before: String?, after: String?): Boolean =
+    wasBackingUp && !backingUp && after != null && after != before
+
+@Composable
+private fun rememberBackupMorph(backingUp: Boolean, lastTime: String?): BackupMorph {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val motion = com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled()
+    // The new time can arrive a moment after the upload ends, so the started backup is remembered.
+    var sawBackup by remember { mutableStateOf(backingUp) }
+    var before by remember { mutableStateOf(lastTime) }
+    var finishing by remember { mutableStateOf(false) }
+    val tick = remember { androidx.compose.animation.core.Animatable(1f) }
+    var ticking by remember { mutableStateOf(false) }
+    LaunchedEffect(backingUp, lastTime) {
+        if (backingUp) { sawBackup = true; return@LaunchedEffect }
+        if (!sawBackup) { before = lastTime; return@LaunchedEffect }
+        if (!backupCommitted(true, false, before, lastTime)) return@LaunchedEffect
+        sawBackup = false
+        val first = before == null
+        before = lastTime
+        if (first) view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+        if (!motion) return@LaunchedEffect
+        try {
+            finishing = true
+            delay(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SHEET.toLong())
+            finishing = false
+            ticking = true
+            tick.snapTo(0f)
+            tick.animateTo(1f, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SHEET))
+            delay(1_500)
+        } finally {
+            finishing = false
+            ticking = false
+        }
+    }
+    return BackupMorph(finishing, tick.value.takeIf { ticking })
+}
+
 /** BK-24a: replace the primary action with progress; no second status at the page bottom. */
 @Composable
-private fun BackupProgressControl(progress: BackupTransferProgress) {
+private fun BackupProgressControl(progress: BackupTransferProgress, complete: Boolean = false) {
     val colors = LocalAhaarlyColors.current
-    val percent = progress.percent
+    val percent = if (complete) 100 else progress.percent
     val label = when (progress.phase) {
         BackupTransferPhase.PREPARING -> "Preparing backup…"
         BackupTransferPhase.TRANSFERRING -> "Backing up…"
@@ -396,8 +451,11 @@ private fun BackupProgressControl(progress: BackupTransferProgress) {
             progressBarRangeInfo = if (percent == null) ProgressBarRangeInfo.Indeterminate
                 else ProgressBarRangeInfo(percent.toFloat(), 0f..100f)
         }, contentAlignment = Alignment.Center) {
+        // LK-79: the fill moves to its new share, and to the end when the backup commits.
+        val fill by androidx.compose.animation.core.animateFloatAsState((percent ?: 0) / 100f,
+            com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SHEET), label = "Backup fill")
         if (percent != null) Box(Modifier.matchParentSize()) {
-            Box(Modifier.fillMaxWidth(percent / 100f).fillMaxHeight().background(colors.primary))
+            Box(Modifier.fillMaxWidth(fill).fillMaxHeight().background(colors.primary))
         }
         Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {

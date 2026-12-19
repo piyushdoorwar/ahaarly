@@ -3311,6 +3311,13 @@ function dispatch(action) {
           serviceTimer = setTimeout(next, 650);
           return;
         }
+        // LK-79: the progress fills to the end before it turns back into the button.
+        if (online && ui.backupPercent !== 100 && !Motion.reduced()) {
+          ui.backupPercent = 100;
+          draw();
+          serviceTimer = setTimeout(next, Motion.ms.sheet);
+          return;
+        }
         delete ui.busy;
         delete ui.backupPercent;
         delete ui.backupPhase;
@@ -3318,6 +3325,8 @@ function dispatch(action) {
         else {
           state.driveError = null;
           ui.backupChecked = true;
+          ui.backupDone = !Motion.reduced();
+          if (ui.backupDone) setTimeout(() => { ui.backupDone = false; draw(); }, 1500);
           state.driveFiles.unshift({ id: nextId(), label: "Ahaarly backup · " + V.dateLabel(V.today), size: "Demo backup", copy: structuredClone(snapshot()) });
           state.driveFiles = state.driveFiles.slice(0, 5);
         }
