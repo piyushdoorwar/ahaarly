@@ -389,6 +389,18 @@ test("WS-13 no-JS mobile still exposes features, install and legal routes",async
  }finally{await ctx.close();}
 });
 
+// Locator clicks may scroll before dispatching the pointer. During scroll
+// assertions hit-test the visible target and click it at its actual position.
+async function clickInPlace(page, target) {
+  const { x, y } = await target.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    if (!el.contains(document.elementFromPoint(x, y))) throw Error("Obscured target: " + el.id);
+    return { x, y };
+  });
+  await page.mouse.click(x, y);
+}
+
 // Measure document coordinates, so scrolling a button into view for a click
 // does not hide a shift or count as one. Include the open state of each layer.
 function demoGeometry(page) {
@@ -416,12 +428,12 @@ for (const width of [320, 390, 1366]) {
       await attach.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
       const scroll = await page.evaluate(() => scrollY);
       for (const close of ["toggle", "button", "escape", "outside", "tab"]) {
-        await attach.click();
+        await clickInPlace(page, attach);
         await expect(panel).toBeVisible();
         await expect(attach).toHaveAttribute("aria-expanded", "true");
         await expect(page.locator("#mockCloseAttach")).toBeFocused();
         expect(await demoGeometry(page)).toEqual(initial);
-        expect(await page.evaluate(() => scrollY)).toBe(scroll);
+        expect(await page.evaluate(() => scrollY), "open before " + close).toBe(scroll);
         const inside = await panel.evaluate(el => {
           const panel = el.getBoundingClientRect();
           const screen = el.closest(".screen").getBoundingClientRect();
@@ -430,12 +442,13 @@ for (const width of [320, 390, 1366]) {
             panel.top >= screen.top && panel.bottom <= composer.top;
         });
         expect(inside).toBe(true);
-        if (close === "toggle") await attach.click();
-        if (close === "button") await page.locator("#mockCloseAttach").click();
+        if (close === "toggle") await clickInPlace(page, attach);
+        if (close === "button") await clickInPlace(page, page.locator("#mockCloseAttach"));
         if (close === "escape") await page.keyboard.press("Escape");
-        if (close === "outside") await page.locator(".demo-caption").click();
+        if (close === "outside") await clickInPlace(page, page.locator(".demo-caption"));
         if (close === "tab") await page.keyboard.press("Tab");
         await expect(panel).toBeHidden();
+        if (close !== "tab") expect(await page.evaluate(() => scrollY), "dismiss via " + close).toBe(scroll);
         await expect(attach).toHaveAttribute("aria-expanded", "false");
         if (close === "tab") await expect(page.locator("#mockReset")).toBeFocused();
         else if (close !== "outside") await expect(attach).toBeFocused();
@@ -445,7 +458,7 @@ for (const width of [320, 390, 1366]) {
       // without scrolling or pushing the navigation out of the phone.
       await attach.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
       const nearTop = await page.evaluate(() => scrollY);
-      await attach.click();
+      await clickInPlace(page, attach);
       await expect(panel).toHaveClass(/beside/);
       expect(await panel.evaluate(el => {
         const r = el.getBoundingClientRect();
@@ -454,7 +467,7 @@ for (const width of [320, 390, 1366]) {
       })).toBe(true);
       expect(await page.evaluate(() => scrollY)).toBe(nearTop);
       expect(await demoGeometry(page)).toEqual(initial);
-      await attach.click();
+      await clickInPlace(page, attach);
       await page.locator("#mockReview").evaluate(el =>
         el.scrollIntoView({ block: "center", behavior: "instant" })
       );

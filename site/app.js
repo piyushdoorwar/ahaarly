@@ -59,7 +59,11 @@
     function focusControl(control, event) {
       control.focus({ preventScroll: true });
       if (event.detail === 0 && control.scrollIntoView) {
-        control.scrollIntoView({ block: "nearest", behavior: "instant" });
+        const box = control.getBoundingClientRect();
+        const header = document.querySelector(".topbar").getBoundingClientRect();
+        if (box.top < header.bottom || box.bottom > window.innerHeight) {
+          control.scrollIntoView({ block: "nearest", behavior: "instant" });
+        }
       }
     }
 

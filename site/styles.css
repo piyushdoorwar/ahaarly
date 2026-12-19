@@ -521,6 +521,8 @@ input:not([type=checkbox],[type=radio],[type=hidden],[type=submit],[type=file]),
 .composer .round.send {background:var(--primary);color:var(--on-primary);}
 /* WS-19: a disclosure anchored above the input, out of the phone's flow. */
 .composer { position: relative; }
+/* Clear the sticky header border when aligning the trigger at the top. */
+#mockAttach { scroll-margin-top: var(--space-s); }
 #mockAttach[aria-expanded="true"] { color: var(--accent); background: var(--green-soft); }
 .mock-attachments {
   position: absolute; z-index: 1; inset-inline: 0; bottom: calc(100% + var(--space-s));
