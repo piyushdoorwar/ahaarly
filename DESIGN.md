@@ -82,7 +82,8 @@ A heading is either the same size as the text under it (set apart by weight) or 
 step up the scale, never one or two pixels larger. A big figure pairs `headlineMedium` with
 its unit in `labelSmall` `muted`. Two places keep their own sizes and are not part of the
 scale: the nutrition facts panel, which copies a printed label (its 700 and 800 weights
-too), and the calendar date fitted inside the drawer icon. Weights are 400, 500 and 600
+too), and the two icon annotations, the calendar date fitted inside the drawer icon and the
+balance figure inside the credits ring. Weights are 400, 500 and 600
 everywhere else.
 
 Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
@@ -208,7 +209,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   `labelLarge` calories sit above the muted `labelMedium` reference serving. Rows are
   spaced 8dp apart and the whole card is a touch target.
 - **Profile avatar**: use `primaryTint` and centered `accent` initials, with up to two
-  initials in semibold. Use 84dp with 27sp initials in Profile and 40dp with 16sp
+  initials in semibold. Use 84dp with 24sp initials in Profile and 40dp with 16sp
   initials in the drawer. Center the person icon when there are no initials or photo.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
   setup is needed, then up to three filled, borderless starter cards, centered as a stack (maximum 372dp), with centered labels. An estimate note sits beneath

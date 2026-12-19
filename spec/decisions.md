@@ -2703,3 +2703,13 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   5% janky-frame check were chosen from Material, Android and Apple guidance; the operator
   will judge them in the preview.
 - Terms impact: none (presentation and haptics only). Architecture: none.
+
+## 2026-12-19 Type scale exceptions while building LK-55
+
+- While building LK-55, two sizes in the app were not on the seven-size scale: the figure
+  inside the credits ring (10, fitted inside a 28dp ring like the calendar date) and the
+  Profile avatar initials (27). Decision: the ring figure is the second icon annotation
+  next to the calendar date; the avatar initials move to `titleLarge` (24), the nearest
+  step. The preview's large-text setting approximates the system font scale and is not
+  checked against the scale.
+- Terms impact: none. Architecture: none.

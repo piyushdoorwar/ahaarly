@@ -658,8 +658,11 @@ title. Where an earlier requirement disagrees, these win and the earlier text is
   step up, never one or two pixels larger. The big figure on the Dashboard nutrition
   summary and on the food page is `headlineMedium` with its unit in `labelSmall` `muted`;
   the chat's totals strip stays compact (LK-02) and leads with the calorie figure in
-  `titleMedium`. Exceptions: the nutrition facts panel (a copy of a printed label) and the
-  calendar date fitted inside the drawer icon. *(test: `ui/theme` Type defines only these
+  `titleMedium`. Exceptions: the nutrition facts panel (a copy of a printed label), the
+  calendar date fitted inside the drawer icon and the balance figure fitted inside the
+  credits ring (NV-12), the two icon annotations. Large-text review in the preview
+  approximates the system font scale and is not a design size. The Profile avatar's
+  initials use `titleLarge` (24) at 84dp. *(test: `ui/theme` Type defines only these
   styles and no composable outside `ui/theme` sets a `fontSize` literal; the preview
   stylesheets use only these sizes outside the two exceptions)*
 - LK-56 **Green means something.** `primary` and `accent` mark the main action, selected
