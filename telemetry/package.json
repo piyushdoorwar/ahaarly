@@ -9,7 +9,7 @@
     "test": "node --test test/*.test.js"
   },
   "devDependencies": {
-    "cf": "1.0.0-rc.9",
+    "cf": "1.1.0",
     "wrangler": "4.173.1"
   }
 }
