@@ -69,7 +69,7 @@ const PreviewDemo = (() => {
   const seed = () => ({
     signed: false, date: today, dayChat: 1, nextId: 42, chats: [
       { id: 1, title: "Today's chat", date: today, messages: [] },
-      { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch." }, { role: "assistant", saved: { foods: [12, 15], drinks: [] } }] },
+      { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch.", photos: [samplePhoto] }, { role: "assistant", saved: { foods: [12, 15], drinks: [] } }] },
       { id: 3, title: "Breakfast ideas", date: addDate(today, -2), messages: [{ role: "user", text: "Suggest a quick breakfast." }, { role: "assistant", text: "Try oats with curd and sliced banana." }] },
       { id: 34, title: "Lunch portions and protein", created: addDate(today, -2), messages: [{ role: "user", text: "How much protein is in a bowl of dal?" }, { role: "assistant", text: "A bowl of the sample dal has 11 g protein." }] },
       { id: 35, title: "Dinner at home", date: addDate(today, -3), messages: [{ role: "user", text: "I had roti and dal tadka for dinner." }] },
@@ -329,6 +329,19 @@ const PreviewDemo = (() => {
   const chosenFoodReplies={my_food:"From My Foods",manual:"Entered by you"};
   const localReplyLines=["From My Foods","Entered by you","From your meal plan","Read from label"];
   // Old stored sentences draw as the new line (display only).
+  // LK-60: the first photo of the user message that started the turn, while the message keeps it.
+  function turnPhoto(messages, index) {
+    for (let i = index - 1; i >= 0; i--) if (messages[i]?.role === "user") return (messages[i].photos || [])[0] || null;
+    return null;
+  }
+  function mealPhoto(chats, foodId) {
+    for (const chat of chats || []) {
+      const messages = chat.messages || [];
+      const index = messages.findIndex(m => [...(m.saved?.foods || []), ...(m.proposal?.foods || []).map(f => f.id)].includes(foodId));
+      if (index >= 0) return turnPhoto(messages, index);
+    }
+    return null;
+  }
   function localDoneLine(m) {
     if (!m || m.role !== "assistant" || typeof m.text !== "string") return null;
     const line = m.text.replace(/\. Review before saving\.$/, "");
@@ -776,7 +789,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

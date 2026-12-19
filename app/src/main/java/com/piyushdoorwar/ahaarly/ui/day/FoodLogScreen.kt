@@ -71,6 +71,8 @@ import com.piyushdoorwar.ahaarly.ui.components.FoodTabSwitch
 import com.piyushdoorwar.ahaarly.ui.components.FoodSourceIcon
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
+import com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail
+import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.ui.components.icon
@@ -95,6 +97,7 @@ fun FoodLogScreen(
     val rows by remember(day) { vm.log(day) }.collectAsStateWithLifecycle(emptyList())
     val linkedDrinks by remember(day) { vm.linkedDrinks(day) }.collectAsStateWithLifecycle(emptyList())
     val origins by remember(day) { vm.logOrigins(day) }.collectAsStateWithLifecycle(emptyList())
+    val photos by remember(day) { vm.logPhotos(day) }.collectAsStateWithLifecycle(emptyMap())
     val others by vm.otherNutrition.collectAsStateWithLifecycle()
     val logIssues by vm.logIssues.collectAsStateWithLifecycle()
     val orphans by vm.orphans.collectAsStateWithLifecycle()
@@ -179,7 +182,8 @@ fun FoodLogScreen(
                             onRemove = { vm.requestLogRemoval(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
                             onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(day, entry) },
                             onAllow = requestNutritionPermission, onReview = { review = entry to entry },
-                            insightFood = foods.firstOrNull { it.id == entry.my_food_id }?.food)
+                            insightFood = foods.firstOrNull { it.id == entry.my_food_id }?.food,
+                            photo = entry.proposal_message_id?.let(photos::get))
                     }
                 }
                 if (pending.isNotEmpty()) item(key = "removal-heading") { LogGroupHeading("Removal pending") }
@@ -337,6 +341,7 @@ private fun LogEntryRow(
     onEdit: () -> Unit, onRemove: () -> Unit, onSaveFood: () -> Unit, onOpenChat: (() -> Unit)?,
     onRetry: () -> Unit, onAllow: () -> Unit, onReview: () -> Unit,
     insightFood: com.piyushdoorwar.ahaarly.core.model.MyFood? = null,
+    photo: java.io.File? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     var menuOpen by remember(entry.id) { mutableStateOf(false) }
@@ -352,6 +357,10 @@ private fun LogEntryRow(
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            // LK-60: the user's own meal photo, or the lettered tile, so every name starts on one edge.
+            Box(Modifier.padding(top = AhaarlySpacing.xs)) {
+                if (photo != null) MealPhotoThumbnail(photo, 40.dp) else FoodInitialTile(entry.foodItem().recordName)
+            }
             Column(Modifier.weight(1f).heightIn(min = 48.dp).combinedClickable(enabled = !busy,
                 onClickLabel = "Edit", onClick = onEdit, onLongClickLabel = "Show entry options",
                 onLongClick = { menuOpen = true }).padding(vertical = AhaarlySpacing.xs),

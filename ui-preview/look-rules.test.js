@@ -84,3 +84,16 @@ test("LK-59 plain column heads and tiles only on meal and table headers",()=>{
   assert.match(read("views.js"),/meal-heading", node\("mealTile"/);
   assert.ok(rulesFor(css,".row-glyph").some(r=>/color:\s*var\(--ink\)/.test(r.body)));
 });
+
+test("LK-60 a row whose photo is kept shows it; after removal it shows the lettered tile",()=>{
+  const V=require("./demo.js");
+  const chats=[{messages:[{role:"user",text:"Lunch",photos:["assets/demo-meal.webp"]},{role:"assistant",saved:{foods:[7]}}]}];
+  assert.equal(V.mealPhoto(chats,7),"assets/demo-meal.webp");
+  assert.equal(V.turnPhoto(chats[0].messages,1),"assets/demo-meal.webp");
+  chats[0].messages[0].photos=[];
+  assert.equal(V.mealPhoto(chats,7),null);
+  assert.equal(V.mealPhoto(chats,8),null);
+  assert.match(read("app.js"),/mealThumb\(d\.photo, 40\) \|\| foodTile\(d\.name\)/);
+  const thumb=rulesFor(css,".meal-thumb").find(r=>r.sel===".meal-thumb");
+  assert.match(thumb.body,/border-radius:\s*6px/);assert.match(thumb.body,/object-fit:\s*cover/);
+});

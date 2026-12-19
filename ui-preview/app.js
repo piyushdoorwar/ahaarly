@@ -118,6 +118,16 @@ function foodTile(name) {
   tile.setAttribute("aria-hidden", "true");
   return tile;
 }
+function mealThumb(src, size) {
+  if (!src) return null;
+  const image = el("img", "meal-thumb");
+  image.alt = "";
+  image.setAttribute("aria-hidden", "true");
+  image.decoding = "async";
+  image.width = size; image.height = size;
+  image.src = src;
+  return image;
+}
 function act(classes, label, action, children = [label]) {
   const button = el("button", classes);
   button.type = "button";
@@ -305,6 +315,7 @@ function block(d) {
       return status;
     }
     case "mealTile": return add(el("span", "icon-tile"), [labelIcon(d.name)]);
+    case "mealThumb": return mealThumb(d.src, d.size);
     case "tableHeading": return add(el("div", "row table-heading"), [
       add(el("span", "icon-tile"), [labelIcon(d.name)]),
       el("strong", "titleSmall", d.label), el("span", "label muted", d.count === 1 ? "1 item" : d.count + " items")
@@ -341,7 +352,8 @@ function block(d) {
         for (const event of ["pointerup", "pointercancel", "pointerleave"]) content.addEventListener(event, stop);
         content.addEventListener("contextmenu", event => { event.preventDefault(); stop(); dispatch(d.menu); });
       }
-      return add(el("div", "log-entry"), [content,d.insight&&block(d.insight),
+      // LK-60: the user's own meal photo, or the lettered tile, so every name starts on one edge.
+      return add(el("div", "log-entry"), [mealThumb(d.photo, 40) || foodTile(d.name), content,d.insight&&block(d.insight),
         act("icon-button", "Options for " + d.name, d.disabled ? null : d.menu, [labelIcon("more")])]);
     }
     case "strip": return add(el("div", "photo-strip row"), children());

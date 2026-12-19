@@ -81,6 +81,7 @@ internal fun TurnOutcomes(
     outcomes: LoggedOutcomes, currentFoods: Map<String, FoodEntry>, actionCount: Int,
     busy: Boolean, retry: (List<String>, List<String>) -> Unit, allowNutrition: () -> Unit,
     saveFeedback: SaveFeedbackEvent? = null,
+    photo: java.io.File? = null,
     actionRow: @Composable (Int) -> Unit,
 ) {
     val (foods, drinks) = outcomes
@@ -104,7 +105,7 @@ internal fun TurnOutcomes(
                 val title = if (group.edited) "Updated ${group.meal.label}" else "Logged to ${group.meal.label}"
                 OutcomeRow(if (group.edited) AppIcons.edit else group.meal.icon(), title,
                     Numbers.withUnit(group.items.sumOf { it.food.kcal }, "kcal"), savedLocally = true,
-                    saveFeedback = saveFeedback.takeIf { index == 0 }) {
+                    saveFeedback = saveFeedback.takeIf { index == 0 }, photo = photo.takeIf { index == 0 && !group.edited }) {
                     group.items.forEach { (item, fluid) ->
                         OutcomeItem("${item.foodItem().recordName} · ${Numbers.withUnit(item.quantity, item.unit)}",
                             if (group.items.size > 1) Numbers.withUnit(item.kcal, "kcal") else null)
@@ -141,12 +142,15 @@ internal fun TurnOutcomes(
 internal fun OutcomeRow(
     @DrawableRes icon: Int, title: String, amount: String? = null, completed: Boolean = false,
     savedLocally: Boolean = false, saveFeedback: SaveFeedbackEvent? = null,
+    photo: java.io.File? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     SaveFeedback(saveFeedback) { progress, motion ->
     Row(Modifier.fillMaxWidth().then(motion).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-        Icon(painterResource(icon), null, Modifier.padding(top = 1.dp).size(20.dp), tint = colors.ink) // LK-56
+        // LK-60: the collapsed summary row shows the same meal photo at 32dp; LK-56 ink glyph otherwise.
+        if (photo != null) com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail(photo, 32.dp)
+        else Icon(painterResource(icon), null, Modifier.padding(top = 1.dp).size(20.dp), tint = colors.ink)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(title, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.titleSmall, color = colors.ink)

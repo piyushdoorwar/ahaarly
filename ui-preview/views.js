@@ -319,11 +319,15 @@ const Ahaarly = (() => {
     const adds = proposal.foods.length - edits + proposal.drinks.length;
     const stale = proposal.foods.some(food => D.changedLogTarget(food, s.foodLog));
     const readonly = proposal.resolution === "superseded";
-    return card(
-      edits ? node("structured", { className: "row editing-strip" }, [node("inlineIcon", { name: "edit" }),
+    // LK-60: the user's own meal photo leads the card at 32px.
+    const messages = s.chats.find(c => c.id === s.dayChat)?.messages || [];
+    const photo = index == null ? null : D.turnPhoto(messages, index);
+    const heading = edits ? node("structured", { className: "row editing-strip" }, [node("inlineIcon", { name: "edit" }),
         t(adds ? "Editing " + edits + (edits === 1 ? " entry" : " entries") + ", adding " + adds
           : "Editing " + edits + " logged " + (edits === 1 ? "entry" : "entries"), "title")])
-        : t(proposal.copiedFrom ? "Copied entries to review" : "Nutrition estimate", "title"),
+        : t(proposal.copiedFrom ? "Copied entries to review" : "Nutrition estimate", "title");
+    return card(
+      photo ? row("nowrap proposal-heading", node("mealThumb", { src: photo, size: 32 }), heading) : heading,
       proposal.copiedFrom && row("nowrap copied-from", node("inlineIcon", { name: "copy" }), t("Copied from " + dateLabel(proposal.copiedFrom), "label", "muted")),
       proposal.foods.map((f, i) => [node("proposal", { food: f, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
         f.source !== "my_food" && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food")]),
@@ -338,8 +342,8 @@ const Ahaarly = (() => {
       ]
     );
   }
-  const receiptRow = (name, title, amount, items, actions = null, sync = []) => ({
-    content: node("structured", { className: "receipt-row" }, [glyph(name), col(
+  const receiptRow = (name, title, amount, items, actions = null, sync = [], photo = null) => ({
+    content: node("structured", { className: "receipt-row" }, [photo ? node("mealThumb", { src: photo, size: 32 }) : glyph(name), col(
       row("entry-heading", t(title, "titleSmall"), amount && t(amount, "label")),
       items, actions
     )]), sync
@@ -630,7 +634,9 @@ const Ahaarly = (() => {
           items.length > 1 && number(food.kcal) + " kcal"),
           drink && t(number(drink.amount) + " mL counted as fluid", "label", "muted")];
       });
-      rows.push(receiptRow(edited ? "edit" : mealIcon(items[0].meal), label, number(sum(items, "kcal")) + " kcal", details, null, sync));
+      // LK-60: the collapsed summary row shows the same meal photo as the card.
+      const photo = !edited && !rows.length && index != null ? D.turnPhoto(s.chats.find(c => c.id === s.dayChat)?.messages || [], index) : null;
+      rows.push(receiptRow(edited ? "edit" : mealIcon(items[0].meal), label, number(sum(items, "kcal")) + " kcal", details, null, sync, photo));
     };
     for (const meal of new Set(foods.map(food => food.meal))) foodRow("Logged to " + meal, foods.filter(food => food.meal === meal));
     const edits = (saved.edits || []).map(edit => ({ ...s.foodLog.find(food => food.id === edit.id), ...edit }));
@@ -1191,7 +1197,7 @@ const Ahaarly = (() => {
             const drink = s.drinks.find(d => d.foodEntryId === f.id);
             const writing = ui.foodWrites?.includes(f.id);
             const pcFat = ["P " + number(f.p) + " g", "C " + number(f.c) + " g", "F " + number(f.f) + " g"].join("  ");
-            return col(node("logEntry", { name: f.name, edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy, insight:insightAccess(sx,s.foods.find(saved=>saved.id===f.myFoodId),"saved",true) }, [
+            return col(node("logEntry", { name: f.name, photo: D.mealPhoto(s.chats, f.id), edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy, insight:insightAccess(sx,s.foods.find(saved=>saved.id===f.myFoodId),"saved",true) }, [
               row("entry-heading", t(f.name, "bodyLarge"), t(number(f.kcal) + " kcal", "label")),
               row("entry-meta", foodSourceIcon(f) && glyph(foodSourceIcon(f)),
                 t([portion(f), f.time, drink && number(drink.amount) + " mL"].filter(Boolean).join(" · "), "bodyMedium", "muted"),

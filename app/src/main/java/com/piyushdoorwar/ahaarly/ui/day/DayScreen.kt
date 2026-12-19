@@ -135,6 +135,7 @@ import com.piyushdoorwar.ahaarly.core.chat.savedFoodCardText
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
+import com.piyushdoorwar.ahaarly.core.look.MealPhoto
 import com.piyushdoorwar.ahaarly.data.db.isLabelFallback
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
@@ -254,6 +255,7 @@ fun DayScreen(
                 it.status == DRINK_PROPOSED || it.isLoggedDrink()
             } || content.actions.any { it.message_id == message.id }
     }
+    val mealTurns = remember(messages) { messages.map { MealPhoto.Turn(it.role, it.imagePaths()) } }
     val receiptIds = remember(entries) { entries.filter { it.isLogged() || it.status == EDIT_APPLIED }
         .map { it.editOriginal()?.id ?: it.id }.distinct() }
     val editedIds = remember(entries) { entries.filter { it.status == EDIT_APPLIED }.mapNotNull { it.editOriginal()?.id }.distinct() }
@@ -522,6 +524,11 @@ fun DayScreen(
                         val proposedDrinks = drinksByMessage[message.id].orEmpty().filter { it.status == DRINK_PROPOSED }
                         val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                         val messageActions = content.actions.filter { it.message_id == message.id }
+                        // LK-60: the photo the user sent with this turn, while it is kept on the phone.
+                        val mealPhoto = remember(mealTurns, index, proposal.isNotEmpty() || saved.isNotEmpty()) {
+                            if (proposal.isEmpty() && saved.isEmpty()) null
+                            else MealPhoto.sourcePhoto(mealTurns, index) { vm.photos.file(it).isFile }?.let(vm.photos::file)
+                        }
                         val receipts = messageActions.filter {
                             it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE, PACKAGED_SHARE,
                                 MEAL_PLAN, PLAN_MEAL_REQUEST, PLAN_MEAL_RESPONSE, PLAN_NUDGE) &&
@@ -615,7 +622,8 @@ fun DayScreen(
                             val packagedOutcomes = packagedReceiptRows(currentRows, messageActions)
                             val renderedReceipts: @Composable () -> Unit = {
                                 TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, action.busy, vm::retryTurnSync,
-                                    requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second) { receiptIndex ->
+                                    requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second,
+                                    photo = mealPhoto) { receiptIndex ->
                                     if (receiptIndex >= receipts.size) {
                                         val product = packagedOutcomes[receiptIndex - receipts.size]
                                         val row = product.entry
@@ -719,6 +727,7 @@ fun DayScreen(
                                                     onSaveFood = { openFoodFromEntry(it.id, null) },
                                                     copiedLocally = message.isCopiedReply(),
                                                     foodDay = chat.daily ?: today,
+                                                    photo = mealPhoto,
                                                     packagedLine = { row, enabled ->
                                                         val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
                                                         val capture = marker?.packagedSave()

@@ -17,6 +17,7 @@ import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
+import com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import androidx.compose.foundation.layout.Column
@@ -183,6 +184,7 @@ fun ProposalCard(
     barcodeNudge: (@Composable (FoodEntry, Boolean) -> Unit)? = null,
     packagedLine: (@Composable (FoodEntry, Boolean) -> Boolean)? = null,
     foodDay: LocalDate? = null,
+    photo: java.io.File? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     Surface(
@@ -207,7 +209,7 @@ fun ProposalCard(
                 rows.isEmpty() -> AppIcons.drink
                 else -> rows.map { it.foodItem().mealType }.distinct().singleOrNull()?.icon() ?: AppIcons.mealUnknown
             }
-            ProposalTableHeader(title, rows.size + drinks.size, icon)
+            ProposalTableHeader(title, rows.size + drinks.size, icon, photo)
             if (readWithoutAi) Text("Read without AI", Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
             if (rows.isNotEmpty()) {
@@ -481,11 +483,12 @@ private fun EstimateNotice(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ProposalTableHeader(title: String, count: Int, icon: Int) {
+private fun ProposalTableHeader(title: String, count: Int, icon: Int, photo: java.io.File? = null) {
     val colors = LocalAhaarlyColors.current
     Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m),
         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(icon)
+        // LK-60: the user's own meal photo takes the meal tile's place.
+        if (photo != null) MealPhotoThumbnail(photo, 32.dp) else IconTile(icon)
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = colors.ink)
         Text("$count ${if (count == 1) "item" else "items"}", style = MaterialTheme.typography.labelMedium, color = colors.muted)
     }

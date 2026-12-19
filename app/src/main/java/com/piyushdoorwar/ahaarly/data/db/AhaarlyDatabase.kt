@@ -244,6 +244,12 @@ interface DayDao {
         JOIN conversation c ON c.id = m.chat_id WHERE f.date = :day""")
     fun observeLogOrigins(day: String): Flow<List<LogOrigin>>
 
+    /** LK-60: for each proposal logged on the day, the photos of the user message just before it. */
+    @Query("""SELECT p.id AS proposal_id, (SELECT u.image_paths FROM message u WHERE u.chat_id = p.chat_id
+        AND u.role = 'user' AND u.created_at <= p.created_at AND u.id != p.id ORDER BY u.created_at DESC, u.rowid DESC LIMIT 1) AS image_paths
+        FROM message p WHERE p.id IN (SELECT proposal_message_id FROM food_entry WHERE date = :day)""")
+    fun observeLogPhotos(day: String): Flow<List<LogPhoto>>
+
     @Query("SELECT * FROM food_entry WHERE date = :day ORDER BY rowid")
     suspend fun entries(day: String): List<FoodEntry>
 
@@ -292,6 +298,8 @@ interface DayDao {
 }
 
 data class LogOrigin(val id: String, val chat_id: String)
+
+data class LogPhoto(val proposal_id: String, val image_paths: String?)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
     StoredFood::class, ChatActionRow::class, PendingBackupRestore::class,

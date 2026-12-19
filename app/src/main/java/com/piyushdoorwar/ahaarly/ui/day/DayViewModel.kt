@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -266,6 +267,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         return true
     }
     fun logOrigins(day: LocalDate) = dao.observeLogOrigins(day.toString())
+
+    /** LK-60: proposal message id to the kept meal photo it came from, read from local files only. */
+    fun logPhotos(day: LocalDate) = dao.observeLogPhotos(day.toString()).map { rows ->
+        rows.mapNotNull { row ->
+            val paths = row.image_paths?.let { runCatching { Json.decodeFromString<List<String>>(it) }.getOrNull() }.orEmpty()
+            com.piyushdoorwar.ahaarly.core.look.MealPhoto.keptPhoto(paths) { photos.file(it).isFile }
+                ?.let { row.proposal_id to photos.file(it) }
+        }.toMap()
+    }.flowOn(Dispatchers.IO)
     fun search(query: String) = dao.searchMessages(query)
     fun openChat(id: String, jump: String? = null, review: String? = null) {
         if (_action.value.busy) return
