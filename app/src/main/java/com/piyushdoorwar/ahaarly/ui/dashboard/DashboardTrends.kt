@@ -193,7 +193,7 @@ private fun WeekChart(
                                     color = if (selected) color else color.copy(alpha = 0.68f),
                                     topLeft = Offset(barLeft, baseline - barHeight),
                                     size = Size(barWidth, barHeight),
-                                    cornerRadius = CornerRadius(3.dp.toPx().coerceAtMost(barHeight / 2)),
+                                    cornerRadius = CornerRadius(6.dp.toPx().coerceAtMost(barHeight / 2).coerceAtMost(barWidth / 2)),
                                 )
                             } else {
                                 drawLine(

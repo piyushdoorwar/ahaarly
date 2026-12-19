@@ -32,7 +32,7 @@ fun SegmentedBar(parts: List<Pair<Color, Double>>, description: String, modifier
     val colors = LocalAhaarlyColors.current
     val total = parts.sumOf { it.second.coerceAtLeast(0.0) }
     Canvas(modifier.fillMaxWidth().height(10.dp).semantics { contentDescription = description }) {
-        val radius = CornerRadius(4.dp.toPx())
+        val radius = CornerRadius(size.height / 2) // LK-11, LK-57: meters have full radius
         if (total <= 0.0) {
             drawRoundRect(colors.border, cornerRadius = radius)
             return@Canvas

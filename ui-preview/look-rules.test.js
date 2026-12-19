@@ -48,3 +48,14 @@ test("LK-56 row glyphs are ink and the lettered tile is neutral",()=>{
     for(const r of rulesFor(css,needle).filter(r=>/(^|;|\s)color:/.test(r.body)))
       assert.doesNotMatch(r.body,/(^|;|\s)color:\s*var\(--accent\)/,r.sel);
 });
+
+test("LK-57 the preview uses only the five corner radii",()=>{
+  const allowed=new Set(["0","6px","12px","16px","24px","50%","999px"]);
+  const bad=[];
+  for(const file of ["styles.css","design.css"])
+    for(const r of rulesFor(read(file),""))
+      for(const m of r.body.matchAll(/border-radius:\s*([^;}]+)/g))
+        for(const v of m[1].trim().split(/\s+/)) if(!allowed.has(v)) bad.push(`${file}: ${r.sel.slice(-60)} ${v}`);
+  assert.deepEqual(bad,[]);
+  assert.ok(rulesFor(css,".segmented").some(r=>r.sel.endsWith(".segmented")&&/border-radius:\s*16px/.test(r.body)));
+});

@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 object AhaarlyShapeTokens {
     val band = RoundedCornerShape(16.dp) // LK-54, LK-57
     val pill = RoundedCornerShape(percent = 50)
-    val swatch = RoundedCornerShape(3.dp)
+    val swatch = RoundedCornerShape(6.dp) // LK-57: the nearest of the five radii
 }
 
 object AhaarlyTextTokens {
@@ -27,6 +27,11 @@ object AhaarlyTextTokens {
     val avatarCompact = 16.sp
     const val tabLabelBase = 12f
     const val tabLabelMax = 14f
+}
+
+/** LK-57: the five corner radii. Every shape in the app takes one of these. */
+internal object AhaarlyRadii {
+    val values = listOf(6.dp, 12.dp, 16.dp, 24.dp) // and full (pill)
 }
 
 private val AhaarlyShapes = Shapes(

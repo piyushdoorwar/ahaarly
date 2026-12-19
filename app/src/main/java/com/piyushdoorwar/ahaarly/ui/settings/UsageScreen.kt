@@ -264,7 +264,7 @@ private fun CreditBars(buckets: List<UsageBucket>, period: UsagePeriod, zone: Zo
         ) {
             val slot = size.width / buckets.size
             val gap = (slot * 0.25f).coerceAtMost(8.dp.toPx()).coerceAtLeast(2.dp.toPx())
-            val radius = 4.dp.toPx().coerceAtMost((slot - gap) / 2)
+            val radius = 6.dp.toPx().coerceAtMost((slot - gap) / 2)
             buckets.forEachIndexed { index, bucket ->
                 if (bucket.creditsMicro <= 0 || peak <= 0) return@forEachIndexed
                 val height = (size.height * bucket.creditsMicro / peak.toFloat()).coerceAtLeast(2.dp.toPx())

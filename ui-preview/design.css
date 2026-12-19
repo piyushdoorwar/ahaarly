@@ -317,7 +317,7 @@
 :root #app .settings-status-heading > .icon-button {flex:0 0 48px;width:48px;height:48px;}
 
 /* LK-52 / UL-06: retain proven segmented control and open analytics. */
-:root #app .usage-screen .usage-period {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;border:1px solid var(--borderStrong);border-radius:28px;overflow:hidden;flex:none;}
+:root #app .usage-screen .usage-period {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;border:1px solid var(--borderStrong);border-radius:16px;overflow:hidden;flex:none;}
 :root #app .usage-period .chip {display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:0;min-height:48px;padding:6px 4px;color:var(--ink);background:transparent;white-space:nowrap;font-size:14px;line-height:1.43;}
 :root #app .usage-period .chip + .chip {border-inline-start:1px solid var(--borderStrong);}
 :root #app .usage-period .chip.selected {background:var(--primaryTint);color:var(--accent);}
@@ -325,7 +325,7 @@
 :root #app .usage-period .chip:focus-visible {outline-offset:-3px;}
 :root #app .usage-feature-mix {display:flex;flex-direction:column;gap:8px;}
 :root #app .usage-mix-row {display:grid;grid-template-columns:10px minmax(0,1fr) auto minmax(34px,auto);align-items:center;column-gap:8px;min-height:32px;font-size:14px;font-variant-numeric:tabular-nums;}
-:root #app .usage-swatch {width:10px;height:10px;border-radius:3px;}
+:root #app .usage-swatch {width:10px;height:10px;border-radius:6px;}
 :root #app .usage-mix-value,:root #app .usage-mix-share {text-align:end;}
 :root #app .usage-mix-share {color:var(--muted);}
 :root #app .usage-mix-label {overflow-wrap:anywhere;}
@@ -400,7 +400,7 @@
 .onb-step.is-done .onb-dot {border-color:var(--accent);background:var(--accent);color:var(--onPrimary);}
 .onb-step.is-done .onb-dot .icon {animation:onb-tick .2s ease-out;}
 .onb-step.is-skipped .onb-dot {border-color:var(--borderStrong);color:var(--muted);background:var(--surfaceRaised);}
-.onb-dash {display:block;width:10px;height:2px;background:currentColor;border-radius:1px;}
+.onb-dash {display:block;width:10px;height:2px;background:currentColor;border-radius:999px;}
 @keyframes onb-tick {from {transform:scale(.4);opacity:0;} to {transform:scale(1);opacity:1;}}
 @media (prefers-reduced-motion: reduce) {.onb-step.is-done .onb-dot .icon {animation:none;}}
 .terms-reader {flex:1 1 200px;min-height:160px;max-height:320px;overflow:auto;border:1px solid var(--field-border,var(--borderStrong));border-radius:12px;padding:12px 14px;background:var(--surface);display:flex;flex-direction:column;gap:6px;}
