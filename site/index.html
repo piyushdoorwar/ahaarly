@@ -33,9 +33,13 @@
     <meta name="twitter:image" content="https://ahaarly.com/assets/social-card.png" />
     <meta name="twitter:image:alt" content="Ahaarly, a chat-first Android food log" />
 
-    <title>Ahaarly — Chat-first food log for Android</title>
+    <title>Ahaarly — Log meals by voice, photo or barcode</title>
     <link rel="icon" href="assets/ahaarly.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/fonts/dm-sans.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="preload" href="assets/demo-meal.webp" as="image" />
+    <script src="app.js"></script>
+    <script src="meal-motion.js" defer></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -53,7 +57,7 @@
       }
     </script>
   </head>
-  <body>
+  <body class="homepage">
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="topbar">
@@ -69,43 +73,116 @@
         <nav class="nav" id="site-nav" aria-label="Primary">
           <a href="#how">How it works</a>
           <a href="#features">Features</a>
-          <a href="#install">Install</a>
           <a href="releases/">Releases</a>
           <a href="privacy/">Privacy</a>
+          <a class="install-link" href="#install">Install</a>
         </nav>
       </div>
     </header>
 
     <main id="main">
-      <!-- Hero -->
-      <section class="hero">
+      <section class="hero" aria-labelledby="lunch-heading">
         <div class="wrap hero-grid">
           <div class="hero-copy">
-            <span class="pill"><b>Android 14+</b> Local-first food log</span>
-            <h1>Log what you ate by <em>just saying it.</em></h1>
-            <p class="lede">
-              Ahaarly is a food log you talk to. Type, dictate, add a meal photo or scan a packaged food. Review the nutrition, save it on your phone and optionally sync to Health Connect. Hosted AI estimates use credits in your account.
-            </p>
+            <p class="eyebrow">Ahaarly for Android</p>
+            <h1 id="lunch-heading">Log lunch in <br><em>one sentence.</em></h1>
+            <p class="lede">“Two rotis, dal and a bowl of curd.”</p>
+            <p class="hero-description">Say it, type it or snap a photo. Ahaarly estimates the nutrition in each dish. You check the portions and decide what to save.</p>
             <div class="actions">
-              <a class="btn btn-primary" data-play-link href="https://play.google.com/store/apps/details?id=com.piyushdoorwar.ahaarly" rel="noopener">
-                <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-download" /></svg>
-                <span class="btn-label"><span>Get it on Google Play</span></span>
+              <a class="play-badge" data-play-link href="https://play.google.com/store/apps/details?id=com.piyushdoorwar.ahaarly" rel="noopener">
+                <img src="assets/google-play.svg" width="180" height="54" alt="Get it on Google Play" />
               </a>
-              <a class="btn btn-secondary" href="#how">
-                <span>See how it works</span>
-                <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-arrow" /></svg>
-              </a>
+              <a class="demo-link" href="#phone">Try the demo <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-arrow" /></svg></a>
             </div>
-            <ul class="checks">
-              <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg>Local food log</li>
-              <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg>No ads or third-party tracking SDKs</li>
-              <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg>Hosted AI with credits</li>
-            </ul>
+            <p class="hero-note">Android 14+ · Free to download · AI estimates use credits</p>
           </div>
+          <figure class="meal-art">
+            <svg id="mealStory" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 560" width="600" height="560"
+                 role="img" aria-labelledby="mealTitle" aria-describedby="mealDescription" font-family="DM Sans, sans-serif">
+              <title id="mealTitle">Sample lunch estimate, 522 kcal</title>
+              <desc id="mealDescription">Two rotis, 240 kcal. Dal tadka, 190 kcal. Curd, 92 kcal. Review before saving.</desc>
+              <defs>
+                <clipPath id="plateCrop"><circle cx="290" cy="267" r="222"/></clipPath>
+                <clipPath id="estimateCrop"><circle cx="466" cy="426" r="94"/></clipPath>
+              </defs>
+              <g aria-hidden="true">
+                <circle cx="290" cy="270" r="226" fill="#d2b890"/>
+                <image id="lunchPhoto" href="assets/demo-meal.webp" x="57" y="28" width="480" height="480" clip-path="url(#plateCrop)"/>
+                <g fill="none" stroke="white" stroke-width="3" stroke-linecap="round">
+                  <path d="M119 270L178 332"/>
+                  <path d="M356 66L330 145"/>
+                  <path d="M486 214L433 279"/>
+                  <circle cx="178" cy="332" r="8" fill="#ffb247"/>
+                  <circle cx="330" cy="145" r="8" fill="#ffb247"/>
+                  <circle cx="433" cy="279" r="8" fill="#ffb247"/>
+                </g>
+                <g text-anchor="middle" fill="#103b29" font-size="23" font-weight="700">
+                  <g transform="translate(5 207) rotate(-5 75 36)">
+                    <rect width="150" height="74" rx="22" fill="#fffdf5"/>
+                    <text x="75" y="31">2 rotis</text><text x="75" y="57" font-weight="500" font-size="20">240 kcal</text>
+                  </g>
+                  <g transform="translate(282 8) rotate(4 82 36)">
+                    <rect width="164" height="74" rx="22" fill="#fffdf5"/>
+                    <text x="82" y="31">Dal tadka</text><text x="82" y="57" font-weight="500" font-size="20">190 kcal</text>
+                  </g>
+                  <g transform="translate(461 151) rotate(6 65 36)">
+                    <rect width="130" height="74" rx="22" fill="#fffdf5"/>
+                    <text x="65" y="31">Curd</text><text x="65" y="57" font-weight="500" font-size="20">92 kcal</text>
+                  </g>
+                </g>
+                <circle cx="466" cy="426" r="100" stroke="#fffdf5" stroke-width="6" fill="#103b29"/>
+                <g clip-path="url(#estimateCrop)">
+                  <path id="waveBack" fill="#24825d" d="M370 350Q418 325 466 350T562 350V522H370Z"/>
+                  <path id="waveFront" fill="#096443" d="M370 350Q418 374 466 350T562 350V522H370Z"/>
+                </g>
+                <g id="pour" visibility="hidden">
+                  <path id="stream"/>
+                  <path id="gleam" fill="none" stroke="#fffce6" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+                  <circle r="6"/><circle r="4"/><circle r="3"/>
+                </g>
+                <g fill="white" text-anchor="middle">
+                  <text x="466" y="393" font-size="18" letter-spacing="2" font-weight="600">ESTIMATE</text>
+                  <text id="mealEnergy" x="466" y="458" font-size="76" font-weight="750" letter-spacing="-3">522</text>
+                  <text x="466" y="488" font-size="23" font-weight="500">kcal</text>
+                </g>
+              </g>
+            </svg>
+            <button type="button" id="replayMeal" hidden>
+              <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-restart" /></svg>
+              Replay
+            </button>
+          </figure>
+        </div>
+        <svg class="meal-edge" aria-hidden="true" viewBox="0 0 1440 56" preserveAspectRatio="none"><path d="M0 25Q220 74 550 24T1120 22T1440 28V56H0Z"/></svg>
+      </section>
 
+      <section class="section" id="how" aria-labelledby="how-heading">
+        <div class="wrap walkthrough">
+          <div class="section-head">
+            <span class="eyebrow">Try the demo</span>
+            <h2 id="how-heading">Would you log this lunch?</h2>
+            <p>Take a closer look at the dal. A bowl can mean something different in every kitchen.</p>
+            <ol class="steps">
+              <li class="step">
+                <h3>Describe your meal</h3>
+                <p>Each day has its own chat. You can also add a photo or scan a barcode with the plus button.</p>
+              </li>
+              <li class="step">
+                <h3>Check the portions</h3>
+                <p>Tap <strong>Review and save</strong> in the example to see the nutrients. In the app, you can change amounts and correct estimates.</p>
+              </li>
+              <li class="step">
+                <h3>Save what looks right</h3>
+                <p>Your food log stays on your phone. Sync approved entries to Health Connect if you choose.</p>
+              </li>
+            </ol>
+            <a class="play-badge" data-play-link href="https://play.google.com/store/apps/details?id=com.piyushdoorwar.ahaarly" rel="noopener">
+              <img src="assets/google-play.svg" width="180" height="54" alt="Get it on Google Play" />
+            </a>
+          </div>
           <!-- Stylized product mock (HTML/CSS drawing with invented food, not a screenshot) -->
           <figure class="phone-demo" aria-label="Interactive example of Ahaarly Day Chat">
-          <div class="phone" id="phone">
+          <div class="phone" id="phone" tabindex="-1">
             <div class="screen" id="screen">
               <div class="status-bar"><span>12:48</span><span class="sys"><b></b><i></i></span></div>
               <div class="app-bar" aria-label="Example app header">
@@ -114,7 +191,10 @@
                 <span class="mock-credits" role="img" aria-label="Illustrative credits: 75 percent remaining"><span aria-hidden="true">75</span></span>
               </div>
               <div class="day-summary" aria-label="Example daily nutrition">
-                <span id="dayTotals">310 kcal · P 12 · C 44 · F 9</span>
+                <div class="demo-totals">
+                  <span id="dayTotals">310 kcal · P 12 · C 44 · F 9</span>
+                  <span id="savedTotals" aria-hidden="true">832 kcal · P 35 · C 123 · F 23</span>
+                </div>
                 <div class="macro-track" aria-hidden="true"><span></span><span></span><span></span></div>
               </div>
               <div class="thread">
@@ -152,12 +232,34 @@
                   <div class="logged-row p-done">
                     <svg class="ic"><use href="assets/icons.svg#i-check" /></svg>
                     <span id="mockOutcome">Logged to Lunch · 522 kcal</span>
-                    <span class="sync" id="mockSync">Saved locally</span>
+                    <span class="sync" id="mockSync">Saved locally · demo</span>
+                  </div>
+                </div>
+                <div class="sheet" id="mockSheet" role="dialog" aria-labelledby="mockReviewTitle" inert aria-hidden="true">
+                  <div class="sheet-grip"></div>
+                  <h4 id="mockReviewTitle">Review and save</h4>
+                  <p class="sub">3 sample nutrition records · nothing is saved yet</p>
+                  <div class="sheet-body" tabindex="0" role="region" aria-label="Lunch nutrients">
+                    <div class="kv"><b>Roti</b><span>240 kcal</span><span class="vals">Protein 8 g · Carbs 46 g · Fat 3.4 g · Fibre 7.8 g · Sugar 0.8 g · Sodium 190 mg · Calcium 24 mg · Iron 2.2 mg · Potassium 160 mg</span></div>
+                    <div class="kv"><b>Dal tadka</b><span>190 kcal</span><span class="vals">Protein 10 g · Carbs 26 g · Fat 5.6 g · Fibre 6.4 g · Sugar 2.1 g · Sodium 420 mg · Calcium 38 mg · Iron 2.6 mg · Potassium 480 mg</span></div>
+                    <div class="kv"><b>Curd</b><span>92 kcal</span><span class="vals">Protein 5.2 g · Carbs 7 g · Fat 4.8 g · Sugar 7 g · Sodium 70 mg · Calcium 180 mg · Iron 0.1 mg · Potassium 230 mg</span></div>
+                    <div class="kv"><b>Total</b><span>522 kcal</span></div>
+                  </div>
+                  <div class="p-actions">
+                    <button class="mini-btn text" id="mockBack" type="button">Back</button>
+                    <button class="mini-btn primary" id="mockSave" type="button">Save</button>
                   </div>
                 </div>
               </div>
               <div class="composer" aria-label="Example message composer">
                 <button class="round" id="mockAttach" type="button" aria-label="Attachment options" aria-expanded="false" aria-controls="mockAttachmentOptions"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-plus" /></svg></button>
+                <div id="mockAttachmentOptions" class="mock-attachments" role="group" aria-labelledby="attachmentTitle" hidden>
+                  <strong id="attachmentTitle">Attachments in the app</strong>
+                  <button class="mini-btn text" id="mockCloseAttach" type="button" aria-label="Close attachment options">
+                    <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-close" /></svg>
+                  </button>
+                  <span>Take photo · Choose photos · Scan barcode</span>
+                </div>
                 <span class="field">250 mL water</span>
                 <span class="round mock-mic" role="img" aria-label="Dictate"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-mic" /></svg></span>
                 <span class="round send" role="img" aria-label="Send when message has content"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-up" /></svg></span>
@@ -169,86 +271,39 @@
                 <span><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-calendar" /></svg>Meal plan</span>
                 <span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-4 3-6 7-6s7 2 7 6" /></svg>Profile</span>
               </div>
-              <div id="mockAttachmentOptions" class="mock-attachments" hidden>
-                <strong>Attachments in the app</strong>
-                <span>Take photo · Choose photos · Scan barcode</span>
-                <button class="mini-btn text" id="mockCloseAttach" type="button">Close</button>
-              </div>
               <div class="scrim" aria-hidden="true"></div>
-              <div class="sheet" id="mockSheet" role="dialog" aria-labelledby="mockReviewTitle" inert aria-hidden="true">
-                <div class="sheet-grip"></div>
-                <h4 id="mockReviewTitle">Review and save</h4>
-                <p class="sub">3 sample nutrition records · nothing is saved yet</p>
-                <div class="sheet-body">
-                  <div class="kv"><b>Roti</b><span>240 kcal</span><span class="vals">Protein 8 g · Carbs 46 g · Fat 3.4 g · Fibre 7.8 g · Sugar 0.8 g · Sodium 190 mg · Calcium 24 mg · Iron 2.2 mg · Potassium 160 mg</span></div>
-                  <div class="kv"><b>Dal tadka</b><span>190 kcal</span><span class="vals">Protein 10 g · Carbs 26 g · Fat 5.6 g · Fibre 6.4 g · Sugar 2.1 g · Sodium 420 mg · Calcium 38 mg · Iron 2.6 mg · Potassium 480 mg</span></div>
-                  <div class="kv"><b>Curd</b><span>92 kcal</span><span class="vals">Protein 5.2 g · Carbs 7 g · Fat 4.8 g · Sugar 7 g · Sodium 70 mg · Calcium 180 mg · Iron 0.1 mg · Potassium 230 mg</span></div>
-                  <div class="kv"><b>Total</b><span>522 kcal</span></div>
-                </div>
-                <div class="p-actions">
-                  <button class="mini-btn text" id="mockBack" type="button">Back</button>
-                  <button class="mini-btn primary" id="mockSave" type="button">Save</button>
-                </div>
-              </div>
             </div>
           </div>
-          <figcaption class="demo-caption">Illustrative app demo · fictional nutrition · no account or data writes.</figcaption>
+          <figcaption class="demo-caption">Sample meal. Nothing is saved to your device.</figcaption>
           <div class="demo-controls"><button type="button" class="btn btn-secondary" id="mockReset">Reset example</button><span id="mockStatus" role="status" aria-live="polite"></span></div>
           </figure>
-        </div>
-      </section>
-
-      <!-- How it works -->
-      <section class="section tint" id="how">
-        <div class="wrap">
-          <div class="section-head" data-reveal>
-            <span class="eyebrow">How it works</span>
-            <h2>One chat a day. Three steps a meal.</h2>
-            <p>Start with a message, a saved food or a barcode. Add quantities when you know them and correct anything that looks off.</p>
-          </div>
-          <ol class="steps">
-            <li class="step" data-reveal>
-              <h3>Say it or snap it</h3>
-              <p>Each day has its own chat. Type or dictate your meal, or use the plus menu to take a photo, choose photos or scan a barcode.</p>
-              <p class="example">Two rotis, dal and a bowl of curd</p>
-            </li>
-            <li class="step" data-reveal style="--d: 0.06s">
-              <h3>Check the estimate</h3>
-              <p>Claude proposes each item with calories, protein, carbs, fat and fibre, plus any other nutrient it has a basis for. Unsure rows are tagged "check this". Tap any value to change it.</p>
-            </li>
-            <li class="step" data-reveal style="--d: 0.12s">
-              <h3>Save to your food log</h3>
-              <p>Review the records and confirm. Your entries are saved locally. If you grant Health Connect access, eligible records can sync to the apps you allow.</p>
-            </li>
-          </ol>
         </div>
       </section>
 
       <!-- Review table -->
       <section class="section" id="review">
         <div class="wrap split">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <span class="eyebrow">You stay in charge</span>
-            <h2>Review before anything is logged.</h2>
+            <h2>See what’s in each bite.</h2>
             <p>
-              Estimates are proposals. Before saving you see a review table of records,
-              every nutrient with its unit, and you can still edit it there.
+              See calories, protein, fibre and more for each food. Change a portion in the app and the numbers adjust with it.
             </p>
             <ul class="bullets">
               <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg><span>Values outside Health Connect's valid ranges are highlighted and block saving.</span></li>
-              <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg><span>Change the quantity and the nutrients scale with it.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg><span>Check the units and correct any estimate before you save.</span></li>
               <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg><span>Edit or delete a saved entry later; Health Connect is updated through the same review.</span></li>
             </ul>
           </div>
 
-          <div class="review" data-reveal style="--d: 0.08s" role="img" aria-label="An illustrative review table: three lunch records with energy, protein, carbs, fat, fibre, sugar, sodium, calcium, iron and potassium, and a totals row">
+          <div class="review">
             <div class="review-head" aria-hidden="true">
               <svg class="ic"><use href="assets/icons.svg#i-heart" /></svg>
               <b>Review and save</b>
               <span>3 records</span>
             </div>
-            <div class="table-scroll" aria-hidden="true">
-              <table class="rt">
+            <div class="table-scroll" role="region" aria-label="Sample lunch nutrition, scroll horizontally for more nutrients" tabindex="0">
+              <table class="rt" aria-label="Three sample lunch records and totals">
                 <thead>
                   <tr>
                     <th>Record</th>
@@ -275,7 +330,7 @@
               </table>
             </div>
             <div class="review-foot" aria-hidden="true">
-              <p>Scroll for every nutrient. All values editable.</p>
+              <p>Scroll for more nutrients. Edit values in the app.</p>
               <span class="mini-btn outline">Back</span>
               <span class="mini-btn primary">Save</span>
             </div>
@@ -288,8 +343,8 @@
         <div class="wrap">
           <div class="section-head">
             <span class="eyebrow">Beyond the chat</span>
-            <h2>Your day, your food library and your progress.</h2>
-            <p>One familiar interface, whether you are checking today’s intake, reviewing a product or returning to a meal you eat often.</p>
+            <h2>From one meal to your whole day.</h2>
+            <p>See how lunch fits into your day. Save your usual foods once and reuse the portions next time.</p>
           </div>
           <div class="screen-examples">
             <figure class="screen-example" aria-label="Illustrative dashboard">
@@ -331,72 +386,85 @@
       <!-- Features -->
       <section class="section tint" id="features">
         <div class="wrap">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <span class="eyebrow">Features</span>
-            <h2>More than calories, without the busywork.</h2>
+            <h2>A closer look at Ahaarly.</h2>
             <p>A local food log, packaged-food lookup, progress tracking and optional connected services. Use hosted AI with credits, or log known foods and drinks without it.</p>
           </div>
-          <div class="features">
-            <article class="card" data-reveal>
-              <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-list" /></svg></div>
-              <h3>Detailed nutrition, when available</h3>
-              <p>Review energy, protein, carbs, fat and fibre, plus supported vitamins, minerals and other nutrients when reliable values are available.</p>
-            </article>
-            <article class="card" data-reveal style="--d: 0.04s">
-              <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-camera" /></svg></div>
-              <h3>Photos that stay lean</h3>
-              <p>Up to four photos per message, resized before sending, with EXIF data and location removed. Photos are deleted from the phone after 30 days by default.</p>
-            </article>
-            <article class="card" data-reveal style="--d: 0.08s">
-              <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-calendar" /></svg></div>
-              <h3>One chat per day</h3>
-              <p>Each date keeps its own conversation. A day runs from 4 am to 4 am, so a late-night snack lands on the right day. Go back to any earlier date.</p>
-            </article>
-            <article class="card" data-reveal>
-              <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-bookmark" /></svg></div>
-              <h3>My foods</h3>
-              <p>Save what you eat often with exact values from the label. When you mention it, Claude uses your numbers, scaled to the portion.</p>
-            </article>
-            <article class="card" data-reveal style="--d: 0.04s">
-              <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-leaf" /></svg></div>
-              <h3>Your profile and preferences</h3>
-              <p>Optional profile details, food preferences and saved foods help estimates fit your portions. Review suggestions before saving.</p>
-            </article>
-            <article class="card" data-reveal style="--d: 0.08s">
-              <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-key" /></svg></div>
-              <h3>Hosted AI, pay as you use</h3>
-              <p>AI requests go through Ahaarly to Anthropic using credits in your account — no API key to set up. AI is optional, and you can monitor usage and balance in the app.</p>
-            </article>
-            <article class="card" data-reveal>
-              <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-gauge" /></svg></div>
-              <h3>See what each call used</h3>
-              <p>A usage log lists input, output and cache tokens for every call, with totals for today, 7 and 30 days.</p>
-            </article>
-            <article class="card" data-reveal style="--d: 0.04s">
-              <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-database" /></svg></div>
-              <h3>Backup you hold</h3>
-              <p>Export a backup or connect your own Google Drive for automatic backup. Review before restoring chats, entries and saved foods. Sign-in tokens stay on your device.</p>
-            </article>
-            <article class="card" data-reveal style="--d: 0.08s">
-              <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-restart" /></svg></div>
-              <h3>Updates through Google Play</h3>
-              <p>Ahaarly installs and updates through Google Play. When a new version is out, the app asks you to install it before you carry on, so you are never left on an old build.</p>
-            </article>
-            <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-barcode" /></svg></div><h3>Scan packaged food</h3><p>Use the plus menu or My Foods to scan a barcode. Review catalog nutrition against the pack; photograph the label when information is missing.</p></article>
-            <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-food-log" /></svg></div><h3>Your food log</h3><p>Browse entries by food day, log manually, edit portions or delete entries, and see which records still need Health Connect sync.</p></article>
-            <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-activity" /></svg></div><h3>Dashboard and activity</h3><p>See today and the last seven days, nutrition goals, hydration and permitted Health Connect step counts.</p></article>
-            <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-drop" /></svg></div><h3>Drinks and hydration</h3><p>Log water and other drinks in mL, use your preferred glass or bottle size, and review your hydration progress.</p></article>
-            <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-mic" /></svg></div><h3>Dictate and attach</h3><p>Use the microphone to dictate, or the plus menu for photos and barcode capture. Check the transcript before sending.</p></article>
-          </div>
+          <details class="feature-group" open>
+            <summary>Log meals and drinks</summary>
+            <div class="features">
+              <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-mic" /></svg></div><h3>Dictate and attach</h3><p>Use the microphone to dictate, or the plus menu for photos and barcode capture. Check the transcript before sending.</p></article>
+              <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-barcode" /></svg></div><h3>Scan packaged food</h3><p>Use the plus menu or My Foods to scan a barcode. Review catalog nutrition against the pack; photograph the label when information is missing.</p></article>
+              <article class="card">
+                <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-bookmark" /></svg></div>
+                <h3>My foods</h3>
+                <p>Save what you eat often with exact values from the label. When you mention it, Claude uses your numbers, scaled to the portion.</p>
+              </article>
+              <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-drop" /></svg></div><h3>Drinks and hydration</h3><p>Log water and other drinks in mL, use your preferred glass or bottle size, and review your hydration progress.</p></article>
+              <article class="card">
+                <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-camera" /></svg></div>
+                <h3>Meal photos</h3>
+                <p>Up to four photos per message, resized before sending, with EXIF data and location removed. Photos are deleted from the phone after 30 days by default.</p>
+              </article>
+            </div>
+          </details>
+          <details class="feature-group">
+            <summary>Review nutrition and track progress</summary>
+            <div class="features">
+              <article class="card">
+                <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-list" /></svg></div>
+                <h3>Detailed nutrition, when available</h3>
+                <p>Review energy, protein, carbs, fat and fibre, plus supported vitamins, minerals and other nutrients when reliable values are available.</p>
+              </article>
+              <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-food-log" /></svg></div><h3>Your food log</h3><p>Browse entries by food day, log manually, edit portions or delete entries, and see which records still need Health Connect sync.</p></article>
+              <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-activity" /></svg></div><h3>Dashboard and activity</h3><p>See today and the last seven days, nutrition goals, hydration and permitted Health Connect step counts.</p></article>
+              <article class="card">
+                <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-calendar" /></svg></div>
+                <h3>One chat per day</h3>
+                <p>Each date keeps its own conversation. A day runs from 4 am to 4 am, so a late-night snack lands on the right day. Go back to any earlier date.</p>
+              </article>
+              <article class="card">
+                <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-leaf" /></svg></div>
+                <h3>Your profile and preferences</h3>
+                <p>Optional profile details, food preferences and saved foods help estimates fit your portions. Review suggestions before saving.</p>
+              </article>
+            </div>
+          </details>
+          <details class="feature-group">
+            <summary>Manage AI credits, backups and updates</summary>
+            <div class="features">
+              <article class="card">
+                <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-key" /></svg></div>
+                <h3>Hosted AI, pay as you use</h3>
+                <p>AI requests go through Ahaarly to Anthropic using credits in your account — no API key to set up. AI is optional, and you can monitor usage and balance in the app.</p>
+              </article>
+              <article class="card">
+                <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-gauge" /></svg></div>
+                <h3>See what each call used</h3>
+                <p>A usage log lists input, output and cache tokens for every call, with totals for today, 7 and 30 days.</p>
+              </article>
+              <article class="card">
+                <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-database" /></svg></div>
+                <h3>Backups you control</h3>
+                <p>Export a backup or connect your own Google Drive for automatic backup. Review before restoring chats, entries and saved foods. Sign-in tokens stay on your device.</p>
+              </article>
+              <article class="card">
+                <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-restart" /></svg></div>
+                <h3>Updates through Google Play</h3>
+                <p>Ahaarly installs and updates through Google Play. When a new version is out, the app asks you to install it before you carry on, so you are never left on an old build.</p>
+              </article>
+            </div>
+          </details>
         </div>
       </section>
 
       <!-- Privacy -->
       <section class="section" id="privacy">
         <div class="wrap split">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <span class="eyebrow">Privacy</span>
-            <h2>Your food log lives on your phone.</h2>
+            <h2>Your food log stays on your phone.</h2>
             <p>
               Sign in with Google. Ahaarly uses its server for your account and barcode
               lookups. You can choose to back up your food log to your own Google Drive.
@@ -408,10 +476,10 @@
               </a>
             </div>
           </div>
-          <div class="flow" data-reveal style="--d: 0.08s">
+          <div class="flow">
             <div class="flow-item home">
               <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-android" /></svg></div>
-              <h3>On your phone <small>stays here</small></h3>
+              <h3>On your phone <small>local storage</small></h3>
               <p>Chats, photos, food and drink entries, saved foods and the usage log, in app-private storage. Android system backup is off.</p>
             </div>
             <div class="flow-item">
@@ -438,22 +506,17 @@
       <!-- Install -->
       <section class="section tint" id="install">
         <div class="wrap">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <span class="eyebrow">Install</span>
-            <h2>Get started on Android.</h2>
-            <p>Install Ahaarly from Google Play.</p>
+            <h2>Ready for your next meal?</h2>
           </div>
           <div class="install">
             <ol class="install-steps">
-              <li data-reveal>
-                <h3>Get it on Google Play</h3>
-                <p>Use the Google Play button on your Android phone to open Ahaarly's listing.</p>
+              <li>
+                <h3>Install Ahaarly</h3>
+                <p>Open the listing on your Android phone and tap Install. Google Play handles updates.</p>
               </li>
-              <li data-reveal style="--d: 0.05s">
-                <h3>Install</h3>
-                <p>Tap Install. Google Play keeps Ahaarly up to date, and the app asks you to install each new version.</p>
-              </li>
-              <li data-reveal style="--d: 0.1s">
+              <li>
                 <h3>Sign in with Google</h3>
                 <p>Use your Google account to create or access your Ahaarly account.</p>
               </li>
@@ -465,49 +528,23 @@
                 <h3>Connect Health Connect (optional)</h3>
                 <p>Choose what Ahaarly can read and write. You can keep a local food log without granting access.</p>
               </li>
-              <li data-reveal style="--d: 0.15s">
-                <h3>Tell it about breakfast</h3>
-                <p>Start with a meal, a barcode or a drink.</p>
-              </li>
             </ol>
-            <div data-reveal style="--d: 0.08s">
+            <div>
               <div class="panel">
                 <h3><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-android" /></svg>What you need</h3>
                 <ul class="reqs">
                   <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg><span>An Android phone on Android 14 or newer (Health Connect is built in).</span></li>
                   <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg><span>A Google account. Optional AI features use hosted credits in your Ahaarly account — no separate Anthropic account or API key required.</span></li>
                 </ul>
-                <a class="btn btn-primary" data-play-link href="https://play.google.com/store/apps/details?id=com.piyushdoorwar.ahaarly" rel="noopener">
-                <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-download" /></svg>
-                <span class="btn-label"><span>Get it on Google Play</span></span>
-              </a>
+                <a class="play-badge" data-play-link href="https://play.google.com/store/apps/details?id=com.piyushdoorwar.ahaarly" rel="noopener">
+                  <img src="assets/google-play.svg" width="180" height="54" alt="Get it on Google Play" />
+                </a>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- CTA -->
-      <section class="section">
-        <div class="wrap">
-          <div class="cta" data-reveal>
-            <div>
-              <h2>Log your next meal in one sentence.</h2>
-              <p>Free to download. Optional hosted AI uses credits in your account.</p>
-            </div>
-            <div class="actions">
-              <a class="btn btn-primary" data-play-link href="https://play.google.com/store/apps/details?id=com.piyushdoorwar.ahaarly" rel="noopener">
-                <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-download" /></svg>
-                <span class="btn-label"><span>Get it on Google Play</span></span>
-              </a>
-              <a class="btn btn-secondary" href="releases/">
-                <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-tag" /></svg>
-                <span>Releases</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
     </main>
 
     <footer class="footer">
@@ -517,7 +554,8 @@
             <img src="assets/ahaarly.svg" alt="" width="26" height="26" />
             <span>Ahaarly</span>
           </a>
-          <p>Chat-first food logging with optional Health Connect sync. Made by Piyush Doorwar.</p>
+          <p>Made by Piyush Doorwar.</p>
+          <p>Google Play and the Google Play logo are trademarks of Google LLC.</p>
         </div>
         <nav class="footer-links" aria-label="Footer">
           <a href="releases/"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-tag" /></svg>Releases</a>
@@ -528,7 +566,6 @@
       </div>
     </footer>
 
-    <script src="app.js"></script>
     <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "7bf02e12b7eb4bcfb147fbf33e347cd9"}'></script><!-- End Cloudflare Web Analytics -->
   </body>
 </html>

@@ -63,7 +63,7 @@ test("PB-08 / UP-14 / SU-03 / SU-04: home page links Google Play, runs interacti
   await expect(page.locator("#review .rt tbody")).not.toContainText("12:40");
   await expect(page.locator("#mockSheet .sheet-body")).not.toContainText("12:40");
 
-  // Interactive hero phone mock-up flow
+  // Interactive meal review walkthrough
   await page.locator("#mockReview").click();
   await expect(page.locator("#screen")).toHaveClass(/reviewing/);
   await page.locator("#mockSave").click();
@@ -377,9 +377,187 @@ test("WS-13 no-JS mobile still exposes features, install and legal routes",async
  const ctx=await browser.newContext({baseURL,javaScriptEnabled:false,viewport:{width:360,height:800},colorScheme:"dark"});
  try{const page=await ctx.newPage();await page.goto("/");
  await expect(page.getByRole("navigation",{name:"Primary"}).getByRole("link",{name:"Install"})).toBeVisible();
+ await page.locator(".feature-group summary").nth(1).press("Enter");
  await expect(page.getByRole("heading",{name:"Dashboard and activity"})).toBeVisible();
  await expect(page.getByRole("navigation",{name:"Footer"}).getByRole("link",{name:"Account deletion"})).toBeVisible();
  expect(await page.locator("html").evaluate(e=>e.scrollWidth)).toBeLessThanOrEqual(360);
  await expect(page.locator("#mockReview")).toBeHidden();
+ // WS-20: a complete estimate and native Play links without script.
+ await expect(page.locator("#mealEnergy")).toHaveText("522");
+ await expect(page.locator("#replayMeal")).toBeHidden();
+ await expect(page.locator(".hero [data-play-link]")).toBeVisible();
  }finally{await ctx.close();}
+});
+
+// Measure document coordinates, so scrolling a button into view for a click
+// does not hide a shift or count as one. Include the open state of each layer.
+function demoGeometry(page) {
+  return page.evaluate(() => {
+    const selectors = [".hero-copy", "#mealStory", "#review", "#phone", ".composer", ".mock-bottom-nav",
+      ".demo-caption", ".demo-controls", "#how"];
+    return Object.fromEntries(selectors.map(selector => {
+      const box = document.querySelector(selector).getBoundingClientRect();
+      return [selector, [box.x + scrollX, box.y + scrollY, box.width, box.height]];
+    }));
+  });
+}
+
+for (const width of [320, 390, 1366]) {
+  for (const colorScheme of ["light", "dark"]) {
+    test(`WS-18 / WS-19 stable lunch demo and keyboard disclosures at ${width} in ${colorScheme}`, async ({ page, baseURL }) => {
+      const { unexpected, errors } = guardExternalRequests(page, baseURL);
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme, reducedMotion: "no-preference" });
+      await page.goto("/");
+      await page.evaluate(() => document.fonts.ready);
+      const initial = await demoGeometry(page);
+      const attach = page.locator("#mockAttach");
+      const panel = page.locator("#mockAttachmentOptions");
+      await attach.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const scroll = await page.evaluate(() => scrollY);
+      for (const close of ["toggle", "button", "escape", "outside", "tab"]) {
+        await attach.click();
+        await expect(panel).toBeVisible();
+        await expect(attach).toHaveAttribute("aria-expanded", "true");
+        await expect(page.locator("#mockCloseAttach")).toBeFocused();
+        expect(await demoGeometry(page)).toEqual(initial);
+        expect(await page.evaluate(() => scrollY)).toBe(scroll);
+        const inside = await panel.evaluate(el => {
+          const panel = el.getBoundingClientRect();
+          const screen = el.closest(".screen").getBoundingClientRect();
+          const composer = el.closest(".composer").getBoundingClientRect();
+          return panel.left >= screen.left && panel.right <= screen.right &&
+            panel.top >= screen.top && panel.bottom <= composer.top;
+        });
+        expect(inside).toBe(true);
+        if (close === "toggle") await attach.click();
+        if (close === "button") await page.locator("#mockCloseAttach").click();
+        if (close === "escape") await page.keyboard.press("Escape");
+        if (close === "outside") await page.locator(".demo-caption").click();
+        if (close === "tab") await page.keyboard.press("Tab");
+        await expect(panel).toBeHidden();
+        await expect(attach).toHaveAttribute("aria-expanded", "false");
+        if (close === "tab") await expect(page.locator("#mockReset")).toBeFocused();
+        else if (close !== "outside") await expect(attach).toBeFocused();
+        expect(await demoGeometry(page)).toEqual(initial);
+      }
+      // Force the plus up to the sticky header. The popover must flip
+      // without scrolling or pushing the navigation out of the phone.
+      await attach.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
+      const nearTop = await page.evaluate(() => scrollY);
+      await attach.click();
+      await expect(panel).toHaveClass(/beside/);
+      expect(await panel.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return r.top >= document.querySelector(".topbar").getBoundingClientRect().bottom &&
+          r.bottom <= el.closest(".screen").getBoundingClientRect().bottom;
+      })).toBe(true);
+      expect(await page.evaluate(() => scrollY)).toBe(nearTop);
+      expect(await demoGeometry(page)).toEqual(initial);
+      await attach.click();
+      await page.locator("#mockReview").evaluate(el =>
+        el.scrollIntoView({ block: "center", behavior: "instant" })
+      );
+      const totals = page.locator("#dayTotals");
+      const original = await totals.innerText();
+      const check = page.locator(".p-done .ic");
+      await page.locator("#mockReview").click();
+      await expect(page.locator("#mockBack")).toBeFocused();
+      expect(await demoGeometry(page)).toEqual(initial);
+      await page.keyboard.press("Escape");
+      expect(await demoGeometry(page)).toEqual(initial);
+      await expect(page.locator("#mockReview")).toBeFocused();
+      await page.locator("#mockReview").click();
+      await page.locator("#mockSave").click();
+      await expect(check).toBeVisible();
+      await expect(totals).toContainText("832 kcal");
+      expect(await demoGeometry(page)).toEqual(initial);
+      await page.locator("#mockReset").click();
+      await page.locator("#mockDiscard").click();
+      await expect(check).toBeHidden();
+      await expect(page.locator("#mockSync")).toHaveText("No entry saved");
+      await expect(totals).toHaveText(original);
+      expect(await demoGeometry(page)).toEqual(initial);
+      await page.locator("#mockReset").click();
+      expect(await demoGeometry(page)).toEqual(initial);
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(page.locator(".macro-track")).toHaveCSS("animation-name", "none");
+      await expect(page.locator("#mockSheet")).toHaveCSS("transition-duration", "0s");
+      await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
+      await attach.click();
+      expect(await panel.evaluate(el => el.getAnimations().length)).toBe(0);
+      expect(await demoGeometry(page)).toEqual(initial);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".feature-group[open]")).toHaveCount(1);
+      await expect(page.locator(".features article")).toHaveCount(14);
+      const summaries = page.locator(".feature-group summary");
+      for (const summary of [summaries.nth(1), summaries.nth(2)]) {
+        await summary.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(page.locator(".features article:visible")).toHaveCount(14);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(unexpected).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+test("WS-19 short mobile navigation stays within the viewport and releases focus", async ({ page, baseURL }) => {
+  guardExternalRequests(page, baseURL);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 640, height: 320 });
+  await page.goto("/");
+  const toggle = page.locator(".nav-toggle");
+  const nav = page.locator("#site-nav");
+  await toggle.click();
+  await expect(nav).toBeVisible();
+  expect(await nav.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+  await page.locator(".hero [data-play-link]").focus();
+  await expect(nav).toBeHidden();
+  await toggle.click();
+  await nav.getByText("Features").click();
+  await expect(nav).toBeHidden();
+  expect(await page.locator("#features").evaluate(el =>
+    el.getBoundingClientRect().top >= document.querySelector(".topbar").getBoundingClientRect().bottom
+  )).toBe(true);
+});
+
+test("WS-20 meal illustration, replay, motion preference and Google Play badges", async ({ page, baseURL }) => {
+  const { unexpected, errors } = guardExternalRequests(page, baseURL);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const initial = await demoGeometry(page);
+  const total = page.locator("#mealEnergy");
+  const replay = page.locator("#replayMeal");
+  await expect(page.locator("#mealDescription")).toContainText("240 kcal. Dal tadka, 190 kcal. Curd, 92 kcal");
+  await expect(page.locator("#mealStory")).toHaveAccessibleName(/522 kcal/);
+  await expect(total).toHaveText("522");
+  await expect(replay).toBeHidden();
+  const badges = page.locator("[data-play-link] img");
+  await expect(badges).toHaveCount(3);
+  for (const badge of await badges.all()) {
+    await expect(badge).toHaveAttribute("alt", "Get it on Google Play");
+    await expect(badge).toHaveAttribute("width", "180");
+    await expect(badge).toHaveAttribute("height", "54");
+    expect(await badge.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await replay.click();
+  await expect(page.locator("#pour")).toHaveAttribute("visibility", "visible");
+  expect(await demoGeometry(page)).toEqual(initial);
+  await expect(total).toHaveText("522", { timeout: 6500 });
+  await expect(page.locator("#pour")).toHaveAttribute("visibility", "hidden");
+  await replay.press("Enter");
+  await expect(total).not.toHaveText("522");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(total).toHaveText("522");
+  await expect(replay).toBeHidden();
+  expect(await demoGeometry(page)).toEqual(initial);
+  expect(unexpected).toEqual([]);
+  expect(errors).toEqual([]);
 });
