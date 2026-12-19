@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-19 Vouchers can be assigned to an email (HA-45..HA-49)
+
+- The operator asked for a voucher to show in the recipient's app so he does not have to send
+  the code. Defaults chosen in the spec, each open to the operator's overrule: the match is
+  the trimmed, lower-cased Google sign-in email with no Gmail dot or plus folding; the match
+  is made at each request, so a voucher can wait for someone who has no account yet; an
+  assigned voucher is single-use and only that account can redeem it, by one tap or by its
+  code; the app shows the voucher (credits, validity, redeem-by, code ending), never the
+  code, because the server keeps only its hash; a dot on the credits ring and a line on the
+  Settings Credits row and setup step are the only notice, with no email or push; deleting
+  the account removes the address and revokes an unredeemed assigned voucher. Why: one tap
+  for the person, no new sender or store, and no plain codes on the server. Alternatives:
+  storing the plain code so the app can show it (rejected, breaks HA-40), binding the
+  voucher to an account id at creation (rejected, needs an existing account), sending an
+  email (rejected, no mail sender in the product), and redeeming in place on the Credits row
+  (rejected, the subpage already carries the Terms gate and the LK-80 moment).
+
 ## 2026-12-16 Hosted AI cutover status corrected
 
 - The Android repository now routes Claude requests through the authenticated Ahaarly

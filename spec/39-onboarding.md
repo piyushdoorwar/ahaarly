@@ -145,7 +145,9 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
   the account and credits sync has finished: it shows a progress line for up to 10 seconds,
   then either the balance or "Couldn't load credits. You can check later in Settings."
   with no error screen, no blocking, and Skip always enabled. A successful redeem ticks the
-  step. No free starter credits are granted (operator 2026-12-18); this is revisited
+  step. When a voucher assigned to the account's email is waiting (HA-48), the step adds
+  "A voucher for N credits is waiting for you." and **Redeem voucher** opens the subpage for
+  the soonest one. No free starter credits are granted (operator 2026-12-18); this is revisited
   later. *(test: slow sync shows progress then the calm message; Skip enabled throughout;
   redeem returns to the step)*
 

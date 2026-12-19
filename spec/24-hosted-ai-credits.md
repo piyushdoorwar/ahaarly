@@ -257,6 +257,79 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   30-day validity, created per review round, placed only in the Play Console App access
   notes (never the repo, app, CI or logs), and revoked after the round (PL-02..PL-05).
 
+### Vouchers assigned to an email (HA-45..HA-49, approved 2026-12-19)
+
+The operator asked for this on 2026-12-19: a voucher can carry the email of the person it is
+for, so it shows in that person's app ready to redeem and the operator no longer has to send
+the code. Plain shareable codes (HA-40..HA-44) keep working unchanged. Each default below is
+an operator decision that can be overruled (`decisions.md` 2026-12-19).
+
+- HA-45 **Assign at creation.** The create form (HA-61) has an optional **Assign to email**
+  field. Left blank, the voucher is a plain code as today. Filled in, the voucher is for that
+  one address: maximum redemptions must be 1 (any other value is refused with "A voucher
+  assigned to an email can be redeemed once."), and everything else in HA-40 applies,
+  including the one-time display of the full code, so the operator can still hand the code
+  over too. The address is normalised by trimming and lower-casing (invariant culture); no
+  Gmail dot or plus folding. It is valid when it has one `@`, a non-empty part before it, a
+  domain with a dot after it, no spaces, and at most 254 characters. The assignment cannot be
+  edited later; to change it, revoke and create another. *(test)*
+- HA-46 **Who it waits for.** An assigned voucher is waiting for an account when the
+  account's sign-in email (`identity.users.Email`, Google's verified address, refreshed at
+  every sign-in, GA-03), normalised as in HA-45, equals the assigned address, the voucher is
+  not revoked, its redeem-by date has not passed, it is below its maximum, and the account has
+  not redeemed it. The match is made by address each time, not tied to an account when the
+  voucher is created, so the operator can assign a voucher before the person has an account:
+  it waits until someone signs in with that address. *(test)*
+- HA-47 **Only that account redeems it.** The waiting account can redeem it with one tap
+  (HA-48) or by typing its code (HA-41). Any other account that types the code gets the same
+  generic "This code can't be used"; admin's failure counts record the reason
+  `assigned_other` (HA-42). *(test)*
+- HA-48 **In the API and the app.** `GET /api/credits` adds `waitingVouchers`: for each
+  waiting voucher its `id`, `credits`, `validityDays`, `redeemBy` and `codeLast4`, soonest
+  redeem-by first, at most 10. It never holds the code (the server keeps only its hash,
+  HA-40) or the email. `POST /api/credits/vouchers/redeem` takes either `code` or
+  `voucherId` (both, or neither, is invalid); a `voucherId` redeems only a voucher waiting for
+  the signed-in account, with the same Terms gate (HA-82), abuse limits (HA-42), transaction,
+  idempotency (HA-84) and generic errors as HA-41. In the app and the preview:
+  - **Credits page.** Below the balance card and above **Redeem voucher**, a **Waiting for
+    you** section lists each waiting voucher as one row: "100 credits" as the title, a muted
+    line "Lasts 60 days after you redeem it. Redeem by 19 Mar 2027.", and a **Redeem** button
+    at the end. The section is absent when nothing waits.
+  - **One tap.** **Redeem** on a row opens the HA-70a subpage for that voucher: the code
+    field is replaced by the voucher's credits and dates. When the account has already
+    accepted the current Terms, the tap is the redemption: it starts at once and the subpage
+    shows the LK-80 progress, check and receipt. When Terms still need accepting, the
+    subpage shows the HA-70b checkbox and **Redeem**, exactly as for a typed code. A failure
+    shows the HA-70a message and **Redeem** to try again; nothing retries by itself. After a
+    success the summary refreshes and the row is gone.
+  - **Where it is noticed.** The app loads waiting vouchers with the summary it already
+    refreshes (on start, after each reply, on opening Credits or Usage, NV-12a), and
+    remembers them with it. The chat header's credits ring (NV-12) shows a small `accent`
+    dot at its top end while at least one voucher waits, and its label adds ", voucher
+    waiting". The Settings **Credits** row's supporting text becomes "1 voucher waiting" or
+    "2 vouchers waiting". The setup's Credits step (ON-08) shows "A voucher for 100 credits
+    is waiting for you." and its **Redeem voucher** opens the subpage for the soonest one.
+  - **No message is sent.** Ahaarly sends no email, push or other notification about an
+    assigned voucher; the person sees it the next time the app loads credits.
+- HA-49 **Admin, revoke, expiry and deletion.** Issued vouchers (HA-61) show "For
+  person@example.com" under the code ending of an assigned voucher, and "Account found" or
+  "No account yet" by whether an account with that address exists now. The "Voucher created"
+  page adds "It will show on the Credits page of the account signed in with
+  person@example.com." Revoking (HA-43) and the redeem-by date work as for any voucher: a
+  revoked or expired voucher leaves the app's list at the next summary load. The audit log
+  records `assigned: true` with the voucher, never the address. When an account is deleted
+  (HA-81, GA-L2), every voucher assigned to its address loses the address, and one still
+  unredeemed is also revoked with the reason "Assigned account deleted". Otherwise the
+  address stays with the voucher as the operator's record of who it was for. *(test)*
+- **Terms impact (TM-04).** Clause 9 says that a voucher may be assigned to an email
+  address and then only the account signed in with that address can redeem it. Not a
+  material change, so the Terms version and earlier acceptances stand. The Privacy Policy
+  says the server stores the address with the voucher, shows the voucher only to the account
+  signed in with it, and removes the address if that account is deleted.
+- **Architecture impact (ARCH-01).** None: no new service, store, dependency or trust
+  boundary. The address is one more column on the existing voucher row, and waiting
+  vouchers come back in the existing credits summary.
+
 ## Google Play Billing (phase 2)
 
 - HA-50 **Play build only.** Billing exists only in the `play` flavor (UP-09). The `site`
@@ -308,13 +381,14 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   **Rate card**, so the key page no longer has a panel of links to the other two. Limits
   fields sit in a compact three-column grid. The spend-backstop note stays on the key page.
   Layout only: routes, validation, versioning and the save contract are unchanged.
-- HA-61 **Vouchers:** create (HA-40), list with status, redemptions and remaining uses,
+- HA-61 **Vouchers:** create (HA-40, with the optional email of HA-45), list with status, redemptions and remaining uses,
   revoke. The page is one panel with three tabs, **Create voucher**, **Issued vouchers**
   and **Redemption failures**; only the selected tab's content is shown, so the page does
   not stack three long panels. Each tab is a link with `aria-current="page"`, selected by a
   `tab` query value (`create`, `issued`, `failures`); the default is **Create voucher**. The
   create form is compact: credits, validity and redeem-by share one row of three columns,
-  maximum redemptions and private note share the next row, and the button sits below. The
+  maximum redemptions and the optional **Assign to email** (HA-45) share the next row, the
+  private note sits below them, and the button below that. The
   layout is display only; field names, validation and the one-time code rule are unchanged.
   The "Voucher created" page shows the one-time code in large monospace with a **Copy code**
   button (UC-03) and **Create another voucher** beside **Done**. Issued vouchers show status

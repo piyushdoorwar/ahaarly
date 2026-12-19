@@ -145,6 +145,9 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   - **Tap** opens Settings > Credits (HA-70) as a step from Chat: it has a Back arrow that
     returns to Chat and hides the bottom bar (NV-02). Credits shows the balance, lots and
     the link to Usage. A long press or hover shows the label as a tooltip (TooltipIconButton).
+  - **Waiting voucher (HA-48, 2026-12-19).** While the summary lists a voucher assigned to
+    this account's email, the ring shows a small `accent` dot at its top end and its label
+    adds ", voucher waiting". The dot is never the only signal. *(test)*
   - The ring replaces the drawer-footer credits meter planned in spec 30 (LK-11 note),
     since the drawer no longer has a footer.
   - **Remembered across restarts (NV-12a, approved 2026-12-17).** The owner saw the ring
