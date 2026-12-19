@@ -10,7 +10,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | IR-Q2 | Hit, ask and margin thresholds per tier | Set from the held-out fixtures (IR-10), conservative | 38 IR-05 |
 | IR-Q3 | Model delivery per flavor: Ahaarly host or GitHub for `site`, Play on-demand asset pack for `play` | Decide with IR-Q1 | 38 IR-09 |
 | IR-Q4 | Charge credits for local routing later? | No; local stays free (operator 2026-12-17) | 38 IR-08 |
-| UP-Q2 | After UP-14 the home page sends people to Google Play. Should the release workflow stop building and publishing the `site` APK, and the Releases page stop listing APK files? The backend still reads `latest.json` for `min_supported`. | Keep `latest.json`; stop the APK asset and the Releases page download once the Play listing is public (open testing, M10c) | 12 UP-14 |
+| UP-Q3 | The website no longer links the APK (UP-14 6), but the release publication still mirrors it to `ahaarly.com/downloads/` and the release verify step checks that copy. Stop the mirror, change the deploy script and its rollback, and remove the old files from the server? | Yes, in its own change before the next release that needs it; the GitHub asset and `latest.json` stay | 12 UP-14 |
 | IR-Q5 | History window for the personal index | 90 days | 38 IR-02 |
 | PK-Q6 | Should foods whose nutrition was typed or estimated (with a barcode) also go to the catalog as drafts? The server accepts only `label_photo` and `web_search` sources, so this needs a new source value (for example `typed`) on the server first, then the app. | Yes, as source `typed`, flagged in review; server change first, then the app (31 PK-17b) | 27 SC-07, 31 PK-17b |
 | PK-Q7 | Should products without a barcode but with name, brand, pack size and label nutrition be shared? Catalog drafts are keyed by barcode, so this needs a no-barcode draft type and a way for lookups to find it. | Not yet; barcode lookups are the only way the catalog is read today | 27, 31 PK-17b |
@@ -223,6 +223,7 @@ subscription later.
 | CHAT-Q7 | Open today's default chat on the same day and offer a fresh chat on the next food day. Previous chats can be continued. Show creation dates in the chat list, with day numbers on the default daily chat icons. | 14 |
 | CHAT-Q8 | Use Android's on-device speech recognition when available. Offer the device's Android speech service as a fallback with a prompt explaining that it may process audio online. | 14 |
 | UP-Q1 (2026-12-19) | Updates come from Google Play only; the website's Download button opens the Play listing, and every new version is a required update (UP-14). | 12 |
+| UP-Q2 (2026-12-19) | Keep building the APK and keep it on GitHub Releases; the website offers no APK (UP-14 6). | 12 |
 | UP-Q1 | The chat banner's update action already works on my phone. Add the install action to the manual update flow and improve the Settings update section. | 12 |
 
 ## Defaults adopted for implementation

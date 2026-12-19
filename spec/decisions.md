@@ -2650,3 +2650,15 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
 - Terms impact: none beyond UP-13. Privacy Policy: one sentence. Architecture: label of the
   Play boundary only.
 
+## 2026-12-19 The APK stays on GitHub; the website offers none (UP-Q2, UP-14 6)
+
+- Operator: "We can keep it in GitHub. Don't offer the apk on website anymore."
+- Decision: the release workflow keeps building the signed APK and attaching it to the GitHub
+  release; `latest.json` stays (the backend reads `min_supported`, installed v0.22.x site builds
+  read `apk_url`). The Releases page keeps the notes and drops its Download button, APK links
+  and checksum; the site's browser script no longer reads `latest.json`.
+- Left for its own change (UP-Q3): the publication still mirrors the APK to `/downloads/` and
+  the release verify step checks it, because stopping that touches the deploy script's
+  rollback. Nothing on the website links it.
+- Terms impact: none. Privacy Policy: unchanged (it already says updates come from Google Play).
+

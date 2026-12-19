@@ -2,11 +2,15 @@
 
 Status: Approved (SU-02 terms page and links implemented; TM-01..TM-05 Terms contents and release guard implemented, CI and live publication pending; lawyer review before M11; PL-28)
 
-Ahaarly is distributed from its own site, not an app store (for now). The site serves the
-latest signed APK from its own `/downloads/` path (PB-09), and the app checks the site for
-newer versions and can update itself. While the repo is public (RL-18) and until the Play
+Since 2026-12-19 Ahaarly is installed and updated through Google Play (UP-12..UP-14). The
+signed APK stays on GitHub Releases only; the website offers no APK (UP-14 6). The history
+below describes the earlier site distribution.
+
+Earlier: Ahaarly was distributed from its own site. The site served the
+latest signed APK from its own `/downloads/` path (PB-09), and the app checked the site for
+newer versions and could update itself. While the repo is public (RL-18) and until the Play
 release, the in-app update downloads the APK from the GitHub release instead of the site
-(SU-05a); the website's Download button keeps the site copy.
+(SU-05a).
 
 ## Site
 
@@ -42,11 +46,9 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
     Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,
     rendered once to `social-card.png`, pinned in the public guard, RL-10).
-- SU-03 The home page's Download buttons open the Google Play listing (UP-14 6, 2026-12-19).
-  The Releases page's Download button and version label still come from `latest.json`
-  (SU-05) and link the site's own copy, `/downloads/ahaarly-<version>.apk`, built from the
-  manifest's version, not to `apk_url`; if the manifest cannot be loaded, that button falls
-  back to the release list.
+- SU-03 The website's install buttons open the Google Play listing and no page links an
+  APK (UP-14 6, 2026-12-19). The site no longer reads `latest.json` in the browser.
+  *(test: no `/downloads/` or `.apk` link on the home or Releases page)*
 - SU-04 The site sets no cookies and collects nothing about visitors beyond Cloudflare Web
   Analytics: the cookieless beacon (`static.cloudflareinsights.com`) on every page except
   the 404, which counts page views, referrers, country and browser in aggregate, with no
@@ -302,10 +304,14 @@ release, the in-app update downloads the APK from the GitHub release instead of 
      date", "Could not check for updates" or "Update required", with the refresh icon.
   6. **Website.** Every Download button on the home page opens the Google Play listing
      ("Get it on Google Play"); the install steps describe installing from Google Play.
-     The website no longer offers the APK as the way to install (UP-Q1, 2026-12-19). The
-     Releases page keeps its history and APK files for now; removing the `site` APK from the
-     release workflow and the Releases page is a separate change (UP-Q2). Phones that
+     The website offers no APK anywhere (UP-Q1, UP-Q2, operator 2026-12-19: "We can keep it in
+     GitHub. Don't offer the apk on website anymore"): the Releases page shows each version's
+     notes with no Download button, APK link or checksum, and links Google Play. The release
+     workflow keeps building the signed APK and attaching it to the GitHub release. Phones that
      installed the `site` APK get no prompt; they see the Play listing on the website.
+     Still built for now: the release publication mirrors the APK to `/downloads/` (PB-09,
+     SU-08), which nothing on the website links; stopping that mirror changes the deploy
+     script and its rollback, so it is its own change (UP-Q3).
   7. **Impact.** Terms: none beyond UP-13 (section 10 names Google Play). Privacy Policy:
      the App updates text says each new version must be installed before use. Site: the
      Download buttons and install steps. Architecture: the Play boundary is already drawn;
