@@ -12,7 +12,7 @@ RUN dotnet publish Ahaarly.Api --configuration Release --no-restore --output /ou
 RUN ConnectionStrings__Catalog='Host=localhost;Database=ahaarly;Username=postgres' \
     dotnet ef migrations bundle --project Ahaarly.Api --context CatalogDb --configuration Release --output /out/efbundle
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --chown=app:app --from=build /out/ ./
 USER app
