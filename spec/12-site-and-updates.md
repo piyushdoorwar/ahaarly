@@ -103,54 +103,54 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 
 ## In-app update check
 
-- UP-01 The app fetches `https://ahaarly.com/latest.json` at most once every
+- UP-01 **Removed by UP-12 (2026-12-19); kept for history.** The app fetches `https://ahaarly.com/latest.json` at most once every
   24 hours, on app start, in the foreground, and on demand from Settings > About ("Check
   for updates"). Plain HTTPS GET with `User-Agent: Ahaarly/<version>`; no identifiers, no
   cookies. Failures are silent except on the manual check. *(test: due-check policy)*
-- UP-02 Versions compare as `MAJOR.MINOR.PATCH` integers; a `-dev` build never prompts.
+- UP-02 **Removed by UP-12 (2026-12-19); kept for history.** Versions compare as `MAJOR.MINOR.PATCH` integers; a `-dev` build never prompts.
   *(test: comparison incl. 0.0.9 < 0.0.10, malformed input ignored)*
-- UP-03 When a newer version exists, a quiet banner appears at the top of the main screen:
+- UP-03 **Removed by UP-12 (2026-12-19); kept for history.** When a newer version exists, a quiet banner appears at the top of the main screen:
   "Ahaarly 0.0.2 is available" with **Update** and **Later**. Later hides the banner for that
   version (a newer one shows it again). Settings > About always shows the status.
   *(test: dismissal rule)*
-- UP-04 Update downloads the APK inside the app (to app cache, progress shown), checks its
+- UP-04 **Removed by UP-12 (2026-12-19); kept for history.** Update downloads the APK inside the app (to app cache, progress shown), checks its
   size and SHA-256 against `latest.json`, and hands it to the system installer
   (`PackageInstaller` session). Android then asks me to confirm; it refuses any APK not
   signed with the same key as the installed app, so a tampered download cannot install.
   A hash mismatch deletes the file and shows "Download was corrupted, try again".
-- UP-04a The installer's result comes back to the banner. Cancelled at the Android prompt:
+- UP-04a **Removed by UP-12 (2026-12-19); kept for history.** The installer's result comes back to the banner. Cancelled at the Android prompt:
   "Update cancelled" with Try again. Refused because the signature differs: "This update
   is signed with a different key and cannot be installed over this app" (no retry; it
   would fail again). Any other failure: "Update could not be installed" with Try again.
   The banner never stays on "Confirm the update" after the prompt is gone.
   *(test: status code to message mapping)*
-- UP-05 This needs `REQUEST_INSTALL_PACKAGES`. The first time, Android sends me to "Install
+- UP-05 **Removed by UP-12 (2026-12-19); kept for history.** This needs `REQUEST_INSTALL_PACKAGES`. The first time, Android sends me to "Install
   unknown apps" for Ahaarly; the app explains this in one line before opening that screen.
-- UP-06 Downloaded APKs are deleted after install, on failure, and on the next start.
-- UP-07 Settings > About has a "Check for updates automatically" switch (default on). Until
+- UP-06 **Removed by UP-12 (2026-12-19); kept for history.** Downloaded APKs are deleted after install, on failure, and on the next start.
+- UP-07 **Removed by UP-12 (2026-12-19); kept for history.** Settings > About has a "Check for updates automatically" switch (default on). Until
   the Settings screen exists (M2), the check is always on and the manual check is absent.
-- UP-08 Only `https://` URLs on `ahaarly.com` (manifest and, for
+- UP-08 **Removed by UP-12 (2026-12-19); kept for history.** Only `https://` URLs on `ahaarly.com` (manifest and, for
   APK files under `/downloads/`, first-party APK download) and
   `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com`
   (APK, including redirects) are fetched; anything else is refused. *(test: URL allow-list)*
 
 ## Check for updates in Settings
 
-- UP-03a In Settings > About, one **Version** row shows the installed version with the
+- UP-03a **Removed by UP-12 (2026-12-19); kept for history.** In Settings > About, one **Version** row shows the installed version with the
   update status beneath it and a trailing refresh icon that runs **Check for updates**.
   During a manual check the icon becomes a progress indicator and the status reads
   “Checking for updates…”. When a newer version is available, show its version and a
   full-width primary **Download and install** action below the row. The
   automatic-check switch row and the source code link follow.
-- UP-03b The Settings action uses the same in-app download, verification, and Android
+- UP-03b **Removed by UP-12 (2026-12-19); kept for history.** The Settings action uses the same in-app download, verification, and Android
   installer flow as **Update** in the chat banner. **Later** dismisses the chat banner
   for that version and keeps the install action available in Settings > About.
-- UP-04b Both entry points show the same update state. While the APK downloads, show
+- UP-04b **Removed by UP-12 (2026-12-19); kept for history.** Both entry points show the same update state. While the APK downloads, show
   progress, then show the next action Android requires. If install permission is needed,
   show **Allow installs** and continue after I grant it and return to Ahaarly. A cancelled
   or recoverably failed update has a **Try again** action where it was started. Allow a
   single download and install attempt at a time.
-- Verify the flow from an older signed release on a phone. Check for updates in
+- **Removed by UP-12 (2026-12-19); kept for history.** Verify the flow from an older signed release on a phone. Check for updates in
   Settings > About, choose **Download and install**, confirm in Android, and check
   that Ahaarly reopens on the newer version with its existing data. Repeat with the
   chat banner dismissed. Check that **Update** still works from the banner, and verify
@@ -169,11 +169,12 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   `error: "update_required"` and `min_supported`. The default local build
   (`0.0.0-dev`) can use the API for development. Sign-out, health checks, manifests,
   and downloads stay accessible.
-  An installed release below the manifest minimum, or an API `426`, shows
-  **Update required** with the UP-04 install flow in place of sign-in or online barcode
-  lookup, and beside the locally editable profile while sync is paused. The update
-  action checks the manifest on demand when there is no suitable cached APK, even if
-  automatic checks are off. Only offer an APK that meets a known minimum.
+  An API `426` shows **Update required** in place of sign-in or online barcode
+  lookup, and beside the locally editable profile while sync is paused. The app no longer
+  reads `latest.json` itself (UP-12): the `426` is the only trigger. In the `play` flavor
+  the notice runs Play's immediate update, or opens the Play listing when Play cannot
+  offer one (UP-13); in the `site` flavor it opens `https://ahaarly.com/` where the
+  download is. No flavor installs an APK from inside the app.
   Cached sessions stay signed in and queued profile edits stay on the device until they
   can sync. Local barcode matches, chat with Claude, the food log, Health Connect, and
   backups keep working for signed-in users. *(test)*
@@ -182,47 +183,48 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 
 - UP-09 Two product flavors in one `distribution` dimension, with the same application ID
   and the same `versionCode` and `versionName` for a release tag: `site` (the APK on the
-  site, with the updater and `REQUEST_INSTALL_PACKAGES`) and `play` (the AAB for Google
+  site, with no updater and no `REQUEST_INSTALL_PACKAGES`, UP-12) and `play` (the AAB for Google
   Play, without the GitHub updater, its Settings section, or that permission, since Play
   updates apps itself; it prompts through Play's own in-app update, UP-13). Both are signed with the same app signing key (RL-14), so either can
-  update the other. *(test: the `play` merged manifest has no `REQUEST_INSTALL_PACKAGES`
-  and no updater component)*
+  update the other. *(test: neither flavor's merged manifest has `REQUEST_INSTALL_PACKAGES`
+  or an install-result receiver)*
 
-- UP-12 **Planned, not built (operator 2026-12-18): Play updates the app; the in-app GitHub
-  download goes away.** Today the `site` flavor checks `latest.json` (UP-01..UP-08) and
-  downloads and installs the APK from the GitHub release asset (SU-05a, UP-09), while the
-  `play` flavor has no updater. Once Play internal testing is the way testers and users get
-  builds, clean this up in one change:
-  1. Remove the in-app updater and its pieces: the update banner, **Check for updates** in
-     Settings > About, the update download and install flow, `REQUEST_INSTALL_PACKAGES` and
-     the install-source handling (UP-01..UP-08, ST update rows, preview fixtures).
-  2. Updates come from the Play Store automatically, with the in-app prompt of UP-13. The app
-     may show a version-gate notice for a build that is too old (RL-24) that points to the
-     Play listing, not to a download.
-  3. Stop publishing the APK as an in-app update asset; what happens to the website's
-     Download button and to the existing `site` APK installs is open (UP-Q1).
-  4. Update the specs, Settings, the privacy text, the architecture diagrams (ARCH-01: the
-     GitHub download path leaves the update data flow) and the Terms if they describe the
-     updater, in the same change.
-  Do this as its own change after the Play track is the confirmed distribution; nothing
-  here is built yet. *(test, when built: no updater component, banner or install
-  permission in any flavor's merged manifest)*
+- UP-12 **The in-app GitHub download is removed (operator 2026-12-19).** Play updates the
+  app (UP-13). The `site` flavor no longer checks `latest.json`, downloads an APK or installs
+  one. Scope of the change:
+  1. Remove the update banner, **Check for updates** and the automatic-check switch in
+     Settings > About, the update download and install flow, the install-result receiver,
+     `REQUEST_INSTALL_PACKAGES`, the update-manifest and APK-URL parsing (UP-01..UP-08 above)
+     and their tests and preview fixtures. Settings > About keeps the Version row.
+  2. The server version gate stays (UP-10): an API `426` shows **Update required**. It opens
+     Google Play in the `play` flavor and `https://ahaarly.com/` in the `site` flavor. The
+     app no longer reads the manifest minimum.
+  3. The release workflow keeps publishing `latest.json` and the APK asset: installed
+     v0.22.x site builds still read them to reach this release, the backend reads the
+     manifest for `min_supported` (UP-10), and the website's Download button links the APK.
+     What the Download button and `site` installs become later stays open (UP-Q1).
+  4. Update the Privacy Policy (the daily version-file check goes away), the specs, the
+     telemetry notes and the architecture diagrams (ARCH-01: the GitHub download path
+     leaves the update data flow) in the same change. The Terms already name Google; they
+     gain Google Play (UP-13).
+  *(test: no flavor's merged manifest has `REQUEST_INSTALL_PACKAGES`; no updater class,
+  manifest parser or APK installer remains in either flavor; the `426` notice opens the right
+  place per flavor.)*
 
-- UP-13 **Planned, not built (operator 2026-12-19): the `play` flavor offers the update
+- UP-13 **Decided 2026-12-19, built with UP-12: the `play` flavor offers the update
   inside the app through Google Play's In-App Updates API.** I installed from Play, saw no
   update option, and the update arrives only when I open the Play Store. The `play` flavor
   asks Play whether a newer version exists and, if so, lets me update without leaving Ahaarly.
-  The `site` flavor keeps its own updater (UP-01..UP-08) unchanged until UP-12 is built.
+  The `site` flavor has no in-app update (UP-12).
   1. **Where.** The `play` flavor only, through the Play `AppUpdateManager` (the library is a
      `playImplementation` dependency, so the `site` APK carries none of it). It sends nothing
      to Ahaarly or `ahaarly.com`; Google Play on the phone decides whether an update is
      available. A build not installed by Play (a debug build, a sideload, a phone without Play)
      reports no update and shows nothing.
-  2. **When.** On app start in the foreground, at most once every 24 hours (the UP-01
-     cadence, kept in DataStore), and on demand from Settings > About. A failed or unavailable
+  2. **When.** On app start in the foreground, at most once every 24 hours (kept in DataStore), and on demand from Settings > About. A failed or unavailable
      check is silent except on the manual check, which says "Could not check for updates".
-  3. **Flexible by default.** When Play reports an update and allows a flexible update, the
-     quiet banner of UP-03 appears ("A new version of Ahaarly is available", **Update** and
+  3. **Flexible by default.** When Play reports an update and allows a flexible update, a
+     quiet banner at the top of the main screen appears ("A new version of Ahaarly is available", **Update** and
      **Later**; Later hides it for that version code, a newer one shows it again). **Update**
      starts Play's flexible flow: Play asks for consent, the download runs in the background
      with progress in the banner, and I keep using the app. When it has downloaded the banner
@@ -232,7 +234,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
      **Try again**. Any other failure: "Update could not be installed" with **Try again**.
      One update attempt at a time.
   4. **Immediate only when required.** A build below the manifest minimum or an API `426`
-     (UP-10, RL-24) uses Play's immediate flow in place of the UP-10 APK flow: a full-screen
+     (UP-10, RL-24) uses Play's immediate flow: a full-screen
      update that must finish before the app is used, beside the locally editable profile while
      sync is paused. If Play does not allow an immediate update (no newer version has reached
      this phone yet), the same **Update required** screen opens the app's Play listing
@@ -240,9 +242,9 @@ release, the in-app update downloads the APK from the GitHub release instead of 
      update.
   5. **Settings > About (`play`).** The Version row shows the installed version with its
      status ("Up to date", "Update available", "Downloading", "Ready to restart") and the
-     refresh icon of UP-03a that runs the check. There is no automatic-check switch, because
+     refresh icon that runs the check. There is no automatic-check switch, because
      the check reads Play on the phone and sends no data to Ahaarly. The **Update** action
-     uses the same flow as the banner (UP-04b: both entry points show one state).
+     uses the same flow as the banner; both show one state.
   6. **Policy in plain Kotlin.** The due check, the once-per-version dismissal, the choice
      between flexible, immediate, listing and nothing (from Play's availability, the update
      types it allows and the UP-10 gate), and the status-to-message mapping live in `core/`

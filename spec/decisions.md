@@ -2562,3 +2562,24 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
 - Terms impact: when built, name Google Play as the source of in-app updates in section 10.
   Privacy Policy: one line. Architecture impact: new `playImplementation` dependency and
   an on-device Google Play trust boundary; diagrams and README change with the code (ARCH-01).
+
+## 2026-12-19 Remove the in-app GitHub download now; build Play in-app updates (UP-12, UP-13)
+
+- Decision: the operator asked to remove the in-app GitHub update download now ("we don't
+  need that now"), moving UP-12 from planned to decided, and to build UP-13 with it. UP-01..UP-08,
+  UP-03a, UP-03b, UP-04a and UP-04b are marked removed (kept for history). The `site` flavor
+  keeps only the Version row; the version gate (UP-10) still shows **Update required** on an
+  API `426`, opening Google Play (`play`) or ahaarly.com (`site`). The app no longer reads
+  `latest.json`, so the manifest minimum is no longer a client trigger; the API `426` is.
+- Kept on purpose: the release workflow still publishes `latest.json` and the APK asset.
+  Installed v0.22.x site builds read them to reach the first build without an updater, the
+  backend reads the manifest for `min_supported`, and the website's Download button links the
+  APK. A site install made from this release on has no way to update itself and must download
+  again from ahaarly.com; that, and the Download button's future, stay open (UP-Q1). Why not
+  delete the manifest too: it would strand every installed site build with no path forward.
+- Terms impact: section 10 names Google Play (editorial, no Terms version change, TM-04).
+  Privacy Policy: the daily version-file check and the Settings switch for it are removed;
+  one line says updates come from Google Play. Architecture impact: the GitHub download
+  path and the `latest.json` read leave the update data flow, and a Google Play on-device
+  boundary is added in the `play` flavor (ARCH-01). Telemetry: `update_action` stays and the
+  Play flow reuses it; `update_error` hash_mismatch is no longer emitted.
