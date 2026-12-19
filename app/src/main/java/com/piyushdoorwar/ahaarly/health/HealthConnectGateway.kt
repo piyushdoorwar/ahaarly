@@ -71,6 +71,17 @@ class HealthConnectGateway(
         HealthKind.ACTIVE_CALORIES -> ActiveCaloriesBurnedRecord::class
     })
 
+    /**
+     * ON-06: the one request on the onboarding Permissions step covers every type the app reads or writes, so
+     * nothing asks again later: nutrition, hydration, steps, weight, height and active calories.
+     */
+    fun onboardingPermissions(): Set<String> = buildSet {
+        addAll(permissions)
+        add(hydrationReadPermission)
+        add(hydrationWritePermission)
+        HealthKind.entries.forEach { add(permission(it)) }
+    }
+
     override val hydrationReadPermission = HealthPermission.getReadPermission(HydrationRecord::class)
     override val hydrationWritePermission = HealthPermission.getWritePermission(HydrationRecord::class)
 

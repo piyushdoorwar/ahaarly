@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
+import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -74,7 +74,7 @@ internal fun CatalogDiscovery(
                 }
                 if (state.filtersOpen) FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                     thresholds.forEach { rule ->
-                        FilterChip(rule.id in state.selected, { vm.toggleLabel(rule.id) },
+                        AhaarlyFilterChip(rule.id in state.selected, { vm.toggleLabel(rule.id) },
                             modifier = Modifier.heightIn(min = 48.dp),
                             label = { ChipLabel(if (rule.id == "contains_trans_fat") "Trans-fat concern" else rule.label) },
                             enabled = !state.busy && state.opening == null)

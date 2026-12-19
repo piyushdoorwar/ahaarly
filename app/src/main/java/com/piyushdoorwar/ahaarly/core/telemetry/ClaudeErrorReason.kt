@@ -46,11 +46,11 @@ object ClaudeErrorReason {
             "schema" in text && "tool" in text -> INVALID_TOOL_SCHEMA
             status == 404 || type == "not_found_error" || ("model" in text && "not found" in text) -> MODEL_NOT_FOUND
             status == 401 || status == 403 || type == "authentication_error" || type == "permission_error" -> AUTH
-            status == 429 || type == "rate_limit_error" -> RATE_LIMITED
+            status == 429 || type == "rate_limit_error" || type == RATE_LIMITED -> RATE_LIMITED
             status == 529 || type == "overloaded_error" -> OVERLOADED
             (status != null && status in 500..599) || type == "api_error" -> SERVER_ERROR
-            status == 400 || status == 413 || status == 422 || type == "invalid_request_error" ||
-                type == "request_too_large" -> INVALID_REQUEST
+            status == 400 || status == 409 || status == 413 || status == 422 || type == "invalid_request_error" ||
+                type == "request_too_large" || type == "duplicate_request" -> INVALID_REQUEST
             else -> OTHER
         }
     }

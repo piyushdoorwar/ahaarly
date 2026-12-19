@@ -2,8 +2,8 @@ package com.piyushdoorwar.ahaarly.ui.day
 
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
+import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
@@ -27,11 +27,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +38,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,18 +46,15 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
-import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
-import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.withFoodEdit
@@ -73,7 +67,6 @@ import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
-import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.FoodTabSwitch
 import com.piyushdoorwar.ahaarly.ui.components.FoodSourceIcon
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
@@ -81,10 +74,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.ui.components.icon
 import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
-import com.piyushdoorwar.ahaarly.ui.components.LocalHeaderIconColor
 import com.piyushdoorwar.ahaarly.ui.components.pageBand
-import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
-import com.piyushdoorwar.ahaarly.ui.foods.number
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.Instant
@@ -116,13 +106,9 @@ fun FoodLogScreen(
     val colors = LocalAhaarlyColors.current
     val logged = rows.filter(FoodEntry::isLogged)
     val pending = rows.filter { it.status == "pending_delete" }
-    var addOptions by rememberSaveable(day.toString()) { mutableStateOf(false) }
-    var adding by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var editing by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var review by remember(day) { mutableStateOf<Pair<FoodEntry?, FoodEntry>?>(null) }
     val removal by vm.logRemoval.collectAsStateWithLifecycle()
-    var chooseFood by remember(day) { mutableStateOf(false) }
-    var serving by remember(day) { mutableStateOf<FoodReference?>(null) }
     val clock = remember { DateTimeFormatter.ofPattern("HH:mm") }
 
     LifecycleResumeEffect(day) {
@@ -131,21 +117,6 @@ fun FoodLogScreen(
     }
     val list = rememberLazyListState()
     val dayLabel = foodLogDayLabel(day, today)
-    val bandAdd = remember(day) { FocusRequester() }
-    val pinnedAdd = remember(day) { FocusRequester() }
-    val modalFocus = rememberModalFocusOwner()
-    modalFocus.RestoreWhenClosed(addOptions || adding != null || chooseFood || serving != null ||
-        review != null || editing != null || action.busy)
-    val addFood: @Composable () -> Unit = {
-        val band = LocalHeaderIconColor.current != null
-        val opener = if (band) bandAdd else pinnedAdd
-        TooltipIconButton(AppIcons.add, "Add food",
-            tint = LocalHeaderIconColor.current ?: colors.ink, enabled = !action.busy,
-            modifier = Modifier.focusRequester(opener)) {
-            modalFocus.capture(opener, if (band) pinnedAdd else bandAdd)
-            addOptions = true
-        }
-    }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         (retry?.message ?: action.error ?: action.status ?: if (action.busy) "Wait for the current action to finish." else null)?.let { status ->
             val state = when {
@@ -159,11 +130,11 @@ fun FoodLogScreen(
                 style = MaterialTheme.typography.bodyMedium)
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+            LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(), state = list,
                 contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 // NV-05: the header names the day; the switch to My Foods sits at the top.
-                pageBand(dayLabel, "Meals and totals for the day", onBack, addFood)
+                pageBand(dayLabel, "Meals and totals for the day", onBack)
                 item(key = "food-switch") { FoodTabSwitch(myFoods = false, onFoodLog = {}, onMyFoods = onMyFoods) }
                 // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
                 if (unsynced.isNotEmpty() || retry?.pending == true && retry.all) item(key = "sync-banner") {
@@ -182,7 +153,7 @@ fun FoodLogScreen(
                     }
                 }
                 item(key = "day-totals") { FoodLogTotals(logged) }
-                if (logged.isEmpty()) item(key = "empty-log") { Text("Nothing logged for this day.", color = colors.muted) }
+                if (logged.isEmpty()) item(key = "empty-log") { Text("Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.", color = colors.muted) }
                 val meals = foodLogMeals(logged)
                 meals.forEachIndexed { index, (meal, entries) ->
                     item(key = "meal:${meal.key}") {
@@ -252,17 +223,7 @@ fun FoodLogScreen(
                         (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
                 }
             }
-            PinnedPageBar(dayLabel, list, onBack, subtitle = "Meals and totals for the day", modifier = Modifier.align(Alignment.TopCenter), actions = addFood)
-        }
-    }
-    if (addOptions) ActionSheet(onDismiss = { addOptions = false }, title = "Add food") {
-        ActionSheetRow("Log manually", enabled = !action.busy, icon = AppIcons.edit) {
-            addOptions = false
-            adding = vm.newManualEntry(day)
-        }
-        ActionSheetRow("Log saved food", enabled = !action.busy, icon = AppIcons.savedFood) {
-            addOptions = false
-            chooseFood = true
+            PinnedPageBar(dayLabel, list, onBack, subtitle = "Meals and totals for the day", modifier = Modifier.align(Alignment.TopCenter))
         }
     }
     orphanRecovery?.takeIf { it.day == day && it.kind == OrphanRecoveryKind.REMOVE }?.let { attempt ->
@@ -282,42 +243,6 @@ fun FoodLogScreen(
             } },
             dismissButton = { TextButton(enabled = !attempt.busy,
                 onClick = { vm.dismissOrphanRemoval(day, attempt.record.recordId) }) { Text("Cancel") } })
-    }
-    if (chooseFood) SavedFoodPicker(foods, onDismiss = { chooseFood = false }, onPick = { chooseFood = false; serving = it })
-    serving?.let { ref ->
-        var amount by remember(ref.id) { mutableStateOf(ref.food.portion?.let(::displayAmount).orEmpty()) }
-        var unit by remember(ref.id) { mutableStateOf(ref.food.unit.orEmpty()) }
-        val quantity = amount.number()
-        val issue = savedServingIssue(ref.food, quantity, unit)
-        AlertDialog(onDismissRequest = { serving = null }, title = {
-            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                FoodInitialTile(ref.food.name.orEmpty())
-                Text(ref.food.label)
-            }
-        },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text("Saved per ${ref.food.serving}")
-                OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount eaten") }, singleLine = true,
-                    isError = issue == SavedServingIssue.AMOUNT || issue == SavedServingIssue.NUTRITION)
-                OutlinedTextField(unit, { unit = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, singleLine = true,
-                    isError = issue == SavedServingIssue.UNIT || issue == SavedServingIssue.MEASURE)
-                // LK-27: the first blocker sits beside Review, from the same check that gates it.
-                issue?.let { Text(it.message, color = colors.warning, style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-            } }, confirmButton = { TextButton(enabled = issue == null,
-                modifier = Modifier.semantics { issue?.let { stateDescription = it.message } }, onClick = {
-                val row = if (issue == null) vm.manualFood(ref, day, requireNotNull(quantity), unit.trim()) else null
-                if (row != null) {
-                    review = null to row
-                    serving = null
-                }
-            }) { Text("Review") } }, dismissButton = { TextButton(onClick = { serving = null }) { Text("Cancel") } })
-    }
-    adding?.let { draft ->
-        FoodEditor(draft, onDismiss = { adding = null }, onSave = { entry ->
-            adding = null
-            review = null to entry
-        }, creating = true)
     }
     editing?.let { original ->
         FoodEditor(original, onDismiss = { editing = null }, onSave = { edited ->
@@ -481,26 +406,4 @@ private fun LogEntryRow(
             TextButton(enabled = !busy, onClick = onReview) { Text("Review and re-save") }
         }
     }
-}
-
-@Composable
-private fun SavedFoodPicker(foods: List<FoodReference>, onDismiss: () -> Unit, onPick: (FoodReference) -> Unit) {
-    var query by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Choose a saved food") }, text = {
-        Column {
-            OutlinedTextField(query, { query = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Search My Foods") }, singleLine = true)
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                val list = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(folded(query)) }
-                if (list.isEmpty()) Text("No matching saved foods.", Modifier.padding(top = AhaarlySpacing.s))
-                list.forEach { menu -> SavedFoodPickerRow(menu.food.label) { onPick(menu) } }
-            }
-        }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
-}
-
-
-/** LK-22: one full-width target per saved food, including long wrapping names. */
-@Composable
-internal fun SavedFoodPickerRow(label: String, onPick: () -> Unit) {
-    ActionSheetRow(title = label, horizontalInset = AhaarlySpacing.s, onClick = onPick)
 }

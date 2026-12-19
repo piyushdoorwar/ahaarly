@@ -187,7 +187,7 @@ internal static partial class AdminViews
             var product = version.Product;
             var status = AvailabilityBadge(version.Retired);
             rows.Append($"""
-                <tr><td class="catalog-product"><a href="/admin/catalog/{product.Barcode}">{H(product.Name)}</a><span class="review-brand">{Show(product.Brand)}</span></td><td>{status}</td>
+                <tr><td class="catalog-product"><a href="/admin/catalog/{Uri.EscapeDataString(product.Barcode ?? "")}">{H(product.Name)}</a><span class="review-brand">{Show(product.Brand)}</span></td><td>{status}</td>
                 <td class="mono">{H(product.Barcode)}</td><td>{Show(product.Quantity)}</td>
                 <td>{product.Nutrients?.GetValueOrDefault("kcal"):0.###} / 100 {H(product.Basis)}</td>
                 <td>{Source(product.Source)}</td><td>{version.Version}</td><td>{Date(version.UpdatedAt)}</td></tr>
@@ -217,15 +217,16 @@ internal static partial class AdminViews
         CatalogDraft? draft = null, int? postedVersion = null, bool newDraft = false, ProductVersion? comparison = null, ReviewQueueContext? queue = null)
     {
         var barcode = active?.Product.Barcode ?? draft?.Barcode;
+        var safeBarcode = barcode is null ? null : Uri.EscapeDataString(barcode);
         var title = draft is not null ? "Edit draft" :
             newDraft ? "Add draft" : active is null ? "Add product" : "Edit product";
-        var action = draft is not null ? $"/admin/review/{barcode}/edit/{draft.Id}" :
-            newDraft ? "/admin/review/new" : active is null ? "/admin/catalog/new" : $"/admin/catalog/{barcode}";
-        var back = draft is not null ? $"/admin/review/{barcode}" : newDraft ? "/admin/review" : "/admin/catalog";
+        var action = draft is not null ? $"/admin/review/{safeBarcode}/edit/{draft.Id}" :
+            newDraft ? "/admin/review/new" : active is null ? "/admin/catalog/new" : $"/admin/catalog/{safeBarcode}";
+        var back = draft is not null ? $"/admin/review/{safeBarcode}" : newDraft ? "/admin/review" : "/admin/catalog";
         string ReviewLink(string path) => H(queue?.Link(path) ?? path);
         var save = draft is not null || newDraft ? "Save draft" : active is null ? "Publish product" : "Save new version";
         var approve = draft is not null
-            ? $"""<button formaction="{ReviewLink($"/admin/review/{barcode}/approve/{draft.Id}")}" name="edit" value="yes">Save and approve</button>"""
+            ? $"""<button formaction="{ReviewLink($"/admin/review/{safeBarcode}/approve/{draft.Id}")}" name="edit" value="yes">Save and approve</button>"""
             : "";
         var requiredFields = ProductRules.Nutrients.Where(n => n.Required || n.Key == "fiber_g");
         var otherFields = ProductRules.Nutrients.Except(requiredFields);
@@ -316,16 +317,17 @@ internal static partial class AdminViews
     {
         if (active is null || history is null)
             return "";
-        var barcode = active.Product.Barcode;
+        var barcode = active.Product.Barcode ?? "";
+        var safeBarcode = Uri.EscapeDataString(barcode);
         var action = active.Retired ? "Restore" : "Retire";
-        var delete = canDelete ? $"""<a class="button text-button danger-link" href="/admin/catalog/{barcode}/delete">Permanently delete…</a>""" : "";
+        var delete = canDelete ? $"""<a class="button text-button danger-link" href="/admin/catalog/{safeBarcode}/delete">Permanently delete…</a>""" : "";
         var revisions = history.Select(row => $"""
             <tr><td>Version {row.Version}</td><td>{AvailabilityBadge(row.Retired)}</td><td>{Date(row.CreatedAt)}</td>
             <td><details><summary>View version {row.Version}</summary>{Facts(ProductRules.Read(row.Document), null)}</details></td></tr>
             """);
         return $"""
             <section class="panel"><h2>Catalog availability</h2>
-                <form method="post" action="/admin/catalog/{barcode}/status">
+                <form method="post" action="/admin/catalog/{safeBarcode}/status">
                     <input type="hidden" name="version" value="{active.Version}">
                     <input type="hidden" name="action" value="{action.ToLowerInvariant()}">
                     <label>Reason<input name="reason" required maxlength="300"></label>
@@ -339,12 +341,12 @@ internal static partial class AdminViews
 
     internal static IResult Delete(ProductVersion product) => Page("Permanently delete product", $"""
         <p class="notice">{H(product.Product.Name)} · {H(product.Product.Barcode)}</p>
-        <form class="panel" method="post" action="/admin/catalog/{product.Product.Barcode}/delete">
+        <form class="panel" method="post" action="/admin/catalog/{Uri.EscapeDataString(product.Product.Barcode ?? "")}/delete">
             <p>Deleting removes the product and its versions. The audit log keeps a record of this action.</p>
             <input type="hidden" name="version" value="{product.Version}">
-            <label>Type {product.Product.Barcode} to confirm<input name="confirmBarcode" required maxlength="14"></label>
+            <label>Type {H(product.Product.Barcode)} to confirm<input name="confirmBarcode" required maxlength="14"></label>
             <label>Reason<input name="reason" required maxlength="300"></label>
-            <div class="actions"><button class="danger">Delete permanently</button><a href="/admin/catalog/{product.Product.Barcode}">Cancel</a></div>
+            <div class="actions"><button class="danger">Delete permanently</button><a href="/admin/catalog/{Uri.EscapeDataString(product.Product.Barcode ?? "")}">Cancel</a></div>
         </form>
         """);
 
@@ -372,16 +374,17 @@ internal static partial class AdminViews
             var check = group.OperatorDrafts.Length switch
             {
                 0 => """<span class="review-eligibility">Manual review</span>""",
-                1 => $"""<label class="draft-selection"><input type="checkbox" name="draft" value="{group.OperatorDrafts[0].Id}" aria-label="Select draft for {group.Barcode}"></label>""",
+                1 => $"""<label class="draft-selection"><input type="checkbox" name="draft" value="{group.OperatorDrafts[0].Id}" aria-label="Select draft for {H(group.Barcode)}"></label>""",
                 _ => $"""
-                    <select name="draft" aria-label="Choose one draft for {group.Barcode}">
+                    <select name="draft" aria-label="Choose one draft for {H(group.Barcode)}">
                     <option value="">Skip</option>
                     {string.Join("", group.OperatorDrafts.Select(draft => $"""<option value="{draft.Id}">{H(draft.Label)}</option>"""))}
                     </select>
                     """,
             };
             var origin = group.Channel switch { "android" => "Android app", "via_mcp" => "MCP", "admin" => "Admin", _ => "Unknown" };
-            return $"""<tr data-review-row="{H(group.Barcode)}"><td>{check}</td><td class="review-product"><a data-review-open href="{Link($"/admin/review/{group.Barcode}")}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a data-review-open href="{Link($"/admin/review/{group.Barcode}")}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td>{(ai is null ? "" : $"<td data-ai-state=\"{H(ai.GetValueOrDefault(group.Barcode)?.State)}\">{AiQueueCell(ai.GetValueOrDefault(group.Barcode))}</td>")}</tr>""";
+            var safeGroupBarcode = Uri.EscapeDataString(group.Barcode);
+            return $"""<tr data-review-row="{H(group.Barcode)}"><td>{check}</td><td class="review-product"><a data-review-open href="{Link($"/admin/review/{safeGroupBarcode}")}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a data-review-open href="{Link($"/admin/review/{safeGroupBarcode}")}">{H(group.Barcode)}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td>{(ai is null ? "" : $"<td data-ai-state=\"{H(ai.GetValueOrDefault(group.Barcode)?.State)}\">{AiQueueCell(ai.GetValueOrDefault(group.Barcode))}</td>")}</tr>""";
         });
         var items = groups.Length == 0 ? Notice(filter.Active ? "No drafts match these filters." : "No drafts waiting for review.", "empty") : $"""
             <form method="post" data-review-bulk action="{Link("/admin/review/bulk")}">
@@ -624,15 +627,29 @@ internal static partial class AdminViews
                 </aside>
                 <header class="band"><div><h1>{heading}</h1><p>{H(description)}</p></div>
                     <details class="account"><summary class="avatar" aria-label="Account menu for {H(email)}" title="{H(email)}">{H(initials)}</summary>
-                    <div class="account-menu"><p class="account-email">Signed in as<strong>{H(email)}</strong></p>
+                    <div class="account-menu"><p class="account-email"><span>Signed in as</span><strong>{H(email)}</strong></p>
                     <a href="/">{Icon("arrow_back")}Back to site</a><hr>
                     <a href="/cdn-cgi/access/logout">{Icon("logout")}Sign out</a></div></details></header>
                 <main id="content" tabindex="-1"><div class="content">{(ResultNotice(http) is { Length: > 0 } receipt ? $"<div data-action-receipt>{receipt}</div>" : "")}{body}</div></main>
                 <footer class="status-bar" title="Ahaarly Admin · API {H(version)}">Ahaarly Admin <span aria-hidden="true">·</span> API {H(version)}</footer>
                 </div></body></html>
                 """;
-            await Results.Content(html, "text/html; charset=utf-8", statusCode: code).ExecuteAsync(http);
+            await Results.Content(Versioned(http, html), "text/html; charset=utf-8", statusCode: code).ExecuteAsync(http);
         }
+    }
+
+    // UC-10: the CDN and browsers cache these files for hours; a stamp from the served file's
+    // modified time makes every release a new URL.
+    private static string Versioned(HttpContext http, string html)
+    {
+        var files = http.RequestServices.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider;
+        foreach (var asset in new[] { "catalog-admin.css", "catalog-admin-actions.js", "admin-icons.svg" })
+        {
+            var modified = files.GetFileInfo("assets/" + asset).LastModified;
+            var stamp = modified == default ? "0" : modified.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            html = html.Replace("/assets/" + asset, $"/assets/{asset}?v={stamp}", StringComparison.Ordinal);
+        }
+        return html;
     }
 
     // WS-10: only the already-visible catalog GTIN is eligible, never account IDs or private values.
@@ -721,6 +738,8 @@ internal static partial class AdminViews
             "hosted-key-removed" when path == AdminHostedAiEndpoints.Path => Notice("Hosted AI key removed. Hosted AI is paused.", "success"),
             "hosted-key-absent" when path == AdminHostedAiEndpoints.Path => Notice("No hosted AI key was set.", "info"),
             "voucher-revoked" when path == AdminVoucherEndpoints.Path => Notice("Voucher revoked. Previously granted credits are unchanged.", "success"),
+            "credit-adjusted" when path.StartsWith("/admin/users/", StringComparison.Ordinal) => Notice("Credit adjustment recorded.", "success"),
+            "user-access-updated" when path.StartsWith("/admin/users/", StringComparison.Ordinal) => Notice("Account access updated.", "success"),
             "report-reviewed" when path == "/admin/reports" => Notice("Report marked reviewed.", "success"),
             "ai-key-saved" when path == AdminAiEndpoints.SettingsPath => Notice("API key checked and saved.", "success"),
             "ai-key-replaced" when path == AdminAiEndpoints.SettingsPath => Notice("API key checked and replaced.", "success"),

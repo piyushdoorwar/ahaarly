@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="Ahaarly logo concept: thali ring">
+  <!-- Concept only, not in use (open question BR-Q1). Same 108 grid and colours as
+       site/assets/ahaarly.svg. The ring (outer radius 32) stays inside the 66dp safe circle. -->
+  <rect width="108" height="108" rx="24" fill="#0E7A43"/>
+  <path d="M47 24.83A30 30 0 1 0 61 24.83" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <g fill="#fff" transform="translate(54 54.25) scale(0.66) translate(-54 -54.25)">
+    <path d="M27 56h54a27 22 0 0 1-27 22a27 22 0 0 1-27-22z"/>
+    <path d="M33 52a21 9 0 0 1 42 0z"/>
+    <path d="M54.5 42c0-10 6-17 16-19c-1 11-7 17-16 19z"/>
+    <path d="M53.5 42c-1-7-6-12-13-14c0 7 6 12 13 14z"/>
+    <path d="M46.25 81h15.5a2.25 2.25 0 0 1 0 4.5h-15.5a2.25 2.25 0 0 1 0-4.5z"/>
+  </g>
+</svg>

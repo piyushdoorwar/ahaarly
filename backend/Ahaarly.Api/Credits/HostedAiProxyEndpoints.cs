@@ -129,7 +129,8 @@ internal static partial class HostedAiProxyEndpoints
         if (!aiLease.IsAcquired)
         {
             await RecordPauseCountAsync(db, CreditsUnits.IstDay(db.Now()), "too_many_requests", cancellation);
-            return AccountRateLimit.Rejected(http.Response, aiLease);
+            AccountRateLimit.SetRetryHeaders(http.Response, aiLease);
+            return ProxyError(429, "rate_limited", "Too many requests right now. Try again shortly.");
         }
 
         // HA-11 check 1: account active and hosted AI not blocked for it (before global pause check).
@@ -581,6 +582,46 @@ internal static partial class HostedAiProxyEndpoints
                 geoEl.ValueKind != JsonValueKind.Null &&
                 !(geoEl.ValueKind == JsonValueKind.String && geoEl.GetString() == "global"))
                 return (null, "invalid_region");
+
+            // BE-5: validate any explicit fallback models against the active rate card.
+            if (root.TryGetProperty("fallbacks", out var fallbacksEl) && fallbacksEl.ValueKind != JsonValueKind.Null)
+            {
+                if (fallbacksEl.ValueKind == JsonValueKind.String)
+                {
+                    var fb = fallbacksEl.GetString();
+                    if (fb != "default" && (string.IsNullOrWhiteSpace(fb) || !rateCard.AllowsModel(fb)))
+                        return (null, "unsupported_model");
+                }
+                else if (fallbacksEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in fallbacksEl.EnumerateArray())
+                    {
+                        var fbModel = item.ValueKind == JsonValueKind.String
+                            ? item.GetString()
+                            : item.ValueKind == JsonValueKind.Object && item.TryGetProperty("model", out var mProp) && mProp.ValueKind == JsonValueKind.String
+                                ? mProp.GetString()
+                                : null;
+                        if (string.IsNullOrWhiteSpace(fbModel) || !rateCard.AllowsModel(fbModel))
+                            return (null, "unsupported_model");
+                    }
+                }
+                else if (fallbacksEl.ValueKind == JsonValueKind.Object)
+                {
+                    if (fallbacksEl.TryGetProperty("models", out var modelsEl) && modelsEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in modelsEl.EnumerateArray())
+                        {
+                            var fbModel = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+                            if (string.IsNullOrWhiteSpace(fbModel) || !rateCard.AllowsModel(fbModel))
+                                return (null, "unsupported_model");
+                        }
+                    }
+                }
+                else
+                {
+                    return (null, "invalid_fallbacks");
+                }
+            }
 
             if (!root.TryGetProperty("messages", out var messagesEl) ||
                 messagesEl.ValueKind != JsonValueKind.Array ||

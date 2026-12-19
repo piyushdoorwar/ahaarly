@@ -6,15 +6,34 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| IR-Q1 | Build Stage B (on-device embeddings) at all, and with which model (Universal Sentence Encoder, EmbeddingGemma 300M, multilingual MiniLM int8)? Decide only after Stage A and shadow counts show the lexical misses. | Not yet; Stage A and shadow mode first | 38 IR-04, IR-09 |
+| IR-Q2 | Hit, ask and margin thresholds per tier | Set from the held-out fixtures (IR-10), conservative | 38 IR-05 |
+| IR-Q3 | Model delivery per flavor: Ahaarly host or GitHub for `site`, Play on-demand asset pack for `play` | Decide with IR-Q1 | 38 IR-09 |
+| IR-Q4 | Charge credits for local routing later? | No; local stays free (operator 2026-12-17) | 38 IR-08 |
+| UP-Q1 | When the in-app GitHub updater is removed (12 UP-12), what does the website's Download button do, and what happens to phones that installed the `site` APK? | Point the button at the Play listing; keep the APK file for sideloading only if you want it. Decide before UP-12 is built | 12 UP-12 |
+| IR-Q5 | History window for the personal index | 90 days | 38 IR-02 |
+| PK-Q6 | Should foods whose nutrition was typed or estimated (with a barcode) also go to the catalog as drafts? The server accepts only `label_photo` and `web_search` sources, so this needs a new source value (for example `typed`) on the server first, then the app. | Yes, as source `typed`, flagged in review; server change first, then the app (31 PK-17b) | 27 SC-07, 31 PK-17b |
+| PK-Q7 | Should products without a barcode but with name, brand, pack size and label nutrition be shared? Catalog drafts are keyed by barcode, so this needs a no-barcode draft type and a way for lookups to find it. | Not yet; barcode lookups are the only way the catalog is read today | 27, 31 PK-17b |
+| SZ-Q1 | Also drop `armeabi-v7a` from the site release APK (about 10 MB)? | Answered 2026-12-17: keep it for now | 12 UP-10 |
+| TK-Q1 | Which token reductions in [06](06-claude.md) CL-20 should be built first (history window, on-demand meal planning, shorter prompt)? Each needs the matched cost and quality test before production. | CL-20a first (no behaviour change), then CL-09b settled-text condensation | 06 CL-20 |
+| RSI-Q1 | Enable the learning sandbox worker on a non-production host, and with what monthly budget cap (the worker calls no provider yet)? | Not yet; see operator-checklist item 19 and the findings of 2026-12-17 | 33 |
 | LI-Q7 | Evaluate WHO South-East Asia 2026 full tables and future FSSAI notified warnings; dedicated edible-oil/fat trans-fat warning. | Deferred; LI-2026-2 retains UK warnings, contextual single-ingredient handling and excludes oils/fats from ordinary trans-fat warning. WHO download unavailable. | 34 LI-24..25 |
 | LI-Q8 | What evidence fields and category rules support neutral facts and later RDA-dependent claims? | Keep neutral/micronutrient rules disabled; verified primary conditions documented in LI-24, evidence mapping and nutrient-specific RDA pending. | 34 LI-23..25 |
 | WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
-| NV-Q1 | Final design of the Meal plan tab: a planning flow and a day-by-day view that is not a copy of chat. | Placeholder listing plans and "Plan in chat" (NV-07) until designed in the preview. | 16 NV-07, 25 |
+| NV-Q1 | ~~Final design of the Meal plan tab.~~ Answered 2026-12-17: one fixed plan, slot tabs and a small planner chat (25 MP-60..69). | Resolved. | 16 NV-07, 25 |
+| MP-Q5 | Should the fixed meal plan and planner chat join incremental Drive sync, not only backup files? | No for now: backup files carry them (MP-68); sync carries food data only. | 25 MP-68 |
 | NV-Q2 | Tapping the Chat tab while already in Chat: do nothing, or open History? | Do nothing (NV-02). | 16 NV-02 |
+| RV-Q1 | `SessionStore.useSaved()` clears the session on any `GeneralSecurityException`, so a transient Android Keystore failure signs the user out. Which errors prove the key is gone? | Keep as is for v0.19.0 (a stuck session is worse); classify the errors after a device check. | 19 GA-05 |
+| RV-Q2 | The two direct catalog draft enqueue sites in `DayViewModel` skip the draft when the sharing notice has not been seen (PK-18) and show no prompt, so the first draft is lost. Where does the notice show for these saves? | Queue the draft as a pending share row so the existing consent flow shows the notice. | 27 SC-08, 31 PK-18 |
+| RV-Q3 | The voucher and catalog draft idempotency caches live in memory, so a restart or a second origin loses them (HA-84). Move them to the database? | Keep in memory; the worst case is an "already redeemed" message after a lost reply. | 24 HA-84 |
+| RV-Q4 | `AHAARLY_RELEASE_CERT_SHA256` and `AHAARLY_UPLOAD_CERT_SHA256` are optional: when unset the signing certificate is printed but not pinned. Set them and make them required? | Operator sets both from the first release digests, then the workflow fails when either is missing. | 11 RL-04 |
+| RV-Q5 | `environment: production` now gates the Android signing job. Does the environment have required reviewers that would stall every tag? | None configured; the operator confirms. | 11 RL-04 |
+| UC-Q1 | Audit and rewrite in-app copy that says "hosted AI" (UC-09): `BackupScreen.kt` notes about credentials not in backups (lines 223 and 419), `SettingsScreen.kt` "Hosted AI balance" (155) and "Add credits to use hosted AI" (379), plus the UI preview equivalents. Add the UC-09 scan test. | Do it in the release after v0.19.0. | 37 UC-09 |
+| PB-Q1 | Play billing (credit packs bought through Google Play): start once internal testing installs and updates through Play and the Play payments profile (checklist item 7) is ready. Needs its own spec: products, purchase verification on the server, refunds and clawback (Terms clauses 9 and 15). | Spec first, after the Play internal track works. | 24, 23 |
 | NV-Q3 | Does the bottom bar hide while the keyboard is open, to give the composer room? | Keep it visible; revisit on device. | 16 NV-01 |
 | NV-Q4 | Is a gear icon enough to find Settings (AI setup, Health Connect, backup, account deletion), or does Profile also need a labelled row? | Gear only (NV-06), with the Settings screen's own section names. | 16 NV-06, 04 ST-12 |
+| NV-Q5 | Moving between screens still has small rough edges the owner noticed on 2026-12-17 (not major, none listed yet). Which transitions or back paths need work? | Collect them in use; each becomes an NB or NV requirement | 16 NV-14, NV-14a, NB-01..13 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
-| MP-Q2 | Should tomorrow's active plan also show somewhere before tomorrow starts (dashboard or chat)? | No; it shows on the dashboard once it is today | 25 MP-38 |
 | MP-Q3 | Should logging warn when a proposed food lists one of my allergens? | Later, using the same allergen IDs as the plan | 22 SK-A, 25 |
 | MP-Q4 | "No beef", "no pork" and Jain rules (no root vegetables) cannot be checked from `animal_products`. Add finer fields, or leave them to the guide? | Leave to the guide for v1; check names against a short word list in `PreferenceCatalog` | 25 MP-21 |
 | RP-Q1 | Should Claude's replies have thumbs up and down (with an optional note) for answer quality, beside Report (RP-01)? Any rating that leaves the phone carries the reply text, which is my food data. | Not in v1. If added: local only, counted per skill and prompt version (CL-18) in telemetry with no text; text is sent only when I tap a separate Send with a preview, as RP-02 | 14 RP-01..RP-06, 21, 22 SK-32 |
@@ -23,6 +42,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | DS-Q1 | Can the website's Web OAuth client read the files the Android client wrote to `appDataFolder`? Google's docs say only "the application that created" them can, without saying whether that means one Cloud project or one client id. | Test with both clients of project `362336860135` before phase 2 is approved. If not shared, the website cannot use Drive sync as designed. | 32 DS-30 |
 | DS-Q2 | Should photos wait for Wi-Fi while rows go up on any network? | No; one photo is a few hundred KB and is sent once. Revisit if users ask. | 32 DS-07, DS-09 |
 | DS-Q3 | Phase 2: with two Android phones, should both write web or other-device entries to their own Health Connect? | Yes; each phone's Health Connect is separate and client record ids prevent duplicates within it | 32 DS-33 |
+| BR-Q1 | Should the logo gain a thali ring: a plate rim around a filled bowl (a food mound under the sprout)? Raised 2026-12-17; concept in `docs/brand/logo-concept-thali-ring.svg`, same green and one colour, ring inside the 66dp safe circle. | Keep the current mark. If adopted later: touch up the concept, check it at 24px and as the monochrome themed icon, then change DESIGN.md Logo and all logo files together. | DESIGN.md Logo |
 | DS-Q4 | Phase 2: should chatting on the website send each turn to Drive right away so the phone sees it within seconds, or on the same 30-second debounce? | Same debounce as the app (DS-07) | 32 DS-07, DS-32 |
 
 ## Pending: token cost per chat message (raised 2026-12-09)
@@ -64,6 +84,13 @@ Tracked in [24](24-hosted-ai-credits.md#open): HA-Q1 final pack prices (Play Ind
 closed-test cost), HA-Q3 Play policy on expiring
 consumables, HA-Q4 retention of purchase and ledger records after deletion, HA-Q5 a
 subscription later.
+
+## Answered (2026-12-18)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| MP-Q2 | No longer applies: the Dashboard has no plan panel (DH-26); the plan shows only in the Meal plan tab. | [25](25-meal-planner.md) MP-38; [17](17-dashboard-and-hydration.md) DH-26 |
+| MP-Q6 | Remove the switch and the chip. The owner: with planning gone from the + menu, the Settings toggle has nothing to hide. | [25](25-meal-planner.md) MP-42, MP-67; [04](04-settings.md) |
 
 ## Answered (2026-12-16)
 

@@ -17,4 +17,12 @@ class ChatFollowPolicyTest {
             assertEquals(!following && canScrollForward && active, showJumpToLatest(following, canScrollForward, active))
         }
     }
+    @Test fun `DC-07a initial index points at the end anchor before layout, including status rows`() {
+        assertEquals(0, chatInitialListIndex(0, false, false, -1))
+        assertEquals(40, chatInitialListIndex(40, false, false, -1))
+        assertEquals(42, chatInitialListIndex(40, true, true, -1))
+        assertEquals(2, chatInitialListIndex(0, false, true, -1))
+        assertEquals(2, chatInitialListIndex(0, true, true, -1))
+        assertEquals(7, chatInitialListIndex(40, true, true, 7))
+    }
 }

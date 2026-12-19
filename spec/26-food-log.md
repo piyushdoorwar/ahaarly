@@ -29,8 +29,8 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
 
 ## Layout
 
-- FL-05 From the top: the header with Back, the title and the fixed day label, and the
-  **Add** button on the right (FL-13); any HC-20 banner; the day's totals (FL-14); then
+- FL-05 From the top: the header with Back, the title and the fixed day label (no Add
+  button, FL-13); any HC-20 banner; the day's totals (FL-14); then
   the entries grouped by meal (FL-15, FL-16); then **Removal pending**, **In Health
   Connect only** (HC-19) and **Also in Health Connect** (HC-14). The list has no
   **Log manually** or **Log saved food** buttons of its own.
@@ -82,13 +82,10 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   days no longer switch the log's date. Each day button opens that day's default chat;
   Back returns here. The day on screen is not listed as a button.
 
-- FL-13 **One Add button in the header.** A plus icon button on the right of the
-  header, with a 48dp target and the content description and tooltip "Add food", opens the
-  **Add food** bottom sheet using the same pattern as Backup. It has two choices with
-  icons: **Log manually** (the pencil) and **Log saved food** (`bookmark`, IC-04). Selecting
-  a choice dismisses the sheet and opens its flow (CF-10) for the day shown in the log.
-  A day with no entries shows "Nothing logged for this day." in `muted`. On all days the
-  two choices appear only in the sheet.
+- FL-13 *(Superseded 2026-12-18 by MP-70 and MP-73.)* The Food log has no Add button and no
+  **Add food** sheet: logging a saved food or a manual entry moves to the chat's + menu, so it
+  shows in the chat as well as here. A day with no entries shows "Nothing logged for this
+  day. Tell the chat what you ate, or add food from its + menu." in `muted` (UC-18).
 - FL-14 **Totals as one summary card.** The day's totals sit in one card (`surface`, 1dp
   `border`, 16dp radius, 16dp padding): energy first, as the kcal figure in `titleLarge`
   with "kcal" in `muted` beside it; then protein, carbs and fat in three equal columns,
@@ -138,8 +135,8 @@ RSI-04..06 ([spec 33](33-ai-continuous-improvement.md)): entry edits and failed 
 - An entry being written shows **Saving to Health Connect** and no Retry; after a forced
   failure it shows the reason and **Retry sync**.
 - **Open in chat** on a Claude-logged entry lands on its proposal message.
-- On empty and populated days, the header's plus opens a bottom sheet with **Log manually**
-  and **Log saved food**. The food list has neither action.
+- On empty and populated days, the header has no Add button and the list has no Log
+  manually or Log saved food action (FL-13 superseded).
 - A day with three meals shows a divider between meal groups only. A saved-food entry and
   a typed entry start their names at the same edge, with kcal in one right-hand column.
 
@@ -152,7 +149,7 @@ large-text touch targets. These visual checks remain pending.
 
 LK-20..25 (spec 30): maintain stable row identity, date and scroll anchor during edit, sync, retry and deletion; separate full-row detail targets from trailing actions, keep rare/destructive actions in their existing contextual menu and confirmations, and avoid false synced/saved feedback. Preview pending, partial/failed sync, retry, confirmed deletion and accessibility/focus behavior.
 
-Button microinteractions (LK-26..30): retain existing Add food ActionSheet (manual/saved-food options per domain); do not duplicate it with a speed dial. Keep contextual actions reachable, explain blocked actions and sync recovery, preserve rows/scroll, use confirmed save feedback only once and existing edit/delete review.
+Button microinteractions (LK-26..30): the Add food ActionSheet moved to the chat + menu (MP-70, 2026-12-18); do not add a speed dial. Keep contextual actions reachable, explain blocked actions and sync recovery, preserve rows/scroll, use confirmed save feedback only once and existing edit/delete review.
 
 Implemented LK-20/24/26/27 nutrition retry slice: per-entry and app-wide retries
 retain their target IDs, show pending on affected rows, keep existing action labels,

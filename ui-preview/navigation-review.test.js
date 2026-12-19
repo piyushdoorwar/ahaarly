@@ -57,8 +57,8 @@ test("LK-49 subpages show summaries first and retain advanced actions",()=>{
  const s=V.seed(), ui={data:{},fields:{},settingsDetails:{}};
  const credits=nodes(V.page(s,{...ui,page:"credits"}));assert.ok(credits.some(n=>n.label==="Redeem voucher"&&n.variant==="primary"));
  const health=nodes(V.page(s,{...ui,page:"health"}));assert.ok(health.some(n=>n.label==="Manage AI health access"&&n.expanded===false));
- const usage=nodes(V.page(s,{...ui,page:"usage"}));assert.ok(usage.some(n=>n.text==="Credits used"));assert.ok(!usage.some(n=>n.text==="Estimated AI cost (USD)"));assert.ok(usage.some(n=>n.label==="API call history"&&n.expanded===false));
- const expanded=nodes(V.page(s,{...ui,page:"usage",settingsDetails:{usageCalls:true}}));assert.ok(expanded.some(n=>n.text?.includes("Claude Sonnet 4.6")));assert.ok(expanded.some(n=>n.text==="0.36 credits"));
+ const usage=nodes(V.page(s,{...ui,page:"usage"}));assert.ok(usage.some(n=>n.text==="Credits used"));assert.ok(!usage.some(n=>n.text==="Estimated AI cost (USD)"));assert.ok(usage.some(n=>n.label==="Request history"&&n.expanded===false));
+ const expanded=nodes(V.page(s,{...ui,page:"usage",settingsDetails:{usageCalls:true}}));assert.ok(!expanded.some(n=>n.text?.includes("Claude")));assert.ok(expanded.some(n=>n.text==="Counting"));assert.ok(expanded.some(n=>n.text==="0.36 credits"));
  const backup=nodes(V.page(s,{...ui,page:"backup"}));assert.ok(backup.some(n=>n.label==="Import backup file"));assert.ok(backup.some(n=>n.label==="Export backup file"));
 });
 
@@ -96,18 +96,18 @@ test("UL-06 hybrid Usage keeps the full-width period group separate and an open 
  const s=V.seed(),view=V.page(s,{page:"usage",fields:{}}),items=nodes(view);
  const period=items.find(n=>n.className==="usage-period");assert.deepEqual(period.children.map(n=>n.label),["Today","7 days","30 days"]);assert.equal(period.children.filter(n=>n.selected).length,1);
  const summary=items.find(n=>n.className==="settings-status-card");assert.ok(nodes(summary).some(n=>n.label==="Usage options"));assert.ok(!nodes(period).some(n=>n.label==="Usage options"));
- const mix=items.find(n=>n.className==="usage-token-mix");assert.equal(mix.type,"structured");assert.deepEqual(mix.children.filter(n=>n.type==="usageSwatch").map(n=>n.color),["series1","series2","series3","series4"]);
+ const mix=items.find(n=>n.className==="usage-feature-mix");assert.equal(mix.type,"structured");assert.deepEqual(mix.children.filter(n=>n.type==="usageSwatch").map(n=>n.color),["series1","series2","series3","series4"]);
 });
 
 test("LK-34 Usage history has separators only between calls in each day",()=>{
  const s=V.seed();s.calls.push({...s.calls[0],id:99,time:"09:30"});
  const view=nodes(V.page(s,{page:"usage",fields:{},settingsDetails:{usageCalls:true}}));
- const history=view.find(n=>n.className==="settings-disclosure"&&n.children.some(c=>c.label==="API call history"));
+ const history=view.find(n=>n.className==="settings-disclosure"&&n.children.some(c=>c.label==="Request history"));
  assert.ok(history);
  const groups=history.children.filter(n=>n.type==="col");
- assert.equal(groups.length,2);
+ assert.equal(groups.length,3);
  const rows=groups.map(group=>group.children.filter(n=>n.type==="col"));
- assert.deepEqual(rows.map(group=>group.length),[2,1]);
+ assert.deepEqual(rows.map(group=>group.length),[2,2,1]);
  for(const group of rows) group.forEach((row,index)=>{
    const rules=row.children.filter(n=>n.type==="rule");
    assert.equal(rules.length,index===0?0:1);
@@ -122,6 +122,6 @@ test("LK-51 profile identity and Usage chart title/support share a compact group
  assert.ok(profile);const identity=profile.children.find(n=>n.className==="compact-info-group");
  assert.equal(identity.children.length,2);assert.equal(identity.children[1].selectable,true);
  const usage=nodes(V.page(s,{page:"usage",fields:{}}));
- const chart=usage.find(n=>n.className==="compact-info-group"&&n.children[0].text==="Tokens per day");
+ const chart=usage.find(n=>n.className==="compact-info-group"&&n.children[0].text==="Credits per day");
  assert.ok(chart);assert.equal(chart.children.length,2);
 });

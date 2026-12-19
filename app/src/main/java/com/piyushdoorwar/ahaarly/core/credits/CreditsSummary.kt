@@ -85,3 +85,18 @@ data class RecentCreditRequest(
 
 fun formatCreditAmount(microCredits: Long): String =
     BigDecimal.valueOf(microCredits, 6).setScale(2, RoundingMode.DOWN).toPlainString()
+
+/** Device-local display cache; the session generation rejects responses from a prior sign-in. */
+@Serializable
+data class CreditsCacheScope(val accountId: String, val generation: String)
+
+@Serializable
+data class RememberedCredits(val scope: CreditsCacheScope, val summary: CreditsSummary) {
+    fun forScope(current: CreditsCacheScope?): CreditsSummary? =
+        summary.takeIf { current == scope }
+
+    companion object {
+        fun from(scope: CreditsCacheScope, summary: CreditsSummary) =
+            RememberedCredits(scope, summary.copy(recentRequests = emptyList()))
+    }
+}

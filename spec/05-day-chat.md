@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14)
+Status: Approved (existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
 
 ## Date
 
@@ -29,6 +29,19 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   "Logged today" list grouped by meal.
 - DC-07 While a call is in flight the composer is disabled and a subtle progress row shows.
   Errors appear inline under the last user message with Retry.
+- DC-07a **The chat opens at the newest message** (approved 2026-12-17). Opening a chat,
+  including the first open after the app was closed and a chat opened from History, shows it
+  already at the newest message, with no visible scroll from the top. Cause found: the list
+  always started at the top and the follow-the-newest rule (CS-01, spec 14) then scrolled it
+  to the end, with animation when motion is on, so the history seemed to scroll by itself.
+  The start position is the end, set before the first frame; the animated follow stays for new
+  replies while I am at the end. While the app stays open, switching tabs keeps my scroll spot
+  (NV-14), and a search jump still wins (CS-01). *(tests: a long chat draws its first frame at
+  the end with no scroll animation; a cold start and a chat opened from History do the same; a
+  chat scrolled up keeps its spot across a tab switch; a new reply still follows)*
+  Terms and architecture impact: none (scroll behaviour only). Implemented: the initial
+  loaded list starts at its end anchor or search result, and cold-start viewport state is
+  process-scoped. Local unit and browser regression coverage added; CI/device acceptance pending.
 
 ## Composer
 
@@ -37,8 +50,11 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   **Take photo** and **Choose photos**, the field in the middle, then the **Dictate** mic
   and a filled up-arrow **Send** button on the right. Photo thumbnails sit above that row.
   Center the unfilled plus on a 48dp target on the same row as the microphone.
-  The existing + action sheet also contains the eligible contextual planning shortcut
-  (MP-40..42, spec 25). No meal planning chip or dismiss row above the composer.
+  The + action sheet lists **Take photo**, **Choose photos**, **Scan barcode**, **Select food**
+  and **Enter manually** (MP-70, MP-73, spec 25). The last two add a food to the chat as a
+  turn with a proposal card and no AI call. It has no planning
+  shortcut, since planning lives in the Meal plan tab, and no meal planning chip or dismiss row
+  sits above the composer.
   Send appears only when the draft has text or at least one photo, and stays visibly
   muted while a call is in flight or dictation is listening. I can
   talk to Claude with text alone, photos alone, or both. If I need a key, the chat opens

@@ -33,7 +33,7 @@ internal sealed class AdminAiSettings(IConfiguration configuration)
     internal bool Configured => EncryptionKey is not null;
     internal string? DefaultModel => configuration["AdminAi:DefaultModel"] is { Length: > 0 } model ? model.Trim() : null;
     internal int DailyChecks => Number("AdminAi:DailyChecks", 50, 1, 10_000);
-    internal TimeSpan Timeout => TimeSpan.FromSeconds(Number("AdminAi:TimeoutSeconds", 90, 5, 600));
+    internal TimeSpan Timeout => TimeSpan.FromSeconds(Number("AdminAi:TimeoutSeconds", 90, 5, 90));
     internal int WebSearchMaxUses => Number("AdminAi:WebSearchMaxUses", 5, 1, 20);
     internal int MaxTokens => Number("AdminAi:MaxTokens", 16_000, 1_000, 128_000);
 

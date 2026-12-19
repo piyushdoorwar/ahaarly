@@ -9,8 +9,9 @@ internal static partial class AdminViews
         IReadOnlyList<VoucherPrefixFailureStat> failures, string tab = "create")
     {
         tab = tab is "issued" or "failures" ? tab : "create";
-        var create = configured ? """
+        var create = configured ? $"""
             <form method="post" action="/admin/vouchers" class="voucher-form">
+            <input type="hidden" name="requestId" value="{Guid.CreateVersion7()}">
             <div class="form-grid">
             <label>Credits<input type="number" name="credits" min="1" max="1000" step="1" required></label>
             <label>Validity after redemption<select name="validityDays"><option value="30">30 days</option><option value="60">60 days</option></select></label>
@@ -83,6 +84,12 @@ internal static partial class AdminViews
         <div class="admin-copy voucher-code" data-copy-kind="voucher"><code class="admin-copy-value" data-voucher-code>{H(code)}</code></div>
         <p>{voucher.Credits} credits per redemption · {voucher.ValidityDays} days validity · {voucher.MaxRedemptions} maximum redemptions.</p>
         <div class="actions"><a class="button primary" href="/admin/vouchers?tab=issued">Done</a><a class="button" href="/admin/vouchers">Create another voucher</a></div></section>
+        """);
+
+    internal static IResult VoucherAlreadyCreated() => Page("Voucher already created", $"""
+        <section class="panel">
+        {Notice("This voucher was already created. The full code is shown only once when first created.", "info")}
+        <div class="actions"><a class="button primary" href="/admin/vouchers?tab=issued">View issued vouchers</a><a class="button" href="/admin/vouchers">Create another voucher</a></div></section>
         """);
 
     internal static IResult VoucherProblem(string message, int status) =>

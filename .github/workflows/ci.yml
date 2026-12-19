@@ -159,14 +159,17 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      # RL-31: only the build job writes the Gradle home cache, so a release never restores the smoke job's smaller one.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          cache-read-only: true
       - name: Enable KVM for emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run Play debug UI smoke tests
-        uses: reactivecircus/android-emulator-runner@v2.38.0
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           arch: x86_64
@@ -253,7 +256,7 @@ jobs:
         env:
           AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PostgresCatalogDiscoveryTests --logger "console;verbosity=detailed"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24.22.0'
           cache: npm

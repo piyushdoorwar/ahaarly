@@ -182,8 +182,10 @@ internal class BarcodeLookupViewModel(app: Application) : AndroidViewModel(app) 
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             _state.update { it.copy(confirmSearch = false, error = null, searching = true) }
+            var sessionToken: String? = null
             try {
                 val session = container.sessions.useSaved()
+                sessionToken = session
                 if (session == null) {
                     _state.update { it.copy(error = "Sign in again to search the web.") }
                     return@launch
@@ -204,6 +206,8 @@ internal class BarcodeLookupViewModel(app: Application) : AndroidViewModel(app) 
                 throw e
             } catch (e: Exception) {
                 val failure = claudeFailure(e)
+                val status = failure.httpStatus
+                if (status != null && sessionToken != null) container.reportUnauthorizedSession(status, sessionToken)
                 if (ReplyFailure.needsCredits(failure.reason)) container.requestInsufficientCreditsPrompt()
                 val msg = if (ReplyFailure.needsCredits(failure.reason)) ReplyFailure.message(failure.reason)
                     else "Web search could not complete. Try again, photograph the label or enter details manually."

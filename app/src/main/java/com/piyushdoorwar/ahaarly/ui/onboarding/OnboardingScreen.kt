@@ -1,0 +1,392 @@
+package com.piyushdoorwar.ahaarly.ui.onboarding
+
+import android.Manifest
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
+import com.piyushdoorwar.ahaarly.core.onboarding.BackupResult
+import com.piyushdoorwar.ahaarly.core.onboarding.OnboardingPermission
+import com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress
+import com.piyushdoorwar.ahaarly.core.onboarding.OnboardingStep
+import com.piyushdoorwar.ahaarly.core.onboarding.PermissionRow
+import com.piyushdoorwar.ahaarly.core.onboarding.PermissionStatus
+import com.piyushdoorwar.ahaarly.core.onboarding.StepMark
+import com.piyushdoorwar.ahaarly.core.onboarding.TermsGate
+import com.piyushdoorwar.ahaarly.ui.components.AppMark
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.settings.BackupViewModel
+import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
+import com.piyushdoorwar.ahaarly.ui.settings.VoucherRedemptionScreen
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import kotlinx.coroutines.delay
+
+/** Shared frame: stepper on top, content in the middle, actions pinned at the bottom (ON-16). */
+@Composable
+private fun OnboardingFrame(
+    states: List<Pair<OnboardingStep, com.piyushdoorwar.ahaarly.core.onboarding.StepState>>,
+    announcement: String,
+    actions: @Composable () -> Unit,
+    topAction: (@Composable () -> Unit)? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
+        .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.l)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OnboardingStepper(states, announcement, Modifier.weight(1f))
+            topAction?.invoke()
+        }
+        Spacer(Modifier.height(AhaarlySpacing.xl))
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), content = content)
+        Column(Modifier.fillMaxWidth().widthIn(max = 420.dp).align(Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) { actions() }
+    }
+}
+
+@Composable
+private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.headlineSmall,
+    color = LocalAhaarlyColors.current.ink, modifier = Modifier.semantics { heading() })
+
+@Composable
+private fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = LocalAhaarlyColors.current.ink)
+
+@Composable
+private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.muted)
+
+@Composable
+private fun StatusLine(text: String, warning: Boolean = false) = Text(text, style = MaterialTheme.typography.bodyMedium,
+    color = if (warning) LocalAhaarlyColors.current.warning else LocalAhaarlyColors.current.muted,
+    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+
+@Composable
+private fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit) =
+    PrimaryButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(label) }
+
+@Composable
+private fun Skip(label: String, enabled: Boolean = true, onClick: () -> Unit) =
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label) }
+
+/** ON-04: step 1, shown by the sign-in gate before any account exists. Nothing is sent until Agree. */
+@Composable
+fun OnboardingTermsStep(
+    gate: TermsGate,
+    onRead: () -> Unit,
+    onChecked: (Boolean) -> Unit,
+    onAgree: () -> Unit,
+    onDecline: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    val progress = remember { OnboardingProgress() }
+    var leave by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = !gate.pending) { leave = true }
+    OnboardingFrame(progress.stepStates(), progress.announcement(),
+        actions = {
+            Primary(gate.label, enabled = gate.agreeEnabled, onClick = onAgree)
+            Skip("Not now", enabled = !gate.pending) { leave = true }
+        }) {
+        Heading("Before you start")
+        Body("Nutrition estimates can be wrong and are not medical advice.")
+        Body("Your food log, chats and photos stay on this phone, and in your own Google Drive if you turn on backup.")
+        TermsReader(onReachedEnd = onRead, modifier = Modifier.weight(1f).fillMaxWidth().heightIn(min = 160.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = gate.checked, onCheckedChange = onChecked, enabled = gate.checkEnabled)
+            Text("I am 18 or older and I agree to the Terms of Service and Privacy Policy",
+                style = MaterialTheme.typography.bodyMedium, color = colors.ink)
+        }
+        TextButton(onClick = onOpenPrivacy, enabled = !gate.pending) { Text("Privacy Policy", color = colors.accent) }
+        if (gate.reason.isNotEmpty()) StatusLine(gate.reason, warning = gate.error.isNotEmpty())
+    }
+    if (leave && !gate.pending) AlertDialog(
+        onDismissRequest = { leave = false },
+        title = { Text("Leave setup?") },
+        text = { Text("You'll be signed out. Nothing is saved until you agree to the Terms.") },
+        confirmButton = { TextButton({ leave = false; onDecline() }) { Text("Leave") } },
+        dismissButton = { TextButton({ leave = false }) { Text("Stay") } },
+    )
+}
+
+/** Steps 2 to 6 (ON-05..ON-10), shown once the account exists and until the setup is finished. */
+@Composable
+fun OnboardingScreen(
+    progress: OnboardingProgress,
+    account: SignedInAccount,
+    vm: OnboardingViewModel,
+    settings: SettingsViewModel,
+    backup: BackupViewModel,
+    onSignOut: () -> Unit,
+    onFinished: () -> Unit,
+    onRestored: () -> Unit,
+    onOpenTerms: () -> Unit,
+) {
+    var voucher by rememberSaveable { mutableStateOf(false) }
+    if (voucher) {
+        // ON-08: the real voucher page; Back returns to this step.
+        BackHandler { voucher = false }
+        VoucherRedemptionScreen(settings, onBack = { voucher = false }, onOpenTerms = onOpenTerms)
+        val credits by settings.credits.collectAsStateWithLifecycle()
+        LaunchedEffect(credits.summary?.balanceCredits) {
+            if ((credits.summary?.balanceCredits ?: 0) > 0) vm.markCreditsRedeemed()
+        }
+        return
+    }
+    BackHandler(enabled = progress.canGoBack()) { vm.back() }
+    val signOutAction: (@Composable () -> Unit)? =
+        if (progress.step in OnboardingStep.WELCOME..OnboardingStep.CREDITS) {
+            { TextButton(onClick = onSignOut) { Text("Sign out") } }
+        } else null
+    when (progress.step) {
+        OnboardingStep.TERMS, OnboardingStep.WELCOME -> OnboardingFrame(progress.stepStates(), progress.announcement(),
+            actions = { Primary("Continue") { vm.advance(StepMark.DONE) } }, topAction = signOutAction) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
+                AppMark(40.dp, filled = true)
+                Heading("Welcome to Ahaarly")
+            }
+            Body("Log what you eat by chatting. Ahaarly turns it into entries with the nutrients Health Connect accepts.")
+            Body("Figures are estimates and are not medical advice.")
+            Hint("Next: a few permissions, an optional backup, and credits. It takes about a minute and you can skip any step.")
+        }
+        OnboardingStep.PERMISSIONS -> PermissionsStep(progress, account, vm, signOutAction)
+        OnboardingStep.BACKUP -> BackupStep(progress, account, vm, backup, signOutAction, onRestored)
+        OnboardingStep.CREDITS -> CreditsStep(progress, vm, settings, signOutAction) { voucher = true }
+        OnboardingStep.DONE -> {
+            BackHandler { onFinished() }
+            OnboardingFrame(progress.stepStates(), progress.announcement(),
+                actions = { Primary("Start logging") { vm.finish(); onFinished() } }) {
+                Heading("You're all set")
+                Hint("Here is where things stand. Anything off can be turned on later in Settings.")
+                progress.doneSummary(vm.healthAvailable()).forEach { line ->
+                    InfoRow(AppIcons.check.takeIf { line.on } ?: AppIcons.info, line.label, line.text, if (line.on) "On" else "Off", null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(icon: Int, title: String, detail: String, label: String, onClick: (() -> Unit)?) {
+    val colors = LocalAhaarlyColors.current
+    val shape = RoundedCornerShape(16.dp)
+    val base = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+    Surface(shape = shape, color = colors.surface, border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
+        modifier = if (onClick != null) base.then(Modifier.semantics(mergeDescendants = true) { }) else base,
+        onClick = onClick ?: {}, enabled = onClick != null) {
+        Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+            Surface(shape = RoundedCornerShape(12.dp), color = colors.primaryTint, modifier = Modifier.size(36.dp)) {
+                Image(painterResource(icon), null, Modifier.padding(8.dp), colorFilter = ColorFilter.tint(colors.accent))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = colors.ink)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            }
+            Text(label, style = MaterialTheme.typography.labelMedium,
+                color = if (label == "Allowed" || label == "On") colors.accent else colors.muted)
+        }
+    }
+}
+
+@Composable
+private fun PermissionsStep(progress: OnboardingProgress, account: SignedInAccount, vm: OnboardingViewModel,
+    topAction: (@Composable () -> Unit)?) {
+    val healthAvailable = remember { vm.healthAvailable() }
+    val asking by vm.asking.collectAsStateWithLifecycle()
+    val health = rememberLauncherForActivityResult(vm.healthContract()) { vm.onHealthResult(it) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.onResult(OnboardingPermission.CAMERA, it)
+    }
+    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.onResult(OnboardingPermission.MICROPHONE, it)
+    }
+    LaunchedEffect(Unit) { vm.refreshGranted(account.id) }
+    LaunchedEffect(asking) {
+        when (asking) {
+            OnboardingPermission.HEALTH_CONNECT -> health.launch(vm.healthPermissions())
+            OnboardingPermission.CAMERA -> camera.launch(Manifest.permission.CAMERA)
+            OnboardingPermission.MICROPHONE -> microphone.launch(Manifest.permission.RECORD_AUDIO)
+            null -> Unit
+        }
+    }
+    val action = progress.permissionAction(healthAvailable)
+    val busy = asking != null
+    OnboardingFrame(progress.stepStates(), progress.announcement(), topAction = topAction,
+        actions = {
+            Primary(action.label, enabled = !busy) {
+                if (action.queue.isEmpty()) vm.advance(if (progress.anyPermissionAllowed()) StepMark.DONE else StepMark.SKIPPED)
+                else vm.allowAll()
+            }
+            if (action.queue.isNotEmpty()) Skip("Skip for now", enabled = !busy) { vm.advance(StepMark.SKIPPED) }
+        }) {
+        Heading("Allow what Ahaarly needs")
+        Hint("Android asks for each one in turn. You can say no to any of them.")
+        progress.permissionRows(healthAvailable).forEach { row -> PermissionRowView(row, busy) { vm.ask(row.permission) } }
+        if (!healthAvailable) {
+            StatusLine("Health Connect isn't available on this phone. Logging still works without it.")
+        }
+    }
+}
+
+@Composable
+private fun PermissionRowView(row: PermissionRow, busy: Boolean, onAsk: () -> Unit) {
+    val icon = when (row.permission) {
+        OnboardingPermission.HEALTH_CONNECT -> AppIcons.foodLog
+        OnboardingPermission.CAMERA -> AppIcons.camera
+        OnboardingPermission.MICROPHONE -> AppIcons.voice
+    }
+    val canAsk = !busy && (row.status == PermissionStatus.NOT_ASKED || row.status == PermissionStatus.DENIED)
+    InfoRow(icon, row.permission.title, row.permission.reason, row.label, if (canAsk) onAsk else null)
+}
+
+@Composable
+private fun BackupStep(progress: OnboardingProgress, account: SignedInAccount, vm: OnboardingViewModel,
+    backup: BackupViewModel, topAction: (@Composable () -> Unit)?, onRestored: () -> Unit) {
+    val drive by backup.driveStatus.collectAsStateWithLifecycle(initialValue = null)
+    val state by backup.state.collectAsStateWithLifecycle()
+    val files by backup.files.collectAsStateWithLifecycle()
+    val authorization by backup.authorization.collectAsStateWithLifecycle()
+    val connected = drive?.owner == account.id
+    var latest by remember { mutableStateOf<com.piyushdoorwar.ahaarly.data.drive.DriveRestorePoint?>(null) }
+    var checked by rememberSaveable { mutableStateOf(false) }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        backup.finishDriveConnection(result.data.takeIf { result.resultCode == Activity.RESULT_OK })
+    }
+    LaunchedEffect(authorization) {
+        authorization?.let { pending ->
+            backup.authorizationStarted()
+            try { consent.launch(IntentSenderRequest.Builder(pending.intentSender).build()) }
+            catch (_: Exception) { backup.finishDriveConnection(null) }
+        }
+    }
+    // ON-07: once Drive is connected, look for an existing backup and offer Restore or Start fresh.
+    LaunchedEffect(connected) {
+        if (connected && progress.backup == BackupResult.NOT_ASKED && !checked) {
+            checked = true
+            backup.listDriveBackups(account)
+        }
+    }
+    LaunchedEffect(files) {
+        val list = files ?: return@LaunchedEffect
+        if (list.isEmpty()) { backup.hideDriveBackups(); vm.markBackup(BackupResult.ON) }
+        else latest = list.first()
+    }
+    val on = progress.backup == BackupResult.ON || progress.backup == BackupResult.RESTORED
+    val found = latest != null && !on
+    val counts = state.counts
+    OnboardingFrame(progress.stepStates(), progress.announcement(), topAction = topAction,
+        actions = {
+            when {
+                counts != null -> {
+                    Primary("Replace with this backup", enabled = !state.busy) {
+                        backup.restore { vm.markBackup(BackupResult.RESTORED); onRestored() }
+                    }
+                    Skip("Cancel", enabled = !state.busy) { backup.cancelImport() }
+                }
+                found -> {
+                    Primary("Restore it", enabled = !state.busy) { latest?.let { backup.inspectDrive(account, it) } }
+                    Skip("Start fresh", enabled = !state.busy) { latest = null; backup.hideDriveBackups(); vm.markBackup(BackupResult.ON) }
+                }
+                on -> Primary("Continue") { vm.advance(StepMark.DONE) }
+                else -> {
+                    Primary(if (state.busy) "Connecting…" else if (state.failed) "Retry" else "Back up to Google Drive",
+                        enabled = !state.busy && backup.driveAvailable) { backup.connectDrive(account) }
+                    Skip("Not now", enabled = !state.busy) { vm.advance(StepMark.SKIPPED) }
+                }
+            }
+        }) {
+        Heading("Back up to your Google Drive")
+        Body("Ahaarly can keep a copy of your food log, chats and photos in your own Google Drive. Nothing goes to the Ahaarly server.")
+        Hint("You can change this later in Settings > Backup.")
+        if (!backup.driveAvailable) StatusLine("Google Drive backup needs Google Play services.")
+        if (counts != null) {
+            InfoRow(AppIcons.backup, "Backup found",
+                "${counts.entries} entries, ${counts.days} days, ${counts.foods} saved foods, ${counts.chats} chats", "", null)
+            Hint("Restoring replaces this phone's data with this backup.")
+        } else if (found) {
+            InfoRow(AppIcons.backup, "Backup found", "Restore it to bring your log to this phone, or start fresh. " +
+                "Starting fresh leaves the existing backup in Drive.", "", null)
+        }
+        if (on) StatusLine(if (progress.backup == BackupResult.RESTORED) "Backup restored and turned on." else "Backup is on.")
+        state.progress?.let { StatusLine(it) }
+        state.message?.takeIf { state.failed }?.let { StatusLine(it, warning = true) }
+    }
+}
+
+@Composable
+private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, settings: SettingsViewModel,
+    topAction: (@Composable () -> Unit)?, onRedeem: () -> Unit) {
+    val credits by settings.credits.collectAsStateWithLifecycle()
+    var gaveUp by rememberSaveable { mutableStateOf(false) }
+    // ON-08: ask for the account and credits sync once, and stop waiting after 10 seconds without an error screen.
+    LaunchedEffect(Unit) {
+        settings.refreshCredits(force = true)
+        delay(OnboardingProgress.CREDITS_WAIT_MS)
+        gaveUp = true
+    }
+    val loaded = credits.summary != null
+    val text = when {
+        progress.creditsRedeemed -> "Voucher redeemed. Credits added."
+        loaded -> if ((credits.summary?.balanceCredits ?: 0) > 0) "You have credits." else "You have no credits yet."
+        gaveUp || credits.error != null -> OnboardingProgress.CREDITS_UNAVAILABLE
+        else -> "Checking your credits…"
+    }
+    OnboardingFrame(progress.stepStates(), progress.announcement(), topAction = topAction,
+        actions = {
+            if (progress.creditsRedeemed) Primary("Continue") { vm.advance(StepMark.DONE) }
+            else {
+                Primary("Redeem voucher", onClick = onRedeem)
+                Skip("Skip") { vm.advance(StepMark.SKIPPED) }
+            }
+        }) {
+        Heading("AI credits")
+        Body("Estimates from chat use credits. Logging by hand, My Foods and barcode lookups work without them.")
+        Hint("New accounts start with none. If you have a voucher, redeem it now.")
+        StatusLine(text)
+    }
+}

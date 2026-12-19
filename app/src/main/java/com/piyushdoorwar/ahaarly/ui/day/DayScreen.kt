@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
+import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.data.db.TURN_STEPS
 import com.piyushdoorwar.ahaarly.data.db.MEAL_PLAN
 import com.piyushdoorwar.ahaarly.data.db.PLAN_MEAL_REQUEST
@@ -66,7 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
 import com.piyushdoorwar.ahaarly.data.db.isQuickReply
-import com.piyushdoorwar.ahaarly.data.db.isLocalBarcodeReply
+import com.piyushdoorwar.ahaarly.data.db.isLocalProposalReply
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalHelp
 import androidx.compose.material3.DrawerValue
@@ -204,6 +205,7 @@ fun DayScreen(
     val today by vm.today.collectAsStateWithLifecycle()
     val openFoodLog = { openFoodLogFor((chat.daily ?: today).toString()) }
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
+    var chosenFood by remember(chat.id) { mutableStateOf<ChosenFoodStart?>(null) }
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
     var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
     val barcodeReviews = remember(chat.id) { mutableStateMapOf<String, BarcodeReviewDraft>() }
@@ -214,8 +216,6 @@ fun DayScreen(
     }
     val content by vm.content.collectAsStateWithLifecycle()
     val mealPlans by vm.mealPlans.collectAsStateWithLifecycle()
-    val suggestionSettings by vm.mealSuggestionSettings.collectAsStateWithLifecycle()
-    val otherMealNutrition by vm.otherNutrition.collectAsStateWithLifecycle()
     // Spec 14: the totals strip follows the open default chat's day; a manual chat has none.
     val dayLog by remember(chat.daily) { chat.daily?.let(vm::log) ?: flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
@@ -374,6 +374,14 @@ fun DayScreen(
             }
         }
     }
+    // MP-65: consume the exact committed proposal only after its chat content arrives.
+    LaunchedEffect(chat.openReview, content, action.busy) {
+        val requested = chat.openReview ?: return@LaunchedEffect
+        if (action.busy || content.chatId != chat.id || thread.none { it.id == requested }) return@LaunchedEffect
+        if (byMessage[requested].orEmpty().any { it.status == "proposed" } &&
+            thread.firstOrNull { it.id == requested }?.let(::resolution) == null) reviewing = requested
+        vm.clearReviewRequest()
+    }
     val reviewDrinks = reviewing?.let { drinksByMessage[it] }.orEmpty().filter { it.status == DRINK_PROPOSED }
     val reviewRows = reviewing?.let { byMessage[it] }.orEmpty().filter { it.status == "proposed" }
     val reviewOriginals = reviewRows.mapNotNull { row -> originals[row.id]?.let { row.id to it } }.toMap()
@@ -414,8 +422,14 @@ fun DayScreen(
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l),
             )
             chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
-            val list = key(chat.id) { rememberLazyListState() }
+            // Do not lay out a stale or placeholder thread while Room loads the selected chat.
+            if (!content.loaded || content.chatId != chat.id) {
+                Spacer(Modifier.weight(1f))
+            } else key(vm.viewportSession, chat.id, chat.openRevision) {
             val showStatus = action.sending || action.status != null || action.error != null || action.labelHint != null
+            val initialIndex = chatInitialListIndex(messages.size, pendingSend != null, showStatus,
+                messages.indexOfFirst { it.id == chat.jump })
+            val list = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
             val latestMessage = messages.lastOrNull()
             // CS-01: follow intent survives growth of a streaming reply or a late proposal card.
             var followLatest by rememberSaveable(chat.id) { mutableStateOf(true) }
@@ -489,7 +503,7 @@ fun DayScreen(
             }
             Box(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth()) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().nestedScroll(historyScroll),
+                    modifier = Modifier.fillMaxSize().nestedScroll(historyScroll).edgeBounce(),
                     state = list,
                     contentPadding = PaddingValues(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.l),
                     verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl),
@@ -582,7 +596,7 @@ fun DayScreen(
                                             Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
-                                } else if (!message.isQuickReply() || message.isLocalBarcodeReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
+                                } else if (!message.isQuickReply() || message.isLocalProposalReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
                                 if (message.isLocalHelp()) {
                                     TextButton(onClick = openAiSetup) { Text("View credits") }
                                     val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
@@ -640,6 +654,11 @@ fun DayScreen(
                                     }
                                 }
                             }
+                            val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
+                            // FU-06: the time moves onto the follow-up row whenever that row shows.
+                            val timeOnFollowUps = followUpsCarryTime(
+                                saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty() || receipts.isNotEmpty() || packagedOutcomes.isNotEmpty(),
+                                currentRows.size, standaloneDrinks.size, messageActions.any { it.storedMealPlan() != null })
                             val receiptContent: @Composable () -> Unit = {
                                 if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
                                 else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
@@ -666,7 +685,6 @@ fun DayScreen(
                                         else -> Unit
                                     }
                                 }
-                                val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
                                 if (currentRows.isNotEmpty() || standaloneDrinks.isNotEmpty()) {
                                     val ids = currentRows.map(FoodEntry::id)
                                     val single = currentRows.singleOrNull()?.takeIf { standaloneDrinks.isEmpty() }
@@ -678,7 +696,8 @@ fun DayScreen(
                                     ReceiptFollowUps(enabled = followUpsEnabled,
                                         onChange = if (ids.isEmpty()) null else ({ changeFromCard(ids, single?.name) }),
                                         onLogAgain = { vm.logAgain(ids, standaloneDrinks.map(DrinkEntry::id)) },
-                                        onSave = saveable?.let { row -> { openFoodFromEntry(row.id, null) } })
+                                        onSave = saveable?.let { row -> { openFoodFromEntry(row.id, null) } },
+                                        time = message.created_at.takeIf { timeOnFollowUps })
                                 }
                             }
                             val presentation = ReceiptPresentation(proposal, proposedDrinks,
@@ -694,7 +713,7 @@ fun DayScreen(
                                                         (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
                                                     onEdit = { openFoodEditor(it) },
                                                     onReview = { reviewing = message.id },
-                                                    readWithoutAi = message.isQuickReply() || message.isLocalBarcodeReply(),
+                                                    readWithoutAi = message.isQuickReply() || message.isLocalProposalReply(),
                                                     onDiscard = {
                                                         barcodeReviews.remove(message.id)
                                                         vm.discard(message.id)
@@ -703,6 +722,7 @@ fun DayScreen(
                                                     resolution = resolution(message),
                                                     onSaveFood = { openFoodFromEntry(it.id, null) },
                                                     copiedLocally = message.isCopiedReply(),
+                                                    foodDay = chat.daily ?: today,
                                                     packagedLine = { row, enabled ->
                                                         val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
                                                         val capture = marker?.packagedSave()
@@ -746,12 +766,10 @@ fun DayScreen(
                             }
                             messageActions.firstOrNull { it.storedMealPlan() != null }?.let { row ->
                                 val plan = requireNotNull(row.storedMealPlan())
-                                MealPlanCard(plan, mealPlans ?: MealPlanProjection(), today, action,
-                                    discarded = row.state == "discarded", onDiscard = { vm.discardMealPlan(plan.id) },
-                                    onLog = { index -> vm.logPlannedMeal(plan.id, index) })
+                                MealPlanCard(plan, mealPlans ?: MealPlanProjection())
                             }
                             if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
-                            Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
+                            if (!timeOnFollowUps) Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
                                 else Alignment.CenterStart) { MessageMeta(message.created_at) }
                         }
                     }
@@ -765,9 +783,9 @@ fun DayScreen(
                     JumpToLatestButton(Modifier.align(Alignment.BottomCenter)) { followLatest = true }
                 }
             }
-            val hasLoggedForPlan = logged.isNotEmpty() || otherMealNutrition.any { DayBoundary.dayOf(it.time.toInstant(), it.time.zone) == today }
-            val suggestion = suggestionSettings?.let { (enabled, dismissed) ->
-                mealPlans?.let { mealPlanSuggestionText(today, chat.daily, enabled, dismissed, it, hasLoggedForPlan) }
+            }
+            chosenFood?.let { start ->
+                ChosenFoodFlow(start, chat.daily ?: today, savedFoods, vm, action.busy) { chosenFood = null }
             }
             val labelEditor by vm.labelEditor.collectAsStateWithLifecycle()
             labelEditor?.takeIf { it.chatId == chat.id && it.draft == draft }?.let { editor ->
@@ -799,8 +817,8 @@ fun DayScreen(
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 barcodeFlowActive = barcodeOpen || barcodeMatch != null || labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
-                mealPlanAction = suggestion,
-                onMealPlan = { vm.sendPlanSuggestion(today, hasLoggedForPlan) },
+                onSelectFood = { chosenFood = ChosenFoodStart.SAVED },
+                onEnterManually = { chosenFood = ChosenFoodStart.MANUAL },
                 focusRequester = composerFocus, canStopReply = action.canStopReply,
                 creditBalance = creditBalance,
                 onViewCredits = openAiSetup,
@@ -895,7 +913,7 @@ fun DayScreen(
             else -> null
         },
         readWithoutAi = thread.firstOrNull { it.id == reviewing }?.let {
-            it.isQuickReply() || it.isLocalBarcodeReply()
+            it.isQuickReply() || it.isLocalProposalReply()
         } == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )

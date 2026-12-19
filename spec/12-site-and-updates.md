@@ -159,8 +159,10 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 - UP-10 The release workflow publishes the optional `AHAARLY_MIN_SUPPORTED_VERSION`
   repository variable as `latest.json`'s `min_supported`. The minimum must be a release
   version no higher than the APK shipped with that manifest. The API reads the active
-  manifest to apply the same minimum to sign-in, account refresh, profile sync, and
-  catalog requests. Without a minimum, existing clients continue as before. Android sends its
+  manifest to apply the same minimum to sign-in, account refresh, profile sync,
+  catalog, hosted AI (`/api/ai`), credits and AI report requests. Because v0.18.2 and older
+  send no version on the AI, credits and report routes, a request with no version on those
+  three routes is not refused (RL-24); a version below the minimum still is. Without a minimum, existing clients continue as before. Android sends its
   release version in `X-Ahaarly-Version`. For older app builds that only send
   `User-Agent: Ahaarly/<version>`, compare that version. A version below the minimum
   or a request without a recognizable version receives `426 Upgrade Required` with
@@ -185,6 +187,56 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   apps itself). Both are signed with the same app signing key (RL-14), so either can
   update the other. *(test: the `play` merged manifest has no `REQUEST_INSTALL_PACKAGES`
   and no updater component)*
+
+- UP-12 **Planned, not built (operator 2026-12-18): Play updates the app; the in-app GitHub
+  download goes away.** Today the `site` flavor checks `latest.json` (UP-01..UP-08) and
+  downloads and installs the APK from the GitHub release asset (SU-05a, UP-09), while the
+  `play` flavor has no updater. Once Play internal testing is the way testers and users get
+  builds, clean this up in one change:
+  1. Remove the in-app updater and its pieces: the update banner, **Check for updates** in
+     Settings > About, the update download and install flow, `REQUEST_INSTALL_PACKAGES` and
+     the install-source handling (UP-01..UP-08, ST update rows, preview fixtures).
+  2. Updates come from the Play Store automatically. The app may show a version-gate notice
+     for a build that is too old (RL-24) that points to the Play listing, not to a download.
+  3. Stop publishing the APK as an in-app update asset; what happens to the website's
+     Download button and to the existing `site` APK installs is open (UP-Q1).
+  4. Update the specs, Settings, the privacy text, the architecture diagrams (ARCH-01: the
+     GitHub download path leaves the update data flow) and the Terms if they describe the
+     updater, in the same change.
+  Do this as its own change after the Play track is the confirmed distribution; nothing
+  here is built yet. *(test, when built: no updater component, banner or install
+  permission in any flavor's merged manifest)*
+
+- UP-10 **The site APK carries phone CPU libraries only.** Measured 2026-12-17 on the
+  v0.19.2 sources: the universal site release APK is 77.99 MB, of which the ML Kit OCR and
+  barcode native libraries are 61.5 MB across four ABIs (x86 17.75, x86_64 17.61,
+  arm64-v8a 16.07, armeabi-v7a 10.07) and the dex is 12.5 MB. The site **release** variant
+  packages `arm64-v8a` and `armeabi-v7a` only; `x86` and `x86_64` (emulators and
+  Chromebooks, not phones, since the app needs Android 14 and Health Connect) are excluded
+  from that variant alone. Debug builds, the CI emulator, and the `play` AAB (which Play
+  already splits per device, so users never download the other ABIs) are unchanged.
+  Expected site APK after: about 42.6 MB. Dropping `armeabi-v7a` as well (about 32.5 MB)
+  needs an operator decision on 32-bit-only phones (open-questions SZ-Q1). Behaviour is
+  otherwise identical. Terms impact: none. *(test: the packaged site release APK lists no
+  `lib/x86*` entries; checked once by hand and recorded in `decisions.md`)*
+
+- UP-11 **Play flavor uses the unbundled ML Kit models.** Operator decision 2026-12-17.
+  The `play` flavor depends on Google Play services' ML Kit (`play-services-mlkit-text-recognition`,
+  `-text-recognition-devanagari`, `play-services-mlkit-barcode-scanning`) instead of the bundled
+  `com.google.mlkit` artifacts; the `site` flavor keeps the bundled ones, since sideloaded
+  devices may lack Play services. The Kotlin API and package names are the same, so no
+  call site changes. The play manifest declares `com.google.mlkit.vision.DEPENDENCIES`
+  (`ocr,ocr_devanagari,barcode`) so Play services downloads the models when the app is
+  installed or updated. The OCR and barcode native libraries (about 16 MB per ABI) leave the
+  AAB. If a model is not yet downloaded or the device is offline, the existing failure
+  paths apply: a label read returns nothing and the photo or Claude fallback (LR-06..08)
+  runs; barcode scanning shows its existing unavailable state. Photos and scans stay on the
+  device; only Google's model files are downloaded, by Google Play services. Pinned
+  versions are in `gradle/libs.versions.toml`, checked against Google Maven on 2026-12-17.
+  Terms impact: none (no Ahaarly data flow); the privacy page's on-device reading statement
+  stays true. *(test: the play merged manifest contains the DEPENDENCIES meta-data and the
+  play AAB has no `libmlkit_google_ocr_pipeline.so` or `libbarhopper_v3.so`; checked by hand and
+  recorded in `decisions.md`; device acceptance pending)*
 
 ## Terms of service (TM)
 
@@ -270,3 +322,12 @@ document. A lawyer still reviews them before the Play production release (M11, S
   "What changed" summary are present and the version is no later than the review date. It runs in `scripts/release_preflight.sh` (RL-21) and in the tagged release's
   prepare job, like the pricing guard (UL-06). *(test: the guard rejects a stale or
   missing review date)*
+
+## Response security headers (built after the fact, 2026-12-17)
+
+- WS-S1 Every response outside `/admin` carries `Content-Security-Policy: frame-ancestors
+  'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: strict-origin-when-cross-origin`, so the deletion page cannot be framed.
+  `/admin` sets its own stricter policy and `X-Robots-Tag: noindex`.
+- WS-S2 The origin never sends `Strict-Transport-Security`. HSTS is turned on at Cloudflare
+  after the operator's one-week wait (DM-04, checklist D12).

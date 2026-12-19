@@ -1,17 +1,24 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
+import com.piyushdoorwar.ahaarly.core.credits.CreditsCacheScope
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
 
 data class CreditsLoadState(
     val loading: Boolean = false,
     val summary: CreditsSummary? = null,
     val error: String? = null,
+    val scope: CreditsCacheScope? = null,
 ) {
+    fun forScope(current: CreditsCacheScope?, cached: CreditsSummary?): CreditsLoadState =
+        if (current == null) CreditsLoadState()
+        else if (current != scope) CreditsLoadState(summary = cached, scope = current)
+        else copy(summary = summary ?: cached)
+
     fun refreshing(): CreditsLoadState = copy(loading = true, error = null)
 
     fun loaded(summary: CreditsSummary): CreditsLoadState =
-        CreditsLoadState(summary = summary)
+        CreditsLoadState(summary = summary, scope = scope)
 
     fun failed(message: String): CreditsLoadState =
         copy(loading = false, error = message)
@@ -30,9 +37,16 @@ data class VoucherRedemptionState(
     val receipt: VoucherRedemptionReceipt? = null,
     val error: String? = null,
     val termsVersionConflict: Boolean = false,
+    val requestId: String = java.util.UUID.randomUUID().toString(),
 ) {
     fun withCode(value: String): VoucherRedemptionState =
-        if (submitting || receipt != null) this else copy(code = value, error = null, termsVersionConflict = false)
+        if (submitting || receipt != null) this
+        else copy(
+            code = value,
+            error = null,
+            termsVersionConflict = false,
+            requestId = if (value == code) requestId else java.util.UUID.randomUUID().toString(),
+        )
 
     fun started(): VoucherRedemptionState = copy(submitting = true, error = null, termsVersionConflict = false)
 

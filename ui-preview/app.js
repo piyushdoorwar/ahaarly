@@ -1,6 +1,8 @@
 "use strict";
 
 const V = Ahaarly;
+const N = PreviewNavigation;
+const O = PreviewOnboarding;
 // Kept from the folder's old name so demo data saved in the browser survives the rename.
 const storageKey = "ahaarly-figma-preview-v1";
 const app = document.querySelector("#app");
@@ -25,7 +27,8 @@ if (state.signed) {
 }
 function initialUi() {
   return {
-    page: state.signed && !state.previewRequiredTermsVersion ? "day" : "signIn",
+    page: state.onboarding && !state.onboarding.finished ? "onboarding" : state.signed && !state.previewRequiredTermsVersion ? "day" : "signIn",
+    onboarding: state.onboarding || null,
     data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
     chatDrafts: {}, remainingPhotos: [], referenceText: "", dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
@@ -176,6 +179,14 @@ function fieldControl(d) {
       refreshEntryEditReason();
     }
     if (ui.modal?.id === "foodEditor") refreshFoodChanges();
+    if (ui.modal?.id === "redeemOnb") {
+      const redeem = app.querySelector('.dialog button[aria-label="Redeem"]');
+      // The button is rendered without an action while the field is empty, so bind it here.
+      if (redeem) {
+        redeem.disabled = !input.value.trim();
+        redeem.onclick = input.value.trim() ? () => dispatch(["onbRedeem"]) : null;
+      }
+    }
     if (ui.modal?.id === "localLabel") {
       const footer = app.querySelector(".dialog [data-local-label-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.localLabelFooter);
@@ -194,7 +205,7 @@ function fieldControl(d) {
         else review.removeAttribute("aria-describedby");
       }
     }
-    if (["editDrink", "serving", "rename", "barcode","customGlass"].includes(ui.modal?.id)) {
+    if (["editDrink", "serving", "rename", "barcode"].includes(ui.modal?.id)) {
       const footer = app.querySelector(".dialog [data-drink-proposal-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.type === "drinkProposalFooter");
       if (footer && updated) {
@@ -478,9 +489,40 @@ function block(d) {
         shape("path",{d,class:"thali-steam thali-motion thali-steam-"+i});
       return add(el("div","auth-art"),[svg]);
     }
+    case "stepper": {
+      const list=el("ol","onb-stepper");list.setAttribute("aria-label",d.announce);
+      for(const step of d.steps){
+        const item=el("li","onb-step is-"+step.state);
+        if(step.state==="current")item.setAttribute("aria-current","step");
+        const dot=el("span","onb-dot");
+        if(step.state==="done")dot.append(labelIcon("check"));
+        else if(step.state==="skipped")dot.append(el("span","onb-dash"));
+        else dot.append(el("span","onb-num",String(step.number)));
+        const sr=el("span","sr-only",step.label+", "+(step.state==="skipped"?"skipped":step.state==="done"?"done":step.state==="current"?"current":"not started"));
+        add(item,[dot,sr]);list.append(item);
+      }
+      // No visible "Step N of 6" text: the numbered marks already show it. TalkBack gets it from the list label.
+      return add(el("div","onb-progress"),[list]);
+    }
+    case "termsReader": {
+      const box=el("div","terms-reader");box.tabIndex=0;box.setAttribute("role","region");box.setAttribute("aria-label","Terms of Service, scroll to the end");
+      for(const [h,body] of TERMS_SAMPLE)add(box,[el("h3","",h),el("p","t bodyMedium",body)]);
+      const end=el("p","label muted terms-end",d.read?"End of the Terms":"Scroll to the end to continue");end.setAttribute("aria-live","polite");box.append(end);
+      const check=()=>{if(!d.read&&box.scrollTop+box.clientHeight>=box.scrollHeight-4)dispatch(["onbTermsRead"]);};
+      box.addEventListener("scroll",()=>{ui.onbReaderScroll=box.scrollTop;check();});
+      requestAnimationFrame(()=>{if(ui.onbReaderScroll)box.scrollTop=ui.onbReaderScroll;check();});
+      return box;
+    }
+    case "onbRow": {
+      const content=[add(el("span","icon-tile"),[labelIcon(d.icon)]),
+        add(el("span","copy"),[el("strong","",d.title),el("small","",d.reason)]),
+        el("span","onb-state is-"+d.status,d.label)];
+      const row=d.action?act("onb-row",d.title+", "+d.label,d.action,content):add(el("div","onb-row"),content);
+      return row;
+    }
     case "termsCheckbox": {
       const label=el("label","terms-check");const input=el("input");input.type="checkbox";input.checked=d.checked;input.disabled=d.disabled;
-      input.addEventListener("change",()=>dispatch(["togglePreviewTerms",input.checked]));
+      input.addEventListener("change",()=>dispatch([d.action||"togglePreviewTerms",input.checked]));
       return add(label,[input,el("span","","I am 18 or older and I agree to the Terms of Service and Privacy Policy")]);
     }
     case "voucherTermsConsent": {
@@ -491,9 +533,19 @@ function block(d) {
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
     case "chip": {
       const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action,
-        d.check && d.selected ? [labelIcon("check"), el("span", "", d.label)] : [d.label]);
+        // UC-16: a selected chip shows a check mark as well as the tint.
+        d.selected && d.check !== false ? [labelIcon("check"), el("span", "", d.label)] : [d.label]);
       chip.setAttribute("aria-pressed", Boolean(d.selected));
       return chip;
+    }
+    case "planItem": return add(act("plan-item-button", d.name, d.action, []), children());
+    case "planTab": {
+      // MP-74: equal-width meal tabs with a second line for calories or state.
+      const detail = el("span", "plan-tab-detail" + (d.state === "logged" || d.state === "pending" ? " done" : ""));
+      add(detail, d.state === "logged" ? [labelIcon("check"), el("span", "", d.detail)] : [d.detail]);
+      const tab = act("plan-tab" + (d.selected ? " selected" : ""), d.name, d.action, [el("span", "plan-tab-label", d.label), detail]);
+      tab.setAttribute("aria-pressed", Boolean(d.selected));
+      return tab;
     }
     case "tabBar": {
       const nav = el("nav", "tab-bar");
@@ -742,6 +794,7 @@ function block(d) {
     }
     case "review": return reviewTable(d);
     case "composer": return composer(d);
+    case "plannerComposer": return plannerComposer(d);
     case "viewfinder": {
       const frame = el("div", "viewfinder " + (d.photo ? "camera-viewfinder" : "barcode-viewfinder"));
       if (d.photo) {
@@ -782,6 +835,23 @@ function reviewTable(d) {
     block({ type: "tableHeading", label: "Nutrition", name: "meal-unknown", count: d.foods.length, children: [] }),
     add(el("div", "table"), [add(el("table"), [add(el("thead"), [header]), add(el("tbody"), [rows, total])])])
   ]);
+}
+// MP-62: the planner chat has its own composer: the food chat's field, Dictate and Send, with no + button.
+function plannerComposer(d) {
+  const field = el("textarea");
+  field.value = d.text || "";
+  field.rows = 1;
+  field.name = "planner";
+  field.placeholder = "Ask to plan or change a meal";
+  field.setAttribute("aria-label", "Message the meal planner");
+  field.disabled = d.disabled;
+  const send = act("icon-button send", "Send", ["planSend"], [labelIcon("send")]);
+  const dictate = act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation", { target: "plan" }], [labelIcon("voice")]);
+  const update = () => { send.disabled = d.disabled || !field.value.trim(); };
+  update();
+  field.addEventListener("input", () => { ui.planText = field.value; update(); });
+  field.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!send.disabled) dispatch(["planSend"]); } });
+  return add(el("div", "col"), [add(el("div", "composer"), [field, dictate, send])]);
 }
 function composer(d) {
   const field = el("textarea");
@@ -932,12 +1002,20 @@ function focusOverlay() {
     (link || dialog.querySelector(".drawer-destination") || dialog)?.focus({ preventScroll: true });
   } else restoreFocus(null);
 }
+const creditsCacheKey = storageKey + "-credits-display";
 function draw() {
+  const cache = V.rememberedCredits(readStorage(creditsCacheKey), state.signed ? "demo-account" : null, V.creditsFixture(ui.mode));
+  ui.creditsSummary = cache?.summary ?? null;
+  try {
+    if (cache) localStorage.setItem(creditsCacheKey, JSON.stringify(cache));
+    else localStorage.removeItem(creditsCacheKey);
+  } catch { /* The preview still works without persistent storage. */ }
   const oldDialog = activeDialog();
   const oldModal = oldDialog?.querySelector(".dialog-body")?.dataset.modal || null;
   const previousFocus = oldDialog ? captureFocus(document.activeElement) : null;
   hideIconTooltip();
-  const oldBody = app.querySelector(".body");
+  const oldSurface = app.querySelector(".app:not(.screen-fade-out)");
+  const oldBody = oldSurface?.querySelector(".body");
   const dialogScroll = new Map(Array.from(app.querySelectorAll(".dialog-body"), body => [body.dataset.modal, body.scrollTop]));
   const screenKey = ui.page === "day" ? "day:" + state.dayChat
     : ui.page === "dashboard" ? "dashboard:" + ui.period : ui.page === "foodLog" ? "foodLog:" + state.date : ui.page;
@@ -947,6 +1025,17 @@ function draw() {
   if (oldBody?.dataset.page?.startsWith("day:")) ui.dayScroll[oldBody.dataset.page.slice(4)] = oldBody.scrollTop;
   const view = V.page(state, ui);
   const surface = el("main", "app " + (view.className || ""));
+  surface.dataset.screen = ui.page === "profile" ? "profile:"+(ui.data.section||"overview")
+    : ui.page === "day" ? "day:"+state.dayChat : ui.page;
+  const fade = oldSurface?.dataset.screen && oldSurface.dataset.screen!==surface.dataset.screen && !oldDialog && !ui.modal
+    ? N.screenFadeTiming(matchMedia("(prefers-reduced-motion: reduce)").matches) : null;
+  const outgoing = fade ? oldSurface.cloneNode(true) : null;
+  if(outgoing){
+    outgoing.inert=true;
+    outgoing.setAttribute("aria-hidden","true");
+    outgoing.querySelectorAll("[id]").forEach(node=>node.removeAttribute("id"));
+    outgoing.classList.add("screen-fade-out");
+  }
   let pinned;
   let refreshPinned;
   if (view.title || view.back) {
@@ -1020,8 +1109,20 @@ function draw() {
     surface.append(shade);
   }
   app.replaceChildren(surface);
+  if(outgoing){
+    app.append(outgoing);
+    const outgoingBody=outgoing.querySelector(".body");
+    if(outgoingBody)outgoingBody.scrollTop=oldBody?.scrollTop||0;
+    outgoing.animate([{opacity:1},{opacity:0}],{duration:fade.exit,fill:"forwards"}).finished.then(()=>outgoing.remove(),()=>outgoing.remove());
+    surface.animate([{opacity:0},{opacity:1}],{duration:fade.enter,delay:fade.exit,fill:"backwards"});
+  }
   const dayId = ui.page === "day" ? state.dayChat : null;
-  body.scrollTop = ui.returnScroll ?? (!unchanged && dayId != null ? ui.dayScroll[dayId] ?? body.scrollHeight : scroll);
+  const openingChat = dayId != null && (!unchanged || ui.openAtNewest);
+  if (openingChat) {
+    body.scrollTo({top:V.initialChatScroll(body.scrollHeight,ui.dayScroll[dayId],ui.openAtNewest,ui.dayFollow[dayId]),behavior:"instant"});
+    delete ui.openAtNewest;
+    delete ui.followPending[dayId];
+  } else body.scrollTop = ui.returnScroll ?? scroll;
   delete ui.returnScroll;
   // Resolve pinned vs scrolling header before selecting a focus target.
   refreshPinned?.();
@@ -1034,7 +1135,7 @@ function draw() {
   if (dayId != null && latest) {
     bindDayFollow(body, latest, dayId);
     if (!ui.modal && ui.dayFollow[dayId] !== false &&
-        (ui.followPending[dayId] || unchanged && body.scrollHeight > oldHeight)) {
+        !openingChat && (ui.followPending[dayId] || unchanged && body.scrollHeight > oldHeight)) {
       delete ui.followPending[dayId];
       scrollToLatest();
     }
@@ -1173,22 +1274,53 @@ function close(all = false) {
   ui.modal = all ? null : ui.overlayHistory.pop() || null;
 }
 // Bottom tabs replace the history stack: a tab is a destination, not a step.
-function switchTab(page, data = {}, force = false) {
-  if (page === ui.page && !ui.modal) return;
-  // NV-06 / PR-14: leaving Profile by a tab with unsaved edits asks first.
+// NV-14: the tabs I visited, with Chat as the base; back goes to the previous one.
+const TAB_PAGES = ["day", "dashboard", "foodLog", "foods", "mealPlan", "profile"];
+const tabKey = page => N.tabKey(page);
+function recordTab(page) { ui.tabTrail = N.recordTab(ui.tabTrail, page); }
+// NV-14 / UC-14: back from a tab's own page returns to the previous tab, with its place kept.
+function backToPreviousTab(force = false) {
+  const step = N.tabBack(ui.tabTrail);
+  if (!TAB_PAGES.includes(ui.page) || ui.history.length || !step) return false;
+  if (!force && ui.page === "profile" && V.dirtyPage(state, ui)) { open("discardChanges", { tab: step.page, tabData: {}, tabBack: true }); return true; }
+  ui.tabTrail = step.trail;
+  switchTab(step.page, {}, true, true);
+  return true;
+}
+function switchTab(page, data = {}, force = false, fromBack = false) {
+  if (N.tabNoOp(ui,page,data)) return;
+  // NV-15: explicit links override any remembered page; a tab tap restores only its root state.
   if (!force && ui.draftDesign && ui.page === "profile" && !ui.modal && V.dirtyPage(state, ui)) {
     open("discardChanges", { tab: page, tabData: data }); return;
   }
   rememberChatDraft();
+  ui.tabPlaces ||= {};
+  const place = N.tabPlace(ui);
+  if (place) {
+    if (place.page === ui.page) {
+      place.returnScroll=app.querySelector(".body")?.scrollTop ?? 0;
+      if(place.page==="foodLog")place.date=state.date;
+    }
+    if(place.page==="dashboard"){place.period=ui.period;place.weekDate=ui.weekDate;}
+    // A confirmed discard must not be restored on the next visit.
+    if(force&&place.page==="profile")place.fields={};
+    ui.tabPlaces[place.page]=place;
+  }
+  const named = Object.keys(data||{}).length>0;
+  const target = named ? null : ui.tabPlaces[page];
+  if (!fromBack) recordTab(page);
   close(true);
   ui.history = [];
   ui.page = page;
-  ui.data = data || {};
-  ui.fields = {};
+  ui.data = named ? data : target?.data || {};
+  ui.fields = named ? {} : target?.fields || {};
+  if(target?.returnScroll != null) ui.returnScroll=target.returnScroll;
   if (page === "foods") ui.query = "";
-  if (page === "foodLog") state.date = ui.data.date || V.today;
-  if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
+  if (page === "foodLog") state.date = ui.data.date || target?.date || V.today;
+  if (page === "dashboard") { ui.period = target?.period || "Today"; ui.weekDate = target?.weekDate || V.today; checkDashboardHealth(); }
+  if(page==="day"){state.date=day().date||V.today;Object.assign(ui,ui.chatDrafts[state.dayChat]||{composer:"",photos:[],remainingPhotos:[],referenceText:""});}
 }
+
 function go(page, data = {}) {
   rememberChatDraft();
   ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields, date: state.date, chatId: state.dayChat,
@@ -1202,6 +1334,16 @@ function go(page, data = {}) {
   if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
 }
 function back(force = false) {
+  if (ui.page === "onboarding") { onbBack(); return; }
+  // PR-16/18: Back on a Profile page returns to the overview; unsaved edits ask first.
+  if (ui.page === "profile" && ui.data?.section) {
+    if (ui.modal) { dispatch(["close"]); return; }
+    const reason = V.busyReason(ui); if (reason) { notify(reason); return; }
+    if (!force && V.dirtyPage(state, ui)) { open("discardChanges", { profileOverview: !ui.data.dashboard }); return; }
+    if (!ui.data.dashboard) { ui.fields = {}; ui.data = {}; return; }
+    force = true; // PR-19: Daily targets from the Dashboard goes back to the Dashboard.
+  }
+  if (!force && !ui.modal && backToPreviousTab()) return;
   if(!force&&ui.draftDesign){
     if(ui.modal){dispatch(["close"]);return;}
     const reason=V.busyReason(ui);if(reason){notify(reason);return;}
@@ -1244,6 +1386,8 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [], referenceText:"" });
   ui.error = ""; ui.labelHint="";
   ui.jumpToMessage = messageIndex;
+  ui.openAtNewest = messageIndex == null;
+  if(ui.openAtNewest)ui.dayFollow[chat.id]=true;
   close(true);
 }
 function addUsage(feature, photos = false) {
@@ -1282,6 +1426,39 @@ function saveHealthSwitch(key, wanted) {
     else ui.healthSwitchErrors[key] = V.healthSwitchError(key);
   }, { key });
 }
+// MP-62..64: a canned planner turn; only the listed slots change and the table keeps its place.
+function planSend(retryText) {
+  if (ui.busy) return;
+  const text = retryText || value(ui.planText);
+  if (!text) return;
+  state.mealPlan ||= { slots: {}, chat: [] };
+  const slots = V.planSlots(state.profile);
+  ui.planLast = text; ui.planText = ""; ui.planError = "";
+  if (!retryText) state.mealPlan.chat.push({ role: "user", text });
+  simulate("planner", online => {
+    if (!online) { ui.planError = "Couldn't update the plan. Try again."; return; }
+    const turn = V.plannerTurn(text, slots);
+    state.mealPlan = { ...V.mergePlan(state.mealPlan, turn.changes), chat: [...state.mealPlan.chat, { role: "assistant", text: turn.reply }] };
+    ui.planUpdated = Object.keys(turn.changes);
+    delete ui.planLast;
+    setTimeout(() => { if (ui.page === "mealPlan") scrollToLatest(); });
+  });
+  draw();
+}
+// MP-65: add each slot's turn to today's chat; returns the first new proposal's message index, or -1.
+function addPlannedMeals(slots) {
+  const chat = V.planTodayChat(state);
+  if (!chat) return -1;
+  let first = -1;
+  for (const slot of slots) {
+    const built = V.planSlotProposal(state, slot);
+    if (!built) continue;
+    chat.messages.push({ role: "user", text: built.text, date: V.today, time: new Date().toTimeString().slice(0, 5) },
+      { role: "assistant", text: "From your meal plan. Review before saving.", proposal: built.proposal });
+    if (first < 0) first = chat.messages.length - 1;
+  }
+  return first;
+}
 function simulate(operation, complete, scope = null) {
   if (ui.busy) return;
   ui.busy = { operation, scope };
@@ -1295,38 +1472,6 @@ function simulate(operation, complete, scope = null) {
     if (operation === "chat" && ui.page === "foodChat") scrollToLatest();
     if (ui.modal) focusOverlay();
   }, mode === "slow-response" ? 2000 : 550);
-}
-// MP-26: persist one synthetic linked request; retries reuse it rather than append another.
-function prepareFixtureMeal(chat, message, index, mealIndex) {
-  const request = message.fixtureRequest;
-  const reason = V.fixtureRequestReason(chat, message, state.foodLog);
-  if (reason) { request.status = "obsolete"; request.error = reason; return; }
-  request.status = "awaiting";
-  delete request.error;
-  ui.planAction = {index,meal:mealIndex};
-  simulate("planAction", (online, mode) => {
-    delete ui.planAction;
-    const blocked = V.fixtureRequestReason(chat, message, state.foodLog);
-    if (blocked) { request.status = "obsolete"; request.error = blocked; return; }
-    if (!online || mode === "key-rejected" || !state.settings.key) {
-      request.status = "retry";
-      request.error = "Couldn’t prepare the review. Check AI setup or connection and retry.";
-      return;
-    }
-    request.status = "resolved";
-    const response = mode === "claude-follow-up"
-      ? {role:"assistant",text:"Could you confirm the portion in chat? Nothing was logged."}
-      : {role:"assistant",text:"Sample planned meal estimate. Review before saving.",
-        proposal:V.fixtureMealProposal(request.link)};
-    chat.messages.push(response);
-    try { localStorage.setItem(storageKey, JSON.stringify(state)); }
-    catch {
-      chat.messages.pop();
-      request.status = "retry";
-      request.error = "Couldn’t save the review. Retry the same request.";
-    }
-    if (ui.dayFollow[chat.id] !== false) ui.followPending[chat.id] = true;
-  }, chat);
 }
 function scrollToLatest() {
   const body = app.querySelector(".body");
@@ -1370,15 +1515,6 @@ function bindDayFollow(body, button, id) {
 }
 function recoverPreviewTurns(chats) {
   for (const chat of chats) {
-    V.ensureFixturePlans(chat);
-    for (const m of chat.messages) if (m.fixtureRequest?.status === "awaiting") {
-      m.fixtureRequest.status = "retry";
-      m.fixtureRequest.error = "Review preparation was interrupted. Retry the same request.";
-    }
-    for (const m of chat.messages) if (m.fixtureRequest?.status === "retry") {
-      const plan = V.fixturePlanFor(chat, m.fixtureRequest.link);
-      if (!plan || plan.replaced || plan.discarded || plan.date !== V.today) m.fixtureRequest.status = "obsolete";
-    }
     const last = chat.messages.at(-1);
     if (chat.pending && last?.role === "user") {
       last.unanswered = true;
@@ -1642,6 +1778,15 @@ function review(foods, drinks = [], saveFood) {
   ui.review = { foods, drinks, saveFood };
   close(true);
   open("review", { source: "manual" });
+}
+// MP-73: Select food and Enter manually post a local chat turn; the proposal card is the review.
+function chosenFoodTime(date) { return date === V.today ? new Date().toTimeString().slice(0, 5) : "12:00"; }
+function addChosenFoodTurn(food) {
+  const chat = day();
+  chat.messages.push(...V.chosenFoodChatTurn({ ...food, id: food.id ?? nextId() }, food.date, food.time));
+  close(true);
+  persist();
+  draw();
 }
 function beginFoodDraft(id, draft = null) {
   if (ui.page === "foodDetail") back(true);
@@ -2006,12 +2151,119 @@ function startOrphanRecovery(id,kind,modal=null) {
     if (ui.modal) focusOverlay();
   },350);
 }
+const TERMS_SAMPLE=[
+  ["1. About Ahaarly","Ahaarly lets you log food and drink by chatting and saves what you approve to Health Connect. This is sample text for the preview; the real Terms are read from the website copy bundled with the app."],
+  ["2. Estimates, not advice","Nutrition figures are estimates produced by AI and label data. They can be wrong. They are general information and are not medical advice. Check anything that matters with a qualified professional."],
+  ["3. Who can use it","You must be 18 or older. You sign in with a Google account, and you are responsible for activity on it."],
+  ["4. Your data","Your food log, chats and photos stay on your phone and, if you turn on backup, in your own Google Drive. Diagnostics and usage are on by default and can be turned off in Settings."],
+  ["5. Credits and vouchers","AI estimates use credits. Credits and vouchers have no cash value and may expire as shown in the app."],
+  ["6. Accepting these terms","Acceptance is recorded in the app with the version and time. A material change is shown in the app and must be accepted to keep using the service."],
+  ["7. Changes and contact","We may update these Terms. The current version is always available on the website and in the app. Questions can be sent to the address on the website."]
+];
+function setOnb(next){state.onboarding=ui.onboarding=next;persist();}
+function startOnboarding(step=1,facts={}){
+  let onb=O.start();
+  if(step>1)onb={...onb,step,marks:{terms:"done"}};
+  onb=O.preSatisfy(onb,facts);
+  ui.onbReaderScroll=0;ui.page="onboarding";ui.history=[];setOnb(onb);enterStep();
+}
+function enterStep(){
+  clearTimeout(ui.onbTimer);
+  const onb=ui.onboarding;if(!onb||O.stepKey(onb)!=="credits"||onb.credits.state!=="new")return;
+  setOnb({...onb,credits:{...onb.credits,state:"loading"}});
+  const slow=["credits-unknown","offline","onboarding-credits-slow"].includes(ui.mode);
+  ui.onbTimer=setTimeout(()=>{
+    const cur=ui.onboarding;if(!cur||O.stepKey(cur)!=="credits"||cur.credits.state!=="loading")return;
+    setOnb({...cur,credits:{...cur.credits,state:slow?"unavailable":"loaded"}});draw();
+  },slow?2600:1200);
+}
+function onbAdvance(mark){setOnb(O.advance(ui.onboarding,mark));ui.error="";enterStep();}
+function onbBack(){
+  if(ui.modal){dispatch(["close"]);return;}
+  if(ui.busy)return;
+  const onb=ui.onboarding;
+  if(onb.step===1){open("leaveSetup");return;}
+  if(O.canGoBack(onb)){clearTimeout(ui.onbTimer);setOnb(O.goBack(onb));enterStep();}
+}
+function onbQueueNext(){
+  const queue=ui.onbQueue||[];
+  if(!queue.length){
+    delete ui.onbQueue;close(true);
+    if(ui.onbAuto){delete ui.onbAuto;const sum=O.permissionSummary(ui.onboarding,ui.mode!=="health-unavailable");onbAdvance(sum.anyAllowed?"done":"skipped");}
+    return;
+  }
+  const [key,...rest]=queue;ui.onbQueue=rest;
+  if(ui.modal)close(true);
+  open("sysPermission",{key});
+}
+function onbAction(id,a,b){
+  const onb=ui.onboarding;
+  switch(id){
+    case "onbTermsRead": if(!onb.terms.read)setOnb({...onb,terms:{...onb.terms,read:true}}); return true;
+    case "onbTermsCheck": setOnb({...onb,terms:{...onb.terms,checked:!!a}}); return true;
+    case "onbAgree": {
+      if(!O.termsFeedback(onb.terms).enabled)return true;
+      setOnb({...onb,terms:{...onb.terms,pending:true,error:""}});draw();
+      simulate("onbTerms",(online,mode)=>{
+        const cur=ui.onboarding;
+        if(!online||mode==="terms-acceptance-failure"){setOnb({...cur,terms:{...cur.terms,pending:false,error:"Couldn't record agreement. Check your connection and retry."}});return;}
+        state.previewTermsVersion=V.termsVersion;state.signed=true;
+        selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today));ui.page="onboarding";
+        setOnb({...cur,terms:{...cur.terms,pending:false}});onbAdvance("done");
+      });
+      return true;
+    }
+    case "onbLeave": open("leaveSetup"); return true;
+    case "onbLeaveConfirm":
+      close(true);state.signed=false;delete state.onboarding;ui.onboarding=null;ui.page="signIn";ui.history=[];persist();return true;
+    case "onbNext": onbAdvance("done"); return true;
+    case "onbAsk": ui.onbQueue=[];open("sysPermission",{key:a}); return true;
+    case "onbAllowAll": ui.onbQueue=O.permissionQueue(onb,ui.mode!=="health-unavailable");ui.onbAuto=true;onbQueueNext(); return true;
+    case "onbPermission":
+      // ON-06: the one Health Connect request covers every type, so the Settings switches that depend on it turn on
+      // (nutrition write, reads, hydration write, and sharing with Claude); the row says so and Settings can turn any off.
+      if(a==="health"&&b)for(const key of O.HEALTH_SWITCHES)state.settings[key]=true;
+      setOnb({...onb,perms:{...onb.perms,[a]:b?"allowed":"denied"}});onbQueueNext(); return true;
+    case "onbPermissionsDone": onbAdvance(O.permissionSummary(onb,ui.mode!=="health-unavailable").anyAllowed?"done":"skipped"); return true;
+    case "onbGetHealth": notify("Opens the Health Connect page in Google Play."); return true;
+    case "onbSkip": onbAdvance("skipped"); return true;
+    case "onbDrive":
+      close(true);
+      if(!a)return true;
+      setOnb({...onb,backup:{state:"busy",error:""}});
+      simulate("onbDrive",(online,mode)=>{
+        const cur=ui.onboarding;
+        if(!online){setOnb({...cur,backup:{state:"new",error:"Couldn't connect to Google Drive. Check your connection and retry."}});return;}
+        setOnb({...cur,backup:{state:mode==="onboarding-backup-found"?"found":"on",error:""}});
+      });
+      return true;
+    case "onbRestore": simulate("onbRestore",online=>{const cur=ui.onboarding;
+      if(!online){setOnb({...cur,backup:{state:"found",error:"Couldn't restore. Check your connection and retry."}});return;}
+      setOnb({...cur,backup:{state:"restored",error:""}});}); return true;
+    case "onbFresh": setOnb({...onb,backup:{state:"on",error:""}}); return true;
+    case "onbRedeem": {
+      const code=String(ui.modal?.draft?.code||"").trim();if(!code)return true;
+      close(true);
+      simulate("onbRedeem",online=>{const cur=ui.onboarding;
+        if(!online){notify("Couldn't redeem. Check your connection and retry.");return;}
+        setOnb({...cur,credits:{...cur.credits,state:"loaded",redeemed:true}});});
+      return true;
+    }
+    case "onbDone": onbAdvance(a); return true;
+    case "onbFinish": setOnb(O.finish(onb));ui.page="day";ui.history=[];ui.data={};
+      selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today)); return true;
+  }
+  return false;
+}
 function finishPreviewSignIn() {
   delete state.deletionCheckRequired;
   delete state.deletionCheckFixtureAccepted;
   state.signed=true;
   selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today));
-  if(!state.askedNutrition){state.askedNutrition=true;open("welcome");}
+  if(!state.onboarding?.finished){
+    // ON-13: an install that is already signed in sees the setup once, starting after Terms.
+    startOnboarding(2,{granted:state.settings?.nutrition?["health"]:[],driveConnected:!!state.drive,creditsAvailable:false});
+  }
 }
 function declineTermsFixture() {
   if(!ui.termsGate||ui.termsGate.pending)return;
@@ -2036,6 +2288,7 @@ function startTermsFixture() {
 }
 function dispatch(action) {
   const [id, a, b, replace] = action;
+  if (id.startsWith("onb") && ui.onboarding && onbAction(id, a, b)) { draw(); return; }
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
@@ -2064,7 +2317,7 @@ function dispatch(action) {
       }
       break;
     case "back": back(); break;
-    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.tab)switchTab(m.data.tab,m.data.tabData,true);else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
+    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(m.data?.profileSignOut){ui.fields={};open("signOut",{},true);}else if(m.data?.profileOverview){close(true);ui.fields={};ui.data={};}else if(m.data?.tabBack){close(true);ui.fields={};backToPreviousTab(true);}else if(m.data?.tab){ui.fields={};switchTab(m.data.tab,m.data.tabData,true);}else if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
     case "togglePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)ui.termsGate.checked=!!a;break;
     case "declinePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)declineTermsFixture();break;
     case "acceptPreviewTerms": if(m.id==="termsAcceptance")startTermsFixture();break;
@@ -2100,6 +2353,7 @@ function dispatch(action) {
           if(mode==="auth-deleted"){ui.authFixture="deleted";return;}
           if(mode==="auth-rebind"){ui.authFixture="rebind";return;}
           const gate=V.termsGate(state,mode==="terms-updated"||state.previewRequiredTermsVersion?"updated":"first");
+          if(gate&&gate.kind==="first"&&mode!=="auth-waitlist"){startOnboarding(1);return;}
           if(gate){ui.termsGate=gate;open("termsAcceptance");return;}
           if(mode==="auth-waitlist"){ui.authFixture="waitlist";return;}
         }
@@ -2135,6 +2389,7 @@ function dispatch(action) {
       ui.mode = connections.value;
       break;
     case "resetDemo":
+      try { localStorage.removeItem(creditsCacheKey); } catch { /* Preview only. */ }
       clearTimeout(serviceTimer);
       state = V.seed();
       ui = initialUi();
@@ -2180,12 +2435,12 @@ function dispatch(action) {
     case "toggleSettingsDetail": ui.settingsDetails={...ui.settingsDetails,[a]:!ui.settingsDetails?.[a]}; break;
     case "usagePeriod": ui.usagePeriod = a; ui.usageBar = null; break;
     case "usageBar": ui.usageBar = ui.usageBar === a ? null : a; break;
-    case "sendPlanSuggestion": {
-      const text=V.planSuggestion(state,day());if(!text||ui.busy||m.id!=="attachments"||m.data?.editor||ui.page!=="day")break;
+    case "openMealPlan": {
+      // MP-67: the chip opens the Meal plan tab; nothing is sent to chat.
+      if (ui.busy || m.id !== "attachments" || m.data?.editor || ui.page !== "day") break;
       close(true);
-      if(!state.settings.key){ui.error="Add an Anthropic API key to chat.";break;}
-      const chat=day(),message={role:"user",text,photos:[],date:V.today,time:new Date().toTimeString().slice(0,5),unanswered:true};
-      chat.messages.push(message);resumeDayFollow();reply(chat,message);break;
+      switchTab("mealPlan");
+      break;
     }
     case "send": send(); break;
     case "focusComposer": app.querySelector('textarea[name="composer"]')?.focus(); return;
@@ -2204,7 +2459,10 @@ function dispatch(action) {
       if (messages[a]?.unanswered && !ui.busy) messages.splice(a, 1);
       break;
     }
-    case "dictate": ui.composer = [ui.composer, "I had two rotis and a bowl of dal for lunch."].filter(Boolean).join(" "); close(true); break;
+    case "dictate":
+      if (ui.modal?.data?.target === "plan") ui.planText = [ui.planText, "Plan my dinner with more protein."].filter(Boolean).join(" ");
+      else ui.composer = [ui.composer, "I had two rotis and a bowl of dal for lunch."].filter(Boolean).join(" ");
+      close(true); break;
     case "captureSampleCamera": {
       const camera = m.camera;
       if (m.id !== "pickPhoto" || data.target !== "composer" || data.mode !== "camera" || !camera ||
@@ -2273,6 +2531,31 @@ function dispatch(action) {
       break;
     }
     case "chatAction": handleChatAction(a, b); break;
+    case "changeFromCard": {
+      // FU-03: Change... never sends; it starts the composer text and keeps any draft after it.
+      const m = day().messages[a];
+      const foods = state.foodLog.filter(food => m?.saved?.foods?.includes(food.id));
+      if (!foods.length || ui.busy) break;
+      ui.composer = (foods.length === 1 ? "Change the " + foods[0].name + ": " : "Change ") + (ui.composer || "");
+      draw();
+      app.querySelector(".composer textarea")?.focus();
+      return;
+    }
+    case "logAgain": {
+      // FU-04: a copied proposal with no Claude call, dated on the open chat's food day.
+      const chat = day(), m = chat.messages[a];
+      if (!m?.saved || ui.busy) break;
+      const date = chat.date || V.today, time = chosenFoodTime(date);
+      const strip = ({ synced, syncError, ...rest }) => rest;
+      const foods = state.foodLog.filter(food => m.saved.foods?.includes(food.id))
+        .map(food => ({ ...strip(food), id: nextId(), date, time }));
+      const drinks = state.drinks.filter(d => m.saved.drinks?.includes(d.id) && !d.foodEntryId)
+        .map(d => ({ ...strip(d), id: nextId(), date, time }));
+      if (!foods.length && !drinks.length) break;
+      chat.messages.push({ role: "assistant", text: "", date, time, proposal: { foods, drinks, copiedFrom: m.date || date } });
+      persist();
+      break;
+    }
     case "starter":
       ui.composer = a;
       draw();
@@ -2301,101 +2584,6 @@ function dispatch(action) {
       const opened = day().messages[a]?.opened;
       if (opened) opened.page === "scanner" ? open("scanner", { origin: "day" })
         : go(opened.page, opened.page === "foodLog" ? { date: day().date || V.today } : {});
-      break;
-    }
-    case "fixturePlanGeneration": {
-      const chat = day();
-      const plan = chat.messages[a]?.mealPlanFixture;
-      if (ui.busy || !plan || plan.discarded || plan.replaced) break;
-      delete plan.generationError;
-      ui.planGeneration = { index: a };
-      simulate("planGeneration", (online, mode) => {
-        delete ui.planGeneration;
-        if (!online || mode === "key-rejected" || mode === "claude-follow-up" || !state.settings.key) {
-          plan.generationError = "Couldn’t generate a plan. Check AI setup or connection and try again. Your existing plan is unchanged.";
-          return;
-        }
-        const next = {...structuredClone(plan), fixtureId: V.nextFixturePlanId(chat), meals: plan.meals.map(meal => ({...meal}))};
-        delete next.error;
-        delete next.generationError;
-        const requestStatuses = chat.messages.filter(m => m.fixtureRequest).map(m => [m.fixtureRequest, m.fixtureRequest.status]);
-        plan.replaced = true;
-        V.invalidateFixtureRequests(chat, plan);
-        chat.messages.push({role:"assistant", text:"Sample revised plan (preview only).", mealPlanFixture:next});
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(state));
-          ui.storageWarning = false;
-        } catch {
-          chat.messages.pop();
-          delete plan.replaced;
-          for (const [request, status] of requestStatuses) request.status = status;
-          plan.generationError = "Couldn’t save the revised plan. Your existing plan is unchanged. Try again.";
-        }
-      }, chat);
-      break;
-    }
-    case "fixtureAvoidedFood": {
-      const chat = day(), offer = chat.messages[a]?.avoidedFoodOffer;
-      if (ui.busy || !offer || !["ready", "offered"].includes(offer.state)) break;
-      delete offer.error;
-      simulate("avoidedFood", (_, mode) => {
-        V.finishAvoidedFoodFixture(state.profile, offer, Boolean(b), () => {
-          if (mode === "preference-save-failure") throw new Error("Preview storage rejection");
-          localStorage.setItem(storageKey, JSON.stringify(state));
-        });
-      }, {chatId:chat.id,index:a,dismiss:Boolean(b)});
-      break;
-    }
-    case "fixturePlanAction": {
-      const chat = day();
-      const plan = chat.messages[a]?.mealPlanFixture;
-      const meal = b == null ? null : plan?.meals[b];
-      if (ui.busy || !plan || plan.discarded || plan.replaced) break;
-      if (b == null) {
-        delete plan.error;
-        ui.planAction = {index:a,meal:null};
-        simulate("planAction", () => {
-          delete ui.planAction;
-          const statuses = chat.messages.filter(m => m.fixtureRequest).map(m => [m.fixtureRequest,m.fixtureRequest.status]);
-          plan.discarded = true;
-          V.invalidateFixtureRequests(chat, plan);
-          try { localStorage.setItem(storageKey, JSON.stringify(state)); }
-          catch {
-            plan.discarded = false;
-            for (const [request,status] of statuses) request.status = status;
-            plan.error = "Couldn’t discard the plan. Try again.";
-          }
-        }, chat);
-        break;
-      }
-      if (!meal || plan.date !== V.today) break;
-      const link = V.fixtureMealLink(chat, plan, meal);
-      if (V.fixtureMealProjection(chat, link, state.foodLog).state !== "available") break;
-      const message = {role:"user", text:"Had " + meal.title.toLowerCase() + " as planned (preview).",
-        date:link.date, fixtureRequest:{link,status:"awaiting"}};
-      chat.messages.push(message);
-      try { localStorage.setItem(storageKey, JSON.stringify(state)); }
-      catch { chat.messages.pop(); plan.error = "Couldn’t start the meal review. Try again."; break; }
-      delete plan.error;
-      resumeDayFollow();
-      prepareFixtureMeal(chat, message, a, b);
-      break;
-    }
-    case "fixturePlanRetry": {
-      const chat = day(), message = chat.messages[a];
-      if (ui.busy || message?.fixtureRequest?.status !== "retry") break;
-      const reason = V.fixtureRequestReason(chat, message, state.foodLog);
-      if (reason) { message.fixtureRequest.status = "obsolete"; message.fixtureRequest.error = reason; break; }
-      const plan = V.fixturePlanFor(chat, message.fixtureRequest.link);
-      const index = chat.messages.findIndex(m => m.mealPlanFixture === plan);
-      const mealIndex = plan.meals.findIndex(meal => V.fixtureMealLink(chat,plan,meal).slot === message.fixtureRequest.link.slot);
-      resumeDayFollow();
-      prepareFixtureMeal(chat, message, index, mealIndex);
-      break;
-    }
-    case "fixturePlanDiscardRequest": {
-      const message = day().messages[a];
-      if (!ui.busy && ["retry","obsolete"].includes(message?.fixtureRequest?.status)) message.fixtureRequest.status = "discarded";
       break;
     }
     case "discardProposal":
@@ -2458,8 +2646,8 @@ function dispatch(action) {
       break;
     }
     case "logManually": {
-      const time = state.date === V.today ? new Date().toTimeString().slice(0, 5) : "12:00";
-      open("editItem", { manual: { name: "", amount: 1, unit: "serving", meal: "Other", date: state.date, time, source: "manual" } }, true);
+      const date = day().date || V.today;
+      open("editItem", { manual: { name: "", amount: 1, unit: "serving", meal: "Other", date, time: chosenFoodTime(date), source: "manual" } }, true);
       break;
     }
     case "applyItem": {
@@ -2476,7 +2664,8 @@ function dispatch(action) {
       changed.amount = amount(changed.amount);
       const finalReason = V.entryEditReason(changed);
       if (finalReason) { notify(finalReason); break; }
-      if (data.manual || data.id) {
+      if (data.manual) addChosenFoodTurn(changed);
+      else if (data.id) {
         review([changed]);
       } else { rows[index] = changed; close(); }
       break;
@@ -2486,7 +2675,8 @@ function dispatch(action) {
       if (!f) break;
       const checked = V.savedServingValidation(f, draft);
       if (checked.reason) break;
-      review([{ ...scaleFood(checked.basis, checked.amount, checked.unit), id: undefined, myFoodId:f.id, source: "my_food", date: state.date, time: "14:30", meal: "Snack" }]);
+      const date = day().date || V.today;
+      addChosenFoodTurn({ ...scaleFood(checked.basis, checked.amount, checked.unit), id: nextId(), myFoodId:f.id, source: "my_food", date, time: chosenFoodTime(date), meal: "Other" });
       break;
     }
     case "deleteLog": {
@@ -2577,6 +2767,13 @@ function dispatch(action) {
       }
       if (id === "syncDrinks") close();
       notify(online ? "Drinks synced" : "Couldn't sync to Health Connect"); break;
+    }
+    case "shareSavedFood": {
+      // PK-17b: Send now or Try again queues one send; the preview settles it at once.
+      const food = state.foods.find(f => f.id === a);
+      if (!food?.code || ui.busy) break;
+      food.catalogShare = "submitted";
+      notify("Shared with Ahaarly"); break;
     }
     case "recheckBarcode": {
       const food = state.foods.find(f => f.id === a);
@@ -2806,22 +3003,32 @@ function dispatch(action) {
       if(!name||name.length>40||old.length>=30||old.some(x=>x.toLowerCase()===name.toLowerCase())){notify("Enter a new food name, up to 40 characters.");break;}
       ui.fields.avoidedFoods=[...old,name];delete ui.fields.avoidedDraft;break;
     }
+    case "profileSignOut":
+      if(V.profileSignOutDialog(state,ui)==="discardChanges")open("discardChanges",{profileSignOut:true});
+      else if(V.profileSignOutDialog(state,ui)==="signOut")open("signOut");
+      break;
+    case "profileOpen": if (ui.page === "profile" && !ui.busy && ["personal","targets","food"].includes(a)) ui.data = { ...ui.data, section: a }; break;
+    case "profileGlass": if (ui.page === "profile" && !ui.busy) ui.fields.glassMl = a; break;
     case "saveProfile": {
       if (ui.busy || !V.dirtyPage(state,ui)) break;
       const reason = V.profileBlockReason({...state.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields,"notes")});
       if (reason) { notify(reason); break; }
       const changed = Object.fromEntries(Object.entries(ui.fields).filter(([key]) => profileKeys.has(key)));
+      const glass = ui.fields.glassMl === undefined ? null : V.amount(ui.fields.glassMl);
       for (const key of ["year","calories","protein","fluids","steps"]) if (changed[key] !== undefined)
         changed[key] = String(changed[key]).trim() ? Number(changed[key]) : null;
       delete ui.profileSaveError;
       simulate("profileSave", (online,mode) => {
         const next={...state,profile:{...state.profile,...changed}};
+        if (glass != null) next.settings = { ...state.settings, quickGlassMl: glass };
         try {
           if(mode==="profile-save-failure")throw Error("fixture");
           localStorage.setItem(storageKey,JSON.stringify(next));
         }catch{ui.profileSaveError="Couldn't save your profile. Your edits are unchanged. Try again.";return;}
         state=next;
-        if (ui.page === "profile") back(true);
+        // PR-18: after Save, a page returns to the overview with its edits committed.
+        if (ui.page === "profile" && ui.data?.dashboard) { ui.fields = {}; back(true); }
+        else if (ui.page === "profile") { ui.fields = {}; ui.data = {}; }
         notify("Profile saved locally");
       });
       break;
@@ -2840,11 +3047,6 @@ function dispatch(action) {
       break;
     case "removeKey": startKeyRemovalFixture(m); return;
     case "setPreference": if(ui.page==="settings"&&V.validPreviewPreference(a,b))savePreference(a,b);break;
-    case "saveCustomGlass": {
-      const input=draft.glass??V.glassSize(state.settings);
-      if(m.id==="customGlass"&&!ui.busy&&!V.glassSizeReason(input)){close();savePreference("quickGlassMl",V.amount(input));}
-      break;
-    }
     case "toggle":
       if (V.preferenceSwitches[a]) savePreference(a, !(state.settings[a] ?? true));
       else if (a === "updates") {
@@ -2946,6 +3148,44 @@ function dispatch(action) {
       break;
     case "deleteDrive": startDriveActionFixture(m,id); return;
     case "exportBackup": exportBackup(); break;
+    case "planSlot": ui.planSlot = a; break;
+    case "planPrompt": ui.planText = a; planSend(); return;
+    case "planSend": planSend(); return;
+    case "planRetry": if (ui.planLast) planSend(ui.planLast); return;
+    case "planAdd": {
+      // MP-65: no AI call. A message and a proposal are added to today's chat; CF-11 still gates the write.
+      if (ui.busy || V.planSlotProjection(state, a).state !== "available") break;
+      const first = addPlannedMeals([a]);
+      if (first < 0) break;
+      const chat = V.planTodayChat(state);
+      persist();
+      switchTab("day");
+      selectChat(chat, first);
+      open("review", { source: "chat", message: first });
+      break;
+    }
+    case "planItemSave": {
+      // MP-76: no Claude call, no credits.
+      if (ui.busy) break;
+      state.mealPlan = V.planEditItem(state.mealPlan, a, b, draft.portion, draft.amount ?? 1);
+      ui.planUpdated = [];
+      close(); break;
+    }
+    case "planItemRemove":
+      if (ui.busy) break;
+      state.mealPlan = V.planRemoveItem(state.mealPlan, a, b);
+      ui.planUpdated = [];
+      close(); break;
+    case "planUndo":
+      // MP-77: one level, for Claude's changes and mine.
+      if (ui.busy) break;
+      state.mealPlan = V.planUndo(state.mealPlan);
+      ui.planUpdated = [];
+      close(); notify("Last change undone"); break;
+    case "planClear":
+      state.mealPlan = { ...(state.mealPlan || {}), slots: {}, plannedOn: null, undo: null };
+      ui.planUpdated = [];
+      close(); notify("Plan cleared"); break;
     case "refreshCredits":
       simulate("credits", online => notify(online ? "Credits updated" : "Couldn't refresh credits"));
       break;
@@ -2990,8 +3230,8 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     if (ui.modal) { event.preventDefault(); dispatch(["close"]); }
     else if (ui.history.length) { event.preventDefault(); dispatch(["back"]); }
-    // NV-02 / NV-06: back from another tab's root returns to Chat; Profile asks first when edited.
-    else if (state.signed && ["dashboard", "foodLog", "foods", "mealPlan", "profile"].includes(ui.page)) { event.preventDefault(); dispatch(["tab", "day"]); }
+    // NV-14 / NV-06: back from a tab's root returns to the previous tab; Profile asks first when edited.
+    else if (state.signed && ["dashboard", "foodLog", "foods", "mealPlan", "profile"].includes(ui.page)) { event.preventDefault(); if (!backToPreviousTab()) dispatch(["tab", "day"]); draw(); }
     return;
   }
   if (event.key !== "Tab" || !ui.modal) return;
@@ -3046,3 +3286,51 @@ connections.addEventListener("change", () => {
 resetButton.addEventListener("click", () => dispatch(["open", "resetDemo"]));
 
 draw();
+
+// LK-53: main screens give a little past their ends and spring back; sheets and dialogs do not.
+(function edgeBounce() {
+  const max = 96;
+  let offset = 0, lastY = null, release = null, target = null;
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const scroller = event => {
+    const body = event.target?.closest?.(".body");
+    return body && !body.closest(".dialog") && !reduced() ? body : null;
+  };
+  const atStart = body => body.scrollTop <= 0;
+  const atEnd = body => Math.ceil(body.scrollTop + body.clientHeight) >= body.scrollHeight;
+  const paint = body => { body.style.transform = offset ? "translateY(" + offset + "px)" : ""; };
+  const settle = body => {
+    if (!body) return;
+    offset = 0;
+    body.style.transition = "transform 320ms cubic-bezier(0.2, 0, 0, 1)";
+    paint(body);
+    setTimeout(() => { if (!offset) body.style.transition = ""; }, 340);
+  };
+  const move = (body, delta) => {
+    body.style.transition = "";
+    if (offset && Math.sign(offset) !== Math.sign(delta)) offset = V.edgeRelease(offset, delta);
+    else if ((delta > 0 && atStart(body)) || (delta < 0 && atEnd(body))) offset = V.edgePull(offset, delta, max);
+    else return;
+    paint(body);
+  };
+  app.addEventListener("wheel", event => {
+    const body = scroller(event);
+    if (!body || !event.deltaY) return;
+    move(body, -event.deltaY);
+    clearTimeout(release);
+    if (offset) release = setTimeout(() => settle(body), 120);
+  }, { passive: true });
+  app.addEventListener("touchstart", event => {
+    target = scroller(event);
+    lastY = event.touches[0]?.clientY ?? null;
+  }, { passive: true });
+  app.addEventListener("touchmove", event => {
+    const y = event.touches[0]?.clientY;
+    if (!target || lastY == null || y == null) return;
+    move(target, y - lastY);
+    lastY = y;
+  }, { passive: true });
+  const end = () => { if (target && offset) settle(target); target = null; lastY = null; };
+  app.addEventListener("touchend", end, { passive: true });
+  app.addEventListener("touchcancel", end, { passive: true });
+})();

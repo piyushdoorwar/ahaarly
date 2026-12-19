@@ -97,6 +97,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 private const val SESSION_PHOTOS = 6
+/** PK-17b: suffix on the sweep marker so the wider sharing rule sweeps saved foods once more. */
+internal const val WIDER_SHARING_SWEEP = ":pk17b"
 
 class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
@@ -152,8 +154,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             try {
                 val result = container.telemetry.observeSavedFoodEdit { targetedEdits.barcode(ref, code) }
                 when (result) {
-                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED ->
+                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED -> {
                         container.savedFoodFeedback.committed(edit = true)
+                        // PK-17a: a barcode added to a complete label food shares like any other capture.
+                        try { shareAttachedBarcodeFood(ref.id) }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { /* the status line offers Try again */ }
+                    }
                     com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES ->
                         android.widget.Toast.makeText(getApplication(), "Barcode already matches.", android.widget.Toast.LENGTH_SHORT).show()
                     com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT -> Unit
@@ -237,7 +244,47 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
 
+    /**
+     * PK-17a/17b: once per account and rule, share labels saved before the current sharing rule.
+     * PK-17b widened the rule (brand and pack size optional), so the sweep runs once more under a
+     * new marker. Later saves decide at capture time.
+     */
+    private suspend fun shareSavedFoodsOnce() {
+        val settings = container.settings.values.first()
+        val owner = settings.account?.id ?: return
+        val version = container.versionName ?: return
+        val marker = owner + WIDER_SHARING_SWEEP
+        if (!settings.shareCatalogProducts || !settings.catalogSharingNoticeSeen || settings.catalogBackfillOwner == marker) return
+        for (ref in repository.snapshot()) queueSavedFoodIfEligible(ref, owner, version)
+        container.settings.markCatalogBackfillDone(marker)
+    }
+
+    /** PK-17a: queue one complete saved label food that has no catalog receipt yet. */
+    private suspend fun queueSavedFoodIfEligible(ref: FoodReference, owner: String, version: String) {
+        if (ref.food.barcode == null || ref.food.source != MyFoodSource.LABEL_PHOTO) return
+        if (container.database.myFoodCatalog().get(ref.id) != null) return
+        val draft = CatalogDraftSubmission.fromSavedLabel(ref.food, version) ?: return
+        if (repository.queueReviewedProduct(ref, owner, draft)) {
+            container.database.myFoodCatalog().get(ref.id)?.let {
+                com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker.enqueue(getApplication(), it)
+            }
+        }
+    }
+
+    private suspend fun shareAttachedBarcodeFood(id: String) {
+        val settings = container.settings.values.first()
+        val owner = settings.account?.id ?: return
+        val version = container.versionName ?: return
+        if (!settings.shareCatalogProducts || !settings.catalogSharingNoticeSeen) return
+        repository.snapshot().firstOrNull { it.id == id }?.let { queueSavedFoodIfEligible(it, owner, version) }
+    }
+
     init {
+        viewModelScope.launch {
+            try { shareSavedFoodsOnce() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* retried on the next My Foods open */ }
+        }
         viewModelScope.launch(sessionWrites) {
             if (_session.value.turns.isEmpty()) _pending.value = sessionStore.load()
         }
@@ -993,6 +1040,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     throw e
                 } catch (e: Exception) {
                     val failure = claudeFailure(e)
+                    failure.httpStatus?.let { container.reportUnauthorizedSession(it, sessionToken) }
                     qualityOutcome = "provider_failure"
                     qualityError = failure.reason
                     container.telemetry.recordClaudeError("my_foods", e, failure)
@@ -1173,7 +1221,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         }
                     val freshLabel = reviewed?.source == MyFoodSource.LABEL_PHOTO && nutritionPhoto != null
                     val readyToShare = when {
-                        CaptureQuestions.hasManualNutrition(state.userFacts) || state.labelReader == "ocr_rules" -> false
+                        CaptureQuestions.hasManualNutrition(state.userFacts) -> false
                         proposed == null -> state.catalogLabelReady
                         reviewed?.source != MyFoodSource.LABEL_PHOTO -> false
                         else -> freshLabel || state.catalogLabelReady && sameNutrition
@@ -1184,7 +1232,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         catalogLabelPhoto = if (freshLabel) nutritionPhoto else state.catalogLabelPhoto,
                         catalogLabelReady = readyToShare,
                         labelReader = when {
-                            state.labelReader == "ocr_rules" -> state.labelReader
                             freshLabel -> if (withhold && !releasedThisAttempt) "claude_text" else "claude_image"
                             else -> state.labelReader
                         },

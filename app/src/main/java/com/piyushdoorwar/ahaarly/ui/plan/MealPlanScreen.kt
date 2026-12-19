@@ -1,84 +1,336 @@
 package com.piyushdoorwar.ahaarly.ui.plan
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.Color
+import com.piyushdoorwar.ahaarly.ui.day.DictationControls
+import com.piyushdoorwar.ahaarly.ui.day.DictationStatus
+import com.piyushdoorwar.ahaarly.ui.day.DictationStatusLine
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import com.piyushdoorwar.ahaarly.core.plan.PlanGlance
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.data.db.MEAL_PLAN
-import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
-import com.piyushdoorwar.ahaarly.data.db.StoredMealPlan
-import com.piyushdoorwar.ahaarly.data.db.storedMealPlan
+import com.piyushdoorwar.ahaarly.core.plan.MealSlots
+import com.piyushdoorwar.ahaarly.data.db.PlanMealState
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
-import com.piyushdoorwar.ahaarly.ui.day.DayViewModel
-import com.piyushdoorwar.ahaarly.ui.day.foodLogDayLabel
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsPage
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
-import java.time.LocalDate
+import java.util.Locale
 
-/** NV-07: the meal plans still shown in my conversations, newest food day first. */
-internal fun listedMealPlans(projection: MealPlanProjection): List<StoredMealPlan> =
-    projection.actions.asSequence()
-        .filter { it.type == MEAL_PLAN && it.state == "shown" }
-        .mapNotNull { it.storedMealPlan() }
-        .filter { it.replacedBy == null }
-        .sortedWith(compareByDescending<StoredMealPlan> { it.plan.foodDate }.thenByDescending { it.createdAt })
-        .toList()
+private fun kcal(value: Double) = String.format(Locale.US, "%,d", Math.round(value))
 
-/** NV-07: a placeholder tab. Planning itself happens in chat (spec 25). */
+/** MP-60..66, MP-74: a day summary, meal tabs with their calories, a fixed table and a small planner chat. */
 @Composable
-internal fun MealPlanScreen(vm: DayViewModel, planInChat: () -> Unit, openPlan: (chatId: String, messageId: String) -> Unit) {
-    val projection by vm.mealPlans.collectAsStateWithLifecycle()
-    val conversations by vm.conversations.collectAsStateWithLifecycle()
-    val today by vm.today.collectAsStateWithLifecycle()
+internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?) -> Boolean) {
+    val plan by vm.plan.collectAsStateWithLifecycle()
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val states by vm.slotStates.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
-    val plans = remember(projection) { projection?.let(::listedMealPlans).orEmpty() }
-    val titles = remember(conversations) { conversations.associate { it.id to it.title } }
-    SettingsPage("Meal plan", null, groupSpacing = AhaarlySpacing.m) {
-        item(key = "plan-in-chat") {
-            PrimaryButton(onClick = planInChat, modifier = Modifier.fillMaxWidth()) { Text("Plan in chat") }
+    val about = settings?.aboutMe
+    val chosen = MealSlots.chosen(about?.foodPreferences?.mealSlots ?: PreferenceDefaults.slots)
+    var picked by rememberSaveable { mutableStateOf(MealSlots.all.first()) }
+    val slot = picked.takeIf { it in chosen } ?: chosen.first()
+    var text by rememberSaveable { mutableStateOf("") }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var planOptions by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(ui.review) {
+        ui.review?.let { if (openToday(it)) vm.noticeShown() }
+    }
+    val meal = plan.meal(slot)
+    val state = states[slot] ?: PlanMealState.AVAILABLE
+    val hasPlan = plan.hasPlan(chosen)
+    val today = java.time.LocalDate.now()
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    val list = rememberLazyListState()
+    androidx.compose.runtime.LaunchedEffect(plan.chat.size, ui.busy) {
+        if (plan.chat.isNotEmpty()) list.animateScrollToItem(plan.chat.size)
+    }
+
+    SettingsPage("Meal plan", null, groupSpacing = AhaarlySpacing.s,
+        // MP-74: Plan options sits in the page header, so the summary needs no heading.
+        actions = {
+            if (hasPlan) TooltipIconButton(AppIcons.more, "Plan options", tint = colors.muted, enabled = !ui.busy) { planOptions = true }
+        },
+        fixed = {
+            // MP-74: the day at a glance.
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                if (hasPlan) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                    listOf(
+                        PlanGlance.meter("Calories", plan.kcal(chosen), about?.calorieTarget, "kcal"),
+                        PlanGlance.meter("Protein", plan.protein(chosen), about?.proteinTarget, "g"),
+                    ).forEach { PlanMeter(it, Modifier.weight(1f)) }
+                } else Text("Nothing planned yet.", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                Text(if (hasPlan) PlanGlance.dayMacros(plan, chosen) else "Estimates, not medical advice.",
+                    style = MaterialTheme.typography.labelMedium, color = colors.muted)
+            }
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                chosen.forEach { id ->
+                    PlanTab(MealSlots.label(id), PlanGlance.slotCalories(plan, id), states[id] ?: PlanMealState.AVAILABLE,
+                        selected = id == slot, modifier = Modifier.weight(1f)) { picked = id }
+                }
+            }
+            // MP-64: a fixed height, so a change never moves the chat below it.
+            val shape = MaterialTheme.shapes.large
+            Column(Modifier.fillMaxWidth().height(168.dp).background(colors.surface, shape).border(1.dp, colors.border, shape)
+                .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(meal?.title ?: MealSlots.label(slot), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    if (slot in ui.updated) Text("Updated", style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                }
+                if (meal == null) {
+                    Text("Nothing planned", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                    Text("Ask below to plan this meal.", style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                } else {
+                    meal.items.forEachIndexed { index, it ->
+                        // MP-76: tap an item to edit its portion and amount, or remove it.
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable(enabled = !ui.busy && !ui.adding, onClickLabel = "Edit ${it.name}") { editing = index },
+                            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(it.name, style = MaterialTheme.typography.bodyMedium, color = colors.ink)
+                                Text(it.portion, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                            }
+                            Text("${kcal(it.calories)} kcal", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                color = colors.muted)
+                        }
+                    }
+                    Text(PlanGlance.mealLine(meal.items), style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                }
+            }
+            // MP-65/66: no AI call; the state follows the linked rows.
+            PrimaryButton(onClick = { vm.addToLog(slot) }, Modifier.fillMaxWidth(),
+                enabled = meal != null && !ui.busy && !ui.adding && state == PlanMealState.AVAILABLE) {
+                Text(if (ui.adding) "Adding to chat…" else when (state) {
+                    PlanMealState.LOGGED -> "Logged"
+                    PlanMealState.PENDING -> "Review pending in chat"
+                    PlanMealState.AVAILABLE -> "Add to today's log"
+                })
+            }
+            if (state == PlanMealState.PENDING || ui.notice != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(ui.notice ?: "Open today's chat to review and save.", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                if (state == PlanMealState.PENDING || ui.review != null)
+                    TextButton(onClick = { if (openToday(ui.review)) vm.noticeShown() }) { Text("Open chat") }
+            }
+        },
+        footer = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                PlanGlance.prompts(plan, chosen, slot, today).forEach {
+                    AssistChip(onClick = { vm.ask(it) }, enabled = !ui.busy, label = { ChipLabel(it) })
+                }
+            }
+            // MP-71: the same rounded composer as the food chat, text only.
+            PlannerComposer(text, { text = it.take(600) }, enabled = !ui.busy) { vm.ask(text); text = "" }
+        }) {
+        item(key = "intro") {
+            if (plan.chat.isEmpty()) Text("Ask for a whole day or one meal. Only the table above changes.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
         }
-        if (plans.isEmpty()) item(key = "empty") {
-            Column(Modifier.fillMaxWidth().padding(vertical = AhaarlySpacing.xxl),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text("No meal plans yet.", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
-                    color = colors.ink, textAlign = TextAlign.Center)
-                Text("Ask in chat to plan today's meals. The plan is listed here.", style = MaterialTheme.typography.bodyMedium,
-                    color = colors.muted, textAlign = TextAlign.Center)
+        items(plan.chat.size, key = { "msg-$it" }) { index ->
+            val message = plan.chat[index]
+            val mine = message.role == "user"
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                Text(message.text, Modifier.background(if (mine) colors.primaryTint else colors.surfaceRaised, MaterialTheme.shapes.large)
+                    .padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
+                    style = MaterialTheme.typography.bodyMedium, color = colors.ink)
             }
         }
-        items(plans, key = { it.id }) { stored ->
-            val shape = MaterialTheme.shapes.large
-            val day = stored.plan.foodDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            Column(Modifier.fillMaxWidth().background(colors.surface, shape).border(1.dp, colors.border, shape)
-                .padding(start = AhaarlySpacing.l, end = AhaarlySpacing.s, top = AhaarlySpacing.l, bottom = AhaarlySpacing.xs),
-                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-                Text(day?.let { foodLogDayLabel(it, today) } ?: stored.plan.foodDate.orEmpty(),
-                    Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = colors.ink)
-                titles[stored.chatId]?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+        if (ui.busy) item(key = "busy") {
+            Text("Updating your plan…", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+        }
+        ui.error?.let { error ->
+            item(key = "error") {
+                Column {
+                    Text(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodyMedium, color = colors.warning)
+                    if (!ui.busy) TextButton(onClick = vm::retry) { Text("Retry") }
                 }
-                Text(stored.plan.meals.joinToString(" · ") { it.title }.ifEmpty { "No meals" },
-                    Modifier.padding(end = AhaarlySpacing.s), style = MaterialTheme.typography.bodyMedium, color = colors.ink)
-                TextButton(onClick = { openPlan(stored.chatId, stored.id) }, Modifier.align(Alignment.End)) {
-                    Text("Open in chat")
+            }
+        }
+    }
+    if (planOptions) ActionSheet(onDismiss = { planOptions = false }, title = "Plan options") {
+        // MP-77: one level of undo, for Claude's changes and mine.
+        if (plan.undo != null) ActionSheetRow("Undo last change", enabled = !ui.busy && !ui.adding) {
+            planOptions = false; vm.undo()
+        }
+        ActionSheetRow("Clear plan", icon = AppIcons.delete, danger = true, enabled = !ui.busy) {
+            planOptions = false; confirmClear = true
+        }
+    }
+    val editIndex = editing
+    val editMeal = meal
+    val editItem = editMeal?.items?.getOrNull(editIndex ?: -1)
+    if (editIndex != null && editItem != null) EditItemDialog(editItem,
+        onDismiss = { editing = null },
+        onRemove = { editing = null; vm.removeItem(slot, editIndex) },
+        onSave = { portion, scale -> editing = null; vm.editItem(slot, editIndex, portion, scale) })
+    else if (editIndex != null) editing = null
+    if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
+        title = { Text("Clear your meal plan?") },
+        text = { Text("This empties every meal in the plan. Food you already logged stays.") },
+        confirmButton = { TextButton(onClick = { confirmClear = false; vm.clearPlan() }) { Text("Clear plan") } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Keep plan") } })
+}
+
+private object PreferenceDefaults {
+    val slots = MealSlots.all.toSet()
+}
+
+/** MP-74: one day meter, a label and value over a thin accent bar that stays full past the target. */
+@Composable
+private fun PlanMeter(meter: PlanGlance.Meter, modifier: Modifier = Modifier) {
+    val colors = LocalAhaarlyColors.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(meter.label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = colors.muted)
+            Text(meter.text, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.ink)
+        }
+        meter.fill?.let { fill ->
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(colors.border)) {
+                Box(Modifier.fillMaxWidth(fill).fillMaxHeight().clip(CircleShape).background(colors.accent))
+            }
+        }
+    }
+}
+
+/** MP-74: an equal-width meal tab with its calories, Empty, or its logged or pending state. */
+@Composable
+private fun PlanTab(label: String, calories: String?, state: PlanMealState, selected: Boolean,
+                    modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val detail = when {
+        calories == null -> "Empty"
+        state == PlanMealState.LOGGED -> "Logged"
+        state == PlanMealState.PENDING -> "Pending"
+        else -> calories
+    }
+    val spoken = listOfNotNull(label, calories ?: "empty",
+        when (state) { PlanMealState.LOGGED -> "logged"; PlanMealState.PENDING -> "pending"; else -> null }.takeIf { calories != null })
+        .joinToString(", ")
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        modifier.heightIn(min = 52.dp).clip(shape)
+            .background(if (selected) colors.primaryTint else colors.surface)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) colors.accent else colors.border, shape)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = spoken; this.selected = selected; role = Role.Tab }
+            .padding(horizontal = AhaarlySpacing.xxs, vertical = AhaarlySpacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = colors.ink, textAlign = TextAlign.Center)
+        val done = calories != null && state != PlanMealState.AVAILABLE
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
+            if (done && state == PlanMealState.LOGGED) Icon(painterResource(AppIcons.check), null, Modifier.size(14.dp), tint = colors.accent)
+            Text(detail, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = if (done) colors.accent else colors.muted, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** MP-71: the food chat's rounded composer: Dictate and Send, and no + button. */
+@Composable
+private fun PlannerComposer(text: String, onText: (String) -> Unit, enabled: Boolean, onSend: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    var focused by remember { mutableStateOf(false) }
+    val dictation = remember { DictationStatus() }
+    val hasText = text.isNotBlank()
+    val canSend = enabled && hasText && !dictation.listening
+    DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m))
+    Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.extraLarge,
+        border = BorderStroke(1.dp, if (focused) colors.accent else colors.border)) {
+        Row(Modifier.fillMaxWidth().padding(AhaarlySpacing.xs), verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
+            BasicTextField(
+                value = text, onValueChange = onText, enabled = enabled,
+                modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
+                cursorBrush = SolidColor(colors.accent), minLines = 1, maxLines = 4,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                decorationBox = { edit ->
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m)) {
+                        if (text.isEmpty()) Text("Ask to plan or change a meal", color = colors.muted, style = MaterialTheme.typography.bodyLarge)
+                        edit()
+                    }
+                },
+            )
+            DictationControls(enabled, dictation, onTranscript = { onText((text + " " + it).trim().take(600)) }) { canDictate, dictate ->
+                // Empty: the mic is the round button. With text: a small mic beside Send, as in the food chat.
+                if (hasText && !dictation.listening) IconButton(enabled = canDictate, onClick = dictate, modifier = Modifier.size(48.dp)) {
+                    Icon(painterResource(AppIcons.voice), "Dictate", Modifier.size(22.dp), tint = colors.muted)
                 }
+                if (hasText || !dictation.listening) FilledIconButton(
+                    onClick = { if (hasText) onSend() else dictate() },
+                    enabled = if (hasText) canSend else canDictate,
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = if (hasText) "Send" else "Dictate" },
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (hasText) colors.primary else Color.Transparent,
+                        contentColor = if (hasText) colors.onPrimary else colors.muted,
+                        disabledContainerColor = if (hasText) colors.surfaceRaised else Color.Transparent,
+                        disabledContentColor = colors.muted),
+                ) { Icon(painterResource(if (hasText) AppIcons.send else AppIcons.voice), null, Modifier.size(24.dp)) }
             }
         }
     }

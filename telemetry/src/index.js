@@ -263,25 +263,34 @@ async function handleAndroidTelemetry(request, env) {
 
   /** @type {Array<{ dataPoint: { indexes: string[], blobs: string[], doubles: number[] }, errorLog?: Record<string, unknown> }>} */
   const prepared = [];
+  /** @type {Array<{ index: number, error: string }>} */
+  const rejected = [];
   let errorOrCrashCount = 0;
 
-  for (const rawEvent of payload.events) {
+  for (let index = 0; index < payload.events.length; index += 1) {
+    const rawEvent = payload.events[index];
     if (!rawEvent || typeof rawEvent !== "object") {
-      return Response.json({ error: "invalid_event" }, { status: 400 });
+      rejected.push({ index, error: "invalid_event" });
+      continue;
     }
     const category = typeof rawEvent.category === "string" ? rawEvent.category : "";
     const allowedNames = ANDROID_EVENTS_BY_CATEGORY[category];
     if (!allowedNames) {
-      return Response.json({ error: "invalid_category" }, { status: 400 });
+      rejected.push({ index, error: "invalid_category" });
+      continue;
     }
     const name = typeof rawEvent.name === "string" ? rawEvent.name : "";
     if (!allowedNames.has(name)) {
-      return Response.json({ error: "invalid_event_name" }, { status: 400 });
+      rejected.push({ index, error: "invalid_event_name" });
+      continue;
     }
     // OB-L3: fixed milestone only. Existing anonymous install index enables
     // distinct-install aggregation; ignore all client content/device fields.
     if (category === "onboarding") {
-      if ((rawEvent.count ?? 1) !== 1) return Response.json({ error: "invalid_onboarding_count" }, { status: 400 });
+      if ((rawEvent.count ?? 1) !== 1) {
+        rejected.push({ index, error: "invalid_onboarding_count" });
+        continue;
+      }
       prepared.push({ dataPoint: {
         indexes: [installId],
         blobs: ["onboarding", name, appVersion, "", "app", "", "", "", "", "", "", "", "", ""],
@@ -292,7 +301,10 @@ async function handleAndroidTelemetry(request, env) {
     if (category === "learning") {
       if (name === "write_audit") {
         const audit = sanitizeWriteAudit(rawEvent.writeAudit);
-        if (!audit) return Response.json({ error: "invalid_write_audit" }, { status: 400 });
+        if (!audit) {
+          rejected.push({ index, error: "invalid_write_audit" });
+          continue;
+        }
         prepared.push({dataPoint: {
           indexes: ["learning"],
           blobs: ["learning", name, appVersion, "", audit.outcome ? "my_foods" : "day_chat", audit.source,
@@ -304,7 +316,10 @@ async function handleAndroidTelemetry(request, env) {
       }
       if (name === "harness_execution") {
         const summary = sanitizeHarness(rawEvent.harness);
-        if (!summary) return Response.json({ error: "invalid_harness_summary" }, { status: 400 });
+        if (!summary) {
+          rejected.push({ index, error: "invalid_harness_summary" });
+          continue;
+        }
         prepared.push({ dataPoint: {
           indexes: ["learning"],
           blobs: ["learning", name, appVersion, "", "day_chat", summary.skill, String(summary.graphVersion),
@@ -314,7 +329,10 @@ async function handleAndroidTelemetry(request, env) {
         continue;
       }
       const summary = sanitizeLearning(rawEvent.learning);
-      if (!summary || (["superseded","action_executed"].includes(summary.outcome) && name !== "proposal_review") || (name === "message_outcome" && (summary.outcome !== "reply_ready" || summary.taskExecutions === 0 || summary.qualityObserved || summary.costMatched))) return Response.json({ error: "invalid_learning_summary" }, { status: 400 });
+      if (!summary || (["superseded","action_executed"].includes(summary.outcome) && name !== "proposal_review") || (name === "message_outcome" && (summary.outcome !== "reply_ready" || summary.taskExecutions === 0 || summary.qualityObserved || summary.costMatched))) {
+        rejected.push({ index, error: "invalid_learning_summary" });
+        continue;
+      }
       // No install/account identifier, country, device data, stack, or arbitrary content.
       prepared.push({ dataPoint: {
         indexes: ["learning"],
@@ -338,7 +356,8 @@ async function handleAndroidTelemetry(request, env) {
       if (typeof version !== "string" ||
           (version !== "unknown" && !/^[0-9]{1,10}\.[0-9]{1,10}\.[0-9]{1,10}$/.test(version)) ||
           !Number.isSafeInteger(count) || count < 1 || count > 64 || sdkInt < 30) {
-        return Response.json({ error: "invalid_process_exit" }, { status: 400 });
+        rejected.push({ index, error: "invalid_process_exit" });
+        continue;
       }
       prepared.push({ dataPoint: {
         indexes: [installId],
@@ -385,7 +404,8 @@ async function handleAndroidTelemetry(request, env) {
     } else {
       const candidateDetail = typeof rawEvent.detail === "string" ? rawEvent.detail : "";
       if (!ALLOWED_FEATURE_DETAILS.has(candidateDetail)) {
-        return Response.json({ error: "invalid_event_detail" }, { status: 400 });
+        rejected.push({ index, error: "invalid_event_detail" });
+        continue;
       }
       detail = candidateDetail;
     }
@@ -416,8 +436,10 @@ async function handleAndroidTelemetry(request, env) {
         (age === "1" && day === "1") ||
         (age === "7-13" && ["", "7"].includes(day)) ||
         (age === "30+" && ["", "30"].includes(day));
-      if (!validWeek || !validMarker || (rawEvent.count ?? 1) !== 1)
-        return Response.json({ error: "invalid_retention_age" }, { status: 400 });
+      if (!validWeek || !validMarker || (rawEvent.count ?? 1) !== 1) {
+        rejected.push({ index, error: "invalid_retention_age" });
+        continue;
+      }
       retention.push(age, week, day);
     }
 
@@ -437,6 +459,10 @@ async function handleAndroidTelemetry(request, env) {
       },
       errorLog,
     });
+  }
+
+  if (prepared.length === 0 && rejected.length > 0) {
+    return Response.json({ error: rejected[0].error, rejected }, { status: 400 });
   }
 
   if (prepared.length > 0 && env.ANDROID_DAILY_BUDGET && typeof env.ANDROID_DAILY_BUDGET.idFromName === "function") {
@@ -464,7 +490,12 @@ async function handleAndroidTelemetry(request, env) {
     }
   }
 
-  return Response.json({ status: "accepted", written: prepared.length }, { status: 202 });
+  return Response.json(
+    rejected.length > 0
+      ? { status: "accepted", written: prepared.length, rejected }
+      : { status: "accepted", written: prepared.length },
+    { status: 202 },
+  );
 }
 
 /**

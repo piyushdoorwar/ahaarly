@@ -21,8 +21,9 @@ third-party service changes.
   app (36px, 44px on touch, in `/admin`), each with an accessible label and a tooltip in the
   app. They are never a text button inside a card. A **Retry** that answers a specific
   failure stays next to that failure's message, since it belongs to the message, not the
-  page. While the page is loading, its refresh icon is disabled, and the loading line in
-  the page reads "Refreshing ..." for TalkBack. *(test: Credits shows a "Refresh credits"
+  page. While the page is refreshing, its refresh icon stays in its slot and spins (static
+  glyph when motion is off) with a "Refreshing ..." label for TalkBack; the page adds no
+  loading text that moves content (LK-19a, HA-70c). *(test: Credits shows a "Refresh credits"
   header icon and no Refresh text button)*
 - UC-02 **One primary button style.** The app's primary actions use the shared
   `PrimaryButton` (48dp minimum height, `primary` fill, `surfaceRaised`/`muted` when
@@ -44,8 +45,9 @@ third-party service changes.
 
 - UC-04 **Menus open above everything and say who is signed in.** The admin account menu
   (WS-07) is drawn above page content, sticky receipts, action bars and fields. It opens
-  with the signed-in email as a small heading, then "Back to site", a divider and "Sign out"
-  last. The avatar lines up with the page title in the header band. Outside click and
+  with "Signed in as" on its own line and the full email below it (the menu is wide enough,
+  280px, for a normal address on one line), then "Back to site" and "Sign out" stacked
+  under a full-width divider line (never a dot). The avatar lines up with the page title in the header band. Outside click and
   Escape close it (Escape returns focus to the avatar); items are at least 40px (44px on
   touch).
 
@@ -83,3 +85,62 @@ third-party service changes.
 - UC-08 **New screens are checked against this list** before they are built: header
   actions, primary button, copy for codes, menu layering, table frame and alignment, and
   icons present.
+- UC-09 **The app and the site speak of "AI" and "credits", not "hosted AI".** "Hosted AI"
+  is an internal name for the server-side proxy (spec 24, GitHub, `/admin`, the operator
+  checklist). Screens, notes and buttons in the Android app, the UI preview and the
+  marketing pages do not use it, and do not explain where credentials live when no screen
+  asks for it (for example, the backup notes must not mention AI credentials at all).
+  The Terms of Service and the privacy policy may name the service where the law or
+  accuracy needs it. *(test: a unit test scans app and preview string literals for
+  "hosted ai", case-insensitively, with the Terms and privacy pages excluded)*
+- UC-10 **A release is never hidden by a cached admin page.** Cloudflare and the browser keep
+  `.css`, `.js` and `.svg` files for hours, so the admin pages link their stylesheet,
+  script and icon sprite with a `?v=` stamp taken from the served file's modified time. A
+  new release changes the stamp, so the edge fetches the new file at once. *(test: the admin
+  pages reference each of the three assets with a `v` value)*
+
+## Interaction guidance (UC-11..UC-21, approved 2026-12-17)
+
+From a review of a "10 design tips for better UI/UX" video the owner shared. Each tip was
+checked against the app; this records what applies and what changed. They apply to the
+Android app, the UI preview, the site and `/admin` wherever the thing exists.
+
+- UC-11 **The main action stays in one place.** A page or flow has one primary action, pinned
+  in the footer above the tab bar (PR-14, MP-60, the review save), at the same width and
+  position on every step, so it does not jump when the content above it changes. Nothing else
+  on the page looks like it.
+- UC-12 **Labels sit with the field, always.** Every input has a visible label that stays
+  while the field is empty or filled; a placeholder is only an example or "Optional", never the
+  label. The shared outlined field with its label meets this; a field with only a placeholder
+  does not.
+- UC-13 **An error says what to do.** One short sentence that names the problem and the fix,
+  next to the field, with the input kept: "Enter calories between 500 and 10000", "Check your
+  connection, then retry". Never "Something went wrong", "Invalid" or a code alone. A
+  failure that blocks only part of the app says what still works.
+- UC-14 **Back and tabs keep my place.** Returning to a page by back or by a tab restores its
+  scroll position, selected day or segment, expanded sections and unsaved draft (NV-14, NB-07).
+- UC-15 **Multi-step flows show progress.** A flow of two or more steps shows "Step n of m"
+  in its header; a long operation shows determinate progress when the amount is known (Backup
+  already does). No current flow has more than one step; this governs new ones.
+- UC-16 **Selected is obvious without colour.** A selected chip or option shows a check mark
+  and a filled border as well as the tint, and TalkBack reads it as selected. Every chip in the
+  app goes through one shared chip so it cannot be missed. *(test: every `FilterChip` call in
+  the app is the shared chip)*
+- UC-17 **Destructive actions stand apart.** They are never beside the primary action, use the
+  `danger` colour as a text action, sit in their own section or after a gap (Account management,
+  Clear plan), and a one-way action names what it removes in its confirmation.
+- UC-18 **Empty states teach.** An empty page says what belongs there and offers the next
+  step, not "No data". Copy: saved foods "No saved foods yet. Tap + to add one."; drinks "No
+  drinks logged. Tap + to add one."; a food log day "Nothing logged for this day. Tell the chat
+  what you ate, or add food from its + menu."; usage "No AI requests yet. They appear here after you
+  chat." *(test: those strings are the ones shown)*
+- UC-19 **A disabled button says why.** A disabled primary action shows the unmet condition
+  beside or under it (LK-27, PR-14, MP-65), read with the button. The one exception is a form
+  with no changes, which stays quiet (PR-14).
+- UC-20 **Reading text stays between 45 and 75 characters a line.** Page content is capped at
+  `ScreenContentWidth` in the app, and prose on the site, Terms and Privacy pages at about 70
+  characters (`72ch`); long free text in `/admin` wraps instead of widening a table (UC-05).
+- UC-21 **Terms impact: none.** Layout, copy and navigation only. *(Checked and already met:
+  UC-11 on Profile and the meal plan, UC-12 labels, UC-17 in Settings and `/admin`, whose
+  deletions already use a separate confirm page, and UC-19 Save reasons.)*
+

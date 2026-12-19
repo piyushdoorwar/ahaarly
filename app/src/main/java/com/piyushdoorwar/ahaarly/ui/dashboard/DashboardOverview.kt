@@ -185,7 +185,7 @@ internal fun HydrationCard(
             TooltipIconButton(AppIcons.next, "View drinks", LocalAhaarlyColors.current.muted, onClick = onDetails)
         }
     }) {
-        TodayMetric(DashboardMetric.FLUIDS, point, state, openProfile, emptyLabel = "No drinks logged")
+        TodayMetric(DashboardMetric.FLUIDS, point, state, openProfile, emptyLabel = "No drinks logged. Tap + to add one.")
     }
 }
 
