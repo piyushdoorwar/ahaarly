@@ -2713,3 +2713,20 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   step. The preview's large-text setting approximates the system font scale and is not
   checked against the scale.
 - Terms impact: none. Architecture: none.
+
+## 2026-12-19 NB-01's one fade gives way where LK-74..76 say (built with LK-74..76)
+
+- While building LK-74..76, NB-01 (2026-12-17) still said every page change is the one
+  90/150 ms fade with no movement or scale. LK-74..76 were approved later the same week, with
+  the operator's note that he will try them in the preview and undo what he dislikes.
+- Decision: NB-01 keeps one shared transition, now LK-74's 200 ms fade through (70 ms out,
+  130 ms in, the incoming page scaling from 0.98), for tabs and every page change not named
+  below. LK-75's grow-into-page applies to a My Foods food and a Dashboard detail (both
+  in-screen detail pages); a Food log entry opens an action sheet, not a page, so LK-77
+  covers it. LK-76's shared X axis applies to Profile subpages, the pages opened from
+  Settings, and the setup steps. Neither the chat nor the Food log has day arrows today
+  (dates change through the chat list and the Food log's own routes), so LK-76's day slide
+  has nothing to attach to yet. This reverses the 2026-12-17 "no slide" choice for those
+  pages only; if the operator still dislikes the slide next to the bottom bar, LK-76 is the
+  one to undo.
+- Terms impact: none (presentation only). Architecture: none.

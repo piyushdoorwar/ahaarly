@@ -292,6 +292,10 @@ the "different place" report is most likely the double pop. Device check pending
   follow the finger. Reduced motion follows NB-09. *(test: every route registered in the
   `NavHost` resolves to the shared fade spec, and none of its transitions uses an offset or a
   scale; a push, a pop and a tab-to-tab change all run the same fade)*
+  Revised 2026-12-19 by spec 30 LK-74..76: the shared fade through is now 200ms in all
+  (70ms out, 130ms in) with the incoming page scaling from 0.98 (LK-74); a row that opens
+  its own page grows into it (LK-75); Profile and Settings subpages and the setup steps
+  move on the shared X axis (LK-76). Every other page change keeps the one fade through.
   Implementation: all six NavHost transitions and Profile, Dashboard and My Foods detail
   switches share the 90/150 ms fade-through. Reduced motion disables it; the preview uses
   an inert outgoing snapshot. CI and device acceptance pending.
