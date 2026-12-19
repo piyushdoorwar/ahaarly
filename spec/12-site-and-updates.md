@@ -269,7 +269,8 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 
 - UP-14 **Every new version is a required update (operator 2026-12-19). Replaces UP-13 2's
   24-hour cadence, UP-13 3 (the flexible banner, Later and Restart) and UP-13 5's flexible
-  statuses; UP-13 1, 4, 6 and 7 stand. Planned, built with this change.** "I don't want
+  statuses; UP-13 1, 4, 6 and 7 stand. Implemented 2026-12-19; CI passed, device acceptance
+  pending.** "I don't want
   people who are running the app 10 versions behind and then the API becomes backward
   incompatible. Every time we do an update, they get a pop-up to update and they have to go
   through that."
