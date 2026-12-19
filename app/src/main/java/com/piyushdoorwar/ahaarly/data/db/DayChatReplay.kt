@@ -4,6 +4,7 @@ import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.barcode.PhotoProductLookup
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.MealPlanning
+import com.piyushdoorwar.ahaarly.core.chat.PhotoReplay
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.model.SavedFoodEvidence
@@ -132,7 +133,7 @@ internal class DayChatReplay(
         })
     }
 
-    /** CL-09a / APP-21: keep full image bytes only on the latest turn; earlier turns replay a lightweight marker. */
+    /** CL-09a, CL-09c: image bytes go only with the latest turn; earlier photos replay a text marker. */
     fun replay(history: List<ChatMessage>, retention: Int): List<JsonObjectMessage> {
         val hasMissing = history.any { turn -> turn.apiImagePaths().any { !photos.file(it).isFile } }
         val replayBlocks = Lookups.redactHealthResultsForReplay(
@@ -156,10 +157,10 @@ internal class DayChatReplay(
                     JsonArray(listOf(RequestPlan.text(description)))
                 }
                 turn.role == "user" -> {
-                    val hydrated = files.map { file ->
-                        if (!file.isFile) return@map RequestPlan.text("[photo removed]")
-                        imageBlock(file)
-                    }
+                    val latest = index == history.lastIndex
+                    val present = files.map(File::isFile)
+                    val hydrated = PhotoReplay.images(latest, present) { imageBlock(files[it]) } +
+                        PhotoReplay.note(latest, present)
                     // The first retained user turn cannot reference a tool from a dropped exchange.
                     val safeBlocks = if (hasMissing || index == 0) {
                         blocks.filter { it.jsonObject.field("type") != "tool_result" }
