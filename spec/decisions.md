@@ -2730,3 +2730,18 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   pages only; if the operator still dislikes the slide next to the bottom bar, LK-76 is the
   one to undo.
 - Terms impact: none (presentation only). Architecture: none.
+
+## 2026-12-19 How LK-54..82 were built, and what was approximated
+
+- The operator asked for LK-54..82 to be built in the preview and the app together, straight
+  to main in small commits, and will check the preview and the tests locally before a release.
+- Decisions made while building: the celebration (LK-63, LK-80) is drawn in Compose and CSS
+  (twelve theme-coloured dots, 600ms, once per phone), so no Lottie dependency or file is
+  added; LK-82 allows up to two Lottie files but requires none. A filled bookmark (IC-01's
+  fill 1) is fetched by `scripts/fetch_icons.py`, which now accepts `<symbol>_fill1`. The
+  moments that play once per phone keep a local flag that is not backed up.
+- Approximations, listed in spec 30 under LK-82: the LK-66 and LK-70 photo moves use scale
+  and fade rather than shared bounds; LK-75 does not follow the predictive back drag; LK-77
+  native sheets keep Material's timing; LK-80 covers vouchers only until Play credit packs
+  exist. Each can be tightened after the phone check.
+- Terms impact: none (presentation and haptics only). Architecture: none.

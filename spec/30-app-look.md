@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, spec only: preview and native pending; LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately)
+Status: Approved (LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, both implemented in the preview and native on 2026-12-19 (JVM and preview tests passed; device acceptance pending; approximations listed under LK-61 and LK-82); LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -709,8 +709,11 @@ title. Where an earlier requirement disagrees, these win and the earlier text is
   animation.
 
 Preview first (LK-25): apply LK-54..61 in `ui-preview/` and check light and dark, 360 and
-600dp widths and large text before Compose. Spec only on 2026-12-19; preview and native
-implementation pending.
+600dp widths and large text before Compose.
+Implementation (2026-12-19): LK-54..61 built in the preview and native together, as the operator
+asked, with source and unit tests per rule. The seeded demo meal carries a sample photo for
+LK-60, so a saved preview state needs Reset demo to show it. Device acceptance pending: light
+and dark, 360 and 600dp, large text and TalkBack on a phone.
 Terms impact: none. These are presentation rules: no new feature, data flow, AI output or
 third-party service. LK-60 shows a photo the user already took and keeps on the phone.
 Architecture impact: none (ARCH-01).
@@ -853,7 +856,19 @@ photos and rows) and DESIGN.md's line against reward animations (one celebration
 LK-80 and one at the end of setup).
 
 Preview first (LK-25): the operator tries LK-62..82 in `ui-preview/` and may undo some
-before Compose. Spec only on 2026-12-19; preview and native implementation pending.
+before Compose.
+Implementation (2026-12-19): built in the preview and native together, as the operator asked.
+Approximations, to judge on a phone: LK-66 photos fade into the bubble (no shared element);
+LK-70 the captured photo lands with a scale and fade from its slot, not true shared bounds;
+LK-75 applies to a My Foods food and the Dashboard Nutrition and Drinks pages (a Food log
+entry opens a sheet), and Back shrinks the page on commit rather than following the
+predictive back drag; LK-76 covers Profile and Settings subpages and the setup steps (no day
+arrows exist yet); LK-77 native sheets keep Material's own sheet timing and drag, the
+preview follows the tokens; LK-80 covers vouchers (Play credit packs are not built) and the
+preview has no successful voucher to show the check and celebration; the LK-80 and LK-63
+celebration is drawn in Compose and CSS, so no Lottie file is used; the preview has no
+removal animation for LK-69. Device acceptance pending, including LK-82's frame timing on a
+low-end phone and the haptics.
 Terms impact: none. Presentation and haptics only; no new feature, data flow, AI output or
 third-party service, and the Lottie files are bundled assets.
 Architecture impact: none (ARCH-01).
