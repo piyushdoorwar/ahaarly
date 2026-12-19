@@ -343,6 +343,18 @@ const PreviewDemo = (() => {
   const viewerBackdrop = (drag, height) => Math.max(0, Math.min(1, 1 - Math.abs(drag) / height));
   const viewerDismisses = (drag, height) => Math.abs(drag) > height / 3;
   // LK-69: true once for a row id that appears after its list was first drawn.
+  // LK-80: the ring sweeps only when credits rise; a drop, the first value and reduced motion move at once.
+  function creditsSweeps(from, to, motion) {
+    return Boolean(motion) && from != null && to != null && to > from;
+  }
+  // LK-80: one small horizontal shake, 3 cycles of 4px that settle back to the start.
+  function shakeFrames(amplitude = 4, cycles = 3, steps = 12) {
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      const x = amplitude * Math.sin(2 * Math.PI * cycles * t) * (1 - t);
+      return { translate: (Math.abs(x) < 1e-9 ? 0 : Math.round(x * 100) / 100) + "px 0" };
+    });
+  }
   // LK-73: the filled bookmark fades in only when this row was drawn outlined before.
   function glyphFilling(drawn, key, name) {
     const before = drawn.get(key);
@@ -820,7 +832,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

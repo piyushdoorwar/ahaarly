@@ -18,6 +18,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.piyushdoorwar.ahaarly.core.credits.CreditsRing
 import com.piyushdoorwar.ahaarly.core.credits.CreditsRingState
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -53,6 +55,9 @@ internal fun CreditsRingButton(ring: CreditsRing, onClick: () -> Unit, modifier:
     val track = if (ring.state == CreditsRingState.None) colors.danger else colors.border
     // Fixed size: 10dp of text whatever the font scale, since the label carries the meaning.
     val numberSize = with(LocalDensity.current) { 10.dp.toSp() }
+    // LK-80: when credits are added the ring sweeps from the old share to the new one while the
+    // figure counts up (600ms, standard). A drop as credits are used moves at once.
+    val shown = rememberCreditsSweep(ring.percent)
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(ring.label) } },
@@ -71,15 +76,34 @@ internal fun CreditsRingButton(ring: CreditsRing, onClick: () -> Unit, modifier:
                     val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
                     val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
                     drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
-                    val percent = ring.percent ?: 0
-                    if (percent > 0) drawArc(tone, -90f, 360f * percent / 100f, useCenter = false, topLeft = topLeft,
+                    val percent = if (ring.percent == null) 0f else shown.value
+                    if (percent > 0f) drawArc(tone, -90f, 360f * percent / 100f, useCenter = false, topLeft = topLeft,
                         size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
                 }
                 ring.percent?.let {
-                    Text(it.toString(), color = tone, fontSize = numberSize, fontWeight = FontWeight.SemiBold,
+                    Text(shown.value.roundToInt().toString(), color = tone, fontSize = numberSize, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, softWrap = false)
                 }
             }
         }
     }
+}
+
+/** LK-80: a rise sweeps over 600ms; a fall, the first value and motion off move at once. */
+internal fun creditsSweeps(from: Float?, to: Float, motion: Boolean): Boolean = motion && from != null && to > from
+
+@Composable
+private fun rememberCreditsSweep(percent: Int?): androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D> {
+    val motion = com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled()
+    val shown = remember { androidx.compose.animation.core.Animatable((percent ?: 0).toFloat()) }
+    var last by remember { androidx.compose.runtime.mutableStateOf<Float?>(percent?.toFloat()) }
+    androidx.compose.runtime.LaunchedEffect(percent) {
+        val target = (percent ?: return@LaunchedEffect).toFloat()
+        val sweeps = creditsSweeps(last, target, motion)
+        last = target
+        if (sweeps) shown.animateTo(target, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(
+            com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.CREDITS))
+        else shown.snapTo(target)
+    }
+    return shown
 }

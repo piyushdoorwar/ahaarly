@@ -152,6 +152,18 @@ function landing(src) {
   ui.landingPhotos = list.filter(item => item !== src);
   return true;
 }
+// LK-80: the credits ring's last drawn share, so only a rise sweeps.
+let ringShown = null;
+// LK-80: a refused voucher code shakes the field once (3 cycles, 4px, 300ms); the phone adds the reject haptic.
+let voucherShaken = null;
+function shakeVoucher() {
+  const at = ui.page === "redeemVoucher" ? ui.data?.voucherErrorAt : null;
+  if (!at || at === voucherShaken) return;
+  voucherShaken = at;
+  const input = app.querySelector('input[name="voucherCode"]');
+  if (!input || Motion.reduced()) return;
+  input.animate(V.shakeFrames(), { duration: Motion.ms.sheet, easing: "linear" });
+}
 // LK-72, LK-77: the open sheet slides away, then the action runs; never during reduced motion.
 let leavingSheet = false;
 function leaveSheet(action, highlight = false) {
@@ -727,9 +739,23 @@ function block(d) {
         for (const [k, v] of Object.entries({ cx: 14, cy: 14, r: 12.5, pathLength: 100, class: cls })) c.setAttribute(k, String(v));
         svg.append(c); return c; };
       circle("credits-ring-track");
-      if (d.percent > 0) circle("credits-ring-arc").setAttribute("stroke-dasharray", d.percent + " 100");
+      const arc = d.percent > 0 ? circle("credits-ring-arc") : null;
+      arc?.setAttribute("stroke-dasharray", d.percent + " 100");
+      // LK-80: when credits are added the ring sweeps up from the old share and the figure counts up (600ms).
+      const from = ringShown; ringShown = d.percent;
+      const sweeps = V.creditsSweeps(from, d.percent, !Motion.reduced());
       const button = act("icon-button credits-ring " + d.state, d.label, d.action,
         [svg, d.percent != null && el("span", "credits-ring-value", String(d.percent))]);
+      if (sweeps) {
+        arc?.animate([{ strokeDasharray: from + " 100" }, { strokeDasharray: d.percent + " 100" }], { duration: Motion.ms.credits, easing: Motion.ease.standard });
+        const value = button.querySelector(".credits-ring-value"), start = performance.now();
+        const step = now => {
+          const t = Math.min(1, (now - start) / Motion.ms.credits);
+          if (value) value.textContent = String(Math.round(from + (d.percent - from) * t));
+          if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
       bindIconTooltip(button, d.label);
       return button;
     }
@@ -1337,6 +1363,7 @@ function draw() {
   countUpTotals();
   growPhoto();
   drawnOverlay = ui.modal?.id || null;
+  shakeVoucher();
   if (pendingFocus) {
     const requested = pendingFocus;
     pendingFocus = null;
@@ -2532,7 +2559,7 @@ function dispatch(action) {
         (ui.data?.termsAccepted||ui.data?.voucherTermsChecked)){
         const owner=ui.data;owner.voucherBusy=true;owner.voucherError="";draw();
         setTimeout(()=>{if(ui.page==="redeemVoucher"&&ui.data===owner){
-          owner.voucherBusy=false;owner.voucherError="This code can't be used";draw();
+          owner.voucherBusy=false;owner.voucherError="This code can't be used";owner.voucherErrorAt=Date.now();draw();
         }},350);
       }
       break;

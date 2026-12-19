@@ -119,3 +119,15 @@ test("LK-79 a committed backup fills to the end, then the button returns with a 
   assert.match(views,/ui\.backupDone \? node\("structured", \{ className: "backup-done" \}/);
   assert.match(css,/\.backup-done \.icon \{ animation: check-draw var\(--motion-sheet\)/);
 });
+
+test("LK-80 a refused code shakes 3 cycles of 4px and the credits ring sweeps only on a rise",()=>{
+  const V=require("./demo.js"),app=read("app.js"),frames=V.shakeFrames();
+  assert.equal(frames[0].translate,"0px 0");assert.equal(frames.at(-1).translate,"0px 0");
+  assert.ok(frames.every(f=>Math.abs(parseFloat(f.translate))<=4));
+  assert.equal(V.creditsSweeps(20,80,true),true);
+  assert.equal(V.creditsSweeps(80,79,true),false);
+  assert.equal(V.creditsSweeps(null,80,true),false);
+  assert.equal(V.creditsSweeps(20,80,false),false);
+  assert.match(app,/duration: Motion\.ms\.credits, easing: Motion\.ease\.standard/);
+  assert.match(app,/input\.animate\(V\.shakeFrames\(\), \{ duration: Motion\.ms\.sheet/);
+});

@@ -2,6 +2,8 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -27,6 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.shakeOn
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
@@ -62,6 +67,23 @@ internal fun VoucherRedemptionScreen(
         if (redemption.termsVersionConflict) termsCheckedState.value = false
     }
     BackHandler(enabled = pending) {}
+    // LK-80: a redeemed voucher confirms with the haptic and a drawn check; the first one on this
+    // phone also plays the small celebration. A refused code shakes the field with the reject haptic.
+    val haptics = com.piyushdoorwar.ahaarly.ui.components.rememberCommitHaptics()
+    val moments = com.piyushdoorwar.ahaarly.ui.components.rememberFirstMoments()
+    var celebrate by remember { mutableStateOf(false) }
+    val tick = remember { androidx.compose.animation.core.Animatable(1f) }
+    val motion = com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled()
+    LaunchedEffect(redemption.receipt) {
+        if (redemption.receipt == null) return@LaunchedEffect
+        haptics.confirm()
+        celebrate = moments.claim("first_voucher_redemption")
+        if (motion) {
+            tick.snapTo(0f)
+            tick.animateTo(1f, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.inPlace(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SHEET))
+        }
+    }
+    LaunchedEffect(redemptionError) { if (redemptionError != null) haptics.reject() }
 
     SettingsPage(
         title = "Redeem voucher",
@@ -83,7 +105,13 @@ internal fun VoucherRedemptionScreen(
                         (!needsTerms || termsChecked)
                     ),
             ) {
-                Text(if (pending) "Redeeming…" else if (redemption.receipt != null) "Done" else "Redeem")
+                Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                    if (pending) com.piyushdoorwar.ahaarly.ui.components.ActivityProgress(
+                        Modifier.size(18.dp), LocalAhaarlyColors.current.onPrimary)
+                    else if (redemption.receipt != null) com.piyushdoorwar.ahaarly.ui.components.SaveTick(
+                        tick.value, LocalAhaarlyColors.current.onPrimary)
+                    Text(if (pending) "Redeeming…" else if (redemption.receipt != null) "Done" else "Redeem")
+                }
             }
         },
         groupSpacing = AhaarlySpacing.xl,
@@ -106,7 +134,7 @@ internal fun VoucherRedemptionScreen(
                         onValueChange = {
                             vm.updateVoucherCode(it)
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().shakeOn(redemptionError),
                         colors = ahaarlyOutlinedFieldColors(),
                         label = { Text("Voucher code") },
                         singleLine = true,
@@ -171,7 +199,12 @@ internal fun VoucherRedemptionScreen(
             }
         }
         redemption.receipt?.let { receipt ->
-            item { VoucherRedemptionReceiptCard(receipt) }
+            item {
+                Box {
+                    VoucherRedemptionReceiptCard(receipt)
+                    com.piyushdoorwar.ahaarly.ui.components.Celebration(celebrate, Modifier.matchParentSize())
+                }
+            }
         }
     }
 }
