@@ -189,8 +189,8 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   update the other. *(test: neither flavor's merged manifest has `REQUEST_INSTALL_PACKAGES`
   or an install-result receiver)*
 
-- UP-12 **The in-app GitHub download is removed (operator 2026-12-19). Decided, not built
-  yet: the code still has the updater until this is implemented.** Play updates the
+- UP-12 **The in-app GitHub download is removed (operator 2026-12-19). Implemented
+  2026-12-19; CI and device acceptance pending.** Play updates the
   app (UP-13). The `site` flavor no longer checks `latest.json`, downloads an APK or installs
   one. Scope of the change:
   1. Remove the update banner, **Check for updates** and the automatic-check switch in
@@ -212,7 +212,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   manifest parser or APK installer remains in either flavor; the `426` notice opens the right
   place per flavor.)*
 
-- UP-13 **Decided 2026-12-19, not built yet (built with UP-12): the `play` flavor offers the update
+- UP-13 **Decided 2026-12-19, implemented with UP-12 (CI and device acceptance pending): the `play` flavor offers the update
   inside the app through Google Play's In-App Updates API.** I installed from Play, saw no
   update option, and the update arrives only when I open the Play Store. The `play` flavor
   asks Play whether a newer version exists and, if so, lets me update without leaving Ahaarly.

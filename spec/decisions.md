@@ -2610,3 +2610,25 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   (`demo.js`, `app.js`, `management-review.test.js`); the label reply already reads "Read
   from label" in the app and only the preview adds the sentence. Terms impact: none.
   Architecture impact: none. Not built yet.
+
+## 2026-12-19 Built: Play in-app updates, GitHub download removed, quiet local replies (UP-12, UP-13, MP-73)
+
+- Built on main: UP-12 removes the site updater (banner, Check for updates, automatic-check
+  switch, install receiver, `REQUEST_INSTALL_PACKAGES`, manifest and APK URL parsing and their
+  tests and preview fixtures). `BackendVersionGate` keeps only the API `426`. UP-13 adds
+  `com.google.android.play:app-update` 2.1.0 (latest stable on the official In-App Updates
+  release notes, checked 2026-12-19) as a `playImplementation` dependency; the due check,
+  per-version dismissal, route choice, status copy and the flow live in `core/update` behind
+  a Play wrapper interface, tested with a fake. The Android RL-27 test of the release manifest
+  is removed with the parser; the fixture stays for the backend.
+- Required update: the **Update required** notice runs Play's immediate flow when its
+  **Update** button is pressed, rather than starting it as soon as the notice appears, so a
+  sign-in or barcode screen is not taken over without a tap. Open to change if the operator
+  wants it to start on its own.
+- MP-73: the four local replies are stored as the new lines and drawn with the LK-10 done
+  glyph; old stored sentences draw the same line without a migration.
+- Terms impact: section 10 names Google Play as the source of app updates (editorial, no
+  version change). Privacy Policy: the Update check section becomes App updates. The site
+  home page drops the website-build update copy. Architecture: platform diagram and README
+  show the on-device Google Play boundary; the website no longer serves an updater.
+

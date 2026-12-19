@@ -149,8 +149,9 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   approved nutrition to Health Connect and, with read permission, checks its own writes
   and reads nutrition for the day on screen (HC-13 to HC-17). Data read from Health
   Connect for the dashboard stays on the device. The user can also enable writes of
-  reviewed hydration entries (DH-16). Once a day the app reads a small version file from the Ahaarly site to
-  check for updates (can be turned off) and downloads updates from the same site. No ads,
+  reviewed hydration entries (DH-16). Updates come from Google Play on the phone through
+  Play's in-app update (UP-13); the app sends nothing to Ahaarly for them and no longer reads
+  a version file or downloads an APK itself (UP-12). No ads,
   and no third-party advertising or tracking SDKs.
   - **Account (GA-01..GA-06):** sign-in with a verified Google account is required. The
     Ahaarly server (AWS, behind Cloudflare) stores the Google account ID, email, name,
@@ -235,7 +236,8 @@ official release pages for the current stable version and pin it in
   serialises and parses them, the backend accepts and produces them. A field renamed or
   dropped on one side fails CI on that side. *(test)*
   Shared fixtures live in `app/src/test/resources/contracts/`, including auth/profile,
-  catalog/report/deletion operations, the public release manifest and Android telemetry
+  catalog/report/deletion operations, the public release manifest (read by the backend
+  tests only since the app stopped parsing it, UP-12) and Android telemetry
   (the Worker consumes the telemetry fixture). Server-generated IDs and timestamps are
   checked for their wire types before normalization; no real account or food data is used.
 - RL-28 **Health Connect sync and the repositories that hold user data are tested.**
