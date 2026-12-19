@@ -766,7 +766,9 @@ function block(d) {
       const from = ringShown; ringShown = d.percent;
       const sweeps = V.creditsSweeps(from, d.percent, !Motion.reduced());
       const button = act("icon-button credits-ring " + d.state, d.label, d.action,
-        [svg, d.percent != null && el("span", "credits-ring-value", String(d.percent))]);
+        [svg, d.percent != null && el("span", "credits-ring-value", String(d.percent)),
+          // HA-48: a waiting voucher adds a small accent dot; the label says it too.
+          d.waiting && el("span", "credits-ring-dot")]);
       if (sweeps) {
         arc?.animate([{ strokeDasharray: from + " 100" }, { strokeDasharray: d.percent + " 100" }], { duration: Motion.ms.credits, easing: Motion.ease.standard });
         const value = button.querySelector(".credits-ring-value"), start = performance.now();
@@ -2430,6 +2432,15 @@ function startOnboarding(step=1,facts={}){
   onb=O.preSatisfy(onb,facts);
   ui.onbReaderScroll=0;ui.page="onboarding";ui.history=[];setOnb(onb);enterStep();
 }
+// HA-48 / LK-80: a redeemed waiting voucher adds a lot, leaves the list and lets the ring sweep up.
+function grantWaitingVoucher(voucher){
+  const summary=Object.hasOwn(ui,"creditsSummary")&&ui.creditsSummary?ui.creditsSummary:V.creditsFixture(ui.mode);
+  const micro=voucher.credits*1e6;
+  ui.creditsSummary={...summary,termsAccepted:true,balanceMicro:(summary?.balanceMicro||0)+micro,
+    lots:[...(summary?.lots||[]),{initialMicro:micro,remainingMicro:micro}],
+    waitingVouchers:V.waitingVouchers(summary).filter(v=>v.id!==voucher.id)};
+  return "Voucher redeemed. "+voucher.credits+" credits added.";
+}
 function enterStep(){
   clearTimeout(ui.onbTimer);
   const onb=ui.onboarding;if(!onb||O.stepKey(onb)!=="credits"||onb.credits.state!=="new")return;
@@ -2505,10 +2516,11 @@ function onbAction(id,a,b){
       setOnb({...cur,backup:{state:"restored",error:""}});}); return true;
     case "onbFresh": setOnb({...onb,backup:{state:"on",error:""}}); return true;
     case "onbRedeem": {
-      const code=String(ui.modal?.draft?.code||"").trim();if(!code)return true;
+      const code=String(ui.modal?.draft?.code||"").trim();const waiting=ui.modal?.data?.voucher;if(!code&&!waiting)return true;
       close(true);
       simulate("onbRedeem",online=>{const cur=ui.onboarding;
         if(!online){notify("Couldn't redeem. Check your connection and retry.");return;}
+        if(waiting)grantWaitingVoucher(waiting);
         setOnb({...cur,credits:{...cur.credits,state:"loaded",redeemed:true}});});
       return true;
     }
@@ -2577,12 +2589,23 @@ function dispatch(action) {
     case "toggleVoucherTerms":
       if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy){ui.data.voucherTermsChecked=!!a;draw();}
       break;
+    case "redeemWaiting": {
+      // HA-48: Redeem on a waiting voucher opens the subpage for it; with the Terms accepted the tap is the redemption.
+      const summary=Object.hasOwn(ui,"creditsSummary")&&ui.creditsSummary?ui.creditsSummary:V.creditsFixture(ui.mode);
+      const accepted=Boolean(summary?.termsAccepted);
+      go("redeemVoucher",{termsAccepted:accepted,currentTermsVersion:"2026-12-16",voucher:a});
+      if(accepted)dispatch(["redeemVoucher"]);
+      break;
+    }
     case "redeemVoucher":
-      if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy&&
+      if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy&&!ui.data?.voucherSuccess&&
         (ui.data?.termsAccepted||ui.data?.voucherTermsChecked)){
         const owner=ui.data;owner.voucherBusy=true;owner.voucherError="";draw();
         setTimeout(()=>{if(ui.page==="redeemVoucher"&&ui.data===owner){
-          owner.voucherBusy=false;owner.voucherError="This code can't be used";owner.voucherErrorAt=Date.now();draw();
+          owner.voucherBusy=false;
+          if(owner.voucher&&ui.mode!=="offline"){owner.voucherSuccess=grantWaitingVoucher(owner.voucher);}
+          else{owner.voucherError=owner.voucher?"Couldn't redeem the voucher. Retry when online.":"This code can't be used";owner.voucherErrorAt=Date.now();}
+          draw();
         }},350);
       }
       break;

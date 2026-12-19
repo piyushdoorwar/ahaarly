@@ -1017,12 +1017,15 @@ const Ahaarly = (() => {
       }
       case "credits": {
         const c = O.creditsView(onb);
+        // HA-48 / ON-08: a voucher assigned to this account's email shows here once credits load.
+        const waiting = c.state === "loaded" && !onb.credits.redeemed ? waitingVouchers(visibleCredits(ui))[0] : null;
         body = [t("AI credits", "large"),
           t("Estimates from chat use credits. Logging by hand, My Foods and barcode lookups work without them.", "bodyLarge"),
           t("New accounts start with none. If you have a voucher, redeem it now.", "bodyMedium", "muted"),
-          c.text && node("status", { text: c.text, state: c.state === "loading" ? "running" : c.state === "unavailable" ? "waiting" : "done", live: true })];
+          waiting ? node("status", { text: "A voucher for " + waiting.credits + " credits is waiting for you.", state: "done", live: true })
+            : c.text && node("status", { text: c.text, state: c.state === "loading" ? "running" : c.state === "unavailable" ? "waiting" : "done", live: true })];
         footer = onb.credits.redeemed ? [go("Continue", ["onbDone", "done"])]
-          : [go("Redeem voucher", open("redeemOnb")), go("Skip", ["onbSkip"], "text")];
+          : [go("Redeem voucher", open("redeemOnb", waiting ? { voucher: waiting } : undefined)), go("Skip", ["onbSkip"], "text")];
         break;
       }
       default:
@@ -1066,14 +1069,25 @@ const Ahaarly = (() => {
     if (!summary || !Number.isFinite(summary.balanceMicro)) return { state: "unknown", percent: null, label: "Credits, not loaded. Open Credits" };
     const granted = (summary.lots || []).filter(l => l.remainingMicro > 0).reduce((n, l) => n + (Number(l.initialMicro) || 0), 0);
     const percent = granted > 0 && summary.balanceMicro > 0 ? Math.max(0, Math.min(100, Math.floor(summary.balanceMicro * 100 / granted))) : 0;
-    if (percent <= 0 || summary.balanceMicro <= 0) return { state: "none", percent: 0, label: "Credits: none left. Open Credits" };
-    if (percent <= 10) return { state: "low", percent, label: "Credits: " + percent + "% left, running low. Open Credits" };
-    return { state: "ok", percent, label: "Credits: " + percent + "% left. Open Credits" };
+    // HA-48 / NV-12: a voucher assigned to this account adds a dot and a word to the label.
+    const waiting = waitingVouchers(summary).length > 0;
+    const more = waiting ? ", voucher waiting" : "";
+    if (percent <= 0 || summary.balanceMicro <= 0) return { state: "none", percent: 0, waiting, label: "Credits: none left" + more + ". Open Credits" };
+    if (percent <= 10) return { state: "low", percent, waiting, label: "Credits: " + percent + "% left, running low" + more + ". Open Credits" };
+    return { state: "ok", percent, waiting, label: "Credits: " + percent + "% left" + more + ". Open Credits" };
   }
+  // HA-48: vouchers assigned to the signed-in account's email, soonest redeem-by first.
+  const waitingVouchers = summary => Array.isArray(summary?.waitingVouchers) ? summary.waitingVouchers : [];
+  const IST_DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const voucherLine = v => "Lasts " + v.validityDays + " days after you redeem it. Redeem by " + IST_DATE.format(new Date(v.redeemBy)) + ".";
+  const waitingCount = n => n === 1 ? "1 voucher waiting" : n + " vouchers waiting";
   // Preview fixtures for the ring's states, chosen with the Connections control.
   const creditsFixture = mode => mode === "credits-unknown" || mode === "offline" ? null : ({
     "credits-low": { balanceMicro: 16000000, lots: [{ initialMicro: 200000000, remainingMicro: 16000000 }] },
-    "credits-none": { balanceMicro: 0, lots: [] }
+    "credits-none": { balanceMicro: 0, lots: [] },
+    // HA-48: one voucher assigned to this account, with the Terms already accepted so one tap redeems it.
+    "credits-voucher": { balanceMicro: 125000000, termsAccepted: true, lots: [{ initialMicro: 200000000, remainingMicro: 125000000 }],
+      waitingVouchers: [{ id: "waiting-1", credits: 100, validityDays: 60, redeemBy: "2027-03-19T18:29:59Z", codeLast4: "7KQ2" }] }
   })[mode] ?? { balanceMicro: 125000000, lots: [{ initialMicro: 200000000, remainingMicro: 125000000 }] };
   const rememberedCredits = (cache, owner, incoming) =>
     !owner ? null : incoming ? { owner, summary: incoming } : cache?.owner === owner ? cache : null;
@@ -1299,7 +1313,7 @@ const Ahaarly = (() => {
       }
       case "settings": return screen("Settings", [
         section("Connections", node("structured", { className: "settings-navigation" }, [
-          link("Credits", "Hosted AI balance", go("credits"), "", "dashboard"),
+          link("Credits", waitingVouchers(visibleCredits(ui)).length ? waitingCount(waitingVouchers(visibleCredits(ui)).length) : "Hosted AI balance", go("credits"), "", "dashboard"),
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
           link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
@@ -1327,6 +1341,11 @@ const Ahaarly = (() => {
       case "credits": { const summary = visibleCredits(ui); return screen("Credits", [
         statusCard(statusHeading("Available balance", summary ? Math.max(0, Math.floor(summary.balanceMicro / 1e6)) + " credits" : "Not loaded"),
           infoNote("Credits are Ahaarly's unit and have no cash value.")),
+        // HA-48: vouchers assigned to this account wait below the balance, each with its own Redeem.
+        waitingVouchers(summary).length > 0 && section("Waiting for you", waitingVouchers(summary).map(v =>
+          node("structured", { className: "waiting-voucher" }, [
+            col(t(v.credits + " credits", "bodyMedium"), t(voucherLine(v), "bodyMedium", "muted")),
+            button("Redeem", ["redeemWaiting", v], "secondary")]))),
         button("Redeem voucher", ["go", "redeemVoucher", {
           termsAccepted: false, currentTermsVersion: "2026-12-16"
         }], "primary", true),
@@ -1353,18 +1372,24 @@ const Ahaarly = (() => {
         const needsTerms = !data.termsAccepted;
         const checked = Boolean(data.voucherTermsChecked);
         const error = data.voucherError;
+        const waiting = data.voucher;
+        const done = Boolean(data.voucherSuccess);
         return screen("Redeem voucher", [
-          t("Enter your voucher code.", "bodyMedium", "muted"),
-          {...field("Voucher code", "voucherCode", ui.fields?.voucherCode || ""),
+          // HA-48: a waiting voucher shows its credits and dates in place of the code field.
+          waiting ? card(t(waiting.credits + " credits", "title"), t(voucherLine(waiting), "bodyMedium", "muted"))
+            : t("Enter your voucher code.", "bodyMedium", "muted"),
+          !waiting && {...field("Voucher code", "voucherCode", ui.fields?.voucherCode || ""),
             disabled: Boolean(data.voucherBusy)},
           needsTerms && node("voucherTermsConsent", {
             checked, disabled: Boolean(data.voucherBusy)
           }),
           needsTerms && link("Read the updated Terms of Service", "", open("terms"), "", "info"),
           error && t(error, "bodyMedium", "warning"),
-          data.voucherSuccess && statusLine(data.voucherSuccess, "done"),
-          button(data.voucherBusy ? "Redeeming…" : "Redeem",
-            data.voucherBusy || (needsTerms && !checked) ? null : ["redeemVoucher"],
+          // LK-80: the receipt confirms with a drawn check; the first redemption on this device celebrates once.
+          done && node("structured", { className: "celebration-host" }, [statusLine(data.voucherSuccess, "done"),
+            node("celebration", { moment: "first_voucher_redemption" })]),
+          button(data.voucherBusy ? "Redeeming…" : done ? "Done" : "Redeem",
+            done ? ["back"] : data.voucherBusy || (needsTerms && !checked) ? null : ["redeemVoucher"],
             "primary", true)
         ], {...opts, className:"settings-subpage"});
       }
@@ -1597,7 +1622,10 @@ const Ahaarly = (() => {
         row("end", button("Cancel", ["onbDrive", false], "text"), button("Allow", ["onbDrive", true]))], "alert", { noOutside: true });
       case "leaveSetup": return modal("Leave setup?", [t("You'll be signed out. Nothing is saved until you agree to the Terms."),
         row("end", button("Stay", ["close"], "text"), button("Leave", ["onbLeaveConfirm"], "danger"))]);
-      case "redeemOnb": return modal("Redeem voucher", [field("Voucher code", "code", draft.code || "", "text"),
+      case "redeemOnb": return data.voucher ? modal("Redeem voucher", [
+          card(t(data.voucher.credits + " credits", "title"), t(voucherLine(data.voucher), "bodyMedium", "muted")),
+          row("end", button("Cancel", ["close"], "text"), button("Redeem", ["onbRedeem"]))])
+        : modal("Redeem voucher", [field("Voucher code", "code", draft.code || "", "text"),
         t("Any code works in this preview.", "label", "muted"),
         row("end", button("Cancel", ["close"], "text"), button("Redeem", String(draft.code || "").trim() ? ["onbRedeem"] : null))]);
       case "termsDeclined": return modal("Not now",[
@@ -2229,7 +2257,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, onboarding: O, onboardingPage, creditsRing, creditsFixture, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, onboarding: O, onboardingPage, creditsRing, creditsFixture, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
