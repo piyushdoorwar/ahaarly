@@ -136,6 +136,68 @@ function enterRow(node, id) {
   if (id && V.rowEntering(rowsSeen, ui.page + ":" + state.date, id)) node.classList.add("row-enter");
   return node;
 }
+// LK-70: a photo just taken or chosen lands in its composer slot once.
+function landing(src) {
+  const list = ui.landingPhotos || [];
+  if (!list.includes(src)) return false;
+  ui.landingPhotos = list.filter(item => item !== src);
+  return true;
+}
+// LK-71: grow the viewer from its thumbnail, shrink it back on close, and drag down to dismiss.
+function photoParts() {
+  const overlay = app.querySelector(".overlay.photo-view");
+  return { overlay, image: overlay?.querySelector(".sample-photo"), viewport: overlay?.querySelector(".photo-viewport") };
+}
+function flipFrom(image, origin) {
+  const to = image.getBoundingClientRect();
+  if (!origin || !to.width || !to.height) return null;
+  const scale = origin.width / to.width;
+  return "translate(" + (origin.left + origin.width / 2 - (to.left + to.width / 2)) + "px, " + (origin.top + origin.height / 2 - (to.top + to.height / 2)) + "px) scale(" + scale + ")";
+}
+function growPhoto() {
+  const { overlay, image, viewport } = photoParts();
+  if (!overlay || !image) return;
+  if (viewport && !viewport.dataset.drag) {
+    viewport.dataset.drag = "";
+    let start = null, offset = 0;
+    viewport.addEventListener("pointerdown", event => { if (ui.zoom === 1 && event.isPrimary) start = event.clientY; });
+    viewport.addEventListener("pointermove", event => {
+      if (start == null) return;
+      offset = event.clientY - start;
+      image.style.translate = "0 " + offset + "px";
+      overlay.style.backgroundColor = "rgb(0 0 0 / " + V.viewerBackdrop(offset, overlay.clientHeight) + ")";
+    });
+    const end = () => {
+      if (start == null) return;
+      start = null;
+      if (V.viewerDismisses(offset, overlay.clientHeight)) { dispatch(["close"]); return; }
+      image.style.transition = "translate " + Motion.ms.card + "ms " + Motion.ease.standard;
+      image.style.translate = "0 0"; overlay.style.backgroundColor = "";
+      setTimeout(() => { image.style.transition = ""; }, Motion.ms.card);
+      offset = 0;
+    };
+    for (const name of ["pointerup", "pointercancel", "pointerleave"]) viewport.addEventListener(name, end);
+  }
+  if (!ui.photoGrow) return;
+  ui.photoGrow = false;
+  const kind = Motion.choose("shared", { reducedMotion: Motion.reduced(), lowEndDevice: Motion.lowEnd() });
+  if (kind === "none") return;
+  const from = kind === "shared" && flipFrom(image, ui.photoOrigin);
+  overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Motion.ms.sheet, easing: Motion.ease.enter });
+  if (from) image.animate([{ transform: from }, { transform: "none" }], { duration: Motion.ms.sheet, easing: Motion.ease.enter });
+}
+function shrinkPhoto() {
+  const { overlay, image } = photoParts();
+  if (!overlay || !image || overlay.dataset.closing || Motion.reduced()) return false;
+  overlay.dataset.closing = "";
+  const kind = Motion.choose("shared", { lowEndDevice: Motion.lowEnd() });
+  const to = kind === "shared" && flipFrom(image, ui.photoOrigin);
+  const done = () => { ui.photoOrigin = null; close(); draw(); };
+  overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Motion.ms.sheet, easing: Motion.ease.exit, fill: "forwards" });
+  (to ? image.animate([{ transform: "none" }, { transform: to }], { duration: Motion.ms.sheet, easing: Motion.ease.exit, fill: "forwards" })
+    : image.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Motion.ms.sheet, fill: "forwards" })).finished.then(done, done);
+  return true;
+}
 // LK-68: the first five proposal rows fade in 30ms apart; later rows come with the fifth.
 function withRow(node, row) {
   if (row != null) node.style.setProperty("--row", String(Math.min(row, 4)));
@@ -947,7 +1009,7 @@ function composer(d) {
   capacityText.hidden = !capacity.reason;
   if (capacity.reason) attachment.setAttribute("aria-describedby", capacityText.id);
   return add(el("div", "col"), [
-    d.photos.length && add(el("div", "row"), d.photos.map((src, index) => add(el("div", "photo-attachment"), [
+    d.photos.length && add(el("div", "row"), d.photos.map((src, index) => add(el("div", "photo-attachment" + (landing(src) ? " is-landing" : "")), [
       block({ type: "photo", src, thumb: true, action: ["open", "photo", { photos: d.photos, index }] }),
       act("icon-button", "Remove photo " + (index + 1), d.disabled ? null : ["removePhoto", index], [labelIcon("close")])
     ]))),
@@ -1202,6 +1264,7 @@ function draw() {
     }
   }
   countUpTotals();
+  growPhoto();
   if (pendingFocus) {
     const requested = pendingFocus;
     pendingFocus = null;
@@ -1301,6 +1364,8 @@ function persist() {
   }
 }
 function open(id, data = {}, replace = false) {
+  // LK-71: the photo viewer grows from the thumbnail that was tapped.
+  if (id === "photo" && !replace) { ui.photoOrigin = (focusOrigin || document.activeElement)?.getBoundingClientRect?.() || null; ui.photoGrow = true; }
   const opener = replace && ui.modal ? ui.modal.opener : captureFocus(focusOrigin || document.activeElement);
   pendingFocus = null;
   if (ui.modal && !replace && ui.modal.id !== "welcome") ui.overlayHistory.push(ui.modal);
@@ -2350,6 +2415,8 @@ function startTermsFixture() {
 }
 function dispatch(action) {
   const [id, a, b, replace] = action;
+  // LK-71: the viewer shrinks back into its thumbnail before it closes; nothing redraws meanwhile.
+  if (id === "close" && ui.modal?.id === "photo" && shrinkPhoto()) return;
   if (id.startsWith("onb") && ui.onboarding && onbAction(id, a, b)) { draw(); return; }
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
@@ -2561,7 +2628,7 @@ function dispatch(action) {
       ui.labelHint="";
       if (a === "profile") { ui.fields.photo = b[0]; }
       else if (V.attachmentCapacity(ui.photos.length+(ui.remainingPhotos||[]).length, false, !ui.busy).canAddPhoto)
-        ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS-(ui.remainingPhotos||[]).length);
+        { ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS-(ui.remainingPhotos||[]).length); ui.landingPhotos = b; }
       close(true); break;
     case "keepProductPhotos": {
       const editor=ui.page==="foodChat";

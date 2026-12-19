@@ -47,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
@@ -394,6 +395,7 @@ private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> U
                 if (!feedback.enabled) feedback.reason?.let { stateDescription = it }
             },
             enabled = feedback.enabled,
+            pressedScale = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SHUTTER_SCALE, // LK-70: the shutter scales to 0.9
         ) { Text(feedback.label) }
     }
 }
@@ -403,7 +405,9 @@ private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> U
 internal fun ComposerPhotoActions(file: File, number: Int, enabled: Boolean,
     onOpen: () -> Unit, onRemove: () -> Unit) {
     val colors = LocalAhaarlyColors.current
-    Box(Modifier.size(68.dp)) {
+    // LK-70: a photo just taken shrinks from the camera frame into its slot above the composer.
+    val justTaken = remember(file) { System.currentTimeMillis() - file.lastModified() in 0..3_000 }
+    Box(Modifier.size(68.dp).captureLanding(justTaken)) {
         PhotoThumbnail(file, Modifier.size(68.dp).semantics {
             contentDescription = "Open photo $number"
         }, onClick = onOpen)
@@ -442,3 +446,25 @@ fun PhotoThumbnail(file: File, modifier: Modifier = Modifier, onClick: (() -> Un
         }
     }
 }
+
+/**
+ * LK-70: the captured frame lands in its composer slot, shrinking from a larger size with a fade
+ * (300ms). The camera sheet closes as it lands; with animations removed it simply appears.
+ */
+@Composable
+private fun Modifier.captureLanding(entering: Boolean): Modifier {
+    val kind = com.piyushdoorwar.ahaarly.ui.components.appTransitionKind()
+    val progress = remember { androidx.compose.animation.core.Animatable(
+        if (entering && kind != com.piyushdoorwar.ahaarly.ui.components.TransitionKind.NONE) 0f else 1f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (progress.value < 1f) progress.animateTo(1f, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.enter(
+            com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.SHEET))
+    }
+    val shared = kind == com.piyushdoorwar.ahaarly.ui.components.TransitionKind.SHARED
+    return graphicsLayer {
+        val p = progress.value
+        alpha = p
+        if (shared) { val scale = 2.5f - 1.5f * p; scaleX = scale; scaleY = scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f) }
+    }
+}
+

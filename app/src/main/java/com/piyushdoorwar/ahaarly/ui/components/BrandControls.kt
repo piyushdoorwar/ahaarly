@@ -135,13 +135,14 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    pressedScale: Float = com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.PRESSED_SCALE,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp).pressFeel(interaction, enabled), // LK-64
+        modifier = modifier.heightIn(min = 48.dp).pressFeel(interaction, enabled, pressedScale), // LK-64, LK-70
         enabled = enabled,
         interactionSource = interaction,
         colors = ButtonDefaults.buttonColors(

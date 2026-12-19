@@ -14,8 +14,8 @@ import androidx.compose.ui.platform.LocalView
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion
 
 /** LK-64: the scale a control is drawn at, 0.97 while held and 1 otherwise. */
-internal fun pressedScale(pressed: Boolean, enabled: Boolean, motion: Boolean): Float =
-    if (pressed && enabled && motion) AhaarlyMotion.PRESSED_SCALE else 1f
+internal fun pressedScale(pressed: Boolean, enabled: Boolean, motion: Boolean, held: Float = AhaarlyMotion.PRESSED_SCALE): Float =
+    if (pressed && enabled && motion) held else 1f
 
 /**
  * LK-64: buttons, tappable cards and rows scale to 0.97 while held (100ms) and settle back with
@@ -23,9 +23,11 @@ internal fun pressedScale(pressed: Boolean, enabled: Boolean, motion: Boolean): 
  * so pressing never recomposes the content (LK-82). With animations removed nothing moves.
  */
 @Composable
-internal fun Modifier.pressFeel(interaction: InteractionSource, enabled: Boolean = true): Modifier {
+internal fun Modifier.pressFeel(
+    interaction: InteractionSource, enabled: Boolean = true, held: Float = AhaarlyMotion.PRESSED_SCALE,
+): Modifier {
     val pressed by interaction.collectIsPressedAsState()
-    val target = pressedScale(pressed, enabled, appMotionEnabled())
+    val target = pressedScale(pressed, enabled, appMotionEnabled(), held)
     val scale by animateFloatAsState(
         target,
         if (target < 1f) AhaarlyMotion.inPlace(AhaarlyMotion.PRESS) else AhaarlyMotion.spatial(),

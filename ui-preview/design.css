@@ -471,3 +471,10 @@ button.onb-row {cursor:pointer;}
 #app .row-enter { animation: row-enter var(--motion-card) var(--ease-enter) both; overflow: clip; }
 @keyframes row-enter { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 240px; } }
 @media (prefers-reduced-motion: reduce) { #app .row-enter { animation: none; } }
+
+/* LK-70: the shutter control scales to 0.9 on press; a photo just taken lands in its slot. */
+#app .capture-sheet .button.primary:active:not(:disabled) { scale: .9; }
+#app .photo-attachment.is-landing { animation: photo-land var(--motion-sheet) var(--ease-enter) both; transform-origin: bottom left; }
+@keyframes photo-land { from { opacity: 0; scale: 2.5; } to { opacity: 1; scale: 1; } }
+#app .photo-view .photo-viewport { touch-action: none; }
+@media (prefers-reduced-motion: reduce) { #app .photo-attachment.is-landing { animation: none; } }

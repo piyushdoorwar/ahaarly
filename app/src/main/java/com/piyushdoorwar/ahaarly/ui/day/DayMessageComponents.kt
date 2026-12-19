@@ -36,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
@@ -235,7 +237,9 @@ internal fun MessageBubble(
     val photos = message.imagePaths().map(photoFile)
     val available = photos.filter(File::isFile)
     var viewing by remember(message.id) { mutableStateOf<Int?>(null) }
-    viewing?.let { PhotoViewer(available, it) { viewing = null } }
+    // LK-71: the viewer grows from the thumbnail that was tapped, and shrinks back into it.
+    val thumbnails = remember(message.id) { mutableMapOf<File, androidx.compose.ui.geometry.Rect>() }
+    viewing?.let { PhotoViewer(available, it, thumbnails[available.getOrNull(it)]) { viewing = null } }
     if (message.role == "user") {
         // LK-66: a sent message enters from just below, with its photos, as the composer clears.
         MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth().turnEnter(entering), Alignment.End, showTime = showTime) {
@@ -245,7 +249,9 @@ internal fun MessageBubble(
                         photos.chunked(2).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                                 pair.forEach { file ->
-                                    if (file.isFile) PhotoThumbnail(file, Modifier.size(100.dp)) { viewing = available.indexOf(file) }
+                                    if (file.isFile) PhotoThumbnail(file, Modifier.size(100.dp).onGloballyPositioned {
+                                        thumbnails[file] = it.boundsInWindow()
+                                    }) { viewing = available.indexOf(file) }
                                     else Text(
                                         if (retentionDays > 0) "Photo removed after $retentionDays days" else "Photo removed",
                                         color = colors.muted, style = MaterialTheme.typography.labelMedium,

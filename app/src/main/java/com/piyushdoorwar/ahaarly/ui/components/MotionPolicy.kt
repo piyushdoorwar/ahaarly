@@ -22,3 +22,25 @@ internal fun appMotionEnabled(): Boolean =
 
 @Composable
 internal fun appMotionDuration(millis: Int): Int = if (appMotionEnabled()) millis else 0
+
+/** LK-82: which transition a change uses. */
+internal enum class TransitionKind { NONE, FADE, SHARED }
+
+/**
+ * LK-82: with system animations removed every change is instant; on low-RAM phones (and Android
+ * below 12) shared-element and container transforms fall back to the plain fade, without blur.
+ */
+internal fun transitionKind(motion: Boolean, lowRam: Boolean, sdk: Int = android.os.Build.VERSION.SDK_INT): TransitionKind = when {
+    !motion -> TransitionKind.NONE
+    lowRam || sdk < android.os.Build.VERSION_CODES.S -> TransitionKind.FADE
+    else -> TransitionKind.SHARED
+}
+
+@Composable
+internal fun appTransitionKind(): TransitionKind {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lowRam = androidx.compose.runtime.remember(context) {
+        (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+    }
+    return transitionKind(appMotionEnabled(), lowRam)
+}

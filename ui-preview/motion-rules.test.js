@@ -62,3 +62,13 @@ test("LK-69 rows added to an open list expand into place once",async()=>{
   assert.equal(V.rowEntering(seen,"foodLog:d","log:2"),false);
   assert.match(css,/\.row-enter \{ animation: row-enter var\(--motion-card\) var\(--ease-enter\)/);
 });
+
+test("LK-70 and LK-71 the shutter scales to 0.9, photos land, the viewer grows and drags away",()=>{
+  const V=require("./demo.js"),app=read("app.js");
+  assert.match(css,/\.capture-sheet \.button\.primary:active:not\(:disabled\) \{ scale: \.9; \}/);
+  assert.match(css,/@keyframes photo-land \{ from \{ opacity: 0; scale: 2\.5; \}/);
+  assert.equal(V.viewerDismisses(401,1200),true);assert.equal(V.viewerDismisses(300,1200),false);
+  assert.equal(V.viewerBackdrop(300,1200),0.75);
+  assert.match(app,/Motion\.choose\("shared", \{ reducedMotion: Motion\.reduced\(\), lowEndDevice: Motion\.lowEnd\(\) \}\)/);
+  assert.match(app,/if \(id === "close" && ui\.modal\?\.id === "photo" && shrinkPhoto\(\)\) return;/);
+});
