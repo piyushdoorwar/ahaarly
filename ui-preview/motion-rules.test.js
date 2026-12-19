@@ -104,3 +104,10 @@ test("LK-73 a save to My Foods fills the bookmark once and the toast offers View
   assert.match(app,/\{ label: "View", action: \["go", "foods"\] \}/);
   assert.doesNotMatch(app,/notify\("Saved to My Foods"\)/,"every save to My Foods goes through savedToMyFoods");
 });
+
+test("LK-78 a new profile photo fades and scales in from 0.9 over the initials",()=>{
+  const app=read("app.js");
+  assert.match(app,/avatarDrawn !== undefined && avatarDrawn !== d\.photo/);
+  assert.match(css,/@keyframes avatar-in \{ from \{ opacity: 0; scale: \.9; \}/);
+  assert.match(css,/\.avatar\.is-arriving \{ animation: avatar-in var\(--motion-card\) var\(--ease-enter\) both; \}/);
+});

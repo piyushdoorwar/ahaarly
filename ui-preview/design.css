@@ -515,3 +515,11 @@ button.onb-row {cursor:pointer;}
 @keyframes glyph-fill { from { opacity: 0; } to { opacity: 1; } }
 #toast .toast-action { margin-inline-start: var(--space-s); min-height: 32px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-weight: 600; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { #app .icon.is-filling { animation: none; } }
+
+/* LK-78: a new profile photo fades and scales in from 0.9 over the initials (250ms). */
+#app .avatar-arrival { position: relative; display: inline-grid; }
+#app .avatar-arrival > * { grid-area: 1 / 1; }
+@media (prefers-reduced-motion: no-preference) {
+  #app .avatar.is-arriving { animation: avatar-in var(--motion-card) var(--ease-enter) both; }
+}
+@keyframes avatar-in { from { opacity: 0; scale: .9; } to { opacity: 1; scale: 1; } }

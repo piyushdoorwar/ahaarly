@@ -112,6 +112,8 @@ function labelIcon(name) {
   icon.append(use);
   return icon;
 }
+// LK-78: the large avatar's last drawn photo, so only a new one animates.
+let avatarDrawn;
 // LK-73: a bookmark that has just turned filled cross-fades in (150ms); a redraw does not replay it.
 const glyphsDrawn = new Map();
 function filledGlyph(icon, name, key) {
@@ -822,7 +824,15 @@ function block(d) {
     case "mark": return add(el("span", "mark" + (d.filled ? " mark-filled" : "")), [labelIcon("bowl")]);
     case "avatar": {
       const classes = "avatar" + (d.large ? " large-avatar" : "");
-      if (d.photo) { const image = el("img", classes); image.src = d.photo; image.alt = "Profile photo"; return image; }
+      // LK-78: a newly chosen photo fades and scales in from 0.9 over the initials.
+      const arriving = d.large && d.photo && avatarDrawn !== undefined && avatarDrawn !== d.photo;
+      if (d.large) avatarDrawn = d.photo || "";
+      if (d.photo) {
+        const image = el("img", classes); image.src = d.photo; image.alt = "Profile photo";
+        if (!arriving) return image;
+        image.classList.add("is-arriving");
+        return add(el("span", "avatar-arrival"), [el("span", classes, V.initials(d.name) || ""), image]);
+      }
       return el("span", classes, V.initials(d.name) || "•");
     }
     case "account": return add(el("div", "account-card"), [

@@ -59,7 +59,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
@@ -111,8 +113,11 @@ fun ProfileScreen(
     // The system picker has its own window. Keep the original avatar action
     // as owner until its result and any immediate photo write have settled.
     photoFocus.RestoreWhenClosed(photoActions || choosePhoto || pickerPending || action.busy)
+    // LK-78: a thin ring runs around the avatar while a new or removed photo saves.
+    var photoSaving by remember { mutableStateOf(false) }
+    LaunchedEffect(action.busy) { if (!action.busy) photoSaving = false }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
-        uri?.let(vm::replaceProfilePhoto)
+        uri?.let { photoSaving = true; vm.replaceProfilePhoto(it) }
         pickerPending = false
     }
     var birthYear by rememberSaveable { mutableStateOf(saved.birthYear?.toString().orEmpty()) }
@@ -228,6 +233,9 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
                     ProfileAvatar(settings.profileName, photo, 84.dp)
+                    if (photoSaving && action.busy) androidx.compose.material3.CircularProgressIndicator(
+                        Modifier.size(92.dp).semantics { contentDescription = "Saving photo" },
+                        color = colors.accent, strokeWidth = 2.dp, trackColor = androidx.compose.ui.graphics.Color.Transparent)
                     IconButton(onClick = { photoFocus.capture(photoOpener, backOpener); photoActions = true },
                         enabled = !action.busy && !pickerPending,
                         modifier = Modifier.align(Alignment.BottomEnd).size(48.dp).focusRequester(photoOpener)) {
@@ -371,7 +379,7 @@ fun ProfileScreen(
         hasPhoto = photo != null, busy = action.busy,
         onClose = { photoActions = false },
         onChoose = { photoActions = false; choosePhoto = true },
-        onRemove = { photoActions = false; vm.replaceProfilePhoto(null) },
+        onRemove = { photoActions = false; photoSaving = true; vm.replaceProfilePhoto(null) },
     )
     if (choosePhoto) PhotoSelectionSheet(
         onClose = { choosePhoto = false },
@@ -454,10 +462,19 @@ internal fun ProfileAvatar(name: String, photo: File?, size: Dp) {
     }
     val initials = name.split(Regex("\\s+")).filter(String::isNotEmpty).take(2)
         .joinToString("") { it.first().uppercase() }
+    // LK-78: a photo chosen while the screen is open fades and scales in from 0.9 over the initials.
+    val shownFirst = remember { photo?.path }
+    val motion = com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled()
+    val reveal = remember(photo?.path) {
+        androidx.compose.animation.core.Animatable(if (photo != null && photo.path != shownFirst && motion) 0f else 1f)
+    }
+    LaunchedEffect(bitmap) {
+        if (bitmap != null && reveal.value < 1f) reveal.animateTo(1f, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.enter(
+            com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.CARD))
+    }
     Box(Modifier.size(size).clip(CircleShape).background(colors.primaryTint), contentAlignment = Alignment.Center) {
         val image = bitmap
-        when {
-            image != null -> Image(image, contentDescription = null, Modifier.size(size), contentScale = ContentScale.Crop)
+        if (image == null || reveal.value < 1f) when {
             initials.isNotEmpty() -> Text(
                 initials,
                 style = if (size >= 84.dp) MaterialTheme.typography.headlineSmall.copy(fontSize = AhaarlyTextTokens.avatarLarge)
@@ -467,5 +484,14 @@ internal fun ProfileAvatar(name: String, photo: File?, size: Dp) {
             else -> Icon(painterResource(AppIcons.person), contentDescription = null,
                 modifier = Modifier.size(if (size >= 84.dp) 36.dp else 22.dp), tint = colors.accent)
         }
+        if (image != null) Image(image, contentDescription = null, Modifier.size(size).graphicsLayer {
+            alpha = reveal.value
+            val scale = profilePhotoScale(reveal.value)
+            scaleX = scale
+            scaleY = scale
+        }, contentScale = ContentScale.Crop)
     }
 }
+
+/** LK-78: the photo grows from 0.9 to full size as it fades in. */
+internal fun profilePhotoScale(progress: Float): Float = 0.9f + 0.1f * progress.coerceIn(0f, 1f)
