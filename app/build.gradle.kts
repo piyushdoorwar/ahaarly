@@ -142,7 +142,7 @@ android {
 
 // ON-04: anything that reads the assets (merge, lint, packaging) runs after the Terms copy exists.
 tasks.configureEach {
-    if (name != "generateTermsAsset" && (Regex("merge.*Assets").matches(name) || name.startsWith("lint") || name.contains("LintReportModel") || name.contains("LintAnalyze"))) {
+    if (name != "generateTermsAsset" && (Regex("merge.*Assets").matches(name) || name.contains("Lint", ignoreCase = true))) {
         dependsOn(generateTermsAsset)
     }
 }
