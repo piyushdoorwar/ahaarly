@@ -1026,7 +1026,8 @@ const Ahaarly = (() => {
         break;
       }
       default:
-        body = [t("You're all set", "large"), t("Here is where things stand. Anything off can be turned on later in Settings.", "bodyMedium", "muted"),
+        // LK-63: the end of setup gets the one small celebration, once on this device.
+        body = [node("structured", { className: "celebration-host" }, [t("You're all set", "large"), node("celebration", { moment: "end_of_setup" })]), t("Here is where things stand. Anything off can be turned on later in Settings.", "bodyMedium", "muted"),
           O.doneSummary(onb, healthOk).map(r => node("onbRow", { icon: r.on ? "check" : "info", title: r.label, reason: r.text, status: r.on ? "allowed" : "denied", label: r.on ? "On" : "Off", action: null }))];
         footer = [go("Start logging", ["onbFinish"])];
     }

@@ -140,3 +140,14 @@ test("LK-81 Dashboard meters fill from empty once per day, then move only when t
   assert.equal(V.meterFrom(widths,"protein:d",0),null);
   assert.match(app,/duration: Motion\.ms\.page, easing: Motion\.ease\.enter/);
 });
+
+test("LK-63 LK-80 the end of setup plays one small drawn celebration, once per device",()=>{
+  const V=require("./demo.js"),views=read("views.js"),store=new Map();
+  const local={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+  assert.equal(V.celebrationDots().length,12);
+  assert.equal(V.claimMoment(local,"end_of_setup"),true);
+  assert.equal(V.claimMoment(local,"end_of_setup"),false);
+  assert.match(views,/node\("celebration", \{ moment: "end_of_setup" \}\)/);
+  assert.match(css,/\.celebration > i \{ animation: celebrate var\(--motion-credits\) var\(--ease-enter\) both; \}/);
+  assert.doesNotMatch(read("index.html"),/lottie/i,"no Lottie: the celebration is drawn");
+});

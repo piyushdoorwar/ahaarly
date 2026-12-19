@@ -202,9 +202,21 @@ fun OnboardingScreen(
         OnboardingStep.CREDITS -> CreditsStep(progress, vm, settings, signOutAction) { voucher = true }
         OnboardingStep.DONE -> {
             BackHandler { onFinished() }
+            // LK-63: the end of setup is one of the five moments: the confirm haptic and, once on this
+            // phone, the small celebration (LK-80, LK-82).
+            val haptics = com.piyushdoorwar.ahaarly.ui.components.rememberCommitHaptics()
+            val moments = com.piyushdoorwar.ahaarly.ui.components.rememberFirstMoments()
+            var celebrate by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                celebrate = moments.claim("end_of_setup")
+                if (celebrate) haptics.confirm()
+            }
             OnboardingFrame(progress.stepStates(), progress.announcement(),
                 actions = { Primary("Start logging") { vm.finish(); onFinished() } }) {
-                Heading("You're all set")
+                Box(Modifier.fillMaxWidth()) {
+                    Heading("You're all set")
+                    com.piyushdoorwar.ahaarly.ui.components.Celebration(celebrate, Modifier.matchParentSize())
+                }
                 Hint("Here is where things stand. Anything off can be turned on later in Settings.")
                 progress.doneSummary(vm.healthAvailable()).forEach { line ->
                     InfoRow(AppIcons.check.takeIf { line.on } ?: AppIcons.info, line.label, line.text, if (line.on) "On" else "Off", null)

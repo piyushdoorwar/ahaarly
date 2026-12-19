@@ -530,3 +530,14 @@ button.onb-row {cursor:pointer;}
   #app .backup-fresh { animation: glyph-fill var(--motion-quick) var(--ease-standard) both; }
 }
 @keyframes check-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* LK-63, LK-80: the one small celebration, drawn with theme colours: dots move out and fade once. */
+#app .celebration-host { position: relative; }
+#app .celebration { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+#app .celebration > i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 999px; background: var(--accent); }
+#app .celebration > i.tone-1 { background: var(--warning); }
+#app .celebration > i.tone-2 { background: var(--primary); }
+@media (prefers-reduced-motion: no-preference) {
+  #app .celebration > i { animation: celebrate var(--motion-credits) var(--ease-enter) both; }
+}
+@keyframes celebrate { from { translate: 0 0; opacity: 1; } to { translate: var(--x) var(--y); opacity: 0; } }

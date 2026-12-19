@@ -35,4 +35,12 @@ class MomentMotionTest {
         val gradle = read("build.gradle.kts")
         assertFalse("no Lottie dependency: the celebration is drawn in Compose", gradle.contains("lottie"))
     }
+
+    @Test fun `LK-63 the end of setup plays the haptic and the celebration once on this phone`() {
+        val path = "src/main/java/com/piyushdoorwar/ahaarly/ui/onboarding/OnboardingScreen.kt"
+        val source = listOf(File(path), File("app", path)).first(File::exists).readText()
+        assertTrue(source.contains("celebrate = moments.claim(\"end_of_setup\")"))
+        assertTrue(source.contains("if (celebrate) haptics.confirm()"))
+        assertTrue(source.contains("Celebration(celebrate,"))
+    }
 }

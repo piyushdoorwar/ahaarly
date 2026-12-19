@@ -518,6 +518,19 @@ function block(d) {
       return item;
     }
     case "inlineIcon": return filledGlyph(labelIcon(d.name), d.name, d.key);
+    case "celebration": {
+      // LK-63, LK-80: twelve dots move out and fade (600ms), once per device, never with reduced motion.
+      const burst = el("span", "celebration");
+      burst.setAttribute("aria-hidden", "true");
+      if (!V.claimMoment(localStorage, d.moment) || Motion.reduced()) return burst;
+      V.celebrationDots().forEach(([x, y], i) => {
+        const dot = el("i", "tone-" + (i % 3));
+        dot.style.setProperty("--x", (x * 48).toFixed(1) + "px");
+        dot.style.setProperty("--y", (y * 48).toFixed(1) + "px");
+        burst.append(dot);
+      });
+      return burst;
+    }
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
     case "structured": {
       const node = add(el("div", d.className), children());

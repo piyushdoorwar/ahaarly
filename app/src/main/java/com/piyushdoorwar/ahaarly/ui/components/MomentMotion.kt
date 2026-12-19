@@ -75,7 +75,7 @@ internal fun celebrationDots(count: Int = 12): List<Offset> = List(count) { inde
  * It sits over other content and takes no input.
  */
 @Composable
-internal fun Celebration(play: Boolean, modifier: Modifier = Modifier) {
+internal fun Celebration(play: Boolean, modifier: Modifier = Modifier, reach: androidx.compose.ui.unit.Dp = 48.dp) {
     val colors = LocalAhaarlyColors.current
     val motion = appMotionEnabled()
     val progress = remember { Animatable(0f) }
@@ -94,11 +94,12 @@ internal fun Celebration(play: Boolean, modifier: Modifier = Modifier) {
     val dots = remember { celebrationDots() }
     val tones = listOf(colors.accent, colors.warning, colors.primary)
     Canvas(modifier.graphicsLayer { alpha = 1f - progress.value }) {
-        val reach = size.minDimension / 2f
+        // The dots may travel past the drawing's own bounds; nothing here clips them.
+        val distance = reach.toPx()
         val radius = 3.dp.toPx()
         dots.forEachIndexed { index, end ->
             drawCircle(tones[index % tones.size], radius,
-                center + Offset(end.x * reach * progress.value, end.y * reach * progress.value))
+                center + Offset(end.x * distance * progress.value, end.y * distance * progress.value))
         }
     }
 }
