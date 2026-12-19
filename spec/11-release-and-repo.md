@@ -85,7 +85,7 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   3. the Terms review date (TM-05) is today, after the Terms were read against every
      change since the last tag and updated where needed (the former UL-06 pricing-date
      check is removed because the rate card lives on the server, 24 HA-21);
-  4. unit tests for both flavors, lint, `public_guard.py --history`, the SQLite upgrade and
+  4. unit tests for both flavors, the backend unit tests (`dotnet test`, as CI runs them), lint, `public_guard.py --history`, the SQLite upgrade and
      sync-schema tests, release generator tests and DS-24 acceptance evidence check pass.
      `scripts/check_drive_acceptance.py` verifies the recorded device acceptance against
      a fingerprint of the tested sync implementation; the tagged release prepare job

@@ -2513,3 +2513,19 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   (GA-05d, GA-05e). Until they ship, the new version applies to first acceptance on a new
   install and does not prompt existing installs. Play Health Connect and data-safety
   declarations must match the new text (operator task).
+
+## 2026-12-19 Terms version moves the backend default too; preflight runs the backend tests (RL-21, RL-23, HA-70b)
+
+- Observed: the v0.22.1 release run failed in "Build, test and push backend image":
+  `HA_70b_default_terms_version_is_the_date_on_the_published_terms_page` expected the
+  backend default `2026-12-17` and the published Terms page says 19 December 2026. v0.22.1
+  is not moved or deleted (RL-23); the fix ships as v0.22.2.
+- Decision: `VoucherService.DefaultTermsVersion` becomes `2026-12-19`. This also corrects
+  the note in the entry above: the backend version is the one voucher redemption and credit
+  purchase check, so existing accounts are asked to accept the new Terms at their next
+  redemption (the app already shows the checkbox when `currentTermsVersion` differs).
+  The wider re-acceptance prompt (GA-05d, GA-05e) is still not built.
+- Why the preflight passed: RL-21 step 4 ran the Android checks only, while CI also runs the
+  backend tests on the tagged commit. RL-21 step 4 now includes the backend unit tests
+  (`dotnet test backend/Ahaarly.Api.Tests`), so a Terms or backend-version mismatch fails
+  before the tag. Terms impact: none beyond the entry above.
