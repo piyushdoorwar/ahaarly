@@ -27,7 +27,18 @@ test("LK-82 reduced motion and low-end phones select the fallback transitions",(
 
 test("LK-64 held controls scale to 0.97 and reduced motion keeps them still",()=>{
   assert.match(css,/:active:not\(:disabled\) \{\s*scale: \.97;[^\n]*\n\s*transition-duration: var\(--motion-press\);/);
-  const reduced=css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
-  assert.match(reduced,/:active \{ scale: none; \}/);
+  assert.match(css,/@media \(prefers-reduced-motion: reduce\) \{\n[^@]*:active \{ scale: none; \}/);
   assert.equal(M.scale.pressed,0.97);
+});
+
+test("LK-66 and LK-67 a sent message and a reply enter once, never on reopening a chat",async()=>{
+  const V=require("./demo.js"),seen=new Map();
+  assert.equal(V.turnEntering(seen,"day:1",0),false);
+  assert.equal(V.turnEntering(seen,"day:1",1),false,"messages drawn with the chat do not animate");
+  await Promise.resolve();
+  assert.equal(V.turnEntering(seen,"day:1",1),false);
+  assert.equal(V.turnEntering(seen,"day:1",2),true,"a new message enters");
+  assert.equal(V.turnEntering(seen,"day:1",2),false,"and only once");
+  assert.match(css,/@keyframes turn-sent \{ from \{ opacity: 0; translate: 0 12px; \}/);
+  assert.match(css,/\.chat-message\.is-sent \{ animation: turn-sent var\(--motion-quick\) var\(--ease-enter\)/);
 });

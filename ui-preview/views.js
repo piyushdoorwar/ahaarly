@@ -763,7 +763,7 @@ const Ahaarly = (() => {
   function chatTurn(m, index, priorDate, s, busy, editor = false, running, ui) {
     const photos = m.photos || (m.photo ? [m.photo] : []);
     const followUps = turnFollowUps(m, index, s, busy, editor);
-    return node("chatMessage", { index }, [
+    return node("chatMessage", { index, role: m.role }, [
       m.date && m.date !== priorDate && t(dateLabel(m.date), "label", "muted"),
       m.steps?.length && node("finishedSteps", { steps: m.steps }),
       photos.length > 0 && node("strip", {}, photos.map((src, index) => node("photo", { src, thumb: true, action: open("photo", { photos, index }) }))),

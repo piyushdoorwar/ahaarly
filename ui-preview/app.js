@@ -346,6 +346,9 @@ function block(d) {
     case "chatMessage": {
       const message = add(el("div", "chat-message"), children());
       message.dataset.message = d.index;
+      // LK-66/67: a message that arrives while the chat is open enters once; older ones never replay.
+      const entering = V.turnEntering(turnsSeen, ui.page + ":" + state.dayChat, d.index);
+      if (entering) message.classList.add(d.role === "user" ? "is-sent" : "is-replied");
       return message;
     }
     case "logEntry": {
@@ -1029,6 +1032,8 @@ function focusOverlay() {
   } else restoreFocus(null);
 }
 const creditsCacheKey = storageKey + "-credits-display";
+// LK-66/67: per open chat, the highest message index already shown.
+const turnsSeen = new Map();
 function draw() {
   const cache = V.rememberedCredits(readStorage(creditsCacheKey), state.signed ? "demo-account" : null, V.creditsFixture(ui.mode));
   ui.creditsSummary = cache?.summary ?? null;

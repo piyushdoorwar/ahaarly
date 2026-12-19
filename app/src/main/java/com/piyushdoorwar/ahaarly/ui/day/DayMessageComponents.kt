@@ -229,6 +229,7 @@ internal fun MessageBubble(
     photoFile: (String) -> File,
     showTime: Boolean = true,
     onReport: (() -> Unit)? = null,
+    entering: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     val photos = message.imagePaths().map(photoFile)
@@ -236,7 +237,8 @@ internal fun MessageBubble(
     var viewing by remember(message.id) { mutableStateOf<Int?>(null) }
     viewing?.let { PhotoViewer(available, it) { viewing = null } }
     if (message.role == "user") {
-        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth(), Alignment.End, showTime = showTime) {
+        // LK-66: a sent message enters from just below, with its photos, as the composer clears.
+        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth().turnEnter(entering), Alignment.End, showTime = showTime) {
             Box(Modifier.fillMaxWidth(0.85f), contentAlignment = Alignment.CenterEnd) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink) {
                     Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -268,11 +270,14 @@ internal fun MessageBubble(
 @Composable
 internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-        if (action.sending && action.replyText.isNotEmpty()) {
-            ChatMarkdown(action.replyText)
-        } else if (action.sending || action.status != null) {
-            ActivityStatusLine(action.status ?: "Working on your request…", ActivityStatus.RUNNING,
-                style = MaterialTheme.typography.bodyMedium)
+        // LK-67: the status line cross-fades into the reply, which then fades in chunk by chunk.
+        val streaming = action.sending && action.replyText.isNotEmpty()
+        if (streaming || action.sending || action.status != null) {
+            StatusToReply(streaming) { reply ->
+                if (reply) StreamingReply(readableMarkdown(action.replyText))
+                else ActivityStatusLine(action.status ?: "Working on your request…", ActivityStatus.RUNNING,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
         } else {
             action.labelHint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.body) }
             action.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED, style = MaterialTheme.typography.bodyMedium) }

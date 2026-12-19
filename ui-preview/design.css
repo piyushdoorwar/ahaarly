@@ -447,3 +447,13 @@ button.onb-row {cursor:pointer;}
   #app :is(.button, .link-row, .saved-food, .starter, .chip, .log-entry-content, .onb-row, .drawer-action, .choice-option, .icon-button, .tab-item, .plan-tab, .sample-photo-choice) { transition: none; }
   #app :is(.button, .link-row, .saved-food, .starter, .chip, .log-entry-content, .onb-row, .drawer-action, .choice-option, .icon-button, .tab-item, .plan-tab, .sample-photo-choice):active { scale: none; }
 }
+
+/* LK-66: my message enters from 12px below with a fade as the composer clears.
+   LK-67: a reply fades in where the status line was. */
+#app .chat-message.is-sent { animation: turn-sent var(--motion-quick) var(--ease-enter) both; }
+#app .chat-message.is-replied { animation: turn-replied var(--motion-small) var(--ease-standard) both; }
+@keyframes turn-sent { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+@keyframes turn-replied { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #app :is(.chat-message.is-sent, .chat-message.is-replied) { animation: none; }
+}

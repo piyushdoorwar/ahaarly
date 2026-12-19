@@ -255,6 +255,7 @@ fun DayScreen(
                 it.status == DRINK_PROPOSED || it.isLoggedDrink()
             } || content.actions.any { it.message_id == message.id }
     }
+    val entrances = remember(chat.id) { TurnEntrances(System.currentTimeMillis()) }
     val mealTurns = remember(messages) { messages.map { MealPhoto.Turn(it.role, it.imagePaths()) } }
     val receiptIds = remember(entries) { entries.filter { it.isLogged() || it.status == EDIT_APPLIED }
         .map { it.editOriginal()?.id ?: it.id }.distinct() }
@@ -599,7 +600,8 @@ fun DayScreen(
                                     // MP-73, LK-10: a local logging reply is one quiet done-line; the card below is the review.
                                     ActivityStatusLine(requireNotNull(message.localDoneLine()), ActivityStatus.DONE,
                                         Modifier.heightIn(min = 48.dp), style = MaterialTheme.typography.labelMedium)
-                                } else if (!message.isQuickReply() || message.isLocalProposalReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
+                                } else if (!message.isQuickReply() || message.isLocalProposalReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction,
+                                    entering = message.role == "user" && entrances.claim(message.id, message.created_at))
                                 if (message.isLocalHelp()) {
                                     TextButton(onClick = openAiSetup) { Text("View credits") }
                                     val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
