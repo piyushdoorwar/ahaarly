@@ -131,3 +131,12 @@ test("LK-80 a refused code shakes 3 cycles of 4px and the credits ring sweeps on
   assert.match(app,/duration: Motion\.ms\.credits, easing: Motion\.ease\.standard/);
   assert.match(app,/input\.animate\(V\.shakeFrames\(\), \{ duration: Motion\.ms\.sheet/);
 });
+
+test("LK-81 Dashboard meters fill from empty once per day, then move only when the value changes",()=>{
+  const V=require("./demo.js"),app=read("app.js"),widths=new Map();
+  assert.equal(V.meterFrom(widths,"kcal:d",60),0);
+  assert.equal(V.meterFrom(widths,"kcal:d",60),null,"an unchanged value does not move");
+  assert.equal(V.meterFrom(widths,"kcal:d",75),60);
+  assert.equal(V.meterFrom(widths,"protein:d",0),null);
+  assert.match(app,/duration: Motion\.ms\.page, easing: Motion\.ease\.enter/);
+});

@@ -152,6 +152,14 @@ function landing(src) {
   ui.landingPhotos = list.filter(item => item !== src);
   return true;
 }
+// LK-81: Dashboard meters fill from empty the first time a day is shown in this session (400ms,
+// decelerate), then move from their old width to the new one; an unchanged value does not move.
+const meterWidths = new Map();
+function fillMeter(segment, key, width) {
+  const from = V.meterFrom(meterWidths, key, width);
+  if (!segment || from == null || Motion.reduced()) return;
+  segment.animate([{ width: from + "%" }, { width: width + "%" }], { duration: Motion.ms.page, easing: Motion.ease.enter });
+}
 // LK-80: the credits ring's last drawn share, so only a rise sweeps.
 let ringShown = null;
 // LK-80: a refused voucher code shakes the field once (3 cycles, 4px, 300ms); the phone adds the reject haptic.
@@ -939,7 +947,9 @@ function block(d) {
           return segment;
         }));
       }
-      return add(el("div", "meter"), d.values.map(([value, color]) => { const segment = el("span"); segment.style.width = (total ? value / total * 100 : 0) + "%"; segment.style.setProperty("--series", "var(--" + color + ")"); return segment; }));
+      const bar = add(el("div", "meter"), d.values.map(([value, color]) => { const segment = el("span"); segment.style.width = (total ? value / total * 100 : 0) + "%"; segment.style.setProperty("--series", "var(--" + color + ")"); return segment; }));
+      if (d.fillKey) fillMeter(bar.firstElementChild, d.fillKey, total ? d.values[0][0] / total * 100 : 0);
+      return bar;
     }
     case "bars": {
       const max = Math.max(1, ...d.items.map(item => item[2] || 0));

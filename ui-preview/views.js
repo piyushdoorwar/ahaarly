@@ -848,7 +848,8 @@ const Ahaarly = (() => {
         compactGroup(t(m.label, "label"),
           value == null ? node("structured", { className: "dashboard-amount placeholder" }, [t(checking || m.key === "steps" && (!sx.steps || healthUnavailable) ? "—" : empty || "No data", "title")])
             : node("dashboardAmount", { value: number(value), unit: m.unit })),
-        target ? [meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]),
+        // LK-81: the meter carries its day so it fills from empty the first time the day is shown.
+        target ? [{...meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]), fillKey: m.key + ":" + today},
           note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
         ] : {...button("Set target", go("profile", { section: "targets", dashboard: true }), "text", false, "add"), accessibleLabel: "Set " + m.label.toLowerCase() + " target"} // DH-02, as in the app
       ]);

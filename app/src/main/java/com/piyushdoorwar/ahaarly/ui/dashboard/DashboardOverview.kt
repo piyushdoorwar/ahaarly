@@ -294,8 +294,12 @@ private fun TodayMetric(
             }
         }
         if (target != null) {
+            // LK-81: the meter fills from empty the first time this day is shown in the session (400ms,
+            // decelerate); after that it moves from its old value to the new one, and an unchanged value stays.
+            val share = ((actual ?: 0.0) / target).toFloat().coerceIn(0f, 1f)
+            val fill = rememberMeterFill(metric.name + ":" + point.date, share)
             LinearProgressIndicator(
-                progress = { ((actual ?: 0.0) / target).toFloat().coerceIn(0f, 1f) },
+                progress = { fill.value },
                 modifier = Modifier.fillMaxWidth().padding(vertical = AhaarlySpacing.xxs).height(5.dp).clearAndSetSemantics {},
                 color = metric.chartColor(), trackColor = colors.border,
                 strokeCap = StrokeCap.Round,
@@ -378,4 +382,29 @@ internal fun SourceMessage(
         state?.connectionAction?.let { DashboardOutlineAction(AppIcons.link, "$it $kind", onClick = connect) }
         if (state == SourceStatus.FAILED) DashboardOutlineAction(AppIcons.refresh, "Retry", onClick = retry)
     }
+}
+
+/** LK-81: which day and metric meters have filled in this session; process memory only. */
+internal object DashboardFills {
+    private val seen = mutableSetOf<String>()
+
+    /** True only the first time [key] is shown in this session. */
+    @Synchronized fun firstView(key: String): Boolean = seen.add(key)
+}
+
+/** LK-81: the share a meter starts from: empty on a first view, otherwise where it already is. */
+internal fun meterStart(firstView: Boolean, share: Float, motion: Boolean): Float = if (firstView && motion) 0f else share
+
+@androidx.compose.runtime.Composable
+private fun rememberMeterFill(key: String, share: Float): androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D> {
+    val motion = com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled()
+    val fill = androidx.compose.runtime.remember(key) {
+        androidx.compose.animation.core.Animatable(meterStart(DashboardFills.firstView(key), share, motion))
+    }
+    androidx.compose.runtime.LaunchedEffect(key, share, motion) {
+        if (fill.value == share) return@LaunchedEffect
+        if (motion) fill.animateTo(share, com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.enter(com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion.PAGE))
+        else fill.snapTo(share)
+    }
+    return fill
 }
