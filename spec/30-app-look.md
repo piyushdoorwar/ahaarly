@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (LK-54..61 calmer look approved 2026-12-19, spec only: preview and native pending; LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately)
+Status: Approved (LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, spec only: preview and native pending; LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -155,7 +155,7 @@ before it is built in Compose.
 ## Motion and accessibility
 
 - LK-12 Pressed and focused colour changes take 120ms; the pinned top bar fades in 150ms
-  (LK-04). No bouncing. All of it follows the system "remove animations" setting.
+  (LK-04). No bouncing (LK-64 and LK-62 add a press scale and springs without overshoot). All of it follows the system "remove animations" setting.
 - LK-13 Text meets 4.5:1 against its background in both modes, band text included. Touch
   targets stay at least 48dp. Focus is always visible on cards and rows (a 2dp `accent`
   outline) for keyboard and switch access. Header icon buttons on the green band keep
@@ -167,7 +167,8 @@ before it is built in Compose.
 - LK-14 **A save is felt, not only read.** When a reviewed proposal is saved (CF-06), the
   summary row's done glyph draws its tick (200ms) and the row pulses once (scale 1.0 to
   1.03 and back, 200ms) with the system confirm haptic. A save to My Foods does the same on
-  its confirmation row. Nothing else pulses: the effect stays rare so it keeps its meaning.
+  its confirmation row. Nothing else pulses: the effect stays rare so it keeps its meaning
+  (widened to the LK-63 moments, 2026-12-19).
   With animations removed, the glyph appears at once and only the haptic remains.
 - LK-15 **The same element changes in place.** A state change grows or shrinks the element
   the eye is on instead of swapping it for a new one: the proposal card collapses into its
@@ -184,8 +185,8 @@ before it is built in Compose.
   animates while it is open. Lists use the edge bounce in LK-53 (amended 2026-12-18; before
   that, lists kept Android's own stretch overscroll and the app added no bounce).
 - LK-18 **The more often something is used, the less it moves.** Everyday actions (opening
-  the chat menu, sending a message, switching days, typing) use Material's default
-  transitions and nothing more. The LK-14 to LK-16 effects are for moments that change state
+  the chat menu, sending a message, switching days, typing) use the short LK-62 motion
+  and nothing more (revised by LK-62..82). The LK-14 to LK-16 effects are for moments that change state
   a few times a day. Menus list the actions for that item only, most used first and
   destructive last, and no more than five; rarer actions live on the screen they belong to.
 - LK-19 **Every tap answers within 400ms.** The pressed state shows at once. A change the
@@ -225,9 +226,9 @@ The uploaded 33-second “10 Design tips for better UI/UX” video shows pulse t
 Source: uploaded `uiux2.mp4` (~24 seconds), “11 app buttons that don't feel like AI SLOP”. Visual sequence: spinner/check (3–5s), hold to fill (5–7s), slide to confirm (7–8s), shake on error (8–9s), heart pop with buzz (9–11s), grows to screen (11–12s), “Copied” then reset (12–14s), explains why gray (14–16s), plus menu (16–18s), bouncy switch (18–20s), liquid glass (20–21s). The examples are inspiration, not literal component requirements. LK-14..25, LK-19a and BK-24a remain authoritative: no fake success, extra bounce, reduced-motion violations or slower routine actions.
 
 - LK-26 **Async button state and copy feedback.** Extend existing shared action/progress and save-feedback components rather than inventing per-screen spinners. For an explicit operation, keep the control or its owning result row identifiable and its hit/label geometry stable: idle → meaningful pending (within LK-24 budget) → truthful terminal state (success tick/label, unchanged, failure/retry or pending reconciliation). Keep input and previous usable data; guard double-submit, respect cancellation where supported; show real percentages only when measurable. Check only after the relevant persistence/remote acknowledgment; local save is not Health Connect/Drive sync, draft is not approved, and a download request is not a completed download. Reuse LK-14 one-time tick/pulse and optional system confirmation haptic only for meaningful committed actions; do not add heart/favorite affordances, reward animations, or extra haptics for routine interactions. Explicit copy action gets immediate local “Copied” (optionally check icon) for about 1–2 seconds then resets without resizing; announce success once, avoid duplicate platform clipboard notices; fallback to an existing scoped snackbar/status if the initiating menu closes. Clipboard error must say copy failed, with retry/manual selection as appropriate. Do not copy automatically, expose secrets, persist clipboard contents in telemetry or add permanent per-message buttons contrary to spec 14. Copy feedback does not imply a food entry was duplicated.
-- LK-27 **Explain unavailable actions and validation.** A disabled primary/task action has a visible, concise reason near the action or associated field, and actionable next step when one exists (e.g. “Enter a positive serving size”, “Allow Health Connect”, “Complete required nutrition values”, “Wait for this save to finish”, “Select a draft to review”). Show reasons without relying on hovering/tapping a disabled element, color, or icon alone; retain accessible description, readable contrast and native disabled semantics. Avoid repeating obvious busy text already shown. On validation failure, keep input, identify affected fields, use accessible error text and focus/scroll to the first actionable error on submit; for async failures distinguish validation, permission, offline, stale revision and server failure. Optional one brief, low-amplitude error emphasis only for an explicitly rejected input if prototype review demonstrates value; static error is the default, no repeated shake, no form/page movement, no motion in reduced-motion mode. Never reveal privileged availability details or mark valid fields invalid. No disabling the only route to a safe recovery.
+- LK-27 **Explain unavailable actions and validation.** A disabled primary/task action has a visible, concise reason near the action or associated field, and actionable next step when one exists (e.g. “Enter a positive serving size”, “Allow Health Connect”, “Complete required nutrition values”, “Wait for this save to finish”, “Select a draft to review”). Show reasons without relying on hovering/tapping a disabled element, color, or icon alone; retain accessible description, readable contrast and native disabled semantics. Avoid repeating obvious busy text already shown. On validation failure, keep input, identify affected fields, use accessible error text and focus/scroll to the first actionable error on submit; for async failures distinguish validation, permission, offline, stale revision and server failure. Optional one brief, low-amplitude error emphasis only for an explicitly rejected input if prototype review demonstrates value (approved for a refused voucher code by LK-80); static error is the default, no repeated shake, no form/page movement, no motion in reduced-motion mode. Never reveal privileged availability details or mark valid fields invalid. No disabling the only route to a safe recovery.
 - LK-28 **Deliberate confirmation, not gesture friction.** Hold-to-fill and slide-to-confirm from the video are optional prototype candidates only for rare irreversible high-impact actions (e.g. permanent product deletion, destructive restore where applicable), not ordinary saves, review approvals, toggles, consent, or account sign-in. Existing explicit dialogs/pages, typed reference, reason, authorization, reauthentication, audit and server-side confirmation rules remain mandatory. Never require a hold/drag as the only way; equivalent labelled click/tap and keyboard/screen-reader/switch-access confirmation is available with identical safety, and cancel/back works without mutation. If a prototype is chosen, fill represents gesture progress, not backend progress; release/cancel/pointer loss before threshold resets without submitting; at completion proceed once through the existing confirmation contract, not a second destructive path. Require accessibility and accidental-activation review before approving any actual gesture implementation; otherwise retain plain confirmation. No gesture implementation approved by this spec.
-- LK-29 **Shared-element navigation continuity.** Extend LK-15 beyond inline cards only where it makes origin/destination clearer: a food detail or image/capture preview may transition from its originating row/thumbnail into the destination and back with stable identity, scroll anchor and no duplicated semantics. Existing native predictive back and focus return remain; use default navigation or short fade when unsupported, interrupted, deep-linked, reduced-motion, or destination is not meaningfully related. Do not scale the whole screen, delay navigation, animate every menu tap or require a shared-element dependency. Prototype one meaningful case first; preserve existing review route and logical back behavior.
+- LK-29 **Shared-element navigation continuity.** *(Approved for photos and rows by LK-71 and LK-75, 2026-12-19.)* Extend LK-15 beyond inline cards only where it makes origin/destination clearer: a food detail or image/capture preview may transition from its originating row/thumbnail into the destination and back with stable identity, scroll anchor and no duplicated semantics. Existing native predictive back and focus return remain; use default navigation or short fade when unsupported, interrupted, deep-linked, reduced-motion, or destination is not meaningfully related. Do not scale the whole screen, delay navigation, animate every menu tap or require a shared-element dependency. Prototype one meaningful case first; preserve existing review route and logical back behavior.
 - LK-30 **Contextual add menu.** Reuse ActionSheet / CaptureSheet and existing labelled Add food and Barcode entry points. A compact plus may disclose 2–3 common related actions (manual entry, saved food, scan/capture only where supported by the domain); no new global floating action button, duplicate navigation or forced radial/speed-dial menu. Prefer a labelled normal button if only one action exists; for multiple choices keep the opener stable, show text plus icons, preserve existing permissions and scope, dismiss outside/back/Escape, stage focus, return focus, no overlapping targets or accidental activation, and retain a discoverable route to every existing action. Existing LK-18 and WS-07 limits still apply; no new capture route is implied.
 - LK-31 **Preference switches reflect persisted truth.** Reuse native Material/native web switch semantics and ST-21; the thumb and track can transition naturally, without custom bounce or extra haptics (LK-12/18/21). During async persistence show scoped pending state, prevent duplicate updates where necessary, announce saved value or error, and keep the last committed value on failure except ST-21's opt-out cleanup case; never optimistically turn on sharing/diagnostics/privacy consent. Provide visible label and explanation; preserve keyboard, TalkBack, focus, contrast, and reduced-motion behavior. No extra animation for repeated toggles.
 - LK-32 **Surface effects are bounded.** “Liquid glass” is not a product-wide theme. Keep existing opaque/token-based buttons, admin tables and brand colors. Optional translucent controls only over nonessential imagery/photo or capture previews where a prototype shows clearer content and controls still meet contrast in light/dark and over bright/dark imagery. Provide opaque fallback (unsupported blur, performance/battery, accessibility or reduced transparency); no live refractive distortion, no blurred nutrition text or sensitive content, no glass on primary save/confirm, admin data/forms or routine navigation. No theme migration or glass implementation approved by this spec.
@@ -709,6 +710,149 @@ Preview first (LK-25): apply LK-54..61 in `ui-preview/` and check light and dark
 implementation pending.
 Terms impact: none. These are presentation rules: no new feature, data flow, AI output or
 third-party service. LK-60 shows a photo the user already took and keeps on the phone.
+Architecture impact: none (ARCH-01).
+
+## LK-62..82 Motion and micro-interactions (Approved 2026-12-19)
+
+Source: the operator asked for fluid, premium motion "in all the places where it makes
+sense", not one or two, with nothing heavy that slows the app, and named saving to My
+Foods, submitting, redeeming credits, the saved-food picker, the profile photo, backup,
+sending in chat and taking a photo as examples, open to apps beyond Uber and Zomato (for
+example CRED). He approved all twenty ideas on 2026-12-19 and will try them in the
+preview before deciding whether to undo any. Read on 2026-12-19: Material 3 motion tokens
+(material-components-android `Motion.md`: emphasized decelerate `cubic-bezier(0.05, 0.7,
+0.1, 1)` to enter, emphasized accelerate `cubic-bezier(0.3, 0, 0.8, 0.15)` to exit,
+standard `cubic-bezier(0.2, 0, 0, 1)` in place, durations 50 to 1000ms that grow with
+distance), Material 3 Expressive (shape-morphing buttons and loading), Android's Compose
+shared-element guide, Compose performance best practices (read fast-changing values in
+layout or draw), Android predictive back, Android haptics principles (clear, platform
+constants, strength matched to importance, never buzzy), Apple's motion guidance
+(purposeful, brief, little motion on frequent actions, cancellable, never the only
+signal), Monzo's "How we design magic moments" (few chosen moments on a predictable base),
+CRED's design page ("haptic-aware, multi-state" buttons, Lottie motion) and Zomato's
+Lottie case study (JSON animations mostly under 100KB instead of video or GIF). These are
+Ahaarly rules drawn from those sources. Where an earlier requirement disagrees, these win
+and the earlier text is marked.
+
+Ground rules
+
+- LK-62 **One motion scale.** Enter uses emphasized decelerate, exit emphasized accelerate,
+  in-place change standard (curves above). Small changes (icons, colour, press) 150ms;
+  cards, sheets and rows 250 to 300ms; page changes up to 400ms; the credits sweep (LK-80)
+  600ms is the one longer motion. Position and size use Material's standard spatial spring
+  with no overshoot. Durations live as tokens in `ui/theme` (`AhaarlyMotion`) and the
+  preview's CSS variables. *(test: composables read durations and easing only from
+  `AhaarlyMotion`)*
+- LK-63 **Five moments get more.** A richer effect (LK-14's tick and pulse, a count-up, a
+  morph or a one-time celebration) is kept for: a save to Health Connect, a save to My
+  Foods, a redeemed voucher or confirmed credit pack, the first completed backup and the end
+  of setup. Every other action stays at 150 to 200ms. Each effect plays only after the real
+  commit (LK-20), never for a draft, a pending sync or a cached read.
+- LK-64 **Pressed feel.** Buttons, tappable cards and rows scale to 0.97 while held (100ms)
+  and settle back on release with the spatial spring, without overshoot, beside the
+  existing ripple. Save, Redeem and Back up now add the system confirm haptic when they
+  commit.
+- LK-65 **Platform haptics only.** `HapticFeedbackConstants.CONFIRM` on a commit (LK-63),
+  `REJECT` on a refused input (LK-80), and the system's own feedback on long-press. Nothing
+  on scrolling, typing, tab switches or repeated toggles. No custom vibration patterns.
+
+Chat
+
+- LK-66 **Sending.** My message enters from 12dp below with a fade (200ms, decelerate) as
+  the composer clears. Attached photos move from the composer's preview row into the bubble
+  as shared elements (300ms); without shared elements they fade.
+- LK-67 **Replies.** Streamed text fades in chunk by chunk (each chunk 150ms), never letter
+  by letter; the running status line (spec 14) cross-fades into the reply. Scrolling to
+  follow the reply stays smooth and stops when the user scrolls (CS-01).
+- LK-68 **Proposal card.** The card grows open from the status line (250ms) and its first
+  five rows fade in 30ms apart; later rows appear with the fifth. On Save, LK-14 runs and
+  the totals strip counts up from the old to the new figures (400ms, standard) while the
+  macro bar segments grow to their new widths.
+- LK-69 **List rows open and close in place.** A Food log or My Foods row that is added
+  expands into place and fades in (250ms); a removed row fades and collapses (200ms); other
+  rows move with it, so the list never jumps (lazy list item animation).
+
+Photos
+
+- LK-70 **Taking a photo.** The shutter control scales to 0.9 on press; the captured frame
+  shrinks from the camera preview into its slot above the composer (300ms, shared bounds).
+- LK-71 **Photo viewer.** The viewer grows from the tapped thumbnail and shrinks back into
+  it on close (300ms, shared element). Dragging the photo down moves it with the finger and
+  fades the backdrop; letting go past a third of the screen closes it, otherwise it springs
+  back. This approves LK-29's shared-element case for photos.
+
+My Foods
+
+- LK-72 **Saved-food picker as a sheet.** "Choose a saved food" becomes a bottom sheet that
+  opens at half height and drags to full height, search pinned at the top, each row with
+  its photo or lettered tile (LK-60, IC-07), name, serving and kcal, 56dp rows. On first
+  open the visible rows fade in 20ms apart (at most eight). Choosing a food highlights its
+  row, the sheet leaves (200ms, accelerate) and the proposal card grows in (LK-68). Search,
+  selection and focus rules stay as they are.
+- LK-73 **Save to My Foods.** The bookmark glyph changes from outlined to filled (IC-01's
+  fill 1, 150ms cross-fade), the confirm haptic plays, and a snackbar says "Saved to My
+  Foods" with View. This is one of LK-63's moments.
+
+Pages
+
+- LK-74 **Tabs fade through.** Switching bottom tabs fades the old screen out and the new one
+  in with a slight scale from 0.98 (200ms total). Scroll position per tab is kept.
+- LK-75 **Rows grow into their page.** Opening a Food log entry, a My Foods food or a
+  Dashboard detail grows the row into the page (container transform, 350ms); Back, and the
+  predictive back gesture as it is dragged, shrinks it back to the row. Deep links and
+  restored screens use a plain fade.
+- LK-76 **Sideways for days and steps.** Changing day (chat date arrows, Food log) slides the
+  content left or right in the date's direction (shared axis X, 250ms). Setup steps (spec
+  39) and Settings subpages use the same axis, forward to the right.
+- LK-77 **Sheets follow the finger.** Sheets rise with the scrim (300ms, decelerate), follow a
+  drag on their handle and close faster than they open (200ms, accelerate). Dialogs fade and
+  scale from 0.95 (200ms).
+
+Profile, backup and credits
+
+- LK-78 **Profile photo.** A new photo fades and scales in from 0.9 over the initials
+  (250ms); while it saves a thin indeterminate ring runs around the avatar, and it stops when
+  the save returns (PR-15 rules unchanged).
+- LK-79 **Backup morphs.** Back up now turns into its progress control in place (BK-24a),
+  fills to the end when the backup commits, then morphs back into the button with a check
+  that draws itself (300ms); the "last backed up" line cross-fades to the new time. The first
+  completed backup is one of LK-63's moments; later ones skip the haptic.
+- LK-80 **Credits.** After a voucher is redeemed (HA-41) or Play confirms a credit pack and
+  the server grants it (HA-50..58), Redeem or the purchase row turns into progress, then a
+  check; the credits ring sweeps from the old to the new balance while the figure counts up
+  (600ms, standard), with the confirm haptic. The first redemption on a phone also plays one
+  small celebration animation (LK-82). A refused code gives the field one small horizontal
+  shake (3 cycles, 4dp, 300ms) and the reject haptic, with the error text (LK-27).
+- LK-81 **Dashboard fills on first view.** Rings and meters fill from empty to their values
+  (400ms, decelerate) the first time a day is shown in the session; returning to the tab or
+  refreshing moves them from their old values to the new ones, and an unchanged value does
+  not move.
+
+Limits
+
+- LK-82 **Fast, optional and honest.** Only position, size, alpha and scale animate, applied
+  through `graphicsLayer` or lambda modifiers so frames skip composition. No video or GIF;
+  at most two Lottie files in the app (the LK-80 celebration and the end of setup), each
+  under 100KB, played once and never looped. No animation blocks input, delays a save or
+  navigation, or must finish before the next action; each can be interrupted. With system
+  animations removed, every change is instant and the haptics and text stay. On low-RAM
+  phones (`isLowRamDevice`) and Android below 12, shared-element and container transforms
+  fall back to the LK-74 fade and blur is skipped. Before a release, frame timing for chat
+  send, the proposal card, the picker sheet and tab switches is checked on a low-end phone
+  with no janky frames above 5%. *(test: the reduced-motion and low-RAM flags select the
+  fallback transitions)*
+
+Overridden by LK-62..82: LK-12 (pressed scale and spatial springs are allowed; still no
+overshoot), LK-14 ("nothing else pulses" widens to the LK-63 moments), LK-18 (everyday
+actions get the short LK-62 motion, not only Material defaults), LK-27 (the optional error
+emphasis is approved for a refused voucher code only), LK-29 (shared elements approved for
+photos and rows) and DESIGN.md's line against reward animations (one celebration in
+LK-80 and one at the end of setup).
+
+Preview first (LK-25): the operator tries LK-62..82 in `ui-preview/` and may undo some
+before Compose. Spec only on 2026-12-19; preview and native implementation pending.
+Terms impact: none. Presentation and haptics only; no new feature, data flow, AI output or
+third-party service, and the Lottie files are bundled assets.
 Architecture impact: none (ARCH-01).
 
 ## LK-53 Edge bounce (added 2026-12-18)

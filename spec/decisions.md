@@ -2685,3 +2685,21 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   band and keeps `bandHighlight`; it changes only with a spec 29 edit.
 - Terms impact: none (presentation only; LK-60 shows a photo the user already keeps on the
   phone, with no new data flow). Architecture: none.
+
+## 2026-12-19 Motion and micro-interactions across the app (LK-62..82)
+
+- Operator asked for fluid motion wherever premium apps have it, without slowing the app,
+  then approved all twenty proposed ideas: "let's fold all of those into the spec ... I'll
+  try applying those into the UI preview to see how it feels, and then we'll see if I want
+  to undo something."
+- Decision: one motion scale and tokens, five richer moments, pressed scale, platform
+  haptics, and specific motion for chat sending and replies, the proposal card, list rows,
+  photo capture and viewer, a sheet-based saved-food picker, Save to My Foods, tabs, rows to
+  pages, days and steps, sheets, profile photo, backup, credits and Dashboard, plus
+  performance and reduced-motion limits (LK-82). Sources are listed in spec 30.
+- Overwritten: LK-12, LK-14, LK-18, LK-27 (refused voucher only) and LK-29 as marked in spec
+  30, and DESIGN.md's motion summary and its line against reward animations.
+- Gaps filled: exact durations, the shake size, the low-RAM and Android 12 fallback and the
+  5% janky-frame check were chosen from Material, Android and Apple guidance; the operator
+  will judge them in the preview.
+- Terms impact: none (presentation and haptics only). Architecture: none.

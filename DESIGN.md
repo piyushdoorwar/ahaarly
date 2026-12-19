@@ -228,7 +228,13 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 
 ## Motion
 
-Minimal: default Material transitions, 150-200ms fades for card state changes. Lists give
+Calm but fluid (spec 30 LK-62..82, 2026-12-19): one motion scale (emphasized decelerate to
+enter, accelerate to exit, standard in place; 150ms small, 250-300ms cards and sheets, up to
+400ms pages), a pressed scale on buttons and cards, shared elements for photos and rows,
+fade through between tabs, shared axis for days and steps, platform haptics only, and five
+richer moments (Health Connect save, My Foods save, credits, first backup, end of setup).
+Only position, size, alpha and scale animate; low-RAM phones and Android below 12 fall back
+to fades. Earlier baseline: default Material transitions, 150-200ms fades for card state changes. Lists give
 a little at their ends and spring back without overshoot (spec 30 LK-53, replacing
 Android's stretch overscroll). Respect the system "remove
 animations" setting. Spec 30 LK-14 to LK-19 set the few deliberate effects: one pulse and
@@ -330,7 +336,7 @@ Use one dominant action per section, progressive disclosure and context-specific
 
 ## Button microinteractions (LK-26..32, WS-10)
 
-Use shared stateful controls: idle → pending → verified success/check, unchanged or scoped error/retry; preserve geometry, prevent duplicate submit, don't conflate local save with sync. Explicit copy shows “Copied” for about 1–2 seconds then resets (or existing scoped status when the menu closes), only on success; keep clipboard private. Explain disabled actions beside the control, not only by dimming it; use accessible inline validation and retain entered values. Native switches transition without custom bounce and reflect persisted truth. Prefer existing labelled action sheets over a new floating plus, and selective shared-element transitions over ubiquitous animation. Hold/slide confirmation, optional error emphasis and translucent image controls are prototype candidates only, never mandatory; retain equivalent accessible confirmation, token-based opaque fallback, reduced motion and domain safety. No heart-pop reward system or liquid-glass theme; existing rare save pulse/haptic is sufficient.
+Use shared stateful controls: idle → pending → verified success/check, unchanged or scoped error/retry; preserve geometry, prevent duplicate submit, don't conflate local save with sync. Explicit copy shows “Copied” for about 1–2 seconds then resets (or existing scoped status when the menu closes), only on success; keep clipboard private. Explain disabled actions beside the control, not only by dimming it; use accessible inline validation and retain entered values. Native switches transition without custom bounce and reflect persisted truth. Prefer existing labelled action sheets over a new floating plus, and selective shared-element transitions over ubiquitous animation. Hold/slide confirmation, optional error emphasis and translucent image controls are prototype candidates only, never mandatory; retain equivalent accessible confirmation, token-based opaque fallback, reduced motion and domain safety. No heart-pop reward system or liquid-glass theme; beyond the rare save pulse/haptic, only the one-time credits and end-of-setup celebrations (LK-80, LK-82).
 
 - **Natural scroll**: keep native scrolling without persistent scrollbar chrome; hide only the scrollbar in the simulated app, not the scroll interaction or outer browser scrollbar.
 - **Contextual info**: use a quiet 16dp visible glyph beside row text and a separate accessible 48dp touch target. Keep ordinary navigation and action icons at their own specified sizes.
