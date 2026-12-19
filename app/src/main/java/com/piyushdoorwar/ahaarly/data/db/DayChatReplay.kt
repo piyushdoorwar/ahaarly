@@ -229,10 +229,13 @@ internal const val LOCAL_LABEL_PHOTO_MARKER = "App local label review: OCR proce
 internal fun ChatMessage.isQuickReply(): Boolean = role == "assistant" && text in setOf(QUICK_REPLY, LOCAL_LABEL_REPLY) && api_content.contains("toolu_local_")
 internal fun ChatMessage.isLocalBarcodeReply(): Boolean = role == "assistant" &&
     text?.startsWith("Scanned ") == true && text.endsWith(". Review this item before saving.") && api_content.contains("toolu_local_")
-/** MP-73: the local reply to a food chosen from My Foods or entered by hand. */
+/** MP-73: the local reply to a food chosen from My Foods, entered by hand or added from the meal plan. */
 internal fun ChatMessage.isLocalChosenFoodReply(): Boolean = role == "assistant" &&
-    text in setOf(com.piyushdoorwar.ahaarly.core.chat.ChosenFood.SAVED_REPLY,
-        com.piyushdoorwar.ahaarly.core.chat.ChosenFood.MANUAL_REPLY) && api_content.contains("toolu_local_")
+    text in com.piyushdoorwar.ahaarly.core.chat.ChosenFood.proposalReplies && api_content.contains("toolu_local_")
+/** MP-73, LK-10: the quiet done-line a local logging reply draws as, old stored sentences included. */
+internal fun ChatMessage.localDoneLine(): String? =
+    if (isLocalChosenFoodReply() || role == "assistant" && text == LOCAL_LABEL_REPLY && api_content.contains("toolu_local_"))
+        com.piyushdoorwar.ahaarly.core.chat.ChosenFood.doneLine(text) else null
 /** A local turn that carries a proposal card: a scanned barcode or a chosen food (BC-09, MP-73). */
 internal fun ChatMessage.isLocalProposalReply(): Boolean = isLocalBarcodeReply() || isLocalChosenFoodReply()
 internal fun ChatMessage.isLocalHelp(): Boolean = role == "assistant" && api_content == "[]"

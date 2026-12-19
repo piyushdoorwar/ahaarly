@@ -26,11 +26,24 @@ test("MP-73 a chosen food is a local chat turn with a proposal card and no AI",(
  const food={...V.dal,amount:1,unit:"bowl",source:"my_food",meal:"Lunch",date:V.today,time:"13:00",id:91};
  const [user,reply]=V.chosenFoodChatTurn(food,V.today,"13:00");
  assert.equal(user.role,"user");assert.equal(user.text,"1 bowl "+V.dal.name);
- assert.equal(reply.text,"From My Foods. Review before saving.");
+ assert.equal(reply.text,"From My Foods");
  assert.equal(reply.proposal.foods.length,1);assert.equal(reply.proposal.foods[0].source,"my_food");
  const [,manual]=V.chosenFoodChatTurn({...food,source:"manual"},V.today,"13:00");
- assert.equal(manual.text,"Entered by you. Review before saving.");
+ assert.equal(manual.text,"Entered by you");
  assert.equal(V.chosenFoodText({name:"Poha",amount:1.5,unit:"bowl"}),"1.5 bowl Poha");
+});
+test("MP-73 LK-10 the four local replies draw as one quiet done-line, old sentences included",()=>{
+ for (const line of V.localReplyLines) {
+  assert.equal(V.localDoneLine({role:"assistant",text:line}),line);
+  assert.equal(V.localDoneLine({role:"assistant",text:line+". Review before saving."}),line);
+ }
+ assert.equal(V.localDoneLine({role:"assistant",text:"Checked the label for you."}),null);
+ assert.equal(V.localDoneLine({role:"user",text:"From My Foods"}),null);
+ const s=V.seed(),chat=s.chats.find(c=>c.id===s.dayChat)||s.chats[0];
+ chat.messages.push(...V.chosenFoodChatTurn({...V.dal,amount:1,unit:"bowl",source:"my_food",meal:"Lunch",date:V.today,time:"13:00",id:92},V.today,"13:00"));
+ const view=nodes(V.page(s,{page:"day",data:{},fields:{},photos:[],composer:""}));
+ assert.ok(view.some(n=>n.type==="doneLine"&&n.text==="From My Foods"));
+ assert.ok(!view.some(n=>n.type==="message"&&n.text==="From My Foods"));
 });
 test("MP-67 a typed planning request in the food chat points to the Meal plan tab",()=>{
  const s=V.seed(),chat=s.chats[0];

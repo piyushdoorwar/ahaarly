@@ -760,7 +760,8 @@ const Ahaarly = (() => {
       m.date && m.date !== priorDate && t(dateLabel(m.date), "label", "muted"),
       m.steps?.length && node("finishedSteps", { steps: m.steps }),
       photos.length > 0 && node("strip", {}, photos.map((src, index) => node("photo", { src, thumb: true, action: open("photo", { photos, index }) }))),
-      m.text && message(m.role, m.text, open("messageActions", { index, editor })),
+      m.text && (D.localDoneLine(m) ? node("doneLine", { text: D.localDoneLine(m) })
+        : message(m.role, m.text, open("messageActions", { index, editor }))),
       m.unanswered && running !== m && col(
         t(failureCopy[m.failure] || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
         row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),

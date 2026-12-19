@@ -387,7 +387,8 @@ class RepositoryReliabilityTest {
 
         assertEquals(listOf("user", "assistant"), messages.map { it.role })
         assertEquals("1 bowl Invented dal", messages.first().text)
-        assertEquals("From My Foods. Review before saving.", messages.last().text)
+        assertEquals("From My Foods", messages.last().text)
+        assertEquals("From My Foods", messages.last().localDoneLine())
         assertTrue(messages.last().isLocalProposalReply())
         assertFalse(messages.last().isReportableAiReply())
         assertNull(messages.last().ai_model)
@@ -400,7 +401,8 @@ class RepositoryReliabilityTest {
         val typed = row(id = "00000000-0000-4000-8000-000000000002").copy(name = "Invented poha", quantity = 2.0, unit = "plate", source = "manual",
             proposal_message_id = null)
         chat.saveChosenFood("chat", date, typed, settings.value, now)
-        assertEquals("Entered by you. Review before saving.", dao.messages("chat").last().text)
+        assertEquals("Entered by you", dao.messages("chat").last().text)
+        assertEquals("Entered by you", dao.messages("chat").last().localDoneLine())
         assertEquals(4, dao.messages("chat").size)
     }
 
@@ -456,6 +458,7 @@ class RepositoryReliabilityTest {
         assertEquals(2.5, food.protein_g, 0.000001)
         assertEquals(LOCAL_LABEL_REPLY, food.note)
         assertTrue(messages.last().isQuickReply())
+        assertEquals("Read from label", messages.last().localDoneLine())
         assertFalse(messages.last().isReportableAiReply())
         assertTrue(messages.first().imagePaths().single().let { store.file(it).isFile })
         assertTrue(messages.first().apiImagePaths().isEmpty())

@@ -596,6 +596,8 @@
 .finished-steps summary span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .finished-steps :is(summary, p) .icon { width: 16px; height: 16px; }
 .finished-steps p { margin: 4px 0 0 10px; }
+.done-line { display: flex; align-items: center; gap: 6px; min-height: 48px; margin: 0; }
+.done-line .icon { width: 16px; height: 16px; }
 .table-heading { flex-wrap: nowrap; }
 .table-heading strong { flex: 1; }
 .table-heading .icon-tile { width: 32px; height: 32px; }

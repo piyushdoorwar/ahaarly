@@ -309,6 +309,7 @@ function block(d) {
       add(el("span", "icon-tile"), [labelIcon(d.name)]),
       el("strong", "titleSmall", d.label), el("span", "label muted", d.count === 1 ? "1 item" : d.count + " items")
     ]);
+    case "doneLine": return add(el("p", "done-line label muted"), [labelIcon("status-done"), el("span", "", d.text)]);
     case "finishedSteps": {
       const counts = new Map();
       for (const label of d.steps) counts.set(label, (counts.get(label) || 0) + 1);
@@ -1454,7 +1455,7 @@ function addPlannedMeals(slots) {
     const built = V.planSlotProposal(state, slot);
     if (!built) continue;
     chat.messages.push({ role: "user", text: built.text, date: V.today, time: new Date().toTimeString().slice(0, 5) },
-      { role: "assistant", text: "From your meal plan. Review before saving.", proposal: built.proposal });
+      { role: "assistant", text: "From your meal plan", proposal: built.proposal });
     if (first < 0) first = chat.messages.length - 1;
   }
   return first;
@@ -2490,7 +2491,7 @@ function dispatch(action) {
       const food=V.labelProposal(draft.name,draft.amount,date,date===V.today?time:"12:00");
       if (!food || state.dayChat !== data.chatId || !V.labelEditor(ui.composer, ui.photos)) break;
       chat.messages.push({role:"user", text:"Log " + food.amount + " g of " + food.name, photos:[...ui.photos], date:V.today, time});
-      chat.messages.push({role:"assistant", text:"Read from label. Review before saving.", date:V.today, time,
+      chat.messages.push({role:"assistant", text:"Read from label", date:V.today, time,
         proposal:{foods:[food],drinks:[]}});
       ui.composer = ""; ui.photos = ui.remainingPhotos || []; ui.remainingPhotos = []; if(!ui.photos.length)ui.referenceText=""; ui.error = "";
       close(true); break;

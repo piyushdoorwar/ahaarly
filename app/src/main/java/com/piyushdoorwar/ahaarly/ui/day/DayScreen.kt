@@ -68,6 +68,7 @@ import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
 import com.piyushdoorwar.ahaarly.data.db.isQuickReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalProposalReply
+import com.piyushdoorwar.ahaarly.data.db.localDoneLine
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalHelp
 import androidx.compose.material3.DrawerValue
@@ -596,6 +597,10 @@ fun DayScreen(
                                             Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
+                                } else if (message.localDoneLine() != null) {
+                                    // MP-73, LK-10: a local logging reply is one quiet done-line; the card below is the review.
+                                    ActivityStatusLine(requireNotNull(message.localDoneLine()), ActivityStatus.DONE,
+                                        Modifier.heightIn(min = 48.dp), style = MaterialTheme.typography.labelMedium)
                                 } else if (!message.isQuickReply() || message.isLocalProposalReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
                                 if (message.isLocalHelp()) {
                                     TextButton(onClick = openAiSetup) { Text("View credits") }

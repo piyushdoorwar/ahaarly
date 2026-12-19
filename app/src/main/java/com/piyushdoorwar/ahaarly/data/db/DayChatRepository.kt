@@ -209,7 +209,7 @@ class DayChatRepository(
             if (slotState(slot, day.toString(), dao.slotLinks(key), dao.slotEntries(key)) != PlanMealState.AVAILABLE)
                 return@withTransaction null
             val saved = saveLocalTurn("day:$day", day, text.take(200), QuickRead(emptyList(), true), settings, now,
-                localProposalRows = rows, localReply = "From your meal plan. Review before saving.")
+                localProposalRows = rows, localReply = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.PLAN_REPLY)
             val message = requireNotNull(saved.firstOrNull()?.proposal_message_id)
             dao.insertSlotLink(planSlotLink(message, slot, day.toString()))
             message
