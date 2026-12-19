@@ -54,3 +54,15 @@ internal fun countUp(value: Double, millis: Int = AhaarlyMotion.PAGE): Double {
     )
     return if (motion) shown.value.toDouble() else value
 }
+
+/**
+ * LK-69: a Food log or My Foods row that is added expands into place and fades in (250ms); a
+ * removed row fades and collapses (200ms); the other rows move with it, so the list never jumps.
+ */
+@Composable
+internal fun androidx.compose.foundation.lazy.LazyItemScope.listRowMotion(): Modifier =
+    if (appMotionEnabled()) Modifier.animateItem(
+        fadeInSpec = AhaarlyMotion.enter(AhaarlyMotion.CARD),
+        placementSpec = AhaarlyMotion.spatial<androidx.compose.ui.unit.IntOffset>(),
+        fadeOutSpec = AhaarlyMotion.exit(AhaarlyMotion.QUICK),
+    ) else Modifier

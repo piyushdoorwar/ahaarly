@@ -71,6 +71,7 @@ import com.piyushdoorwar.ahaarly.ui.components.FoodTabSwitch
 import com.piyushdoorwar.ahaarly.ui.components.FoodSourceIcon
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
+import com.piyushdoorwar.ahaarly.ui.components.listRowMotion
 import com.piyushdoorwar.ahaarly.ui.components.EmptyDrawing
 import com.piyushdoorwar.ahaarly.ui.components.EmptyState
 import com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail
@@ -183,12 +184,15 @@ fun FoodLogScreen(
                         val origin = origins.firstOrNull { it.id == entry.proposal_message_id }
                         val writing = logSyncPending(entry.status, retry?.writing(entry.id) == true,
                             action.busy && action.status == "Syncing…")
+                        // LK-69: rows open and close in place.
+                        Box(listRowMotion()) {
                         LogEntryRow(entry, linked, clock, action.busy, writing, logIssues[entry.id], onEdit = { editing = entry },
                             onRemove = { vm.requestLogRemoval(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
                             onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(day, entry) },
                             onAllow = requestNutritionPermission, onReview = { review = entry to entry },
                             insightFood = foods.firstOrNull { it.id == entry.my_food_id }?.food,
                             photo = entry.proposal_message_id?.let(photos::get))
+                        }
                     }
                 }
                 if (pending.isNotEmpty()) item(key = "removal-heading") { LogGroupHeading("Removal pending") }

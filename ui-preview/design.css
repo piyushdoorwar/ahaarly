@@ -466,3 +466,8 @@ button.onb-row {cursor:pointer;}
 @media (prefers-reduced-motion: reduce) {
   #app .chat-message.is-replied :is(.proposal-card, .proposal-card .proposal-edit) { animation: none; }
 }
+
+/* LK-69: a row that is added expands into place and fades in. */
+#app .row-enter { animation: row-enter var(--motion-card) var(--ease-enter) both; overflow: clip; }
+@keyframes row-enter { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 240px; } }
+@media (prefers-reduced-motion: reduce) { #app .row-enter { animation: none; } }

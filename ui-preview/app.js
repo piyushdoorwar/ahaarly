@@ -130,6 +130,12 @@ function emptyDrawing(kind, size) {
   holder.innerHTML = '<svg viewBox="0 0 96 96" width="' + size + '" height="' + size + '" aria-hidden="true" focusable="false">' + emptyDrawings[kind] + "</svg>";
   return holder;
 }
+// LK-69: a Food log or My Foods row added while its list is open expands into place once.
+const rowsSeen = new Map();
+function enterRow(node, id) {
+  if (id && V.rowEntering(rowsSeen, ui.page + ":" + state.date, id)) node.classList.add("row-enter");
+  return node;
+}
 // LK-68: the first five proposal rows fade in 30ms apart; later rows come with the fifth.
 function withRow(node, row) {
   if (row != null) node.style.setProperty("--row", String(Math.min(row, 4)));
@@ -394,8 +400,8 @@ function block(d) {
         content.addEventListener("contextmenu", event => { event.preventDefault(); stop(); dispatch(d.menu); });
       }
       // LK-60: the user's own meal photo, or the lettered tile, so every name starts on one edge.
-      return add(el("div", "log-entry"), [mealThumb(d.photo, 40) || foodTile(d.name), content,d.insight&&block(d.insight),
-        act("icon-button", "Options for " + d.name, d.disabled ? null : d.menu, [labelIcon("more")])]);
+      return enterRow(add(el("div", "log-entry"), [mealThumb(d.photo, 40) || foodTile(d.name), content,d.insight&&block(d.insight),
+        act("icon-button", "Options for " + d.name, d.disabled ? null : d.menu, [labelIcon("more")])]), d.rowId);
     }
     case "strip": return add(el("div", "photo-strip row"), children());
     case "choiceOption": {
@@ -774,7 +780,7 @@ function block(d) {
       add(el("span", "saved-food-copy"), [el("strong", "title", d.label), d.detail && el("small", "", d.detail)]),
       add(el("span", "saved-food-amount"), [d.value && el("strong", "", d.value), d.portion && el("small", "", d.portion)])
       ]);
-      return d.insight?add(el("div","saved-food-insight-row"),[primary,block(d.insight)]):primary;
+      return enterRow(d.insight?add(el("div","saved-food-insight-row"),[primary,block(d.insight)]):primary, d.rowId);
     }
     case "macroLegend": {
       const swatch = el("span", "macro-swatch");

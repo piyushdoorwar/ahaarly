@@ -277,7 +277,7 @@ const Ahaarly = (() => {
   }
   const foodRow = (f, action, settings) => node("food", { label: f.name, insight:insightAccess(settings,f,"saved",true),
     detail: missingCore(f).length ? "Needs review: " + missingCore(f).join(", ") : savedFoodDetail(f),
-    value: f.kcal == null ? "" : foodAmount.format(f.kcal) + " kcal", portion: serving(f), action });
+    value: f.kcal == null ? "" : foodAmount.format(f.kcal) + " kcal", portion: serving(f), action, rowId: "food:" + f.id });
   const folded = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   function recoveryFeedback(kind, busy) {
     const labels = {
@@ -1199,7 +1199,7 @@ const Ahaarly = (() => {
             const drink = s.drinks.find(d => d.foodEntryId === f.id);
             const writing = ui.foodWrites?.includes(f.id);
             const pcFat = ["P " + number(f.p) + " g", "C " + number(f.c) + " g", "F " + number(f.f) + " g"].join("  ");
-            return col(node("logEntry", { name: f.name, photo: D.mealPhoto(s.chats, f.id), edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy, insight:insightAccess(sx,s.foods.find(saved=>saved.id===f.myFoodId),"saved",true) }, [
+            return col(node("logEntry", { rowId: "log:" + f.id, name: f.name, photo: D.mealPhoto(s.chats, f.id), edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy, insight:insightAccess(sx,s.foods.find(saved=>saved.id===f.myFoodId),"saved",true) }, [
               row("entry-heading", t(f.name, "bodyLarge"), t(number(f.kcal) + " kcal", "label")),
               row("entry-meta", foodSourceIcon(f) && glyph(foodSourceIcon(f)),
                 t([portion(f), f.time, drink && number(drink.amount) + " mL"].filter(Boolean).join(" · "), "bodyMedium", "muted"),

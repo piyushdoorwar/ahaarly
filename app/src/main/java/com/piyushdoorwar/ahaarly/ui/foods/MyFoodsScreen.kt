@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.ui.foods
 
 import com.piyushdoorwar.ahaarly.ui.components.EmptyDrawing
 import com.piyushdoorwar.ahaarly.ui.components.pressFeel
+import com.piyushdoorwar.ahaarly.ui.components.listRowMotion
 import com.piyushdoorwar.ahaarly.ui.components.EmptyState
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
@@ -254,7 +255,7 @@ fun MyFoodsScreen(
                     else Text("No matching foods.", color = colors.muted)
                 }
                 items(visible, key = { it.id }) { ref ->
-                    SavedFoodRow(ref.food) { selectedId = ref.id }
+                    Box(listRowMotion()) { SavedFoodRow(ref.food) { selectedId = ref.id } } // LK-69
                 }
             }
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)

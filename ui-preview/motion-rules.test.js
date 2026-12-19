@@ -52,3 +52,13 @@ test("LK-68 the proposal card grows open, its rows stagger 30ms and the totals c
   assert.match(app,/countUpTotals\(\);/);
   assert.match(app,/\(now - start\) \/ Motion\.ms\.page/);
 });
+
+test("LK-69 rows added to an open list expand into place once",async()=>{
+  const V=require("./demo.js"),seen=new Map();
+  assert.equal(V.rowEntering(seen,"foodLog:d","log:1"),false);
+  await Promise.resolve();
+  assert.equal(V.rowEntering(seen,"foodLog:d","log:1"),false);
+  assert.equal(V.rowEntering(seen,"foodLog:d","log:2"),true);
+  assert.equal(V.rowEntering(seen,"foodLog:d","log:2"),false);
+  assert.match(css,/\.row-enter \{ animation: row-enter var\(--motion-card\) var\(--ease-enter\)/);
+});
