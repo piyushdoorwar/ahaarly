@@ -413,23 +413,22 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (preparingEntry) return
         preparingEntry = true
         viewModelScope.launch {
-            var staged = emptyList<File>()
             try {
                 val entry = dao.entry(entryId)?.takeIf { it.isLogged() || it.status == "proposed" } ?: return@launch onError()
                 if (entry.status == "proposed" && (entry.proposal_message_id?.let { dao.message(it)?.proposal_resolution } != null ||
                     entry.editOriginal()?.let { !it.matchesEditTarget(dao.entry(it.id)) } == true)) return@launch onError()
                 val source = sourceTurns(entry)
-                staged = container.photos.stageRetained(source.flatMap(ChatMessage::imagePaths).distinct().takeLast(SESSION_PHOTOS))
                 val volume = container.database.drinkDao().linked(entry.id)?.takeUnless { it.status == "pending_delete" }?.volumeMl
+                // MF-18, CL-09c: the chat already read the photos; seed its record, never the photos.
                 val seed = entry.loggedFoodSeed(source.mapNotNull(ChatMessage::text), actionId, volume)
+                    .copy(photoRecord = photoRecord(entry, source))
                 val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(listOf(RequestPlan.text(seed.prompt()))),
-                    staged, hidden = true, unanswered = true)
+                    hidden = true, unanswered = true)
                 val session = FoodSession(turns = listOf(turn), loggedSeed = seed)
                 val saved = withContext(sessionWrites) { sessionStore.load() }
                 if (saved != null || _session.value.turns.isNotEmpty()) return@launch onError()
                 _session.value = session
                 persist(session)
-                staged = emptyList()
                 onReady()
                 sendTurn(turn.id)
             } catch (error: CancellationException) {
@@ -437,10 +436,21 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (_: Exception) {
                 onError()
             } finally {
-                staged.forEach(File::delete)
                 preparingEntry = false
             }
         }
+    }
+
+    /** MF-18: the source turns' photo record and the proposal's label for this item. */
+    private suspend fun photoRecord(entry: FoodEntry, source: List<ChatMessage>): List<String> {
+        val proposal = entry.proposal_message_id?.let { dao.message(it) } ?: return emptyList()
+        val messages = dao.messages(proposal.chat_id)
+        val turns = source.filter { it.imagePaths().isNotEmpty() }.map { turn ->
+            val reply = messages.dropWhile { it.id != turn.id }.drop(1)
+                .firstOrNull { it.role == "assistant" && !it.text.isNullOrBlank() }?.text
+            ChatPhotoTurn(Json.decodeFromString<JsonArray>(turn.api_content), turn.text, reply)
+        }
+        return chatPhotoRecord(turns, Json.decodeFromString<JsonArray>(proposal.api_content), entry.name)
     }
 
     private suspend fun sourceTurns(entry: FoodEntry): List<ChatMessage> {
@@ -1091,7 +1101,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 // The image may have been withheld by LR-06; app-generated OCR text
                 // from a recognized label is also supplied evidence in a logged session.
-                val hasPhotoEvidence = requested.any { evidenceTurn ->
+                val hasPhotoEvidence = before.loggedSeed?.hasLabelRecord == true || requested.any { evidenceTurn ->
                     evidenceTurn.user && evidenceTurn.photos.any(File::isFile) &&
                         hasLoggedLabelEvidence(
                             imageSent = evidenceTurn.apiPhotos().any(File::isFile),
@@ -1151,7 +1161,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     val errors = seed.problems(draft, independentLabel)
                     require(errors.isEmpty()) { errors.joinToString("; ") }
                     val differences = seed.differences(draft)
-                    val hasLabelEvidence = seed.sourceText.any(::mentionsNutritionLabel) || requested.any {
+                    val hasLabelEvidence = seed.sourceText.any(::mentionsNutritionLabel) || seed.hasLabelRecord || requested.any {
                         it.photos.any(File::isFile) || it.user && mentionsNutritionLabel(it.text)
                     }
                     if (differences.isNotEmpty() && !permitsLabelValues(draft, _session.value.rejectedScaledDraft, differences, text, hasLabelEvidence)) {

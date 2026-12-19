@@ -4,7 +4,17 @@ import kotlin.math.abs
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class LoggedFoodSeed(val eaten: MyFood, val sourceText: List<String> = emptyList(), val actionId: String? = null) {
+data class LoggedFoodSeed(
+    val eaten: MyFood,
+    val sourceText: List<String> = emptyList(),
+    val actionId: String? = null,
+    /** MF-18: what the chat read from the item's photos, as text; the photos are not sent again. */
+    val photoRecord: List<String> = emptyList(),
+) {
+    /** MF-18: a label object or label OCR text in the record is label evidence, as a label photo was. */
+    val hasLabelRecord: Boolean
+        get() = photoRecord.any { it.startsWith(LABEL_RECORD) || it.startsWith(LABEL_OCR) }
+
     /** MF-14: compare quantities using a common unit or a known equivalent on either portion. */
     fun expectedValues(draft: MyFood): Map<String, Double>? {
         val eatenUnit = eaten.unit ?: return null
@@ -78,3 +88,8 @@ internal fun permitsLabelValues(
 internal fun mentionsNutritionLabel(text: String): Boolean = LABEL_EVIDENCE.containsMatchIn(folded(text))
 
 private val LABEL_EVIDENCE = Regex("\\b(label|nutrition facts|nutrition panel|packaging)\\b")
+
+/** MF-18: prefixes of record lines that carry label facts. */
+internal const val LABEL_RECORD = "Label read from the photo: "
+internal const val LABEL_OCR = "App label OCR photo "
+
