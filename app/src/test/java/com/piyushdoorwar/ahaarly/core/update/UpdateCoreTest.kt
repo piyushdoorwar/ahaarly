@@ -141,7 +141,7 @@ class PlayUpdateFlowTest {
         assertEquals("installed elsewhere, the screen goes", PlayUpdateState.Idle, flow.state.value)
     }
 
-    @Test fun `UP-14 no answer from Play never blocks; the manual check says it failed`() = runBlocking {
+    @Test fun `UP-14 no answer from Play never blocks and the manual check says it failed`() = runBlocking {
         val flow = flow(FakePlay(null))
         flow.check(manual = false)
         assertEquals(PlayUpdateState.Idle, flow.state.value)
