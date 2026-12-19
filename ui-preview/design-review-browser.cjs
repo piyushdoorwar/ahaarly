@@ -656,35 +656,52 @@ async function run(){
     assert.ok(largeButton.y>largeFrame.y+largeFrame.height*0.65,"Large-text sign-in action stays in thumb zone");
     await screenshot("sign-in-approved-600-dark-large");
     await select("size","360");await select("text","normal");
+    // ON-04 (spec 39): a first sign-in opens setup step 1, the Terms reader, before any account exists.
+    const reader=app.getByRole("region",{name:"Terms of Service, scroll to the end"});
     async function chooseGoogle(){
       await google.click();
       await app.getByRole("dialog",{name:"Choose an account"}).getByRole("button").first().click();
-      await app.getByRole("dialog",{name:"Before you start"}).waitFor();
+      await reader.waitFor();
+    }
+    async function readToEnd(){
+      await reader.evaluate(el=>{el.scrollTop=el.scrollHeight;el.dispatchEvent(new Event("scroll"));});
+      await reader.getByText("End of the Terms",{exact:true}).waitFor();
     }
     await chooseGoogle();
-    const agreement=app.getByRole("dialog",{name:"Before you start"});
-    const agree=agreement.getByRole("button",{name:"Agree and continue",exact:true});
+    const agree=app.getByRole("button",{name:"Agree and continue",exact:true});
+    const check=app.getByRole("checkbox");
     assert.equal(await agree.isDisabled(),true);
+    assert.equal(await check.isDisabled(),true,"the box waits until the Terms are read");
     await screenshot("terms-unchecked-360-dark");
-    const check=agreement.getByRole("checkbox");
+    await readToEnd();
     await check.check();
-    await agreement.getByRole("button",{name:"Terms of Service",exact:true}).click();
-    await app.getByRole("dialog",{name:"Terms of Service",exact:true}).getByRole("button",{name:"Close",exact:true}).last().click();
+    await app.getByRole("button",{name:"Privacy Policy",exact:true}).click();
+    await app.getByRole("dialog",{name:"Privacy policy",exact:true}).getByRole("button",{name:"Close",exact:true}).last().click();
     assert.equal(await check.isChecked(),true);
     await select("connections","terms-acceptance-failure");
     await agree.click();
-    await agreement.getByText(/Couldn't record agreement/).waitFor();
+    await app.getByText(/Couldn't record agreement/).waitFor();
     assert.equal(await check.isChecked(),true);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).signed),false);
     await screenshot("terms-retry-360-dark");
-    await agreement.getByRole("button",{name:"Not now",exact:true}).click();
+    await app.getByRole("button",{name:"Not now",exact:true}).click();
+    await app.getByRole("dialog",{name:"Leave setup?",exact:true}).getByRole("button",{name:"Leave",exact:true}).click();
     await google.waitFor();
     await select("connections","terms-token-expired");
     await chooseGoogle();
     assert.equal(await check.isChecked(),false);
+    await readToEnd();
     await check.check();await agree.click();
-    await app.getByRole("dialog",{name:"Connect nutrition",exact:true}).getByRole("button",{name:"Not now",exact:true}).click();
+    await app.getByRole("heading",{name:"Welcome to Ahaarly",exact:true}).or(app.getByText("Welcome to Ahaarly",{exact:true})).first().waitFor();
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).previewTermsVersion),"2026-12-13");
+    // The rest of setup has its own checks (onboarding tests); finish it here to reach the main screens.
+    await page.evaluate(()=>{
+      const s=JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1"));
+      s.onboarding={...(s.onboarding||{}),finished:true};
+      localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
+    });
+    await page.reload();
+    await app.getByRole("navigation",{name:"Main"}).waitFor();
     await select("connections","terms-updated");
     await app.getByRole("dialog",{name:"We have updated our Terms",exact:true}).waitFor();
     await page.reload();
