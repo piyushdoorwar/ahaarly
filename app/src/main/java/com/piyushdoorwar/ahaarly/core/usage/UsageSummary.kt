@@ -17,7 +17,23 @@ data class UsageCall(
 
 enum class UsagePeriod(val label: String, val days: Long) { TODAY("Today", 1), WEEK("7 days", 7), MONTH("30 days", 30) }
 
-data class UsageBucket(val start: Long, val tokens: Long)
+data class UsageBucket(val start: Long, val tokens: Long, val creditsMicro: Long = 0)
+
+/** UL-09: the four plain features Usage groups purposes into; label photos belong to where they came from. */
+enum class UsageFeature(val label: String) {
+    CHAT("Chat"), MY_FOODS("My Foods"), BARCODE("Barcode lookups"), TITLES("Chat titles");
+
+    companion object {
+        fun of(purpose: String): UsageFeature = when {
+            purpose == "my_food" || purpose.startsWith("my_food_") -> MY_FOODS
+            purpose == "barcode_web_search" -> BARCODE
+            purpose == "title" -> TITLES
+            else -> CHAT
+        }
+    }
+}
+
+data class FeatureCredits(val feature: UsageFeature, val calls: Int, val creditsMicro: Long)
 
 data class UsageMix(val input: Long, val output: Long, val cacheWrite: Long, val cacheRead: Long) {
     val total: Long get() = input + output + cacheWrite + cacheRead
@@ -46,19 +62,27 @@ class UsageSummary(all: List<UsageCall>, val period: UsagePeriod, today: LocalDa
         (0 until 24).map { hour ->
             val begin = start.plusHours(hour.toLong()).toInstant().toEpochMilli()
             val end = start.plusHours(hour + 1L).toInstant().toEpochMilli()
-            UsageBucket(begin, calls.filter { it.at in begin until end }.sumOf { it.total })
+            val inHour = calls.filter { it.at in begin until end }
+            UsageBucket(begin, inHour.sumOf { it.total }, inHour.sumOf { it.creditsMicro ?: 0L })
         }
     } else {
         (0 until period.days).map { offset ->
             val day = firstDay.plusDays(offset)
+            val onDay = calls.filter { DayBoundary.dayOf(Instant.ofEpochMilli(it.at), zone) == day }
             UsageBucket(DayBoundary.startOf(day, zone).toInstant().toEpochMilli(),
-                calls.filter { DayBoundary.dayOf(Instant.ofEpochMilli(it.at), zone) == day }.sumOf { it.total })
+                onDay.sumOf { it.total }, onDay.sumOf { it.creditsMicro ?: 0L })
         }
     }
 
     val byPurpose: List<PurposeTotal> = calls.groupBy { it.purpose }
         .map { (purpose, rows) -> PurposeTotal(purpose, rows.size, rows.sumOf { it.total }) }
         .sortedByDescending { it.tokens }
+
+    /** UL-09: every feature in a fixed order, zero when unused, so colours and rows stay put. */
+    val byFeature: List<FeatureCredits> = UsageFeature.entries.map { feature ->
+        val rows = calls.filter { UsageFeature.of(it.purpose) == feature }
+        FeatureCredits(feature, rows.size, rows.sumOf { it.creditsMicro ?: 0L })
+    }
 
     fun dayOf(call: UsageCall): LocalDate = DayBoundary.dayOf(Instant.ofEpochMilli(call.at), zone)
 }

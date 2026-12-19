@@ -21,7 +21,23 @@ internal static class AdminHostedAiOverviewEndpoints
         var grants = await db.CreditLots.AsNoTracking().Where(row => row.GrantedAt >= since)
             .Select(row => new { row.GrantedAt, row.InitialMicro })
             .ToArrayAsync(ct);
+        // ADM-5: project only the columns required for 90-day aggregation rather than materializing full entities.
         var requests = await db.HostedAiRequests.AsNoTracking().Where(row => row.StartedAt >= since)
+            .Select(row => new
+            {
+                row.StartedAt,
+                row.UserId,
+                row.RateCardVersion,
+                row.Model,
+                row.Status,
+                row.ChargedMicro,
+                row.InputTokens,
+                row.CacheWrite5mTokens,
+                row.CacheWrite1hTokens,
+                row.CacheReadTokens,
+                row.OutputTokens,
+                row.WebSearchRequests,
+            })
             .ToArrayAsync(ct);
         var pauses = await db.HostedAiPauseCounts.AsNoTracking().Where(row => row.Day >= CreditsUnits.IstDay(since))
             .OrderByDescending(row => row.Day).ThenBy(row => row.Reason)

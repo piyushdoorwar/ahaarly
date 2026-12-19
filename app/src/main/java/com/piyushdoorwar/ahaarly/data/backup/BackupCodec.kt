@@ -39,6 +39,8 @@ internal data class BackupPreferences(
     @SerialName("photo_retention_days") val photoDays: Int = PhotoPolicy.DEFAULT_RETENTION_DAYS,
     val dashboard: DashboardPreferences? = null,
     @SerialName("meal_plan_suggestion") val mealPlanSuggestion: Boolean = true,
+    /** MP-68: the fixed plan and its small chat; absent in older backups and in incremental sync. */
+    @SerialName("meal_plan") val mealPlan: com.piyushdoorwar.ahaarly.core.plan.FixedMealPlan? = null,
 )
 
 internal data class BackupSnapshot(

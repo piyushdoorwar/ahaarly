@@ -112,8 +112,17 @@ internal static class AdminEndpoints
             if (form.Get("confirmReference") != id.ToString())
                 return AdminViews.Problem("Type the request reference to confirm account deletion.", 400);
             var email = await AccountDeletionEndpoints.Complete(db, id, ct);
-            return email is null ? AdminViews.Problem("No pending deletion request found.", 409)
-                : AdminViews.AccountDeleted(email);
+            if (email is null)
+                return AdminViews.Problem("No pending deletion request found.", 409);
+            // ADM-2: record operator completion with reference ID only (no email or personal data).
+            db.Audit.Add(new CatalogAudit
+            {
+                Action = "account_deleted",
+                Channel = "admin_web",
+                Reason = id.ToString("D"),
+            });
+            await db.SaveChangesAsync(ct);
+            return AdminViews.AccountDeleted(email);
         });
         admin.MapLearningReview();
         admin.MapMcp();

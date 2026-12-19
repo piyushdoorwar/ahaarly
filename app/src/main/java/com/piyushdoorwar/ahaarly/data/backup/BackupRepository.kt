@@ -87,6 +87,7 @@ internal class BackupRepository(
         operation.withLock {
             photos.keepRetainedPhotos {
                 val preferences = settings.values.first()
+                val plan = com.piyushdoorwar.ahaarly.data.prefs.FixedMealPlanStore(context).current()
                 val snapshot = database.withTransaction {
                     val messages = backup.messages()
                     val images = messages.asSequence().flatMap { it.imagePaths().asSequence() }.distinct()
@@ -96,7 +97,8 @@ internal class BackupRepository(
                     }
                     BackupSnapshot(backup.entries(), backup.conversations(), messages, day.foods(),
                         backup.actions(), backup.usage(), BackupProfile(preferences.profileName, preferences.aboutMe),
-                        BackupPreferences(photoDays = preferences.photoDays, dashboard = preferences.dashboard, mealPlanSuggestion = preferences.mealPlanSuggestion), images, database.drinkDao().all())
+                        BackupPreferences(photoDays = preferences.photoDays, dashboard = preferences.dashboard, mealPlanSuggestion = preferences.mealPlanSuggestion,
+                            mealPlan = plan.takeIf { it.slots.isNotEmpty() || it.chat.isNotEmpty() }), images, database.drinkDao().all())
                 }
                 val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
                 outputStream().buffered().use { BackupCodec.write(it, snapshot, OffsetDateTime.now().toString(), version, digest) }

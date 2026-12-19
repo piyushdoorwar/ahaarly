@@ -157,6 +157,19 @@ unchanged.
   with its original tool-use ID as app context on the next user turn.
   A `discarded` result carries `"reason": "user_discarded"` (SK-08). A call the app
   rejects is answered in the same turn with an `is_error` result instead (SK-04, SK-05).
+- CL-08a Every request pairs tool calls and results the way the API requires. Each
+  `tool_result` sits at the start of the user message right after the assistant message
+  that holds its `tool_use`, and every `tool_use` in a replayed assistant message is
+  answered there. A user turn saved after another exchange that completed while it was in
+  flight (a local turn such as a meal plan Add to today's log, FR-06) gets its tool
+  results rebuilt for the message it now follows, so the stored order stays valid. As a
+  last guard before any request is sent, the app checks the assembled messages: a result
+  whose call is not in the message just before it is dropped, a call left with no result
+  gets an `is_error` result saying no result was recorded, and results move ahead of other
+  content. A chat already saved in a broken order therefore still works. *(test: a
+  multi-turn conversation of AI proposals, lookups, chosen foods, quick reads, barcode and
+  meal plan turns, a retry and a local turn added mid-request, checked by a fake API that
+  rejects any unpaired request the way the real one does)*
 - CL-09 Assistant content blocks (including thinking blocks) are stored verbatim in
   `message.api_content` and replayed unchanged. The thread is append-only: no earlier
   message is ever edited or removed in what is sent (current models check this).
@@ -197,7 +210,8 @@ unchanged.
   Any other unknown stop reason is handled the same way. *(test)*
 - CL-11 Server-side refusal fallback (`fallbacks: "default"`, beta header) is enabled if the
   pinned SDK version supports it; logged in `decisions.md` either way.
-- CL-12 SDK typed exceptions map to messages: 401 "Key rejected, check Settings", 429
+- CL-12 SDK typed exceptions map to messages: 401 "Sign-in expired" (the hosted session, not a key), 403
+  "Access denied for this request.", 429
   "Rate limited, try again shortly", 5xx/overloaded "Claude is busy, Retry", network
   "No connection". The SDK's own retries (default 2) stay on. An overloaded error
   that arrives mid-stream also shows "Claude is busy". Any other API error shows
@@ -216,6 +230,64 @@ unchanged.
   existing retry behavior. Compare connection setup, time to first response on the second
   and later calls, and total turn time against the per-call client baseline. Verify the
   multi-call, retry and Stop paths before enabling the change.
+- CL-20 **Draft, token cost of a chat call (measured 2026-12-17 on hosted AI).** First
+  day on hosted AI: 18 calls, 243,181 tokens, 10.84 credits; chat was 14 calls and 221,855
+  tokens. A cold chat call (cache write, no read) was about 17,500 to 21,600 tokens and
+  0.22 to 0.27 credits; the same-size call read from cache cost 0.03 to 0.06 credits, so
+  the cache write is about 59% of tokens and most of the spend, and a cold call costs
+  about six times a warm one. "Input" is only 2 to 4 tokens: the new message is
+  negligible and everything else is the replayed prefix. Composition of that prefix from
+  the code, in characters and rough tokens at 3.5 characters per token (estimates, not
+  billed counts):
+
+  | Part | Chars | About tokens | Where |
+  |---|---|---|---|
+  | Instructions (system block 1) | 8,108 | 2,300 | `RequestPlan.instructions` incl. nutrient unit list and prompt policy (1,272); measured after MP-67 removed the meal-planning guide from the food chat (it was 9,671 chars before) |
+  | Tool schemas, compact | 9,653 | 2,750 | `propose_food_entries` 5,255, `request_app_action` 1,561, `ask_choice` 961, four lookups 1,876 (`propose_meal_plan`, 1,693, is no longer sent in the food chat, MP-67) |
+  | Profile and saved foods | up to about 3,500 | up to 1,000 | up to 40 lines of `MyFoodMatcher.contextLine` (`LIMIT` 40), then search tool |
+  | **Static prefix** | about 21,250 | **about 6,000** | identical every call (the 2026-12-17 operator calls were measured before MP-67, when it was about 7,000) |
+  | Replayed history | remainder | **about 10,000 to 14,000** | up to the last 12 sent exchanges (`DayChatRepository` window) with their stored tool calls and results and any retained thinking |
+
+  So about two thirds of a cold call is history, not instructions. Findings and
+  candidates, in order of expected effect. None changes production behaviour until its
+  own matched cost and quality test passes; CL-09 append-only and CF-11 are untouched.
+  - CL-20a **Measure first, no behaviour change.** Add per-request estimated token counts
+    by part (system, tools, saved foods, history, new turn) as integers only, to the
+    existing OB-L2 aggregate and Usage detail, never content (CL-15). *(test)*
+  - CL-20b **Stable window.** Once a chat has more than 12 sent exchanges the window start
+    moves every turn, so the cached prefix changes and every first call of the turn is a
+    full cache write. Candidate: advance the window in blocks (for example drop six
+    exchanges at once) so the prefix stays byte-identical across many turns. Compare cache
+    read share and cost per successful proposal against the current window using the
+    RSI-03 matched denominators.
+  - CL-20c **Smaller window and CL-09b.** Candidate: fewer retained exchanges and the
+    existing CL-09b settled-text condensation, both only after the matched test shows no
+    drop in first-pass correct proposals for corrections ("actually 3"), saved-food
+    choices and dates. This is the main lever (up to about 10,000 tokens per call).
+  - CL-20d **Plan tooling on demand: done by MP-67.** The food chat no longer offers
+    `propose_meal_plan` or the meal-planning guide (about 1,000 tokens per call); planning
+    lives in the Meal plan tab. Nothing further here.
+  - CL-20e **Approved, built 2026-12-17: shared cache marker after the instructions.**
+    The tool schemas and the instruction block (about 6,000 tokens) are identical for
+    every user and every chat call, and all users share one hosted API key, so a cache
+    entry written for one user can be read by another within the cache lifetime. Before
+    this change the first marker sat after the per-user profile, so the shared part was
+    never a cache entry of its own. The system instruction block now carries
+    `cache_control` ephemeral, giving markers after instructions, profile and (when
+    stable) saved foods, plus the request-level marker: four, the provider maximum. Prompt
+    text, tools and their order are unchanged, so behaviour is identical; the fingerprint
+    in CL-18 covers the system JSON, so `PROMPT_VERSION` is bumped to `2026-12-17.2` with
+    the reviewed fingerprint. The per-user history, profile and saved foods are never
+    shared. Expected effect: with several users, the shared prefix is mostly a cache read
+    (about a third of a cold call's tokens); measure cache read share per tier in Usage
+    before and after, no saving is assumed. One-hour lifetime is not proposed (higher
+    write cost; chat calls are minutes apart). Terms impact: none (the same operator-held
+    prompt text; no user data is in the shared block). *(test: the instruction block has
+    cache_control; profile and stable saved-foods markers unchanged)*
+  - Not proposed: dropping tool schemas (hand-written JSON stays, CL-05a), removing
+    validation guidance, or routing plain entries to a smaller prompt without the QE
+    path (QE-02a already makes "add 250 ml water" free).
+  Terms impact: none for CL-20a..e (no new data flow; telemetry carries counts only).
 
 ## Model routing
 
@@ -323,3 +395,11 @@ deep routing, OCR-only uses fast, one explicitly requested original label fallba
 deep. Live provider and device acceptance pending.
 
 CL-09b evaluation follow-up: fixture-only settled text condensation requires an explicit independent-context attestation bound to exact original user/assistant JSON. Only earlier text-only pairs with verbatim retained facts can be shortened; latest two user exchanges, app OCR/outcome markers, tool-bearing exchanges, signed thinking and unfamiliar blocks retain their guarded handling. Invalid, stale or duplicate attestations fall back to full replay. Structural fixtures cover old label/quantity/date references, corrections, saved foods, OCR and cancellation (dependent fixtures require exact context). The local paid opt-in adds matched photo-only and photo-plus-text-condensation synthetic drink pairs, alternating order. Reports provider input, cache reads/writes, output, elapsed time, independent proposal validation, complete comparable samples and estimated cost per successful first-pass proposal (includes completed failed samples in cost numerator; missing/unknown pricing or mismatched model/prompt invalidates comparison). Positive measured savings and valid outcomes on both arms are necessary for further review, not release approval. Offline synthetic results are not billed-token measurements. Broader live scenario coverage, repeated cache-controlled latency/cost runs and provider acceptance remain outstanding. No production routing, transcript mutation, automated semantic inference, API-key access or paid calls performed in this implementation slice.
+
+## Hosted request headers and streaming (built after the fact, 2026-12-17)
+
+- CL-20 Every hosted AI call sends `User-Agent: Ahaarly/<version>` and `X-Ahaarly-Version`,
+  and non-interactive calls (titles, barcode
+  web search, summaries) collect a streamed response so a slow reply is not cut by a
+  non-streaming timeout. The proxy answers `504` when the upstream times out. Builds before
+  this send no version on these calls, which UP-10 allows.

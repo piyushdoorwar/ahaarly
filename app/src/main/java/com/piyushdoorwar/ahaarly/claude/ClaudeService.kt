@@ -57,7 +57,10 @@ class ClaudeService internal constructor(
 ) {
     constructor(context: Context) : this(
         loadTool = { name -> context.assets.open("$name.json").bufferedReader().use { it.readText() } },
-        connect = { token, purpose -> client(token, purpose) },
+        connect = { token, purpose ->
+            val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+            client(token, purpose, appVersion = version)
+        },
     )
 
     internal constructor(
@@ -74,9 +77,16 @@ class ClaudeService internal constructor(
             sessionToken: String,
             purpose: String = DEFAULT_PURPOSE,
             baseUrl: String = "${AuthConfig.BASE_URL}/api/ai",
+            appVersion: String? = null,
         ): AnthropicClient = AnthropicOkHttpClient.builder()
             .baseUrl(baseUrl)
             .authToken(sessionToken)
+            .apply {
+                if (!appVersion.isNullOrBlank()) {
+                    putHeader("X-Ahaarly-Version", appVersion)
+                    putHeader("User-Agent", "Ahaarly/$appVersion")
+                }
+            }
             .maxRetries(0)
             .logLevel(LogLevel.OFF)
             .build()
@@ -131,6 +141,27 @@ class ClaudeService internal constructor(
         purpose: String = "my_food",
         onComplete: suspend (ClaudeReply) -> Unit = {}, onText: (String) -> Unit,
     ) = tagged(route) { streamingReply(sessionToken, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools, purpose, onComplete) }
+
+    /** MP-62/63: the planner chat is one isolated call with one tool; the food chat is never attached. */
+    internal suspend fun plan(sessionToken: String, route: Route, system: String, userMessage: String,
+        onComplete: suspend (ClaudeReply) -> Unit = {}): ClaudeReply = tagged(route) {
+        withContext(Dispatchers.IO) {
+            val params = MessageCreateParams.builder()
+                .putAdditionalHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+                .putAdditionalHeader("Ahaarly-Purpose", DEFAULT_PURPOSE)
+                .model(route.model)
+                .maxTokens(4096)
+                .system(system)
+                .addUserMessage(userMessage)
+                .tools(listOf(tool("planner_meal_plan")))
+                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
+                .build()
+            val client = connect(sessionToken, DEFAULT_PURPOSE)
+            try {
+                executeStreamingCollect(client, params).also { withContext(NonCancellable) { onComplete(it) } }
+            } finally { client.close() }
+        }
+    }
 
     /** SC-06: isolated one-shot server search. Never attach chat, profile, photos or log. */
     internal suspend fun searchBarcode(sessionToken: String, route: Route, barcode: String,
@@ -243,7 +274,8 @@ class ClaudeService internal constructor(
                 .systemOfBetaTextBlockParams(system.map {
                     mapper.readValue(it.toString(), BetaTextBlockParam::class.java)
                 })
-                .messages(messages.map { mapper.readValue(it.json, BetaMessageParam::class.java) })
+                // CL-08a: last guard, so a chat saved in a broken order cannot fail every request.
+                .messages(paired(messages).map { mapper.readValue(it.json, BetaMessageParam::class.java) })
                 .cacheControl(BetaCacheControlEphemeral.builder().build())
                 .addBeta("server-side-fallback-2026-07-01")
                 .fallbacks(BetaFallbacksParam.ofDefault())
@@ -302,6 +334,13 @@ class ClaudeService internal constructor(
 
 @JvmInline
 value class JsonObjectMessage(val json: String)
+
+/** CL-08a: the request's messages with every tool call and result paired as the API requires. */
+internal fun paired(messages: List<JsonObjectMessage>): List<JsonObjectMessage> {
+    val parsed = messages.map { Json.parseToJsonElement(it.json).jsonObject }
+    val repaired = com.piyushdoorwar.ahaarly.core.chat.ToolPairing.repair(parsed)
+    return if (repaired == parsed) messages else repaired.map { JsonObjectMessage(it.toString()) }
+}
 
 internal class InterruptedReply : IllegalStateException()
 

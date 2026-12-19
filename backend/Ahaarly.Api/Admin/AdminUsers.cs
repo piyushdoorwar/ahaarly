@@ -129,27 +129,45 @@ internal static class AdminUserEndpoints
     }
 
     private static async Task<IResult> Adjust(Guid id, HttpContext http, CatalogDb db, CreditsLedger ledger,
-        CancellationToken ct)
+        AdminFormIdempotencyCache idempotency, CancellationToken ct)
     {
         if (!await db.Users.AnyAsync(row => row.Id == id, ct)) return AdminViews.Problem("Account not found.", 404);
         var form = await AdminForm.Read(http, ct);
+        var actor = AdminAccess.Actor(http);
+        var requestId = form.Get("requestId");
+        if (!idempotency.TryClaim(actor, $"credit-adjust:{id:N}", requestId))
+            return AdminViews.RedirectNotice($"/admin/users/{id}", "credit-adjusted");
         var raw = form.Get("credits")?.Trim() ?? "";
         var reason = form.Get("reason")?.Trim() ?? "";
         if (!decimal.TryParse(raw, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
                 CultureInfo.InvariantCulture, out var credits) ||
             credits is 0 or < -1_000_000 or > 1_000_000 || decimal.Round(credits, 6) != credits ||
             reason.Length is < 1 or > 300 || ReportRules.HasCredential(reason))
+        {
+            idempotency.Release(actor, $"credit-adjust:{id:N}", requestId);
             return AdminViews.Problem("Enter a non-zero adjustment of at most 1,000,000 credits (six decimals) and a reason.", 400);
+        }
         int? validity = null;
         if (credits > 0)
         {
             if (!int.TryParse(form.Get("validityDays"), NumberStyles.None, CultureInfo.InvariantCulture, out var days) ||
                 days is < 1 or > 3650)
+            {
+                idempotency.Release(actor, $"credit-adjust:{id:N}", requestId);
                 return AdminViews.Problem("Positive grants need a validity from 1 to 3650 days.", 400);
+            }
             validity = days;
         }
-        await ledger.ApplyAdminAdjustmentAsync(db, id, (long)(credits * CreditsUnits.MicroPerCredit),
-            validity, AdminAccess.Actor(http), reason, ct);
+        try
+        {
+            await ledger.ApplyAdminAdjustmentAsync(db, id, (long)(credits * CreditsUnits.MicroPerCredit),
+                validity, actor, reason, ct);
+        }
+        catch
+        {
+            idempotency.Release(actor, $"credit-adjust:{id:N}", requestId);
+            throw;
+        }
         return AdminViews.RedirectNotice($"/admin/users/{id}", "credit-adjusted");
     }
 

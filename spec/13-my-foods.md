@@ -176,6 +176,22 @@ as **Add food**.
   photo, Claude may use the label values instead. It must say which values changed and
   why. The editor marks those nutrients **Differs from your log** with the scaled value
   beside them. Saving the food does not change the logged entry.
+- MF-18 **Reuse what the chat already read (Draft, gap logged 2026-12-17, not urgent).**
+  Operator observation: when I photograph a product in chat, the chat already holds a
+  lot (the OCR text or Claude's reading, the `label` object of PK-06, per-100 values,
+  brand, size, barcode, the proposal rows), yet **Save to My Foods** from that chat opens a
+  new AI session seeded only with the logged item (MF-12), which can re-read the photo and
+  spend tokens again. Required: when the source chat turn has label facts already read
+  and validated (PK-06 label object, app OCR text, decoded barcode, accepted proposal), the
+  save builds the saved-food draft from those stored facts through the existing scaler
+  and `NutrientCatalog`, opens the PK-10 gap editor (only the missing fields), and makes
+  no photo read and no Claude call unless a required field is genuinely missing and
+  cannot be asked in the editor. Stored Claude turns are untouched (CL-09); photos are
+  never re-sent for this. Measure the saving as tokens per save in Usage detail. To
+  verify when this is picked up: trace the code path from the Day chat **Save to My Foods**
+  action to confirm whether it still opens an AI session for a chat-read label (this
+  spec text, MF-12, says it does for non-label-read items; the code was not traced on
+  2026-12-17). Terms impact: none. *(test)*
 - MF-15a **Independent label reference.** When a legible package nutrition label supplies
   the required nutrients for a known weight or volume, it is sufficient to draft the
   saved food even when the earlier eaten portion cannot be converted (for example

@@ -186,6 +186,36 @@ class DayChatRepository(
         return rows
     }
 
+    /**
+     * MP-65: Add to today's log. A user message and a proposal made from the plan's own estimates are
+     * added to today's chat with no Claude call; the review table still gates every write (CF-11).
+     */
+    internal suspend fun addPlannedMeal(slot: String, meal: com.piyushdoorwar.ahaarly.core.chat.PlannedMeal,
+        settings: Settings, now: ZonedDateTime): String? {
+        if (meal.items.isEmpty()) return null
+        val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+        val at = now.toInstant().toEpochMilli()
+        val rows = meal.items.map { item ->
+            FoodEntry(id = RecordIds.new(), date = day.toString(), eaten_at = at, eaten_at_offset = now.offset.totalSeconds,
+                meal_type = slot, name = "${item.name} (${item.portion})".take(120), brand = null, quantity = 1.0, unit = "serving",
+                kcal = item.calories, protein_g = item.protein, carbs_g = item.carbohydrate, fat_g = item.fat,
+                fiber_g = item.fiber, nutrients = "{}", confidence = "medium",
+                note = "From your meal plan. Other nutrients are not estimated.", source = "manual",
+                proposal_message_id = null, created_at = at, updated_at = at)
+        }
+        val text = "Had $slot as planned: " + meal.items.joinToString { it.name.lowercase() }
+        return db.withTransaction {
+            val key = planSlotKey(slot, day.toString())
+            if (slotState(slot, day.toString(), dao.slotLinks(key), dao.slotEntries(key)) != PlanMealState.AVAILABLE)
+                return@withTransaction null
+            val saved = saveLocalTurn("day:$day", day, text.take(200), QuickRead(emptyList(), true), settings, now,
+                localProposalRows = rows, localReply = "From your meal plan. Review before saving.")
+            val message = requireNotNull(saved.firstOrNull()?.proposal_message_id)
+            dao.insertSlotLink(planSlotLink(message, slot, day.toString()))
+            message
+        }
+    }
+
     internal suspend fun saveBarcodeProposal(chat: String, daily: LocalDate?, row: FoodEntry,
         settings: Settings, now: ZonedDateTime, userId: String = RecordIds.new()): FoodEntry {
         require(row.status == "proposed" && row.proposal_message_id == null)
@@ -193,6 +223,19 @@ class DayChatRepository(
         val saved = saveLocalTurn(chat, daily, "Scanned barcode: ${row.name}", QuickRead(emptyList(), true),
             settings, now, userId, localProposalRows = listOf(row),
             localReply = "Scanned ${row.name}. Review this item before saving.")
+        return saved.single()
+    }
+
+    /** MP-73: a food from My Foods or typed by hand becomes a local turn with one proposal row, no AI. */
+    internal suspend fun saveChosenFood(chat: String, daily: LocalDate?, row: FoodEntry,
+        settings: Settings, now: ZonedDateTime): FoodEntry {
+        require(row.status == "proposed" && row.proposal_message_id == null)
+        require(row.source == "my_food" || row.source == "manual")
+        check(dao.entry(row.id) == null) { "This food was already added to the chat." }
+        val text = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.text(row.quantity, row.unit, row.name)
+        val saved = saveLocalTurn(chat, daily, text, QuickRead(emptyList(), true), settings, now,
+            localProposalRows = listOf(row),
+            localReply = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.reply(row.source))
         return saved.single()
     }
 
@@ -801,9 +844,14 @@ class DayChatRepository(
                 check(linkedMealProblem(dao.action(inherited.planId)?.storedMealPlan(), inherited, entries, drinks) == null)
             }
             // FR-05: save the retried exchange after any newer completed replies.
+            // CL-08a: a turn added while this request ran (a Meal plan Add to today's log) now sits
+            // before this one, so answer that turn's calls instead of the ones it already answered.
+            val follows = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }.lastOrNull()
+            val saved = if (follows?.id == completed.lastOrNull()?.id) waiting
+                else waiting.withToolResults(resultsFor(follows))
             check(dao.deleteUnanswered(chat, turnId) == 1)
             dao.clearStoppedReply(turnId)
-            dao.insert(waiting.copy(awaiting_reply = false, reply_failure = null))
+            dao.insert(saved.copy(awaiting_reply = false, reply_failure = null))
             hidden.forEach { dao.insert(it) }
             outcome.superseded?.let { dao.resolveProposal(it, PROPOSAL_SUPERSEDED) }
             dao.insert(

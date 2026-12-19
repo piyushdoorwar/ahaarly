@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,7 +23,8 @@ import com.piyushdoorwar.ahaarly.core.credits.formatCreditAmount
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
-import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
+import com.piyushdoorwar.ahaarly.ui.components.LocalHeaderIconColor
+import com.piyushdoorwar.ahaarly.ui.components.RefreshActionIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
@@ -45,7 +47,8 @@ internal fun CreditsScreen(
 
     SettingsPage("Credits", onBack, groupSpacing = AhaarlySpacing.xl, actions = {
         // UC-01 / HA-70: refresh is a page action in the header, not a button in the balance card.
-        HeaderIcon(AppIcons.refresh, "Refresh credits", Modifier, enabled = !state.loading, onClick = vm::refreshCredits)
+        // HA-70c: the icon keeps its slot and spins while refreshing; no text is added to the page.
+        RefreshActionIcon("Refresh credits", "Refreshing credits", state.loading, tint = LocalHeaderIconColor.current ?: colors.ink, onClick = vm::refreshCredits)
     }) {
         item {
             when {
@@ -81,12 +84,6 @@ private fun CreditsSummaryContent(
             Text("Available balance", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             Text("${summary.balanceCredits} credits", style = MaterialTheme.typography.headlineMedium)
             SettingsInfoNote("Credits are Ahaarly's unit and have no cash value.")
-            if (state.loading) Text(
-                "Refreshing credits…",
-                color = colors.muted,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
             if (state.error != null) {
                 Text(state.error, color = colors.warning, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Retry") }
@@ -94,19 +91,23 @@ private fun CreditsSummaryContent(
         }
         PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
         SettingsSection("Today's use", separated = false) {
+            val used = summary.today.usedMicro
+            val cap = summary.today.dailyCapMicro
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                Text("Used", Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.bodyMedium)
+                Text("Used today", Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "${formatCreditAmount(summary.today.usedMicro)} of ${formatCreditAmount(summary.today.dailyCapMicro)} credits",
+                    "${formatCreditAmount(used)} of ${formatCreditAmount(cap)} credits",
                     color = colors.muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Text(
-                "Remaining today: ${formatCreditAmount(summary.today.remainingCapMicro)} credits · resets at ${resetTime(summary)} IST",
-                color = colors.muted,
-                style = MaterialTheme.typography.bodyMedium,
+            LinearProgressIndicator(
+                progress = { if (cap > 0) (used.toFloat() / cap).coerceIn(0f, 1f) else 0f },
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.accent,
+                trackColor = colors.surfaceRaised,
             )
+            Text("Resets at ${resetTime(summary)} IST", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         }
         SettingsSection("Approximate cost per action", separated = false) {
             val costs = summary.approximateCosts

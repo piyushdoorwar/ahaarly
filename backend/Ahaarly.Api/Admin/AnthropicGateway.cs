@@ -65,7 +65,7 @@ internal sealed class AnthropicSdkGateway(AdminAiSettings settings) : IAnthropic
             for (var pages = 0; ; pages++)
             {
                 models.AddRange(page.Items.Select(model => new AiModel(model.ID, model.DisplayName ?? model.ID,
-                    model.Capabilities?.ServerTools?.WebSearch?.Supported ?? true)));
+                    model.Capabilities?.ServerTools?.WebSearch?.Supported ?? false)));
                 if (!page.HasNext() || pages >= 4)
                     break;
                 page = await page.Next(cancellation);
@@ -92,7 +92,7 @@ internal sealed class AnthropicSdkGateway(AdminAiSettings settings) : IAnthropic
     {
         try
         {
-            using var client = Client(apiKey, settings.Timeout);
+            using var client = Client(apiKey, settings.Timeout, maxRetries: 0);
             var body = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(request.ToJsonString())!;
             var message = await client.Messages.Create(
                 MessageCreateParams.FromRawUnchecked(new Dictionary<string, JsonElement>(),

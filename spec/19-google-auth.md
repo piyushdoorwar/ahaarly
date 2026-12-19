@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b..GA-05f sign-in screen and post-sign-in Terms acceptance revised 2026-12-13, Draft, not built; CI/device acceptance and publication pending, PL-28)
+Status: Approved (GA-12 first-run setup replaced by spec 39, 2026-12-18; GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b..GA-05f sign-in screen and post-sign-in Terms acceptance revised 2026-12-13, Draft, not built; CI/device acceptance and publication pending, PL-28)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
@@ -72,7 +72,9 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   (`SessionStore`). Never include the session token or ID token in logs, URLs, or
   backups (`BK-03`). *(test)*
 - GA-05b **Explicit acceptance after Google sign-in (clickwrap), revised 2026-12-13, Draft,
-  not built.** Replaces GA-05's "By continuing" line and the earlier plan of a checkbox on
+  not built; the sheet becomes step 1 of the setup with an in-app reader that must be
+  scrolled to the end before the tick enables, and re-acceptance does not need the scroll,
+  revised 2026-12-18, see 39 ON-04.** Replaces GA-05's "By continuing" line and the earlier plan of a checkbox on
   the sign-in screen. The user signs in first; nothing is asked before **Continue with
   Google** (GA-05c). When the server answers that this Google account has not accepted the
   current Terms (GA-05d), the app shows the acceptance sheet over the sign-in screen,
@@ -163,7 +165,7 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   keeps working on the version it last knew; it never blocks on a version it has not seen.
   Agreeing appends a `Kind = updated` row. *(test)*
 - GA-05f **No questions before sign-in.** Install, then the sign-in screen, then the
-  acceptance sheet, then the app. There is no intro carousel, survey or profile question
+  acceptance sheet, then the setup (39), then the app. There is no intro carousel, survey or profile question
   before the account exists; profile, targets and AI setup stay optional and come later,
   where they are used (ST-16..ST-20, the existing nutrition prompt).
   Terms impact (GA-05b..GA-05f): Terms section 2 ("Accepting these terms") says acceptance
@@ -182,7 +184,7 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   on foreground resume at most once every six hours; transient network failures
   preserve the local session, while an authoritative `401` or `403` clears the
   session token and returns to the sign-in screen without deleting local logs.
-  Show the signed-in Google account and a confirmed **Sign out** action in Settings
+  Show the signed-in Google account and a confirmed **Sign out** action on the Profile overview (PR-21; supersedes the Settings location)
   that calls `POST /api/v1/auth/logout` (best-effort offline) and clears the local
   session. *(test)*
 - GA-07 Hold the privacy policy and website copy updates (`RL-16`,
@@ -360,8 +362,37 @@ GA-05b..f draft preview prototype: bottom-anchored token-based decorative thali 
 
 GA-L2a / LK-21 account deletion focus slice: Android stages keyboard focus on Cancel when available and restores the initiating Settings action on cancellation or cancellation after a failed request. The canonical preview mirrors safe entry, retry recovery and opener restoration; acknowledged success still leaves the signed-in Settings surface. Regression coverage added; CI and physical-device/TalkBack acceptance pending. No change to server authorization, deletion scope, or account-state semantics.
 
-GA-06 / LK-21 sign-out focus slice: Settings sign-out confirmation stages keyboard focus on Cancel and restores the originating account action on cancellation or Back; confirmed sign-out retains the existing authentication and local-data contract. The canonical browser preview mirrors safe entry, cancellation and Escape. Android and browser regression checks added; CI and physical-device/TalkBack acceptance pending. No account or backend behavior changes.
+GA-06 / LK-21 sign-out focus slice: the sign-out confirmation (originally in Settings; relocated by PR-21) stages keyboard focus on Cancel and restores the originating account action on cancellation or Back; confirmed sign-out retains the existing authentication and local-data contract. The canonical browser preview mirrors safe entry, cancellation and Escape. Android and browser regression checks added; CI and physical-device/TalkBack acceptance pending. No account or backend behavior changes.
 
 GA-06 / GA-L2a / LK-24–26 account feedback regression slice: the synthetic browser interaction timing harness adds nine expected samples (deletion normal, slow, offline and explicit-failure retry, rejected session, and local sign-out online/offline), increasing the expected total to 50. It measures actual click-to-scoped visible pending feedback or completed local sign-out screen against 400 ms, checks blocked duplicate/dismissal, unchanged synthetic data, explicit retry and acknowledged reference versus rejected-session recovery. Slow deletion fixture uses the existing 2 s slow-response convention; no production delay or auth/backend changes. Native component/state regressions extend pending Back, failed retry and cancellation checks. CI measurements and physical-device/real-account acceptance remain pending; no live deletion requested.
 
 GA-L2/L2a / RSI-05 / LK-24 uncertain deletion submission recovery: persist a local-only boolean before the explicit POST; a failed checkpoint blocks dispatch. A valid acknowledged receipt still opens the existing pending-deletion gate. Known pre-dispatch failures and endpoint rate-limit/update rejections retain the ordinary retry path; lost/malformed responses, cancellation, unexpected server/session errors and ambiguous checkpoint cleanup require verified Google sign-in without cancellation or new-account intent, not another deletion POST. Authentication cleanup preserves the marker and all local logs, profile, BYOK and Drive data; startup refuses the cached session while marked, and only the existing verified sign-in/library guard or known rejection clears the marker. The marker is not a receipt or proof of deletion, is not exported or uploaded, and a subsequent sign-in can recover the authoritative reference or ordinary access. Preview synthetic lost-response/offline scenarios and native HTTP, marker persistence and state tests added. No server authorization, endpoint, mutation, or live account changes. CI and physical-device acceptance pending.
+
+## First-run setup (superseded 2026-12-18)
+
+GA-12, GA-12a and GA-12b are replaced by [39 Onboarding](39-onboarding.md): a six-step
+setup (Terms, Welcome, Permissions, Backup, Credits, Done) with a visible stepper, run once
+per install and kept in local storage only (ON-01). Permission rules are ON-06 and ON-11;
+the Play-policy wording rule of GA-12a is ON-06.
+
+## Sign-in nonce and token age (built after the fact, 2026-12-17)
+
+- GA-N1 `POST /api/v1/auth/nonce` returns a single-use random nonce. Android and the
+  `/delete-account` page request one before asking Google for an ID token and pass it as
+  the token's `nonce` claim. The server consumes the nonce when it verifies the token; a
+  second use, an unknown nonce or an expired one gets `401 invalid_google_token`. A nonce
+  lives 15 minutes, so a person can read the deletion confirmation before signing in. The
+  in-memory store holds at most 10,000 live nonces and then drops the one that expires
+  first. The endpoint sits behind the public-auth rate limit and stores no personal data.
+  *(test)*
+- GA-N2 A token without a `nonce` claim is still accepted, so builds before the nonce
+  (v0.18.2 and older) keep signing in (RL-24). The nonce binding protects only clients
+  that send one.
+- GA-N3 The server rejects an ID token whose `iat` is more than 10 minutes old. A client
+  that holds a token longer must ask Google again.
+- GA-N4 In Production the Google certificate URL (`GoogleAuth:CertsUrl`) must be HTTPS;
+  the API refuses to verify sign-ins otherwise. Plain HTTP to a loopback address or the
+  `provider` test host is allowed only outside Production. The container smoke test
+  (`backend/tests/smoke.sh`) therefore runs the API as `Staging` against its local Google
+  stub. *(test: the release and CI smoke runs)*
+- Terms impact: none. No new data is collected or retained.

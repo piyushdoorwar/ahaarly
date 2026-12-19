@@ -67,6 +67,12 @@ class BackendAuthClient internal constructor(
         fun retryMessage(): String = com.piyushdoorwar.ahaarly.core.auth.RateLimitMessage.text(retryAfterSeconds)
     }
 
+    /** X-3: request a short-lived single-use nonce before invoking Credential Manager. */
+    suspend fun fetchAuthNonce(): String? = withContext(Dispatchers.IO) {
+        val body = request(method = "POST", path = "/api/v1/auth/nonce", bearerToken = null, jsonBody = null)
+        runCatching { Json.decodeFromString<AuthNonceResponse>(body).nonce }.getOrNull()?.takeIf(String::isNotBlank)
+    }
+
     suspend fun exchangeGoogleIdToken(idToken: String, cancelDeletion: Boolean = false, startNew: Boolean = false,
         reference: String? = null, expectedAccountId: String? = null): GoogleSignInResult = withContext(Dispatchers.IO) {
         val response = request(
@@ -105,6 +111,7 @@ class BackendAuthClient internal constructor(
         sessionToken: String,
         code: String,
         acceptedTermsVersion: String?,
+        requestId: String? = null,
     ): VoucherRedemptionReceipt = withContext(Dispatchers.IO) {
         val body = Json.encodeToString(VoucherRedemptionRequest(code, acceptedTermsVersion))
         VoucherRedemptionReceipt.decode(request(
@@ -112,6 +119,7 @@ class BackendAuthClient internal constructor(
             path = "/api/credits/vouchers/redeem",
             bearerToken = sessionToken,
             jsonBody = body,
+            idempotencyKey = requestId,
         ))
     }
 
@@ -149,9 +157,14 @@ class BackendAuthClient internal constructor(
         Json.decodeFromString<CatalogCapabilities>(result).canSeed
     }
 
-    internal suspend fun submitCatalogDraft(draft: String, sessionToken: String, seeding: Boolean = false) =
+    internal suspend fun submitCatalogDraft(
+        draft: String,
+        sessionToken: String,
+        seeding: Boolean = false,
+        clientDraftId: String? = null,
+    ) =
         withContext(Dispatchers.IO) {
-            request("POST", "/api/v1/catalog/drafts", sessionToken, draft, seeding)
+            request("POST", "/api/v1/catalog/drafts", sessionToken, draft, seeding, idempotencyKey = clientDraftId)
         }
 
     internal suspend fun submitReplyReport(sessionToken: String, payload: ReplyReportPayload) =
@@ -175,6 +188,7 @@ class BackendAuthClient internal constructor(
         bearerToken: String?,
         jsonBody: String?,
         seeding: Boolean = false,
+        idempotencyKey: String? = null,
     ): String {
         if (path != LOGOUT_PATH && path != DELETION_PATH && versionGate.currentRequirement() != null) {
             throw AuthHttpException(UPDATE_REQUIRED, "update_required")
@@ -192,6 +206,7 @@ class BackendAuthClient internal constructor(
             if (version != null) setRequestProperty("X-Ahaarly-Version", version)
             setRequestProperty("Accept", "application/json")
             if (seeding) setRequestProperty("X-Ahaarly-Catalog-Seeding", "1")
+            if (!idempotencyKey.isNullOrBlank()) setRequestProperty("Idempotency-Key", idempotencyKey)
             if (bearerToken != null) {
                 setRequestProperty("Authorization", "Bearer $bearerToken")
             }
@@ -246,6 +261,9 @@ class BackendAuthClient internal constructor(
         }
         return out.toByteArray().decodeToString()
     }
+
+    @kotlinx.serialization.Serializable
+    private data class AuthNonceResponse(val nonce: String)
 
     @kotlinx.serialization.Serializable
     private data class CatalogCapabilities(val canSeed: Boolean)

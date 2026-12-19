@@ -37,7 +37,10 @@ class CatalogDraftSubmissionTest {
         assertTrue(draft.matchesSavedFood(saved.copy(aliases = listOf("another private alias"))))
         assertTrue(!draft.matchesSavedFood(saved.copy(name = "Different product")))
         assertNull(CatalogDraftSubmission.fromSavedLabel(saved.copy(source = MyFoodSource.AI_ESTIMATE), "0.15.0"))
-        assertNull(CatalogDraftSubmission.fromSavedLabel(saved.copy(brand = null), "0.15.0"))
+        // PK-17b: brand and pack size are sent when known, never required.
+        assertNull(requireNotNull(CatalogDraftSubmission.fromSavedLabel(saved.copy(brand = null, size = null), "0.15.0")).brand)
+        assertNull(CatalogDraftSubmission.fromSavedLabel(saved.copy(barcode = null), "0.15.0"))
+        assertNull(CatalogDraftSubmission.fromSavedLabel(saved.copy(nutrients = saved.nutrients - "protein_g"), "0.15.0"))
     }
 
     @Test fun `SC-18 differing or ambiguous photo barcodes block sharing`() {
@@ -68,12 +71,17 @@ class CatalogDraftSubmissionTest {
             reader: String = "claude_image", channel: String = "chat") =
             CatalogDraftSubmission.automaticLabel(candidate, code, match, "0.3.0", reader, channel)
         assertNull(draft(complete.copy(source = MyFoodSource.MANUAL)))
-        assertNull(draft(complete.copy(brand = null)))
-        assertNull(draft(complete.copy(size = null)))
+        // PK-17b: a missing brand or pack size no longer blocks a chat or My Foods share; seeding still needs both.
+        assertEquals(null, requireNotNull(draft(complete.copy(brand = null))).brand)
+        assertEquals(null, requireNotNull(draft(complete.copy(size = null), channel = "my_foods")).quantity)
+        assertNull(draft(complete.copy(brand = null), channel = "seeding"))
+        assertNull(draft(complete.copy(size = null), channel = "seeding"))
         assertNull(draft(complete.copy(barcode = null)))
         assertNull(draft(complete.copy(nutrients = complete.nutrients - "fat_g")))
         assertNull(draft(complete, LabelBarcodeMatch.MISMATCH))
-        assertNull(draft(complete, reader = "ocr_rules"))
+        // PK-17a: local OCR reads are eligible and recorded as such.
+        assertEquals("ocr_rules", requireNotNull(draft(complete, reader = "ocr_rules")).labelReader)
+        assertNull(draft(complete, reader = "other"))
         assertNull(draft(complete, channel = "other"))
     }
 }

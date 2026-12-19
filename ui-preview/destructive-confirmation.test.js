@@ -61,6 +61,6 @@ test("UL-05a only committed clear removes all calls across periods and shows per
   const page=flatten(V.page(result.next,{page:"usage",data:{},usagePeriod:"Today",usageCleared:true}));
   assert.ok(page.some(n=>n.text==="Usage log cleared." && n.live));
   assert.equal(page.some(n=>n.label==="Clear usage log"),false);
-  assert.ok(page.some(n=>n.text==="No Claude calls in this period."));
+  assert.ok(page.some(n=>n.text==="No AI requests in this period."));
   assert.deepEqual(s,before);
 });

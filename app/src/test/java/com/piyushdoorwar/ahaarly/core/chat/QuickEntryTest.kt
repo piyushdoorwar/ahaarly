@@ -28,6 +28,18 @@ class QuickEntryTest {
         assertFalse(read("250 ml juice").complete)
         assertFalse(read("1 cup water").complete)
     }
+    @Test fun `QE-02a command verbs are fillers but the rest must still be understood`() {
+        for (text in listOf("add 250 ml water", "Add 250 ml water", "log 1 glass water", "please add 250 ml water",
+            "i just had 250 ml water", "drink 1 l water", "add just 250 ml water")) {
+            assertEquals(text, QuickRead(listOf(QuickItem.Water(if (text.contains("1 l")) 1000.0 else if (text.contains("glass")) 250.0 else 250.0)), true), read(text))
+        }
+        assertEquals(1, read("log 2 chapati").items.size)
+        assertTrue(read("log 2 chapati").complete)
+        assertFalse(read("add some water").complete)
+        assertFalse(read("add rajma chawal").complete)
+        assertFalse(read("add").complete)
+        assertFalse(read("add 250 ml juice").complete)
+    }
     @Test fun `QE-02 QE-03 stated numbers, meal words and a mixed meal`() {
         val item = read("dinner 550 cal, 30 g protein, 60 g carbs").items.single() as QuickItem.Food
         assertEquals(MealType.DINNER, item.meal)

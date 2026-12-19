@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.em
 import com.piyushdoorwar.ahaarly.ui.components.listRowTextInset
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
@@ -86,6 +87,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Locale
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -96,6 +98,15 @@ private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
 private fun d(value: Double, unit: String?): String =
     if (value.isFinite()) displayAmount(value, unit) else "Out of range"
 
+private val drinkDayFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+
+/** Spec 14: a proposed drink shows its date only when it is not the chat's food day. */
+internal fun drinkDetail(row: DrinkEntry, foodDay: LocalDate?): String {
+    val amount = "${d(row.volumeMl, "mL")} mL"
+    val date = runCatching { LocalDate.parse(row.date) }.getOrNull()
+    return if (date == null || foodDay == null || date == foodDay) amount else "$amount · ${date.format(drinkDayFormat)}"
+}
+
 @Composable
 fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
@@ -105,27 +116,42 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
     val shares = summary.macroShares
     Column(modifier.fillMaxWidth().background(colors.background)) {
         Column(Modifier.padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-            // NV-09: one row; at large text it scrolls sideways rather than wrapping.
+            // NV-09, TS-03: four top-aligned columns, label above value; large text scrolls sideways.
             val scrolls = LocalDensity.current.fontScale > 1f
+            val valueStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
             Row(if (scrolls) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(if (scrolls) AhaarlySpacing.l else AhaarlySpacing.s),
-                verticalAlignment = Alignment.CenterVertically) {
-                Row(if (scrolls) Modifier else Modifier.weight(1.35f), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(Numbers.text(summary.kcal, "kcal"), maxLines = 1, softWrap = false,
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = colors.ink)
-                    Text("kcal", style = MaterialTheme.typography.labelMedium, color = colors.muted, maxLines = 1, softWrap = false)
-                    if (calorieTarget != null) Text("of ${Numbers.text(calorieTarget.toDouble(), "kcal")}", maxLines = 1, softWrap = false,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = colors.muted)
+                verticalAlignment = Alignment.Top) {
+                val kcal = Numbers.text(summary.kcal, "kcal")
+                val target = calorieTarget?.let { Numbers.text(it.toDouble(), "kcal") }
+                Column(
+                    (if (scrolls) Modifier else Modifier.weight(1.4f)).clearAndSetSemantics {
+                        contentDescription = "Calories $kcal" + (target?.let { " of $it" } ?: "") + " kcal"
+                    },
+                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
+                ) {
+                    Text("Calories", color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(kcal, Modifier.alignByBaseline(), color = colors.ink, style = valueStyle, maxLines = 1, softWrap = false)
+                        target?.let {
+                            Text(" / $it", Modifier.alignByBaseline(), color = colors.muted, maxLines = 1, softWrap = false,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
+                        }
+                    }
                 }
                 listOf("Protein", "Carbs", "Fat").forEachIndexed { index, label ->
-                    Column(if (scrolls) Modifier else Modifier.weight(1f)) {
+                    val value = Numbers.withUnit(amounts[index], "g")
+                    Column(
+                        (if (scrolls) Modifier else Modifier.weight(1f)).clearAndSetSemantics {
+                            contentDescription = "$label ${value.removeSuffix(" g")} grams"
+                        },
+                        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
+                    ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).background(series[index], CircleShape))
                             Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                         }
-                        Text(Numbers.withUnit(amounts[index], "g"), color = colors.ink, maxLines = 1, softWrap = false,
-                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                        Text(value, color = colors.ink, maxLines = 1, softWrap = false, style = valueStyle)
                     }
                 }
             }
@@ -154,6 +180,7 @@ fun ProposalCard(
     copiedLocally: Boolean = false,
     barcodeNudge: (@Composable (FoodEntry, Boolean) -> Unit)? = null,
     packagedLine: (@Composable (FoodEntry, Boolean) -> Boolean)? = null,
+    foodDay: LocalDate? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     Surface(
@@ -247,7 +274,7 @@ fun ProposalCard(
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(AppIcons.drink), null, Modifier.size(20.dp), tint = colors.muted)
                     Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text("${d(row.volumeMl, "mL")} mL · ${row.date}")
+                    Text(drinkDetail(row, foodDay))
                 }
                 if (rows.isNotEmpty()) HorizontalDivider(color = colors.border)
             }
@@ -515,7 +542,7 @@ fun FoodEditor(
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text(if (creating) "Log food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
+                Text(if (creating) "Enter food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     OutlinedTextField(name, { name = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
@@ -595,7 +622,7 @@ fun FoodEditor(
                             raw != initial && raw.nonNegative() != initial.nonNegative()
                         }
                         if (onReviewSave != null) onReviewSave(edited, changed) else onSave(edited)
-                    }) { Text(if (busy) progress ?: "Working…" else if (creating) "Review and save" else "Apply") }
+                    }) { Text(if (busy) progress ?: "Working…" else if (creating) "Add to chat" else "Apply") }
                     TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
                 }
             }

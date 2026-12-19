@@ -31,7 +31,10 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     in-isolate `console.error` deduplication per unique error/crash signature over a
     5-minute window so Android crashes cannot exhaust the 200,000/day Workers Logs quota,
     allow-listed event categories/names, and secret/PII scrubbing (`OB-07`) before
-    writing. Return `202` on accepted batches and `400` on malformed input. *(test)*
+    writing. Return `202` on accepted batches and `400` on malformed input. A batch with some
+    invalid events is accepted: valid events are written and the response lists the rejected
+    ones; only a batch with no valid event gets `400`. Error and crash events beyond the
+    per-batch cap of five are dropped without a response error. *(test)*
   - `POST /telemetry/v1/backend`: internal ingestion endpoint requiring
     `Authorization: Bearer <TELEMETRY_BACKEND_SECRET>` verified in constant time against
     the Worker secret (matching the GitHub Actions secret of the same name used by

@@ -16,7 +16,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -30,7 +33,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _credits = MutableStateFlow(CreditsLoadState())
-    val credits = _credits.asStateFlow()
+    val credits = combine(settings, _credits) { prefs, state ->
+        state.forScope(prefs?.creditsScope, prefs?.cachedCredits)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, CreditsLoadState())
     private val _voucherRedemption = MutableStateFlow(VoucherRedemptionState())
     val voucherRedemption = _voucherRedemption.asStateFlow()
     private var creditsRefreshRequestId = 0L
@@ -47,7 +52,17 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch { container.settings.initializeDashboard() }
         viewModelScope.launch {
-            container.creditsRefreshRequests.collect { refreshCredits(force = true) }
+            var previous: com.piyushdoorwar.ahaarly.core.credits.CreditsCacheScope? = null
+            settings.collect { prefs ->
+                if (prefs?.creditsScope != previous) {
+                    _voucherRedemption.value = VoucherRedemptionState()
+                    previous = prefs?.creditsScope
+                }
+            }
+        }
+        viewModelScope.launch {
+            @OptIn(FlowPreview::class)
+            container.creditsRefreshRequests.debounce(500).collect { refreshCredits(force = true) }
         }
     }
 
@@ -65,12 +80,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshCredits(force: Boolean = false) {
-        if (_credits.value.loading && !force) return
+        if (credits.value.loading && !force) return
         val requestId = ++creditsRefreshRequestId
-        _credits.value = _credits.value.refreshing()
         viewModelScope.launch {
+            var sessionToken: String? = null
             try {
+                val account = container.settings.values.first().account ?: return@launch
+                val scope = container.settings.prepareCreditsScope(account.id) ?: return@launch
+                val prefs = container.settings.values.first()
+                if (prefs.creditsScope != scope || requestId != creditsRefreshRequestId) return@launch
+                _credits.value = _credits.value.forScope(scope, prefs.cachedCredits).refreshing()
                 val session = container.sessions.useSaved()
+                sessionToken = session
                 if (session.isNullOrBlank()) {
                     if (requestId == creditsRefreshRequestId) {
                         _credits.value = _credits.value.failed("Sign in again to view credits.")
@@ -78,11 +99,20 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val summary = container.authClient.fetchCreditsSummary(session)
-                reconcileUsageCredits(summary.recentRequests)
-                if (requestId == creditsRefreshRequestId) _credits.value = _credits.value.loaded(summary)
+                if (requestId != creditsRefreshRequestId || container.settings.values.first().creditsScope != scope) return@launch
+                _credits.value = _credits.value.loaded(summary)
+                try {
+                    container.settings.rememberCredits(scope, summary)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A local cache write must not turn a valid server answer into a failure.
+                }
+                if (container.settings.values.first().creditsScope == scope) reconcileUsageCredits(summary.recentRequests)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
+                sessionToken?.let { container.reportUnauthorizedSession(e.statusCode, it) }
                 if (requestId == creditsRefreshRequestId) {
                     _credits.value = _credits.value.failed(creditsLoadError(e.statusCode))
                 }
@@ -123,15 +153,19 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             _voucherRedemption.value = currentRedemption.failed("Enter a voucher code.")
             return
         }
+        val scope = settings.value?.creditsScope ?: return
         _voucherRedemption.value = currentRedemption.started()
         viewModelScope.launch {
+            var sessionToken: String? = null
             try {
                 val session = container.sessions.useSaved()
+                sessionToken = session
                 if (session.isNullOrBlank()) {
                     _voucherRedemption.value = _voucherRedemption.value.failed("Sign in again to redeem a voucher.")
                     return@launch
                 }
-                val receipt = container.authClient.redeemVoucher(session, code, acceptedTermsVersion)
+                val receipt = container.authClient.redeemVoucher(session, code, acceptedTermsVersion, currentRedemption.requestId)
+                if (container.settings.values.first().creditsScope != scope) return@launch
                 _voucherRedemption.value = _voucherRedemption.value.succeeded(receipt)
                 _credits.value = _credits.value.copy(
                     summary = _credits.value.summary?.copy(
@@ -148,6 +182,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
+                sessionToken?.let { container.reportUnauthorizedSession(e.statusCode, it) }
+                if (container.settings.values.first().creditsScope != scope) return@launch
                 if (e.statusCode == 409 && e.errorCode == "terms_required") {
                     val latestVersion = e.currentTermsVersion
                     if (!latestVersion.isNullOrBlank()) {
@@ -201,8 +237,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun profilePhoto(filename: String) = container.photos.profilePhoto(filename)
 
-    fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.", "Saving your profile…") {
-        container.settings.saveProfile(name.trim(), about, fluids, steps)
+    fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, glassMl: Double?, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.", "Saving your profile…") {
+        container.settings.saveProfile(name.trim(), about, fluids, steps, glassMl)
         onSaved()
     }
 
@@ -244,9 +280,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setHydrationSync(enabled: Boolean) =
         writePreference(HealthSwitchPreference.DRINK_SYNC) { container.settings.setHydrationSync(enabled) }
 
-    fun setGlassSize(ml: Double) = writePreference(SettingsPreference.GLASS_SIZE) {
-        container.settings.setGlassSize(ml)
-    }
 
     fun markHostedAiIntroSeen(accountId: String, onSaved: () -> Unit, onError: () -> Unit) {
         viewModelScope.launch {
@@ -271,10 +304,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** ST-15, ST-21, OB-05: persist before reporting success; keep privacy cleanup retryable. */
     fun setDiagnosticsEnabled(enabled: Boolean) = writePreference(SettingsPreference.DIAGNOSTICS) { persisted ->
         container.telemetry.setDiagnosticsEnabled(enabled, persisted)
-    }
-
-    fun setMealPlanSuggestion(enabled: Boolean) = writePreference(SettingsPreference.MEAL_SUGGESTION) {
-        container.settings.setMealPlanSuggestion(enabled)
     }
 
     fun setShowLabelInsights(enabled: Boolean) = writePreference(SettingsPreference.LABEL_INSIGHTS) {

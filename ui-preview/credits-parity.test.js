@@ -18,7 +18,7 @@ test("HA-15 HA-70 Settings replaces AI setup with Credits and shows the prominen
    assert.ok(page.some(node=>node.text===label||node.label===label||node.title===label),`missing ${label}`);
  }
  assert.ok(page.some(node=>typeof node.text==="string"&&node.text.includes("no cash value")));
- assert.ok(page.some(node=>typeof node.text==="string"&&node.text.includes("resets at 12:00 AM IST")));
+ assert.ok(page.some(node=>typeof node.text==="string"&&node.text.includes("Resets at 12:00 AM IST")));
 });
 
 test("HA-41 HA-70a/b voucher page gates redemption on updated Terms acceptance",()=>{
@@ -55,5 +55,20 @@ test("UC-01 UC-07 Credits refreshes from a header icon and the balance card hold
  assert.deepEqual(refresh.action,["refreshCredits"]);
  assert.equal(page.find(node=>node.type==="button"&&/^Refresh/.test(node.label||"")),undefined);
  const busy=(V.page(state,{page:"credits",busy:{operation:"credits"}}).actions||[]).find(node=>node&&node.label==="Refresh credits");
- assert.equal(busy.action,null);
+ assert.equal(busy,undefined);
+});
+
+test("HA-70c Credits refresh spins the header icon in place and Today's use has no Remaining line",()=>{
+ const state=V.seed();
+ const idle=V.page(state,{page:"credits"});
+ const busy=V.page(state,{page:"credits",busy:{operation:"credits"}});
+ const spin=(busy.actions||[]).find(node=>node&&node.label==="Refreshing credits");
+ assert.ok(spin);
+ assert.equal(spin.action,null);
+ assert.equal(spin.tone,"refresh-running");
+ const texts=screen=>nodes(screen).map(node=>node.text).filter(Boolean);
+ assert.deepEqual(texts(busy),texts(idle));
+ assert.ok(!texts(busy).some(text=>/Refreshing credits|Remaining/i.test(text)));
+ assert.ok(texts(idle).includes("Used today"));
+ assert.ok(texts(idle).some(text=>/^Resets at /.test(text)));
 });

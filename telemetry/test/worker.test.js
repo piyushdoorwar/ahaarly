@@ -940,4 +940,28 @@ describe("Cloudflare telemetry Worker", () => {
     for (const ok of ["1.2.3", "0.0.0-dev", "1.2.3-rc.1"]) assert.ok(VERSION_RE.test(ok), ok);
     for (const bad of ["abcdefghijklmnopqrstuvwxyz012345", "1.2", "1.2.3 x", "x".repeat(40)]) assert.ok(!VERSION_RE.test(bad), bad);
   });
+
+  it("X-11 accepts valid events in a batch and returns indexes of rejected events", async () => {
+    const ctx = createTestEnv();
+    const res = await worker.fetch(
+      jsonRequest("/telemetry/v1/android", {
+        installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        appVersion: "0.4.0",
+        sdkInt: 35,
+        events: [
+          { category: "lifecycle", name: "app_open" },
+          { category: "feature", name: "brand_new_future_event" },
+          { category: "feature", name: "dashboard_opened" },
+        ],
+      }),
+      ctx.env,
+    );
+    assert.equal(res.status, 202);
+    assert.deepEqual(await res.json(), {
+      status: "accepted",
+      written: 2,
+      rejected: [{ index: 1, error: "invalid_event_name" }],
+    });
+    assert.equal(ctx.androidPoints.length, 2);
+  });
 });

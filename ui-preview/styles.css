@@ -91,6 +91,9 @@
 .icon-tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--primaryTint); color: var(--accent); }
 .icon-tile .icon { width: 20px; height: 20px; }
 .dashboard-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 16px; }
+/* DH-25: weekly average and the selected day share one row and wrap on narrow widths. */
+.week-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 16px; }
+.week-summary > .week-selected { text-align: end; align-items: flex-end; }
 .dashboard-metric { gap: 4px; }
 .dashboard-amount { min-height: 36px; font-size: 30px; line-height: 36px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dashboard-amount small { margin-inline-start: 4px; color: var(--muted); font-size: 14px; font-weight: 400; line-height: 1; }
@@ -556,7 +559,14 @@
 .calendar-day { inset: 7px 0 0; font-size: 9px; line-height: 1; }
 .titleSmall { font-size: 14px; line-height: 20px; font-weight: 600; }
 .day-totals { padding: 12px 20px; border-bottom: 1px solid var(--border); gap: 4px; }
-.totals-figures { display: grid; grid-template-columns: 1.35fr repeat(3, 1fr); align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.totals-figures { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); align-items: start; gap: 8px; font-variant-numeric: tabular-nums; }
+.totals-figures .macro-label { min-height: 16px; }
+.totals-value { font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+.totals-target { font-size: 11px; line-height: 16px; white-space: nowrap; }
+.follow-ups { gap: 8px; }
+.follow-ups .turn-time { margin-right: 4px; }
+.copied-from { gap: 6px; }
+.copied-from .icon { width: 14px; height: 14px; }
 .totals-figures .col, .totals-figures .baseline { gap: 3px; }
 .baseline { align-items: baseline; }
 .macro-dot { height: 8px; width: 8px; border-radius: 50%; flex: none; }
@@ -690,3 +700,30 @@ button.proposal-edit { min-height: 48px; }
 :root[data-preview-text="large"] #app .day-totals .totals-figures { display: flex; flex-wrap: nowrap; gap: 16px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
 :root[data-preview-text="large"] #app .day-totals .totals-figures > * { flex: none; }
 :root[data-preview-text="large"] #app .day-totals .totals-figures * { white-space: nowrap; }
+
+/* MP-60..64: the plan table keeps its size so edits never shift the page. */
+.plan-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.plan-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 6px 4px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+.plan-tab.selected { border: 1.5px solid var(--accent); background: var(--primaryTint); }
+.plan-tab-label { font-size: 14px; line-height: 20px; font-weight: 600; }
+.plan-tab-detail { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+.plan-tab-detail.done { color: var(--accent); }
+.plan-tab-detail .icon { width: 14px; height: 14px; }
+.plan-summary { gap: 6px; }
+.plan-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.plan-meter { gap: 4px; font-variant-numeric: tabular-nums; }
+.plan-meter .meter { height: 6px; }
+.plan-item .col { gap: 0; }
+.plan-item-button { display: block; width: 100%; min-height: 48px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.plan-item-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.plan-fixed { display: flex; flex-direction: column; gap: 8px; padding: 12px 20px 8px; flex: none; border-bottom: 1px solid var(--border); }
+.plan-table { border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; background: var(--surface); gap: 6px; height: 160px; overflow: auto; flex: none; }
+.plan-updated { font-weight: 600; }
+.planner-msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; }
+.planner-msg.user { align-self: flex-end; background: var(--primaryTint); }
+.planner-msg.assistant { align-self: flex-start; background: var(--surfaceRaised); }
+
+/* PK-17b: the catalog share status is one muted line at the bottom of a saved food. */
+.catalog-share-line { align-items: center; gap: 6px; flex-wrap: wrap; }
+.catalog-share-line .icon { width: 14px; height: 14px; color: var(--muted); }
+.catalog-share-line .button { padding-inline: 8px; }

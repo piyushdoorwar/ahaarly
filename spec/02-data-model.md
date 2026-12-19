@@ -174,7 +174,7 @@ as text (chat totals strip, reviews, Food log, My Foods, dashboard, copied summa
 ## Not stored in Room
 
 - Ahaarly session token: `SessionStore` (spec 19). Never in Room, logs, backup or crash output.
-- Credits, lots and purchases: server only (24 HA-73), never in Room or backups.
+- Credits, lots and purchases: authoritative server only (24 HA-73), never in Room or backups. NV-12a keeps an account/session-scoped display summary in DataStore, excluding recent request identifiers; never synced or sent to telemetry.
 - Models: pinned in `core/` per tier (24 HA-03); no stored model or effort.
 - Photos: files under `filesDir/images/<date>/<uuid>.jpg`, already downscaled.
 

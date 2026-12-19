@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.theme
 
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,7 +78,8 @@ fun AhaarlyTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composabl
         errorContainer = c.danger.copy(alpha = 0.13f).compositeOver(c.surface),
         onErrorContainer = c.danger,
     )
-    CompositionLocalProvider(LocalAhaarlyColors provides c) {
+    // LK-53: the app's own edge bounce (ui/components/EdgeBounce.kt) replaces Android's stretch.
+    CompositionLocalProvider(LocalAhaarlyColors provides c, LocalOverscrollFactory provides null) {
         MaterialTheme(colorScheme = scheme, typography = AhaarlyTypography, shapes = AhaarlyShapes) {
             Surface(Modifier.fillMaxSize(), color = c.background, contentColor = c.ink, content = content)
         }

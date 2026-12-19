@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel implemented; DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending)
+Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -30,7 +30,7 @@ against my own targets today and how those same measures changed over the past s
   Mark today's value **So far** and show the target for each day that has one. Selecting a
   bar or its date highlights that date across charts and shows its actual, target and difference
   directly below each chart. Keep **Open food log** and nutrition details available for nutrition,
-  and **View drinks** for fluids. Each chart has an expandable **Daily values** list for TalkBack
+  and **View drinks** for fluids, as header icons (DH-25). Each chart has an expandable **Daily values** list for TalkBack
   and large text. Missing data appears as a gap with a text label.
 - DH-04 Weekly insights use completed days with data. Show the mean and coverage together,
   such as **6,820 steps per day across 4 of 6 completed days**. For protein, fluids and steps,
@@ -271,9 +271,10 @@ content-driven card height, empty meter, and absence of redundant notes. The
 plain-water subtotal stays on View drinks.
 
 
-## Today's plan (MP-38)
+## Today's plan (MP-38, removed)
 
-On Today only, show a read-only panel for the active meal plan, its meal titles, planned calories and derived Logged marks. Display planned day total against the current calorie target, with logged-at-planning plus planned total labelled for rest-of-day plans. Open in chat navigates to the stored plan message. Hide the panel when no active plan exists.
+Removed 2026-12-18 (DH-26). Meal planning has its own tab (MP-60), and the owner does not
+want it on the Dashboard.
 
 ## Interaction polish integration (planned)
 
@@ -288,7 +289,33 @@ DH-20 browser preview adds retained same-day count during refresh, explicit upda
 ## DH-21..24 — Dashboard summary hierarchy (Approved 2026-12-14)
 - DH-21: Today and Last 7 days use borderless filled metric cards (surfaceRaised, 16dp radius/padding); plain 20dp accent header glyphs, no decorative tile. Details use muted trailing chevrons, not eye icons. Preserve distinct 48dp add, refresh and source actions. Period picker remains at least 48dp per target, with compact padding. Maintain light/dark contrast, 16dp page gutters and accessible responsive wrapping.
 - DH-22: Today prioritizes actual value, unit, progress and a concise target/difference line (e.g. “of 2,000 kcal · 885 kcal left”). Keep no-target action, no-data versus zero, target exceeded/reached, and disconnected/failed states distinct. Carbs, fat and fibre are a plain aligned secondary metric row, without nested tiles. Steps follows the same hierarchy, retains refresh, previous usable count during refresh, source actions and feedback (DH-20). Never invent steps or show missing data as zero. Use existing series colours consistently; no change to calculations.
-- DH-23: Today's plan summarizes logged count and the next not-logged meal in existing plan order, including review-pending status; show completion if all logged. Preserve scope, total/target and explicit “Open in chat” action to the full plan. No change to meal selection, generation or logging.
+- DH-23 *(Superseded 2026-12-18 by DH-26: the Dashboard has no Today's plan.)* Today's plan summarizes logged count and the next not-logged meal in existing plan order, including review-pending status; show completion if all logged. Preserve scope, total/target and explicit “Open in chat” action to the full plan. No change to meal selection, generation or logging.
 - DH-24: Last 7 days keeps daily average of completed days, coverage, target attainment, chart/date selection and expandable daily values. Selected-day details are open within the card, without another decorative container. Preserve date-specific targets, missing days, accessibility and source actions. Use the same filled card hierarchy for Steps and all metrics; do not replace historical data with today's target. Acceptance: narrow/wide, light/dark, large text, source states, refresh, no-target, over-target, all meal states, weekly selection and daily expansion. Implemented in preview and native Dashboard summary components: filled Today/weekly cards, plain header glyphs and macro row, compact target context, navigation chevrons, retained Steps refresh, next-meal summary, and open selected-day details. Browser visual review passed; interaction CI rerun and physical-device acceptance pending. Existing native/preview historical fixture differences remain outside this visual change.
 
 DH-16/RSI-03 hydration write audit implemented using existing explicit retry reads: distinct owned persisted identity conflicts block replay; fixed aggregate checked, duplicate, unobserved, conflicting and reconciled counts only. No additional read or permission, no health values/identities; ordinary writes remain unobserved. CI/device acceptance pending.
+
+## DH-25..26 — Tidier Last 7 days and no plan panel (Approved 2026-12-18)
+
+- DH-25 **Last 7 days cards carry their actions as header icons.** The owner: text buttons
+  inside the weekly cards take room that small icons in the card header would not. Each
+  weekly card keeps every value it shows today (DH-03, DH-04, DH-24) and changes only layout:
+  1. **Header icons.** Calories and Protein put **Open food log** (`food_log` icon, opens the
+     selected day's log) in the header before the details chevron; the outlined Open food log
+     button inside the card is gone. Fluids keeps **View drinks** as its chevron. Each icon
+     has a 48dp target, a tooltip and a TalkBack label that names the day, such as "Open food
+     log for 15 Dec".
+  2. **One summary row.** The daily average and the selected day sit side by side at the top:
+     the average on the left with its coverage line ("4 of 6 days"), the selected day on the
+     right with its value and, under it, the target and difference. On narrow widths or large
+     text the right block wraps under the left one. Target attainment stays as one muted line
+     ("Target met on 3 of 4 days with a target"). Then the chart and **Daily values**.
+  3. No value, day, target or state is dropped; only the order and the button style change.
+  *(test: the weekly nutrition card has a header Open food log action naming the selected day
+  and no in-card Open food log button; the selected day's value, target and difference are
+  still shown)*
+- DH-26 **No meal plan on the Dashboard.** The Today's plan panel (MP-38, DH-23) is removed.
+  The Meal plan tab is the only place the plan shows. The Dashboard no longer reads the plan.
+  *(test: a day with a fixed plan shows no plan panel on the Dashboard)*
+- DH-25..26 Terms impact: none. Layout only; the same data is read, stored and sent.
+  Architecture impact: none (ARCH-01); the Dashboard stops reading the plan store, which the
+  diagrams do not draw as a Dashboard dependency.

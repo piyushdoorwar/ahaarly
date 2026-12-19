@@ -447,19 +447,15 @@ internal sealed class CreditsLedger(TimeProvider time)
         return settled;
     }
 
-    /// <summary>HA-26: daily job writes off expired lot remainders with an <c>expired</c> ledger entry.</summary>
+    /// <summary>HA-26, BE-11: daily job writes off expired lot remainders with an <c>expired</c> ledger entry.</summary>
     internal async Task<int> WriteOffAllExpiredLotsAsync(CatalogDb db, CancellationToken cancellation)
     {
         var now = db.Now();
-        var openLots = await db.CreditLots.AsNoTracking()
-            .Where(l => l.RemainingMicro > 0 && l.UserId != null)
-            .ToListAsync(cancellation);
-
-        var expiredUserIds = openLots
-            .Where(l => l.ExpiresAt <= now && l.UserId.HasValue)
+        var expiredUserIds = await db.CreditLots.AsNoTracking()
+            .Where(l => l.RemainingMicro > 0 && l.UserId != null && l.ExpiresAt <= now)
             .Select(l => l.UserId!.Value)
             .Distinct()
-            .ToList();
+            .ToListAsync(cancellation);
 
         var count = 0;
         foreach (var userId in expiredUserIds)
@@ -471,48 +467,57 @@ internal sealed class CreditsLedger(TimeProvider time)
         return count;
     }
 
-    /// <summary>HA-27: recomputes every account's balance from both lots and the append-only ledger.</summary>
+    /// <summary>HA-27, BE-11: recomputes every account's balance from SQL aggregates over lots and the ledger.</summary>
     internal async Task<IReadOnlyList<LedgerDiscrepancy>> VerifyLedgerConsistencyAsync(
         CatalogDb db, CancellationToken cancellation)
     {
         var now = db.Now();
         var accounts = await db.AccountCredits.AsNoTracking().ToListAsync(cancellation);
-        var allLots = await db.CreditLots.AsNoTracking()
-            .Where(l => l.UserId != null)
-            .ToListAsync(cancellation);
-        var allEntries = await db.CreditLedgerEntries.AsNoTracking()
+
+        var unexpiredByUser = await db.CreditLots.AsNoTracking()
+            .Where(l => l.UserId != null && l.RemainingMicro > 0 && l.ExpiresAt > now)
+            .GroupBy(l => l.UserId!.Value)
+            .Select(g => new { UserId = g.Key, Total = g.Sum(l => l.RemainingMicro) })
+            .ToDictionaryAsync(x => x.UserId, x => x.Total, cancellation);
+
+        var expiredByUser = await db.CreditLots.AsNoTracking()
+            .Where(l => l.UserId != null && l.RemainingMicro > 0 && l.ExpiresAt <= now)
+            .GroupBy(l => l.UserId!.Value)
+            .Select(g => new { UserId = g.Key, Total = g.Sum(l => l.RemainingMicro) })
+            .ToDictionaryAsync(x => x.UserId, x => x.Total, cancellation);
+
+        var ledgerBuckets = await db.CreditLedgerEntries.AsNoTracking()
             .Where(e => e.UserId != null)
+            .GroupBy(e => new { UserId = e.UserId!.Value, e.Kind, e.Direction })
+            .Select(g => new { g.Key.UserId, g.Key.Kind, g.Key.Direction, Total = g.Sum(e => e.AmountMicro) })
             .ToListAsync(cancellation);
 
-        var lotsByUser = allLots.GroupBy(l => l.UserId!.Value).ToDictionary(g => g.Key, g => g.ToList());
-        var entriesByUser = allEntries.GroupBy(e => e.UserId!.Value).ToDictionary(g => g.Key, g => g.ToList());
+        var ledgerNetByUser = new Dictionary<Guid, long>();
+        foreach (var bucket in ledgerBuckets)
+        {
+            var delta = bucket.Kind switch
+            {
+                "grant" => bucket.Total,
+                "adjustment" => bucket.Direction == "debit" ? -bucket.Total : bucket.Total,
+                "debit" => -bucket.Total,
+                "expired" => -bucket.Total,
+                "refund_clawback" => -bucket.Total,
+                "hold" => -bucket.Total,
+                "release" => bucket.Total,
+                "debt_repaid" => 0L,
+                _ => 0L,
+            };
+            ledgerNetByUser[bucket.UserId] = ledgerNetByUser.GetValueOrDefault(bucket.UserId) + delta;
+        }
 
         var discrepancies = new List<LedgerDiscrepancy>();
         foreach (var account in accounts)
         {
-            var lots = lotsByUser.GetValueOrDefault(account.UserId) ?? [];
-            var entries = entriesByUser.GetValueOrDefault(account.UserId) ?? [];
-
-            var unexpiredLotSum = lots.Where(l => l.ExpiresAt > now).Sum(l => l.RemainingMicro);
-            var expiredUnwrittenSum = lots.Where(l => l.ExpiresAt <= now).Sum(l => l.RemainingMicro);
+            var unexpiredLotSum = unexpiredByUser.GetValueOrDefault(account.UserId);
+            var expiredUnwrittenSum = expiredByUser.GetValueOrDefault(account.UserId);
             var lotBalance = unexpiredLotSum - account.OpenHoldsMicro - account.DebtMicro;
+            var ledgerNet = ledgerNetByUser.GetValueOrDefault(account.UserId);
 
-            long ledgerNet = 0;
-            foreach (var entry in entries)
-            {
-                ledgerNet += entry.Kind switch
-                {
-                    "grant" => entry.AmountMicro,
-                    "adjustment" => entry.Direction == "debit" ? -entry.AmountMicro : entry.AmountMicro,
-                    "debit" => -entry.AmountMicro,
-                    "expired" => -entry.AmountMicro,
-                    "refund_clawback" => -entry.AmountMicro,
-                    "hold" => -entry.AmountMicro,
-                    "release" => entry.AmountMicro,
-                    "debt_repaid" => 0L,
-                    _ => 0L,
-                };
-            }
             // Any lot that passed its expiry instant since the last write-off stops counting immediately (HA-26).
             var ledgerLiveBalance = ledgerNet - expiredUnwrittenSum;
             var storedLiveBalance = account.BalanceMicro - expiredUnwrittenSum;

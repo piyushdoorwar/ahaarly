@@ -112,7 +112,7 @@ async function run(){
     await step("nutrition","Dashboard","View nutrition");
     await step("drinks","Dashboard","View drinks");
     await step("foodLog","Food log");
-    await step("addFood","Food log","Add food");
+    await step("selectFood","Add attachment","Select food");
     await step("myFoods","Food log","My Foods");
     await step("foodDetail","Food log","My Foods","Rolled oats");
     await step("settings",...settings);

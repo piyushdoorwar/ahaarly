@@ -4,8 +4,9 @@ Status: Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are t
 the measurement in LR-10 before release. Built in My Foods (LR-01 to LR-09) with a
 provisional LR-04 tolerance. Food chat LR-01..09 includes local explicit single-label
 logging, per-photo OCR text-first routing and one-shot original-photo fallback
-(CI/device and live Claude acceptance pending). Clear single labels support a local catalog-prefilled identity/amount editor with LK-27 field-specific review feedback (CI/device acceptance pending); LR-10 three-path debug evaluation harness implemented (CI pending); real 50-pack calibration remains planned. Until calibration is done, local OCR-rule-read
-products are never shared or seeded.
+(CI/device and live Claude acceptance pending). Clear single labels support a local catalog-prefilled identity/amount editor with LK-27 field-specific review feedback (CI/device acceptance pending); LR-10 three-path debug evaluation harness implemented (CI pending); real 50-pack calibration remains planned. Local OCR-rule-read products are shared automatically for review
+from 2026-12-17 (31 PK-17a, operator decision) because every draft is reviewed before it is
+visible; they remain excluded from seeding until calibration is done.
 
 Photos of nutrition labels carry printed text, so the phone can read them without AI. The
 app reads the label with on-device OCR, accepts the result when fixed rules find enough

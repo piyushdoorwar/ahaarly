@@ -8,12 +8,13 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | Page | Requirement family | Review evidence / planned check |
 | --- | --- | --- |
 | signIn | GA-05/05b..f | Current and draft browser journey |
+| onboarding | ON-01..16 (39) | Browser journey + onboarding.test.js |
 | deletionReceipt | GA-L2a/L6 | Account deletion fixtures/unit tests |
 | privacy | GA-L1, RL-16 | Manual review |
 | day | DC, CS, SK, CF, MP | Browser journey |
 | foodLog | FL, HC-19 | Browser journey + recovery tests |
-| dashboard | ND, DH, MP-38 | Browser journey |
-| mealPlan | MP (bottom tab draft; spec pending) | Browser journey |
+| dashboard | ND, DH | Browser journey |
+| mealPlan | MP-60..69 (fixed plan, slot tabs, planner chat) | Browser journey |
 | nutrition | ND-01..04 | Manual review |
 | drinks | DH-10..20 | Unit + manual review |
 | foods | MF, BC | Browser journey |
@@ -30,13 +31,13 @@ The automated test fails if a new page/overlay is added without an inventory ent
 
 ## Overlay groups
 
-**Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `installer`, `resetDemo`.
+**Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `installer`, `resetDemo`, `sysPermission`, `driveConsent`, `leaveSetup`, `redeemOnb`.
 
 **Chat, navigation and profile (DC, CS, NB, PR, MP)**: `menu`, `chatOptions`, `rename`, `attachments`, `pickPhoto`, `photo`, `dictation`, `messageActions`, `share`, `chooseEntry`, `discardChanges`, `discardDraft`, `profileCountry`, `profilePhotoActions`, `finishExistingFood`.
 
-**Food, label and review (CF, FL, MF, LR, PK, BC, SC, LI, RSI)**: `localLabel`, `review`, `editItem`, `pickFood`, `serving`, `addFood`, `logOptions`, `removeFood`, `barcode`, `labelInsights`, `labelMethodology`, `webSearchFixture`, `webProductReview`, `barcodeActions`, `scanner`, `packaged`, `foodSaveRecovery`, `discardFoodSaveRecovery`, `foodEditor`, `shareCatalogProduct`, `seedAlreadyListed`, `deleteSaved`, `removeHealthRecord`.
+**Food, label and review (CF, FL, MF, LR, PK, BC, SC, LI, RSI)**: `localLabel`, `review`, `editItem`, `pickFood`, `serving`, `logOptions`, `removeFood`, `barcode`, `labelInsights`, `labelMethodology`, `webSearchFixture`, `webProductReview`, `barcodeActions`, `scanner`, `packaged`, `foodSaveRecovery`, `discardFoodSaveRecovery`, `foodEditor`, `shareCatalogProduct`, `seedAlreadyListed`, `deleteSaved`, `removeHealthRecord`.
 
-**Hydration and preferences (DH, ST, HC, UL)**: `customGlass`, `editDrink`, `deleteDrink`, `syncDrinks`, `shareConsent`, `permission`, `clearUsage`, `usageOptions`.
+**Hydration and preferences (DH, ST, HC, UL)**: `editDrink`, `deleteDrink`, `syncDrinks`, `shareConsent`, `permission`, `clearUsage`, `usageOptions`.
 
 **Backup (BK, DS)**: `driveAuth`, `driveAccount`, `deleteDrive`, `driveMore`, `backupFile`, `importBackup`, `driveList`, `restore`.
 
