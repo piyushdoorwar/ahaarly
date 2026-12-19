@@ -87,6 +87,7 @@ test("LK-72 the saved-food picker is a half-height sheet with pinned search and 
 test("LK-77 sheets rise in 300ms and leave in 200ms; dialogs fade and scale from 0.95",()=>{
   const app=read("app.js");
   assert.match(css,/> \.dialog \{ animation: sheet-rise var\(--motion-sheet\) var\(--ease-enter\) both; \}/);
+  assert.match(css,/@media \(prefers-reduced-motion: no-preference\) \{\n  #app \.overlay\.is-opening \{/,"no sheet or dialog motion with reduced motion");
   assert.match(css,/@keyframes dialog-in \{ from \{ opacity: 0; scale: \.95; \}/);
   assert.match(app,/duration: Motion\.ms\.quick, easing: Motion\.ease\.exit/);
   assert.match(app,/if \(id !== drawnOverlay\) shade\.classList\.add\("is-opening"\);/);

@@ -481,9 +481,11 @@ button.onb-row {cursor:pointer;}
 
 /* LK-77: sheets rise with the scrim (300ms, decelerate) and leave faster (200ms, accelerate, in
    app.js); dialogs fade and scale from 0.95 (200ms). */
-#app .overlay.is-opening { animation: scrim-in var(--motion-sheet) var(--ease-enter) both; }
-#app .overlay.is-opening:is(.sheet, .capture-sheet) > .dialog { animation: sheet-rise var(--motion-sheet) var(--ease-enter) both; }
-#app .overlay.is-opening:is(.alert, :not(.sheet, .capture-sheet, .drawer, .context, .photo-view)) > .dialog { animation: dialog-in var(--motion-quick) var(--ease-enter) both; }
+@media (prefers-reduced-motion: no-preference) {
+  #app .overlay.is-opening { animation: scrim-in var(--motion-sheet) var(--ease-enter) both; }
+  #app .overlay.is-opening:is(.sheet, .capture-sheet) > .dialog { animation: sheet-rise var(--motion-sheet) var(--ease-enter) both; }
+  #app .overlay.is-opening:is(.alert, :not(.sheet, .capture-sheet, .drawer, .context, .photo-view)) > .dialog { animation: dialog-in var(--motion-quick) var(--ease-enter) both; }
+}
 @keyframes scrim-in { from { background-color: transparent; } }
 @keyframes sheet-rise { from { translate: 0 100%; } to { translate: 0 0; } }
 @keyframes dialog-in { from { opacity: 0; scale: .95; } to { opacity: 1; scale: 1; } }
@@ -504,7 +506,7 @@ button.onb-row {cursor:pointer;}
 #app .overlay.picker-sheet.is-opening [data-filter] > :nth-child(7) { animation-delay: 120ms; }
 #app .overlay.picker-sheet.is-opening [data-filter] > :nth-child(n+8) { animation-delay: 140ms; }
 @media (prefers-reduced-motion: reduce) {
-  #app .overlay.is-opening, #app .overlay.is-opening > .dialog, #app .overlay.picker-sheet.is-opening [data-filter] > * { animation: none; }
+  #app .overlay.picker-sheet.is-opening [data-filter] > * { animation: none; }
   #app .overlay.picker-sheet > .dialog { transition: none; }
 }
 
