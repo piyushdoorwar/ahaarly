@@ -15,8 +15,14 @@ class DashboardScreenSpacingTest {
     }
 
     @Test
-    fun `DH-27 the selector sits 12dp under the band and 24dp above the first card`() {
+    fun `DH-27 the selector sits 12dp under the band and 24dp above the first card, by spacer items`() {
         assertEquals(12.dp, DashboardBandToSelectorGap)
-        assertEquals(12.dp, AhaarlySpacing.xl - DashboardBandToSelectorGap)
+        assertEquals(24.dp, dashboardSectionSpacing(null, DashboardPeriod.TODAY))
+        val file = listOf(java.io.File("src/main/java/com/piyushdoorwar/ahaarly/ui/dashboard/DashboardScreen.kt"),
+            java.io.File("app/src/main/java/com/piyushdoorwar/ahaarly/ui/dashboard/DashboardScreen.kt")).first { it.isFile }.readText()
+        // The selector stays inside its own bounds so its whole height takes touches.
+        org.junit.Assert.assertFalse(file.contains("pullUpUnderBand"))
+        org.junit.Assert.assertTrue(file.contains("item(key = \"band-gap\") { Spacer(Modifier.height(DashboardBandToSelectorGap)) }"))
+        org.junit.Assert.assertTrue(file.contains("if (detail == null) 0.dp else dashboardSectionSpacing(detail, period)"))
     }
 }

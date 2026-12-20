@@ -8,6 +8,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,8 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.Lifecycle
@@ -75,14 +75,6 @@ internal fun dashboardSectionSpacing(detail: DashboardSource?, period: Dashboard
 
 /** DH-27: the band and the period selector read as one block, 12dp apart, as on Food log. */
 internal val DashboardBandToSelectorGap = AhaarlySpacing.m
-
-/** Pulls the selector up under the band while keeping the full section gap after it. */
-internal fun Modifier.pullUpUnderBand(by: Dp = AhaarlySpacing.xl - DashboardBandToSelectorGap): Modifier =
-    layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        val pull = by.roundToPx()
-        layout(placeable.width, (placeable.height - pull).coerceAtLeast(0)) { placeable.place(0, -pull) }
-    }
 
 internal enum class DashboardMetric(val label: String, val unit: String, val source: DashboardSource) {
     CALORIES("Calories", "kcal", DashboardSource.NUTRITION),
@@ -217,7 +209,9 @@ internal fun DashboardScreen(
                     Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(),
                     state = list,
                     contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(dashboardSectionSpacing(detail, period)),
+                    // DH-27: on the overview the gaps are explicit spacer items (12dp band to selector, then 24dp), because
+                    // one uniform gap cannot give the selector a tighter gap above it without leaving its own bounds.
+                    verticalArrangement = Arrangement.spacedBy(if (detail == null) 0.dp else dashboardSectionSpacing(detail, period)),
                 ) {
                     if (detail == null) {
                         // PR-19: opens Daily targets on this tab; the Dashboard never edits a target itself.
@@ -226,12 +220,11 @@ internal fun DashboardScreen(
                                 TooltipIconButton(AppIcons.goals, "Daily targets", onClick = openProfile)
                             }
                         }
+                        item(key = "band-gap") { Spacer(Modifier.height(DashboardBandToSelectorGap)) }
                         item(key = "period") {
-                            Box(Modifier.pullUpUnderBand()) {
-                                DashboardPeriodPicker(period) {
-                                    period = it
-                                    if (it == DashboardPeriod.TODAY) selected = null
-                                }
+                            DashboardPeriodPicker(period) {
+                                period = it
+                                if (it == DashboardPeriod.TODAY) selected = null
                             }
                         }
                     }
@@ -264,6 +257,7 @@ internal fun DashboardScreen(
                         }
                     } else if (period == DashboardPeriod.WEEK) {
                         DashboardMetric.entries.forEach { metric ->
+                            item(key = "gap-${metric.name}") { Spacer(Modifier.height(dashboardSectionSpacing(null, period))) }
                             item(key = metric.name) {
                                 val viewLabel = when (metric.source) {
                                     DashboardSource.NUTRITION -> "View nutrition"
@@ -286,6 +280,7 @@ internal fun DashboardScreen(
                             }
                         }
                     } else {
+                        item(key = "gap-nutrition") { Spacer(Modifier.height(dashboardSectionSpacing(null, period))) }
                         item(key = "nutrition") {
                             val status = health.statuses[DashboardSource.NUTRITION] ?: SourceStatus.UNCHECKED
                             Box(Modifier.growsIntoPage("dashboard:nutrition")) { // LK-75
@@ -296,6 +291,7 @@ internal fun DashboardScreen(
                             }
                             }
                         }
+                        item(key = "gap-hydration") { Spacer(Modifier.height(dashboardSectionSpacing(null, period))) }
                         item(key = "hydration") {
                             val point = metrics.getValue(DashboardMetric.FLUIDS).last()
                             val status = health.statuses[DashboardSource.HYDRATION] ?: SourceStatus.UNCHECKED
@@ -306,6 +302,7 @@ internal fun DashboardScreen(
                             }
                             }
                         }
+                        item(key = "gap-activity") { Spacer(Modifier.height(dashboardSectionSpacing(null, period))) }
                         item(key = "activity") {
                             val status = health.statuses[DashboardSource.STEPS] ?: SourceStatus.UNCHECKED
                             ActivityCard(metrics.getValue(DashboardMetric.STEPS).last(), status, openProfile,
