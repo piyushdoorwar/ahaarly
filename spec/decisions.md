@@ -2910,3 +2910,19 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   approved by accident. Alternatives: side-by-side drafts (rejected: cramped); a bottom action
   bar (rejected: needs scrolling). Chosen by Piyush. Layout only: no change to eligibility,
   POST contracts, audit or the stale-revision rule. Terms and architecture impact: none.
+
+## 2026-12-20 Chat web results are contributed as drafts (amends LT-12; SC-06, SC-07)
+
+- **A food found through web search in chat may be contributed to the review queue as a
+  `web_search` draft with its cited URL, following the Share switch (spec 15 LT-12a).**
+  Why: the user's credit already paid for the data, every draft is reviewed before anyone
+  sees it, and the operator can reject a bad one; more drafts means a fuller catalog.
+  Replaces the same-day rule that chat web values are never contributed. Safeguards kept:
+  a canonical barcode is required (from the page or the user, else the food stays in My
+  Foods), the draft records `barcode_on_page`, edited values are not sent as web
+  provenance, a catalog miss is rechecked before sending. Chosen by Piyush.
+- **Memory estimates (`basis: "knowledge"`) stay allowed when Claude is confident, as
+  decided earlier, and are still never contributed (SC-01, LT-10).** Open for the operator:
+  whether memory estimates should also be sent as drafts.
+- Terms impact: PK-20 and the Privacy Policy sentence name web-found foods; Terms review
+  before the tag. Architecture: none (the same draft route).

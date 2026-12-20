@@ -231,8 +231,8 @@ and [28 Label reading](28-label-reading.md).
   you ate." *(test)*
 - PK-20 **Privacy.** The site and in-app privacy pages (RL-16) say that barcodes found in
   chat photos are looked up in the Ahaarly catalog, that a packaged food read from its
-  label is saved to My Foods automatically, that a new product's data is shared for
-  review automatically when sharing is on, and how to turn each off.
+  label is saved to My Foods automatically, that a new product's data, including one found through a web search in chat (spec 15
+  LT-12a), is shared for review automatically when sharing is on, and how to turn each off.
 
 ## Recovery and learning (planned)
 

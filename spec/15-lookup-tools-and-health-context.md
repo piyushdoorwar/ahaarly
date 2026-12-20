@@ -93,16 +93,33 @@ These requirements govern the saved-food context in
   the query, never the chat, photos or personal history, and returns the cited result
   as the tool result. At most one web search per message. A value that has no cited HTTPS
   page is dropped, and the review shows the cited page as a link (`basis: "web"`,
-  `source_url`). Web values from chat are never contributed to the catalog, because chat
-  has no barcode evidence (SC-06); the barcode flow stays the only web route into the
-  catalog. **Not now**, no result or an error returns to Claude, which then answers with its
+  `source_url`). Amended 2026-12-20: web values from chat may be
+  contributed as catalog drafts (LT-12a). **Not now**, no result or an error returns to Claude, which then answers with its
   best estimate marked as such or asks the user. The cost shown comes from the rate card
   (HA-21, HA-175). *(test)*
+- LT-12a **Chat web results are contributed as drafts.** A food read from a cited page in chat
+  (`basis: "web"`) is sent to the review queue as a draft with `source: web_search` and the
+  page URL (SC-07), because the user's credit already bought the data and every draft is
+  reviewed before anyone sees it (SC-10, SC-12). It follows the **Share new products with
+  Ahaarly** switch (SC-08): automatic after the user saves from the review table, with no
+  question per item (PK-17), and nothing is sent with the switch off. Conditions: *(test)*
+  - the catalog has no approved row for the barcode, checked again just before sending;
+  - the draft needs a canonical barcode (the catalog is keyed by it, PB-01): the one the page
+    shows, or the one the user scanned or typed (SC-19 asks when there is none). Without a
+    barcode the food stays in My Foods and nothing is sent; sharing happens if a barcode
+    is added later;
+  - the draft records `capture: chat` and whether the barcode was seen on the cited page
+    (`barcode_on_page`), shown in the review queue like the SC-18 mark, so the operator can
+    reject a page that may be a different product;
+  - values the user changed from the cited ones are not sent as web provenance (SC-06);
+  - the server validates it like any draft (SC-09), including a public HTTPS URL.
+  A memory estimate (`basis: "knowledge"`) is still never contributed (LT-10, SC-01).
 - LT-13 **Static prompt and Terms.** The prompt change for LT-07 to LT-12 is a static-prompt
   change checked by the live check (CL-05f). The search text, a food name, reaches the
   Ahaarly server for LT-08 and is never stored, only counted (SC-29). Terms impact: one
   sentence in the Privacy Policy that the food names Claude looks up may be sent to
-  Ahaarly's catalog search, and the Terms review (TM-05) before the tag. Architecture
+  Ahaarly's catalog search, and PK-20 gains that a food found through a web search in chat is
+  shared for review like a label-read one (LT-12a), and the Terms review (TM-05) before the tag. Architecture
   impact (ARCH-01): see [27](27-shared-food-catalog.md) SC-30.
 
 ## Saved-food context
