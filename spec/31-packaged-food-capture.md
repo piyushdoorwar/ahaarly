@@ -224,6 +224,16 @@ and [28 Label reading](28-label-reading.md).
 - PK-18 **First share.** Before the first automatic send, the app shows the one-time SC-08
   note with **OK** and **Turn off**; that first draft waits for the answer. Later
   sends are silent, and the receipt line says "Shared with Ahaarly". *(test)*
+  **No draft is lost before the answer (RV-Q2, decided 2026-12-20).** Every eligible save
+  path, the label saves of PK-17, the cited-web saves of spec 15 LT-12a and the two direct
+  enqueue sites in the day view model included, does the same: with sharing on and the note
+  unanswered, the draft is stored as a **pending share row** (the existing pending-draft
+  outbox, with the 7-day expiry of SC-07) instead of being skipped, and the note is shown.
+  **OK** releases every pending row to the worker; **Turn off** deletes them and turns
+  sharing off. With sharing off, or signed out, nothing is stored or sent. A row never
+  leaves the phone before **OK**. A second save while the note is open adds a row and
+  does not show a second note. *(test: first save before the note, OK sends it; Turn off
+  discards it; two saves before OK send both; expiry)*
 - PK-19 **Settings.** Settings has **Save packaged foods to My Foods**, on by default, which controls PK-08 and PK-09 (with it off, the receipt offers PK-10's **Save
   to My Foods** instead). The SC-08 switch keeps its name with the subtitle "When you
   photograph or scan a packaged food Ahaarly does not know yet, its barcode, name,

@@ -24,7 +24,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | MP-Q5 | Should the fixed meal plan and planner chat join incremental Drive sync, not only backup files? | No for now: backup files carry them (MP-68); sync carries food data only. | 25 MP-68 |
 | NV-Q2 | Tapping the Chat tab while already in Chat: do nothing, or open History? | Do nothing (NV-02). | 16 NV-02 |
 | RV-Q1 | `SessionStore.useSaved()` clears the session on any `GeneralSecurityException`, so a transient Android Keystore failure signs the user out. Which errors prove the key is gone? | Keep as is for v0.19.0 (a stuck session is worse); classify the errors after a device check. | 19 GA-05 |
-| RV-Q2 | The two direct catalog draft enqueue sites in `DayViewModel` skip the draft when the sharing notice has not been seen (PK-18) and show no prompt, so the first draft is lost. Where does the notice show for these saves? | Queue the draft as a pending share row so the existing consent flow shows the notice. | 27 SC-08, 31 PK-18 |
 | RV-Q3 | The voucher and catalog draft idempotency caches live in memory, so a restart or a second origin loses them (HA-84). Move them to the database? | Keep in memory; the worst case is an "already redeemed" message after a lost reply. | 24 HA-84 |
 | RV-Q4 | `AHAARLY_RELEASE_CERT_SHA256` and `AHAARLY_UPLOAD_CERT_SHA256` are optional: when unset the signing certificate is printed but not pinned. Set them and make them required? | Operator sets both from the first release digests, then the workflow fails when either is missing. | 11 RL-04 |
 | RV-Q5 | `environment: production` now gates the Android signing job. Does the environment have required reviewers that would stall every tag? | None configured; the operator confirms. | 11 RL-04 |
@@ -84,6 +83,12 @@ Tracked in [24](24-hosted-ai-credits.md#open): HA-Q1 final pack prices (Play Ind
 closed-test cost), HA-Q3 Play policy on expiring
 consumables, HA-Q4 retention of purchase and ledger records after deletion, HA-Q5 a
 subscription later.
+
+## Answered (2026-12-20)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| RV-Q2 | Queue the draft as a pending share row so the existing consent flow shows the notice; OK sends every pending row, Turn off discards them, nothing leaves the phone before OK. Applies to all eligible save paths, including chat web results. | [31](31-packaged-food-capture.md) PK-18; [27](27-shared-food-catalog.md) SC-08 |
 
 ## Answered (2026-12-18)
 

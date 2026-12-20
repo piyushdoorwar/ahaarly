@@ -2926,3 +2926,13 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   whether memory estimates should also be sent as drafts.
 - Terms impact: PK-20 and the Privacy Policy sentence name web-found foods; Terms review
   before the tag. Architecture: none (the same draft route).
+
+## 2026-12-20 First catalog draft is held, not dropped, until the sharing note is answered (RV-Q2, PK-18)
+
+- **With sharing on and the one-time note unanswered, an eligible draft is stored as a pending
+  share row and the note is shown; OK sends it, Turn off deletes it.** Why: the code skipped
+  the draft when the note had not been seen (the direct enqueue sites in `DayViewModel`),
+  so a new user's first shared product was silently lost and no prompt appeared, and the new
+  chat web contributions (LT-12a) would have hit the same gap. Nothing leaves the phone
+  before the user answers, so privacy is unchanged. Chosen by Piyush on 2026-12-20, taking the
+  proposed default. Terms impact: none. Architecture: none (the same outbox and worker).

@@ -132,7 +132,9 @@ businesses only.
   with the subtitle in PK-19. The first time a product would be shared, the app shows a
   one-time note saying what is shared (product data only, SC-07), that it is reviewed
   before others see it, and where to turn it off; the first automatic draft waits for
-  that answer (PK-18). The privacy policy describes it. With it off, nothing is sent. *(test)*
+  that answer (PK-18). Drafts made before the answer wait as pending share rows and are
+  sent on OK or discarded on Turn off (PK-18, RV-Q2). The privacy policy describes it. With
+  it off, nothing is sent. *(test)*
 - SC-09 The server validates each draft before storing it: the GTIN check digit (PB-01),
   nutrient keys and ranges per 100 units matching the app's `NutrientCatalog` limits,
   and energy within the greater of 25 kcal or 25% of the 4/4/9 kcal estimate. Energy,
