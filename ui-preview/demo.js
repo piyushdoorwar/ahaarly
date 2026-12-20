@@ -654,7 +654,27 @@ const PreviewDemo = (() => {
   const glassSizeReason=input=>validDrink(input)?"":"Enter a glass size greater than 0 and at most 100,000 mL.";
   const glassSize=settings=>validDrink(settings?.quickGlassMl)?amount(settings.quickGlassMl):250;
   const packagedSaveDefault=settings=>settings?.savePackagedFoods!==false;
+  // DH-28, DH-29: the water reminder, as in the app. On by default, 08:00 to 22:00, every 2 hours.
+  const waterReminderDefaults = {on:true,start:"08:00",end:"22:00",intervalHours:2};
+  const hhmm = text => /^([01]\d|2[0-3]):[0-5]\d$/.test(text||"") ? text : null;
+  const minutes = text => Number(text.slice(0,2))*60 + Number(text.slice(3));
+  function validWaterReminder(w) {
+    if (!w || typeof w.on !== "boolean" || ![1,2,3].includes(w.intervalHours)) return false;
+    return Boolean(hhmm(w.start) && hhmm(w.end)) && minutes(w.end) - minutes(w.start) >= 60;
+  }
+  const waterReminder = settings => {
+    const w = {...waterReminderDefaults, ...(settings?.waterReminder || {})};
+    return validWaterReminder(w) ? w : {...waterReminderDefaults, on: w.on !== false};
+  };
+  // A new start keeps the window valid by moving the end to an hour later when needed.
+  function waterReminderPatch(settings, patch) {
+    const w = {...waterReminder(settings), ...patch};
+    if (patch.start && !validWaterReminder(w) && hhmm(patch.start))
+      w.end = String(Math.min(23, Number(patch.start.slice(0,2)) + 1)).padStart(2,"0") + ":00";
+    return validWaterReminder(w) ? w : null;
+  }
   function validPreviewPreference(key,value) {
+    if(key==="waterReminder")return validWaterReminder(value);
     if(key==="retention")return ["7 days","30 days","90 days","Keep forever"].includes(value);
     if(key==="quickGlassMl")return typeof value==="number"&&!glassSizeReason(value);
     if(["savePackagedFoods","mealPlanSuggestion","showLabelInsights","shareCatalogProducts","diagnosticsEnabled","hideRecentsPreview"].includes(key))return typeof value==="boolean";
@@ -851,7 +871,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

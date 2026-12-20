@@ -340,6 +340,12 @@ fun ProfileScreen(
                         supportingText = glassIssue?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } })
                 }
             }
+            // DH-28 / PR-17: Water reminders follow Glass size; they save at once, outside this page's draft.
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                    WaterReminderSection(vm, settings)
+                }
+            }
         }
         if (section == ProfileSection.FOOD) {
         item {

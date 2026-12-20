@@ -102,3 +102,31 @@ test("ST-27 Settings has Hide app preview in recent apps, On by default, in Data
  assert.equal(off.checked,false);
  assert.ok(!settings.children.some(n=>n.title==="Reminders"));
 });
+
+test("DH-28 DH-29 Daily targets has Water reminders after Glass size, On by default, saved outside the draft",()=>{
+ const s=V.seed();
+ const flat=n=>[n,...(n.children||[]).flatMap(flat)];
+ const page=flat(V.page(s,{page:"profile",data:{section:"targets"},fields:{}}));
+ const glass=page.findIndex(n=>n.label==="Glass size");
+ const sw=page.findIndex(n=>n.type==="switch"&&n.label==="Water reminders");
+ assert.ok(glass>=0&&sw>glass);
+ assert.equal(page[sw].checked,true);
+ assert.deepEqual(page[sw].action,["waterReminder",{on:false}]);
+ assert.equal(page.find(n=>n.key==="waterReminderStart").value,"08:00");
+ assert.equal(page.find(n=>n.key==="waterReminderEnd").value,"22:00");
+ assert.equal(page.find(n=>n.type==="chip"&&n.label==="2 hours").selected,true);
+ s.settings.waterReminder={on:false,start:"08:00",end:"22:00",intervalHours:2};
+ const off=flat(V.page(s,{page:"profile",data:{section:"targets"},fields:{}}));
+ assert.equal(off.find(n=>n.key==="waterReminderStart"),undefined);
+ assert.equal(off.find(n=>n.type==="switch"&&n.label==="Water reminders").checked,false);
+});
+
+test("DH-29 the reminder window keeps the start before the end, an hour wide, every 1 to 3 hours",()=>{
+ assert.equal(V.validWaterReminder({on:true,start:"08:00",end:"22:00",intervalHours:2}),true);
+ assert.equal(V.validWaterReminder({on:true,start:"22:00",end:"08:00",intervalHours:2}),false);
+ assert.equal(V.validWaterReminder({on:true,start:"08:00",end:"08:30",intervalHours:2}),false);
+ assert.equal(V.validWaterReminder({on:true,start:"08:00",end:"22:00",intervalHours:4}),false);
+ assert.deepEqual(V.waterReminderPatch({},{start:"22:00"}),{on:true,start:"22:00",end:"23:00",intervalHours:2});
+ assert.equal(V.waterReminderPatch({},{end:"07:00"}),null);
+ assert.equal(V.validPreviewPreference("waterReminder",V.waterReminderPatch({},{intervalHours:1})),true);
+});

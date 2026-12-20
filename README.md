@@ -60,7 +60,7 @@ flowchart TB
         Core["Kotlin skills · OCR / barcode, local chat proposals, tool validation and review"]
         Data["Room · private log, chats, foods, plans / preferences, usage"]
         Keys["DataStore · Tink / Android Keystore · scoped credits display cache"]
-        Sync["WorkManager · incremental Drive backup"]
+        Sync["WorkManager · incremental Drive backup · local water reminder check (DH-30)"]
         UI <--> Core
         Core <-->|"Local proposals, including no-AI barcode scans"| Data
         UI --> Keys

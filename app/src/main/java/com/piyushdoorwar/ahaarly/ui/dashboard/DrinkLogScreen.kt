@@ -109,10 +109,21 @@ private enum class DrinkType {
 internal fun DrinkQuickAdd(
     vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
     iconOnly: Boolean = false,
+    /** DH-31: the Dashboard's Add drink also opens for a water reminder tap. */
+    openOnRequest: Boolean = false,
 ) {
     var add by rememberSaveable(date.toString()) { mutableStateOf(false) }
     val action by vm.action.collectAsStateWithLifecycle()
     val open = { vm.clearError(); add = true }
+    if (openOnRequest) {
+        val requested by vm.addDrinkRequest.collectAsStateWithLifecycle()
+        androidx.compose.runtime.LaunchedEffect(requested) {
+            if (requested) {
+                vm.consumeAddDrinkRequest()
+                open()
+            }
+        }
+    }
     if (iconOnly) TooltipIconButton(AppIcons.add, "Add drink", enabled = !action.busy, onClick = open)
     else PrimaryButton(onClick = open, enabled = !action.busy) {
         Icon(painterResource(AppIcons.add), null, Modifier.size(18.dp))

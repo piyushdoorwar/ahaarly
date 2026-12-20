@@ -41,6 +41,8 @@ internal data class BackupPreferences(
     @SerialName("meal_plan_suggestion") val mealPlanSuggestion: Boolean = true,
     /** ST-27: absent in older backups, which then restore the default (On). */
     @SerialName("hide_recents_preview") val hideRecentsPreview: Boolean = true,
+    /** DH-33: absent in older backups, which then restore the defaults (On). */
+    val waterReminder: com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings? = null,
     /** MP-68: the fixed plan and its small chat; absent in older backups and in incremental sync. */
     @SerialName("meal_plan") val mealPlan: com.piyushdoorwar.ahaarly.core.plan.FixedMealPlan? = null,
 )

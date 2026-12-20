@@ -70,6 +70,15 @@ data class Settings(
     val showLabelInsights: Boolean = true,
     /** ST-27 / SEC-03: blank the recent-apps thumbnail; included in the settings backup. */
     val hideRecentsPreview: Boolean = com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview.HIDE_BY_DEFAULT,
+    /** DH-28..DH-33: device preferences, in the settings backup; the permission never is. */
+    val waterReminder: com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings =
+        com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings(),
+    /** DH-28: the in-context notification question was shown once; the app does not ask again by itself. */
+    val waterReminderAsked: Boolean = false,
+    /** DH-30, DH-33: only the last post and today's count are kept. */
+    val waterReminderPostedAt: Long? = null,
+    val waterReminderPostedDay: String? = null,
+    val waterReminderPostedCount: Int = 0,
     val deletionCheckRequired: Boolean = false,
     /** ON-01: local only. Never in the profile sync, the backup export or the account's seen notices. */
     val onboarding: com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress? = null,
@@ -108,6 +117,11 @@ class SettingsStore(private val context: Context) {
     private val savePackagedFoods = booleanPreferencesKey("save_packaged_foods")
     private val showLabelInsights = booleanPreferencesKey("show_label_insights")
     private val hideRecentsPreview = booleanPreferencesKey("hide_recents_preview")
+    private val waterReminder = stringPreferencesKey("water_reminder")
+    private val waterReminderAsked = booleanPreferencesKey("water_reminder_permission_asked")
+    private val waterReminderPostedAt = longPreferencesKey("water_reminder_posted_at")
+    private val waterReminderPostedDay = stringPreferencesKey("water_reminder_posted_day")
+    private val waterReminderPostedCount = intPreferencesKey("water_reminder_posted_count")
     private val mealPlanSuggestion = booleanPreferencesKey("meal_plan_suggestion")
     private val mealPlanDismissedDay = stringPreferencesKey("meal_plan_dismissed_day")
     private val catalogBackfillOwner = stringPreferencesKey("catalog_backfill_owner")
@@ -182,6 +196,13 @@ class SettingsStore(private val context: Context) {
             savePackagedFoods = it[savePackagedFoods] ?: true,
             showLabelInsights = it[showLabelInsights] ?: true,
             hideRecentsPreview = it[hideRecentsPreview] ?: com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview.HIDE_BY_DEFAULT,
+            waterReminder = it[waterReminder]?.let { saved ->
+                runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings>(saved).orDefaults() }.getOrNull()
+            } ?: com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings(),
+            waterReminderAsked = it[waterReminderAsked] ?: false,
+            waterReminderPostedAt = it[waterReminderPostedAt],
+            waterReminderPostedDay = it[waterReminderPostedDay],
+            waterReminderPostedCount = it[waterReminderPostedCount] ?: 0,
             mealPlanSuggestion = it[mealPlanSuggestion] ?: true,
             mealPlanDismissedDay = it[mealPlanDismissedDay],
             catalogBackfillOwner = it[catalogBackfillOwner],
@@ -305,6 +326,8 @@ class SettingsStore(private val context: Context) {
             it[photoDays] = value.photoDays
             it[mealPlanSuggestion] = value.mealPlanSuggestion
             it[hideRecentsPreview] = value.hideRecentsPreview
+            // DH-33: the switch, window and interval restore; the permission and history never do.
+            it[waterReminder] = Json.encodeToString((value.waterReminder ?: com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings()).orDefaults())
             it.remove(mealPlanDismissedDay)
             it[profileName] = profile.name
             it[aboutMe] = Json.encodeToString(profile.about_me)
@@ -470,6 +493,22 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setHideRecentsPreview(enabled: Boolean) = context.settingsStore.edit {
         it[hideRecentsPreview] = enabled
+    }
+
+    /** DH-28: saves at once, outside the Daily targets draft. */
+    suspend fun setWaterReminder(value: com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings) {
+        require(value.valid())
+        context.settingsStore.edit { it[waterReminder] = Json.encodeToString(value) }
+    }
+
+    suspend fun markWaterReminderAsked() = context.settingsStore.edit { it[waterReminderAsked] = true }
+
+    /** DH-30: the last post and the count for its local calendar day. */
+    suspend fun recordWaterReminderPosted(at: Instant, day: LocalDate) = context.settingsStore.edit {
+        val sameDay = it[waterReminderPostedDay] == day.toString()
+        it[waterReminderPostedAt] = at.toEpochMilli()
+        it[waterReminderPostedDay] = day.toString()
+        it[waterReminderPostedCount] = (if (sameDay) it[waterReminderPostedCount] ?: 0 else 0) + 1
     }
 
     suspend fun setSavePackagedFoods(enabled: Boolean) = context.settingsStore.edit {

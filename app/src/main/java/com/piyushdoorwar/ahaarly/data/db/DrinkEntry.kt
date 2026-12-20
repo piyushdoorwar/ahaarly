@@ -37,6 +37,18 @@ interface DrinkDao {
     @Query("SELECT * FROM drink_entry ORDER BY consumedAt")
     suspend fun all(): List<DrinkEntry>
 
+    /** DH-30: the latest consumed instant of a logged drink (DH-11), for the water reminder. */
+    @Query("SELECT MAX(consumedAt) FROM drink_entry WHERE status NOT IN ('proposed', 'pending_delete')")
+    suspend fun latestLoggedConsumedAt(): Long?
+
+    /** DH-31: changes when a logged drink is added or edited, to clear a posted reminder. */
+    @Query("SELECT COUNT(*) || ':' || IFNULL(MAX(consumedAt), 0) FROM drink_entry WHERE status NOT IN ('proposed', 'pending_delete')")
+    fun observeLoggedMarker(): Flow<String>
+
+    /** DH-30: a day's logged drinks, for the fluids target check. */
+    @Query("SELECT * FROM drink_entry WHERE date = :day AND status NOT IN ('proposed', 'pending_delete')")
+    suspend fun loggedOn(day: String): List<DrinkEntry>
+
     @Query("SELECT id FROM drink_entry WHERE status NOT IN ('proposed', 'pending_delete')")
     suspend fun loggedIds(): List<String>
 

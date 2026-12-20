@@ -67,6 +67,8 @@ class SmokeApplication : AhaarlyApp() {
             // setup finished (a returning install), so sign-in lands on Chat. Setup has its own tests.
             container.settings.acceptTerms(TermsAsset.version(this@SmokeApplication), System.currentTimeMillis())
             container.settings.saveOnboarding(OnboardingProgress().startingAfterTerms().finish())
+            // DH-28: the water reminder question is not part of the navigation flows tested here.
+            container.settings.markWaterReminderAsked()
         }
         exportedFile.delete()
     }

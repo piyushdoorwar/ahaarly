@@ -321,6 +321,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         container.telemetry.setDiagnosticsEnabled(enabled, persisted)
     }
 
+    /** DH-28: the water reminder saves at once, outside the Daily targets draft (PR-18). */
+    fun setWaterReminder(value: com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings) =
+        writePreference(SettingsPreference.WATER_REMINDER) { container.settings.setWaterReminder(value) }
+
+    fun markWaterReminderAsked() = viewModelScope.launch {
+        try { container.settings.markWaterReminderAsked() }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { }
+    }
+
     fun setHideRecentsPreview(enabled: Boolean) = writePreference(SettingsPreference.RECENTS_PREVIEW) {
         container.settings.setHideRecentsPreview(enabled)
     }

@@ -1490,7 +1490,8 @@ const Ahaarly = (() => {
             // PR-17 / ST-20: glass size is edited here and saved with Save changes.
             t("Glass size for quick drink entries","titleSmall"),
             row("preference-chips", glassChips),
-            {...field("Glass size", "glassMl", p.glassMl, "decimal"), suffix:"mL"}]],
+            {...field("Glass size", "glassMl", p.glassMl, "decimal"), suffix:"mL"},
+            ...waterReminderRows(sx, ui)]],
           food: ["Food preferences", [
             t("Optional. Allergies and dietary restrictions are for meal planning, not a guarantee that food is safe. Check ingredients yourself.","bodyMedium","muted"),
             preferenceGroup(p,"mealSlots","Meals I plan",ui.busy),
@@ -2205,13 +2206,31 @@ const Ahaarly = (() => {
   };
   const preferenceFailure = (key, cleanup) => cleanup
     ? "Turned off, but cleanup couldn't finish. Retry before turning it on again."
-    : "Couldn't save " + (preferenceSwitches[key]?.name||({retention:"photo retention",quickGlassMl:"glass size"}[key])) + ". Try again.";
+    : "Couldn't save " + (preferenceSwitches[key]?.name||({retention:"photo retention",quickGlassMl:"glass size",waterReminder:"water reminders"}[key])) + ". Try again.";
   function preferenceFeedback(key,ui) {
     const saving=ui.busy?.operation==="preference"&&ui.busy.scope?.key===key;
     const failure=!saving&&ui.preferenceErrors?.[key];
     return [saving&&node("status",{text:"Saving…",state:"running",live:true}),
       failure&&node("status",{text:failure.message,state:"failed",live:true}),
       failure&&button("Retry",ui.busy?null:["retryPreference",key],"text")];
+  }
+  // DH-28 / PR-17: Water reminders after Glass size; they save at once, outside the Save changes draft.
+  function waterReminderRows(sx, ui) {
+    const w = D.waterReminder(sx);
+    const act = patch => ui.busy ? null : ["waterReminder", patch];
+    const hours = list => list.map(h => String(h).padStart(2, "0") + ":00");
+    const startHour = Number(w.start.slice(0, 2));
+    return [
+      node("switch", { label: "Water reminders", checked: w.on, action: act({ on: !w.on }),
+        detail: "A reminder to drink water when you have not logged a drink for a while." }),
+      ...preferenceFeedback("waterReminder", ui),
+      w.on && row("profile-pair",
+        {...field("From", "waterReminderStart", w.start, "select", hours([...Array(23).keys()])), waterReminder: "start", disabled: !!ui.busy},
+        {...field("Until", "waterReminderEnd", w.end, "select", hours([...Array(23 - startHour).keys()].map(i => startHour + 1 + i))), waterReminder: "end", disabled: !!ui.busy}),
+      w.on && t("Every", "titleSmall"),
+      w.on && row("preference-chips", [1, 2, 3].map(h => chip(h === 1 ? "1 hour" : h + " hours", act({ intervalHours: h }), w.intervalHours === h))),
+      w.on && t("Reminders can arrive late when the phone is saving battery.", "label", "muted"),
+    ];
   }
   function preferenceSwitch(key, sx, ui) {
     const p = preferenceSwitches[key];

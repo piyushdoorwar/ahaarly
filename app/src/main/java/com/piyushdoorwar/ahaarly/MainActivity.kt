@@ -107,12 +107,47 @@ class MainActivity : ComponentActivity() {
     private val mealPlan: com.piyushdoorwar.ahaarly.ui.plan.MealPlanViewModel by viewModels()
     private val backup: BackupViewModel by viewModels()
     private val onboarding: com.piyushdoorwar.ahaarly.ui.onboarding.OnboardingViewModel by viewModels()
+    /** DH-31: a water reminder tap waits here until the signed-in app can open Add drink. */
+    private val openAddDrink = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** DH-28: the one in-context notification question, after a saved drink. */
+    private val askWaterPermission = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleReminderIntent(intent)
+    }
+
+    private fun handleReminderIntent(intent: Intent?) {
+        if (intent?.action != com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.ACTION_ADD_DRINK) return
+        intent.action = null
+        com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.clear(this)
+        openAddDrink.value = true
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // ST-27 / SEC-03: hidden until the stored preference is read, then it follows the switch.
         setRecentsScreenshotEnabled(RecentsPreview.screenshotEnabled(RecentsPreview.HIDE_BY_DEFAULT))
+        if (savedInstanceState == null) handleReminderIntent(intent)
+        // DH-28, DH-31: a newly saved drink (by hand, from chat or in View drinks) clears a posted
+        // reminder, and the first one asks once for the notification permission.
+        lifecycleScope.launch {
+            val container = (application as AhaarlyApp).container
+            var previous: Pair<Long, Long>? = null
+            container.database.drinkDao().observeLoggedMarker().collect { marker ->
+                val parts = marker.split(':')
+                val current = (parts.getOrNull(0)?.toLongOrNull() ?: 0L) to (parts.getOrNull(1)?.toLongOrNull() ?: 0L)
+                val before = previous
+                previous = current
+                if (before == null || (current.first <= before.first && current.second <= before.second)) return@collect
+                com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.clear(this@MainActivity)
+                val preferences = container.settings.values.first()
+                if (preferences.waterReminder.on && !preferences.waterReminderAsked &&
+                    !com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.permissionGranted(this@MainActivity))
+                    askWaterPermission.value = true
+            }
+        }
         lifecycleScope.launch {
             (application as AhaarlyApp).container.settings.values
                 .map { it.hideRecentsPreview }
@@ -325,6 +360,32 @@ class MainActivity : ComponentActivity() {
                     if ((currentRoute == "profile" && tab != AppTab.PROFILE) || currentRoute == "dashboard_targets") profileLeave = { goToTab(tab) }
                     else goToTab(tab)
                 }
+                // DH-31: a reminder tap opens Add drink on the Dashboard, Water preselected.
+                val addDrinkRequested by openAddDrink.collectAsStateWithLifecycle()
+                LaunchedEffect(addDrinkRequested) {
+                    if (addDrinkRequested) {
+                        openAddDrink.value = false
+                        goToTab(AppTab.DASHBOARD)
+                        dashboard.requestAddDrink()
+                    }
+                }
+                // DH-28: asked once, in context, after a saved drink; never at onboarding.
+                val askWater by askWaterPermission.collectAsStateWithLifecycle()
+                val notificationPermission = rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+                if (askWater) AlertDialog(
+                    onDismissRequest = { askWaterPermission.value = false; settings.markWaterReminderAsked() },
+                    title = { Text("Get water reminders?") },
+                    text = { Text("Ahaarly can remind you to drink water during the day. Android asks before the app can show them.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            askWaterPermission.value = false
+                            settings.markWaterReminderAsked()
+                            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }) { Text("Continue") }
+                    },
+                    dismissButton = { TextButton(onClick = { askWaterPermission.value = false; settings.markWaterReminderAsked() }) { Text("Not now") } },
+                )
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides (BuildConfig.LABEL_INSIGHTS_AVAILABLE && preferences?.showLabelInsights == true),
                 ) {

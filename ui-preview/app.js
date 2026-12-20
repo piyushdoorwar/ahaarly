@@ -323,6 +323,7 @@ function fieldControl(d) {
   if (d.readOnly) input.readOnly = true;
   else if (d.input === "file") input.addEventListener("change", () => { if (input.files.length) readFiles(d.key, Array.from(input.files)); });
   else if (d.preference) input.addEventListener("change",()=>dispatch(["setPreference",d.key,input.value]));
+  else if (d.waterReminder) input.addEventListener("change",()=>dispatch(["waterReminder",{[d.waterReminder]:input.value}]));
   else if (d.setting) input.addEventListener("change", () => {
     state.settings[d.key] = input.value;
     persist();
@@ -3342,6 +3343,8 @@ function dispatch(action) {
       break;
     case "removeKey": startKeyRemovalFixture(m); return;
     case "setPreference": if(ui.page==="settings"&&V.validPreviewPreference(a,b))savePreference(a,b);break;
+    // DH-28: Water reminders save at once on Daily targets, outside the profile draft.
+    case "waterReminder": { const next = V.waterReminderPatch(state.settings, a || {}); if (ui.page === "profile" && next) savePreference("waterReminder", next); break; }
     case "toggle":
       if (V.preferenceSwitches[a]) savePreference(a, !(state.settings[a] ?? true));
       else if (V.healthSwitches[a]) {

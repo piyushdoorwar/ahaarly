@@ -140,6 +140,8 @@ class AppContainer internal constructor(
             runCatching { photos.cleanupTempFiles() }
         }
         if (startBackground) {
+            // DH-30, DH-32: the local water reminder check; it decides itself whether to post.
+            runCatching { com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.schedule(app) }
             background.launch { syncSettings.observe() }
             background.launch { driveScheduler.observe() }
             background.launch {
