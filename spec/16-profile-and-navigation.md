@@ -161,6 +161,20 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
     still follows the server's answer (HA-71). *(tests: a cold start with a remembered
     summary shows its percentage before any request completes; a newer summary replaces
     it; a failed refresh keeps it; sign-out clears it; another account never sees it)*
+- NV-16 **One header for the three tab screens.** Added 2026-12-20. *(Observed: Chat's header
+  was centred with two icons, while Meal plan and Profile were left-aligned, and on the phone
+  the Meal plan header was about 20dp shorter whenever it had no Plan options icon.)* Chat,
+  Meal plan and Profile share one header:
+  - **Height.** Exactly one height on all three: a 48dp slot on each side plus 8dp above and
+    below (64dp), whether or not an icon shows. The title never moves when an icon appears.
+  - **Layout.** A 48dp left slot, the title centred in `titleLarge`, and a 48dp right slot.
+    Chat has Menu on the left and the credits ring on the right (NV-03, NV-12) with the day
+    under the title in `labelSmall` `muted`. Meal plan has an empty left slot and Plan
+    options on the right when a plan exists (MP-74). Profile has an empty left slot and the
+    Settings gear on the right (NV-06). An empty slot stays reserved.
+  - Pages opened from a tab (Settings, Personal information, My Foods and so on) keep the
+    Back arrow on the left and their left-aligned title.
+  *(test)* **Terms impact: none.** Layout only.
 - NV-13 **Terms impact of NV-03, NV-04 and NV-12: none.** The ring shows the balance the
   Credits page already shows; no new data, request, AI output or third-party service.
   Remembering it (NV-12a) adds a device-local copy of that summary: update the data-model

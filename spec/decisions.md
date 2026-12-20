@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-20 One centred header for Chat, Meal plan and Profile (NV-16)
+
+- **The three tab screens share one header: 48dp slots left and right, title centred, one
+  height.** Why: Chat was centred and the others left-aligned; on the phone the Meal plan header
+  also changed height depending on whether its icon showed, so the title jumped. Chat already
+  centres, and the Profile body below is centred, so centring all three is the smaller change.
+  Alternative: left-align Chat too (rejected: the Menu button and credits ring make a
+  symmetrical bar, and Chat's subtitle reads best under a centred title).
+
 ## 2026-12-20 Chat status lines sit close to the card they describe (LK-10)
 
 - **The steps line and the local-reply lines ("From My Foods" and the like) sit 8dp above their
