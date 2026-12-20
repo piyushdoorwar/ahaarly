@@ -2,7 +2,9 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -168,31 +170,40 @@ internal fun VoucherRedemptionScreen(
         if (needsTerms) {
             item {
                 SettingsSection("Updated Terms of Service", separated = false) {
-                    Row(
-                        Modifier.fillMaxWidth().toggleable(
-                            value = termsChecked,
-                            enabled = !pending,
-                            role = Role.Checkbox,
-                            onValueChange = {
-                                termsCheckedState.value = it
-                                vm.clearVoucherRedemptionError()
-                            },
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
+                    // HA-70b: one quiet panel; the box, a 12dp gap, then the label, with the Read link under
+                    // the label sharing its left edge.
+                    Column(
+                        Modifier.fillMaxWidth().background(colors.surfaceRaised, MaterialTheme.shapes.large)
+                            .padding(AhaarlySpacing.l),
                     ) {
-                        Checkbox(
-                            checked = termsChecked,
-                            onCheckedChange = null,
-                            enabled = !pending,
-                        )
-                        Text(
-                            "I agree to the updated Terms of Service",
-                            modifier = Modifier.weight(1f).padding(vertical = AhaarlySpacing.s),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    TextButton(onClick = onOpenTerms, enabled = !pending) {
-                        Text("Read the updated Terms of Service")
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                                value = termsChecked,
+                                enabled = !pending,
+                                role = Role.Checkbox,
+                                onValueChange = {
+                                    termsCheckedState.value = it
+                                    vm.clearVoucherRedemptionError()
+                                },
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
+                        ) {
+                            Box(Modifier.padding(top = AhaarlySpacing.m).size(24.dp), contentAlignment = Alignment.Center) {
+                                Checkbox(
+                                    checked = termsChecked,
+                                    onCheckedChange = null,
+                                    enabled = !pending,
+                                )
+                            }
+                            Text(
+                                "I agree to the updated Terms of Service",
+                                modifier = Modifier.weight(1f).padding(vertical = AhaarlySpacing.m),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        TextButton(onClick = onOpenTerms, enabled = !pending, modifier = Modifier.padding(start = 24.dp)) {
+                            Text("Read the updated Terms of Service")
+                        }
                     }
                 }
             }

@@ -244,6 +244,12 @@
 .auth-links {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;}
 .auth-links .button {font-size:12px;min-height:48px;}
 .terms-check {display:flex;gap:12px;align-items:center;min-height:48px;line-height:1.45;}
+/* HA-70b: one panel; the Read link shares the label's left edge (24px box + 12px gap). */
+.terms-consent {background:var(--surfaceRaised);border-radius:16px;padding:16px;gap:0;}
+.terms-consent .terms-check {align-items:flex-start;}
+.terms-consent .terms-check input {margin:12px 0 0;}
+.terms-consent .terms-check span {padding-block:12px;}
+.terms-consent > .button.text {align-self:flex-start;margin-inline-start:24px;padding-inline:12px;justify-content:flex-start;text-align:start;}
 .terms-check input {flex:none;width:24px;height:24px;accent-color:var(--accent);}
 /* Shrink the art itself, not the flexible region that anchors the actions. */
 :root[data-preview-text="large"] .auth-draft .thali-art {max-height:130px;}

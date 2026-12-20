@@ -1382,10 +1382,14 @@ const Ahaarly = (() => {
             : t("Enter your voucher code.", "bodyMedium", "muted"),
           !waiting && {...field("Voucher code", "voucherCode", ui.fields?.voucherCode || ""),
             disabled: Boolean(data.voucherBusy)},
-          needsTerms && node("voucherTermsConsent", {
-            checked, disabled: Boolean(data.voucherBusy)
-          }),
-          needsTerms && link("Read the updated Terms of Service", "", open("terms"), "", "info"),
+          // HA-70b: title, then one panel holding the checkbox row and the Read link under its label.
+          needsTerms && node("structured", { className: "col terms-section" }, [
+            t("Updated Terms of Service", "title"),
+            node("structured", { className: "col terms-consent" }, [
+              node("voucherTermsConsent", { checked, disabled: Boolean(data.voucherBusy) }),
+              button("Read the updated Terms of Service", data.voucherBusy ? null : open("terms"), "text")
+            ])
+          ]),
           error && t(error, "bodyMedium", "warning"),
           // LK-80: the receipt confirms with a drawn check; the first redemption on this device celebrates once.
           done && node("structured", { className: "celebration-host" }, [statusLine(data.voucherSuccess, "done"),
