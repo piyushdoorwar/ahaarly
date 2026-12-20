@@ -32,6 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.Lifecycle
@@ -68,8 +70,19 @@ internal enum class DashboardPeriod(val label: String) {
     WEEK("Last 7 days"),
 }
 
-internal fun dashboardSectionSpacing(detail: DashboardSource?, period: DashboardPeriod) =
-    if (detail == null && period == DashboardPeriod.WEEK) AhaarlySpacing.m else AhaarlySpacing.xl
+/** DH-27, LK-33: Today and Last 7 days share one 24dp rhythm between the selector and every card. */
+internal fun dashboardSectionSpacing(detail: DashboardSource?, period: DashboardPeriod) = AhaarlySpacing.xl
+
+/** DH-27: the band and the period selector read as one block, 12dp apart, as on Food log. */
+internal val DashboardBandToSelectorGap = AhaarlySpacing.m
+
+/** Pulls the selector up under the band while keeping the full section gap after it. */
+internal fun Modifier.pullUpUnderBand(by: Dp = AhaarlySpacing.xl - DashboardBandToSelectorGap): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val pull = by.roundToPx()
+        layout(placeable.width, (placeable.height - pull).coerceAtLeast(0)) { placeable.place(0, -pull) }
+    }
 
 internal enum class DashboardMetric(val label: String, val unit: String, val source: DashboardSource) {
     CALORIES("Calories", "kcal", DashboardSource.NUTRITION),
@@ -214,9 +227,11 @@ internal fun DashboardScreen(
                             }
                         }
                         item(key = "period") {
-                            DashboardPeriodPicker(period) {
-                                period = it
-                                if (it == DashboardPeriod.TODAY) selected = null
+                            Box(Modifier.pullUpUnderBand()) {
+                                DashboardPeriodPicker(period) {
+                                    period = it
+                                    if (it == DashboardPeriod.TODAY) selected = null
+                                }
                             }
                         }
                     }

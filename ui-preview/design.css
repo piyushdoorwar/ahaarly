@@ -202,8 +202,9 @@
 
 /* Management surfaces: avoid double insets and preserve dashboard card geometry. */
 :root #app .body.with-band > .dashboard-period {padding-inline:0;}
+/* DH-27: band and selector are one block (12px), then the 24px section gap to the first card. */
+:root #app .dashboard-screen .body.with-band > .dashboard-period {margin-top:-12px;padding-bottom:0;}
 :root #app .dashboard-screen .body {gap:var(--space-xl);}
-:root #app .dashboard-screen.dashboard-week .body {gap:var(--space-m);}
 :root #app .card-title {flex-wrap:wrap;align-items:center;}
 /* Keep readable titles intact; put tools on the next line when space runs out. */
 :root #app .dashboard-card .card-title h2 {flex:1 0 max-content;min-width:0;max-width:100%;overflow-wrap:normal;word-break:normal;}
