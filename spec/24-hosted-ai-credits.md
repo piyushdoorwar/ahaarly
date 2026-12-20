@@ -66,8 +66,10 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   2. hosted AI switched on and the global daily cap not reached (`503` `ai_paused`);
   3. request id not seen before for this account (`409` `duplicate_request`);
   4. body within the size cap, `model` on the active rate card, `max_tokens` at most the
-     cap (16,000, CL-04), every client tool name on Ahaarly's allowlist, and server tools
-     only `web_search` (and only with the purpose that uses it, SC-06), and only
+     cap (16,000, CL-04), every client tool name on Ahaarly's allowlist (including `search_catalog` and
+     `request_web_search`, spec 15 LT-01, LT-12), and server tools
+     only `web_search` (and only with a purpose that uses it: `barcode_web_search`, SC-06, or
+     `chat_web_search`, spec 15 LT-12, whose request allows one search use), and only
      top-level request fields on an allowlist (`model`, `max_tokens`, `messages`, `system`,
      `stream`, `tools`, `tool_choice`, `output_config`, `cache_control`, `fallbacks`,
      `thinking`, `metadata`, `temperature`, `top_p`, `top_k`, `stop_sequences`); any other

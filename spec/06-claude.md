@@ -77,6 +77,8 @@ unchanged.
             },
             "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
             "my_food_id": {"type": ["string", "null"], "description": "Id of a matching item from My foods, or null"},
+            // 2026-12-20, not built (spec 15 LT-10): also required: "basis" (enum my_food | catalog |
+            // knowledge | web), nullable "catalog_barcode" and "source_url". Re-run the live check (CL-05f).
             "eaten_at_local": {"type": ["string", "null"], "description": "HH:mm if the user said when, else null"},
             "note": {"type": ["string", "null"], "description": "Key assumption, max 12 words"}
           }

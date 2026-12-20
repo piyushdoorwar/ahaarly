@@ -28,6 +28,9 @@ These requirements govern the saved-food context in
   - `search_my_foods(query)`: up to 10 saved foods matching a name, brand, alias, or
     size, each with its ref, name, brand, size, serving, and calories, protein,
     carbohydrate, and fat.
+  - `search_catalog(query)`: up to 10 approved Ahaarly catalog products matching a name or
+    brand, each with its barcode, name, brand, pack size and per-100 calories, protein,
+    carbohydrate and fat (LT-08, SC-28). It is for branded or packaged foods only.
   - `get_food_log(from, to)`: logged entries and per-day totals for up to 14 food days.
   - `get_health_data(kinds, from, to)`: daily summaries (not raw samples) for up to 30
     days of the kinds I have shared (HX-01).
@@ -43,6 +46,64 @@ These requirements govern the saved-food context in
   4,000 characters.
 - LT-04 Every request in a lookup loop writes its own usage row (purpose `chat`), so
   Usage shows the real cost of lookups.
+
+## Where food values come from (approved 2026-12-20, not built)
+
+- LT-07 **Source order for a food Claude is asked to log.** The static prompt tells Claude to
+  use the first source that works, and the app never guesses from keywords (SK-12):
+  1. **My Foods** (LT-05, LT-06): a saved food wins over every other source.
+  2. **The Ahaarly catalog**: for a branded or packaged food not in My Foods, call
+     `search_catalog` (LT-08).
+  3. **Claude's own knowledge.** Generic foods (roti, dal, an apple) go straight here with
+     no lookup. A well-known packaged food missing from the catalog may also be estimated
+     here, marked as a memory estimate (LT-10, SK-16).
+  4. **Web search**, last, because it costs the most (LT-12).
+- LT-08 **Catalog search runs on the phone like the other lookups (LT-02).** The app calls
+  the narrow search endpoint of [27](27-shared-food-catalog.md) SC-28 with Claude's query and
+  returns the candidates as the tool result, trimmed under LT-03. The status line says
+  "Checking the Ahaarly catalog…". It uses one of the 4 lookups of a message (LT-02); Claude
+  may retry once with a different query. Several close matches: Claude asks which brand
+  variant or pack size, and never picks one silently. No match, a `429` limit or a network
+  failure comes back as a plain tool result and Claude moves on to the next source; a
+  failed search never blocks the log. Catalog search costs no credits beyond the normal
+  tokens of the extra request (HA-21). *(test)*
+- LT-09 **Catalog values are exact, not retyped.** For a catalog product, the food item in
+  `propose_food_entries` carries `basis: "catalog"` and `catalog_barcode`. The app fetches
+  the full approved row by barcode with the existing SC-14 call and fills the nutrient
+  values from it, scaled to the portion by the app; the numbers Claude wrote are ignored.
+  If the fetch fails the item is not proposed and the app tells Claude to continue
+  (retry, then the next source). The review then follows the barcode flow (SC-04, BC-05):
+  the review table first (CF-11), and the same Save to My Foods choice (PK-19). *(test:
+  a proposal with a wrong number for a catalog barcode shows the catalog's number)*
+- LT-10 **Every food item states its basis.** `propose_food_entries` items gain a required
+  `basis` (`my_food`, `catalog`, `knowledge` or `web`) and a nullable `catalog_barcode` and
+  `source_url` (CL-05e: the schema change needs the live check, CL-05f). The review table
+  shows a badge per row: **My Foods**, **Ahaarly catalog** (with its version),
+  **Estimated from memory** or **Web** (with the cited link). A `knowledge` packaged food
+  is saved as `ai_estimate` and is never contributed to the catalog (SC-16, SC-01); a later
+  barcode scan or label photo replaces it with exact values. *(test)*
+- LT-11 **My Foods and the catalog differ.** My Foods wins and the user is not nagged; the
+  existing Re-check catalog (BC-03) is where a newer version shows. *(test)*
+- LT-12 **Web search from chat: ask first, then one search.** When Claude knows neither the
+  catalog nor its own knowledge covers a packaged food, it calls the client tool
+  `request_web_search(query, reason)`. The app shows a card in the chat: "Search the web for
+  <name>? This uses about 1 credit." with **Search** and **Not now**. Nothing runs, and no
+  credits are spent, before **Search**. Then the app runs one separate single-request search
+  (as SC-06, `web_search_20250305`, max 1 use, usage purpose `chat_web_search`) sending only
+  the query, never the chat, photos or personal history, and returns the cited result
+  as the tool result. At most one web search per message. A value that has no cited HTTPS
+  page is dropped, and the review shows the cited page as a link (`basis: "web"`,
+  `source_url`). Web values from chat are never contributed to the catalog, because chat
+  has no barcode evidence (SC-06); the barcode flow stays the only web route into the
+  catalog. **Not now**, no result or an error returns to Claude, which then answers with its
+  best estimate marked as such or asks the user. The cost shown comes from the rate card
+  (HA-21, HA-175). *(test)*
+- LT-13 **Static prompt and Terms.** The prompt change for LT-07 to LT-12 is a static-prompt
+  change checked by the live check (CL-05f). The search text, a food name, reaches the
+  Ahaarly server for LT-08 and is never stored, only counted (SC-29). Terms impact: one
+  sentence in the Privacy Policy that the food names Claude looks up may be sent to
+  Ahaarly's catalog search, and the Terms review (TM-05) before the tag. Architecture
+  impact (ARCH-01): see [27](27-shared-food-catalog.md) SC-30.
 
 ## Saved-food context
 

@@ -151,7 +151,12 @@ section, validator, and tests.
   and `fat_g` present (zero is valid, `null` is not). When `packaged` is true, `brand`
   and `size` are required. A missing value is rejected with `read it from the label or
   ask the user`; Claude never fills an unknown value with an estimate for a packaged
-  food. *(test)*
+  food. **Amended 2026-12-20 (spec 15 LT-10):** the exception is a well-known packaged
+  food that is not in My Foods or the catalog, which Claude may estimate from its own
+  knowledge when confident, with `basis: "knowledge"`, `brand` and `size` still required,
+  shown as **Estimated from memory** and saved as `ai_estimate`, never contributed (SC-16).
+  A product Claude does not recognise still goes to web search (LT-12) or to the user.
+  *(test)*
 - SK-17 This matches the save rule in spec 13 (MF-Q6b): the editor's Save stays disabled
   for the same missing fields, so a draft that passed the validator can always be saved.
 - SK-18 An update keeps every field the user did not ask to change. A draft that drops a

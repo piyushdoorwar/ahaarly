@@ -3,7 +3,8 @@
 Status: Approved (UL-09 plain usage approved 2026-12-18; UL-07 implemented, UL-06 retired; UL-05a implemented including LK-25 preview parity and LK-21 modal focus, CI/device/browser acceptance pending)
 
 - UL-01 Every completed API response writes one `usage_log` row from its `usage` and
-  `model` (spec 02), with purpose `chat`, `my_food`, or `title`. That includes each request
+  `model` (spec 02), with purpose `chat`, `my_food`, or `title`, or one of the purposes named in spec 24
+  (including `chat_web_search`, spec 15 LT-12). That includes each request
   of a lookup or correction loop (LT-04, SK-04) and responses that stop with `refusal` or
   `max_tokens`. Save the row when the response completes, before evaluating it or making
   the next request. Later failures, interruptions and retries leave completed calls
@@ -46,8 +47,8 @@ Status: Approved (UL-09 plain usage approved 2026-12-18; UL-07 implemented, UL-0
   4. "Where credits went", always open: a thin segmented bar and four rows, each with a
      swatch, the feature, its credits and its share. The features group the purposes:
      **Chat** (`chat`, `chat_label_text`, `chat_label_image`), **My Foods** (`my_food`,
-     `my_food_label_text`, `my_food_label_image`), **Barcode lookups**
-     (`barcode_web_search`) and **Chat titles** (`title`). An unknown purpose counts as
+     `my_food_label_text`, `my_food_label_image`), **Web searches**
+     (`barcode_web_search`, `chat_web_search`) and **Chat titles** (`title`). An unknown purpose counts as
      Chat. A feature with nothing in the period shows 0.00 and 0%.
   5. "Request history", collapsed at first: the requests newest first, grouped by day,
      each one row with its time and feature on the left and its credits on the right, or

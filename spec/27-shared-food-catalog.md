@@ -347,6 +347,36 @@ products in bulk costs no Ahaarly AI tokens.
   page URL. Data from Open Food Facts or any other product database is never added, by
   any route.
 
+## Catalog search for chat (approved 2026-12-20, not built)
+
+The food chat can search the approved catalog by name (LT-07, LT-08). The endpoint is for
+that and must not become a way to copy the catalog.
+
+- SC-28 **`POST /api/v1/catalog/search`.** A signed-in session on an active account (`401`/`403`
+  as GA-03), JSON body `{"query": "..."}` (a POST so the food name stays out of URLs and
+  access logs). It searches approved, non-retired rows only (SC-10, SC-23) by name and brand,
+  partial words and accents ignored (the SC-12a/SC-21 matching). It needs a query: after
+  normalising, at least **3 letters or digits** and at most 80 characters, wildcard
+  characters (`%`, `_`, `*`, `\`) removed. Anything shorter, empty or wildcard-only is `400`
+  `query_too_short`. It returns at most **10** rows ranked by relevance, with **no offset,
+  cursor, page or sort parameter** (such fields are refused with `400`), and only: barcode,
+  name, brand, pack quantity, per-100 basis, kcal, protein, carbohydrate, fat and
+  `version`. Ingredients, FSSAI number, source URL, nutrients beyond those four and
+  audit data are never in the result; the full row stays behind SC-14 by exact barcode.
+  *(test: empty, one-letter, `%%`, 80+ character and paging-parameter cases; result shape)*
+- SC-29 **Limits.** Per account **60 searches a day** (IST day, as HA-11) and **10 a minute**;
+  over either is `429` with `Retry-After`. Only accepted searches count, not `400`s. At 10
+  rows a search an account can reach at most 600 rows a day, which is no faster than the
+  exact-barcode lookups SC-14 already allows. The server stores counts only (searches,
+  hits, rejections, limit hits) for the limits and telemetry, never the query text, and
+  never lists or exports catalog rows from this route. The route makes no upstream call.
+  *(test: limits, no query text in logs, telemetry or audit)*
+- SC-30 **Architecture and Terms impact (ARCH-01).** A new phone-to-API data flow reading
+  `catalog.products` (and a small per-account counter), plus the proxy allowlist change
+  (spec 24 HA-11). The platform diagram, its README text and the Mermaid reference gain the
+  flow in the implementation change. Terms: none beyond LT-13's Privacy Policy sentence.
+  Nothing here changes what the catalog holds (SC-01) or who can edit it.
+
 ## Catalog discovery learning (planned)
 
 RSI-06, RSI-08 and RSI-15 ([spec 33](33-ai-continuous-improvement.md)): use aggregate miss/source signals and synthetic lookup cases to propose better resolution/verification/gap-question workflows. Learning events contain no barcode, name or label content. OB-L5 operator catalog sourcing remains within its existing approved scope; no automatic copying into learning. Never infer GTIN, ingredients or nutrients, circumvent LR-10 or publish from a learning candidate; SC provenance/review/draft approval remain authoritative.

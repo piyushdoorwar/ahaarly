@@ -2876,3 +2876,26 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   dashboard offer in v1.
 - Cost: delivery is best effort under Doze and phone-maker battery limits. Terms impact:
   none. Architecture: a local job and channel only.
+
+## 2026-12-20 Chat searches the shared catalog; source order; web search asks first (spec 15 LT-07..LT-13, spec 27 SC-28..SC-30)
+
+- **The food chat gets a `search_catalog` tool backed by a new narrow endpoint,
+  `POST /api/v1/catalog/search`, not a proxy-side tool.** Why: the tool then runs on the
+  phone like `search_my_foods` (stored, trimmed, append-only), the proxy stays a
+  pass-through (HA-13), and no stream rewriting is needed. Anti-scraping instead of
+  no-endpoint: a query of at least 3 characters with wildcards stripped, 10 rows with no
+  paging, thin rows (the full row stays behind SC-14 by barcode), 60 a day and 10 a minute
+  per account, counts only. Alternatives: the proxy runs the tool loop (rejected: stream
+  surgery, usage settlement, stored-turn changes) or fills the tool result in transit
+  (rejected: replays and cache prefixes change). Chosen by Piyush.
+- **Source order: My Foods, then catalog, then Claude's knowledge, then web search.**
+  Generic foods skip the lookups. Catalog values come from the SC-14 row, never retyped by
+  Claude (LT-09). Why: cheapest and most exact first; the web costs credits.
+- **Claude may estimate a well-known packaged food from memory (amends SK-16).** It is
+  marked "Estimated from memory", saved as `ai_estimate` and never contributed (SC-16,
+  SC-01), so the catalog still holds only label or cited-page data. Chosen by Piyush.
+- **Web search from chat asks first and runs once per message (LT-12).** The card states the
+  credit cost; new usage purpose `chat_web_search`; its values are never contributed.
+- Terms impact: one Privacy Policy sentence (food names sent to catalog search, not stored),
+  Terms review before the tag. Architecture: new phone-to-API flow and allowlist entries,
+  diagrams updated with the implementation (ARCH-01).
