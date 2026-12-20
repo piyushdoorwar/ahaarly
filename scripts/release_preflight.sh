@@ -28,8 +28,10 @@ git fetch --quiet origin || fail "couldn't fetch origin; check the network and r
   || fail "HEAD is not origin/main; push or pull first so the tag lands on what CI tests."
 echo "HEAD $(git rev-parse --short HEAD) is origin/main."
 
-step "2/5 Release secrets exist (names only)"
+step "2/5 Release secrets and certificate pins exist (names only)"
 python3 scripts/release_secrets.py || fail "create the missing secrets (RL-07a)."
+python3 scripts/check_cert_pin.py --require-variables \
+  || fail "set both signing certificate pins as repository variables (RL-04)."
 
 step "3/5 Terms reviewed for this release (TM-05)"
 python3 scripts/check_terms_review.py || fail "review the Terms (TM-05)."
@@ -40,6 +42,7 @@ python3 scripts/test_drive_acceptance.py
 python3 scripts/public_guard.py --history
 python3 scripts/test_conversation_migration.py
 python3 scripts/test_release_secrets.py
+python3 scripts/test_cert_pin.py
 python3 scripts/test_apply_admin_env.py
 python3 scripts/test_terms_review.py
 python3 scripts/test_live_claude_output.py
