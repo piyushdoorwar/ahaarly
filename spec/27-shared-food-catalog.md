@@ -48,7 +48,9 @@ businesses only.
 
 - SC-01 The shared catalog holds only product data read from the product itself (a photo
   of its label) or from a cited web page. Every row records its `source`: `label_photo`
-  or `web_search`, and for `web_search` the page URL. It never holds data from an outside
+  or `web_search`, and for `web_search` the page URL. A `label_photo` row may also carry an
+  optional **source link** to a cited page for the same product (AV-23); the link is a
+  reference and never changes `source`. It never holds data from an outside
   product database, AI values from memory, or gaps that AI filled. Why: an outside
   database brings its own licence and gaps, and AI guesses for a specific product are not
   reliable enough to give every user. *(test)*
@@ -113,7 +115,9 @@ businesses only.
   - ingredients text, as printed
   - FSSAI licence number, when printed (for checking the manufacturer on FoSCoS by hand
     during review)
-  - `source` (`label_photo` or `web_search`) and, for web, the source URL
+  - `source` (`label_photo` or `web_search`) and, for web, the source URL. The server also
+    accepts an optional HTTPS source link on a `label_photo` draft (same validation as the
+    web URL); the Android app does not send one, and operators add it in review (AV-23)
   - for `label_photo`, whether the scanned barcode was also seen in the photo (SC-18), and
     how the label was read (`ocr_rules`, `claude_text` or `claude_image`, LR-10)
   - app version
@@ -197,7 +201,8 @@ businesses only.
   the new version through the spec 13 comparison. *(test)*
 - SC-14 `GET /api/v1/catalog/products/{barcode}` needs a signed-in session (`401`/`403` as
   GA-03), validates the barcode (`400`), and returns the current approved row: the SC-07
-  fields, `source`, `version` and `updatedAt`. It returns `404` when there is no approved
+  fields, `source`, the source link when it has one (`sourceUrl`, additive), `version` and
+  `updatedAt`. It returns `404` when there is no approved
   row. It makes no upstream call. The legacy `/api/v1/products/{barcode}` route returns
   a miss for valid signed-in requests so a pre-upgrade app cannot display the new data
   with its hardcoded Open Food Facts attribution. *(test)*
@@ -240,7 +245,8 @@ businesses only.
 
 - SC-12c AI-assisted review (Draft): an allowlisted operator can check a pending draft
   with Claude using their own stored key, see sanity flags and apply only values from
-  cited pages as a new draft revision. SC-01 is unchanged. See
+  cited pages as a new draft revision, and may save the cited page as the draft's source
+  link even for a `label_photo` draft (AV-23). SC-01's `source` rule is unchanged. See
   [35 AI-assisted catalog review](35-admin-ai-review.md).
 
 ## Seeding
@@ -283,7 +289,8 @@ going further.
 - SC-22 **Add and edit.** A form with every SC-07 field: barcode (GTIN check and canonical
   form, PB-01), name, brand, pack quantity, per-100 basis, nutrients by `NutrientCatalog`
   key with their units, serving size, ingredients, FSSAI licence number, `source`
-  (`label_photo` or `web_search`) and, for web, the URL. It passes the same validation as
+  (`label_photo` or `web_search`) and the source link: required for web, optional for
+  `label_photo` (AV-23). It passes the same validation as
   drafts (SC-09) and shows each error beside its field. Adding a barcode that already
   exists opens that product instead. Saving an edit creates a new version (SC-13) and asks
   for a short reason. Every save goes to the audit log. *(test)*

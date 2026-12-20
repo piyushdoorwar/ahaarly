@@ -1,6 +1,7 @@
 # 35 AI-assisted catalog review in `/admin`
 
-Status: Approved 2026-12-15 (Piyush asked for it to be built). AV-01..AV-22 implemented
+Status: AV-23 (source link for label-photo drafts) added 2026-12-20 as Draft, not built.
+Approved 2026-12-15 (Piyush asked for it to be built). AV-01..AV-22 implemented
 on main 2026-12-15 (CI passed per commit; live Anthropic check, the production
 `AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY` secret and Terms review before the tag pending). Extends the review queue of
 [27 Shared food catalog](27-shared-food-catalog.md) (SC-11, SC-12, SC-12a) and keeps its
@@ -22,6 +23,10 @@ API key, does three things:
 3. **Cross-check.** Where a cited page shows a value that differs from the draft, it says
    so.
 
+4. **Source link.** When it finds a page that is the same product, it proposes that page
+   as the draft's source link (AV-23), so a product read from a label photo can still
+   point to where it was cross-checked.
+
 Claude only suggests. The operator accepts or ignores each suggestion, and the draft
 then goes through the normal SC-12 edit and approval path. Nothing is approved
 automatically.
@@ -35,7 +40,7 @@ decision.
 
 In: storing one Anthropic API key per allowlisted operator on the server, a per-draft AI
 check from the draft detail page, per-field suggestions with citations, applying the
-selected suggestions as a new draft revision, field-level source records for the values
+selected suggestions and source link as a new draft revision, field-level source records for the values
 that came from a cited page, cost display and a daily cap, and audit entries.
 
 Out: AI checks for Android users, and for invited seeders (`Catalog:SeederEmails`) who are
@@ -106,8 +111,12 @@ photos; any third-party product database or scraping (SC-01, SC-20).
     the page shows the same barcode.
   - `identity`: whether the cited pages are the same product (brand, name, variant and
     pack size), with a short reason.
+  - `reference`: the single cited HTTPS URL that best shows the same product, or none
+    (AV-23). It needs no value suggestion: a page that only confirms the product still
+    qualifies.
   The server validates the result before showing it. Suggestions without a URL that the
-  web search actually returned, without a quote, with an unknown key, or outside the
+  web search actually returned (a `reference` is held to the same URL rule, and needs no
+  quote), without a quote, with an unknown key, or outside the
   SC-09 limits are dropped and counted. A value printed only per serving is accepted when
   the same page prints the serving size; the server, not Claude, converts it to per 100
   and shows the conversion (AV-Q1). *(test)*
@@ -157,6 +166,28 @@ photos; any third-party product database or scraping (SC-01, SC-20).
   edit keeps an entry only while that field's value is unchanged; a value an operator
   types over drops its entry. *(test)*
 
+- AV-23 **Source link, including for label-photo drafts.** A draft or approved product may
+  carry one optional source link (`sourceUrl`), whatever its `source`. A `label_photo`
+  draft approved from the photo alone needs none. When the check returns a `reference`, the
+  result shows it as **Save as source link** beside the draft's current link, with a
+  checkbox off by default, selectable even when no value suggestion is chosen. Ticking it
+  and pressing **Apply selected** sets `sourceUrl` on the new revision (AV-13 path). If
+  the draft already has a link, the cited page replaces it, and the audit entry records
+  the old and new URL (an AI correction of the link). Rules: *(test)*
+  - The URL must be HTTPS and one the web search returned (AV-14); a typed link in the
+    admin form (SC-22) must be HTTPS and pass the SC-09 URL validation.
+  - AV-15 applies: if `identity` is `no` or `unsure`, or the page shows a different
+    barcode, the link is greyed and needs **Same product, checked by me**.
+  - It never changes `source`: a `label_photo` product stays `label_photo` (SC-01) and
+    gains a link; it is not converted to `web_search`. A `web_search` row keeps its
+    required URL, and applying a reference replaces it.
+  - The server accepts and stores `sourceUrl` on `label_photo` drafts (SC-07), approval
+    copies it, and SC-14 returns it as an additive field. An operator can clear it. The
+    Android app does not show it in v1 (AV-Q2 applies).
+  - A `sourceUrl` sent by the Android app or MCP is validated like any URL; one set by the
+    AI check is recorded in the check's application receipt, separate from `fieldSources`
+    (AV-16), which stays per nutrient.
+
 ## Cost and limits
 
 - AV-17 **Visible cost, daily cap.** Each result shows the model, input and output tokens,
@@ -192,6 +223,10 @@ photos; any third-party product database or scraping (SC-01, SC-20).
 
 ## Architecture impact (ARCH-01)
 
+AV-23 adds one optional column value on existing draft and product rows and reuses the
+existing check, apply and approve flows: no new service, store, dependency or trust
+boundary, so no diagram change beyond the README field list.
+
 This adds the backend's first outbound call to Anthropic, a new secret
 (`AdminAi:KeyEncryptionKey`), a new store of encrypted operator keys and a check-record
 table. The implementation change updates the backend, data flow and trust boundary
@@ -205,6 +240,9 @@ the release that ships this: catalog values may be checked with AI and completed
 cited public pages during review, and may still contain errors. The Privacy Policy
 states that reviewed product data (never account data) may be sent to Anthropic during
 operator review. Both are checked under TM-01..TM-05 before the tag.
+
+AV-23 adds no new data flow: the URL is a public page the web search already returned,
+and no user data is involved, so the Terms and Privacy text from above covers it.
 
 ## Decision
 

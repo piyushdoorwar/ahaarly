@@ -2841,3 +2841,18 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
 - Terms impact: none (fewer photo sends to the same processor for the same purpose).
   Architecture: none (same components and flows; only what a request carries shrinks).
 
+
+## 2026-12-20 Source link allowed on label-photo products (AV-23, SC-01, SC-07)
+
+- **A `label_photo` product may carry an optional source link, set by an operator in
+  review or from the admin AI check's cited page; `source` stays `label_photo`.** Why: most
+  Android drafts come from a label photo with no URL, but once an operator runs Check with
+  AI and finds the same product on a cited page, that page is a useful, checkable record
+  of where the values were cross-checked, and a later correction can replace the link.
+  Alternatives: convert the row to `web_search` (rejected: it misstates where the values
+  were read from and weakens SC-01); per-field `fieldSources` only (kept for nutrients,
+  but it records nothing when the page only confirms the product). Chosen by Piyush.
+- Scope: the link follows AV-14 and AV-15 (a URL the search returned, identity checked or
+  ticked by the operator). The Android app sends none and displays none in v1.
+- Terms impact: none (public page URL, operator action). Architecture: none (one optional
+  field on existing rows; same flows).
