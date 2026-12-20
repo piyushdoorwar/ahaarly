@@ -2984,3 +2984,16 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   "Ahaarly adds no encryption to backups" stays as the single backup note's last sentence.
   Chosen by Piyush on 2026-12-20, taking the proposed defaults. Terms impact: none.
   Architecture: none.
+
+## 2026-12-20 Security review: gaps closed in spec, risks recorded (spec 40)
+
+- **Four gaps get requirements (SEC-01..04) and three accepted risks are recorded
+  (SEC-05..07).** Gaps: the barcode lookup had no rate limit (now 600 a day and 30 a minute
+  per account); chat tool results and web text are untrusted with a validated, user-visible
+  web query (LT-14); the recents preview is blanked by default (ST-27); the server never
+  fetches a contributed URL (SC-31). Recorded: in-memory brute-force counters, no database
+  encryption beyond Android's, and no remote sign-out of a lost phone. Why: the review found
+  these were never decided in the specs. Also corrected SC-29, which wrongly said search was
+  no faster than the unlimited SC-14. Chosen by Piyush, taking the proposed defaults. A
+  deeper pass (dependencies, Cloudflare, Drive flow, proxy abuse) is scheduled before Play
+  production (SEC-12). Terms impact: none. Architecture: none.

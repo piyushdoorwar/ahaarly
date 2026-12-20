@@ -86,8 +86,9 @@ These requirements govern the saved-food context in
   existing Re-check catalog (BC-03) is where a newer version shows. *(test)*
 - LT-12 **Web search from chat: ask first, then one search.** When Claude knows neither the
   catalog nor its own knowledge covers a packaged food, it calls the client tool
-  `request_web_search(query, reason)`. The app shows a card in the chat: "Search the web for
-  <name>? This uses about 1 credit." with **Search** and **Not now**. Nothing runs, and no
+  `request_web_search(query, reason)`. The app shows a card in the chat with the exact query
+  that will be sent: "Search the web for <query>? This uses about 1 credit." (the query is a
+  product name and brand, at most 100 characters, SEC-02) with **Search** and **Not now**. Nothing runs, and no
   credits are spent, before **Search**. Then the app runs one separate single-request search
   (as SC-06, `web_search_20250305`, max 1 use, usage purpose `chat_web_search`) sending only
   the query, never the chat, photos or personal history, and returns the cited result
@@ -114,6 +115,18 @@ These requirements govern the saved-food context in
   - values the user changed from the cited ones are not sent as web provenance (SC-06);
   - the server validates it like any draft (SC-09), including a public HTTPS URL.
   A memory estimate (`basis: "knowledge"`) is still never contributed (LT-10, SC-01).
+- LT-14 **Tool results and web text are data, never instructions (SEC-02, 2026-12-20).** Text
+  that reaches Claude from `search_catalog`, `request_web_search`, a saved food or a photo is
+  untrusted. The static prompt says so. Enforced by the app, not by the prompt alone: (a)
+  `request_web_search` arguments are validated: the query is at most 100 characters, one line,
+  with no email address, phone number or URL, and is shown to the user in the card before
+  anything runs; (b) a turn whose context includes a web or catalog result can still only
+  ask for an app action through its visible card and the user's tap, never silently
+  (`request_app_action` already needs it); (c) nothing from such text is written to My Foods,
+  Health Connect or the catalog without the review table (CF-11). A query that fails (a) is
+  returned to Claude as an error and the search does not run. *(test: injected text in a
+  catalog name or search result does not run a search or an action; a query with an email
+  address or URL is rejected)*
 - LT-13 **Static prompt and Terms.** The prompt change for LT-07 to LT-12 is a static-prompt
   change checked by the live check (CL-05f). The search text, a food name, reaches the
   Ahaarly server for LT-08 and is never stored, only counted (SC-29). Terms impact: one

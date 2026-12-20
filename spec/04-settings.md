@@ -152,6 +152,16 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   (PR-17, [17](17-dashboard-and-hydration.md) DH-28..DH-33). Settings gets no Reminders group
   and its landing order (ST-25) is unchanged. *(test: Settings has no Reminders section)*
 
+## Recent apps
+
+- ST-27 **Hide app preview in recent apps (2026-12-20, SEC-03).** Settings has a
+  **Hide app preview in recent apps** switch, **On** by default, as one row in the **Data sharing**
+  group (ST-25), not a new group. On, the app calls
+  `setRecentsScreenshotEnabled(false)` so the recents thumbnail is blank; it does not block
+  screenshots or screen recording (no `FLAG_SECURE`). Off restores the thumbnail. It applies
+  at once and is a device preference included in the settings backup (spec 09). *(test: the
+  preference is read at activity start; default On)*
+
 ## Other settings screens
 
 - ST-15 Settings includes a **Diagnostics and usage** switch (default **On**,

@@ -207,7 +207,11 @@ businesses only.
   `updatedAt`. It returns `404` when there is no approved
   row. It makes no upstream call. The legacy `/api/v1/products/{barcode}` route returns
   a miss for valid signed-in requests so a pre-upgrade app cannot display the new data
-  with its hardcoded Open Food Facts attribution. *(test)*
+  with its hardcoded Open Food Facts attribution. **Limited (2026-12-20, SEC-01):** per account
+  **600 lookups a day** (IST day) and **30 a minute**, counting every valid-barcode lookup
+  including `404`s; over either is `429` with `Retry-After`. Before this change the route had no
+  limit, so any signed-in account could enumerate the catalog by barcode. A normal day of
+  scans is a handful. Counts only are stored (SC-29 style). *(test)*
 - SC-15 `/admin` adds counts: drafts pending, approved products, and scan results by the
   step that answered (My Foods, Ahaarly catalog, none). Counts only, no barcodes
   linked to accounts. Trends and charts live in Grafana (OB-L5), not in `/admin`.
@@ -368,8 +372,9 @@ that and must not become a way to copy the catalog.
   *(test: empty, one-letter, `%%`, 80+ character and paging-parameter cases; result shape)*
 - SC-29 **Limits.** Per account **60 searches a day** (IST day, as HA-11) and **10 a minute**;
   over either is `429` with `Retry-After`. Only accepted searches count, not `400`s. At 10
-  rows a search an account can reach at most 600 rows a day, which is no faster than the
-  exact-barcode lookups SC-14 already allows. The server stores counts only (searches,
+  rows a search an account can reach at most 600 rows a day, which is
+  slower than the exact-barcode lookups SC-14 allows (600 a day, SEC-01), so search adds no
+  faster way out. The server stores counts only (searches,
   hits, rejections, limit hits) for the limits and telemetry, never the query text, and
   never lists or exports catalog rows from this route. The route makes no upstream call.
   *(test: limits, no query text in logs, telemetry or audit)*
@@ -378,6 +383,14 @@ that and must not become a way to copy the catalog.
   (spec 24 HA-11). The platform diagram, its README text and the Mermaid reference gain the
   flow in the implementation change. Terms: none beyond LT-13's Privacy Policy sentence.
   Nothing here changes what the catalog holds (SC-01) or who can edit it.
+
+- SC-31 **The server never fetches a contributed URL.** A source URL (SC-07, SC-22, AV-23),
+  a cited page or any URL in a draft is stored and shown as a link only. No server route, worker
+  or admin action fetches, resolves, previews or screenshots it, so a contributed URL cannot
+  make the server request an internal address (SEC-04). Links render escaped with
+  `target="_blank"` and `rel="noopener noreferrer"` in `/admin`, and only HTTPS URLs that pass
+  SC-09 are stored. *(test: no HTTP client is constructed from a draft URL; the escaping
+  and rel tests)*
 
 ## Catalog discovery learning (planned)
 
