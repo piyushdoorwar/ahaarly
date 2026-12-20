@@ -2856,3 +2856,23 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   ticked by the operator). The Android app sends none and displays none in v1.
 - Terms impact: none (public page URL, operator action). Architecture: none (one optional
   field on existing rows; same flows).
+
+## 2026-12-20 Local water reminders; no server push (spec 17 DH-28..DH-33)
+
+- **The app posts an opt-in water reminder itself, from a WorkManager check against the
+  local drink log; there is no server push.** Why: the reminder depends only on on-device
+  data (last drink, clock), so a server would add FCM, a token store and a data flow for
+  nothing, and the repo keeps user data on the phone. Alternatives: server push (rejected:
+  new service and privacy surface); exact alarms (rejected: restricted permission, Play
+  review, unneeded precision for this).
+- **Default On, set in Profile > Daily targets after Glass size; 2-hour interval (1 to 3
+  selectable), window 08:00 to 22:00, at most 6 a day, skipped after any drink counted in
+  the fluids total, and stopped for the day once the fluids target is met.** Why: the
+  reminder supports the Fluids target, so it sits beside it, and Piyush wants it on for
+  everyone; hourly would get switched off. It saves instantly, outside the targets draft.
+  Because Android needs the notification permission, nothing posts until it is granted; it
+  is asked once, in context, at the first saved drink, which changes spec 39 (it said the
+  app never requests it). Chosen by Piyush on 2026-12-20; no Log 250 mL action and no
+  dashboard offer in v1.
+- Cost: delivery is best effort under Doze and phone-maker battery limits. Terms impact:
+  none. Architecture: a local job and channel only.

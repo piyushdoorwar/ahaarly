@@ -145,6 +145,13 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   the bottom of the Profile overview (PR-21). *(tests: preview and app Settings have no identity
   row and no Sign out; account deletion is still reachable)* Terms impact: none.
 
+## Reminders
+
+- ST-26 **Water reminders live in Profile, not Settings** (approved 2026-12-20, not built).
+  The switch, window and interval are in **Profile > Daily targets** after Glass size
+  (PR-17, [17](17-dashboard-and-hydration.md) DH-28..DH-33). Settings gets no Reminders group
+  and its landing order (ST-25) is unchanged. *(test: Settings has no Reminders section)*
+
 ## Other settings screens
 
 - ST-15 Settings includes a **Diagnostics and usage** switch (default **On**,

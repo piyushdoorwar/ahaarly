@@ -437,7 +437,10 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
   Calories per day and Protein per day (a pair, PR-13), Fluids per day (mL), Steps per day and
   **Glass size** (ST-20: 200, 250 or 300 mL chips, or a typed value within DH-10's limits, with
   the same reason text when it is invalid). Glass size is saved with the other targets and no
-  longer saves instantly.
+  longer saves instantly. After Glass size, **Water reminders** (DH-28): a switch, and while it
+  is On a start time, an end time and an interval of 1, 2 or 3 hours. Unlike the targets, these
+  save instantly and are outside the shared draft of PR-18; the Fluids per day field above
+  also stops the reminders for a day once met (DH-30).
 - PR-18 **One draft, one Save.** All three pages share one set of unsaved edits for the visit.
   Each page has the pinned Save changes (PR-14), which saves every edited field on any page.
   Leaving a sub-page by Back, or Profile by another tab, with unsaved edits asks Keep editing or

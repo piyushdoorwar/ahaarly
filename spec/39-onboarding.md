@@ -119,7 +119,7 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
   one line ("Saves what you approve, shows your activity, and lets Claude use it when you
   ask."), and every switch can be turned off in Settings > Health Connect. The dashboard shows
   no "Connect nutrition" prompt afterwards. Denying Health Connect changes nothing.
-  Notification permission is not requested; the app does not post notifications. *(test:
+  Notification permission is not requested here; it is asked once, when the first drink is saved (DH-28), and the app posts no other notifications. *(test:
   rows reflect granted state; order of requests; Skip asks nothing)*
 
 - ON-07 **Backup (step 4).** One screen explains in two lines that Ahaarly can keep a copy

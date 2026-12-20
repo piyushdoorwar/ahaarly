@@ -59,7 +59,7 @@ Storing chat threads, meal logs, or photos in PostgreSQL (they stay on-device an
 Google Drive, P-11). Storing prompts, replies or images on the Ahaarly server: the hosted AI
 proxy forwards them and keeps only usage counts (24 HA-16). Bring-your-own Anthropic key (24 HA-01). Third-party product databases or
 lookup APIs, and scraping retailer apps ([spec 27](27-shared-food-catalog.md)). Widgets,
-push notifications, live multi-device sync, and localisation (UI is English only).
+server push notifications (local water reminders are in, spec 17 DH-28, set in Profile > Daily targets), live multi-device sync, and localisation (UI is English only).
 
 ## Later (designed not to block)
 

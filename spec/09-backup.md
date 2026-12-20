@@ -20,7 +20,7 @@ Status: Approved (BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore b
   "chat_actions": [],
   "profile": {"name": "Asha", "about_me": {}},
   "usage_log": [],
-  "settings": {"model": "claude-sonnet-5-5", "effort": "medium", "dashboard": {"targets": {}, "bottleMl": 500}},
+  "settings": {"model": "claude-sonnet-5-5", "effort": "medium", "dashboard": {"targets": {}, "bottleMl": 500}, "waterReminder": {"on": true, "start": "08:00", "end": "22:00", "intervalHours": 2}},
   "images": {"2026-12-06/abc.jpg": "<base64>", "profile/photo.jpg": "<base64>"}
 }
 ```

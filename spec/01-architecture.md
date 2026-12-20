@@ -17,7 +17,7 @@ Status: Approved
 | Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) on the phone, pointed at the Ahaarly hosted AI proxy with the Ahaarly session (24 HA-10); the proxy forwards to Anthropic with Ahaarly's key | Android and backend code target the hosted path; deployment and live acceptance remain pending. See R-02 |
 | JSON (ours) | kotlinx.serialization | Structured backup rows, auth/catalog wire models, and tool input parsing. Backup streams envelope and images with Jackson Core. |
 | Images | Platform `ImageDecoder` / `Bitmap` | No image library needed |
-| Background | WorkManager | Drive backup (BK-12) |
+| Background | WorkManager | Drive backup (BK-12); local water reminder check (17 DH-30, DH-32), no exact alarms, no push |
 | Google Sign-In & Drive | Jetpack Credential Manager (`androidx.credentials` 1.6.0, `googleid` 1.2.1), Google Identity authorization API, Drive REST v3 over HTTPS | Mandatory sign-in (`spec 19`, built); Drive backup (`spec 09`, approved) |
 | Camera and barcode scanning | CameraX viewfinder and image capture, ML Kit retail barcode recognition, manual GTIN entry | In-app panels with camera access requested on use (`spec 05`, `spec 20`) |
 | Backend & DB | .NET 10 Minimal APIs (REPR), EF Core 10 + Npgsql, PostgreSQL 17 | Single container serving `site/` and `/api` behind Cloudflare Tunnel & Access on AWS Lightsail (`spec 18`, `spec 19`) |

@@ -330,3 +330,55 @@ DH-16/RSI-03 hydration write audit implemented using existing explicit retry rea
 - DH-25..26 Terms impact: none. Layout only; the same data is read, stored and sent.
   Architecture impact: none (ARCH-01); the Dashboard stops reading the plan store, which the
   diagrams do not draw as a Dashboard dependency.
+
+## Water reminders (approved 2026-12-20, decisions complete, not built)
+
+A local reminder to drink water. The app schedules and posts it itself: no server, no push
+service, no account data leaves the phone. Meal reminders stay out of scope (MP-Q3).
+
+- DH-28 **On by default, set in Daily targets.** The **Water reminders** switch sits in
+  **Profile > Daily targets**, right after **Glass size** (PR-17), because it supports the
+  Fluids per day target. It is **On** on a new install and after a restore. It saves
+  instantly like a Settings switch (ST-21) and is outside the Save changes draft (PR-18).
+  The window and interval rows appear only while it is On. The notification permission is
+  asked **once, in context, the first time a drink is saved** (DH-10, DH-12), never at
+  onboarding (ON-13), with a line saying why. Until the permission is granted nothing is
+  posted. If it was denied, or later revoked, the switch row shows "Notifications are
+  blocked. Allow them in the phone's settings" with a link; the app does not ask again by
+  itself, only when the user turns the switch off and on. *(test)*
+- DH-29 **Window and interval.** The user sets a window (default **08:00 to 22:00**, local
+  clock, the start before the end and at least one hour wide) and an interval of **1, 2 or 3
+  hours** (default **2**). The window follows the phone's clock and time zone, not the
+  04:00 food day (DC-03). *(test)*
+- DH-30 **When a reminder is posted.** At each check, a reminder is posted only when all of
+  these hold: the switch is On and the permission is granted; the app is set up (onboarding
+  finished); now is inside the window; no drink counted by DH-11 has a consumed instant
+  within the last interval; no reminder was posted within the last interval; fewer than 6
+  reminders were posted today (local calendar day); and, when a daily hydration target is
+  set (DH-08), today's fluids are below it: once the target is met, no more reminders that
+  day, and they resume the next day. A drink saved by hand, from chat or edited in
+  **View drinks** counts the same, so water, black coffee and a milk coffee with a drink
+  row all reset the wait. Alcohol is outside DH-11 and does not reset it. Deleting a drink
+  can make a reminder due again. The first reminder of a day is due at the window start or
+  one interval after the last drink, whichever is later. *(test: a pure `core/` policy
+  function over a fake clock, drinks and settings, with a case per condition)*
+- DH-31 **The notification.** One channel, **Water reminders**, default importance, no
+  sound override. Title "Time for some water", body "Log a drink when you have had one."
+  It carries no amount, total, name or food. Tapping it opens the app on **Add drink** with
+  Water preselected (DH-10); it never logs anything itself and has no action buttons in v1
+  (CF-11: nothing is written without the review). It is cleared when a drink is saved.
+  *(test: no figures in the text)*
+- DH-32 **Delivery is best effort.** The check runs from WorkManager and does not use exact
+  alarms (no `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`). A reminder can be late by many
+  minutes under Doze or battery limits, and does not post while the app is force-stopped or
+  a phone maker's battery manager blocks background work. A reminder that is overdue by more
+  than one interval when a check finally runs is posted once, never several at a time. The
+  Settings page says so in one line. It survives a restart of the phone. *(test: overdue
+  checks post one reminder)*
+- DH-33 **Stored with settings.** The switch, window and interval are device preferences in
+  DataStore and are included in the settings part of the backup (spec 09) and restore;
+  the permission is never restored. Reminder history is not stored beyond today's count.
+  Existing installs that update to this version get the switch On and are asked for
+  permission at their next saved drink. Terms impact: none (nothing is sent). Architecture impact (ARCH-01): a local WorkManager
+  job and notification channel only, no new service, store, data flow or trust boundary;
+  the phone box of the platform diagram names the job when it is built.
