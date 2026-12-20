@@ -448,7 +448,15 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   and `termsAccepted` fields govern the voucher screen. If the account has not accepted
   that version, show a required, initially unchecked **I agree to the updated Terms of
   Service** checkbox and a link that opens the current Terms. Keep **Redeem** disabled
-  until the user checks it. Send `acceptedTermsVersion` with that redemption attempt;
+  until the user checks it. **Layout (added 2026-12-20).** *(Observed: the box touched its
+  label, and the link sat on its own line with a different left edge.)* Under the section
+  title **Updated Terms of Service**, one quiet `surfaceRaised` panel (16dp radius, 16dp
+  padding) holds the checkbox row, then the link below it. The checkbox is 24dp, then a 12dp
+  gap, then the label, which wraps inside its column and never under the box; the whole row is
+  a 48dp target. The link **Read the updated Terms of Service** is a text action in `accent`
+  with a 48dp target, left-aligned with the label text, not with the box. The panel and the
+  voucher code field share the screen's 16dp gutters, and sections are 24dp apart (LK-33).
+  *(test)* **Terms impact: none.** Layout only. Send `acceptedTermsVersion` with that redemption attempt;
   the server records consent only in the same transaction that successfully grants the
   voucher. A failed or invalid redemption does not show consent as recorded. If the server
   returns `409 terms_required`, refresh the summary, retain the code, clear consent, and

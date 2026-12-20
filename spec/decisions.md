@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-20 Voucher Terms consent as one panel (HA-70b)
+
+- **The checkbox, its label and the Read link sit in one panel; the link is under the label.**
+  Why: on the phone the box touched its label and the link had its own left edge, so the three
+  looked like unrelated pieces. One panel with a 12dp gap and a shared text edge reads as one
+  decision. The operator suggested the link could go lower; under the label is where it sits.
+  Alternative: link above the checkbox so it is read first (not chosen: the label already
+  names the Terms, and the link stays one tap away).
+
 ## 2026-12-20 Dashboard keeps one spacing on Today and Last 7 days (DH-27)
 
 - **Last 7 days uses the same 24dp rhythm as Today.** Why: the weekly view had a 12dp card
