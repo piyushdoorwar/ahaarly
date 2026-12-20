@@ -337,7 +337,7 @@ one had a border.)*
   - **Energy**: the kcal figure in `titleMedium` `ink` with "kcal" in `labelMedium`
     `muted` beside it. With a calorie target set (spec 17), "of 2,000" follows in `muted`.
   - **Protein, Carbs, Fat**: three equal columns, each with an 8dp dot in its fixed series
-    colour (`series1` protein, `series2` carbs, `series3` fat, as DESIGN.md), the label in
+    colour (`series3` protein, `series1` carbs, `series2` fat, as DESIGN.md and TS-05), the label in
     `labelSmall` `muted`, and the value in `labelLarge` `ink` below.
   - Under all four, a 4dp segmented bar with full radius showing the share of energy from
     protein, carbs and fat (4, 4 and 9 kcal per gram) in the same three colours with 2dp
@@ -362,6 +362,25 @@ one had a border.)*
   and each macro as "Protein 52 grams". Colours, the bar and the panel are as in TS-01.
   *(test)*
 - TS-04 **Terms impact: none.** Layout only; the figures are the same.
+- TS-05 **No targets in the strip; protein, carbs and fat are one even group.** Added
+  2026-12-20; replaces the target part of TS-01 and TS-03 and adds to NV-09.
+  - *(The Dashboard already shows calories and protein against their targets (spec 17); the
+    split of energy between protein, carbs and fat appears only here, so the strip keeps
+    that and drops the duplicate.)* The Energy column shows the kcal figure alone, with no
+    " / 2,000" whether or not a target is set, and no column shows a target. The four
+    columns, the 4, 4 and 9 kcal per gram segmented bar and the empty `border` track stay as
+    in TS-01 and TS-03. TalkBack reads "Calories 1,240" and each macro as "Protein 52 grams".
+  - **Even spacing at every text size.** *(Observed on a phone with enlarged text: the row
+    scrolls, each column took only the width of its own label, and the gaps between Protein,
+    Carbs and Fat differed.)* Protein, Carbs and Fat are always three columns of equal
+    width, so the dots, labels and figures sit at equal steps. When the row scrolls at large
+    text (NV-09), all three take the width of the widest of them.
+  - **Colours (changed 2026-12-20):** protein is green (`series3`), carbs blue (`series1`) and
+    fat orange (`series2`) in the dots and the bar, here and wherever protein, carbs and fat
+    share a split (spec 13 saved-food page, spec 17 Dashboard protein bar). *(Why: protein is
+    the macro to look for and fat the one to watch; green and orange carry that, and blue keeps
+    carbs clear of both.)*
+  - **Terms impact: none.** **Architecture impact: none.** *(test)*
 
 ## Mic dictation
 

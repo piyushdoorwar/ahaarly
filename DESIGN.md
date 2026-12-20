@@ -35,12 +35,12 @@ before implementing changes in Compose.
 | `bandEnd` | `#06371E` | `#06371E` | Long-running progress track (BK-24a); no longer on the page band |
 | `onBand` | `#FFFFFF` | `#FFFFFF` | Page band text and actions |
 | `bandHighlight` | `#3CC27A` | `#3CC27A` | Not used by the app since LK-54; kept for the admin band (WS-07) |
-| `series1` | `#2A78D6` | `#3987E5` | Chart category 1 (protein, input tokens) |
-| `series2` | `#EB6834` | `#D95926` | Chart category 2 (carbohydrate, output tokens) |
-| `series3` | `#1BAF7A` | `#199E70` | Chart category 3 (fat, cache write) |
+| `series1` | `#2A78D6` | `#3987E5` | Chart category 1 (carbohydrate, input tokens) |
+| `series2` | `#EB6834` | `#D95926` | Chart category 2 (fat, output tokens) |
+| `series3` | `#1BAF7A` | `#199E70` | Chart category 3 (protein, cache write) |
 | `series4` | `#EDA100` | `#C98500` | Chart category 4 (cache read) |
 
-Chart series take `series1` to `series4` in that fixed order and always sit beside a
+Chart series take `series1` to `series4` in that fixed order (nutrition: carbohydrate, fat, protein, in the order the colours run, so protein is green, carbohydrate blue and fat orange) and always sit beside a
 labelled row with the figure (the light-mode aqua and yellow are under 3:1 against the
 surface). Single-series charts use `accent`. Part-to-whole splits are thin segmented
 bars, never pies or donuts.

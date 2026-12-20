@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-20 Totals strip drops the calorie target and keeps the macro split (TS-05)
+
+- **The strip shows today's calories and macro grams with the split bar, and no targets.**
+  Why: the Dashboard already shows calories and protein against their targets, but the
+  protein, carbs and fat split of energy appears only in chat, so that is what the strip
+  should keep. A high fat share is the signal a reader wants at a glance. Alternatives tried
+  in the preview and rejected by the operator: bar as calorie progress with a protein
+  target; calories left; a pace marker; a bar split by meal; a ring.
+- **Macro colours become protein green, carbs blue, fat orange (was blue, orange, green).**
+  Why: the operator wants protein to read as the good macro and fat as the one to watch.
+  Blue for carbs stays clear of both. Alternative rejected: green, amber, orange (amber and
+  orange sit side by side in the bar). The tokens keep their values; only which macro uses
+  which changed. Android must follow (`Color.kt` users) before this is released.
+
 ## 2026-12-19 Vouchers can be assigned to an email (HA-45..HA-49)
 
 - The operator asked for a voucher to show in the recipient's app so he does not have to send
