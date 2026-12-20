@@ -370,7 +370,6 @@ class MainActivity : ComponentActivity() {
                             openDashboard = { goToTab(AppTab.DASHBOARD) },
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
-                            calorieTarget = { date -> preferences?.dashboard?.targetsOn(date)?.calories },
                             retentionDays = preferences?.photoDays ?: PhotoPolicy.DEFAULT_RETENTION_DAYS,
                             creditBalance = credits.summary?.balanceCredits,
                             creditsRing = creditsRing(credits.summary),

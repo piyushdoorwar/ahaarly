@@ -18,14 +18,21 @@ class ChatLayoutTest {
     private fun drink(date: String) = DrinkEntry(id = "d1", date = date, consumedAt = 0, offsetSeconds = 0,
         label = "Water", plainWater = true, volumeMl = 250.0)
 
-    @Test fun `TS-03 day totals are four top-aligned columns with the target after the kcal figure`() {
+    @Test fun `TS-03 and TS-05 day totals are four top-aligned columns with no target`() {
         val totals = source("ProposalUi.kt").substringAfter("fun DayTotals(").substringBefore("fun ProposalCard(")
         assertTrue(totals.contains("Text(\"Calories\""))
         assertTrue(totals.contains("Modifier.weight(1.4f)"))
         assertTrue(totals.contains("verticalAlignment = Alignment.Top"))
-        assertTrue(totals.contains("\" / \$it\""))
-        assertFalse(totals.contains("\"of \${"))
+        assertFalse(totals.contains("calorieTarget"))
+        assertFalse(totals.contains("\" / \$it\""))
         assertFalse(totals.contains("Text(\"kcal\""))
+    }
+
+    @Test fun `TS-05 protein carbs and fat are equal-width columns, green blue and orange`() {
+        val totals = source("ProposalUi.kt").substringAfter("fun DayTotals(").substringBefore("fun ProposalCard(")
+        assertTrue(totals.contains("listOf(colors.series3, colors.series1, colors.series2)"))
+        assertTrue(totals.contains("Modifier.width(IntrinsicSize.Max)"))
+        assertTrue(totals.contains("MacroColumns(Modifier.weight(1f))"))
     }
 
     @Test fun `Spec 14 a proposed drink shows its date only when it differs from the food day`() {

@@ -79,15 +79,17 @@ const Ahaarly = (() => {
   const modal = (title, children, kind = "alert", opts = {}) => screen(title, children, { kind, ...opts });
   const go = (page, data) => ["go", page, data];
   const open = (page, data, replace = false) => ["open", page, data, replace];
-  const totalsStrip = (rows, target) => {
-    const macros = [["Protein", "p", "series1", 4], ["Carbs", "c", "series2", 4], ["Fat", "f", "series3", 9]];
+  // TS-05: protein green, carbs blue, fat orange wherever the three share a split.
+  const macroColour = { p: "series3", c: "series1", f: "series2" };
+  // TS-05: no targets in the strip; the macro split is the point.
+  const totalsStrip = rows => {
+    const macros = [["Protein", "p", macroColour.p, 4], ["Carbs", "c", macroColour.c, 4], ["Fat", "f", macroColour.f, 9]];
     const energy = macros.map(([, key, color, factor]) => [sum(rows, key) * factor, color]).filter(([amount]) => amount > 0);
     return node("structured", { className: "day-totals col" }, [
-      // TS-03: four top-aligned columns, label above value; the target follows the kcal figure.
+      // TS-03: four top-aligned columns, label above value.
       node("structured", { className: "totals-figures" }, [
         col(row("nowrap macro-label", t("Calories", "label", "muted")),
-          row("baseline nowrap", t(number(sum(rows, "kcal")), "label totals-value totals-kcal"),
-            target && t("/ " + number(target), "label totals-target", "muted"))),
+          row("baseline nowrap", t(number(sum(rows, "kcal")), "label totals-value totals-kcal"))),
         macros.map(([label, key, color]) => col(
           row("nowrap macro-label", node("structured", { className: "macro-dot " + color }), t(label, "label", "muted")),
           t(number(sum(rows, key)) + " g", "label totals-value")))
@@ -98,7 +100,7 @@ const Ahaarly = (() => {
   const foodDayLabel = date => date === today ? "Today" : date === addDate(today, -1) ? "Yesterday" : dateLabel(date);
   const dashboardMetrics = [
     { label: "Calories", unit: "kcal", key: "kcal", target: "calories", source: "otherNutrition", color: "accent" },
-    { label: "Protein", unit: "g", key: "p", target: "protein", source: "otherNutrition", color: "series1" },
+    { label: "Protein", unit: "g", key: "p", target: "protein", source: "otherNutrition", color: "series3" },
     { label: "Fluids", unit: "mL", key: "amount", target: "fluids", source: "otherDrinks", color: "series1" },
     { label: "Steps", unit: "steps", key: "steps", target: "steps", source: "steps", color: "series3" }
   ];
@@ -238,7 +240,7 @@ const Ahaarly = (() => {
     ]);
   };
   function macroSplit(f) {
-    const parts = [["p", "Protein", 4, "series1"], ["c", "Carbohydrate", 4, "series2"], ["f", "Fat", 9, "series3"]]
+    const parts = [["p", "Protein", 4, macroColour.p], ["c", "Carbohydrate", 4, macroColour.c], ["f", "Fat", 9, macroColour.f]]
       .map(([key, label, factor, color]) => {
         const grams = Number(f[key] || 0);
         return { label, grams, color, calories: grams * factor };
@@ -1171,7 +1173,7 @@ const Ahaarly = (() => {
         const busy = ui.busy?.scope === current;
         const dayLog = current.date ? byDate(s.foodLog, current.date) : [];
         const preBody = [
-          current.date && totalsStrip(dayLog, Number(s.profile.calories))
+          current.date && totalsStrip(dayLog)
         ].filter(Boolean);
         return screen("Ahaarly", [
           current.messages.length ? [

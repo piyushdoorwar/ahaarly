@@ -175,7 +175,6 @@ fun DayScreen(
     openSettings: () -> Unit,
     openProfile: () -> Unit,
     requestNutritionPermission: () -> Unit,
-    calorieTarget: (LocalDate) -> Int?,
     openAiSetup: () -> Unit,
     openFoods: () -> Unit,
     openDashboard: () -> Unit,
@@ -416,7 +415,7 @@ fun DayScreen(
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-            chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
+            chat.daily?.let { DayTotals(logged, Modifier.widthIn(max = ScreenContentWidth)) }
             // Do not lay out a stale or placeholder thread while Room loads the selected chat.
             if (!content.loaded || content.chatId != chat.id) {
                 Spacer(Modifier.weight(1f))

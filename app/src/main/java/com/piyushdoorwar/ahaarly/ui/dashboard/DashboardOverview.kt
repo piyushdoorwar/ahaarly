@@ -346,7 +346,7 @@ internal fun DashboardMetric.chartColor(): Color {
     val colors = LocalAhaarlyColors.current
     return when (this) {
         DashboardMetric.CALORIES, DashboardMetric.STEPS -> colors.accent
-        DashboardMetric.PROTEIN -> colors.series1
+        DashboardMetric.PROTEIN -> colors.series3
         DashboardMetric.FLUIDS -> colors.series1
     }
 }

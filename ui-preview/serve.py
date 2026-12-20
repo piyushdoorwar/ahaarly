@@ -123,6 +123,15 @@ def insight_rules():
 
 
 class PreviewHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        # Always serve the current files so a reload shows each edit.
+        if "Cache-Control" not in self._headers_buffer_text():
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def _headers_buffer_text(self):
+        return b"".join(getattr(self, "_headers_buffer", [])).decode("latin-1")
+
     def send_head(self):
         asset = {
             "/label-insights-rules.js": (insight_rules, "application/javascript; charset=utf-8"),

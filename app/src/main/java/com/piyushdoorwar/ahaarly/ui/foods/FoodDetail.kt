@@ -217,7 +217,8 @@ private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit, modifier: Modi
 private fun MacroSplit(food: MyFood) {
     val colors = LocalAhaarlyColors.current
     val split = macroSplit(food.nutrients)
-    val swatches = listOf(colors.series1, colors.series2, colors.series3)
+    // TS-05: protein green, carbs blue, fat orange.
+    val swatches = listOf(colors.series3, colors.series1, colors.series2)
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         Text("Calories from macros", style = MaterialTheme.typography.titleSmall, color = colors.ink)
         SegmentedBar(split.zip(swatches) { part, color -> color to part.kcal },
