@@ -142,6 +142,14 @@ before it is built in Compose.
   plan", "Read from label") use the same line, with the same glyph, size and colour and
   nothing to expand, so every way of logging looks alike. *(test: repeated steps of the same kind group into one entry with their
   count; the four local replies render as this line)*
+  **Spacing (added 2026-12-20).** *(Observed: the line, with its 48dp row, sat about 40dp
+  below the previous message and 24dp above the card, so it read as floating.)* The line
+  belongs to the reply under it: its text sits 24dp below the previous message (the normal
+  turn gap) and 8dp above the card or reply it describes. The visible row is only as tall as
+  its text; the tappable steps line keeps a 48dp touch target by extending the touch area
+  past the row (Compose gives a clickable its default 48dp minimum touch target
+  without growing the layout), never by adding visible space.
+  The local replies, which expand to nothing, need no target. *(test)*
 - LK-11 **Badges and meters.**
   - A badge is a pill: full radius, `labelSmall`, 2dp by 8dp padding, an optional 12dp icon.
     Tones: neutral (`surfaceRaised` with `muted`), good (`primaryTint` with `accent`), check

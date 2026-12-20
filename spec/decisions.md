@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-20 Chat status lines sit close to the card they describe (LK-10)
+
+- **The steps line and the local-reply lines ("From My Foods" and the like) sit 8dp above their
+  card and 24dp below the previous message.** Why: a 48dp row gave about 16dp of empty space
+  on each side of a 16dp line, so it floated between messages. It describes the reply under
+  it, so it hugs that reply (LK-51). The touch target stays 48dp by extending past the row.
+  Alternative: keep the 48dp row and shrink the gap after it (rejected: the line would still
+  sit far from the previous message and the empty padding would stay).
+
 ## 2026-12-20 Voucher Terms consent as one panel (HA-70b)
 
 - **The checkbox, its label and the Read link sit in one panel; the link is under the label.**
