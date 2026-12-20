@@ -2952,3 +2952,12 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   name, brand, pack size, label nutrition, cited page URL) is shared for review by default and
   how to turn it off. Check the Play Data safety form against this before the tag (spec 23),
   and read the Terms and Privacy text (TM-05). Architecture: none.
+
+## 2026-12-20 No required reviewers on the production environment (RV-Q5, RL-04)
+
+- **The GitHub `production` environment keeps no required reviewers.** Why: the operator is
+  the only person with access, so an approval gate would only add a click to every tag, while
+  the environment's deployment policy (branch `main`, tags `v*.*.*`) already stops other
+  branches from reading the signing secrets. Verified against the repository's environment
+  settings on 2026-12-20. Revisit if a collaborator is added. Chosen by Piyush. Terms and
+  architecture impact: none.

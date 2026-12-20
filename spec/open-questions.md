@@ -26,7 +26,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | RV-Q1 | `SessionStore.useSaved()` clears the session on any `GeneralSecurityException`, so a transient Android Keystore failure signs the user out. Which errors prove the key is gone? | Keep as is for v0.19.0 (a stuck session is worse); classify the errors after a device check. | 19 GA-05 |
 | RV-Q3 | The voucher and catalog draft idempotency caches live in memory, so a restart or a second origin loses them (HA-84). Move them to the database? | Keep in memory; the worst case is an "already redeemed" message after a lost reply. | 24 HA-84 |
 | RV-Q4 | `AHAARLY_RELEASE_CERT_SHA256` and `AHAARLY_UPLOAD_CERT_SHA256` are optional: when unset the signing certificate is printed but not pinned. Set them and make them required? | Operator sets both from the first release digests, then the workflow fails when either is missing. | 11 RL-04 |
-| RV-Q5 | `environment: production` now gates the Android signing job. Does the environment have required reviewers that would stall every tag? | None configured; the operator confirms. | 11 RL-04 |
 | UC-Q1 | Audit and rewrite in-app copy that says "hosted AI" (UC-09): `BackupScreen.kt` notes about credentials not in backups (lines 223 and 419), `SettingsScreen.kt` "Hosted AI balance" (155) and "Add credits to use hosted AI" (379), plus the UI preview equivalents. Add the UC-09 scan test. | Do it in the release after v0.19.0. | 37 UC-09 |
 | PB-Q1 | Play billing (credit packs bought through Google Play): start once internal testing installs and updates through Play and the Play payments profile (checklist item 7) is ready. Needs its own spec: products, purchase verification on the server, refunds and clawback (Terms clauses 9 and 15). | Spec first, after the Play internal track works. | 24, 23 |
 | NV-Q3 | Does the bottom bar hide while the keyboard is open, to give the composer room? | Keep it visible; revisit on device. | 16 NV-01 |
@@ -88,6 +87,7 @@ subscription later.
 
 | ID | Answer | Landed in |
 |---|---|---|
+| RV-Q5 | No required reviewers on the `production` environment; leave it so. The operator is the only operator, and the environment's tag policy (`main`, `v*.*.*`) already limits who can use the signing secrets. Checked on GitHub 2026-12-20. Add a reviewer if a collaborator joins. | [11](11-release-and-repo.md) RL-04 |
 | RV-Q2 | Moot on 2026-12-20: the first-share note was removed, so no draft waits for an answer and none is lost; every eligible save is queued while sharing is on. | [31](31-packaged-food-capture.md) PK-18; [27](27-shared-food-catalog.md) SC-08 |
 
 ## Answered (2026-12-18)
