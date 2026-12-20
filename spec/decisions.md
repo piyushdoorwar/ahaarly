@@ -2961,3 +2961,13 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   branches from reading the signing secrets. Verified against the repository's environment
   settings on 2026-12-20. Revisit if a collaborator is added. Chosen by Piyush. Terms and
   architecture impact: none.
+
+## 2026-12-20 Signing certificate pins are required (RV-Q4, RL-04, RL-21)
+
+- **The release workflow fails when `AHAARLY_RELEASE_CERT_SHA256` or `AHAARLY_UPLOAD_CERT_SHA256`
+  is unset or does not match the signed output, and the preflight fails before the tag when
+  either is missing.** Why: with the pins optional, a wrong or swapped keystore secret would
+  sign and publish a release that installed phones and Play reject (and that breaks in-app
+  updates), found only after the fact; the digests are public fingerprints, so pinning costs
+  nothing and fails early. Initial values: the digests of v0.24.0. Chosen by Piyush.
+  Implementation is the next pickup. Terms and architecture impact: none.

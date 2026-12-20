@@ -41,6 +41,20 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
   and uploads the `android-release` artifact that publication reads; so nothing is
   collected, published or deployed from a commit whose tests failed, and a failed signing
   job stops the release. Pin workflow actions to full commit SHAs.
+  **Certificate pins are required (RV-Q4, decided 2026-12-20).** The repository variables
+  `AHAARLY_RELEASE_CERT_SHA256` (the Site APK's release key) and `AHAARLY_UPLOAD_CERT_SHA256`
+  (the Play AAB's upload key) hold the expected certificate SHA-256 digests, as 64 hex digits
+  (case and separators ignored). They are public fingerprints, so they are variables, not
+  secrets. Each signing job compares its signed output's certificate digest with its
+  variable and **fails when the variable is unset or empty, or the digests differ**; today an
+  unset variable skips the check and only prints the digest. The error names the variable and
+  prints both digests. Digest comparison is of the APK or AAB's signing certificate, never of
+  a keystore password or file. The first values come from the digests of the last good release
+  (v0.24.0): the release key from `apksigner verify --print-certs` on the published APK, the
+  upload key from the Play Console app-signing page or the `android_play` log. A planned key
+  change updates the variable in the same change, with a decisions entry. `release_preflight.sh`
+  (RL-21) also fails before the tag when either variable is missing. *(test: the pin check is a
+  small script exercised on match, mismatch, unset and malformed values)*
 - RL-05 Create a GitHub Release for the tag with `ahaarly-<version>.apk`, `ahaarly-<version>.aab`,
   `ahaarly-<version>-mapping.txt.gz` (OB-06c) and `SHA256SUMS` attached, and notes generated from the commits since the previous tag.
   The APK signature is checked with `apksigner verify` before upload. Tags below `v1.0.0`
