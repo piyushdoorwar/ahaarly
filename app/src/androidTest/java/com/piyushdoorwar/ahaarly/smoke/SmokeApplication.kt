@@ -14,6 +14,8 @@ import com.piyushdoorwar.ahaarly.AppContainer
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.core.auth.*
 import com.piyushdoorwar.ahaarly.core.model.FoodItem
+import com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress
+import com.piyushdoorwar.ahaarly.ui.onboarding.TermsAsset
 import com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.secure.SessionStore
@@ -61,6 +63,10 @@ class SmokeApplication : AhaarlyApp() {
             container.settings.clearAccount()
             container.telemetry.setDiagnosticsEnabled(false)
             container.settings.markNutritionPromptSeen()
+            // Spec 39: these flows test navigation and persistence, not setup. Terms accepted and the guided
+            // setup finished (a returning install), so sign-in lands on Chat. Setup has its own tests.
+            container.settings.acceptTerms(TermsAsset.version(this@SmokeApplication), System.currentTimeMillis())
+            container.settings.saveOnboarding(OnboardingProgress().startingAfterTerms().finish())
         }
         exportedFile.delete()
     }
