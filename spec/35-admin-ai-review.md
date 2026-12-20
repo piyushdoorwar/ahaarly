@@ -1,6 +1,6 @@
 # 35 AI-assisted catalog review in `/admin`
 
-Status: AV-23 (source link for label-photo drafts) added 2026-12-20 as Draft, not built.
+Status: AV-23 (source link for label-photo drafts) added 2026-12-20 and built the same day in the backend and admin at the operator's request. The applied link is recorded in the audit reason and the Applied count; no new column.
 Approved 2026-12-15 (Piyush asked for it to be built). AV-01..AV-22 implemented
 on main 2026-12-15 (CI passed per commit; live Anthropic check, the production
 `AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY` secret and Terms review before the tag pending). Extends the review queue of

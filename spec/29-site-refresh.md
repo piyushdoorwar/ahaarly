@@ -467,7 +467,7 @@ WS-14e implementation (2026-12-15): learning queue emphasises inactive proposals
 
 WS-14 visual acceptance follow-up (2026-12-15): downloaded the item-5 authenticated browser artifact and inspected real desktop and narrow captures. Selected queue controls were offscreen after scrolling; the narrow navigation strip hid the current destination and the long build identifier wrapped. Keep the bulk bar sticky on desktop, offset below the measured receipt, and keep restored focus below both; reveal the current nav destination horizontally on load/resize without changing focus or document scroll. Single-line footer with full build identifier retained in its title. Narrow/touch bulk bar stays in normal flow. Add regression assertions for scrolled selected controls, active nav visibility and footer. Original captured eight DOM feedback samples met the 400ms budget (1.6–11.6ms); these are fixture next-frame observations, not live network timings. Production authenticated visual review and populated operations visual states remain pending; no new production mutations or activation. Follow-up CI pending.
 
-### WS-14f Review workbench: two panes, actions in the header (Approved 2026-12-20; not built)
+### WS-14f Review workbench: two panes, actions in the header (Approved 2026-12-20; built 2026-12-20, CI and live visual acceptance pending)
 
 Asked for by the operator, who reviews many products a day: the draft detail page was one long
 vertical stack (values, nutrition assessment, rule checks, AI check, then the actions at the

@@ -146,7 +146,7 @@ Android app, the UI preview, the site and `/admin` wherever the thing exists.
 
 
 - UC-22 **Copy diet: a screen explains only what the user needs to decide** (approved 2026-12-20,
-  not built). The operator found small messages in onboarding and Settings that repeat the
+  built in the preview and Android on 2026-12-20). The operator found small messages in onboarding and Settings that repeat the
   Terms, narrate the next step or restate what a system dialog already says. The rule: no
   sentence that repeats Terms or Privacy text, narrates a process ("Next: ..."), restates a
   system dialog, or duplicates another line on the same screen; a hint is one sentence.

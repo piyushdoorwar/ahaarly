@@ -331,7 +331,7 @@ DH-16/RSI-03 hydration write audit implemented using existing explicit retry rea
   Architecture impact: none (ARCH-01); the Dashboard stops reading the plan store, which the
   diagrams do not draw as a Dashboard dependency.
 
-## Water reminders (approved 2026-12-20, decisions complete, not built)
+## Water reminders (approved 2026-12-20; built in the preview and Android on 2026-12-20, phone check pending)
 
 A local reminder to drink water. The app schedules and posts it itself: no server, no push
 service, no account data leaves the phone. Meal reminders stay out of scope (MP-Q3).

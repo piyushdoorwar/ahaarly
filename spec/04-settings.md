@@ -147,7 +147,7 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
 
 ## Reminders
 
-- ST-26 **Water reminders live in Profile, not Settings** (approved 2026-12-20, not built).
+- ST-26 **Water reminders live in Profile, not Settings** (approved 2026-12-20; built in the preview and Android on 2026-12-20, phone check pending).
   The switch, window and interval are in **Profile > Daily targets** after Glass size
   (PR-17, [17](17-dashboard-and-hydration.md) DH-28..DH-33). Settings gets no Reminders group
   and its landing order (ST-25) is unchanged. *(test: Settings has no Reminders section)*
