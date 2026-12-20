@@ -198,6 +198,24 @@ internal fun SettingsScreen(
                         )
                     }
                     PreferenceFeedbackRow(preferences, SettingsPreference.DIAGNOSTICS, vm::retryPreference)
+                    // ST-27 / SEC-03: one row in Data sharing, not a new group.
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Hide app preview in recent apps", style = MaterialTheme.typography.labelLarge)
+                            Text("Shows a blank card instead of your food and health data. Screenshots still work.",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        }
+                        Switch(
+                            checked = value.hideRecentsPreview,
+                            onCheckedChange = vm::setHideRecentsPreview,
+                            enabled = preferences.canEdit(SettingsPreference.RECENTS_PREVIEW),
+                        )
+                    }
+                    PreferenceFeedbackRow(preferences, SettingsPreference.RECENTS_PREVIEW, vm::retryPreference)
                 }
             }
         }

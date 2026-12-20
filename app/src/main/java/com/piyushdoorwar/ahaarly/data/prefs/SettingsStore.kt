@@ -68,6 +68,8 @@ data class Settings(
     val mealPlanSuggestion: Boolean = true,
     val mealPlanDismissedDay: String? = null,
     val showLabelInsights: Boolean = true,
+    /** ST-27 / SEC-03: blank the recent-apps thumbnail; included in the settings backup. */
+    val hideRecentsPreview: Boolean = com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview.HIDE_BY_DEFAULT,
     val deletionCheckRequired: Boolean = false,
     /** ON-01: local only. Never in the profile sync, the backup export or the account's seen notices. */
     val onboarding: com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress? = null,
@@ -105,6 +107,7 @@ class SettingsStore(private val context: Context) {
     private val shareCatalogProducts = booleanPreferencesKey("share_catalog_products")
     private val savePackagedFoods = booleanPreferencesKey("save_packaged_foods")
     private val showLabelInsights = booleanPreferencesKey("show_label_insights")
+    private val hideRecentsPreview = booleanPreferencesKey("hide_recents_preview")
     private val mealPlanSuggestion = booleanPreferencesKey("meal_plan_suggestion")
     private val mealPlanDismissedDay = stringPreferencesKey("meal_plan_dismissed_day")
     private val catalogBackfillOwner = stringPreferencesKey("catalog_backfill_owner")
@@ -178,6 +181,7 @@ class SettingsStore(private val context: Context) {
             shareCatalogProducts = it[shareCatalogProducts] ?: true,
             savePackagedFoods = it[savePackagedFoods] ?: true,
             showLabelInsights = it[showLabelInsights] ?: true,
+            hideRecentsPreview = it[hideRecentsPreview] ?: com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview.HIDE_BY_DEFAULT,
             mealPlanSuggestion = it[mealPlanSuggestion] ?: true,
             mealPlanDismissedDay = it[mealPlanDismissedDay],
             catalogBackfillOwner = it[catalogBackfillOwner],
@@ -300,6 +304,7 @@ class SettingsStore(private val context: Context) {
             // BK-22, ST-06: model and effort from older backups are ignored.
             it[photoDays] = value.photoDays
             it[mealPlanSuggestion] = value.mealPlanSuggestion
+            it[hideRecentsPreview] = value.hideRecentsPreview
             it.remove(mealPlanDismissedDay)
             it[profileName] = profile.name
             it[aboutMe] = Json.encodeToString(profile.about_me)
@@ -461,6 +466,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setShowLabelInsights(enabled: Boolean) = context.settingsStore.edit {
         it[showLabelInsights] = enabled
+    }
+
+    suspend fun setHideRecentsPreview(enabled: Boolean) = context.settingsStore.edit {
+        it[hideRecentsPreview] = enabled
     }
 
     suspend fun setSavePackagedFoods(enabled: Boolean) = context.settingsStore.edit {

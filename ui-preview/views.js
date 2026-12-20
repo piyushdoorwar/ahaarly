@@ -1323,7 +1323,7 @@ const Ahaarly = (() => {
         ])),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui)),
         section("Packaged foods", preferenceSwitch("savePackagedFoods",sx,ui),preferenceSwitch("showLabelInsights", sx, ui)),
-        section("Data sharing", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui)),
+        section("Data sharing", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui), preferenceSwitch("hideRecentsPreview", sx, ui)),
         section("About",
           node("version", {
             label: s.installed ? "Version 0.5.0" : "Version 0.4.0",
@@ -2207,6 +2207,9 @@ const Ahaarly = (() => {
       detail: "Send product details you confirm from a label for catalog review." },
     diagnosticsEnabled: { label: "Diagnostics and usage", name: "diagnostics", cleanup: true,
       detail: "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys." },
+    // ST-27 / SEC-03: On by default; the app blanks its recent-apps thumbnail.
+    hideRecentsPreview: { label: "Hide app preview in recent apps", name: "recent apps preview",
+      detail: "Shows a blank card instead of your food and health data. Screenshots still work." },
   };
   const preferenceFailure = (key, cleanup) => cleanup
     ? "Turned off, but cleanup couldn't finish. Retry before turning it on again."

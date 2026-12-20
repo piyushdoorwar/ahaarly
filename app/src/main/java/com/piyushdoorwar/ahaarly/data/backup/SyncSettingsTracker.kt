@@ -22,7 +22,8 @@ internal fun backedUpSettings(value: Settings): List<SyncSetting> = listOf(
     SyncSetting("profile", Json.encodeToString(SyncProfile(
         BackupProfile(value.profileName, value.aboutMe), value.profilePhoto))),
     SyncSetting("preferences", Json.encodeToString(
-        BackupPreferences(photoDays = value.photoDays, dashboard = value.dashboard, mealPlanSuggestion = value.mealPlanSuggestion))),
+        BackupPreferences(photoDays = value.photoDays, dashboard = value.dashboard, mealPlanSuggestion = value.mealPlanSuggestion,
+            hideRecentsPreview = value.hideRecentsPreview))),
 )
 
 /**

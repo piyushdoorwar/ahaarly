@@ -90,7 +90,10 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import com.piyushdoorwar.ahaarly.ui.update.UpdateRequiredNotice
 import com.piyushdoorwar.ahaarly.ui.update.RequiredUpdateGate
 import kotlinx.coroutines.delay
+import com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -108,6 +111,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // ST-27 / SEC-03: hidden until the stored preference is read, then it follows the switch.
+        setRecentsScreenshotEnabled(RecentsPreview.screenshotEnabled(RecentsPreview.HIDE_BY_DEFAULT))
+        lifecycleScope.launch {
+            (application as AhaarlyApp).container.settings.values
+                .map { it.hideRecentsPreview }
+                .distinctUntilChanged()
+                .collect { hide -> setRecentsScreenshotEnabled(RecentsPreview.screenshotEnabled(hide)) }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 (application as AhaarlyApp).container.telemetry.runForegroundUploads()

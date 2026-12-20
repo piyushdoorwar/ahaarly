@@ -98,6 +98,7 @@ internal class BackupRepository(
                     BackupSnapshot(backup.entries(), backup.conversations(), messages, day.foods(),
                         backup.actions(), backup.usage(), BackupProfile(preferences.profileName, preferences.aboutMe),
                         BackupPreferences(photoDays = preferences.photoDays, dashboard = preferences.dashboard, mealPlanSuggestion = preferences.mealPlanSuggestion,
+                            hideRecentsPreview = preferences.hideRecentsPreview,
                             mealPlan = plan.takeIf { it.slots.isNotEmpty() || it.chat.isNotEmpty() }), images, database.drinkDao().all())
                 }
                 val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()

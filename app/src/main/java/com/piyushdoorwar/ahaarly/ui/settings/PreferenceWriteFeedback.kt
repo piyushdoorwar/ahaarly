@@ -13,6 +13,7 @@ enum class SettingsPreference(override val label: String) : PreferenceKey {
     PHOTO_RETENTION("photo retention"), GLASS_SIZE("glass size"),
     PACKAGED_FOODS("packaged-food saving"), MEAL_SUGGESTION("meal suggestions"),
     CATALOG_SHARING("catalog sharing"), DIAGNOSTICS("diagnostics"), LABEL_INSIGHTS("label insights"),
+    RECENTS_PREVIEW("recent apps preview"),
 }
 
 /** LK-31: the Health Connect screen's switches, one key for each switch. */

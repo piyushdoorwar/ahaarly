@@ -89,3 +89,16 @@ test("PR-21 unsaved edits ask before sign out, and busy or sub-page actions cann
  assert.equal(V.profileSignOutDialog(s,{...ui,data:{section:"targets"}}),null);
  assert.equal(V.profileSignOutDialog(s,{...ui,busy:{operation:"profileSave"}}),null);
 });
+
+test("ST-27 Settings has Hide app preview in recent apps, On by default, in Data sharing",()=>{
+ const s=V.seed();
+ const settings=V.page(s,{page:"settings",data:{}});
+ const flat=n=>[n,...(n.children||[]).flatMap(flat)];
+ const group=settings.children.find(n=>n.title==="Data sharing");
+ const row=flat(group).find(n=>n.type==="switch"&&n.label==="Hide app preview in recent apps");
+ assert.ok(row);assert.equal(row.checked,true);assert.deepEqual(row.action,["toggle","hideRecentsPreview"]);
+ s.settings.hideRecentsPreview=false;
+ const off=flat(V.page(s,{page:"settings",data:{}})).find(n=>n.label==="Hide app preview in recent apps");
+ assert.equal(off.checked,false);
+ assert.ok(!settings.children.some(n=>n.title==="Reminders"));
+});

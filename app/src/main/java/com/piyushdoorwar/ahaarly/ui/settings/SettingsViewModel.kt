@@ -321,6 +321,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         container.telemetry.setDiagnosticsEnabled(enabled, persisted)
     }
 
+    fun setHideRecentsPreview(enabled: Boolean) = writePreference(SettingsPreference.RECENTS_PREVIEW) {
+        container.settings.setHideRecentsPreview(enabled)
+    }
+
     fun setShowLabelInsights(enabled: Boolean) = writePreference(SettingsPreference.LABEL_INSIGHTS) {
         container.settings.setShowLabelInsights(enabled)
     }

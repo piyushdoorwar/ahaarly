@@ -657,7 +657,7 @@ const PreviewDemo = (() => {
   function validPreviewPreference(key,value) {
     if(key==="retention")return ["7 days","30 days","90 days","Keep forever"].includes(value);
     if(key==="quickGlassMl")return typeof value==="number"&&!glassSizeReason(value);
-    if(["savePackagedFoods","mealPlanSuggestion","showLabelInsights","shareCatalogProducts","diagnosticsEnabled"].includes(key))return typeof value==="boolean";
+    if(["savePackagedFoods","mealPlanSuggestion","showLabelInsights","shareCatalogProducts","diagnosticsEnabled","hideRecentsPreview"].includes(key))return typeof value==="boolean";
     return false;
   }
   function drinkEditorValidation(f, draft, bottleCapacity, now = new Date()) {
