@@ -31,7 +31,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 
 ## Overlay groups
 
-**Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `resetDemo`, `sysPermission`, `driveConsent`, `leaveSetup`, `redeemOnb`.
+**Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `resetDemo`, `sysPermission`, `driveConsent`, `leaveSetup`, `redeemOnb`, `noCredits` (HA-71, ST-17/19).
 
 **Chat, navigation and profile (DC, CS, NB, PR, MP)**: `menu`, `chatOptions`, `rename`, `attachments`, `pickPhoto`, `photo`, `dictation`, `messageActions`, `share`, `chooseEntry`, `discardChanges`, `discardDraft`, `profileCountry`, `profilePhotoActions`, `finishExistingFood`.
 

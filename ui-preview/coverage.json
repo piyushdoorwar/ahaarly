@@ -122,7 +122,8 @@
       "sysPermission",
       "driveConsent",
       "leaveSetup",
-      "redeemOnb"
+      "redeemOnb",
+      "noCredits"
     ],
     "Chat, navigation and profile (DC, CS, NB, PR, MP)": [
       "menu",

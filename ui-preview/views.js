@@ -297,8 +297,8 @@ const Ahaarly = (() => {
   const requiredUpdate = detail => card(t("Update required", "title"), t(detail), button("Update", ["install"], "primary"));
   const failureCopy = {
     network: "Check your internet connection, then retry.",
-    auth: "Key rejected. Check your Anthropic API key in Settings.",
-    missing_key: "Add an Anthropic API key in Settings, then retry.",
+    auth: "AI is not available for this account.",
+    no_credits: "Not enough credits. Redeem a voucher in Credits, then retry.",
     ambiguous_product: "The photos may describe different products or conflicting labels. Discard this request and send photos of one product at a time."
   };
   const previousDetails = f => {
@@ -776,7 +776,7 @@ const Ahaarly = (() => {
         t(failureCopy[m.failure] || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
         row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
           button("Discard", busy ? null : ["discardReply", index, editor], "text"),
-          ["auth", "missing_key"].includes(m.failure) && button("Open Credits", busy ? null : go("credits"), "text"))),
+          ["auth", "no_credits"].includes(m.failure) && button("Open Credits", busy ? null : go("credits"), "text"))),
       m.proposal && estimate(m.proposal, index, busy, s),
       m.choice && choiceCard(m.choice, index, busy, editor),
       !editor && m.mealPlanFixture && mealPlanFixture(m.mealPlanFixture),
@@ -1094,6 +1094,8 @@ const Ahaarly = (() => {
   const rememberedCredits = (cache, owner, incoming) =>
     !owner ? null : incoming ? { owner, summary: incoming } : cache?.owner === owner ? cache : null;
   const visibleCredits = ui => Object.hasOwn(ui, "creditsSummary") ? ui.creditsSummary : creditsFixture(ui.mode);
+  // ST-17/19, HA-07, HA-71: "no AI" means "no usable credits". An unknown balance still tries, because the server decides.
+  const hasUsableCredits = ui => { const c = visibleCredits(ui); return c == null || (c.balanceMicro ?? 0) >= 1000000; };
   // Five bottom tabs (Dashboard, Food log, Chat, Meal plan, Profile). Chat sits in the centre.
   // Food log and My Foods share the Food log tab through a segmented control.
   const tabOf = { dashboard: "dashboard", foodLog: "food", foods: "food", day: "chat", mealPlan: "plan", profile: "profile", settings: "profile" };
@@ -1180,8 +1182,8 @@ const Ahaarly = (() => {
             current.messages.map((m, i) => chatTurn(m, i, current.messages[i - 1]?.date, s, busy, false, ui.busy?.message, ui)),
             current.proposal && estimate(current.proposal, null, busy, s), turnOutcomes(current, null, s, ui, busy)
           ] : center(mark(), t("What did you eat?", "headline"), t("Tell me what you ate, or send a photo.", "bodyMedium", "muted"),
-            !sx.key && button("Redeem voucher", go("credits"), "text"),
-            current.date && sx.key && !ui.composer && !ui.photos.length && node("structured", { className: "starters col" },
+            !hasUsableCredits(ui) && button("Redeem voucher", go("credits"), "text"),
+            current.date && !ui.composer && !ui.photos?.length && node("structured", { className: "starters col" },
               ["250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal"].map(starter => button(starter, ["starter", starter], "starter", true)))),
           chatStatus(busy, ui.error)
         ], {
@@ -1600,6 +1602,8 @@ const Ahaarly = (() => {
     const proposal = data.message == null ? chat.proposal : chat.messages[data.message]?.proposal;
     switch (id) {
       case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
+      case "noCredits": return modal("Not enough credits", [t("Your message and photos are saved. Redeem a voucher in Credits, then retry the message."),
+        row("end", button("Later", ["close"], "text"), button("Redeem voucher", ["noCreditsRedeem"]))]);
       case "resetDemo": return confirm("Reset preview?", "This replaces your preview data in this browser with the sample records.", "Reset", ["resetDemo"], "danger");
       case "termsAcceptance": {
         const gate=ui.termsGate;if(!gate)return null;const feedback=N.termsFeedback(gate);
@@ -2263,7 +2267,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, onboarding: O, onboardingPage, creditsRing, creditsFixture, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

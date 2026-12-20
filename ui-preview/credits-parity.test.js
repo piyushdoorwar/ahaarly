@@ -72,3 +72,20 @@ test("HA-70c Credits refresh spins the header icon in place and Today's use has 
  assert.ok(texts(idle).includes("Used today"));
  assert.ok(texts(idle).some(text=>/^Resets at /.test(text)));
 });
+
+test("HA-71 ST-17 chat needs usable credits, never a key: unknown balance tries, under 1 credit shows the sheet",()=>{
+ assert.equal(V.hasUsableCredits({mode:"working"}),true);
+ assert.equal(V.hasUsableCredits({mode:"credits-unknown"}),true);
+ assert.equal(V.hasUsableCredits({mode:"credits-none"}),false);
+ assert.equal(V.hasUsableCredits({creditsSummary:{balanceMicro:999999,lots:[]}}),false);
+ assert.equal(V.hasUsableCredits({creditsSummary:{balanceMicro:1000000,lots:[]}}),true);
+ const s=V.seed();s.signed=true;
+ const view=nodes(V.page(s,{page:"day",data:{},fields:{},photos:[],composer:"",mode:"working"}));
+ assert.ok(view.some(n=>n.type==="button"&&n.variant==="starter"),"starters show without any key");
+ assert.ok(!view.some(n=>n.label==="Redeem voucher"),"no Redeem link while credits are available");
+ const none=nodes(V.page(s,{page:"day",data:{},fields:{},photos:[],composer:"",mode:"credits-none"}));
+ assert.ok(none.some(n=>n.label==="Redeem voucher"));
+ const sheet=nodes(V.overlay(s,{modal:{id:"noCredits"},mode:"working"}));
+ assert.ok(sheet.some(n=>n.text&&n.text.includes("Your message and photos are saved")));
+ assert.ok(!JSON.stringify(V.page(s,{page:"day",data:{},fields:{},photos:[],composer:"",mode:"credits-none"})).includes("Anthropic API key"));
+});

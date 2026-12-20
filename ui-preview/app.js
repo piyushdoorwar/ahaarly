@@ -1797,7 +1797,7 @@ function finishReply(messages, message, response) {
   messages.push(message, { role: "assistant", date: V.today, time: new Date().toTimeString().slice(0, 5), ...response });
 }
 function reply(chat, message) {
-  if (!state.settings.key) { message.failure = "missing_key"; return; }
+  if (!V.hasUsableCredits(ui)) { message.failure = "no_credits"; return; }
   simulate("chat", (online, mode) => {
     if (!online) { message.failure = "network"; return; }
     if (mode === "key-rejected") { message.failure = "auth"; return; }
@@ -1824,7 +1824,7 @@ function reply(chat, message) {
   ui.busy.message = message;
 }
 function replyFood(message) {
-  if (!state.settings.key) { message.failure = "missing_key"; return; }
+  if (!V.hasUsableCredits(ui)) { message.failure = "no_credits"; return; }
   simulate("chat", (online, mode) => {
     if (!online) { message.failure = "network"; return; }
     if (mode === "key-rejected") { message.failure = "auth"; return; }
@@ -1887,8 +1887,10 @@ function send(answer) {
     ui.modal.draft = {...editor};
     return;
   }
-  if (!state.settings.key) {
-    ui.error = "Add an Anthropic API key to chat.";
+  if (!V.hasUsableCredits(ui)) {
+    // HA-71: a "Not enough credits" sheet; the draft and photos stay in the composer.
+    ui.error = "";
+    open("noCredits");
     return;
   }
   ui.error = "";
@@ -2586,6 +2588,7 @@ function dispatch(action) {
   if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive","removeKey"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
+    case "noCreditsRedeem": close(true); go("credits"); break;
     case "tab": switchTab(a, b); break;
     case "toggleVoucherTerms":
       if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy){ui.data.voucherTermsChecked=!!a;draw();}
@@ -2698,7 +2701,7 @@ function dispatch(action) {
       break;
     }
     case "suggestTitle": {
-      if (!state.settings.key) { draft.problem = "Add an API key to connect Claude."; break; }
+      if (!V.hasUsableCredits(ui)) { draft.problem = "Not enough credits. Redeem a voucher in Credits."; break; }
       const target = state.chats.find(c => c.id === data.id);
       if (!target) break;
       const modal = ui.modal;
