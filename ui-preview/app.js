@@ -1266,9 +1266,10 @@ function draw() {
   if (view.title || view.back) {
     const h = view.title ? el("h1", "", view.title) : el("span", "header-spacer");
     if (view.subtitle) h.append(el("small", "", view.subtitle));
-    pinned = add(el("header", "app-header" + (view.chat ? " chat" : "")), [
-      view.leading ? block(view.leading) : view.back && act("icon-button", "Back", ["back"], [labelIcon("back")]), h,
-      view.actions && add(el("div", "header-actions"), view.actions.map(block))
+    // NV-16: Chat, Meal plan and Profile share one centred header with a reserved 48px slot on each side.
+    pinned = add(el("header", "app-header" + (view.chat || view.tabRoot ? " chat" : "") + (view.tabRoot ? " tab-root" : "")), [
+      view.leading ? block(view.leading) : view.back ? act("icon-button", "Back", ["back"], [labelIcon("back")]) : view.tabRoot && el("span", "header-slot"), h,
+      view.actions || view.tabRoot ? add(el("div", "header-actions"), (view.actions || []).map(block)) : null
     ]);
     if (!view.band) surface.append(pinned);
   }

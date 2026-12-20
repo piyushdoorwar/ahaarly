@@ -1450,7 +1450,7 @@ const Ahaarly = (() => {
             : t("Ask for a whole day or one meal. Only the table above changes.", "bodyMedium", "muted"),
           planning && statusLine("Updating your plan…", "running"),
           ui.planError && col(t(ui.planError, "bodyMedium", "warning"), button("Retry", ["planRetry"], "text"))
-        ], { ...opts, className: "plan-screen",
+        ], { ...opts, className: "plan-screen", tabRoot: true,
           // Plan options sit in the page header, so the summary needs no "Your plan" row.
           actions: hasPlan ? [icon("more", "Plan options", planning ? null : open("planOptions"), true)] : [],
           preBody: [node("structured", { className: "plan-fixed" }, [
@@ -1480,7 +1480,7 @@ const Ahaarly = (() => {
             link("Personal information", sum.personal, open_("personal"), "", "person"),
             link("Daily targets", sum.targets, open_("targets"), "", "dashboard"),
             link("Food preferences", sum.food, open_("food"), "", "meal-unknown")
-          ]), button("Sign out", ui.busy ? null : ["profileSignOut"], "danger", true)], {...opts,className:"profile-screen profile-overview"});
+          ]), button("Sign out", ui.busy ? null : ["profileSignOut"], "danger", true)], {...opts,className:"profile-screen profile-overview",tabRoot:true});
         }
         const glass = D.glassSize({ quickGlassMl: Number(p.glassMl) });
         const glassChips = [200,250,300].map(ml => chip(ml + " mL", ui.busy ? null : ["profileGlass", ml], Number(p.glassMl) === ml));

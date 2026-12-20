@@ -754,3 +754,8 @@ button.proposal-edit { min-height: 48px; }
 .chat-message .done-line { min-height: 16px; }
 .chat-message .finished-steps summary { min-height: 16px; position: relative; }
 .chat-message .finished-steps summary::after { content: ""; position: absolute; inset: -16px 0; }
+
+/* NV-16: tab headers reserve a 48px slot on each side so the centred title never moves. */
+.header-slot { width: 48px; height: 48px; flex: none; }
+.tab-root .header-actions { min-width: 48px; min-height: 48px; justify-content: flex-end; flex: none; }
+.tab-root h1 { text-align: center; }

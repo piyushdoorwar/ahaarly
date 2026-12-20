@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
@@ -317,12 +319,23 @@ internal fun SettingsPage(
         horizontalAlignment = Alignment.CenterHorizontally) {
         val list = rememberLazyListState()
         if (band == null) {
-            Row(
+            if (onBack == null) {
+                // NV-16: a tab's own screen (Meal plan, Profile overview) shares Chat's header: a reserved
+                // 48dp slot on each side and the title centred, so the title never moves with an icon.
+                Row(
+                    Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Spacer(Modifier.size(48.dp))
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                    Row(Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically) { actions() }
+                }
+            } else Row(
                 Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically,
             ) {
-                // NV-06: Profile is a tab's own screen, so it has no Back arrow.
-                if (onBack != null) HeaderIcon(AppIcons.back, "Back", backModifier, onClick = onBack)
+                HeaderIcon(AppIcons.back, "Back", backModifier, onClick = onBack)
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 actions()
             }
