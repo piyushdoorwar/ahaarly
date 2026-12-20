@@ -2971,3 +2971,16 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   updates), found only after the fact; the digests are public fingerprints, so pinning costs
   nothing and fails early. Initial values: the digests of v0.24.0. Chosen by Piyush.
   Implementation is the next pickup. Terms and architecture impact: none.
+
+## 2026-12-20 Copy diet for in-app text (UC-22; closes UC-Q1)
+
+- **Screens explain only what the user needs to decide: no repeated Terms or Privacy text, no
+  process narration, no restating system dialogs, one sentence per hint.** Why: the operator
+  found small messages, mostly in onboarding, that add reading without helping a decision.
+  Safety and health disclaimers, the Health Connect to Anthropic note, the Settings sharing
+  subtitle and destructive warnings are exempt. Twelve specific cuts are listed in UC-22.
+  Two choices worth recording: "Estimates, not medical advice" stays once in onboarding (on
+  Welcome, not on the Terms step), because PL-Q5 and the Play listing promise it there; and
+  "Ahaarly adds no encryption to backups" stays as the single backup note's last sentence.
+  Chosen by Piyush on 2026-12-20, taking the proposed defaults. Terms impact: none.
+  Architecture: none.

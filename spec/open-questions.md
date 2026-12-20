@@ -25,7 +25,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | NV-Q2 | Tapping the Chat tab while already in Chat: do nothing, or open History? | Do nothing (NV-02). | 16 NV-02 |
 | RV-Q1 | `SessionStore.useSaved()` clears the session on any `GeneralSecurityException`, so a transient Android Keystore failure signs the user out. Which errors prove the key is gone? | Keep as is for v0.19.0 (a stuck session is worse); classify the errors after a device check. | 19 GA-05 |
 | RV-Q3 | The voucher and catalog draft idempotency caches live in memory, so a restart or a second origin loses them (HA-84). Move them to the database? | Keep in memory; the worst case is an "already redeemed" message after a lost reply. | 24 HA-84 |
-| UC-Q1 | Audit and rewrite in-app copy that says "hosted AI" (UC-09): `BackupScreen.kt` notes about credentials not in backups (lines 223 and 419), `SettingsScreen.kt` "Hosted AI balance" (155) and "Add credits to use hosted AI" (379), plus the UI preview equivalents. Add the UC-09 scan test. | Do it in the release after v0.19.0. | 37 UC-09 |
 | PB-Q1 | Play billing (credit packs bought through Google Play): start once internal testing installs and updates through Play and the Play payments profile (checklist item 7) is ready. Needs its own spec: products, purchase verification on the server, refunds and clawback (Terms clauses 9 and 15). | Spec first, after the Play internal track works. | 24, 23 |
 | NV-Q3 | Does the bottom bar hide while the keyboard is open, to give the composer room? | Keep it visible; revisit on device. | 16 NV-01 |
 | NV-Q4 | Is a gear icon enough to find Settings (AI setup, Health Connect, backup, account deletion), or does Profile also need a labelled row? | Gear only (NV-06), with the Settings screen's own section names. | 16 NV-06, 04 ST-12 |
@@ -86,6 +85,7 @@ subscription later.
 
 | ID | Answer | Landed in |
 |---|---|---|
+| UC-Q1 | Rewrite the "hosted AI" copy per UC-09: delete the two backup notes that name AI credentials, "Hosted AI balance" becomes "Credits" in the app and the preview; add the string-scan test. Folded into the wider copy diet. | [37](37-ui-conventions.md) UC-09, UC-22 |
 | RV-Q4 | Pin both signing certificates and make the pins required: the workflow and preflight fail when `AHAARLY_RELEASE_CERT_SHA256` or `AHAARLY_UPLOAD_CERT_SHA256` is missing or differs. The operator sets both variables from the v0.24.0 digests when it is built. | [11](11-release-and-repo.md) RL-04 |
 | RV-Q5 | No required reviewers on the `production` environment; leave it so. The operator is the only operator, and the environment's tag policy (`main`, `v*.*.*`) already limits who can use the signing secrets. Checked on GitHub 2026-12-20. Add a reviewer if a collaborator joins. | [11](11-release-and-repo.md) RL-04 |
 | RV-Q2 | Moot on 2026-12-20: the first-share note was removed, so no draft waits for an answer and none is lost; every eligible save is queued while sharing is on. | [31](31-packaged-food-capture.md) PK-18; [27](27-shared-food-catalog.md) SC-08 |

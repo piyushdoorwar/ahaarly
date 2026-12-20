@@ -144,3 +144,48 @@ Android app, the UI preview, the site and `/admin` wherever the thing exists.
   UC-11 on Profile and the meal plan, UC-12 labels, UC-17 in Settings and `/admin`, whose
   deletions already use a separate confirm page, and UC-19 Save reasons.)*
 
+
+- UC-22 **Copy diet: a screen explains only what the user needs to decide** (approved 2026-12-20,
+  not built). The operator found small messages in onboarding and Settings that repeat the
+  Terms, narrate the next step or restate what a system dialog already says. The rule: no
+  sentence that repeats Terms or Privacy text, narrates a process ("Next: ..."), restates a
+  system dialog, or duplicates another line on the same screen; a hint is one sentence.
+  **Exempt, and kept:** safety and health disclaimers (allergy note, "no badge does not mean
+  low or safe", "Estimates, not medical advice." under AI estimates, ST/FI label notes), the
+  Health Connect to Anthropic note, the Settings sharing subtitle (PK-19, now the only
+  sharing disclosure, PK-18), destructive-action warnings, and the Terms and privacy pages.
+  The changes, by owner:
+  1. **Onboarding Terms step (ON-04):** remove "Nutrition estimates can be wrong and are not
+     medical advice." and "Your food log, chats and photos stay on this phone...". The heading,
+     the reader, the scroll hint and the tick stay.
+  2. **Welcome (ON-05):** one line on what Ahaarly does, plus the single onboarding
+     "Figures are estimates and are not medical advice." (kept once because PL-Q5 and the Play
+     listing promise it in onboarding). Remove the "Next: a few permissions..." line.
+  3. **Permissions (ON-06):** remove "Android asks for each one in turn. You can say no to any
+     of them." The row reasons stay.
+  4. **Backup step (ON-07):** keep the one Google Drive line; remove "You can change this
+     later in Settings > Backup."; the Backup found row reads "Restore it to this phone, or
+     start fresh. Starting fresh keeps the backup in Drive."
+  5. **Credits step (ON-08):** one line, "Estimates from chat use credits. Logging by hand,
+     My Foods and barcode lookups work without them."; remove "New accounts start with none.
+     If you have a voucher, redeem it now."
+  6. **Done step (ON-10):** remove "Here is where things stand. Anything off can be turned on
+     later in Settings."
+  7. **Backup screen (spec 09):** three notes become one (BK-28). The two notes that name
+     AI credentials ("Your hosted AI credentials are managed by Ahaarly..." and "Hosted AI
+     credentials are not included.") are deleted (UC-09).
+  8. **Credits screen:** remove "Credits are Ahaarly's unit and have no cash value." (Terms
+     and HA-80 carry it).
+  9. **Profile:** remove "Existing notes retained; edits have a 300-character limit."; the
+     counter shows the limit.
+  10. **Attachment sheet:** "Photos and descriptions use AI credits. Saved and manual foods are
+      free." shows only when the account has no usable credits, not on every open.
+  11. **Web contribution review:** keep the "check the source page" line; the sharing line
+      becomes one sentence, "Save and share sends the product details and source URL for
+      review, never photos or your log."
+  12. **UC-09 audit (UC-Q1):** the Settings Credits row fallback "Hosted AI balance" becomes
+      "Credits" in the app and in `ui-preview/views.js`.
+  *(test: a unit test scans app and preview string literals for each removed sentence and for
+  "hosted ai" (UC-09); the attachment-sheet note appears only with zero credits)*
+  Terms impact: none (copy only; every disclosure the Terms or Play listing relies on is
+  kept). Architecture impact: none.

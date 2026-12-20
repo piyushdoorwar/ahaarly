@@ -91,9 +91,10 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
   stores nothing; update flow does not require the scroll; bundled version matches the
   page)*
 
-- ON-05 **Welcome (step 2).** Three short lines: what Ahaarly does (log food and drink
-  with every nutrient Health Connect accepts), that figures are estimates and not medical
-  advice (the ST-16 line, moved here), and what the next steps are. No survey, no profile
+- ON-05 **Welcome (step 2).** Two short lines: what Ahaarly does (log food and drink
+  with every nutrient Health Connect accepts) and that figures are estimates and not medical
+  advice (the ST-16 line, moved here; the only onboarding instance, UC-22). No "what comes
+  next" line. No survey, no profile
   questions, no telemetry text (ON-12). The Profile, targets and food preferences stay
   where they are used (GA-05f is unchanged).
 
@@ -122,9 +123,9 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
   Notification permission is not requested here; it is asked once, when the first drink is saved (DH-28), and the app posts no other notifications. *(test:
   rows reflect granted state; order of requests; Skip asks nothing)*
 
-- ON-07 **Backup (step 4).** One screen explains in two lines that Ahaarly can keep a copy
-  of the food log, chats and photos in the user's own Google Drive, that nothing goes to the
-  Ahaarly server (spec 32), and that it can be changed later in Settings > Backup.
+- ON-07 **Backup (step 4).** One screen explains in one line that Ahaarly can keep a copy
+  of the food log, chats and photos in the user's own Google Drive and that nothing goes to the
+  Ahaarly server (spec 32). It does not point to Settings (UC-22).
   **Back up to Google Drive** opens the Drive consent with the existing authorization code
   path (spec 32, `DriveAuthorization`). After consent:
   - If Drive already holds an Ahaarly backup for this Google account, the screen asks
@@ -137,9 +138,9 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
   and never blocks the setup (LK-24/26). *(test: existing-backup choice; skip leaves backup
   off; failure keeps the step retryable)*
 
-- ON-08 **Credits (step 5).** Two or three short lines: AI estimates use credits, new
-  accounts start with none, and logging by hand, My Foods and barcode lookups work without
-  them (ST-17). Actions: **Redeem voucher** (opens the HA-70a voucher subpage and returns
+- ON-08 **Credits (step 5).** One line: AI estimates use credits, and logging by hand, My
+  Foods and barcode lookups work without them (ST-17); the status line above it says
+  whether the account has credits or a voucher waiting (UC-22). Actions: **Redeem voucher** (opens the HA-70a voucher subpage and returns
   to this step) and **Skip**; in the `play` build **Buy credits** is added when phase 2 of
   24 ships and never appears in the `site` build. The step does not show a balance until
   the account and credits sync has finished: it shows a progress line for up to 10 seconds,
@@ -247,3 +248,8 @@ app; rotation and process death on every step; signing in with a Google account 
 Drive backup and one that has none; slow and offline credits sync; an existing signed-in
 install updating to the build; TalkBack through all six steps; font scale 200%; landscape;
 reduced motion on and off.
+
+- ON-17 **Copy diet (2026-12-20).** Step copy follows UC-22 in [37](37-ui-conventions.md): the
+  Terms step keeps only its heading, reader, scroll hint and tick; the Permissions step has no
+  intro hint beyond the row reasons; the Done step has no "Here is where things stand" hint.
+  *(test: the removed sentences do not appear)*

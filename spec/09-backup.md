@@ -190,6 +190,13 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   OAuth client has no client secret. Google Auth Platform's Data Access settings list
   `drive.appdata` as a non-sensitive scope.
 
+- BK-28 **One note on the Backup screen (2026-12-20, UC-22).** The three notes about automatic
+  backup, restore points and mobile data become one: "Changes back up automatically within
+  minutes when online, on mobile data too after the first backup. Up to five restore points are
+  kept. Ahaarly adds no encryption to backups." The notes that mention AI credentials are
+  deleted (UC-09). The manual JSON export row says only what the file holds: "Chats, saved
+  foods, entries and profile in one JSON file." *(test)*
+
 ## Drive acceptance
 
 - Connect Drive and run **Back up now**. Open **Restore from Drive** and check that the
