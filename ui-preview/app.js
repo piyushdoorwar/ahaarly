@@ -3580,6 +3580,14 @@ connections.addEventListener("change", () => {
 });
 resetButton.addEventListener("click", () => dispatch(["open", "resetDemo"]));
 
+// DC-07a: a font that arrives after the first draw re-wraps the text and changes the page height. A chat that
+// was following the newest message stays at its end instead of opening short of it.
+document.fonts?.addEventListener("loadingdone", () => {
+  if (ui.page !== "day" || ui.dayFollow[state.dayChat] === false) return;
+  const body = app.querySelector(".app:not(.screen-fade-out) .body");
+  if (body) body.scrollTo({ top: body.scrollHeight, behavior: "instant" });
+});
+
 draw();
 
 // LK-53: main screens give a little past their ends and spring back; sheets and dialogs do not.

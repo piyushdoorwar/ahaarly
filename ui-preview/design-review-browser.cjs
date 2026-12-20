@@ -260,7 +260,9 @@ async function run(){
       const ca=chatPage.locator("#app");
       const body=ca.locator(".app:not(.screen-fade-out) .body");
       const atEnd=()=>body.evaluate(e=>e.scrollHeight-e.clientHeight-e.scrollTop<=2);
-      await body.waitFor();assert.equal(await atEnd(),true);
+      // A late font re-wraps the text; sample the position once fonts are in, as the app re-snaps then.
+      await body.waitFor();await chatPage.evaluate(()=>document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))));
+      assert.equal(await atEnd(),true);
       const tab=name=>ca.getByRole("navigation",{name:"Main"}).getByRole("button",{name,exact:true});
       await body.hover();await chatPage.mouse.wheel(0,-500);await chatPage.waitForFunction(()=>document.querySelector("#app .app:not(.screen-fade-out) .body").scrollTop<document.querySelector("#app .app:not(.screen-fade-out) .body").scrollHeight-document.querySelector("#app .app:not(.screen-fade-out) .body").clientHeight-100);
       const position=await body.evaluate(e=>e.scrollTop);
