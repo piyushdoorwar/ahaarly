@@ -126,7 +126,8 @@ async function run(){
     await app.getByRole("button",{name:/Credits/}).first().click();
     await app.getByRole("heading",{name:"Credits",exact:true}).first().waitFor();
     assert.equal(await app.getByText("Available balance",{exact:true}).isVisible(),true);
-    assert.equal(await app.getByText("Credits are Ahaarly's unit and have no cash value.",{exact:true}).isVisible(),true);
+    // UC-22 item 8: the no-cash-value line is in the Terms, not on this screen.
+    assert.equal(await app.getByText("Credits are Ahaarly's unit and have no cash value.",{exact:true}).count(),0);
     assert.ok((await app.getByRole("button",{name:/Redeem voucher/}).first().boundingBox()).height>=48);
     assert.equal(await app.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
     await screenshot("credits-360-light");

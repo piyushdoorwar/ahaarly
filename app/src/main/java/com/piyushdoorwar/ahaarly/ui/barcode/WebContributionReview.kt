@@ -66,7 +66,7 @@ internal fun WebContributionReview(food: MyFood, onBack: () -> Unit, busy: Boole
         text = { Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Text("Check the source page shows the exact barcode, pack and nutrition values. Web results may be outdated or wrong.")
             WebSourceLink(food.sourceUrl, enabled = feedback.enabled)
-            if (feedback.canShare) Text("Save and share sends only the product details, barcode, nutrition and source URL for review. No photos or food log. You can turn sharing off in Settings.")
+            if (feedback.canShare) Text("Save and share sends the product details and source URL for review, never photos or your log.")
             else feedback.unavailable?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             feedback.progress?.let { ActivityStatusLine(it, ActivityStatus.RUNNING) }
             if (attemptedSave && feedback.enabled && saveError != null)

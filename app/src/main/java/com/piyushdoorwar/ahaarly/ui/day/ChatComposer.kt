@@ -112,6 +112,11 @@ internal fun attachmentCapacity(count: Int, hasBarcode: Boolean, enabled: Boolea
     return AttachmentCapacity(reason, enabled && reason == null, enabled && (reason == null || hasBarcode))
 }
 
+internal const val ATTACHMENT_CREDIT_NOTE = "Photos and descriptions use AI credits. Saved and manual foods are free."
+
+/** UC-22: shown only with a known balance of zero or less, not on every open. */
+internal fun attachmentCreditNoteVisible(creditBalance: Long?): Boolean = creditBalance != null && creditBalance <= 0
+
 @Composable
 fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
@@ -278,7 +283,8 @@ fun ChatComposer(
     val closeAttachments: () -> Unit = { attachmentSheet = null }
     when (attachmentSheet) {
         AttachmentSheet.Actions -> CaptureSheet("Add attachment", closeAttachments) {
-            Text("Photos and descriptions use AI credits. Saved and manual foods are free.",
+            // UC-22 item 10: the cost note shows only when the account has no usable credits.
+            if (attachmentCreditNoteVisible(creditBalance)) Text(ATTACHMENT_CREDIT_NOTE,
                 color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodyMedium)
             capacity.reason?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
             AttachmentAction("Take photo", AppIcons.camera, enabled = capacity.canAddPhoto, reason = capacity.reason) {

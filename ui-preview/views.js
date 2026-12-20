@@ -16,6 +16,8 @@ const Ahaarly = (() => {
   const row = (mode, ...children) => node("row", { mode }, children);
   const card = (...children) => node("card", {}, children);
   const statusCard = (...children) => node("structured",{className:"settings-status-card"},children);
+  // BK-28 / UC-22: the one note on the Backup screen, the same text as the app.
+  const BACKUP_NOTE = "Changes back up automatically within minutes when online, on mobile data too after the first backup. Up to five restore points are kept. Ahaarly adds no encryption to backups.";
   const statusHeading = (title,subtitle,action) => node("structured",{className:"settings-status-heading"},[node("structured",{className:"settings-heading-copy"},[t(title,"title"),subtitle&&t(subtitle,"bodyMedium","muted")]),action]);
   const infoNote = text => node("infoNote",{text});
   const disclosure = (label,ui,key,...children) => node("structured",{className:"settings-disclosure"},[
@@ -969,9 +971,8 @@ const Ahaarly = (() => {
     switch (key) {
       case "terms": {
         const f = O.termsFeedback(onb.terms);
+        // UC-22 / ON-17: heading, reader, scroll hint and tick only.
         body = [t("Before you start", "large"),
-          t("Nutrition estimates can be wrong and are not medical advice."),
-          t("Your food log, chats and photos stay on this phone, and in your own Google Drive if you turn on backup."),
           node("termsReader", { read: onb.terms.read }),
           row("auth-links", button("Privacy Policy", onb.terms.pending ? null : open("privacyPolicy"), "text")),
           node("termsCheckbox", { checked: onb.terms.checked, disabled: !f.checkEnabled, action: "onbTermsCheck" }),
@@ -984,14 +985,12 @@ const Ahaarly = (() => {
       case "welcome":
         body = [row("auth-brand", mark(true), t("Welcome to Ahaarly", "large")),
           t("Log what you eat by chatting. Ahaarly turns it into entries with the nutrients Health Connect accepts.", "bodyLarge"),
-          t("Figures are estimates and are not medical advice.", "bodyLarge"),
-          t("Next: a few permissions, an optional backup, and credits. It takes about a minute and you can skip any step.", "bodyMedium", "muted")];
+          t("Figures are estimates and are not medical advice.", "bodyLarge")];
         footer = [go("Continue", ["onbNext"])];
         break;
       case "permissions": {
         const rows = O.permissionRows(onb, healthOk), action = O.permissionAction(onb, healthOk);
         body = [t("Allow what Ahaarly needs", "large"),
-          t("Android asks for each one in turn. You can say no to any of them.", "bodyMedium", "muted"),
           rows.map(r => node("onbRow", { icon: r.icon, title: r.title, reason: r.reason, status: r.status, label: r.label,
             action: busy || r.status === "allowed" || r.status === "unavailable" ? null : ["onbAsk", r.key] })),
           !healthOk && statusLine("Health Connect isn't available on this phone. Logging still works without it.", "waiting"),
@@ -1004,9 +1003,8 @@ const Ahaarly = (() => {
         const b = onb.backup;
         body = [t("Back up to your Google Drive", "large"),
           t("Ahaarly can keep a copy of your food log, chats and photos in your own Google Drive. Nothing goes to the Ahaarly server.", "bodyLarge"),
-          t("You can change this later in Settings > Backup.", "bodyMedium", "muted"),
           b.state === "found" && card(t("Backup found", "title"), t("Latest: 16 Dec 2026 \u00b7 214 entries \u00b7 38 photos", "bodyMedium", "muted"),
-            t("Restore it to bring your log to this phone, or start fresh. Starting fresh leaves the existing backup in Drive.", "bodyMedium")),
+            t("Restore it to this phone, or start fresh. Starting fresh keeps the backup in Drive.", "bodyMedium")),
           (b.state === "on" || b.state === "restored") && statusLine(b.state === "restored" ? "Backup restored and turned on." : "Backup is on.", "done"),
           b.state === "busy" && statusLine("Connecting to Google Drive\u2026", "running"),
           b.error && statusLine(b.error, "failed")];
@@ -1022,7 +1020,6 @@ const Ahaarly = (() => {
         const waiting = c.state === "loaded" && !onb.credits.redeemed ? waitingVouchers(visibleCredits(ui))[0] : null;
         body = [t("AI credits", "large"),
           t("Estimates from chat use credits. Logging by hand, My Foods and barcode lookups work without them.", "bodyLarge"),
-          t("New accounts start with none. If you have a voucher, redeem it now.", "bodyMedium", "muted"),
           waiting ? node("status", { text: "A voucher for " + waiting.credits + " credits is waiting for you.", state: "done", live: true })
             : c.text && node("status", { text: c.text, state: c.state === "loading" ? "running" : c.state === "unavailable" ? "waiting" : "done", live: true })];
         footer = onb.credits.redeemed ? [go("Continue", ["onbDone", "done"])]
@@ -1031,7 +1028,7 @@ const Ahaarly = (() => {
       }
       default:
         // LK-63: the end of setup gets the one small celebration, once on this device.
-        body = [node("structured", { className: "celebration-host" }, [t("You're all set", "large"), node("celebration", { moment: "end_of_setup" })]), t("Here is where things stand. Anything off can be turned on later in Settings.", "bodyMedium", "muted"),
+        body = [node("structured", { className: "celebration-host" }, [t("You're all set", "large"), node("celebration", { moment: "end_of_setup" })]),
           O.doneSummary(onb, healthOk).map(r => node("onbRow", { icon: r.on ? "check" : "info", title: r.label, reason: r.text, status: r.on ? "allowed" : "denied", label: r.on ? "On" : "Off", action: null }))];
         footer = [go("Start logging", ["onbFinish"])];
     }
@@ -1316,7 +1313,7 @@ const Ahaarly = (() => {
       }
       case "settings": return screen("Settings", [
         section("Connections", node("structured", { className: "settings-navigation" }, [
-          link("Credits", waitingVouchers(visibleCredits(ui)).length ? waitingCount(waitingVouchers(visibleCredits(ui)).length) : "Hosted AI balance", go("credits"), "", "dashboard"),
+          link("Credits", waitingVouchers(visibleCredits(ui)).length ? waitingCount(waitingVouchers(visibleCredits(ui)).length) : "Credits", go("credits"), "", "dashboard"),
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
           link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
@@ -1342,8 +1339,7 @@ const Ahaarly = (() => {
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
       case "credits": { const summary = visibleCredits(ui); return screen("Credits", [
-        statusCard(statusHeading("Available balance", summary ? Math.max(0, Math.floor(summary.balanceMicro / 1e6)) + " credits" : "Not loaded"),
-          infoNote("Credits are Ahaarly's unit and have no cash value.")),
+        statusCard(statusHeading("Available balance", summary ? Math.max(0, Math.floor(summary.balanceMicro / 1e6)) + " credits" : "Not loaded")),
         // HA-48: vouchers assigned to this account wait below the balance, each with its own Redeem.
         waitingVouchers(summary).length > 0 && section("Waiting for you", waitingVouchers(summary).map(v =>
           node("structured", { className: "waiting-voucher" }, [
@@ -1524,13 +1520,12 @@ const Ahaarly = (() => {
             // LK-79: after a backup commits, the button comes back with a check that draws itself.
             : ui.backupDone ? node("structured", { className: "backup-done" }, [button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true, "check")])
             : button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true),
-          !s.drivePaused && infoNote("Changes back up automatically, including on mobile data after the first backup.")
-        ] : [t("Back up changes to hidden storage in your Google account within minutes when online. After the first backup, mobile data may be used. Keep up to five restore points.", "bodyMedium", "muted"),
+          !s.drivePaused && infoNote(BACKUP_NOTE)
+        ] : [t(BACKUP_NOTE, "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
         section("Backup files", s.drive && link("Restore from Drive","Replace this phone's data with a Drive backup",ui.busy?null:open("driveList"),"","backup"),
           link("Export backup file","Save a copy of your data",ui.busy?null:["exportBackup"],"","backup"),
-          link("Import backup file","Restore from a file",ui.busy?null:open("importBackup"),"","backup"),
-          infoNote("Your API key stays on this device. Ahaarly adds no encryption to backups."))
+          link("Import backup file","Restore from a file",ui.busy?null:open("importBackup"),"","backup"))
       ], {...opts,className:"settings-subpage"});
       case "usage": {
         // UL-09: credits only, never model names or tokens.
@@ -1608,9 +1603,6 @@ const Ahaarly = (() => {
         const gate=ui.termsGate;if(!gate)return null;const feedback=N.termsFeedback(gate);
         return modal(gate.kind==="updated"?"We have updated our Terms":"Before you start",[
           gate.kind==="updated"&&t("Example version: "+gate.version+" · What changed: clearer explanations of estimates and consent.","bodyMedium","muted"),
-          t("Nutrition estimates can be wrong and are not medical advice."),
-          t("AI features use your own Anthropic key and its charges are yours."),
-          t("Your food log, chats and photos stay on this phone, and your own Google Drive if you turn on sync."),
           row("auth-links",button("Terms of Service",gate.pending?null:open("terms"),"text"),button("Privacy Policy",gate.pending?null:open("privacyPolicy"),"text")),
           node("termsCheckbox",{checked:gate.checked,disabled:gate.pending}),
           feedback.reason&&node("status",{text:feedback.reason,state:gate.pending?"running":gate.error?"failed":"waiting",live:true}),
@@ -1943,7 +1935,7 @@ const Ahaarly = (() => {
           t("Check the source page shows the exact barcode, pack and nutrition values. Web results may be outdated or wrong."),
           t(data.food?.name || "Product", "title"),
           t("Sample citation: " + (data.food?.sourceUrl || "Unavailable"), "label", "muted"),
-          feedback.canShare ? t("Save and share sends only product details, barcode, nutrition and source URL for review. No photos or food log.")
+          feedback.canShare ? t("Save and share sends the product details and source URL for review, never photos or your log.")
             : t(feedback.unavailable, "bodyMedium", "muted"),
           feedback.detail && node("status", {text:feedback.detail,state:feedback.pending ? "running" : "failed",live:true}),
           row("end", button("Back to review", feedback.enabled ? ["close"] : null, "text"),
@@ -2101,7 +2093,7 @@ const Ahaarly = (() => {
         sheetAction("Disconnect Google Drive", open("driveAccount", {}, true), "", { detail: "Keep existing backup copies", danger: true }),
         sheetAction("Delete backups from Drive", open("deleteDrive", {}, true), "", { detail: "Remove Ahaarly's copies from your Drive", danger: true })], "sheet");
       case "backupFile": return modal("Backup file", [
-        t("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.", "bodyMedium", "muted"),
+        t("Chats, saved foods, entries and profile in one JSON file.", "bodyMedium", "muted"),
         button("Export backup", ["exportBackup"], "primary", true), button("Import backup", open("importBackup", {}, true), "secondary", true)], "sheet");
       case "importBackup": return modal("Import backup", [field("Backup file", "backupFile", "", "file"), button("Use sample backup", ["sampleBackup"]), cancel()]);
       case "driveList": {

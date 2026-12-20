@@ -348,7 +348,7 @@ fun ProfileScreen(
                 OutlinedTextField(notes, { notes = it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Anything else") },
                     placeholder = { Text("Usual meal times, preferred portion sizes…") }, minLines = 3, enabled = !action.busy,
                     colors = fieldColors,
-                    supportingText = { Text(if (notes.length > 300) "Existing notes retained; edits have a 300-character limit." else "${notes.length}/300") },
+                    supportingText = { Text("${notes.length}/300") },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
             }
         }

@@ -114,7 +114,7 @@ internal fun SettingsScreen(
                         onCredits,
                         // HA-48: a voucher assigned to this account is named here until it is redeemed.
                         credits.summary?.waitingVouchers?.takeIf { it.isNotEmpty() }?.let { com.piyushdoorwar.ahaarly.core.credits.waitingVouchersLine(it.size) }
-                            ?: credits.summary?.let { "${it.balanceCredits} credits" } ?: credits.error ?: "Hosted AI balance",
+                            ?: credits.summary?.let { "${it.balanceCredits} credits" } ?: credits.error ?: "Credits",
                         icon = AppIcons.dashboard,
                     )
                     AppNavigationRow("Health Connect", onHealthConnect, "What Ahaarly reads and writes", icon = AppIcons.link)

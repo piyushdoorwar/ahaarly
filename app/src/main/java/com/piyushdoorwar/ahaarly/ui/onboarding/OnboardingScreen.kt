@@ -133,9 +133,8 @@ fun OnboardingTermsStep(
             Primary(gate.label, enabled = gate.agreeEnabled, onClick = onAgree)
             Skip("Not now", enabled = !gate.pending) { leave = true }
         }) {
+        // UC-22 / ON-17: the heading, reader, scroll hint and tick only; the Terms say the rest.
         Heading("Before you start")
-        Body("Nutrition estimates can be wrong and are not medical advice.")
-        Body("Your food log, chats and photos stay on this phone, and in your own Google Drive if you turn on backup.")
         TermsReader(onReachedEnd = onRead, modifier = Modifier.weight(1f).fillMaxWidth().heightIn(min = 160.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = gate.checked, onCheckedChange = onChecked, enabled = gate.checkEnabled)
@@ -194,8 +193,8 @@ fun OnboardingScreen(
                 Heading("Welcome to Ahaarly")
             }
             Body("Log what you eat by chatting. Ahaarly turns it into entries with the nutrients Health Connect accepts.")
+            // UC-22: the one onboarding instance of the estimates line (PL-Q5); no "what comes next".
             Body("Figures are estimates and are not medical advice.")
-            Hint("Next: a few permissions, an optional backup, and credits. It takes about a minute and you can skip any step.")
         }
         OnboardingStep.PERMISSIONS -> PermissionsStep(progress, account, vm, signOutAction)
         OnboardingStep.BACKUP -> BackupStep(progress, account, vm, backup, signOutAction, onRestored)
@@ -221,7 +220,6 @@ fun OnboardingScreen(
                     Heading("You're all set")
                     com.piyushdoorwar.ahaarly.ui.components.Celebration(celebrate, Modifier.matchParentSize())
                 }
-                Hint("Here is where things stand. Anything off can be turned on later in Settings.")
                 progress.doneSummary(vm.healthAvailable()).forEach { line ->
                     InfoRow(AppIcons.check.takeIf { line.on } ?: AppIcons.info, line.label, line.text, if (line.on) "On" else "Off", null)
                 }
@@ -287,7 +285,6 @@ private fun PermissionsStep(progress: OnboardingProgress, account: SignedInAccou
             if (action.queue.isNotEmpty()) Skip("Skip for now", enabled = !busy) { vm.advance(StepMark.SKIPPED) }
         }) {
         Heading("Allow what Ahaarly needs")
-        Hint("Android asks for each one in turn. You can say no to any of them.")
         progress.permissionRows(healthAvailable).forEach { row -> PermissionRowView(row, busy) { vm.ask(row.permission) } }
         if (!healthAvailable) {
             StatusLine("Health Connect isn't available on this phone. Logging still works without it.")
@@ -364,15 +361,14 @@ private fun BackupStep(progress: OnboardingProgress, account: SignedInAccount, v
         }) {
         Heading("Back up to your Google Drive")
         Body("Ahaarly can keep a copy of your food log, chats and photos in your own Google Drive. Nothing goes to the Ahaarly server.")
-        Hint("You can change this later in Settings > Backup.")
         if (!backup.driveAvailable) StatusLine("Google Drive backup needs Google Play services.")
         if (counts != null) {
             InfoRow(AppIcons.backup, "Backup found",
                 "${counts.entries} entries, ${counts.days} days, ${counts.foods} saved foods, ${counts.chats} chats", "", null)
             Hint("Restoring replaces this phone's data with this backup.")
         } else if (found) {
-            InfoRow(AppIcons.backup, "Backup found", "Restore it to bring your log to this phone, or start fresh. " +
-                "Starting fresh leaves the existing backup in Drive.", "", null)
+            InfoRow(AppIcons.backup, "Backup found", "Restore it to this phone, or start fresh. " +
+                "Starting fresh keeps the backup in Drive.", "", null)
         }
         if (on) StatusLine(if (progress.backup == BackupResult.RESTORED) "Backup restored and turned on." else "Backup is on.")
         state.progress?.let { StatusLine(it) }
@@ -410,7 +406,6 @@ private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, s
         }) {
         Heading("AI credits")
         Body("Estimates from chat use credits. Logging by hand, My Foods and barcode lookups work without them.")
-        Hint("New accounts start with none. If you have a voucher, redeem it now.")
         StatusLine(text)
     }
 }

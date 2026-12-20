@@ -201,7 +201,7 @@ fun BackupScreen(
                             }
                         }
                         if (current != null && INCREMENTAL_BACKUP_ENABLED && !accessRemoved) {
-                            SettingsInfoNote("Changes back up automatically, including on mobile data after the first backup.")
+                            SettingsInfoNote(BACKUP_NOTE)
                         }
                     }
                     disconnectPending -> {
@@ -209,8 +209,7 @@ fun BackupScreen(
                         TextButton(onClick = { vm.openDriveAction(account, DriveDestructiveAction.DISCONNECT) }, enabled = !state.busy) { Text("Disconnect") }
                     }
                     else -> {
-                        Text(if (INCREMENTAL_BACKUP_ENABLED)
-                            "Back up changes to hidden storage in your Google account within minutes when online. After the first backup, mobile data may be used. Keep up to five restore points."
+                        Text(if (INCREMENTAL_BACKUP_ENABLED) BACKUP_NOTE
                             else "Keep up to five backups in hidden storage in your Google account. Restore them here.",
                             color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         PrimaryButton(onClick = { vm.connectDrive(account) }, modifier = Modifier.fillMaxWidth(),
@@ -233,7 +232,6 @@ fun BackupScreen(
                 AppNavigationRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                     detail = "Restore from a file", icon = AppIcons.backup, enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
                 if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                SettingsInfoNote("Your hosted AI credentials are managed by Ahaarly and are not included in backups. Ahaarly adds no encryption to backups.")
             }
         }
         if (state.busy && !state.driveBackup && state.counts == null && driveAction == null) item {
@@ -467,6 +465,13 @@ private fun BackupProgressControl(progress: BackupTransferProgress, complete: Bo
 }
 
 
+/** BK-28 / UC-22: the one note on the Backup screen; nothing about AI credentials (UC-09). */
+internal const val BACKUP_NOTE = "Changes back up automatically within minutes when online, on mobile data too after the " +
+    "first backup. Up to five restore points are kept. Ahaarly adds no encryption to backups."
+
+/** BK-28: the manual export says only what the file holds. */
+internal const val BACKUP_FILE_NOTE = "Chats, saved foods, entries and profile in one JSON file."
+
 /** PL-26: the same file action UI is exercised with a local export destination in smoke tests. */
 @Composable
 internal fun BackupFileOptions(canRestore: Boolean, onDismiss: () -> Unit,
@@ -474,7 +479,7 @@ internal fun BackupFileOptions(canRestore: Boolean, onDismiss: () -> Unit,
     val colors = LocalAhaarlyColors.current
     ActionSheet(onDismiss = onDismiss) {
         Column(Modifier.padding(horizontal = AhaarlySpacing.xl), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-            Text("Chats, saved foods, entries, and profile in one JSON file. Hosted AI credentials are not included.",
+            Text(BACKUP_FILE_NOTE,
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             PrimaryButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
             OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth(), enabled = canRestore) { Text("Import backup") }

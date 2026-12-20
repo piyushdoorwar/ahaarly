@@ -88,7 +88,6 @@ private fun CreditsSummaryContent(
         SettingsStatusCard {
             Text("Available balance", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             Text("${summary.balanceCredits} credits", style = MaterialTheme.typography.headlineMedium)
-            SettingsInfoNote("Credits are Ahaarly's unit and have no cash value.")
             if (state.error != null) {
                 Text(state.error, color = colors.warning, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Retry") }

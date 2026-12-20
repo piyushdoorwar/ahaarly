@@ -17,7 +17,8 @@ test("HA-15 HA-70 Settings replaces AI setup with Credits and shows the prominen
    "Credit lots","Expires 15 Jan 2027","125.00 credits","Usage"]) {
    assert.ok(page.some(node=>node.text===label||node.label===label||node.title===label),`missing ${label}`);
  }
- assert.ok(page.some(node=>typeof node.text==="string"&&node.text.includes("no cash value")));
+ // UC-22 item 8: the Terms and HA-80 carry the no-cash-value line, not this screen.
+ assert.ok(!page.some(node=>typeof node.text==="string"&&node.text.includes("no cash value")));
  assert.ok(page.some(node=>typeof node.text==="string"&&node.text.includes("Resets at 12:00 AM IST")));
 });
 
