@@ -424,7 +424,7 @@ for (const form of document.querySelectorAll("form[data-ai-apply]")) {
   const tick = form.querySelector("[data-ai-same-product]");
   if (!tick) continue;
   const sync = () => {
-    for (const box of form.querySelectorAll("tr[data-ai-doubtful] input[name='apply']")) {
+    for (const box of form.querySelectorAll("tr[data-ai-doubtful] input[name='apply'], [data-ai-source-link][data-ai-doubtful] input[name='sourceLink']")) {
       box.disabled = !tick.checked;
       if (!tick.checked) box.checked = false;
     }

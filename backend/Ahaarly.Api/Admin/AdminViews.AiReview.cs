@@ -50,7 +50,8 @@ internal static partial class AdminViews
             ? Notice("An earlier AI check read a previous version of this draft. It is stale and cannot be applied. Run the check again.", "info", "schedule")
             : "";
         var result = check is null ? "" : check.Outcome == "ok" && AiCheckResult.Read(check.Result) is { } found
-            ? AiResult(found, check, queue.Link($"/admin/review/{barcode}/apply/{check.Id}"))
+            ? AiResult(found, check, queue.Link($"/admin/review/{barcode}/apply/{check.Id}"),
+                ProductRules.Read(draft.Document).SourceUrl)
             : check.Outcome == "pending" ? Notice("The last check has no confirmed result. Reload before explicitly starting another check; it may already have used your key.", "info", "schedule")
             : Notice("The last check failed: " + (check.Failure ?? "unknown reason."), "error");
         var meta = check is null ? "" : check.Outcome == "pending" ? $"""<p class="ai-check-meta" data-ai-check-meta>{H(check.Model)} · Usage unconfirmed · {Date(check.CheckedAt)}</p>""" : $"""<p class="ai-check-meta" data-ai-check-meta>{H(check.Model)} · {check.InputTokens.ToString("N0", CultureInfo.InvariantCulture)} input and {check.OutputTokens.ToString("N0", CultureInfo.InvariantCulture)} output tokens · {check.Searches} web search(es) · {(check.CostEstimate is { } cost ? "about US$" + cost.ToString("0.####", CultureInfo.InvariantCulture) : "no price configured for this model")} · {Date(check.CheckedAt)}</p>""";
@@ -66,7 +67,7 @@ internal static partial class AdminViews
             """;
     }
 
-    private static string AiResult(AiCheckResult result, AdminAiCheck check, string applyAction)
+    private static string AiResult(AiCheckResult result, AdminAiCheck check, string applyAction, string? currentLink = null)
     {
         var (tone, icon, label) = result.Identity.SameProduct switch
         {
@@ -77,23 +78,50 @@ internal static partial class AdminViews
         var identity = $"""<p data-ai-identity="{H(result.Identity.SameProduct)}">{Badge(tone, icon, label)} <span>{H(result.Identity.Reason)}</span></p>""";
         var flags = result.Flags.Length == 0 ? """<p class="review-flags-empty">Claude raised no flags.</p>""" :
             $"""<ul class="review-flags">{string.Join("", result.Flags.Select(flag => FlagItem(new ReviewFlag(flag.Field, flag.Severity, flag.Reason, "claude"))))}</ul>""";
-        var doubtful = result.Suggestions.Any(suggestion => AdminAiEndpoints.NeedsIdentityTick(result, suggestion));
+        var linkDoubtful = result.Reference is { } proposed && AdminAiEndpoints.NeedsIdentityTick(result, proposed);
+        var doubtful = linkDoubtful || result.Suggestions.Any(suggestion => AdminAiEndpoints.NeedsIdentityTick(result, suggestion));
         var tick = doubtful
             ? """<label class="ai-same-product"><input type="checkbox" name="sameProduct" value="yes" data-ai-same-product> Same product, checked by me</label>"""
             : "";
         var applied = check.AppliedAt is { } when
-            ? $"""<p class="ai-check-meta" data-ai-applied>{check.Applied} {(check.Applied == 1 ? "value was" : "values were")} applied from this check on {Date(when)}.</p>"""
+            ? $"""<p class="ai-check-meta" data-ai-applied>{check.Applied} {(check.Applied == 1 ? "item was" : "items were")} applied from this check on {Date(when)}.</p>"""
             : "";
-        var suggestions = result.Suggestions.Length == 0 ? "<p>No values from cited pages.</p>" : $"""
-            <form method="post" action="{H(applyAction)}" data-ai-apply>
+        var table = result.Suggestions.Length == 0 ? "<p>No values from cited pages.</p>" : $"""
             <div class="scroll"><table class="ai-suggestions"><thead><tr><th scope="col">Apply</th><th scope="col">Field</th><th scope="col">Draft</th><th scope="col">Page shows</th><th scope="col">Cited page</th></tr></thead>
             <tbody>{string.Join("", result.Suggestions.Select((suggestion, index) => AiSuggestionRow(suggestion, index, AdminAiEndpoints.NeedsIdentityTick(result, suggestion))))}</tbody></table></div>
+            """;
+        var link = result.Reference is { } reference ? AiSourceLinkRow(reference, currentLink, linkDoubtful) : "";
+        var suggestions = result.Suggestions.Length == 0 && result.Reference is null ? table : $"""
+            <form method="post" action="{H(applyAction)}" data-ai-apply>
+            {table}{link}
             <div class="actions">{tick}<button type="submit">Apply selected</button><span class="ai-check-left">Creates a new draft revision. It never approves.</span></div>
             </form>{applied}
             """;
         var dropped = result.Dropped == 0 ? "" :
             $"""<p class="ai-check-dropped">{result.Dropped} item(s) from Claude were dropped because they had no searched page, no quote, an unknown field or a value out of range.</p>""";
         return identity + flags + suggestions + dropped;
+    }
+
+    // AV-23: Save as source link, off by default, beside the draft's current link; it replaces
+    // that link when applied, and it is greyed like a doubtful value until the operator's tick.
+    private static string AiSourceLinkRow(AiReference reference, string? currentLink, bool doubtful)
+    {
+        var barcode = reference.BarcodeOnPage switch
+        {
+            "same" => "Page shows the same barcode.",
+            "different" => "Page shows a different barcode.",
+            _ => "Page does not show the barcode.",
+        };
+        var current = currentLink is { Length: > 0 }
+            ? $"""Current link: <a href="{H(currentLink)}" target="_blank" rel="noopener noreferrer">{H(Host(currentLink))}</a>. Applying replaces it."""
+            : "This draft has no source link.";
+        return $"""
+            <div class="ai-source-link{(doubtful ? " ai-doubtful" : "")}" data-ai-source-link{(doubtful ? " data-ai-doubtful" : "")}>
+            <label><input type="checkbox" name="sourceLink" value="yes"{(doubtful ? " disabled" : "")}> Save as source link</label>
+            <a href="{H(reference.Url)}" target="_blank" rel="noopener noreferrer">{H(Host(reference.Url))}</a>
+            <small>{H(barcode)} {current} The product's source stays as it is.</small>{(doubtful ? "<small>This page may show a different product. Tick Same product, checked by me, to select it.</small>" : "")}
+            </div>
+            """;
     }
 
     private static string AiSuggestionRow(AiSuggestion suggestion, int index, bool doubtful)

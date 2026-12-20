@@ -246,8 +246,12 @@ internal static class AdminAiEndpoints
         var form = http.Request.HasFormContentType ? await http.Request.ReadFormAsync(ct) : null;
         var picked = (form?["apply"].ToArray() ?? []).Select(value => int.TryParse(value, out var index) ? index : -1)
             .Distinct().ToArray();
-        if (picked.Length == 0)
-            return AdminViews.AiCheckProblem("Select at least one value to apply.", 400, back);
+        // AV-23: the cited page as source link can be applied with or without values.
+        var link = form?["sourceLink"].ToString() == "yes" ? result.Reference : null;
+        if (form?["sourceLink"].ToString() == "yes" && link is null)
+            return AdminViews.AiCheckProblem("This AI check proposed no source link. Reload the draft and select again.", 400, back);
+        if (picked.Length == 0 && link is null)
+            return AdminViews.AiCheckProblem("Select at least one value or the source link to apply.", 400, back);
         if (picked.Any(index => index < 0 || index >= result.Suggestions.Length))
             return AdminViews.AiCheckProblem("Reload the draft and select the values again.", 400, back);
         var chosen = picked.Select(index => result.Suggestions[index]).ToArray();
@@ -255,10 +259,12 @@ internal static class AdminAiEndpoints
             return AdminViews.AiCheckProblem("Select one value per field.", 400, back);
         var confirmed = form?["sameProduct"].ToString() == "yes";
         var doubtful = chosen.Where(suggestion => NeedsIdentityTick(result, suggestion)).ToArray();
-        if (doubtful.Length > 0 && !confirmed)
+        var doubtfulLink = link is not null && NeedsIdentityTick(result, link);
+        if ((doubtful.Length > 0 || doubtfulLink) && !confirmed)
             return AdminViews.AiCheckProblem("Some selected values may come from a different product. Tick Same product, checked by me, if you checked that they match.", 400, back);
         // AV-14: re-check the citation on the stored record before anything is written.
-        if (chosen.Any(suggestion => string.IsNullOrWhiteSpace(suggestion.Quote) || !ProductRules.AllowedSourceUrl(suggestion.Url)))
+        if (chosen.Any(suggestion => string.IsNullOrWhiteSpace(suggestion.Quote) || !ProductRules.AllowedSourceUrl(suggestion.Url)) ||
+            link is not null && !ProductRules.AllowedSourceUrl(link.Url))
             return AdminViews.AiCheckProblem("Only values with a cited page and a quote can be applied.", 400, back);
 
         var current = ProductRules.Read(draft.Document);
@@ -266,7 +272,12 @@ internal static class AdminAiEndpoints
         foreach (var suggestion in chosen)
             nutrients[suggestion.Field] = suggestion.Value;
         var errors = new Dictionary<string, string>();
-        var product = ProductRules.Validate(current with { Nutrients = nutrients }, errors);
+        // AV-23: the link never changes source; a label_photo draft stays label_photo and gains it.
+        var product = ProductRules.Validate(current with
+        {
+            Nutrients = nutrients,
+            SourceUrl = link?.Url ?? current.SourceUrl,
+        }, errors);
         if (errors.Count > 0)
             return AdminViews.AiCheckProblem("The draft would not be valid with these values: " +
                 string.Join(" ", errors.Values.Distinct()), 400, back);
@@ -274,10 +285,13 @@ internal static class AdminAiEndpoints
         var applied = chosen.ToDictionary(suggestion => suggestion.Field, suggestion => new FieldSource(suggestion.Url, today),
             StringComparer.Ordinal);
         var reason = $"AI check: {chosen.Length} {(chosen.Length == 1 ? "field" : "fields")} from cited pages" +
-            (doubtful.Length > 0 ? "; same product, checked by operator" : "");
+            (link is null ? "" : current.SourceUrl is { Length: > 0 } old && old != link.Url
+                ? $"; source link corrected from {old} to {link.Url}" : $"; source link set to {link.Url}") +
+            (doubtful.Length > 0 || doubtfulLink ? "; same product, checked by operator" : "");
         try
         {
-            await catalog.ReviseDraftAsync(barcode, draft.Id, product, reason, AdminAccess.Actor(http), "admin", ct, applied, check.Id);
+            await catalog.ReviseDraftAsync(barcode, draft.Id, product, reason, AdminAccess.Actor(http), "admin", ct, applied, check.Id,
+                sourceLinkApplied: link is not null);
         }
         catch (CatalogConflict conflict)
         {
@@ -293,6 +307,10 @@ internal static class AdminAiEndpoints
     /// <summary>AV-15: a suggestion from a page that may show another product needs the tick.</summary>
     internal static bool NeedsIdentityTick(AiCheckResult result, AiSuggestion suggestion) =>
         result.Identity.SameProduct != "yes" || suggestion.BarcodeOnPage == "different";
+
+    /// <summary>AV-23 with AV-15: the proposed source link needs the same tick.</summary>
+    internal static bool NeedsIdentityTick(AiCheckResult result, AiReference reference) =>
+        result.Identity.SameProduct != "yes" || reference.BarcodeOnPage == "different";
 
     // AV-06: moves through the filtered queue one unchecked (or stale) product group at a time.
     private static async Task<IResult> NextUnchecked(HttpContext http, CatalogDb db, ProductCatalog catalog,

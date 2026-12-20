@@ -23,7 +23,7 @@ internal static class CatalogMcp
           "ingredients":{"type":["string","null"],"maxLength":5000},
           "fssaiLicense":{"type":["string","null"],"pattern":"^[0-9]{14}$"},
           "source":{"type":"string","enum":["label_photo","web_search"]},
-          "sourceUrl":{"type":["string","null"],"maxLength":2048,"description":"Required HTTPS brand or retailer page for web_search."},
+          "sourceUrl":{"type":["string","null"],"maxLength":2048,"description":"Required HTTPS brand or retailer page for web_search; an optional source link for label_photo."},
           "barcodeMatch":{"enum":["matched","not_seen",null]},
           "labelReader":{"enum":["ocr_rules","claude_text","claude_image",null]},
           "appVersion":{"type":["string","null"],"maxLength":40}

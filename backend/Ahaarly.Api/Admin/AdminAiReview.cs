@@ -14,7 +14,11 @@ internal sealed record AiSuggestion(string Field, decimal Value, string Kind, de
 
 internal sealed record AiIdentity(string SameProduct, string Reason);
 
-internal sealed record AiCheckResult(AiFlag[] Flags, AiSuggestion[] Suggestions, AiIdentity Identity, int Dropped)
+/// <summary>AV-23: the one cited page that best shows the same product, proposed as the source link.</summary>
+internal sealed record AiReference(string Url, string BarcodeOnPage);
+
+internal sealed record AiCheckResult(AiFlag[] Flags, AiSuggestion[] Suggestions, AiIdentity Identity, int Dropped,
+    AiReference? Reference = null)
 {
     internal static AiCheckResult? Read(string? json) =>
         json is null ? null : JsonSerializer.Deserialize<AiCheckResult>(json, ProductRules.Json);
@@ -48,7 +52,7 @@ internal static class AdminAiReview
           "input_schema": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["flags", "suggestions", "identity"],
+            "required": ["flags", "suggestions", "identity", "reference"],
             "properties": {
               "flags": {
                 "type": "array",
@@ -91,6 +95,16 @@ internal static class AdminAiReview
                   "sameProduct": { "type": "string", "enum": ["yes", "no", "unsure"], "description": "Whether the cited pages show the same brand, name, variant and pack size." },
                   "reason": { "type": "string", "description": "One short sentence." }
                 }
+              },
+              "reference": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["url", "barcodeOnPage"],
+                "description": "The one page that best shows this exact product, even if it shows no new value.",
+                "properties": {
+                  "url": { "type": "string", "description": "The https URL exactly as the web search returned it, or an empty string when no searched page shows this exact product." },
+                  "barcodeOnPage": { "type": "string", "enum": ["same", "different", "not_shown"] }
+                }
               }
             }
           }
@@ -114,6 +128,7 @@ internal static class AdminAiReview
             1. Flag values that look wrong: impossible combinations, energy that does not match 4 kcal per gram of protein and carbohydrate and 9 per gram of fat, a value that looks per serving instead of per 100, a unit slip, or a name or brand that does not fit the ingredients.
             2. Use web_search to find the brand's or a retailer's page for this exact product (same brand, name, variant and pack size). Propose a value for a missing nutrient only when such a page shows it.
             3. Where such a page shows a value that differs from the draft, propose that value too.
+            4. As reference, give the one page web_search returned that best shows this exact product, even when it shows no new value. Give an empty url when no page does.
 
             Rules:
             - Every suggestion needs a URL that web_search returned and the exact text quoted from that page. Never propose a value from memory or from a page you did not get from web_search. A value without a page can only be a flag.
@@ -272,7 +287,18 @@ internal static class AdminAiReview
             Text(who, "sameProduct") is { } same and ("yes" or "no" or "unsure")
             ? new AiIdentity(same, Short(Text(who, "reason"), MaxReason) ?? "")
             : new AiIdentity("unsure", "Claude did not say whether the pages show the same product.");
-        return new([.. flags], [.. suggestions], identity, dropped);
+        // AV-23: the reference is held to the same URL rule as a suggestion (AV-14) and needs no quote.
+        AiReference? reference = null;
+        if (review.TryGetProperty("reference", out var cited) && cited.ValueKind == JsonValueKind.Object &&
+            Text(cited, "url")?.Trim() is { Length: > 0 } link)
+        {
+            if (searchedUrls.Contains(link) && Uri.TryCreate(link, UriKind.Absolute, out var page) && page.Scheme == "https" &&
+                ProductRules.AllowedSourceUrl(link) && link.Length <= 2048)
+                reference = new(link, Text(cited, "barcodeOnPage") is { } mark and ("same" or "different") ? mark : "not_shown");
+            else
+                dropped++;
+        }
+        return new([.. flags], [.. suggestions], identity, dropped, reference);
 
         AiSuggestion? Suggestion(JsonElement item)
         {

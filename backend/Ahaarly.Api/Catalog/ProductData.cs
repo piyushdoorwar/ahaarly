@@ -73,8 +73,7 @@ internal static class ProductRules
         var url = Field("sourceUrl", product.SourceUrl, 2048, product.Source == "web_search");
         if (url is not null && !AllowedSourceUrl(url))
             errors["sourceUrl"] = "Enter a public HTTPS product page from the brand or retailer.";
-        if (url is not null && product.Source == "label_photo")
-            errors["sourceUrl"] = "Leave the page URL blank for a label photo.";
+        // AV-23: a label_photo row may carry an optional source link; it never changes source.
         var licence = Field("fssaiLicense", product.FssaiLicense, 14);
         if (licence is not null && (licence.Length != 14 || !licence.All(char.IsAsciiDigit)))
             errors["fssaiLicense"] = "Enter the 14 digits printed on the label.";

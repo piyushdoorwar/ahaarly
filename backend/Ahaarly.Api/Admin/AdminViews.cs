@@ -293,7 +293,7 @@ internal static partial class AdminViews
                     </details>
                 </section>
                 <section class="panel editor-section" aria-labelledby="editor-source"><h2 id="editor-source">Product source</h2><p>Record where the values came from and retain the available capture evidence.</p>
-                    <div class="fields">{source}{Field("sourceUrl", "Source page URL", 2048, "Required for a cited web page")}</div>
+                    <div class="fields">{source}{Field("sourceUrl", "Source page URL", 2048, "Required for a cited web page; optional for a label photo")}</div>
                     <details {(new[] { "barcodeMatch", "labelReader", "appVersion" }.Any(key =>
                         errors?.ContainsKey(key) == true || !string.IsNullOrEmpty(fields.GetValueOrDefault(key))) ? "open" : "")}>
                         <summary>Capture details</summary><div class="fields">{match}{reader}{Field("appVersion", "App version", 40)}</div>

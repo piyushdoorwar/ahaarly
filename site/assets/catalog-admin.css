@@ -294,6 +294,10 @@ main:has([data-review-queue]) [data-action-receipt] { position: sticky; top: 0; 
 .ai-suggestions tr.ai-doubtful { color: var(--muted); }
 .ai-suggestions small { display: block; color: var(--muted); }
 .ai-same-product { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.ai-source-link { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-s); width: 100%; }
+.ai-source-link label { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; }
+.ai-source-link small { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
+.ai-source-link.ai-doubtful { color: var(--muted); }
 .change-summary { font-weight: 600; color: var(--accent); margin-top: var(--space-s); }
 .review-workspace .facts .changed { box-shadow: inset 3px 0 var(--accent); }
 .field-change-label { display: block; color: var(--accent); font-weight: 600; font-size: 11px; }

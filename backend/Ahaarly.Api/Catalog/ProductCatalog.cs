@@ -234,7 +234,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
 
     internal async Task<Guid> ReviseDraftAsync(string barcode, Guid id, ProductData product,
         string reason, string actor, string channel, CancellationToken cancellation,
-        IReadOnlyDictionary<string, FieldSource>? applied = null, Guid? aiCheckId = null)
+        IReadOnlyDictionary<string, FieldSource>? applied = null, Guid? aiCheckId = null, bool sourceLinkApplied = false)
     {
         await using var transaction = await LockAsync([barcode], cancellation);
         var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
@@ -245,10 +245,12 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
             var latest = await database.AiChecks.AsNoTracking().Where(row => row.DraftId == id && row.Barcode == barcode)
                 .OrderByDescending(row => row.CheckedAt).ThenByDescending(row => row.Id)
                 .Select(row => row.Id).FirstOrDefaultAsync(cancellation);
-            if (check is null || check.Outcome != "ok" || check.AppliedAt != null || latest != checkId || applied is not { Count: > 0 })
+            if (check is null || check.Outcome != "ok" || check.AppliedAt != null || latest != checkId ||
+                (applied?.Count ?? 0) == 0 && !sourceLinkApplied)
                 throw new CatalogConflict("This AI check is stale or already applied. Reload the draft before continuing.");
+            // AV-23: the receipt counts the source link as one applied item; fieldSources stay per nutrient.
             check.AppliedAt = time.GetUtcNow();
-            check.Applied = applied.Count;
+            check.Applied = (applied?.Count ?? 0) + (sourceLinkApplied ? 1 : 0);
         }
         if (draft.Action == "retire")
             throw new CatalogConflict("Retirement drafts have no editable product fields.");

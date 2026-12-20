@@ -15,6 +15,7 @@ public sealed class AdminAiCheckTests
 {
     private const string Brand = "https://brand.example.com/masala-chana";
     private const string Shop = "https://shop.example.in/p/masala-chana";
+    internal const string ShopUrl = Shop;
     private const string Second = "08901234567890";
 
     [Fact]
@@ -333,10 +334,13 @@ public sealed class AdminAiApplyTests
          ], "identity": {"sameProduct": "{{{identity}}}", "reason": "Checked name, brand and size."}}
         """);
 
-    private static async Task<(TestOrigin Harness, HttpClient Admin, CatalogDraft Draft, AdminAiCheck Check)> CheckedAsync(
-        CatalogAdminTests.AccessIssuer keys, string identity)
+    private static Task<(TestOrigin Harness, HttpClient Admin, CatalogDraft Draft, AdminAiCheck Check)> CheckedAsync(
+        CatalogAdminTests.AccessIssuer keys, string identity) => CheckedWithAsync(keys, TwoValues(identity));
+
+    private static async Task<(TestOrigin Harness, HttpClient Admin, CatalogDraft Draft, AdminAiCheck Check)> CheckedWithAsync(
+        CatalogAdminTests.AccessIssuer keys, JsonElement review)
     {
-        var anthropic = new FakeAnthropic { Review = _ => Task.FromResult(AdminAiCheckTests.Reply(TwoValues(identity))) };
+        var anthropic = new FakeAnthropic { Review = _ => Task.FromResult(AdminAiCheckTests.Reply(review)) };
         var harness = await OriginAsync(keys, Configured(), anthropic.Register);
         var admin = AdminAiReviewTests.Admin(harness, keys.Token());
         Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, Settings, SaveKey())).StatusCode);
@@ -507,5 +511,110 @@ public sealed class AdminAiApplyTests
         var added = ProductFieldSources.Carry(before with { FieldSources = forged }, null, newDraft: true,
             new Dictionary<string, FieldSource> { ["fiber_g"] = cited });
         Assert.Equal(["fiber_g"], added.FieldSources!.Keys);
+    }
+
+    private static JsonElement LinkOnly(string identity, string barcode = "same", string url = "SHOP") => AdminAiCheckTests.Review($$$"""
+        {"flags": [], "suggestions": [],
+         "identity": {"sameProduct": "{{{identity}}}", "reason": "Checked name, brand and size."},
+         "reference": {"url": "{{{url}}}", "barcodeOnPage": "{{{barcode}}}"}}
+        """);
+
+    [Fact]
+    public void AV_23_reference_must_be_a_searched_https_page_and_needs_no_quote()
+    {
+        var searched = new HashSet<string>(StringComparer.Ordinal) { Brand };
+        var product = CatalogFixtures.Product;
+        var kept = AdminAiReview.Validate(product, LinkOnly("yes", url: "BRAND"), searched);
+        Assert.Equal(new AiReference(Brand, "same"), kept.Reference);
+        Assert.Equal(0, kept.Dropped);
+
+        var unsearched = AdminAiReview.Validate(product, LinkOnly("yes"), searched);
+        Assert.Null(unsearched.Reference);
+        Assert.Equal(1, unsearched.Dropped);
+
+        var none = AdminAiReview.Validate(product, LinkOnly("yes", url: ""), searched);
+        Assert.Null(none.Reference);
+        Assert.Equal(0, none.Dropped);
+
+        // Older stored results have no reference and still read.
+        Assert.Null(AiCheckResult.Read("""{"flags":[],"suggestions":[],"identity":{"sameProduct":"yes","reason":""},"dropped":0}""")!.Reference);
+        Assert.Contains("\"reference\"", AdminAiReview.ToolJson);
+    }
+
+    [Fact]
+    public void AV_23_SC_07_a_label_photo_draft_may_carry_an_https_source_link()
+    {
+        var errors = new Dictionary<string, string>();
+        var product = ProductRules.Validate(CatalogFixtures.Product with { SourceUrl = Brand }, errors);
+        Assert.Empty(errors);
+        Assert.Equal("label_photo", product.Source);
+        Assert.Equal(Brand, product.SourceUrl);
+
+        errors.Clear();
+        ProductRules.Validate(CatalogFixtures.Product with { SourceUrl = "http://brand.example.com/p" }, errors);
+        Assert.True(errors.ContainsKey("sourceUrl"));
+    }
+
+    [Fact]
+    public async Task AV_23_save_as_source_link_alone_sets_the_link_and_keeps_label_photo()
+    {
+        using var keys = new CatalogAdminTests.AccessIssuer();
+        var (harness, admin, _, check) = await CheckedWithAsync(keys, LinkOnly("yes"));
+        await using var _h = harness;
+        using var _a = admin;
+
+        var html = await admin.GetStringAsync(Page);
+        Assert.Contains("data-ai-source-link", html);
+        Assert.Contains("name=\"sourceLink\" value=\"yes\">", html);
+        Assert.Contains("This draft has no source link.", html);
+        Assert.DoesNotContain("data-ai-same-product", html);
+
+        using (var applied = await ApplyAsync(admin, check.Id, "sourceLink=yes"))
+            Assert.Equal(HttpStatusCode.Found, applied.StatusCode);
+        Guid revisionId;
+        await using (var scope = harness.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var revision = await db.Drafts.AsNoTracking().SingleAsync(row => row.ReviewedAt == null);
+            revisionId = revision.Id;
+            var product = ProductRules.Read(revision.Document);
+            Assert.Equal("label_photo", product.Source);
+            Assert.Equal(AdminAiCheckTests.ShopUrl, product.SourceUrl);
+            Assert.Null(product.FieldSources);
+            Assert.Equal($"AI check: 0 fields from cited pages; source link set to {AdminAiCheckTests.ShopUrl}", revision.Reason);
+            Assert.Equal(1, (await db.AiChecks.AsNoTracking().SingleAsync()).Applied);
+        }
+
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, $"{Page}/approve/{revisionId}", [])).StatusCode);
+        await using (var scope = harness.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var published = ProductRules.Read((await db.Products.AsNoTracking().SingleAsync()).Document);
+            Assert.Equal("label_photo", published.Source);
+            Assert.Equal(AdminAiCheckTests.ShopUrl, published.SourceUrl);
+        }
+    }
+
+    [Fact]
+    public async Task AV_23_AV_15_a_link_from_a_page_that_may_show_another_product_needs_the_tick()
+    {
+        using var keys = new CatalogAdminTests.AccessIssuer();
+        var (harness, admin, _, check) = await CheckedWithAsync(keys, LinkOnly("yes", barcode: "different"));
+        await using var _h = harness;
+        using var _a = admin;
+
+        var html = await admin.GetStringAsync(Page);
+        Assert.Contains("data-ai-same-product", html);
+        Assert.Contains("name=\"sourceLink\" value=\"yes\" disabled>", html);
+        using (var refused = await ApplyAsync(admin, check.Id, "sourceLink=yes"))
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        using (var nothing = await ApplyAsync(admin, check.Id))
+            Assert.Equal(HttpStatusCode.BadRequest, nothing.StatusCode);
+        using (var ticked = await ApplyAsync(admin, check.Id, "sourceLink=yes", "sameProduct=yes"))
+            Assert.Equal(HttpStatusCode.Found, ticked.StatusCode);
+        await using var scope = harness.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var revision = await db.Drafts.AsNoTracking().SingleAsync(row => row.ReviewedAt == null);
+        Assert.EndsWith("; same product, checked by operator", revision.Reason);
     }
 }
