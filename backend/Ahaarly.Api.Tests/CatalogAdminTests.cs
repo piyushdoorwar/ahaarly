@@ -803,7 +803,7 @@ public sealed class CatalogAdminTests
         });
         var reviewHtml = await operatorClient.GetStringAsync(ReviewUrl);
         Assert.Contains("Previously 120", reviewHtml);
-        Assert.Contains("data-review-baseline", reviewHtml);
+        Assert.Contains("data-review-current", reviewHtml);
         Assert.Contains("data-review-proposal", reviewHtml);
         Assert.Contains("Decision for MCP proposal, draft", reviewHtml);
         Assert.Contains("review-decision-context", reviewHtml);

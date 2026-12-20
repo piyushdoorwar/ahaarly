@@ -30,6 +30,60 @@ internal sealed record ReviewQueueContext(ReviewFilter Filter, int Page)
         if (Page > 1) query.Add("page=" + Page.ToString(CultureInfo.InvariantCulture));
         return query.Count == 0 ? path : path + "?" + string.Join("&", query);
     }
+
+    // WS-14f-3: the selected draft travels beside the queue context, never inside it.
+    internal string DraftLink(string barcode, Guid? draft)
+    {
+        var path = Link("/admin/review/" + barcode);
+        return draft is null ? path : path + (path.Contains('?') ? "&" : "?") + "draft=" + draft.Value.ToString("D");
+    }
+
+    internal static Guid? Draft(HttpContext http) =>
+        Guid.TryParseExact(http.Request.Query["draft"].ToString(), "D", out var id) ? id : null;
+}
+
+/// <summary>WS-14f-2: the products before and after this one in the validated, filtered queue.</summary>
+internal sealed record ReviewNeighbours(string? Previous, int PreviousPage, string? Next, int NextPage, int Page)
+{
+    internal static readonly ReviewNeighbours None = new(null, 1, null, 1, 1);
+
+    internal string PreviousLink(ReviewFilter filter) => new ReviewQueueContext(filter, PreviousPage).Link("/admin/review/" + Previous);
+    internal string NextLink(ReviewFilter filter) => new ReviewQueueContext(filter, NextPage).Link("/admin/review/" + Next);
+
+    // Reads the context page first (where the operator came from), then the rest of the view.
+    internal static async Task<ReviewNeighbours> FindAsync(ProductCatalog catalog, string actor,
+        ReviewQueueContext queue, string barcode, CancellationToken ct)
+    {
+        var pages = new List<int> { queue.Page };
+        for (var page = 1; page <= 20; page++)
+            if (page != queue.Page) pages.Add(page);
+        foreach (var page in pages)
+        {
+            var rows = (await catalog.QueueAsync(actor, page, ct, queue.Filter)).Select(group => group.Barcode).ToArray();
+            var visible = Math.Min(rows.Length, ProductCatalog.PageSize);
+            var index = Array.IndexOf(rows, barcode, 0, visible);
+            if (index < 0)
+            {
+                // Pages after the queue's last page are empty; the earlier ones were read already.
+                if (page != queue.Page && rows.Length <= ProductCatalog.PageSize) break;
+                continue;
+            }
+            string? previous = null;
+            var previousPage = page;
+            if (index > 0)
+                previous = rows[index - 1];
+            else if (page > 1)
+            {
+                var before = (await catalog.QueueAsync(actor, page - 1, ct, queue.Filter)).Take(ProductCatalog.PageSize).ToArray();
+                previous = before.LastOrDefault()?.Barcode;
+                previousPage = page - 1;
+            }
+            var next = index + 1 < rows.Length ? rows[index + 1] : null;
+            var nextPage = index + 1 < ProductCatalog.PageSize ? page : page + 1;
+            return new(previous, previousPage, next, nextPage, page);
+        }
+        return None;
+    }
 }
 
 internal static class AdminEndpoints
@@ -325,10 +379,39 @@ internal static class AdminEndpoints
         CatalogDb db, AdminAiSettings ai, TimeProvider time, CancellationToken ct)
     {
         var drafts = await catalog.DraftsAsync(barcode, ct);
-        return drafts.Length == 0 ? AdminViews.ReviewProblem("No pending drafts for this barcode.", 404, ReviewQueueContext.Read(http)) :
-            AdminViews.Review(barcode, drafts, await catalog.GetAsync(barcode, ct), ReviewQueueContext.Read(http),
-                await AdminAiEndpoints.ReviewContextAsync(http, db, ai, time, barcode, drafts, ct));
+        var queue = ReviewQueueContext.Read(http);
+        if (drafts.Length == 0)
+            return AdminViews.ReviewProblem("No pending drafts for this barcode.", 404, queue);
+        var neighbours = await ReviewNeighbours.FindAsync(catalog, AdminAccess.Actor(http), queue, barcode, ct);
+        return AdminViews.Review(barcode, drafts, await catalog.GetAsync(barcode, ct), queue,
+            await AdminAiEndpoints.ReviewContextAsync(http, db, ai, time, barcode, drafts, ct),
+            ReviewQueueContext.Draft(http), neighbours);
     }
+
+    // WS-14f-6: after Approve, Delete draft or Reject all, stay on the barcode while drafts are
+    // left (the next tab), else open the next product in the filtered queue, else the queue.
+    // The neighbours are read before the write; once this group leaves the queue the next
+    // product takes its place on the same page.
+    private static async Task<string> AfterDecisionAsync(HttpContext http, ProductCatalog catalog, string barcode,
+        Guid? decided, Guid[] before, ReviewNeighbours neighbours, CancellationToken ct)
+    {
+        var queue = ReviewQueueContext.Read(http);
+        var remaining = (await catalog.DraftsAsync(barcode, ct)).Select(row => row.Id).ToArray();
+        if (remaining.Length > 0)
+        {
+            var start = decided is { } id ? Array.IndexOf(before, id) + 1 : 0;
+            var next = before.Skip(start).Concat(before.Take(start)).FirstOrDefault(row => Array.IndexOf(remaining, row) >= 0);
+            return queue.DraftLink(barcode, next == Guid.Empty ? remaining[0] : next);
+        }
+        return neighbours.Next is { } following
+            ? new ReviewQueueContext(queue.Filter, neighbours.Page).Link("/admin/review/" + following)
+            : queue.Link("/admin/review");
+    }
+
+    private static async Task<(Guid[] Before, ReviewNeighbours Neighbours)> BeforeDecisionAsync(HttpContext http,
+        ProductCatalog catalog, string barcode, CancellationToken ct) =>
+        ((await catalog.DraftsAsync(barcode, ct)).Select(row => row.Id).ToArray(),
+            await ReviewNeighbours.FindAsync(catalog, AdminAccess.Actor(http), ReviewQueueContext.Read(http), barcode, ct));
 
     private static async Task<IResult> AddDraft(HttpContext http, ProductCatalog catalog, CancellationToken ct)
     {
@@ -368,10 +451,11 @@ internal static class AdminEndpoints
             return pending is null ? AdminViews.ReviewProblem("No pending draft found.", 404, ReviewQueueContext.Read(http)) :
                 AdminViews.DeleteDraftConfirmation(pending, ReviewQueueContext.Read(http), form.Get("reason"), "Confirm deletion and enter a reason.");
         }
+        var (before, neighbours) = await BeforeDecisionAsync(http, catalog, barcode, ct);
         return await Change(async () =>
         {
             await catalog.DeleteDraftAsync(barcode, id, reason, AdminAccess.Actor(http), "admin", ct);
-            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review"), "draft-deleted");
+            return AdminViews.RedirectNotice(await AfterDecisionAsync(http, catalog, barcode, id, before, neighbours, ct), "draft-deleted");
         }, ReviewQueueContext.Read(http));
     }
 
@@ -396,8 +480,8 @@ internal static class AdminEndpoints
             return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct), queue: ReviewQueueContext.Read(http));
         return await Change(async () =>
         {
-            await catalog.ReviseDraftAsync(barcode, id, product, reason!, AdminAccess.Actor(http), "admin", ct);
-            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review/" + barcode), "draft-saved");
+            var revised = await catalog.ReviseDraftAsync(barcode, id, product, reason!, AdminAccess.Actor(http), "admin", ct);
+            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).DraftLink(barcode, revised), "draft-saved");
         }, ReviewQueueContext.Read(http));
     }
 
@@ -417,10 +501,11 @@ internal static class AdminEndpoints
             if (form.Errors.Count != 0)
                 return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct), queue: ReviewQueueContext.Read(http));
         }
+        var (before, neighbours) = await BeforeDecisionAsync(http, catalog, barcode, ct);
         return await Change(async () =>
         {
             await catalog.ApproveDraftAsync(barcode, id, product, reason, AdminAccess.Actor(http), "admin", ct);
-            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review"), "draft-approved");
+            return AdminViews.RedirectNotice(await AfterDecisionAsync(http, catalog, barcode, id, before, neighbours, ct), "draft-approved");
         }, ReviewQueueContext.Read(http));
     }
 
@@ -435,10 +520,11 @@ internal static class AdminEndpoints
             return pending.Length == 0 ? AdminViews.ReviewProblem("No pending drafts for this barcode.", 404, ReviewQueueContext.Read(http)) :
                 AdminViews.RejectConfirmation(barcode, pending.Length, ReviewQueueContext.Read(http), form.Get("reason"), "Confirm rejection and enter a reason.");
         }
+        var (before, neighbours) = await BeforeDecisionAsync(http, catalog, barcode, ct);
         return await Change(async () =>
         {
             await catalog.RejectDraftGroupAsync(barcode, reason, AdminAccess.Actor(http), ct);
-            return AdminViews.RedirectNotice(ReviewQueueContext.Read(http).Link("/admin/review"), "group-rejected");
+            return AdminViews.RedirectNotice(await AfterDecisionAsync(http, catalog, barcode, null, before, neighbours, ct), "group-rejected");
         }, ReviewQueueContext.Read(http));
     }
 

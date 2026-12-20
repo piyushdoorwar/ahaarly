@@ -48,7 +48,8 @@ internal static class AdminNutritionPreview
             "<details><summary>Approved nutrition baseline</summary>" + Approved(current) + "</details>");
     }
 
-    internal static string Proposal(ProductData product, ProductVersion? current, string title = "Draft preview", string? action = null, ProductData? previousDraft = null)
+    internal static string Proposal(ProductData product, ProductVersion? current, string title = "Draft preview", string? action = null, ProductData? previousDraft = null,
+        bool noBaselineNote = true)
     {
         if (action == "retire")
             return "<p>Retirement proposal — no nutrition change. Product availability is a separate decision.</p>";
@@ -59,7 +60,8 @@ internal static class AdminNutritionPreview
         var proposedIds = result?.Labels.Select(l => l.Id).ToHashSet() ?? [];
         var approvedIds = approved?.Labels.Select(l => l.Id).ToHashSet() ?? [];
         string Delta(IEnumerable<string> ids) { var names = string.Join(", ", ids.Select(LabelInsightsV2.LabelName)); return names.Length == 0 ? "None" : H(names); }
-        var delta = current is null ? "<p>No current approved version for comparison.</p>" : $"""
+        // WS-14f-2: the review workbench shows a New product chip in its strip instead.
+        var delta = current is null ? (noBaselineNote ? "<p>No current approved version for comparison.</p>" : "") : $"""
             <p>Compared with approved version {current.Version}: visible badge changes, not proof of a nutrient change.</p>
             <p><strong>Added:</strong> {Delta(proposedIds.Except(approvedIds))}</p>
             <p><strong>Removed:</strong> {Delta(approvedIds.Except(proposedIds))}</p>

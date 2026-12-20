@@ -21,10 +21,10 @@ internal static partial class AdminViews
         if (action == "retire")
             return "";
         var flags = AdminReviewRules.Check(product);
-        var body = flags.Count == 0
-            ? """<p class="review-flags-empty">No problems found by the server's rule checks.</p>"""
-            : $"""<ul class="review-flags">{string.Join("", flags.Select(FlagItem))}</ul>""";
-        return $"""<section class="comparison-section" data-rule-checks><h3>Rule checks</h3>{body}</section>""";
+        // WS-14f-5: one line when clean, the list when not.
+        if (flags.Count == 0)
+            return """<section class="comparison-section review-rules-clean" data-rule-checks><h3>Rule checks</h3><p class="review-flags-empty">No problems found</p></section>""";
+        return $"""<section class="comparison-section" data-rule-checks><h3>Rule checks</h3><ul class="review-flags">{string.Join("", flags.Select(FlagItem))}</ul></section>""";
     }
 
     private static string FlagItem(ReviewFlag flag)
@@ -58,11 +58,15 @@ internal static partial class AdminViews
         var button = ai.KeyProblem is { } problem
             ? $"""<p class="ai-check-key">{H(problem)} <a href="{AdminAiEndpoints.SettingsPath}">AI check settings</a></p><button type="button" disabled>Check with AI</button>"""
             : $"""<button class="{(check is null ? "primary" : "")}" {(ai.Remaining <= 0 ? "disabled" : "")}>{(check is null ? "Check with AI" : "Check again")}</button><span class="ai-check-left">{ai.Remaining} {(ai.Remaining == 1 ? "check" : "checks")} left today</span>""";
+        // WS-14f-5: the one-line result above the detail.
+        var summary = check is { Outcome: "ok" } && AiCheckResult.Read(check.Result) is { } counted
+            ? $"""<p class="ai-check-summary" data-ai-check-summary>{counted.Flags.Length} {(counted.Flags.Length == 1 ? "flag" : "flags")} · {counted.Suggestions.Length} {(counted.Suggestions.Length == 1 ? "suggestion" : "suggestions")}</p>"""
+            : "";
         return $"""
             <section class="comparison-section ai-check" id="ai-check-{draft.Id}" data-ai-check>
-                <h3>AI check</h3>
-                {stale}{meta}{result}
-                <form class="actions" method="post" action="{H(queue.Link($"/admin/review/{barcode}/check/{draft.Id}"))}"><input type="hidden" name="requestId" value="{Guid.CreateVersion7():D}">{button}</form>
+                <h3>Check with AI</h3>
+                <form class="actions" data-ai-check-form method="post" action="{H(queue.Link($"/admin/review/{barcode}/check/{draft.Id}"))}"><input type="hidden" name="requestId" value="{Guid.CreateVersion7():D}">{button}</form>
+                {stale}{summary}{meta}{result}
             </section>
             """;
     }

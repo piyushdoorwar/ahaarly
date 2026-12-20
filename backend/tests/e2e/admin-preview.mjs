@@ -398,31 +398,44 @@ try {
   await page.waitForFunction(() => document.activeElement.matches(".review-product [data-review-open]"));
   await page.getByRole("link", { name: "01234567890128" }).click();
   await page.getByText("MCP proposal", { exact: true }).waitFor();
-  await page.getByRole("heading", { name: "Approved version 1 · LI-2026-2" }).waitFor();
   await page.getByRole("heading", { name: "Draft preview · LI-2026-2" }).waitFor();
-  assert.equal(await page.locator("[data-review-baseline]").count(), 1);
+  // WS-14f: a workbench with the decision in the strip and the current version as a column.
   assert.equal(await page.locator("[data-review-proposal]").count(), 1);
-  const changedFacts = page.locator("[data-review-proposal] .facts");
-  assert(await changedFacts.locator(".changed").count() > 0);
-  assert.equal(await changedFacts.locator(":scope > div").first().evaluate(el=>el.classList.contains("changed")), true);
-  assert.match(await changedFacts.locator(".changed").first().innerText(), /Changed/);
+  assert.equal(await page.locator("[data-review-current]").count(), 1);
+  const nutrientRows = page.locator("[data-review-nutrients] tbody tr");
+  assert.equal(await nutrientRows.first().evaluate(el=>el.classList.contains("changed")), true);
+  assert.match(await nutrientRows.first().innerText(), /Changed/);
+  assert.match(await nutrientRows.first().innerText(), /Previously/);
   assert.match(await page.locator("[data-change-summary]").innerText(), /changed field/);
-  assert.equal(await page.locator(".review-decision .admin-form-status").count(), 1);
-  const baselineBox = await page.locator("[data-review-baseline]").boundingBox();
-  const proposalBox = await page.locator("[data-review-proposal]").boundingBox();
-  assert(baselineBox.x < proposalBox.x && Math.abs(baselineBox.y-proposalBox.y)<4);
+  const strip = page.locator("[data-review-strip]");
+  const decision = strip.locator("[data-admin-action-bar]");
+  assert.equal(await page.locator("[data-admin-action-bar]").count(), 1);
+  assert.equal(await decision.locator(".admin-form-status").count(), 1);
+  assert.equal(await strip.locator("details.review-overflow summary").count(), 1);
+  assert.equal(await strip.locator("[data-review-keys]").isVisible(), true);
   assert.equal(await page.locator(".admin-copy-value").innerText(), "01234567890128");
-  await page.setViewportSize({ width: 393, height: 852 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const dataBox = await page.locator("[data-review-data]").boundingBox();
+  const assessmentBox = await page.locator("[data-review-assessment]").boundingBox();
+  assert(dataBox.x < assessmentBox.x && Math.abs(dataBox.y-assessmentBox.y)<4, "Two panes side by side at 1440");
+  assert(await page.locator("main").evaluate(el=>el.scrollHeight - el.clientHeight) <= 1, "The page itself does not scroll");
+  for (const pane of ["[data-review-data]", "[data-review-assessment]"]) {
+    for (const position of ["end", "start"]) {
+      await page.locator(pane).evaluate((el, at) => { el.scrollTop = at === "end" ? el.scrollHeight : 0; }, position);
+      const approve = await decision.getByRole("button", {name:"Approve",exact:true}).boundingBox();
+      assert(approve.y >= 0 && approve.y + approve.height <= 900, "Approve stays in view while " + pane + " scrolls");
+    }
+  }
+  await page.screenshot({path:join(output,"admin-review-workbench-1440.png")});
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.locator("html").evaluate(el=>el.scrollWidth),390);
+  const narrowData = await page.locator("[data-review-data]").boundingBox();
+  const narrowAssessment = await page.locator("[data-review-assessment]").boundingBox();
+  assert(narrowAssessment.y < narrowData.y, "Below 1200px the assessment comes before the data");
   assert(await page.getByRole("button", { name: "Copy barcode", exact: true }).evaluate(node => node.getBoundingClientRect().height) >= 44);
-  assert.equal(await page.locator("html").evaluate(el=>el.scrollWidth),393);
-  const mobileDecision = page.locator("[data-review-proposal] .review-decision");
-  assert.equal(await mobileDecision.evaluate(el=>getComputedStyle(el).position),"sticky");
-  assert.match(await mobileDecision.getAttribute("aria-label"), /Decision for MCP proposal, draft/);
-  assert.match(await mobileDecision.locator(".review-decision-context").innerText(), /MCP proposal/);
-  assert(await mobileDecision.getByRole("button", {name:"Approve",exact:true}).evaluate(el=>el.getBoundingClientRect().height)>=44);
-  await page.setViewportSize({ width: 393, height: 700 });
-  assert.equal(await mobileDecision.evaluate(el=>getComputedStyle(el).position),"static");
-  await page.setViewportSize({ width: 393, height: 852 });
+  assert.match(await decision.getAttribute("aria-label"), /Decision for MCP proposal, draft/);
+  assert.match(await decision.locator(".review-decision-context").innerText(), /MCP proposal/);
+  assert(await decision.getByRole("button", {name:"Approve",exact:true}).evaluate(el=>el.getBoundingClientRect().height)>=44);
   await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
   await page.screenshot({path:join(output,"admin-review-detail-mobile-dark.png"),fullPage:true});
   await page.setViewportSize({ width: 1320, height: 920 });
@@ -582,8 +595,17 @@ try {
   await page.waitForFunction(id => document.activeElement.closest("tr")?.dataset.reviewRow === id, selectedId);
   assert(await page.locator("main").evaluate(el => el.scrollTop) > 0);
   await page.locator('tr[data-review-row="' + selectedId + '"] .review-product a').click();
+  // WS-14f-7: j and k move along the filtered queue; keys typed in a field are ignored.
+  await page.locator("body").press("j");
+  await page.waitForURL(url => url.pathname === "/admin/review/" + nextId);
+  await page.locator("body").press("k");
+  await page.waitForURL(url => url.pathname === "/admin/review/" + selectedId);
   await measuredAdminPost(page, page.getByRole("button", { name: "Approve", exact: true }), "approve-add", {mode:"throttled"});
+  // WS-14f-6: the next product in the filtered queue opens with the receipt.
   await page.getByRole("status").filter({ hasText: "Draft approved." }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/admin/review/" + nextId);
+  assert.equal(new URL(page.url()).searchParams.get("q"), "Continuity fixture");
+  await page.getByRole("link", { name: "Back to review queue" }).click();
   await page.waitForFunction(id => document.activeElement.closest("tr")?.dataset.reviewRow === id, nextId);
   assert.equal(await rows.count(), 13);
   assert(await page.locator("main").evaluate(el => el.scrollTop) > 0);
@@ -598,6 +620,7 @@ try {
   };
   const openReject = async () => {
     await rows.first().locator(".review-product a").click();
+    await page.locator("[data-review-strip] details.review-overflow summary").click();
     await page.getByRole("link", {name:"Reject all drafts for this barcode…", exact:true}).click();
     await page.locator('[name="reason"]').fill("Synthetic review rejected after checking evidence");
     await page.getByRole("checkbox", {name:"Confirm rejection of all pending drafts"}).check();
@@ -614,6 +637,9 @@ try {
   await measuredAdminPost(page, page.getByRole("button", {name:"Reject all drafts for this barcode", exact:true}),
     "reject-group", {mode:"throttled"});
   await page.getByRole("status").filter({hasText:"Group rejected."}).waitFor();
+  assert.match(new URL(page.url()).pathname, /^\/admin\/review\/\d{14}$/);
+  await page.getByRole("link", { name: "Back to review queue" }).click();
+  await rows.first().waitFor();
   assert.equal(await rows.count(), 12);
   await assertFilters();
 

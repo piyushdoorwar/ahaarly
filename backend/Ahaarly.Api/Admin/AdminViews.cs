@@ -407,55 +407,160 @@ internal static partial class AdminViews
             """);
     }
 
+    // WS-14f: the review workbench. A sticky strip with the product and the decision for the
+    // selected draft, drafts as server-rendered tabs, a data pane and an assessment pane.
+    // Layout only: the POST routes, eligibility, confirmations and receipts are unchanged.
     internal static IResult Review(string barcode, CatalogDraft[] drafts, ProductVersion? current, ReviewQueueContext queue,
-        AiReviewContext? ai = null)
+        AiReviewContext? ai = null, Guid? selected = null, ReviewNeighbours? neighbours = null)
     {
         string Link(string path) => H(queue.Link(path));
-        var cards = drafts.Select(draft =>
+        neighbours ??= ReviewNeighbours.None;
+        var draft = drafts.FirstOrDefault(row => row.Id == selected) ?? drafts[0];
+        var product = ProductRules.Read(draft.Document);
+        var origin = Origin(draft.Channel);
+        var changed = draft.BaseVersion != (current?.Version ?? 0);
+        var edit = draft.Action == "retire" ? "" :
+            $"""<a class="button" href="{Link($"/admin/review/{barcode}/edit/{draft.Id}")}">Edit before approving</a>""";
+        var blocked = changed
+            ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>"""
+            : "";
+        var previous = neighbours.Previous is null
+            ? """<span class="button review-step" aria-disabled="true">Previous</span>"""
+            : $"""<a class="button review-step" data-review-previous href="{H(neighbours.PreviousLink(queue.Filter))}">Previous</a>""";
+        var next = neighbours.Next is null
+            ? """<span class="button review-step" aria-disabled="true">Next</span>"""
+            : $"""<a class="button review-step" data-review-next href="{H(neighbours.NextLink(queue.Filter))}">Next</a>""";
+        var nextUnchecked = ai is null ? "" :
+            $"""<a class="button review-step" data-next-unchecked href="{H(queue.Link("/admin/review/next-unchecked") + (queue.Link("").Contains('?') ? "&" : "?") + "after=" + barcode)}">Next unchecked</a>""";
+        var pack = string.Join(" · ", new[] { product.Quantity, product.Basis is null ? null : "per 100 " + product.Basis }
+            .Where(part => !string.IsNullOrEmpty(part)));
+        var strip = $"""
+            <header class="review-strip" data-review-strip>
+                <div class="review-strip-product">
+                    <div class="review-strip-meta">{CopyBarcode(barcode)}{Source(product.Source)}{(current is null ? Badge("check", "add", "New product") : "")}<span>{drafts.Length} pending {(drafts.Length == 1 ? "draft" : "drafts")}</span></div>
+                    <h2>{Show(product.Name)}</h2>
+                    <p>{Show(product.Brand)}{(pack.Length == 0 ? "" : " · " + H(pack))}</p>
+                </div>
+                <nav class="review-strip-nav" aria-label="Review queue"><a class="button review-step" href="{Link("/admin/review")}">Back to review queue</a>{previous}{next}{nextUnchecked}</nav>
+                <form class="review-strip-actions" data-admin-action-bar aria-label="Decision for {H(origin)}, draft {draft.Id}" method="post" action="{Link($"/admin/review/{barcode}/approve/{draft.Id}")}">
+                    <p class="review-decision-context">Decision · {H(origin)} · {Date(draft.CreatedAt)}</p>
+                    <button class="primary" {(changed ? $"""disabled aria-describedby="approval-blocked-{draft.Id}" """ : "")}>Approve</button>
+                    {edit}
+                    <a class="button text-button danger-link" href="{Link($"/admin/review/{barcode}/delete/{draft.Id}")}">Delete draft</a>
+                    <details class="review-overflow"><summary class="button">More</summary><div class="review-overflow-menu"><a class="button text-button danger-link" href="{Link($"/admin/review/{barcode}/reject")}">Reject all drafts for this barcode…</a></div></details>
+                </form>
+                <p class="review-keys" data-review-keys hidden>{(ai is null ? "Keys: j next product, k previous product." : "Keys: j next product, k previous product, n next unchecked, c check with AI.")}</p>
+            </header>
+            """;
+        var tabItems = drafts.Select(row =>
         {
-            var product = ProductRules.Read(draft.Document);
-            var edit = draft.Action == "retire" ? "" :
-                $"""<a class="button" href="{Link($"/admin/review/{barcode}/edit/{draft.Id}")}">Edit before approving</a>""";
-            var changed = draft.BaseVersion != (current?.Version ?? 0);
-            var origin = draft.Channel switch
-            {
-                "via_mcp" => "MCP proposal",
-                "admin" => "Admin draft",
-                _ => "Android submission",
-            };
-            return $"""
-                <article class="panel comparison review-proposal" data-review-proposal><header class="comparison-heading"><small>Proposed version</small><h2>{H(product.Name)}</h2><p>{Show(product.Brand)}</p></header>
-                    <p>{Badge("check", "schedule", "Pending")} {Badge("neutral", draft.Channel == "via_mcp" ? "link" : "fact_check", origin)} · {H(draft.Action)} · {Date(draft.CreatedAt)}</p>
-                    {(draft.Reason is null ? "" : $"<p>{H(draft.Reason)}</p>")}
-                    <section class="comparison-section"><h3>Product and nutrient values</h3>{Facts(product, current?.Product)}</section>
-                    <section class="comparison-section"><h3>Nutrition assessment</h3>{AdminNutritionPreview.Proposal(product, current, action: draft.Action)}</section>
-                    {RuleChecks(product, draft.Action)}
-                    {FieldSourceList(product)}
-                    {AiCheckSection(barcode, draft, ai, queue)}
-                    {(changed ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>""" : "")}
-                    <form class="actions review-decision" data-admin-action-bar aria-label="Decision for {H(origin)}, draft {draft.Id}" method="post" action="{Link($"/admin/review/{barcode}/approve/{draft.Id}")}">
-                        <p class="review-decision-context">Decision · {H(origin)} · {Date(draft.CreatedAt)}</p>
-                        <button class="primary" {(changed ? $"""disabled aria-describedby="approval-blocked-{draft.Id}" """ : "")}>Approve</button>
-                        {edit}
-                        <a class="button text-button danger-link" href="{Link($"/admin/review/{barcode}/delete/{draft.Id}")}">Delete draft</a>
-                    </form>
-                </article>
-                """;
+            var state = AiTabState(ai, row);
+            var currentTab = row.Id == draft.Id ? " aria-current=\"page\"" : "";
+            var note = state.Length == 0 ? "" : $"<small>{H(state)}</small>";
+            return $"""<a class="review-tab" data-review-tab href="{H(queue.DraftLink(barcode, row.Id))}"{currentTab}><strong>{H(Submitter(row.Channel))}</strong><span>{Date(row.CreatedAt)}</span>{note}</a>""";
         });
-        var active = current is null ? "" : $"""
-            <article class="panel comparison review-baseline" data-review-baseline><header class="comparison-heading"><small>Catalog baseline</small><h2>Current version {current.Version}</h2><p>{H(current.Product.Name)} · {Show(current.Product.Brand)}</p></header>
-            <p>{AvailabilityBadge(current.Retired)}</p><section class="comparison-section"><h3>Product and nutrient values</h3>{Facts(current.Product, null)}</section><section class="comparison-section"><h3>Nutrition assessment</h3>{AdminNutritionPreview.Approved(current)}</section></article>
+        var tabs = drafts.Length < 2 ? "" :
+            $"""<nav class="review-tabs" aria-label="Pending drafts">{string.Join("", tabItems)}</nav>""";
+        var data = $"""
+            <section class="review-pane review-data" data-review-data data-review-proposal aria-label="Product data">
+                <p>{Badge("check", "schedule", "Pending")} {Badge("neutral", draft.Channel == "via_mcp" ? "link" : "fact_check", origin)} · {H(draft.Action)} · {Date(draft.CreatedAt)}</p>
+                {(draft.Reason is null ? "" : $"<p>{H(draft.Reason)}</p>")}
+                {WorkbenchFacts(product, current?.Product, CitedValues(ai, draft))}
+                {FieldSourceList(product)}
+            </section>
+            """;
+        var assessment = $"""
+            <section class="review-pane review-assessment" data-review-assessment aria-label="Assessment">
+                {AiCheckSection(barcode, draft, ai, queue)}
+                {RuleChecks(product, draft.Action)}
+                <section class="comparison-section review-nutrition"><h3>Nutrition assessment</h3>{AdminNutritionPreview.Proposal(product, current, action: draft.Action, noBaselineNote: false)}{(current is null ? "" : $"<details class=\"review-current-assessment\"><summary>Current approved version {current.Version}</summary>{AdminNutritionPreview.Approved(current)}</details>")}</section>
+            </section>
             """;
         return Page($"Review {barcode}", $"""
-            <a class="back" href="{Link("/admin/review")}">Back to review queue</a>{(ai is null ? "" : $"""<a class="button" data-next-unchecked href="{H(queue.Link("/admin/review/next-unchecked") + (queue.Link("").Contains('?') ? "&" : "?") + "after=" + barcode)}">Next unchecked</a>""")}
-            <div class="review-detail-summary"><strong>{drafts.Length} pending draft(s)</strong><p>{(current is null ? "No approved catalog version yet." : "Changed fields appear first in each proposal; all values and evidence remain available.")}</p></div>
-            {CopyBarcode(barcode)}
-            <div class="comparisons review-workspace {(current is null ? "without-baseline" : "")}">{active}<div class="review-proposals">{string.Join("", cards)}</div></div>
-            <section class="panel"><h2>Reject group</h2>
-                <p>Reject every pending draft for this barcode without changing the current product.</p>
-                <div class="actions"><a class="button text-button danger-link" href="{Link($"/admin/review/{barcode}/reject")}">Reject all drafts for this barcode…</a></div>
-            </section>
+            <div class="review-workbench" data-review-workbench>
+                {strip}{tabs}{blocked}
+                <div class="review-panes">{data}{assessment}</div>
+            </div>
             """);
+    }
+
+    private static string Origin(string channel) => channel switch
+    {
+        "via_mcp" => "MCP proposal",
+        "admin" => "Admin draft",
+        _ => "Android submission",
+    };
+
+    private static string Submitter(string channel) => channel switch
+    {
+        "via_mcp" => "MCP",
+        "admin" => "Operator",
+        _ => "Android",
+    };
+
+    // WS-14f-3: the AI state of one draft for its tab: not checked, n flags, stale or failed.
+    private static string AiTabState(AiReviewContext? ai, CatalogDraft draft)
+    {
+        if (ai is null || draft.Action == "retire")
+            return "";
+        var check = ai.Checks.GetValueOrDefault(draft.Id);
+        if (check is null)
+            return ai.HasStale ? "Not checked or stale" : "Not checked";
+        if (check.Outcome == "pending")
+            return "Check unconfirmed";
+        if (check.Outcome != "ok" || AiCheckResult.Read(check.Result) is not { } result)
+            return "Check failed";
+        return result.Flags.Length == 1 ? "1 flag" : $"{result.Flags.Length} flags";
+    }
+
+    // AV-13: the values Claude found on cited pages for this draft's latest check, by nutrient.
+    private static IReadOnlyDictionary<string, string>? CitedValues(AiReviewContext? ai, CatalogDraft draft)
+    {
+        if (ai?.Checks.GetValueOrDefault(draft.Id) is not { Outcome: "ok" } check || AiCheckResult.Read(check.Result) is not { } result)
+            return null;
+        return result.Suggestions.GroupBy(suggestion => suggestion.Field, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => string.Join(" / ", group.Select(suggestion =>
+                suggestion.Value.ToString("0.###", CultureInfo.InvariantCulture)).Distinct()), StringComparer.Ordinal);
+    }
+
+    // WS-14f-4: product fields in a compact grid, nutrients in one dense table with the draft,
+    // the current approved value and, after a check, the cited value. Changed rows come first
+    // and are labelled; every unchanged field stays visible (WS-14c).
+    private static string WorkbenchFacts(ProductData product, ProductData? baseline, IReadOnlyDictionary<string, string>? cited)
+    {
+        var fields = AdminForm.ValuesFor(product);
+        var original = baseline is null ? null : AdminForm.ValuesFor(baseline);
+        (string Key, string Name, string? Value, string? Prior, bool Changed) Row((string Key, string Name) field)
+        {
+            var value = fields.GetValueOrDefault(field.Key);
+            var prior = original?.GetValueOrDefault(field.Key);
+            return (field.Key, field.Name, value, prior,
+                original is not null && !string.Equals(value ?? "", prior ?? "", StringComparison.Ordinal));
+        }
+        bool Present((string Key, string Name, string? Value, string? Prior, bool Changed) row) =>
+            !string.IsNullOrEmpty(row.Value) || !string.IsNullOrEmpty(row.Prior) || cited?.ContainsKey(row.Key) == true;
+        var productRows = ProductFields.Where(field => field.Key != "barcode").Select(Row).Where(Present)
+            .OrderByDescending(row => row.Changed).ToArray();
+        var nutrientRows = ProductRules.Nutrients.Select(n => Row((n.Key, $"{n.Label} ({n.Symbol})"))).Where(Present)
+            .OrderByDescending(row => row.Changed).ToArray();
+        var count = productRows.Count(row => row.Changed) + nutrientRows.Count(row => row.Changed);
+        var summary = original is null ? "" : $"""<p class="change-summary" data-change-summary>{count} changed field(s)</p>""";
+        var grid = string.Join("", productRows.Select(row => $"""
+            <div class="{(row.Changed ? "changed" : "")}">
+            <dt>{H(row.Name)}{(row.Changed ? "<small class=\"field-change-label\">Changed</small>" : "")}</dt>
+            <dd>{(row.Key == "source" ? Source(row.Value) : row.Key == "sourceUrl" && !string.IsNullOrEmpty(row.Value) ? $"<span class=\"review-url\">{H(row.Value)}</span>" : Show(row.Value))}
+            {(row.Changed ? $"<small>Previously {Show(row.Prior)}</small>" : "")}</dd></div>
+            """));
+        var currentHead = original is null ? "" : """<th scope="col" data-review-current>Current</th>""";
+        var citedHead = cited is null ? "" : """<th scope="col" data-review-cited>Cited</th>""";
+        var body = string.Join("", nutrientRows.Select(row => $"""
+            <tr class="{(row.Changed ? "changed" : "")}"><th scope="row">{H(row.Name)}{(row.Changed ? "<small class=\"field-change-label\">Changed</small>" : "")}</th>
+            <td>{Show(row.Value)}</td>{(original is null ? "" : $"<td>{(row.Changed ? "Previously " + Show(row.Prior) : Show(row.Prior))}</td>")}{(cited is null ? "" : $"<td>{(cited.GetValueOrDefault(row.Key) is { } value ? H(value) : "—")}</td>")}</tr>
+            """));
+        var table = nutrientRows.Length == 0 ? "" : $"""
+            <div class="scroll review-nutrients-scroll"><table class="review-nutrients" data-review-nutrients><thead><tr><th scope="col">Nutrient</th><th scope="col">Draft</th>{currentHead}{citedHead}</tr></thead><tbody>{body}</tbody></table></div>
+            """;
+        return $"""{summary}<dl class="facts review-fields">{grid}</dl>{table}""";
     }
 
     internal static IResult DeleteDraftConfirmation(CatalogDraft draft, ReviewQueueContext queue, string? reason = null, string? error = null) => Page("Delete draft", $"""
@@ -727,10 +832,10 @@ internal static partial class AdminViews
             "product-deleted" when path == "/admin/catalog" => Notice("Product permanently deleted.", "success"),
             "draft-added" when group => Notice("Draft saved to the review queue.", "success"),
             "draft-saved" when group => Notice("Revised draft saved.", "success"),
-            "draft-deleted" when path == "/admin/review" => Notice("Draft deleted.", "success"),
-            "draft-approved" when path == "/admin/review" => Notice("Draft approved.", "success"),
+            "draft-deleted" when path == "/admin/review" || group => Notice("Draft deleted.", "success"),
+            "draft-approved" when path == "/admin/review" || group => Notice("Draft approved.", "success"),
             "drafts-approved" when path == "/admin/review" => Notice("Selected drafts approved.", "success"),
-            "group-rejected" when path == "/admin/review" => Notice("Group rejected.", "success", "block"),
+            "group-rejected" when path == "/admin/review" || group => Notice("Group rejected.", "success", "block"),
             "learning-reviewed" when path == "/admin/learning" => Notice("Learning review recorded. No runtime change was made.", "success"),
             "hosted-limits-saved" when path == AdminHostedAiConfigEndpoints.LimitsPath => Notice("New settings version saved.", "success"),
             "hosted-rates-saved" when path == AdminHostedAiConfigEndpoints.RatesPath => Notice("New rate card version saved.", "success"),

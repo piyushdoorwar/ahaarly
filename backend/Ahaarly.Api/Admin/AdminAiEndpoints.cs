@@ -124,7 +124,7 @@ internal static class AdminAiEndpoints
         if (!settings.Configured)
             return AdminViews.AiNotConfigured();
         var queue = ReviewQueueContext.Read(http);
-        var back = queue.Link($"/admin/review/{barcode}");
+        var back = queue.DraftLink(barcode, id);
         var email = AdminAccess.Actor(http);
         await using var gate = await locks.AcquireAsync(db, email, ct);
         if (gate is null)
@@ -288,9 +288,10 @@ internal static class AdminAiEndpoints
             (link is null ? "" : current.SourceUrl is { Length: > 0 } old && old != link.Url
                 ? $"; source link corrected from {old} to {link.Url}" : $"; source link set to {link.Url}") +
             (doubtful.Length > 0 || doubtfulLink ? "; same product, checked by operator" : "");
+        Guid revised;
         try
         {
-            await catalog.ReviseDraftAsync(barcode, draft.Id, product, reason, AdminAccess.Actor(http), "admin", ct, applied, check.Id,
+            revised = await catalog.ReviseDraftAsync(barcode, draft.Id, product, reason, AdminAccess.Actor(http), "admin", ct, applied, check.Id,
                 sourceLinkApplied: link is not null);
         }
         catch (CatalogConflict conflict)
@@ -301,7 +302,8 @@ internal static class AdminAiEndpoints
         {
             return AdminViews.AiCheckProblem("The application outcome could not be confirmed. Reload the draft and check its current revision before retrying.", 503, back);
         }
-        return AdminViews.RedirectNotice(back, "ai-applied");
+        // WS-14f-6: Apply selected stays on the same draft, now its new revision.
+        return AdminViews.RedirectNotice(queue.DraftLink(barcode, revised), "ai-applied");
     }
 
     /// <summary>AV-15: a suggestion from a page that may show another product needs the tick.</summary>

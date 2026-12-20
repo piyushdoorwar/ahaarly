@@ -456,3 +456,31 @@ if (accountMenu) {
     }
   });
 }
+
+// WS-14f-7: keys on the review workbench, an enhancement only. n opens the next unchecked
+// product, j and k the next and previous product, c runs the AI check on the selected draft
+// through its own form. No key approves, edits or deletes.
+const workbench = document.querySelector("[data-review-workbench]");
+if (workbench) {
+  const hint = workbench.querySelector("[data-review-keys]");
+  if (hint) hint.hidden = false;
+  const links = { n: "[data-next-unchecked]", j: "[data-review-next]", k: "[data-review-previous]" };
+  document.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest("input, select, textarea, [contenteditable]"))) return;
+    if (links[event.key]) {
+      const link = workbench.querySelector(links[event.key]);
+      if (!link) return;
+      event.preventDefault();
+      link.click();
+    } else if (event.key === "c") {
+      const form = workbench.querySelector("[data-ai-check-form]");
+      const button = form?.querySelector('button:not([disabled]):not([type="button"])');
+      if (!button) return;
+      event.preventDefault();
+      form.requestSubmit(button);
+    }
+  });
+}
