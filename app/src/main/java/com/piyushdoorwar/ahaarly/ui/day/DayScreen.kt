@@ -598,7 +598,7 @@ fun DayScreen(
                                 } else if (message.localDoneLine() != null) {
                                     // MP-73, LK-10: a local logging reply is one quiet done-line; the card below is the review.
                                     ActivityStatusLine(requireNotNull(message.localDoneLine()), ActivityStatus.DONE,
-                                        Modifier.heightIn(min = 48.dp), style = MaterialTheme.typography.labelMedium)
+                                        style = MaterialTheme.typography.labelMedium)
                                 } else if (!message.isQuickReply() || message.isLocalProposalReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction,
                                     entering = message.role == "user" && entrances.claim(message.id, message.created_at))
                                 if (message.isLocalHelp()) {

@@ -35,6 +35,16 @@ class ChatLayoutTest {
         assertTrue(totals.contains("MacroColumns(Modifier.weight(1f))"))
     }
 
+    @Test fun `LK-10 status lines are only as tall as their text and sit 8dp above the reply`() {
+        val steps = source("FinishedSteps.kt").substringAfter("fun FinishedSteps(")
+        assertFalse(steps.contains("heightIn(min = 48.dp)"))
+        assertTrue(steps.contains(".clickable(role = Role.Button"))
+        val screen = source("DayScreen.kt")
+        val done = screen.substringAfter("message.localDoneLine() != null").substringBefore("MessageBubble(")
+        assertFalse(done.contains("heightIn(min = 48.dp)"))
+        assertTrue(screen.contains("Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {\n                            val date = DayBoundary"))
+    }
+
     @Test fun `Spec 14 a proposed drink shows its date only when it differs from the food day`() {
         assertEquals("250 mL", drinkDetail(drink("2026-12-15"), day))
         assertEquals("250 mL · Sat 12 Dec", drinkDetail(drink("2026-12-12"), day))

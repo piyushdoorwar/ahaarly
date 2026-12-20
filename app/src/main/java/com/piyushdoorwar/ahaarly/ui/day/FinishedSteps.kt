@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +59,8 @@ internal fun FinishedSteps(actions: List<ChatActionRow>) {
     val colors = LocalAhaarlyColors.current
     val feature = if (steps.all(FinishedStep::failed)) ActivityStatus.FAILED else ActivityStatus.DONE
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        // LK-10: the row is only as tall as its text; Compose still gives a clickable a 48dp touch target.
+        Row(Modifier.fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide steps" else "Show steps") { expanded = !expanded }
             .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
             horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {

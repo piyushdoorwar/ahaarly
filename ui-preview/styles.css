@@ -747,3 +747,10 @@ button.proposal-edit { min-height: 48px; }
 .catalog-share-line { align-items: center; gap: 6px; flex-wrap: wrap; }
 .catalog-share-line .icon { width: 14px; height: 14px; color: var(--muted); }
 .catalog-share-line .button { padding-inline: 8px; }
+
+/* LK-10: a status line is a caption for the reply under it, so its row is only as tall as its text
+   (8px to the reply, 24px from the previous turn). The steps line keeps a 48px touch target by
+   extending its hit area past the row, not by adding visible space. */
+.chat-message .done-line { min-height: 16px; }
+.chat-message .finished-steps summary { min-height: 16px; position: relative; }
+.chat-message .finished-steps summary::after { content: ""; position: absolute; inset: -16px 0; }
