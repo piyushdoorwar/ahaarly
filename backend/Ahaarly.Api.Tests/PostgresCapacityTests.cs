@@ -143,6 +143,9 @@ public sealed class PostgresCapacityTests(ITestOutputHelper output)
                 ["Accounts:Cap"] = (settings.Clients + 10).ToString(CultureInfo.InvariantCulture),
                 ["RateLimits:AccountPerMinute"] = settings.AccountLimit.ToString(CultureInfo.InvariantCulture),
                 ["RateLimits:SignInPerMinute"] = settings.SignInLimit.ToString(CultureInfo.InvariantCulture),
+                // SEC-01: the capacity run measures load, not the per-account barcode lookup limit.
+                ["RateLimits:BarcodeLookupPerMinute"] = "10000",
+                ["RateLimits:BarcodeLookupPerDay"] = "10000",
                 ["Logging:LogLevel:Default"] = "Warning",
             };
             // Seed before starting the measured origin so the first measured lookup

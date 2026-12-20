@@ -68,6 +68,7 @@ builder.Services.AddHostedService<CreditsMaintenanceService>();
 builder.Services.AddSingleton<VoucherAbuseTracker>();
 builder.Services.AddSingleton<VoucherService>();
 builder.Services.AddSingleton<HostedAiRateLimit>();
+builder.Services.AddSingleton<BarcodeLookupRateLimit>();
 builder.Services.AddSingleton<HostedAiProxyOptions>();
 builder.Services.AddSingleton<IHostedAnthropicTransport, HttpHostedAnthropicTransport>();
 builder.Services.AddHttpClient(HttpHostedAnthropicTransport.HttpClientName, client =>

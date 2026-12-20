@@ -96,4 +96,70 @@ public sealed class AccountRateLimitTests
         using var independent = limits.Acquire(Guid.NewGuid());
         Assert.True(independent.IsAcquired);
     }
+
+    private static async Task<HttpClient> SignedInClient(TestOrigin origin, TestGoogleIssuer issuer, string subject)
+    {
+        var client = origin.Factory.CreateClient();
+        using var login = await client.PostAsJsonAsync("/api/v1/auth/google",
+            new { idToken = issuer.MintIdToken(subject, subject + "@example.com") });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var result = await login.Content.ReadFromJsonAsync<JsonElement>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", result.GetProperty("sessionToken").GetString());
+        return client;
+    }
+
+    [Fact]
+    public async Task SEC_01_SC_14_barcode_lookup_has_a_per_minute_limit_per_account()
+    {
+        using var issuer = new TestGoogleIssuer();
+        await using var origin = await TestOrigin.CreateAsync(googleIssuer: issuer,
+            extraConfig: new Dictionary<string, string?> { ["RateLimits:BarcodeLookupPerMinute"] = "2" });
+        using var first = await SignedInClient(origin, issuer, "lookup-minute-one");
+        using var other = await SignedInClient(origin, issuer, "lookup-minute-two");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await first.GetAsync("/api/v1/catalog/products/1234567890128")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await first.GetAsync("/api/v1/catalog/products/4006381333931")).StatusCode);
+        using var limited = await first.GetAsync("/api/v1/catalog/products/1234567890128");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.InRange(limited.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 60);
+        Assert.Equal("no-store", limited.Headers.CacheControl?.ToString());
+        Assert.Equal("rate_limited", (await limited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        // An invalid barcode is a 400 and never consumes the lookup limit.
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.GetAsync("/api/v1/catalog/products/1234567890123")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync("/api/v1/catalog/products/1234567890128")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync("/api/v1/catalog/products/1234567890128")).StatusCode);
+    }
+
+    [Fact]
+    public async Task SEC_01_SC_14_barcode_lookup_has_an_ist_day_limit_counting_misses_and_no_barcode()
+    {
+        // 20:00 IST; the next IST day starts four hours later.
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 20, 14, 30, 0, TimeSpan.Zero));
+        using var issuer = new TestGoogleIssuer(clock);
+        await using var origin = await TestOrigin.CreateAsync(googleIssuer: issuer, timeProvider: clock,
+            extraConfig: new Dictionary<string, string?>
+            {
+                ["RateLimits:BarcodeLookupPerDay"] = "3",
+                ["RateLimits:BarcodeLookupPerMinute"] = "100",
+            });
+        using var client = await SignedInClient(origin, issuer, "lookup-day");
+
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/catalog/products/1234567890128")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/catalog/products/0000")).StatusCode);
+        using var limited = await client.GetAsync("/api/v1/catalog/products/4006381333931");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal("daily_lookup_limit", (await limited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.InRange(limited.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 4 * 3600 - 60, 4 * 3600);
+
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var counter = Assert.Single(await db.AccountLookupCounts.ToListAsync());
+            Assert.Equal(3, counter.Count);
+        }
+
+        clock.Advance(TimeSpan.FromHours(4));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/catalog/products/1234567890128")).StatusCode);
+    }
 }

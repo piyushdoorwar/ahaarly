@@ -62,11 +62,28 @@ internal static class ProductLookupEndpoint
 
         app.MapGet("/api/v1/catalog/products/{barcode}", async (
             string barcode, ProductCatalog catalog, LookupSnapshot metrics, CatalogDemandStore demand,
-            IServiceScopeFactory scopes, TimeProvider time, ILogger<CatalogDemandStore> log, HttpContext http, CancellationToken cancellation) =>
+            BarcodeLookupRateLimit limits, IServiceScopeFactory scopes, TimeProvider time,
+            ILogger<CatalogDemandStore> log, HttpContext http, CancellationToken cancellation) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (new ProductLookupRequest(barcode).CanonicalBarcode() is not { } canonical)
                 return LookupFailure(400);
+
+            // SEC-01 / SC-14: 30 a minute and 600 an IST day per account; every valid-barcode
+            // lookup counts, including 404s. A 400 never counts.
+            var userId = SessionAuthFilter.Require(http).User.Id;
+            using (var minute = limits.AcquireMinute(userId))
+            {
+                if (!minute.IsAcquired) return AccountRateLimit.Rejected(http.Response, minute);
+            }
+            if (!await CountAccountLookupAsync(scopes, time, userId, limits.PerDay, log, cancellation))
+            {
+                var now = time.GetUtcNow();
+                var nextMidnight = CreditsUnits.IstNextMidnight(now);
+                http.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling((nextMidnight - now).TotalSeconds))
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return Results.Json(new { error = "daily_lookup_limit" }, statusCode: StatusCodes.Status429TooManyRequests);
+            }
 
             var start = Stopwatch.GetTimestamp();
             ProductVersion? result;
@@ -82,7 +99,6 @@ internal static class ProductLookupEndpoint
 
             metrics.Record(result is null ? LookupOutcome.Missing : LookupOutcome.Catalog,
                 Stopwatch.GetElapsedTime(start));
-            await RecordAccountLookupBestEffortAsync(scopes, time, SessionAuthFilter.Require(http).User.Id, log, cancellation);
             if (result is null)
             {
                 // Demand is best-effort and must not turn a known catalog miss into an outage.
@@ -238,9 +254,13 @@ internal static class ProductLookupEndpoint
         AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", email) ||
         AdminAccess.IsAllowed(configuration, "Catalog:SeederEmails", email);
 
-    /// <summary>HA-63, HA-83, RL-16: records daily barcode lookup count per account without storing any barcode value.</summary>
-    private static async Task RecordAccountLookupBestEffortAsync(
-        IServiceScopeFactory scopes, TimeProvider time, Guid userId, ILogger log, CancellationToken cancellation)
+    /// <summary>
+    /// HA-63, HA-83, RL-16, SEC-01: counts one barcode lookup for the account's IST day without
+    /// storing any barcode value. Returns false when the day's limit is already reached (the count
+    /// is then not raised). A counter failure fails open: the lookup goes ahead, as before.
+    /// </summary>
+    private static async Task<bool> CountAccountLookupAsync(
+        IServiceScopeFactory scopes, TimeProvider time, Guid userId, int perDay, ILogger log, CancellationToken cancellation)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         budget.CancelAfter(TimeSpan.FromMilliseconds(300));
@@ -252,7 +272,8 @@ internal static class ProductLookupEndpoint
             var day = CreditsUnits.IstDay(time.GetUtcNow());
             if (db.Database.IsNpgsql())
             {
-                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                // ON CONFLICT ... WHERE affects no row once the limit is reached, atomically.
+                var counted = await db.Database.ExecuteSqlInterpolatedAsync($"""
                     INSERT INTO credits.barcode_lookup_counts
                         ("UserId", "Day", "Count", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
                     VALUES ({userId}, {day}, 1, {now}, {RowActor.App}, {now}, {RowActor.App})
@@ -260,7 +281,9 @@ internal static class ProductLookupEndpoint
                     SET "Count" = credits.barcode_lookup_counts."Count" + 1,
                         "UpdatedAt" = {now},
                         "UpdatedBy" = {RowActor.App}
+                    WHERE credits.barcode_lookup_counts."Count" < {perDay}
                     """, budget.Token);
+                return counted != 0;
             }
             else
             {
@@ -269,13 +292,17 @@ internal static class ProductLookupEndpoint
                     .SingleOrDefaultAsync(c => c.UserId == userId && c.Day == day, budget.Token);
                 if (counter is null)
                     db.AccountLookupCounts.Add(new AccountLookupCount { UserId = userId, Day = day, Count = 1 });
+                else if (counter.Count >= perDay)
+                    return false;
                 else
                     counter.Count += 1;
                 await db.SaveChangesAsync(budget.Token);
+                return true;
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
         catch (Exception) { log.LogWarning("Account lookup count could not be recorded."); }
+        return true;
     }
 
 }
