@@ -129,12 +129,12 @@ businesses only.
   submission from the same account returns its existing draft.
   *(test)*
 - SC-08 Settings has a **Share new products with Ahaarly** switch, on by default (SC-Q2),
-  with the subtitle in PK-19. The first time a product would be shared, the app shows a
-  one-time note saying what is shared (product data only, SC-07), that it is reviewed
-  before others see it, and where to turn it off; the first automatic draft waits for
-  that answer (PK-18). Drafts made before the answer wait as pending share rows and are
-  sent on OK or discarded on Turn off (PK-18, RV-Q2). The privacy policy describes it. With
-  it off, nothing is sent. *(test)*
+  with the subtitle in PK-19. **There is no first-share note and no question** (operator
+  decision 2026-12-20: the aim is more shared drafts, and a user who does not want it turns
+  the switch off in Settings). Every eligible save is queued and sent while the switch is on
+  and the user is signed in; none is held or dropped (PK-18). The privacy policy describes it
+  (PK-20), and each saved product's receipt says "Shared with Ahaarly". With the switch off,
+  nothing is sent. *(test)*
 - SC-09 The server validates each draft before storing it: the GTIN check digit (PB-01),
   nutrient keys and ranges per 100 units matching the app's `NutrientCatalog` limits,
   and energy within the greater of 25 kcal or 25% of the 4/4/9 kcal estimate. Energy,
@@ -412,4 +412,4 @@ WS-10 (spec 29) and LK-26..32 (spec 30): operator action feedback reflects commi
 
 SC-07 / LK-24/26 web confirmation slice: name the local save or save-before-share operation on the existing confirmation, lock repeated activation and Back while saving, explain unavailable sharing and source-opening failure, and retain errors for retry. Local save, explicit contribution consent, provenance and catalog worker contracts are unchanged. Preview uses an invented cited result and simulated local storage failure; no provider calls or actual contribution. Unit and preview regressions added; CI/device/browser acceptance pending. No architecture or Terms change.
 
-SC-08 / PK-18 / LK-25/26 preview parity: show the one-time OK/Turn off notice for eligible label saves; later eligible saves proceed automatically. Turn off saves locally and disables sharing in the fixture. Operator seeding keeps its own confirmation. Pending actions lock all controls, failed local saves or seed submissions retain the exact review for retry, and a failed catalog queue after a local commit reports the committed local outcome separately. Back retains editor input. Synthetic browser storage only; no real submission or preference changes outside the preview. Android persistence, consent and server contracts unchanged. Preview regression tests added; CI and browser acceptance pending. No architecture or Terms change.
+SC-08 / PK-18 / LK-25/26 preview parity (the notice described here was removed on 2026-12-20, PK-18): show the one-time OK/Turn off notice for eligible label saves; later eligible saves proceed automatically. Turn off saves locally and disables sharing in the fixture. Operator seeding keeps its own confirmation. Pending actions lock all controls, failed local saves or seed submissions retain the exact review for retry, and a failed catalog queue after a local commit reports the committed local outcome separately. Back retains editor input. Synthetic browser storage only; no real submission or preference changes outside the preview. Android persistence, consent and server contracts unchanged. Preview regression tests added; CI and browser acceptance pending. No architecture or Terms change.

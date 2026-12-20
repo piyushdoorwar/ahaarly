@@ -2936,3 +2936,19 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   chat web contributions (LT-12a) would have hit the same gap. Nothing leaves the phone
   before the user answers, so privacy is unchanged. Chosen by Piyush on 2026-12-20, taking the
   proposed default. Terms impact: none. Architecture: none (the same outbox and worker).
+
+## 2026-12-20 No first-share note: sharing is silent while the switch is on (supersedes the RV-Q2 decision, PK-18, SC-08)
+
+- **The one-time OK / Turn off note before the first share is removed. With the switch on
+  (default) and the user signed in, every eligible save is queued and sent; the receipt says
+  "Shared with Ahaarly" and Settings holds the switch.** Why: the operator wants more
+  drafts; sharing is on by default and product data is not personal data, so a note before the
+  first share only delays or loses the first contribution, and a user who objects turns it off
+  in Settings. This also removes the lost-first-draft bug (RV-Q2) at its root instead of
+  holding drafts as pending rows, which the same-day decision above did; that mechanism is
+  withdrawn. Chosen by Piyush.
+- Cost: no in-context notice at the first share. The Privacy Policy and the Settings
+  subtitle are the disclosure (PK-19, PK-20), so both must say plainly that product data (barcode,
+  name, brand, pack size, label nutrition, cited page URL) is shared for review by default and
+  how to turn it off. Check the Play Data safety form against this before the tag (spec 23),
+  and read the Terms and Privacy text (TM-05). Architecture: none.

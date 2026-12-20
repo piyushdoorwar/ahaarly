@@ -88,7 +88,7 @@ subscription later.
 
 | ID | Answer | Landed in |
 |---|---|---|
-| RV-Q2 | Queue the draft as a pending share row so the existing consent flow shows the notice; OK sends every pending row, Turn off discards them, nothing leaves the phone before OK. Applies to all eligible save paths, including chat web results. | [31](31-packaged-food-capture.md) PK-18; [27](27-shared-food-catalog.md) SC-08 |
+| RV-Q2 | Moot on 2026-12-20: the first-share note was removed, so no draft waits for an answer and none is lost; every eligible save is queued while sharing is on. | [31](31-packaged-food-capture.md) PK-18; [27](27-shared-food-catalog.md) SC-08 |
 
 ## Answered (2026-12-18)
 
@@ -141,7 +141,7 @@ subscription later.
 | PK-Q1 | Its own Settings switch, **Save packaged foods to My Foods**, on by default. | [31 Packaged food capture](31-packaged-food-capture.md) PK-08, PK-19 |
 | PK-Q2 | Log the label values, keep the saved food, and offer **Update saved food**. | [31 Packaged food capture](31-packaged-food-capture.md) PK-09 |
 | PK-Q3 | Link a barcode automatically only for one pack and one code; otherwise each item gets **Scan barcode**. | [31 Packaged food capture](31-packaged-food-capture.md) PK-04 |
-| PK-Q4 | Yes, the first automatic share waits for the one-time note; later shares are silent. | [31 Packaged food capture](31-packaged-food-capture.md) PK-18 |
+| PK-Q4 | Superseded 2026-12-20: there is no first-share note; every share is silent (PK-18). Was: the first automatic share waits for the one-time note. | [31 Packaged food capture](31-packaged-food-capture.md) PK-18 |
 | PK-Q5 | Each draft records `capture` (`chat`, `my_foods` or `seeding`) and the review queue shows it; validation is the same for all. | [31 Packaged food capture](31-packaged-food-capture.md) 27 SC-12, PK-17 |
 | WS-Q1 | The public site stays static with view transitions and prefetch. The signed-in pages (`/admin` now, `/app` later) become one React and TypeScript app when admin first needs real interaction. | [29 Site refresh](29-site-refresh.md) WS-02, WS-06 |
 
@@ -166,7 +166,7 @@ subscription later.
 | PL-Q16 | Own-key users see an estimated dollar cost from a price table shipped with the app and checked each release; credit users see credits only. | [10 Usage log](10-usage-log.md) UL-06..UL-08 |
 | PL-Q15 | Statuses re-checked against code and passing tests (Android, backend, telemetry); spec 08 folded into 13, 14 and 15; superseded lines older than a release trimmed. Requirements whose tests do not yet name them are listed in each status. | [README](README.md) |
 | PL-Q17 | Product fields only go to Ahaarly's review queue; nothing goes to Open Food Facts. | [27 Shared food catalog](27-shared-food-catalog.md) SC-07, SC-08 |
-| SC-Q2 | **Share new products with Ahaarly** is on by default, with a one-time note and the privacy policy. | [27 Shared food catalog](27-shared-food-catalog.md) SC-08 |
+| SC-Q2 | **Share new products with Ahaarly** is on by default, described by the privacy policy and the Settings subtitle (the one-time note was removed 2026-12-20, PK-18). | [27 Shared food catalog](27-shared-food-catalog.md) SC-08 |
 | SC-Q1 | A product draft keeps the submitting account's ID until review, for the daily limit and blocking abuse only; review removes it. | [27 Shared food catalog](27-shared-food-catalog.md) SC-10 |
 
 ## Answered (2026-12-08)
