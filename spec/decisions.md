@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-20 Dashboard keeps one spacing on Today and Last 7 days (DH-27)
+
+- **Last 7 days uses the same 24dp rhythm as Today.** Why: the weekly view had a 12dp card
+  gap that lived only in code (`dashboardSectionSpacing`) and its test, not in the spec, and
+  LK-33 already says Dashboard sections are 24dp apart. The smaller gap also pulled the
+  selector and first card up, so the screen jumped when switching. Alternative rejected: keep
+  12dp between weekly cards and only fix the selector gap (two rhythms on one screen).
+- **Band and selector sit 12dp apart, then 24dp to the first card.** Why: at 24dp the selector
+  looked detached from the band; Food log and My Foods group band and control closely and leave
+  the larger gap before the content. Operator's call after seeing it in the preview.
+
 ## 2026-12-20 Totals strip drops the calorie target and keeps the macro split (TS-05)
 
 - **The strip shows today's calories and macro grams with the split bar, and no targets.**

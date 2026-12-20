@@ -316,6 +316,17 @@ DH-16/RSI-03 hydration write audit implemented using existing explicit retry rea
 - DH-26 **No meal plan on the Dashboard.** The Today's plan panel (MP-38, DH-23) is removed.
   The Meal plan tab is the only place the plan shows. The Dashboard no longer reads the plan.
   *(test: a day with a fixed plan shows no plan panel on the Dashboard)*
+- DH-27 **One vertical rhythm on Today and Last 7 days.** Added 2026-12-20. *(Observed: the
+  period selector and the first card sat 12dp higher on Last 7 days than on Today, so
+  everything moved when I switched.)* The page band, the period selector and every section
+  or card below it keep the same positions and spacing on both periods: the selector sits
+  at the same place, and the selector, each card and the next card are 24dp apart (LK-33).
+  Last 7 days has no smaller card gap. Switching the period changes only the cards, never the
+  band or the selector, and the first card starts at the same offset. *(test)*
+  **The band and the selector read as one header block**, as on Food log and My Foods: the
+  selector sits 12dp below the band, and the first card 24dp below the selector, so the
+  larger gap marks where the content starts. The 12dp and 24dp are the same on both periods.
+  **Terms impact: none.** **Architecture impact: none.**
 - DH-25..26 Terms impact: none. Layout only; the same data is read, stored and sent.
   Architecture impact: none (ARCH-01); the Dashboard stops reading the plan store, which the
   diagrams do not draw as a Dashboard dependency.
