@@ -56,7 +56,8 @@ public sealed class SecurityRulesTests
             foreach (Match anchor in anchors.Matches(text))
             {
                 var tag = anchor.Value;
-                var external = Regex.IsMatch(tag, @"href=""\{H\([^)]*(Url|SourceUrl|Link)\b");
+                // A URL held in data (a cited page, a source link), not a route built by /admin.
+                var external = Regex.IsMatch(tag, @"href=""\{H\([A-Za-z_.?!]*(Url|SourceUrl)\)\}""");
                 if (tag.Contains("target=\"_blank\"", StringComparison.Ordinal) || external)
                 {
                     Assert.True(tag.Contains("rel=\"noopener noreferrer\"", StringComparison.Ordinal), $"{name}: {tag}");
