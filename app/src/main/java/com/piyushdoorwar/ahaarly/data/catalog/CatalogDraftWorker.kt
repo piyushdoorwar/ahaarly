@@ -40,7 +40,7 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
         suspend fun allowed(): Boolean {
             if (catalogDraftExpired(queuedAt)) return false
             val settings = app.settings.values.first()
-            if (catalogShareDecision(settings.shareCatalogProducts, settings.catalogSharingNoticeSeen || submission.capture == null,
+            if (catalogShareDecision(settings.shareCatalogProducts,
                     owner, settings.account?.id) != CatalogShareDecision.READY) return false
             if (markerId == null) return true
             val marker = dao.action(markerId) ?: return false

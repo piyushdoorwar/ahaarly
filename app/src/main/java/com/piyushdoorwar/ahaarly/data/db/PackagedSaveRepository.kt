@@ -115,15 +115,14 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
             catch (_: Exception) { null }
             val owner = preferences?.account?.id
             val code = capture.food.barcode
-            val decision = catalogShareDecision(preferences?.shareCatalogProducts == true,
-                preferences?.catalogSharingNoticeSeen == true, owner, owner)
+            val decision = catalogShareDecision(preferences?.shareCatalogProducts == true, owner, owner)
             if (decision != CatalogShareDecision.BLOCKED && owner != null && code != null && appVersion != null) {
                 val draft = CatalogDraftSubmission.automaticLabel(capture.food, code,
                     if (capture.barcodeFromPhoto) LabelBarcodeMatch.MATCHED else LabelBarcodeMatch.NOT_SEEN,
                     appVersion, capture.labelReader, "chat")
                 if (draft != null) dao.insertAction(ChatActionRow(packagedShareId(row.id), marker.message_id,
                     PACKAGED_SHARE, Json.encodeToString(PendingPackagedShare(owner, draft, System.currentTimeMillis())),
-                    if (decision == CatalogShareDecision.READY) "ready" else "consent"))
+                    "ready"))
             }
         }
         return row.copy(my_food_id = id)

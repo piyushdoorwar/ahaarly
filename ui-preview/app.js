@@ -1966,7 +1966,6 @@ function saveReview(source, index, shareWeb = false) {
     saved.drinks.push(item.id);
   }
   if (pending.saveFood) saveProduct(pending.saveFood);
-  if (shareWeb) state.settings.catalogSharingNoticeSeen = true;
   const written = [...saved.foods, ...saved.edits.map(edit => edit.id)];
   const count = written.length + saved.drinks.length;
   if (source === "chat") {
@@ -3127,7 +3126,6 @@ function dispatch(action) {
           } else {
             try {
               saveProduct(data.food);
-              if (a) state.settings.catalogSharingNoticeSeen = true;
               localStorage.setItem(storageKey,JSON.stringify(state));
               close(true);
               savedToMyFoods(a ? "Saved to My Foods. Sample catalog review requested." : "Saved to My Foods");

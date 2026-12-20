@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PackagedSettingsTest {
-    @Test fun `PK-19 packaged saving and sharing default on but consent is not assumed`() {
+    @Test fun `PK-19 packaged saving and sharing default on with no first-share note`() {
         val settings = Settings(photoDays = 7)
         assertTrue(settings.showLabelInsights)
         assertFalse(settings.copy(showLabelInsights = false).showLabelInsights)
@@ -12,7 +12,6 @@ class PackagedSettingsTest {
         assertTrue(settings.copy(showLabelInsights = false).shareCatalogProducts)
         assertTrue(settings.savePackagedFoods)
         assertTrue(settings.shareCatalogProducts)
-        assertFalse(settings.catalogSharingNoticeSeen)
         assertTrue(settings.copy(savePackagedFoods = false).shareCatalogProducts)
         assertTrue(settings.copy(shareCatalogProducts = false).savePackagedFoods)
     }

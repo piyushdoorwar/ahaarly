@@ -40,7 +40,7 @@ class SyncSettingsTrackerTest {
         assertEquals(backedUpSettings(initial), backedUpSettings(initial.copy(
             hydrationSync = true, diagnosticsEnabled = false, accountCheckedAt = 100L,
             profileSyncVersion = "fixture", savePackagedFoods = false,
-            catalogSharingNoticeSeen = true, dismissedBarcodeNudges = setOf("fixture"),
+            dismissedBarcodeNudges = setOf("fixture"),
         )))
     }
 

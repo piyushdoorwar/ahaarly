@@ -680,9 +680,9 @@ fun FoodEditorChatScreen(
             vm.reviewCatalogSubmission(food) { draft ->
                 when {
                     draft == null -> saveFood(food)
-                    draft is CatalogDraftReview.Ready && !session.seeding && !draft.firstShare -> saveFood(food, draft.draft)
+                    draft is CatalogDraftReview.Ready && !session.seeding -> saveFood(food, draft.draft)
                     else -> {
-                        // Reopening after a consent dialog restores the exact reviewed values.
+                        // Reopening after a seeding or label-check dialog restores the exact reviewed values.
                         reviewedFood = food
                         sharing = food to draft
                     }
@@ -711,10 +711,6 @@ fun FoodEditorChatScreen(
                     when (result) {
                         is CatalogDraftReview.Ready -> {
                             Text("Share if the product details and nutrition values match the photographed label.")
-                            if (result.firstShare) Text(
-                                "When you save a new packaged product read from its label, Ahaarly automatically sends its barcode, name, brand, pack size and label nutrition for review. " +
-                                    "Your photos and what you ate are never sent to the catalog. Turn this off in Settings at any time.",
-                            )
                             if (session.seeding) session.action.error?.let { Text(it, color = colors.warning) }
                         }
                         is CatalogDraftReview.Blocked -> Text(result.message)
@@ -751,8 +747,6 @@ fun FoodEditorChatScreen(
             },
             dismissButton = {
                 if (session.seeding) TextButton(onClick = ::returnToReview, enabled = !consentBusy) { Text("Back to review") }
-                else if (result is CatalogDraftReview.Ready && result.firstShare)
-                    TextButton(enabled = !consentBusy, onClick = { saveFood(food, turnOffSharing = true) }) { Text("Turn off") }
                 else TextButton(enabled = !consentBusy, onClick = { saveFood(food) }) { Text("Save to My Foods only") }
             },
         )

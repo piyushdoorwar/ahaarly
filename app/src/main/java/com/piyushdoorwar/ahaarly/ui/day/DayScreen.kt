@@ -320,16 +320,10 @@ fun DayScreen(
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
     val autoSavePackaged by vm.savePackagedFoods.collectAsStateWithLifecycle(initialValue = true)
     val catalogSharePolicy by vm.catalogSharePolicy.collectAsStateWithLifecycle(initialValue = null)
-    val firstShare = catalogSharePolicy?.let { (enabled, seen) -> enabled && !seen } == true &&
-        content.actions.any { it.type == PACKAGED_SHARE && it.state == "consent" }
     LaunchedEffect(chat.id, catalogSharePolicy, content.actions.map { it.id to it.state }) {
         if (catalogSharePolicy != null && content.actions.any { it.type == PACKAGED_SHARE && it.state in setOf("ready", "consent") })
             vm.flushPackagedShares()
     }
-    if (firstShare) AlertDialog(onDismissRequest = {}, title = { Text("Share new products with Ahaarly?") },
-        text = { Text("When you save a new packaged product read from its label, Ahaarly automatically sends its barcode, name, brand, pack size and label nutrition for review. Never your photos or what you ate. You can turn this off in Settings.") },
-        confirmButton = { TextButton(onClick = { vm.decideCatalogShare(true) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = { vm.decideCatalogShare(false) }) { Text("Turn off") } })
     var packagedDetails by remember(chat.id) { mutableStateOf<Pair<String, MyFood>?>(null) }
     var packagedComparison by remember(chat.id) { mutableStateOf<Pair<com.piyushdoorwar.ahaarly.core.model.FoodReference, MyFood>?>(null) }
     // EC-01: refresh local time while the screen is composed; Room invalidation covers edits.

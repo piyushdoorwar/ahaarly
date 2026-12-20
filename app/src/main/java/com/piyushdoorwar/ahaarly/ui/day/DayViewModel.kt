@@ -115,7 +115,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     val foods = foodRepository.foods
     val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
     internal val savePackagedFoods = container.settings.values.map { it.savePackagedFoods }
-    internal val catalogSharePolicy = container.settings.values.map { it.shareCatalogProducts to it.catalogSharingNoticeSeen }
+    internal val catalogSharePolicy = container.settings.values.map { it.shareCatalogProducts }
     private val shareMutex = Mutex()
     internal fun dismissBarcodeNudge(key: String) {
         viewModelScope.launch { try { container.settings.dismissBarcodeNudge(key) }
@@ -686,8 +686,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     val owner = settings.account?.id
                     for (row in dao.pendingPackagedShares()) {
                         val pending = row.packagedShare()
-                        val decision = catalogShareDecision(settings.shareCatalogProducts, settings.catalogSharingNoticeSeen,
-                            pending?.owner, owner)
+                        val decision = catalogShareDecision(settings.shareCatalogProducts, pending?.owner, owner)
                         if (decision == CatalogShareDecision.BLOCKED || pending == null) {
                             dao.transitionAction(row.id, row.state, "not_shared")
                             continue
@@ -698,7 +697,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                             dao.transitionAction(row.id, row.state, "not_shared")
                             continue
                         }
-                        if (decision == CatalogShareDecision.CONSENT) continue
+                        // PK-18 update path: a row stored while the removed note was unanswered is sent now.
                         if (row.state == "consent" && dao.transitionAction(row.id, "consent", "ready") != 1) continue
                         CatalogDraftWorker.enqueueTracked(getApplication(), pending.owner, pending.draft, row.id, createdAt)
                         dao.transitionAction(row.id, "ready", "queued")
@@ -706,23 +705,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { showError("Food saved. Sharing couldn't be queued; reopen the chat to retry.") }
             }
-        }
-    }
-
-    internal fun decideCatalogShare(allow: Boolean) {
-        viewModelScope.launch {
-            try {
-                if (allow) {
-                    if (container.settings.values.first().shareCatalogProducts)
-                        container.settings.markCatalogSharingNoticeSeen()
-                    flushPackagedShares()
-                } else {
-                    container.settings.setShareCatalogProducts(false)
-                    CatalogDraftWorker.cancelPendingAndWait(getApplication())
-                    dao.cancelPackagedShares()
-                }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { showError("Couldn't save your sharing preference. Try again.") }
         }
     }
 
@@ -819,7 +801,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     val settings = container.settings.values.first()
                     val owner = settings.account?.id
                     if (owner != null && catalogShareDecision(settings.shareCatalogProducts,
-                            settings.catalogSharingNoticeSeen, owner, owner) == CatalogShareDecision.READY) {
+                            owner, owner) == CatalogShareDecision.READY) {
                         CatalogDraftWorker.enqueue(getApplication(), owner, catalogDraft)
                     }
                 } catch (e: CancellationException) { throw e }
@@ -864,7 +846,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val settings = container.settings.values.first()
                 val owner = settings.account?.id
                 if (owner != null && catalogShareDecision(settings.shareCatalogProducts,
-                        settings.catalogSharingNoticeSeen, owner, owner) == CatalogShareDecision.READY) {
+                        owner, owner) == CatalogShareDecision.READY) {
                     CatalogDraftWorker.enqueue(getApplication(), owner, catalogDraft)
                 }
             } catch (e: CancellationException) { throw e }

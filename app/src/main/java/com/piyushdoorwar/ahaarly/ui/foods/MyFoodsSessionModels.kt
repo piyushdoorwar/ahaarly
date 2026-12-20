@@ -79,7 +79,7 @@ data class FoodSession(
 }
 
 internal sealed interface CatalogDraftReview {
-    data class Ready(val draft: CatalogDraftSubmission, val firstShare: Boolean) : CatalogDraftReview
+    data class Ready(val draft: CatalogDraftSubmission) : CatalogDraftReview
     data class Blocked(val message: String, val retake: Boolean = true) : CatalogDraftReview
 }
 

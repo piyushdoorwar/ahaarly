@@ -536,13 +536,13 @@ const Ahaarly = (() => {
   }
   function catalogSaveRoute(settings, eligible, seed) {
     if (settings.shareCatalogProducts === false || !eligible) return seed ? "blocked" : "local";
-    return seed || !settings.catalogSharingNoticeSeen ? "confirm" : "automatic";
+    // PK-18 (2026-12-20): no first-share note; only seeding confirms.
+    return seed ? "confirm" : "automatic";
   }
   function catalogConfirmationFeedback(settings, seed, pending, error, busy = false) {
-    const firstShare = !settings.catalogSharingNoticeSeen;
     const canShare = settings.shareCatalogProducts !== false;
-    return {firstShare, canShare, enabled:!pending && !busy, pending:Boolean(pending),
-      localChoice:!seed ? firstShare && canShare ? "off" : "local" : null,
+    return {canShare, enabled:!pending && !busy, pending:Boolean(pending),
+      localChoice:!seed ? "local" : null,
       detail:pending === "seed" ? "Submitting draft for review…"
         : pending === "share" ? "Saving on this device before requesting catalog review…"
         : pending === "off" ? "Turning sharing off and saving locally…"
@@ -574,7 +574,6 @@ const Ahaarly = (() => {
       if (suggestion) suggestion.done = true;
     }
     if (choice === "off") next.settings.shareCatalogProducts = false;
-    if (choice === "share" || choice === "seed") next.settings.catalogSharingNoticeSeen = true;
     next.foodSession = null;
     const queueFailed = choice === "share" && mode === "catalog-queue-failure";
     return {next, message:seed ? "Sample draft submitted for review"
@@ -2024,11 +2023,10 @@ const Ahaarly = (() => {
         const action = choice => feedback.enabled ? ["saveCatalogProduct",choice] : null;
         return modal(data.seed ? "Submit this product for review?" : "Share new products with Ahaarly?", [
           t("Share if the product details and nutrition values match the photographed label.", "bodyMedium"),
-          feedback.firstShare && t("When you save a new packaged product read from its label, Ahaarly automatically sends its barcode, name, brand, pack size and label nutrition for review. Your photos and what you ate are never sent to the catalog. Turn this off in Settings at any time.", "bodyMedium"),
           !feedback.canShare && t("Sharing is turned off in Settings.", "bodyMedium","muted"),
           feedback.detail && node("status",{text:feedback.detail,state:feedback.pending ? "running" : "failed",live:true}),
           row("end", button("Back to review",feedback.enabled ? ["close"] : null,"text"),
-            !data.seed && button(feedback.localChoice === "off" ? "Turn off" : "Save to My Foods only",action(feedback.localChoice),"text"),
+            !data.seed && button("Save to My Foods only",action(feedback.localChoice),"text"),
             feedback.canShare && button(data.seed ? "Submit draft" : "OK",action(data.seed ? "seed" : "share")))
         ]);
       }

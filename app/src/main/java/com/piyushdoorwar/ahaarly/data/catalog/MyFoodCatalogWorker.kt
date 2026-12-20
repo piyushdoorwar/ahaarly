@@ -47,7 +47,7 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
         val submission = row.draft() ?: return finish("invalid")
         suspend fun allowed(): Boolean {
             val settings = app.settings.values.first()
-            if (catalogShareDecision(settings.shareCatalogProducts, settings.catalogSharingNoticeSeen,
+            if (catalogShareDecision(settings.shareCatalogProducts,
                     row.owner, settings.account?.id) != CatalogShareDecision.READY || dao.get(foodId) != row)
                 return false
             val saved = app.database.syncOutbox().food(foodId) ?: return false

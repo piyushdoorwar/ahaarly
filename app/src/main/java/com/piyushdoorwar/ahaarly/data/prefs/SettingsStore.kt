@@ -59,7 +59,6 @@ data class Settings(
     val profileSyncVersion: String? = null,
     val diagnosticsEnabled: Boolean = true,
     val shareCatalogProducts: Boolean = true,
-    val catalogSharingNoticeSeen: Boolean = false,
     /** PK-17a: the account for which the one-time saved-foods sharing sweep has run. */
     val catalogBackfillOwner: String? = null,
     val quickNoticeSeen: Boolean = false,
@@ -108,7 +107,6 @@ class SettingsStore(private val context: Context) {
     private val showLabelInsights = booleanPreferencesKey("show_label_insights")
     private val mealPlanSuggestion = booleanPreferencesKey("meal_plan_suggestion")
     private val mealPlanDismissedDay = stringPreferencesKey("meal_plan_dismissed_day")
-    private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
     private val catalogBackfillOwner = stringPreferencesKey("catalog_backfill_owner")
     private val dismissedBarcodeNudges = stringSetPreferencesKey("dismissed_barcode_nudges")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
@@ -182,7 +180,6 @@ class SettingsStore(private val context: Context) {
             showLabelInsights = it[showLabelInsights] ?: true,
             mealPlanSuggestion = it[mealPlanSuggestion] ?: true,
             mealPlanDismissedDay = it[mealPlanDismissedDay],
-            catalogSharingNoticeSeen = it[catalogSharingNoticeSeen] ?: false,
             catalogBackfillOwner = it[catalogBackfillOwner],
             hostedAiIntroSeen = it[signedInAccount]?.let { encoded ->
                 runCatching { Json.decodeFromString<SignedInAccount>(encoded) }.getOrNull()?.let { account ->
@@ -479,10 +476,6 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun markCatalogBackfillDone(owner: String) = context.settingsStore.edit { it[catalogBackfillOwner] = owner }
-
-    suspend fun markCatalogSharingNoticeSeen() = context.settingsStore.edit {
-        it[catalogSharingNoticeSeen] = true
-    }
 
     suspend fun setDiagnosticsEnabled(enabled: Boolean): String? {
         var newId: String? = null

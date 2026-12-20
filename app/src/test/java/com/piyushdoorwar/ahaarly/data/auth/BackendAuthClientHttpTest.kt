@@ -256,10 +256,9 @@ class BackendAuthClientHttpTest {
     private fun assertNoRequest() = assertNull(requests.poll())
 
     @Test fun `RL-26 SC-08 PK-18 blocked or revoked sharing cannot send a worker draft`() = runBlocking {
-        for ((enabled, consent, owner) in listOf(Triple(false, true, "owner"),
-            Triple(true, false, "owner"), Triple(true, true, "different-owner"))) {
+        for ((enabled, owner) in listOf(false to "owner", true to "different-owner")) {
             val result = runCatalogDraftAttempt(workerDraft, workerBody,
-                { catalogShareDecision(enabled, consent, "owner", owner) == CatalogShareDecision.READY },
+                { catalogShareDecision(enabled, "owner", owner) == CatalogShareDecision.READY },
                 { error("Blocked work must not read a session") }, client)
             assertEquals(CatalogDraftAttempt.NOT_SHARED, result)
             assertNoRequest()

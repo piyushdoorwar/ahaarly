@@ -124,7 +124,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     android.widget.Toast.makeText(getApplication(), "Sign in, enable sharing and verify the label first.", android.widget.Toast.LENGTH_LONG).show()
                     return@launch
                 }
-                container.settings.markCatalogSharingNoticeSeen()
                 if (repository.queueReviewedProduct(ref, owner, draft)) {
                     container.database.myFoodCatalog().get(ref.id)?.let {
                         com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker.enqueue(getApplication(), it)
@@ -254,7 +253,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val owner = settings.account?.id ?: return
         val version = container.versionName ?: return
         val marker = owner + WIDER_SHARING_SWEEP
-        if (!settings.shareCatalogProducts || !settings.catalogSharingNoticeSeen || settings.catalogBackfillOwner == marker) return
+        if (!settings.shareCatalogProducts || settings.catalogBackfillOwner == marker) return
         for (ref in repository.snapshot()) queueSavedFoodIfEligible(ref, owner, version)
         container.settings.markCatalogBackfillDone(marker)
     }
@@ -275,7 +274,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val settings = container.settings.values.first()
         val owner = settings.account?.id ?: return
         val version = container.versionName ?: return
-        if (!settings.shareCatalogProducts || !settings.catalogSharingNoticeSeen) return
+        if (!settings.shareCatalogProducts) return
         repository.snapshot().firstOrNull { it.id == id }?.let { queueSavedFoodIfEligible(it, owner, version) }
     }
 
@@ -510,12 +509,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         work {
             when (val result = catalogHelper.submitSeed(draft)) {
                 is SeedSubmitResult.Complete -> {
-                    // The server accepted the draft. A preference failure must not invite resubmission.
-                    if (result.markNoticeSeen) viewModelScope.launch {
-                        try { container.settings.markCatalogSharingNoticeSeen() }
-                        catch (error: CancellationException) { throw error }
-                        catch (_: Exception) { }
-                    }
                     onComplete(result.alreadyListed)
                 }
                 is SeedSubmitResult.Failed -> {
@@ -645,7 +638,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val preferences = container.settings.values.first()
         val safeReview = if (review.catalogDraft != null && preferences.shareCatalogProducts &&
             preferences.account?.id != null && preferences.account?.id == review.ownerId && !review.turnOffSharing) {
-            container.settings.markCatalogSharingNoticeSeen()
             review
         } else review.copy(catalogDraft = null)
         val audit = container.telemetry.startWriteAttemptAudit(if (review.targetedEdit) "my_food_edit" else "my_food_save")

@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 
 internal sealed interface SeedSubmitResult {
-    data class Complete(val alreadyListed: Boolean, val markNoticeSeen: Boolean) : SeedSubmitResult
+    data class Complete(val alreadyListed: Boolean) : SeedSubmitResult
     data class Failed(val message: String) : SeedSubmitResult
 }
 
@@ -63,7 +63,7 @@ internal class MyFoodsCatalogHelper(private val container: AppContainer) {
                     food, barcode, match, version,
                     snapshot.labelReader, if (snapshot.seeding) "seeding" else "my_foods",
                 )?.let {
-                    CatalogDraftReview.Ready(it, firstShare = !settings.catalogSharingNoticeSeen)
+                    CatalogDraftReview.Ready(it)
                 } ?: CatalogDraftReview.Blocked(
                     "Check the label values and enter a weight or volume to share this product.", retake = false,
                 )
@@ -91,7 +91,7 @@ internal class MyFoodsCatalogHelper(private val container: AppContainer) {
                 if (!CatalogCapturePolicy.confirmedMiss(error.statusCode, error.errorCode)) throw error
             }
             if (alreadyListed) {
-                SeedSubmitResult.Complete(alreadyListed = true, markNoticeSeen = false)
+                SeedSubmitResult.Complete(alreadyListed = true)
             } else {
                 val audit = container.telemetry.startWriteAttemptAudit("catalog_delivery")
                 try {
@@ -110,14 +110,14 @@ internal class MyFoodsCatalogHelper(private val container: AppContainer) {
                     audit("uncertain")
                     throw e
                 }
-                SeedSubmitResult.Complete(alreadyListed = false, markNoticeSeen = !settings.catalogSharingNoticeSeen)
+                SeedSubmitResult.Complete(alreadyListed = false)
             }
         }
     } catch (error: CancellationException) {
         throw error
     } catch (error: BackendAuthClient.AuthHttpException) {
         if (error.statusCode == 409 && error.errorCode == "catalog_product_exists") {
-            SeedSubmitResult.Complete(alreadyListed = true, markNoticeSeen = false)
+            SeedSubmitResult.Complete(alreadyListed = true)
         } else {
             val msg = when {
                 error.errorCode == "catalog_seeding_forbidden" -> "This account no longer has seeding access."
