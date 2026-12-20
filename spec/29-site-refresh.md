@@ -466,3 +466,69 @@ WS-14d implementation (2026-12-15): overview prioritises catalog, pending review
 WS-14e implementation (2026-12-15): learning queue emphasises inactive proposals, candidate count and regression monitoring, makes evidence tables independently horizontally scrollable and clearly separates unavailable approval from permitted review decisions. Default unconfigured state has no actions. Reports group reason, technical metadata, encoded reply and review note; no new severity classification or reporter identity. Account deletion separates verified reference metadata and irreversible confirmation action, with no change to exact-reference confirmation or completion semantics. Shared browser audit covers all seven top-level destinations, both themes and 1320/393/320px widths, current navigation, neutral headers and touch targets. Operations screenshots use the real default-disabled/empty fixture; populated learning and report states have HTTP assertions. No production learning activation, permission, storage, retention or mutation changes. WS-14a–e implemented; full CI and live visual acceptance pending.
 
 WS-14 visual acceptance follow-up (2026-12-15): downloaded the item-5 authenticated browser artifact and inspected real desktop and narrow captures. Selected queue controls were offscreen after scrolling; the narrow navigation strip hid the current destination and the long build identifier wrapped. Keep the bulk bar sticky on desktop, offset below the measured receipt, and keep restored focus below both; reveal the current nav destination horizontally on load/resize without changing focus or document scroll. Single-line footer with full build identifier retained in its title. Narrow/touch bulk bar stays in normal flow. Add regression assertions for scrolled selected controls, active nav visibility and footer. Original captured eight DOM feedback samples met the 400ms budget (1.6–11.6ms); these are fixture next-frame observations, not live network timings. Production authenticated visual review and populated operations visual states remain pending; no new production mutations or activation. Follow-up CI pending.
+
+### WS-14f Review workbench: two panes, actions in the header (Approved 2026-12-20; not built)
+
+Asked for by the operator, who reviews many products a day: the draft detail page was one long
+vertical stack (values, nutrition assessment, rule checks, AI check, then the actions at the
+bottom of every draft), so each product took a lot of scrolling. This slice changes layout and
+navigation only. Eligibility rules, POST routes and their fields, the stale-revision rule, the
+400ms receipts, audit entries and Cloudflare Access gating (SC-11, SC-12, WS-14c) do not change.
+Terms impact: none. Architecture impact: none (rendering only, ARCH-01).
+
+- WS-14f-1 **Two panes at 1200px and wider.** The page is a workbench that fills the viewport
+  under the shell header; the page itself does not scroll. The **data pane** (left, about 55%) and
+  the **assessment pane** (right, about 45%) scroll independently. Below 1200px it is one
+  column in this order: action strip, Check with AI, assessment, data. Keyboard focus order
+  follows the visual order in both layouts. *(test: browser fixture at 1440x900 and 390 wide)*
+- WS-14f-2 **Sticky action strip.** A strip stays at the top of the workbench with the barcode,
+  product name, brand, pack size, source chip, a **New product** chip when there is no current
+  approved version (this replaces the "No current approved version for comparison"
+  paragraph), the draft count, **Previous** and **Next** product (inside the validated
+  filtered queue context, as today) and, at the right, **Approve**, **Edit before approving**
+  and **Delete draft** for the selected draft. They post to the same routes as today and
+  keep their confirmations and eligibility (an action that is not allowed stays absent or
+  disabled with its reason). **Reject all drafts for this barcode** moves into a native
+  `<details>` overflow menu in the strip, keeping its reason prompt. The per-draft action
+  bars at the bottom are removed. *(test: the actions are in the viewport at every scroll
+  position of both panes)*
+- WS-14f-3 **Drafts are tabs.** With more than one pending draft for the barcode, a tab strip
+  under the action strip replaces the vertical stack. Each tab shows the submitter kind
+  (Android, MCP, operator), the time and the AI state (not checked, n flags, stale, failed).
+  The selected draft comes from a `draft` query parameter (kept with the queue context) and
+  defaults to the latest submission; it is server-rendered, so no JavaScript is needed. Choosing
+  a tab changes nothing in the data. The current approved version stays the comparison baseline
+  (WS-14c). *(test)*
+- WS-14f-4 **Data pane.** Product fields sit in a compact two-column grid: name, brand, pack,
+  per-100 basis, FSSAI licence, source, source link (SC-01, AV-23) and the barcode-match
+  mark. Nutrients are one dense table with the columns Nutrient, Draft, Current and, after a
+  check, **Cited** (the AI-found value, AV-13); rows are about 32px (read-only rows are not
+  touch targets). Changed fields are first and labelled, and every unchanged field stays
+  visible (WS-14c). *(test: all fields present; changed first)*
+- WS-14f-5 **Assessment pane, in this order.**
+  1. **Check with AI** pinned at the top: the button (or **Check again**), checks left today,
+     the one-line result (n flags, n suggestions, model, cost) and, below it, the flags, the
+     suggestions with their checkboxes, **Save as source link** (AV-23), **Same product,
+     checked by me** (AV-15) and **Apply selected** (AV-13). With no key it is the
+     disabled button and the settings link (AV-06).
+  2. **Rule checks**: one line, "No problems found", when clean; the list when not.
+  3. **Nutrition assessment**: concerns and strengths as compact chips with the per-100
+     value and limit, the "Incomplete, excluded or suppressed checks" disclosure kept, and
+     the single experimental-composition line last (WS-14c wording unchanged; claims are
+     still not evaluated).
+- WS-14f-6 **Move on after a decision.** After **Approve**, **Delete draft** or **Reject all**,
+  when no pending draft is left for the barcode the page goes to the next product in the
+  filtered queue (the next barcode after this one in the validated context) and shows the
+  action receipt there; with no next product it returns to the queue with the receipt.
+  When other drafts for the barcode are still pending it stays and selects the next tab.
+  **Edit**, **Apply selected** and **Check with AI** stay on the same page and draft.
+  *(test: advance, last-item and remaining-draft cases)*
+- WS-14f-7 **Keyboard, enhancement only.** `n` opens the next unchecked product (AV-06), `j` and `k`
+  move to the next and previous product in the queue, and `c` runs the check on the selected
+  draft (the same form, so the daily limit AV-17 and one-at-a-time rule AV-18 still apply).
+  There is no key for Approve, Edit or Delete. Keys are ignored while focus is in a field,
+  select or editable text and with any modifier. A one-line hint sits in the strip. The page
+  works fully without JavaScript. *(test)*
+- WS-14f-8 **Unchanged.** Light and dark themes, tokens, reduced motion, 44px touch targets for
+  controls, keyboard focus and the 400ms acknowledgement contract apply as in WS-14. The
+  queue list page (SC-12a) is not part of this slice.

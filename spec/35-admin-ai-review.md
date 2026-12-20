@@ -83,7 +83,8 @@ photos; any third-party product database or scraping (SC-01, SC-20).
 ## Running a check
 
 - AV-06 **Where.** The draft detail page in **Review queue** (SC-12) shows **Check with AI**
-  on each pending draft version. With no key saved, the button is disabled and links to
+  on each pending draft version, pinned at the top of the assessment pane of the review
+  workbench ([29](29-site-refresh.md) WS-14f-5). With no key saved, the button is disabled and links to
   `/admin/settings/ai`. The queue list (SC-12a) shows a small state per draft: not
   checked, checked (with the number of flags and suggestions), stale, or failed. A
   **Next unchecked** link moves through the filtered queue one draft at a time.

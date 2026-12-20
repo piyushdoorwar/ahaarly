@@ -2899,3 +2899,14 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
 - Terms impact: one Privacy Policy sentence (food names sent to catalog search, not stored),
   Terms review before the tag. Architecture: new phone-to-API flow and allowlist entries,
   diagrams updated with the implementation (ARCH-01).
+
+## 2026-12-20 Review page becomes a two-pane workbench (WS-14f)
+
+- **The review detail page splits into a data pane and an assessment pane (Check with AI on
+  top), with Approve, Edit and Delete in a sticky header strip, drafts as tabs, and a move to
+  the next product after a decision.** Why: the operator reviews many products a day and the
+  single vertical stack, with actions at the bottom of each draft, meant long scrolls for every
+  product. Keyboard keys cover navigation and the check only, never Approve, so nothing is
+  approved by accident. Alternatives: side-by-side drafts (rejected: cramped); a bottom action
+  bar (rejected: needs scrolling). Chosen by Piyush. Layout only: no change to eligibility,
+  POST contracts, audit or the stale-revision rule. Terms and architecture impact: none.
