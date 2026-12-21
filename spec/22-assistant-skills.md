@@ -132,7 +132,10 @@ section, validator, and tests.
 ## SK-B Log drink
 
 - SK-12 Contract change: `drinks[].volume_ml` is required and nullable. `my_bottle_fraction`
-  stays optional. The other drink fields keep their current optionality. *(test: schema)*
+  stays optional. The other drink fields keep their current optionality. Tolerant read: if `items` or
+  `drinks` arrives as a JSON-encoded string that parses to an array, the app uses the array; any other
+  string is rejected with the usual field error for Claude to correct, never dropped. *(test: schema,
+  stringified shape)*
 - SK-13 Validator: exactly one of a positive `volume_ml` (at most the MAX_DRINK_ML limit)
   or a `my_bottle_fraction` in (0,1] for plain water (zero cannot log a drink). A fraction without a saved bottle
   size is rejected with `ask the user for the bottle capacity or the mL drunk`. A

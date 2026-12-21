@@ -53,4 +53,27 @@ class ProposalParserTest {
         assertEquals(null, label.brand)
         assertEquals(mapOf("kcal" to 348.51), label.values())
     }
+
+    private val item = """{"name":"Invented soda","quantity":1,"unit":"can","meal_type":"snack","kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0,"extra_nutrients":[],"confidence":"high"}"""
+    private val drink = """{"name":"Invented soda","plain_water":false,"volume_ml":250,"food_item_index":0}"""
+    private fun quoted(array: String) = "\"" + array.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+    @Test fun `DH-35 SK-12 drinks sent as a JSON-encoded string are read as the array`() {
+        val input = """{"items":[$item],"drinks":${quoted("[$drink]")}}"""
+        val drinks = ProposalParser.drinks(input)
+        assertEquals(1, drinks.size)
+        assertEquals(250.0, drinks.single().volume_ml!!, 0.0)
+        assertEquals(0, drinks.single().food_item_index)
+        assertEquals(1, ProposalParser.parse(input).size)
+    }
+
+    @Test fun `SK-12 items sent as a JSON-encoded string are read as the array`() {
+        val input = """{"items":${quoted("[$item]")},"drinks":[]}"""
+        assertEquals("Invented soda", ProposalParser.parse(input).single().name)
+    }
+
+    @Test fun `SK-12 SK-13 an unparseable string is still an error for Claude to correct, never dropped`() {
+        assertThrows(IllegalArgumentException::class.java) { ProposalParser.drinks("""{"items":[$item],"drinks":"not an array"}""") }
+        assertThrows(IllegalArgumentException::class.java) { ProposalParser.drinks("""{"items":[$item],"drinks":"[{broken"}""") }
+    }
 }
