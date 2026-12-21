@@ -6,10 +6,10 @@
     @font-face { font-family: "DM Sans"; src: url("../assets/dm-sans.ttf") format("truetype"); font-weight: 100 1000; }
     text { font-family: "DM Sans", sans-serif; }
   </style>
-  <rect width="1024" height="500" fill="#084928"/>
+  <rect width="1024" height="500" fill="#07130D"/>
   <!-- Flowing shape: the same family as the screenshot wave (PL-15b) -->
-  <path d="M0 430 C 180 360 300 470 480 400 C 660 330 780 150 1024 120 L1024 500 L0 500 Z" fill="#0D6638"/>
-  <path d="M0 470 C 200 420 340 500 520 450 C 700 400 840 260 1024 250 L1024 500 L0 500 Z" fill="#3CC27A" fill-opacity="0.16"/>
+  <path d="M0 430 C 180 360 300 470 480 400 C 660 330 780 150 1024 120 L1024 500 L0 500 Z" fill="#0D2A1B"/>
+  <path d="M0 470 C 200 420 340 500 520 450 C 700 400 840 260 1024 250 L1024 500 L0 500 Z" fill="#3CC27A" fill-opacity="0.2"/>
 
   <g transform="translate(56 48) scale(0.5)">
     <rect width="108" height="108" rx="24" fill="#FFFFFF"/>
@@ -28,25 +28,25 @@
 
   <!-- Chat: the user's message and the estimate they review; larger than life, cropped by the bottom edge -->
   <g transform="translate(556 70) scale(1.2)">
-    <rect x="72" y="0" width="292" height="52" rx="18" fill="#FFFFFF" fill-opacity="0.14"/>
+    <rect x="72" y="0" width="292" height="52" rx="18" fill="#3CC27A" fill-opacity="0.2"/>
     <text x="350" y="33" text-anchor="end" fill="#FFFFFF" font-size="19" font-weight="500">2 rotis, dal and a bowl of rice</text>
 
-    <rect x="0" y="72" width="364" height="300" rx="22" fill="#FCFCFC"/>
-    <text x="24" y="112" fill="#0F1A14" font-size="21" font-weight="700">Lunch estimate</text>
-    <text x="340" y="112" text-anchor="end" fill="#65736B" font-size="16" font-weight="500">3 items</text>
-    <g font-size="18" font-weight="500" fill="#253029">
+    <rect x="0" y="72" width="364" height="300" rx="22" fill="#1E1E1E" stroke="#34443A" stroke-width="1.5"/>
+    <text x="24" y="112" fill="#F2F3F2" font-size="21" font-weight="700">Lunch estimate</text>
+    <text x="340" y="112" text-anchor="end" fill="#A1A7A3" font-size="16" font-weight="500">3 items</text>
+    <g font-size="18" font-weight="500" fill="#D7D9D8">
       <text x="24" y="158">Roti x 2</text>
       <text x="340" y="158" text-anchor="end">240 kcal</text>
-      <rect x="24" y="174" width="316" height="1" fill="#DDE5E0"/>
+      <rect x="24" y="174" width="316" height="1" fill="#303131"/>
       <text x="24" y="206">Dal, 1 bowl</text>
       <text x="340" y="206" text-anchor="end">150 kcal</text>
-      <rect x="24" y="222" width="316" height="1" fill="#DDE5E0"/>
+      <rect x="24" y="222" width="316" height="1" fill="#303131"/>
       <text x="24" y="254">Rice, 1 bowl</text>
       <text x="340" y="254" text-anchor="end">200 kcal</text>
     </g>
-    <text x="24" y="296" fill="#0F1A14" font-size="18" font-weight="700">Total</text>
-    <text x="340" y="296" text-anchor="end" fill="#0F1A14" font-size="18" font-weight="700">590 kcal</text>
-    <rect x="24" y="316" width="316" height="40" rx="20" fill="#0E7A43"/>
-    <text x="182" y="342" text-anchor="middle" fill="#FFFFFF" font-size="17" font-weight="600">Review and save</text>
+    <text x="24" y="296" fill="#F2F3F2" font-size="18" font-weight="700">Total</text>
+    <text x="340" y="296" text-anchor="end" fill="#F2F3F2" font-size="18" font-weight="700">590 kcal</text>
+    <rect x="24" y="316" width="316" height="40" rx="20" fill="#3CC27A"/>
+    <text x="182" y="342" text-anchor="middle" fill="#071C12" font-size="17" font-weight="600">Review and save</text>
   </g>
 </svg>

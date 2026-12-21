@@ -123,7 +123,7 @@ async function screens(browser) {
   // 360 x 640 at 3x is 1080 x 1920, the 9:16 size Play recommends for phone screenshots.
   // Indian locale and time zone, as for the app's first market (PL-21).
   const page = await browser.newPage({ viewport: { width: 1280, height: 1200 }, deviceScaleFactor: 3, reducedMotion: "reduce",
-    colorScheme: "light", locale: "en-IN", timezoneId: "Asia/Kolkata" });
+    colorScheme: "dark", locale: "en-IN", timezoneId: "Asia/Kolkata" });
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(url);
@@ -136,7 +136,7 @@ async function screens(browser) {
     localStorage.setItem("ahaarly-figma-preview-v1", JSON.stringify(data));
   });
   await page.reload();
-  await page.locator("#preview-theme").selectOption("light");
+  await page.locator("#preview-theme").selectOption("dark");
   await page.locator("#preview-size").selectOption("360");
   const device = page.locator(".preview-device");
   const app = page.locator("#app");
