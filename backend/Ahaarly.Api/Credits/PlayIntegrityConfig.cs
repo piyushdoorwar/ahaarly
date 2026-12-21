@@ -127,7 +127,7 @@ internal sealed record PlayIntegrityServiceStatus(
     bool ProjectNumberSet,
     string? CloudProjectNumber)
 {
-    /// <summary>PI-05: both VM values present, the key readable and the project number 1 to 20 digits.</summary>
+    /// <summary>PI-05: both VM values present, the key readable and the project number 1 to 18 digits with no leading zero.</summary>
     internal bool Configured => KeyReadable && CloudProjectNumber is not null;
 
     /// <summary>PI-30: what is missing when the service is not configured.</summary>
@@ -155,7 +155,7 @@ internal sealed partial class PlayIntegrityServiceConfig(IConfiguration configur
     private string? _parsedRaw;
     private ParsedKey? _parsed;
 
-    [GeneratedRegex(@"\A[0-9]{1,20}\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A[1-9][0-9]{0,17}\z", RegexOptions.CultureInvariant)]
     private static partial Regex ProjectNumberPattern();
 
     private sealed class ParsedKey(bool readable, string? accountName, GoogleCredential? credential)

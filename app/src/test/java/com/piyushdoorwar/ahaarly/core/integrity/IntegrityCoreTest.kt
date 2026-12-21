@@ -29,14 +29,14 @@ class IntegrityConfigTest {
     @Test fun `PI-07 missing, null or a bad project number is Off`() {
         assertEquals("missing", IntegrityConfig.Off, IntegrityConfig.fromSummary(summary(null)))
         assertEquals("null", IntegrityConfig.Off, IntegrityConfig.fromSummary(summary("null")))
-        listOf("\"\"", "\"12a4\"", "\"123456789012345678901\"", "\" 123\"", "\"-12\"", "123456789012", "null").forEach {
+        listOf("\"\"", "\"12a4\"", "\"123456789012345678901\"", "\"1234567890123456789\"", "\"0123\"", "\"0\"", "\" 123\"", "\"-12\"", "123456789012", "null").forEach {
             assertEquals(it, IntegrityConfig.Off, IntegrityConfig.fromSummary(
                 summary("""{"cloudProjectNumber":$it,"aiWaitMs":800,"voucherWaitMs":2000}""")))
         }
         assertEquals("not an object", IntegrityConfig.Off, IntegrityConfig.fromSummary(summary("\"on\"")))
         assertEquals("not JSON", IntegrityConfig.Off, IntegrityConfig.fromSummary("{"))
-        assertEquals("20 digits within a Long", IntegrityConfig.On(1_000_000_000_000_000_000, 800, 2_000),
-            IntegrityConfig.fromSummary(summary("""{"cloudProjectNumber":"01000000000000000000"}""")))
+        assertEquals("18 digits", IntegrityConfig.On(123_456_789_012_345_678, 800, 2_000),
+            IntegrityConfig.fromSummary(summary("""{"cloudProjectNumber":"123456789012345678"}""")))
     }
 
     @Test fun `PI-07 waits are clamped to 100 to 3000 ms and missing or non-integer waits take the default`() {

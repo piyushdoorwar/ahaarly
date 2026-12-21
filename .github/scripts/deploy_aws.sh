@@ -79,7 +79,7 @@ print(json.dumps(key, separators=(",", ":")))
         fi
         unset AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON
         if [[ -n ${AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER:-} ]]; then
-            if [[ ! $AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER =~ ^[0-9]{1,20}$ ]]; then
+            if [[ ! $AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER =~ ^[1-9][0-9]{0,17}$ ]]; then
                 echo "::error::Set AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER to the Cloud project number (digits only)." >&2
                 exit 1
             fi

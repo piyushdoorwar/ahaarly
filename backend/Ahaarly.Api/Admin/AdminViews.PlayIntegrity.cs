@@ -32,7 +32,7 @@ internal static partial class AdminViews
             : !state.Service.KeyReadable ? "Set · Key unreadable"
             : "Set · " + H(state.Service.ServiceAccountName);
         var project = state.Service.CloudProjectNumber is { } number ? $"<code>{H(number)}</code>"
-            : state.Service.ProjectNumberSet ? "Set · not 1 to 20 digits" : "Not set";
+            : state.Service.ProjectNumberSet ? "Set · not 1 to 18 digits" : "Not set";
         var lastError = state.LastErrorStatus is { } status && state.LastErrorAt is { } errorAt
             ? $"HTTP {status.ToString(CultureInfo.InvariantCulture)} · {Date(errorAt)}" : "—";
         var fields = $"""

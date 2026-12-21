@@ -420,8 +420,11 @@ public sealed class PlayIntegrityTests
 
         Assert.Equal(PlayIntegrityEffectiveState.Logging, Effective("log", key, ProjectNumber));
         Assert.Equal(PlayIntegrityEffectiveState.Logging, Effective("log", key, "1"));
-        Assert.Equal(PlayIntegrityEffectiveState.Logging, Effective("log", key, new string('9', 20)));
-        Assert.Equal(PlayIntegrityEffectiveState.NotConfigured, Effective("log", key, new string('9', 21)));
+        Assert.Equal(PlayIntegrityEffectiveState.Logging, Effective("log", key, new string('9', 18)));
+        Assert.Equal(PlayIntegrityEffectiveState.Logging, Effective("log", key, " 123456789012 "));
+        Assert.Equal(PlayIntegrityEffectiveState.NotConfigured, Effective("log", key, new string('9', 19)));
+        Assert.Equal(PlayIntegrityEffectiveState.NotConfigured, Effective("log", key, "0123"));
+        Assert.Equal(PlayIntegrityEffectiveState.NotConfigured, Effective("log", key, "0"));
         Assert.Equal(PlayIntegrityEffectiveState.NotConfigured, Effective("log", key, "12a4"));
         Assert.Equal(PlayIntegrityEffectiveState.NotConfigured, Effective("log", key, null));
         Assert.Equal(PlayIntegrityEffectiveState.NotConfigured, Effective("log", null, ProjectNumber));

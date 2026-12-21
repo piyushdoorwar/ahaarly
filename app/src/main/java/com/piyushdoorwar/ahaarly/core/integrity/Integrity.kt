@@ -20,22 +20,29 @@ enum class IntegrityAction(val wire: String) {
 sealed interface IntegrityConfig {
     data object Off : IntegrityConfig
 
-    data class On(val cloudProjectNumber: Long, val aiWaitMs: Long, val voucherWaitMs: Long) : IntegrityConfig {
+    data class On(
+        val cloudProjectNumber: Long,
+        val aiWaitMs: Long,
+        val voucherWaitMs: Long,
+        /** BL-60: the purchase wait, parsed with the others (PI-07). */
+        val purchaseWaitMs: Long = DEFAULT_PURCHASE_WAIT_MS,
+    ) : IntegrityConfig {
         /** PI-13 2: the action's wait budget. */
         fun waitMs(action: IntegrityAction): Long = when (action) {
             IntegrityAction.AI_REQUEST -> aiWaitMs
             IntegrityAction.VOUCHER_REDEEM -> voucherWaitMs
-            // PI-40: the billing spec decides this budget; nothing sends the action yet.
-            IntegrityAction.PLAY_PURCHASE -> voucherWaitMs
+            IntegrityAction.PLAY_PURCHASE -> purchaseWaitMs
         }
     }
 
     companion object {
         const val DEFAULT_AI_WAIT_MS = 800L
         const val DEFAULT_VOUCHER_WAIT_MS = 2_000L
+        const val DEFAULT_PURCHASE_WAIT_MS = 2_000L
         const val MIN_WAIT_MS = 100L
         const val MAX_WAIT_MS = 3_000L
-        private val projectNumber = Regex("^[0-9]{1,20}$")
+        // PI-07: 1 to 18 digits, no sign, first digit not zero, so it always fits a Long.
+        private val projectNumber = Regex("^[1-9][0-9]{0,17}$")
         private val parser = Json { ignoreUnknownKeys = true }
 
         /** PI-07: reads `integrity` from the whole credits summary body. Anything unreadable is [Off]. */
@@ -50,13 +57,13 @@ sealed interface IntegrityConfig {
             val number = (value["cloudProjectNumber"] as? JsonPrimitive)
                 ?.takeIf { it.isString }?.content
                 ?.takeIf { projectNumber.matches(it) }
-                // A 20-digit number above Long.MAX_VALUE cannot be passed to Play: Off.
                 ?.toLongOrNull()
                 ?: return Off
             return On(
                 cloudProjectNumber = number,
                 aiWaitMs = wait(value["aiWaitMs"], DEFAULT_AI_WAIT_MS),
                 voucherWaitMs = wait(value["voucherWaitMs"], DEFAULT_VOUCHER_WAIT_MS),
+                purchaseWaitMs = wait(value["purchaseWaitMs"], DEFAULT_PURCHASE_WAIT_MS),
             )
         }
 
