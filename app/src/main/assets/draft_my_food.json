@@ -20,7 +20,8 @@
       "carbs_g",
       "fat_g",
       "packaged",
-      "capture_source"
+      "capture_source",
+      "counts_as_fluid"
     ],
     "properties": {
       "capture_source": {
@@ -135,6 +136,13 @@
       "packaged": {
         "type": "boolean",
         "description": "True for a packaged or branded product; brand and size are then required."
+      },
+      "counts_as_fluid": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "True when the food is a drinkable, nonalcoholic liquid taken as a drink (water, soda, juice, milk, tea, coffee, buttermilk, lassi, sports or protein drinks). False for any other food, including alcohol, soup, curd and fruit. Null only when you cannot tell."
       }
     }
   }

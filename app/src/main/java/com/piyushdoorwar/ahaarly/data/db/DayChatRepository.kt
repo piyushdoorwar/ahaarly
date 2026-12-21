@@ -1085,7 +1085,7 @@ class DayChatRepository(
         val at = "drinks[$index]"
         val existing = drink.existing_food_id?.let { dao.entry(it)?.takeIf(FoodEntry::isLogged) }
         suspend fun link(row: FoodEntry?): DrinkLink? = row?.let {
-            DrinkLink(it.id, db.drinkDao().linked(it.id) != null, it.edit_snapshot != null)
+            DrinkLink(it.id, db.drinkDao().linked(it.id) != null, it.edit_snapshot != null, it.name)
         }
         val result = validateDrink(drink, index, bottleMl, foodItems.map { link(it) }, link(existing))
         if (result is SkillValidation.Invalid) {
