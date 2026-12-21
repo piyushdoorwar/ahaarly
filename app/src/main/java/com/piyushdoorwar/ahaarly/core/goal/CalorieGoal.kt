@@ -120,13 +120,16 @@ object CalorieGoal {
     const val MAX_AGE = 100
     const val ACTIVITY_DAYS = 7
     const val MIN_ACTIVITY_DAYS = 3
-    const val CREDIT_CAP = 250
+    /** CG-07: lose keeps a quarter of the average up to 250 kcal; maintain, gain and unset get half up to 500. */
+    const val LOSE_CREDIT_CAP = 250
+    const val CREDIT_CAP = 500
     const val FLOOR_FEMALE = 1200
     const val FLOOR_MALE = 1500
     const val STALE_WEIGHT_DAYS = 30L
     private val SEDENTARY = BigDecimal("1.2")
     private val GOAL_SHARE = BigDecimal("0.10")
-    private val CREDIT_SHARE = BigDecimal("0.25")
+    private val LOSE_CREDIT_SHARE = BigDecimal("0.25")
+    private val CREDIT_SHARE = BigDecimal("0.50")
     private val KCAL_PER_STEP_DIVISOR = BigDecimal(3000)
 
     const val ESTIMATE_TEXT = "An estimate from a standard formula and your recent activity. It is not medical or " +
@@ -197,8 +200,14 @@ object CalorieGoal {
     fun activityDates(foodDay: LocalDate): List<LocalDate> =
         (ACTIVITY_DAYS.toLong() downTo 1L).map(foodDay::minusDays)
 
-    /** CG-06, CG-07: the mean over days with data and the capped credit; today is never counted. */
-    fun activity(days: List<ActivityDay>, foodDay: LocalDate, weightKg: Double): Pair<ActivitySummary, Int> {
+    /** CG-07: the share of the activity average credited for [goal] (null counts as maintain). */
+    fun creditShare(goal: String?): BigDecimal = if (goal == "lose") LOSE_CREDIT_SHARE else CREDIT_SHARE
+
+    /** CG-07: the most the activity credit adds for [goal] (null counts as maintain). */
+    fun creditCap(goal: String?): Int = if (goal == "lose") LOSE_CREDIT_CAP else CREDIT_CAP
+
+    /** CG-06, CG-07: the mean over days with data and the capped credit for [goal]; today is never counted. */
+    fun activity(days: List<ActivityDay>, foodDay: LocalDate, weightKg: Double, goal: String? = null): Pair<ActivitySummary, Int> {
         val window = activityDates(foodDay).toSet()
         val values = days.filter { it.date in window }.distinctBy { it.date }.mapNotNull { activityValue(it, weightKg) }
         if (values.isEmpty()) return ActivitySummary(0, 0.0, ActivityKind.NONE, false) to 0
@@ -207,9 +216,10 @@ object CalorieGoal {
         val kinds = values.map { it.second }.toSet()
         val kind = if (kinds.size > 1) ActivityKind.MIXED else kinds.single()
         if (values.size < MIN_ACTIVITY_DAYS) return ActivitySummary(values.size, average.toDouble(), kind, false) to 0
-        val raw = round10(average.multiply(CREDIT_SHARE))
-        val credit = minOf(CREDIT_CAP, raw)
-        return ActivitySummary(values.size, average.toDouble(), kind, raw > CREDIT_CAP) to credit
+        val cap = creditCap(goal)
+        val raw = round10(average.multiply(creditShare(goal)))
+        val credit = minOf(cap, raw)
+        return ActivitySummary(values.size, average.toDouble(), kind, raw > cap) to credit
     }
 
     /** CG-10: what is missing, in the row order of CG-13, plus any age issue. */
@@ -251,7 +261,7 @@ object CalorieGoal {
         }
         val planned = maintenance + adjustment
         val floorRaise = maxOf(0, floorFor(sex) - planned)
-        val (activity, credit) = activity(inputs.activity, foodDay, weight.value)
+        val (activity, credit) = activity(inputs.activity, foodDay, weight.value, goal)
         return GoalOutcome.Ready(AutomaticGoal(
             date = foodDay.toString(), age = age, sex = sex, goal = goal,
             weight = weight, height = height,
@@ -315,8 +325,9 @@ object CalorieGoal {
                 else -> "of active calories"
             }
             listOfNotNull(
-                "A quarter of your $average kcal daily average $of over ${activity.daysWithData} of the last $ACTIVITY_DAYS days",
-                "Capped at ${kcal(CREDIT_CAP, locale)} kcal".takeIf { activity.capped },
+                "${if (goal.goal == "lose") "A quarter" else "Half"} of your $average kcal daily average $of over " +
+                    "${activity.daysWithData} of the last $ACTIVITY_DAYS days",
+                "Capped at ${kcal(creditCap(goal.goal), locale)} kcal".takeIf { activity.capped },
             )
         }
         val from = "From: ${goal.age} years, ${goal.sex}, ${weightText(goal.weight.value)} kg (${sourceText(goal.weight, zone)}), " +

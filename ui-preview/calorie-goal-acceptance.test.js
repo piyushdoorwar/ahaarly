@@ -14,15 +14,19 @@ const input = (sex, age, kg, cm, goal, days = [], weight = hc) => ({ today: T, b
 
 const E = {
   E1: [input("male", 30, 75, 175, "lose", seven({ active: 400 })), { maintenance: 2040, adjustment: -200, floorRaise: 0, credit: 100, goal: 1940 }],
-  E2: [input("female", 35, 60, 160, "maintain", seven({ steps: 8000 })), { maintenance: 1520, adjustment: 0, floorRaise: 0, credit: 40, goal: 1560 }],
+  E2: [input("female", 35, 60, 160, "maintain", seven({ steps: 8000 })), { maintenance: 1520, adjustment: 0, floorRaise: 0, credit: 80, goal: 1600 }],
   E3: [input("female", 70, 45, 150, "lose", seven({ steps: 2000 })), { maintenance: 1050, adjustment: -110, floorRaise: 260, credit: 10, goal: 1210 }],
-  E4: [input("male", 25, 90, 185, "gain", seven({ active: 1200 })), { maintenance: 2320, adjustment: 230, floorRaise: 0, credit: 250, goal: 2800 }],
+  E4: [input("male", 25, 90, 185, "gain", seven({ active: 1200 })), { maintenance: 2320, adjustment: 230, floorRaise: 0, credit: 500, goal: 3050 }],
   E5: [input("male", 30, 75, 175, "lose", [{ active: 600 }, {}, {}, { active: 600 }, {}, {}, {}]), { maintenance: 2040, adjustment: -200, floorRaise: 0, credit: 0, goal: 1840 }],
   E6: [input("male", 30, 75, 175, "lose", [{ active: 500 }, { active: 300, steps: 12000 }, { steps: 9000 }, { steps: 6000 }, {}, {}, { active: 0 }]),
     { maintenance: 2040, adjustment: -200, floorRaise: 0, credit: 70, goal: 1910 }],
   E7: [input("male", 30, 75, 175, null, [], prof), { maintenance: 2040, adjustment: 0, floorRaise: 0, credit: 0, goal: 2040 }],
   E8: [input("female", 40, 70, 165, "lose"), { maintenance: 1640, adjustment: -160, floorRaise: 0, credit: 0, goal: 1480 }],
   E9: [input("male", 60, 55, 160, "lose", seven({ active: 300 })), { maintenance: 1510, adjustment: -150, floorRaise: 140, credit: 80, goal: 1580 }],
+  E10: [input("male", 30, 75, 175, "maintain", seven({ active: 1200 })), { maintenance: 2040, adjustment: 0, floorRaise: 0, credit: 500, goal: 2540 }],
+  E11: [input("female", 28, 55, 162, "gain", [{ active: 700 }, {}, { active: 500 }, {}, { active: 650 }, {}, { active: 550 }]),
+    { maintenance: 1510, adjustment: 150, floorRaise: 0, credit: 300, goal: 1960 }],
+  E12: [input("male", 30, 75, 175, null, seven({ active: 400 })), { maintenance: 2040, adjustment: 0, floorRaise: 0, credit: 200, goal: 2240 }],
 };
 const ok = i => { const r = G.calorieGoal(i); assert.equal(r.ok, true, JSON.stringify(r)); return r; };
 const allText = r => r.lines.flatMap(l => [`${l.label} ${l.text}`, ...(l.sub || [])]).concat(r.from || [], r.stale || []);
@@ -93,8 +97,9 @@ test("CG-06 one source per day: active wins over steps, zero is no data", () => 
   assert.equal(z.credit, 0);
 });
 
-test("CG-06 steps convert with the chosen weight (90 kg, 10,000 steps -> 300 -> 80)", () => {
-  assert.equal(ok(input("male", 30, 90, 175, "maintain", seven({ steps: 10000 }))).credit, 80);
+test("CG-06 steps convert with the chosen weight (90 kg, 10,000 steps -> 300; maintain 150, lose 75 -> 80)", () => {
+  assert.equal(ok(input("male", 30, 90, 175, "maintain", seven({ steps: 10000 }))).credit, 150);
+  assert.equal(ok(input("male", 30, 90, 175, "lose", seven({ steps: 10000 }))).credit, 80);
 });
 
 test("CG-07 exactly 3 days give a credit, exactly 2 do not", () => {
@@ -106,7 +111,7 @@ test("CG-07 exactly 3 days give a credit, exactly 2 do not", () => {
   assert.equal(two.goal, 1840);
 });
 
-test("CG-07 cap: average 1000 gives 250, 1020 capped at 250, 980 rounds to 250, 960 gives 240", () => {
+test("CG-07 lose cap: average 1000 gives 250, 1020 capped at 250, 980 rounds to 250, 960 gives 240", () => {
   const c = a => ok(input("male", 30, 75, 175, "lose", seven({ active: a })));
   assert.equal(c(1000).credit, 250);
   assert.equal(c(1020).credit, 250);
@@ -116,16 +121,60 @@ test("CG-07 cap: average 1000 gives 250, 1020 capped at 250, 980 rounds to 250, 
   assert.equal(c(960).activity.capped, false);
 });
 
+const credit = (goal, a) => ok(input("male", 30, 75, 175, goal, seven({ active: a })));
+
+for (const goal of ["maintain", "gain", null]) {
+  test(`CG-07 ${goal ?? "goal not set"} cap points: 960, 990, 1020 give 480, 500, 500`, () => {
+    assert.equal(credit(goal, 960).credit, 480);
+    assert.equal(credit(goal, 960).activity.capped, false);
+    assert.equal(credit(goal, 990).credit, 500);
+    assert.equal(credit(goal, 1020).credit, 500);
+    assert.equal(credit(goal, 1020).activity.capped, true);
+    assert.equal(credit(goal, 980).credit, 490);
+    assert.equal(credit(goal, 5000).credit, 500);
+  });
+}
+
+test("CG-07 too few days give 0 for every goal", () => {
+  for (const goal of ["lose", "maintain", "gain", null])
+    assert.equal(ok(input("male", 30, 75, 175, goal, [{ active: 600 }, {}, {}, { active: 600 }, {}, {}, {}])).credit, 0, String(goal));
+});
+
+test("CG-07 CG-09 changing only the goal changes the share and the cap at once", () => {
+  assert.deepEqual(["lose", "maintain", "gain"].map(g => credit(g, 400).credit), [100, 200, 200]);
+  assert.deepEqual(["lose", "maintain", "gain"].map(g => credit(g, 400).goal), [1940, 2240, 2440]);
+  assert.deepEqual(["lose", "maintain", "gain"].map(g => credit(g, 1200).credit), [250, 500, 500]);
+});
+
+test("CG-07 E1 and E12 differ only in the goal: +100 against +200", () => {
+  assert.equal(ok(E.E1[0]).credit, 100);
+  assert.equal(ok(E.E12[0]).credit, 200);
+});
+
+test("CG-07 E11 summary: 4 days, mean 600, not capped", () => {
+  const a = ok(E.E11[0]).activity;
+  assert.equal(a.daysWithData, 4);
+  assert.equal(a.capped, false);
+});
+
 test("CG-07 only 7 days count: an eighth entry is ignored", () => {
   const r = ok(input("male", 30, 75, 175, "lose", [...seven({ active: 400 }), { active: 4000 }]));
   assert.equal(r.credit, 100);
 });
 
-test("CG-07 activityCredit directly: fewer than 3 days is not enough", () => {
+test("CG-07 activityCredit directly: fewer than 3 days is not enough; share and cap follow the goal key", () => {
   const a = G.activityCredit([{ active: 400 }, { active: 400 }], 75);
   assert.equal(a.credit, 0);
   assert.equal(a.enough, false);
-  assert.equal(G.activityCredit([{ active: 400 }, { active: 400 }, { active: 400 }], 75).credit, 100);
+  const three = [{ active: 400 }, { active: 400 }, { active: 400 }];
+  assert.equal(G.activityCredit(three, 75, "lose").credit, 100);
+  assert.equal(G.activityCredit(three, 75, "maintain").credit, 200);
+  assert.equal(G.activityCredit(three, 75, "gain").credit, 200);
+  assert.equal(G.activityCredit(three, 75).credit, 200);
+  const heavy = seven({ active: 1200 });
+  assert.equal(G.activityCredit(heavy, 75, "lose").credit, 250);
+  assert.equal(G.activityCredit(heavy, 75, "gain").credit, 500);
+  assert.equal(G.activityCredit(heavy, 75).credit, 500);
 });
 
 test("CG-05 floor applies to maintain and gain too; planned exactly at the floor is not raised", () => {
@@ -143,7 +192,8 @@ test("CG-05 floor applies to maintain and gain too; planned exactly at the floor
 test("CG-01 goal unset counts as maintain with the unset wording", () => {
   const r = ok({ ...E.E1[0], goal: null });
   assert.equal(r.adjustment, 0);
-  assert.equal(r.goal, 2140); // 2,040 maintenance + 100 activity credit from E1's activity
+  assert.equal(r.goal, 2240); // E12: 2,040 maintenance + 200 (maintain share 50% of 400)
+  assert.equal(r.credit, 200);
   assert.ok(allText(r).some(t => t.includes("Goal not set, so maintaining")), allText(r).join(" | "));
 });
 
@@ -186,9 +236,33 @@ test("CG-14 breakdown wording: needs, goal, floor, activity sub-lines and From l
   assert.ok(allText(ok(E.E2[0])).some(t => t.includes("Goal: maintain weight") && t.includes("0 kcal")));
   assert.ok(allText(ok(E.E2[0])).some(t => t.includes("of steps, as calories")));
   assert.ok(allText(ok(E.E6[0])).some(t => t.includes("from active calories and steps")));
-  assert.ok(allText(ok(E.E4[0])).includes("Capped at 250 kcal"));
+  assert.ok(allText(ok(E.E4[0])).includes("Capped at 500 kcal"), allText(ok(E.E4[0])).join(" | "));
+  assert.ok(!allText(ok(E.E4[0])).includes("Capped at 250 kcal"));
   assert.ok(allText(ok(E.E5[0])).includes("Not enough activity data in the last 7 days (2 of 7 days)"));
   assert.ok(!allText(ok(E.E8[0])).some(t => t.includes("Raised to")));
+});
+
+test("CG-14 sub-line names the share: A quarter for lose, Half for maintain, gain and unset", () => {
+  const e1 = allText(ok(E.E1[0]));
+  assert.ok(!e1.some(t => t.includes("Half of your")));
+  const e12 = allText(ok(E.E12[0]));
+  assert.ok(e12.includes("Half of your 400 kcal daily average of active calories over 7 of the last 7 days"), e12.join(" | "));
+  assert.ok(!e12.some(t => t.includes("A quarter")));
+  const e2 = allText(ok(E.E2[0]));
+  assert.ok(e2.some(t => t.startsWith("Half of your 160 kcal daily average") && t.includes("of steps, as calories")), e2.join(" | "));
+  const e11 = allText(ok(E.E11[0]));
+  assert.ok(e11.includes("Half of your 600 kcal daily average of active calories over 4 of the last 7 days"), e11.join(" | "));
+  assert.ok(allText(ok(E.E6[0])).some(t => t.startsWith("A quarter of your") && t.includes("from active calories and steps")));
+});
+
+test("CG-14 cap sub-line: 250 for lose, 500 for maintain and gain, none below the cap", () => {
+  assert.ok(allText(ok(E.E10[0])).includes("Capped at 500 kcal"));
+  const loseCapped = allText(credit("lose", 1200));
+  assert.ok(loseCapped.includes("Capped at 250 kcal"), loseCapped.join(" | "));
+  assert.ok(!loseCapped.includes("Capped at 500 kcal"));
+  assert.ok(!allText(ok(E.E11[0])).some(t => t.includes("Capped at")));
+  assert.ok(!allText(ok(E.E12[0])).some(t => t.includes("Capped at")));
+  assert.ok(ok(E.E4[0]).lines.some(l => l.kcal === 500 && `${l.label} ${l.text}`.includes("+500")));
 });
 
 test("CG-14 spoken text says minus and plus", () => {
@@ -237,7 +311,7 @@ test("CG-02 goalInputs: newer Profile weight beats an older Health Connect weigh
 });
 
 test("CG-22 preview fixtures E1, E3, E4, E5 match the spec table and M1 has no goal", () => {
-  const want = { e1: 1940, e3: 1210, e4: 2800, e5: 1840 };
+  const want = { e1: 1940, e3: 1210, e4: 3050, e5: 1840 };
   for (const [id, goal] of Object.entries(want)) {
     const f = G.fixture(id, T);
     assert.ok(f, id);
@@ -277,10 +351,28 @@ test("CG-16 the Auto sheet: title, breakdown, estimate wording and Change in Dai
 });
 
 test("CG-22 Dashboard fixtures E3, E4, E5 show the table's numbers", () => {
-  for (const [id, goal] of [["e3", "1,210"], ["e4", "2,800"], ["e5", "1,840"]]) {
+  for (const [id, goal] of [["e3", "1,210"], ["e4", "3,050"], ["e5", "1,840"]]) {
     const t = strings(dashboard(withFixture(id)));
     assert.ok(t.some(x => x.startsWith(`of ${goal} kcal`)), `${id}: ${t.join(" | ")}`);
   }
+});
+
+test("CG-14 CG-22 the E4 Auto sheet shows +500 kcal and Capped at 500 kcal", () => {
+  const t = strings(V.overlay(withFixture("e4"), { modal: { id: "calorieGoal", data: {} } }));
+  assert.ok(t.includes("+500 kcal"), t.join(" | "));
+  assert.ok(t.some(x => x.includes("Capped at 500 kcal")), t.join(" | "));
+  // Sub-lines may sit in an array or inside the spoken label, so look in all of the sheet's text.
+  assert.ok(JSON.stringify(V.overlay(withFixture("e4"), { modal: { id: "calorieGoal", data: {} } })).includes("Half of your 1,200 kcal"), t.join(" | "));
+});
+
+test("CG-07 CG-09 manual 3a: E1 with the goal changed to Maintain shows 2,240 and Half", () => {
+  const s = withFixture("e1");
+  s.profile.goal = "maintain";
+  assert.ok(strings(dashboard(s)).some(t => t.startsWith("of 2,240 kcal")), strings(dashboard(s)).join(" | "));
+  const sheet = strings(V.overlay(s, { modal: { id: "calorieGoal", data: {} } }));
+  assert.ok(sheet.includes("+200 kcal"));
+  assert.ok(JSON.stringify(V.overlay(s, { modal: { id: "calorieGoal", data: {} } })).includes("Half of your 400 kcal"), sheet.join(" | "));
+  assert.ok(!JSON.stringify(V.overlay(s, { modal: { id: "calorieGoal", data: {} } })).includes("A quarter of your"));
 });
 
 test("CG-10 CG-22 M1: Dashboard shows Add your details and Daily targets lists Add your sex", () => {

@@ -5,7 +5,10 @@ const PreviewCalorieGoal = (() => {
   const MINUS = "\u2212";
   const RANGES = { weight: [30, 250], height: [120, 230] };
   const FLOOR = { female: 1200, male: 1500 };
-  const CAP = 250;
+  // CG-07: lose keeps a quarter of the average up to 250 kcal; maintain, gain and unset get half up to 500.
+  const CREDIT = { lose: { share: 0.25, cap: 250, words: "A quarter" }, other: { share: 0.5, cap: 500, words: "Half" } };
+  const creditRule = goalKey => goalKey === "lose" ? CREDIT.lose : CREDIT.other;
+  const CAP = CREDIT.lose.cap;
   const MIN_DAYS = 3;
   const STALE_DAYS = 30;
   const ESTIMATE = "An estimate from a standard formula and your recent activity. It is not medical or dietary advice. If you are pregnant or breastfeeding, have a medical condition, or are on a supervised diet, use a Fixed goal agreed with your doctor or dietitian.";
@@ -65,23 +68,24 @@ const PreviewCalorieGoal = (() => {
     return null;
   }
 
-  // CG-07: 25% of the 7-day mean over days with data, at most 250 kcal, and only with 3 or more days.
-  function activityCredit(days = [], weight) {
+  // CG-07: the goal's share of the 7-day mean over days with data, up to its cap, and only with 3 or more days.
+  function activityCredit(days = [], weight, goalKey = "maintain") {
+    const rule = creditRule(goalKey);
     const values = Array.from({ length: 7 }, (_, i) => dayValue(days[i], weight)).filter(Boolean);
     const daysWithData = values.length;
     const kinds = new Set(values.map(v => v.kind));
     const kind = kinds.size > 1 ? "mixed" : [...kinds][0] || null;
-    if (daysWithData < MIN_DAYS) return { credit: 0, average: null, daysWithData, kind, capped: false, enough: false };
+    if (daysWithData < MIN_DAYS) return { credit: 0, average: null, daysWithData, kind, capped: false, enough: false, rule };
     const average = values.reduce((total, v) => total + v.value, 0) / daysWithData;
-    const share = round10(0.25 * average);
-    return { credit: Math.min(CAP, share), average, daysWithData, kind, capped: share > CAP, enough: true };
+    const share = round10(rule.share * average);
+    return { credit: Math.min(rule.cap, share), average, daysWithData, kind, capped: share > rule.cap, enough: true, rule };
   }
 
   function activityLines(activity) {
     if (!activity.enough) return ["Not enough activity data in the last 7 days (" + activity.daysWithData + " of 7 days)"];
     const of = { active: "daily average of active calories", steps: "daily average of steps, as calories,", mixed: "daily average from active calories and steps" }[activity.kind];
-    return ["A quarter of your " + kcal(Math.round(activity.average)) + " " + of + " over " + activity.daysWithData + " of the last 7 days",
-      activity.capped && "Capped at " + kcal(CAP)].filter(Boolean);
+    return [activity.rule.words + " of your " + kcal(Math.round(activity.average)) + " " + of + " over " + activity.daysWithData + " of the last 7 days",
+      activity.capped && "Capped at " + kcal(activity.rule.cap)].filter(Boolean);
   }
 
   const measure = (m, unit) => {
@@ -114,7 +118,7 @@ const PreviewCalorieGoal = (() => {
     const adjusted = maintenance + adjustment;
     const planned = Math.max(floor, adjusted);
     const floorRaise = planned - adjusted;
-    const activity = activityCredit(days, weight.value);
+    const activity = activityCredit(days, weight.value, goalKey);
     const total = planned + activity.credit;
 
     const goalLabel = normaliseGoal(goal) ? "Goal: " + GOAL_LABELS[goalKey].toLowerCase() : "Goal not set, so maintaining";
@@ -158,7 +162,7 @@ const PreviewCalorieGoal = (() => {
     e3: { label: "E3: raised to the minimum", goal: 1210,
       profile: t => ({ year: Number(t.slice(0, 4)) - 70, sex: "Female", goal: "Lose weight", weightKg: "45.0", weightSaved: addDays(t, -2), heightCm: "150", heightSaved: addDays(t, -2) }),
       health: () => ({ weights: [], heights: [], days: every({ steps: 2000 }) }) },
-    e4: { label: "E4: activity credit capped", goal: 2800,
+    e4: { label: "E4: activity credit capped", goal: 3050,
       profile: t => ({ year: Number(t.slice(0, 4)) - 25, sex: "Male", goal: "Gain weight", weightKg: "90.0", weightSaved: addDays(t, -4), heightCm: "185", heightSaved: addDays(t, -4) }),
       health: () => ({ weights: [], heights: [], days: every({ active: 1200 }) }) },
     e5: { label: "E5: too few days of activity", goal: 1840,

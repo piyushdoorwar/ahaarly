@@ -86,15 +86,30 @@ class CalorieGoalAcceptanceTest {
     private val e7 get() = inputs("male", 30, 75.0, 175.0, null, weightSource = MeasureSource.PROFILE)
     private val e8 get() = inputs("female", 40, 70.0, 165.0, "lose")
     private val e9 get() = inputs("male", 60, 55.0, 160.0, "lose", everyDay(active = 300.0))
-    private val all get() = mapOf("E1" to e1, "E2" to e2, "E3" to e3, "E4" to e4, "E5" to e5, "E6" to e6, "E7" to e7, "E8" to e8, "E9" to e9)
-    private val expected = mapOf("E1" to 1940, "E2" to 1560, "E3" to 1210, "E4" to 2800, "E5" to 1840, "E6" to 1910, "E7" to 2040, "E8" to 1480, "E9" to 1580)
+    private val e10 get() = e1.copy(goal = "maintain", activity = everyDay(active = 1200.0))
+    private val e11 get() = inputs(
+        "female", 28, 55.0, 162.0, "gain",
+        listOf(ActivityDay(day(1), 700.0), ActivityDay(day(3), 500.0), ActivityDay(day(5), 650.0), ActivityDay(day(7), 550.0)),
+    )
+    private val e12 get() = e1.copy(goal = null)
+    private val all get() = mapOf(
+        "E1" to e1, "E2" to e2, "E3" to e3, "E4" to e4, "E5" to e5, "E6" to e6, "E7" to e7, "E8" to e8, "E9" to e9,
+        "E10" to e10, "E11" to e11, "E12" to e12,
+    )
+    private val expected = mapOf(
+        "E1" to 1940, "E2" to 1600, "E3" to 1210, "E4" to 3050, "E5" to 1840, "E6" to 1910, "E7" to 2040, "E8" to 1480, "E9" to 1580,
+        "E10" to 2540, "E11" to 1960, "E12" to 2240,
+    )
 
     // ---- Worked examples (CG-01..CG-08) ----
 
     @Test fun `CG-08 E1 male lose with 400 active kcal a day is 1940`() = check(ready(e1), 2040, -200, 0, 100, 1940)
-    @Test fun `CG-06 E2 steps only use weight over 3000 and give 1560`() = check(ready(e2), 1520, 0, 0, 40, 1560)
+    @Test fun `CG-06 CG-07 E2 steps only, maintain share 50 percent, gives 1600`() = check(ready(e2), 1520, 0, 0, 80, 1600)
     @Test fun `CG-05 E3 floor raises 940 to 1200 for a woman and credit still adds`() = check(ready(e3), 1050, -110, 260, 10, 1210)
-    @Test fun `CG-07 E4 credit is capped at 250`() = check(ready(e4), 2320, 230, 0, 250, 2800)
+    @Test fun `CG-07 E4 gain credit 600 is capped at 500, goal 3050`() = check(ready(e4), 2320, 230, 0, 500, 3050)
+    @Test fun `CG-07 E10 maintain credit 600 is capped at 500, goal 2540`() = check(ready(e10), 2040, 0, 0, 500, 2540)
+    @Test fun `CG-07 E11 gain 4 of 7 days mean 600 gives 300 below the cap, goal 1960`() = check(ready(e11), 1510, 150, 0, 300, 1960)
+    @Test fun `CG-07 E12 goal not set uses the maintain share, goal 2240`() = check(ready(e12), 2040, 0, 0, 200, 2240)
     @Test fun `CG-07 E5 two days of data give no credit`() = check(ready(e5), 2040, -200, 0, 0, 1840)
     @Test fun `CG-06 E6 one source per day, active zero is no data, mean of four days`() = check(ready(e6), 2040, -200, 0, 70, 1910)
     @Test fun `CG-01 E7 goal not set counts as maintain`() = check(ready(e7), 2040, 0, 0, 0, 2040)
@@ -117,6 +132,21 @@ class CalorieGoalAcceptanceTest {
     }
 
     @Test fun `CG-06 E2 summary is steps`() = assertEquals(ActivityKind.STEPS, ready(e2).activity.kind)
+
+    @Test fun `CG-07 E10 summary is capped, E11 is not`() {
+        assertTrue(ready(e10).activity.capped)
+        val a = ready(e11).activity
+        assertFalse(a.capped)
+        assertEquals(4, a.daysWithData)
+        assertEquals(600.0, a.averageKcal, 0.001)
+    }
+
+    @Test fun `CG-07 E1 and E12 differ only in the goal, plus 100 against plus 200`() {
+        assertEquals(100, ready(e1).credit)
+        assertEquals(200, ready(e12).credit)
+        assertEquals(1940, ready(e1).calories)
+        assertEquals(2240, ready(e12).calories)
+    }
 
     // ---- CG-01 inputs and age ----
 
@@ -289,6 +319,89 @@ class CalorieGoalAcceptanceTest {
         assertFalse(g.activity.capped)
     }
 
+    private fun creditFor(goal: String?, average: Double): AutomaticGoal = ready(e1.copy(goal = goal, activity = everyDay(active = average)))
+
+    @Test fun `CG-07 lose cap points 960, 980, 1020 give 240, 250, 250`() {
+        assertEquals(240, creditFor("lose", 960.0).credit)
+        assertFalse(creditFor("lose", 960.0).activity.capped)
+        assertEquals(250, creditFor("lose", 980.0).credit)
+        assertEquals(250, creditFor("lose", 1020.0).credit)
+        assertTrue(creditFor("lose", 1020.0).activity.capped)
+        assertEquals(250, creditFor("lose", 5000.0).credit)
+    }
+
+    @Test fun `CG-07 maintain cap points 960, 990, 1020 give 480, 500, 500`() {
+        assertEquals(480, creditFor("maintain", 960.0).credit)
+        assertFalse(creditFor("maintain", 960.0).activity.capped)
+        assertEquals(500, creditFor("maintain", 990.0).credit)
+        assertEquals(500, creditFor("maintain", 1020.0).credit)
+        assertTrue(creditFor("maintain", 1020.0).activity.capped)
+        assertEquals(490, creditFor("maintain", 980.0).credit)
+        assertEquals(500, creditFor("maintain", 5000.0).credit)
+    }
+
+    @Test fun `CG-07 gain cap points 960, 990, 1020 give 480, 500, 500`() {
+        assertEquals(480, creditFor("gain", 960.0).credit)
+        assertEquals(500, creditFor("gain", 990.0).credit)
+        assertEquals(500, creditFor("gain", 1020.0).credit)
+        assertTrue(creditFor("gain", 1020.0).activity.capped)
+    }
+
+    @Test fun `CG-07 goal not set cap points 960, 990, 1020 give 480, 500, 500`() {
+        assertEquals(480, creditFor(null, 960.0).credit)
+        assertEquals(500, creditFor(null, 990.0).credit)
+        assertEquals(500, creditFor(null, 1020.0).credit)
+    }
+
+    @Test fun `CG-07 the share rounds half up for maintain too, 45 becomes 50`() =
+        assertEquals(50, creditFor("maintain", 90.0).credit)
+
+    @Test fun `CG-07 too few days give 0 for every goal`() {
+        for (goal in listOf("lose", "maintain", "gain", null)) {
+            val g = ready(e5.copy(goal = goal))
+            assertEquals("$goal", 0, g.credit)
+        }
+    }
+
+    @Test fun `CG-07 CG-09 changing only the goal changes the share and the cap at once`() {
+        val lose = ready(e1)
+        val maintain = ready(e1.copy(goal = "maintain"))
+        val gain = ready(e1.copy(goal = "gain"))
+        assertEquals(listOf(100, 200, 200), listOf(lose.credit, maintain.credit, gain.credit))
+        assertEquals(listOf(1940, 2240, 2440), listOf(lose.calories, maintain.calories, gain.calories))
+        val heavyLose = creditFor("lose", 1200.0)
+        val heavyGain = creditFor("gain", 1200.0)
+        assertEquals(250, heavyLose.credit)
+        assertEquals(500, heavyGain.credit)
+    }
+
+    @Test fun `CG-07 creditShare and creditCap by goal`() {
+        assertEquals(0, CalorieGoal.creditShare("lose").compareTo(BigDecimal("0.25")))
+        for (g in listOf("maintain", "gain", null)) {
+            assertEquals("$g", 0, CalorieGoal.creditShare(g).compareTo(BigDecimal("0.50")))
+            assertEquals("$g", 500, CalorieGoal.creditCap(g))
+        }
+        assertEquals(250, CalorieGoal.creditCap("lose"))
+    }
+
+    @Test fun `CG-07 activity takes the goal, and no goal counts as maintain`() {
+        val days = everyDay(active = 1200.0)
+        assertEquals(250, CalorieGoal.activity(days, today, 75.0, "lose").second)
+        assertEquals(500, CalorieGoal.activity(days, today, 75.0, "gain").second)
+        assertEquals(500, CalorieGoal.activity(days, today, 75.0, "maintain").second)
+        assertEquals(500, CalorieGoal.activity(days, today, 75.0).second)
+        assertEquals(200, CalorieGoal.activity(everyDay(active = 400.0), today, 75.0).second)
+        assertTrue(CalorieGoal.activity(days, today, 75.0, "lose").first.capped)
+    }
+
+    @Test fun `CG-07 unknown goal value gets the same share as its adjustment, maintain`() {
+        // Spec gap: CG-01 lists lose, maintain, gain and unset only. An unknown value gets adjustment 0 (maintain);
+        // this checks the credit is consistent with that, never lose's share.
+        val g = ready(e1.copy(goal = "bulk"))
+        assertEquals(0, g.adjustment)
+        assertEquals(200, g.credit)
+    }
+
     @Test fun `CG-06 zero active falls back to steps, zero both is no data`() {
         val i = e1.copy(
             activity = listOf(
@@ -311,9 +424,10 @@ class CalorieGoalAcceptanceTest {
     }
 
     @Test fun `CG-06 steps convert with the chosen weight`() {
-        // 90 kg, 10,000 steps -> 300 kcal -> 75 -> 80.
+        // 90 kg, 10,000 steps -> 300 kcal; maintain 50% -> 150; lose 25% -> 75 -> 80.
         val i = inputs("male", 30, 90.0, 175.0, "maintain", everyDay(steps = 10_000))
-        assertEquals(80, ready(i).credit)
+        assertEquals(150, ready(i).credit)
+        assertEquals(80, ready(i.copy(goal = "lose")).credit)
     }
 
     @Test fun `CG-06 negative active calories count as no data`() {
@@ -401,7 +515,7 @@ class CalorieGoalAcceptanceTest {
 
     // ---- CG-14 breakdown ----
 
-    @Test fun `CG-14 breakdown lines sum exactly to the goal for E1 to E9`() {
+    @Test fun `CG-14 breakdown lines sum exactly to the goal for E1 to E12`() {
         for ((id, i) in all) {
             val g = ready(i)
             assertEquals("$id goal", expected[id], g.calories)
@@ -455,10 +569,39 @@ class CalorieGoalAcceptanceTest {
     @Test fun `CG-14 sub-lines for steps, mixed, cap and too few days`() {
         assertTrue(texts(e2).toString(), texts(e2).any { it.contains("of steps, as calories") })
         assertTrue(texts(e6).toString(), texts(e6).any { it.contains("from active calories and steps") })
-        assertTrue(texts(e4).toString(), texts(e4).any { it.contains("Capped at 250 kcal") })
+        assertTrue(texts(e4).toString(), texts(e4).any { it.contains("Capped at 500 kcal") })
+        assertFalse(texts(e4).toString(), texts(e4).any { it.contains("Capped at 250 kcal") })
         assertTrue(texts(e5).toString(), texts(e5).any { it.contains("Not enough activity data in the last 7 days (2 of 7 days)") })
         val e5act = lines(e5).first { it.text.contains("Recent activity") }
         assertEquals(0, e5act.kcal)
+    }
+
+    @Test fun `CG-14 sub-line says A quarter for lose and Half for maintain, gain and unset`() {
+        assertFalse(texts(e1).toString(), texts(e1).any { it.contains("Half of your") })
+        assertTrue(texts(e2).toString(), texts(e2).any { it.contains("Half of your 160 kcal daily average") && it.contains("of steps, as calories") })
+        assertFalse(texts(e2).any { it.contains("A quarter") })
+        assertTrue(texts(e12).toString(), texts(e12).any { it.contains("Half of your 400 kcal daily average of active calories over 7 of the last 7 days") })
+        assertTrue(texts(e11).toString(), texts(e11).any { it.contains("Half of your 600 kcal daily average of active calories over 4 of the last 7 days") })
+        assertTrue(texts(e4).toString(), texts(e4).any { it.contains("Half of your 1,200 kcal daily average") })
+        assertTrue(texts(e6).toString(), texts(e6).any { it.contains("A quarter of your") && it.contains("from active calories and steps") })
+        val e12act = lines(e12).first { it.text.contains("Recent activity") }
+        assertEquals(200, e12act.kcal)
+        assertTrue(e12act.text, e12act.text.contains("+200"))
+    }
+
+    @Test fun `CG-14 cap line says 250 for lose and 500 for maintain and gain`() {
+        assertTrue(texts(e10).toString(), texts(e10).any { it.contains("Capped at 500 kcal") })
+        val loseCapped = e1.copy(activity = everyDay(active = 1200.0))
+        assertTrue(texts(loseCapped).toString(), texts(loseCapped).any { it.contains("Capped at 250 kcal") })
+        assertFalse(texts(loseCapped).any { it.contains("Capped at 500 kcal") })
+        assertFalse(texts(e11).toString(), texts(e11).any { it.contains("Capped at") })
+        assertFalse(texts(e12).any { it.contains("Capped at") })
+    }
+
+    @Test fun `CG-14 E4 activity line shows plus 500`() {
+        val act = lines(e4).first { it.text.contains("Recent activity") }
+        assertEquals(500, act.kcal)
+        assertTrue(act.text, act.text.contains("+500"))
     }
 
     @Test fun `CG-14 E6 sub-line counts 4 of the last 7 days`() =

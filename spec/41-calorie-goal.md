@@ -1,8 +1,8 @@
 # 41 Automatic daily calorie goal
 
 Status: Approved 2026-12-21 (CG-01..CG-22). Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
-build passed; device acceptance pending) except the activity credit by goal: CG-07, the CG-14 activity
-sub-line and worked examples E2, E4, E10..E12 changed 2026-12-21, Approved, not built; Terms and Privacy wording added, the Terms version not moved
+build passed; device acceptance pending), including the activity credit by goal (CG-07, the CG-14 activity
+sub-line, worked examples E2, E4, E10..E12) changed and built 2026-12-21 in the app and the preview; Terms and Privacy wording added, the Terms version not moved
 (CG-Q1, also the backend's voucher Terms version); CG-22 browser preview tracked separately. The operator agreed to the design on
 2026-12-21; every default marked **Default** below is his to overrule.
 

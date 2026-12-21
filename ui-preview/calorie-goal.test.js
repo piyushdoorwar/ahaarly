@@ -14,11 +14,11 @@ const E1 = { sex: "male", birthYear: year(30), weight: own(75), height: own(175)
 const examples = {
   E1: [{ ...E1, days: every({ active: 400 }) }, { maintenance: 2040, adjustment: -200, floorRaise: 0, credit: 100, goal: 1940 }],
   E2: [{ sex: "female", birthYear: year(35), weight: own(60), height: own(160), goal: "maintain", days: every({ steps: 8000 }) },
-    { maintenance: 1520, adjustment: 0, floorRaise: 0, credit: 40, goal: 1560 }],
+    { maintenance: 1520, adjustment: 0, floorRaise: 0, credit: 80, goal: 1600 }],
   E3: [{ sex: "female", birthYear: year(70), weight: own(45), height: own(150), goal: "lose", days: every({ steps: 2000 }) },
     { maintenance: 1050, adjustment: -110, floorRaise: 260, credit: 10, goal: 1210 }],
   E4: [{ sex: "male", birthYear: year(25), weight: own(90), height: own(185), goal: "gain", days: every({ active: 1200 }) },
-    { maintenance: 2320, adjustment: 230, floorRaise: 0, credit: 250, goal: 2800 }],
+    { maintenance: 2320, adjustment: 230, floorRaise: 0, credit: 500, goal: 3050 }],
   E5: [{ ...E1, days: [{ active: 600 }, {}, {}, { active: 600 }, {}, {}, {}] }, { maintenance: 2040, adjustment: -200, floorRaise: 0, credit: 0, goal: 1840 }],
   E6: [{ ...E1, days: [{ active: 500 }, { active: 300, steps: 12000 }, { steps: 9000 }, { steps: 6000 }, {}, {}, { active: 0 }] },
     { maintenance: 2040, adjustment: -200, floorRaise: 0, credit: 70, goal: 1910 }],
@@ -26,8 +26,21 @@ const examples = {
   E8: [{ sex: "female", birthYear: year(40), weight: own(70), height: own(165), goal: "lose", days: [] },
     { maintenance: 1640, adjustment: -160, floorRaise: 0, credit: 0, goal: 1480 }],
   E9: [{ sex: "male", birthYear: year(60), weight: own(55), height: own(160), goal: "lose", days: every({ active: 300 }) },
-    { maintenance: 1510, adjustment: -150, floorRaise: 140, credit: 80, goal: 1580 }]
+    { maintenance: 1510, adjustment: -150, floorRaise: 140, credit: 80, goal: 1580 }],
+  E10: [{ ...E1, goal: "maintain", days: every({ active: 1200 }) },
+    { maintenance: 2040, adjustment: 0, floorRaise: 0, credit: 500, goal: 2540 }],
+  E11: [{ sex: "female", birthYear: year(28), weight: own(55), height: own(162), goal: "gain",
+    days: [{ active: 700 }, { active: 500 }, { active: 650 }, { active: 550 }, {}, {}, {}] },
+    { maintenance: 1510, adjustment: 150, floorRaise: 0, credit: 300, goal: 1960 }],
+  E12: [{ ...E1, goal: null, days: every({ active: 400 }) },
+    { maintenance: 2040, adjustment: 0, floorRaise: 0, credit: 200, goal: 2240 }]
 };
+
+test("CG-07 cap points for each goal", () => {
+  const credit = (goal, active) => C.activityCredit(every({ active }), 75, goal).credit;
+  assert.deepEqual([960, 980, 1020].map(a => credit("lose", a)), [240, 250, 250]);
+  for (const goal of ["maintain", "gain"]) assert.deepEqual([960, 990, 1020].map(a => credit(goal, a)), [480, 500, 500]);
+});
 
 for (const [id, [inputs, expected]] of Object.entries(examples)) {
   test(`CG-03..CG-08 ${id} matches the worked example`, () => {
@@ -37,7 +50,7 @@ for (const [id, [inputs, expected]] of Object.entries(examples)) {
   });
 }
 
-test("CG-14 breakdown lines sum exactly to the goal for E1 to E9", () => {
+test("CG-14 breakdown lines sum exactly to the goal for E1 to E12", () => {
   for (const [id, [inputs]] of Object.entries(examples)) {
     const r = goal(inputs);
     assert.equal(r.lines.reduce((total, line) => total + line.kcal, 0), r.goal, id);
@@ -64,7 +77,8 @@ test("CG-14 E1 wording, signs and the From line", () => {
 
 test("CG-14 E3 floor line, E4 cap line, E5 too few days, E2 steps and E6 mixed wording", () => {
   assert.equal(goal(examples.E3[0]).lines[2].label + " " + goal(examples.E3[0]).lines[2].text, "Raised to the 1,200 kcal minimum +260 kcal");
-  assert.deepEqual(goal(examples.E4[0]).lines.at(-1).sub.at(-1), "Capped at 250 kcal");
+  assert.deepEqual(goal(examples.E4[0]).lines.at(-1).sub.at(-1), "Capped at 500 kcal");
+  assert.match(goal(examples.E4[0]).lines.at(-1).sub[0], /^Half of your 1,200 kcal/);
   assert.deepEqual(goal(examples.E5[0]).lines.at(-1).sub, ["Not enough activity data in the last 7 days (2 of 7 days)"]);
   assert.equal(goal(examples.E5[0]).lines.at(-1).text, "0 kcal");
   assert.match(goal(examples.E2[0]).lines.at(-1).sub[0], /of steps, as calories, over 7 of the last 7 days/);
@@ -139,7 +153,7 @@ const withFixture = id => {
 const dashboard = (s, ui = {}) => V.page(s, { page: "dashboard", period: "Today", data: {}, mode: "working", fields: {}, ...ui });
 const targets = (s, fields = {}) => V.page(s, { page: "profile", fields, data: { section: "targets" }, mode: "working" });
 
-for (const [id, expected] of [["e1", 1940], ["e3", 1210], ["e4", 2800], ["e5", 1840]]) {
+for (const [id, expected] of [["e1", 1940], ["e3", 1210], ["e4", 3050], ["e5", 1840]]) {
   test(`CG-22 fixture ${id.toUpperCase()} shows ${expected} kcal on Daily targets, the Dashboard and the sheet`, () => {
     const s = withFixture(id);
     assert.equal(V.automaticGoal(s, { mode: "working" }).goal, expected);
@@ -165,7 +179,7 @@ for (const [id, expected] of [["e1", 1940], ["e3", 1210], ["e4", 2800], ["e5", 1
 
 test("CG-22 fixture E3 shows the floor line and E4 the cap, E5 too few days", () => {
   assert.ok(texts(targets(withFixture("e3"))).includes("Raised to the 1,200 kcal minimum"));
-  assert.ok(texts(targets(withFixture("e4"))).includes("Capped at 250 kcal"));
+  assert.ok(texts(targets(withFixture("e4"))).includes("Capped at 500 kcal"));
   assert.ok(texts(targets(withFixture("e5"))).includes("Not enough activity data in the last 7 days (2 of 7 days)"));
 });
 

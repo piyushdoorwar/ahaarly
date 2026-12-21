@@ -205,7 +205,7 @@ DH-25 preview: Dashboard, Last 7 days. Calories and Protein open the food log fr
 Use the **Calorie goal** control in the toolbar. **Demo data** keeps the demo Profile as it is (it starts on
 **Fixed** at 2,000 kcal, CG-12). Each fixture sets the demo Profile to invented details on **Automatic** and supplies
 its own Health Connect weight and activity days: **E1** (lose weight, 400 active kcal a day, 1,940 kcal), **E3**
-(raised to the 1,200 kcal minimum, 1,210 kcal), **E4** (credit capped at 250, 2,800 kcal), **E5** (2 of 7 days, no
+(raised to the 1,200 kcal minimum, 1,210 kcal), **E4** (gain weight, half the activity average, capped at 500, 3,050 kcal), **E5** (2 of 7 days, no
 credit, 1,840 kcal) and **M1** (sex not set). The numbers come from `calorie-goal.js`, the same calculation as the
 spec's worked examples; run `node --test ui-preview/calorie-goal.test.js`.
 

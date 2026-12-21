@@ -56,17 +56,43 @@ class CalorieGoalTest {
         assertGoal(ready(e1), 2040, -200, 0, 100, 1940)
 
     @Test fun `CG-06 E2 steps only are converted by weight`() =
-        assertGoal(ready(inputs("female", 35, 60.0, 160.0, "maintain", everyDay(steps = 8000))), 1520, 0, 0, 40, 1560)
+        assertGoal(ready(inputs("female", 35, 60.0, 160.0, "maintain", everyDay(steps = 8000))), 1520, 0, 0, 80, 1600)
 
     @Test fun `CG-05 E3 floor raises a lose goal to 1200 for women`() {
         val goal = ready(inputs("female", 70, 45.0, 150.0, "lose", everyDay(steps = 2000)))
         assertGoal(goal, 1050, -110, 260, 10, 1210)
     }
 
-    @Test fun `CG-07 E4 credit is capped at 250 kcal`() {
+    @Test fun `CG-07 E4 a gain credit is half the average, capped at 500 kcal`() {
         val goal = ready(inputs("male", 25, 90.0, 185.0, "gain", everyDay(active = 1200.0)))
-        assertGoal(goal, 2320, 230, 0, 250, 2800)
+        assertGoal(goal, 2320, 230, 0, 500, 3050)
         assertTrue(goal.activity.capped)
+    }
+
+    @Test fun `CG-07 E10 a maintain credit is capped at 500 kcal`() {
+        val goal = ready(inputs("male", 30, 75.0, 175.0, "maintain", everyDay(active = 1200.0)))
+        assertGoal(goal, 2040, 0, 0, 500, 2540)
+        assertTrue(goal.activity.capped)
+    }
+
+    @Test fun `CG-07 E11 a gain credit below the cap from 4 of 7 days`() {
+        val values = listOf(700.0, 500.0, 650.0, 550.0, null, null, null)
+        val days = CalorieGoal.activityDates(today).mapIndexed { i, d -> ActivityDay(d, values[i]) }
+        val goal = ready(inputs("female", 28, 55.0, 162.0, "gain", days))
+        assertGoal(goal, 1510, 150, 0, 300, 1960)
+        assertFalse(goal.activity.capped)
+    }
+
+    @Test fun `CG-07 E12 an unset goal gets the maintain share`() =
+        assertGoal(ready(inputs("male", 30, 75.0, 175.0, null, everyDay(active = 400.0))), 2040, 0, 0, 200, 2240)
+
+    @Test fun `CG-07 cap points for each goal`() {
+        fun credit(goal: String?, average: Double) =
+            ready(inputs("male", 30, 75.0, 175.0, goal, everyDay(active = average))).credit
+        assertEquals(listOf(240, 250, 250), listOf(960.0, 980.0, 1020.0).map { credit("lose", it) })
+        for (goal in listOf("maintain", "gain", null)) {
+            assertEquals(listOf(480, 500, 500), listOf(960.0, 990.0, 1020.0).map { credit(goal, it) })
+        }
     }
 
     @Test fun `CG-07 E5 fewer than 3 days with data give no credit`() {
@@ -206,7 +232,8 @@ class CalorieGoalTest {
         assertEquals("A quarter of your 30 kcal daily average of steps, as calories over 7 of the last 7 days", e3[3].details[0])
         val e4 = CalorieGoal.breakdown(ready(inputs("male", 25, 90.0, 185.0, "gain", everyDay(active = 1200.0))), zone, locale)
         assertEquals("Goal: gain weight +230 kcal", e4[1].text)
-        assertEquals("Capped at 250 kcal", e4[2].details[1])
+        assertEquals("Capped at 500 kcal", e4[2].details[1])
+        assertEquals("Half of your 1,200 kcal daily average of active calories over 7 of the last 7 days", e4[2].details[0])
         val e5days = CalorieGoal.activityDates(today).mapIndexed { i, d -> ActivityDay(d, if (i < 2) 600.0 else null) }
         val e5 = CalorieGoal.breakdown(ready(e1.copy(activity = e5days)), zone, locale)
         assertEquals("Recent activity 0 kcal", e5[2].text)
