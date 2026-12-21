@@ -31,6 +31,8 @@ gmsBarcodeScanning = "18.3.1"
 googleAuth = "22.0.0"
 # UP-13: Play In-App Updates, latest stable per the official release notes (checked 2026-12-19).
 playAppUpdate = "2.1.0"
+# PI-01: Play Integrity, latest listed on the official release notes (1.7.0, 2026-12-16; checked 2026-12-21).
+playIntegrity = "1.7.0"
 junit = "4.13.2"
 # RL-28: stable release checked 2026-12-12.
 robolectric = "4.18.1"
@@ -71,6 +73,7 @@ androidx-credentials-play-services = { module = "androidx.credentials:credential
 google-id = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 google-play-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "googleAuth" }
 play-app-update = { module = "com.google.android.play:app-update", version.ref = "playAppUpdate" }
+play-integrity = { module = "com.google.android.play:integrity", version.ref = "playIntegrity" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "cameraX" }
 camera-view = { module = "androidx.camera:camera-view", version.ref = "cameraX" }

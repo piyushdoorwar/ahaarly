@@ -1,4 +1,7 @@
 import java.time.Month
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -154,6 +157,31 @@ androidComponents {
     }
 }
 
+// PI-01: only the Play build links Play Integrity. CI runs this check with the unit tests.
+tasks.register("checkPlayIntegrityClasspath") {
+    group = "verification"
+    description = "PI-01: siteRelease has no com.google.android.play:integrity; playRelease has it."
+    val siteRoot = configurations.named("siteReleaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
+    val playRoot = configurations.named("playReleaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
+    doLast {
+        fun modules(root: ResolvedComponentResult): Set<String> {
+            val seen = mutableSetOf<ResolvedComponentResult>()
+            val found = mutableSetOf<String>()
+            val queue = ArrayDeque(listOf(root))
+            while (queue.isNotEmpty()) {
+                val component = queue.removeFirst()
+                if (!seen.add(component)) continue
+                (component.id as? ModuleComponentIdentifier)?.let { found += "${it.group}:${it.module}" }
+                component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { queue += it.selected }
+            }
+            return found
+        }
+        val integrity = "com.google.android.play:integrity"
+        check(integrity !in modules(siteRoot.get())) { "PI-01: the siteRelease runtime classpath must not have $integrity" }
+        check(integrity in modules(playRoot.get())) { "PI-01: the playRelease runtime classpath must have $integrity" }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -200,6 +228,8 @@ dependencies {
     "playImplementation"(libs.gms.mlkit.text.devanagari)
     // UP-13: Play in-app updates in the Play AAB only; the site APK carries none of it.
     "playImplementation"(libs.play.app.update)
+    // PI-01: Play Integrity standard requests in the Play AAB only; the site APK carries none of it.
+    "playImplementation"(libs.play.integrity)
     implementation(libs.google.play.auth)
     implementation(libs.work.runtime)
 
