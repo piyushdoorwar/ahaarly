@@ -54,6 +54,14 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   message, **Health Connect unavailable** for that row, or **Offline** for failures. Reload
   mid-way to check it resumes at the same step. Settings > Permissions and Run setup again
   (ON-14) are not in the preview yet.
+- Switch **Connections** to **Billing: working** to see **Buy credits** on Credits (spec 43). Open it,
+  tap a pack and use the simulated Google Play sheet: **Pay** adds the credits, **Pay later** leaves the
+  payment pending, **Close** cancels. The other **Billing:** fixtures show a pending payment on Credits,
+  Google Play unable to take payments, selling switched off (no Buy credits anywhere), Ahaarly offline
+  after payment (switch to **Billing: working** and choose **Check now**, or tap the same pack again to
+  finish the earlier purchase), a purchase on another account, credits owed after a refund (also opens the
+  **Not enough credits** sheet from chat), and the Terms gate. Set **Build** to **Site** to check that the
+  site build offers no purchase. Simulated purchases last until you reload or reset.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and

@@ -16,6 +16,7 @@
   <script src="navigation-review.js" defer></script>
   <script src="onboarding.js" defer></script>
   <script src="calorie-goal.js" defer></script>
+  <script src="billing.js" defer></script>
   <script src="views.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -49,6 +50,12 @@
             <option value="large">Large</option>
           </select>
         </label>
+        <label>Build
+          <select id="preview-build" aria-label="Build">
+            <option value="play">Play</option>
+            <option value="site">Site</option>
+          </select>
+        </label>
         <label>Connections
           <select id="preview-connections" aria-label="Connections">
             <option value="working">Working</option>
@@ -57,6 +64,14 @@
             <option value="credits-none">No credits left</option>
             <option value="credits-voucher">Voucher waiting</option>
             <option value="credits-unknown">Credits not loaded</option>
+            <option value="billing-working">Billing: working</option>
+            <option value="billing-pending">Billing: pending payment</option>
+            <option value="billing-play-unavailable">Billing: Google Play unavailable</option>
+            <option value="billing-not-offered">Billing: not offered</option>
+            <option value="billing-offline-after-payment">Billing: Ahaarly offline after payment</option>
+            <option value="billing-other-account">Billing: other account</option>
+            <option value="billing-owed">Billing: owed after refund</option>
+            <option value="billing-terms">Billing: Terms not accepted</option>
             <option value="offline">Offline</option>
             <option value="claude-follow-up">Claude follow-up fails</option>
             <option value="key-rejected">AI not available for this account</option>

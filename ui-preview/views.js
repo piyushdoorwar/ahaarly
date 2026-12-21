@@ -6,6 +6,7 @@ const Ahaarly = (() => {
   const N = typeof module === "object" ? require("./navigation-review.js") : PreviewNavigation;
   const O = typeof module === "object" ? require("./onboarding.js") : PreviewOnboarding;
   const CG = typeof module === "object" ? require("./calorie-goal.js") : PreviewCalorieGoal;
+  const B = typeof module === "object" ? require("./billing.js") : PreviewBilling;
   const { today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, product, dateLabel, addDate,
     number, portion, macros, sum, packagedAmount } = D;
 
@@ -1140,7 +1141,10 @@ const Ahaarly = (() => {
           waiting ? node("status", { text: "A voucher for " + waiting.credits + " credits is waiting for you.", state: "done", live: true })
             : c.text && node("status", { text: c.text, state: c.state === "loading" ? "running" : c.state === "unavailable" ? "waiting" : "done", live: true })];
         footer = onb.credits.redeemed ? [go("Continue", ["onbDone", "done"])]
-          : [go("Redeem voucher", open("redeemOnb", waiting ? { voucher: waiting } : undefined)), go("Skip", ["onbSkip"], "text")];
+          : [go("Redeem voucher", open("redeemOnb", waiting ? { voucher: waiting } : undefined)),
+            // ON-08 / BL-11: Buy credits opens the Buy credits page and comes back to this step.
+            canBuy(ui) && go(B.COPY.title, ["go", "buyCredits", { fromOnboarding: true }], "secondary"),
+            go("Skip", ["onbSkip"], "text")];
         break;
       }
       default:
@@ -1197,7 +1201,7 @@ const Ahaarly = (() => {
   const voucherLine = v => "Lasts " + v.validityDays + " days after you redeem it. Redeem by " + IST_DATE.format(new Date(v.redeemBy)) + ".";
   const waitingCount = n => n === 1 ? "1 voucher waiting" : n + " vouchers waiting";
   // Preview fixtures for the ring's states, chosen with the Connections control.
-  const creditsFixture = mode => mode === "credits-unknown" || mode === "offline" ? null : ({
+  const creditsFixture = mode => mode === "credits-unknown" || mode === "offline" ? null : B.isFixture(mode) ? B.summary(mode) : ({
     "credits-low": { balanceMicro: 16000000, lots: [{ initialMicro: 200000000, remainingMicro: 16000000 }] },
     "credits-none": { balanceMicro: 0, lots: [] },
     // HA-48: one voucher assigned to this account, with the Terms already accepted so one tap redeems it.
@@ -1207,6 +1211,9 @@ const Ahaarly = (() => {
   const rememberedCredits = (cache, owner, incoming) =>
     !owner ? null : incoming ? { owner, summary: incoming } : cache?.owner === owner ? cache : null;
   const visibleCredits = ui => Object.hasOwn(ui, "creditsSummary") ? ui.creditsSummary : creditsFixture(ui.mode);
+  // BL-01 / BL-25: the preview's Build control; the site build never offers a purchase.
+  const buildOf = ui => ui?.build === "site" ? "site" : "play";
+  const canBuy = ui => B.offered(visibleCredits(ui), buildOf(ui));
   // ST-17/19, HA-07, HA-71: "no AI" means "no usable credits". An unknown balance still tries, because the server decides.
   const hasUsableCredits = ui => { const c = visibleCredits(ui); return c == null || (c.balanceMicro ?? 0) >= 1000000; };
   // Five bottom tabs (Dashboard, Food log, Chat, Meal plan, Profile). Chat sits in the centre.
@@ -1455,16 +1462,25 @@ const Ahaarly = (() => {
         section("Account management", t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
-      case "credits": { const summary = visibleCredits(ui); return screen("Credits", [
-        statusCard(statusHeading("Available balance", summary ? Math.max(0, Math.floor(summary.balanceMicro / 1e6)) + " credits" : "Not loaded")),
+      case "credits": { const summary = visibleCredits(ui); const buy = canBuy(ui);
+        const pending = B.pendingRows(summary, B.config(summary).packs); return screen("Credits", [
+        statusCard(statusHeading("Available balance", summary ? Math.max(0, Math.floor(summary.balanceMicro / 1e6)) + " credits" : "Not loaded"),
+          // BL-22: debt from a refund (or HA-33) is one line in the balance card, in both builds.
+          B.debtLine(summary?.debtMicro) && t(B.debtLine(summary.debtMicro), "bodyMedium", "muted")),
+        // BL-11: in the play build, while packs are offered, Buy credits sits directly below the balance card.
+        buy && button(B.COPY.title, go("buyCredits"), "primary", true),
+        // BL-21: purchases Google Play has not confirmed yet, one row each, until the server stops listing them.
+        pending.length > 0 && section(B.COPY.pendingTitle, pending.map(p =>
+          col(t(p.title, "bodyMedium"), t(p.line, "bodyMedium", "muted")))),
         // HA-48: vouchers assigned to this account wait below the balance, each with its own Redeem.
         waitingVouchers(summary).length > 0 && section("Waiting for you", waitingVouchers(summary).map(v =>
           node("structured", { className: "waiting-voucher" }, [
             col(t(v.credits + " credits", "bodyMedium"), t(voucherLine(v), "bodyMedium", "muted")),
             button("Redeem", ["redeemWaiting", v], "secondary")]))),
+        // BL-11 / UC-02: Buy credits is the page's primary button while it shows; Redeem voucher steps down.
         button("Redeem voucher", ["go", "redeemVoucher", {
           termsAccepted: false, currentTermsVersion: "2026-12-16"
-        }], "primary", true),
+        }], buy ? "secondary" : "primary", true),
         section("Today's use",
           row("between", t("Used today", "bodyMedium"), t("3.50 of 10.00 credits", "bodyMedium", "muted")),
           meter([35, "accent"]),
@@ -1474,7 +1490,8 @@ const Ahaarly = (() => {
           row("between", t("Meal photo", "bodyMedium"), t("0.45 credits", "bodyMedium", "muted")),
           row("between", t("Barcode web search", "bodyMedium"), t("Not measured", "bodyMedium", "muted"))),
         section("Credit lots",
-          summary?.lots.length ? summary.lots.map(lot => row("between", col(t("Voucher", "bodyMedium"), t("Expires 15 Jan 2027", "bodyMedium", "muted")),
+          summary?.lots.length ? summary.lots.map(lot => row("between", col(t(lot.source === "play" ? "Credit pack" : "Voucher", "bodyMedium"),
+            t("Expires " + (lot.expiresAt ? IST_DATE.format(new Date(lot.expiresAt)) : "15 Jan 2027"), "bodyMedium", "muted")),
             t((lot.remainingMicro / 1e6).toFixed(2) + " credits", "bodyMedium", "muted")))
             : t(summary ? "No credits left. Redeem a voucher to add some." : "Refresh to load your credit lots.", "bodyMedium", "muted")),
         link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
@@ -1483,6 +1500,35 @@ const Ahaarly = (() => {
         // HA-70c: the icon keeps its slot and spins while refreshing; no text is added.
         ui.busy?.operation === "credits" ? { ...icon("status-running", "Refreshing credits", null, true), tone: "refresh-running" }
           : icon("refresh", "Refresh credits", ui.busy ? null : ["refreshCredits"], true)]}); }
+      case "buyCredits": {
+        // BL-12 / BL-14 / BL-18 / BL-23: one muted line, the Terms panel when needed, one row per pack, then the Terms link.
+        const data = ui.data || {};
+        const model = B.pageModel(visibleCredits(ui), buildOf(ui), data);
+        const notice = model.notice;
+        return screen(B.COPY.title, [
+          t(B.COPY.paidThrough, "bodyMedium", "muted"),
+          model.needsTerms && node("structured", { className: "col terms-section" }, [
+            t("Updated Terms of Service", "title"),
+            node("structured", { className: "col terms-consent" }, [
+              node("voucherTermsConsent", { checked: model.termsChecked, disabled: model.locked }),
+              button("Read the updated Terms of Service", model.locked ? null : open("terms"), "text")
+            ]),
+            // LK-27: the reason the rows are off sits under the panel, not only on the rows.
+            model.termsReason && node("status", { text: model.termsReason, state: "waiting", live: true })
+          ]),
+          notice && node("structured", { className: "col pack-notice" }, [
+            node("status", { text: notice.text || B.COPY.loading, state: notice.state, live: true }),
+            notice.action && button(notice.action.label, [notice.action.id], "secondary", true)
+          ]),
+          model.rows.length > 0 && node("structured", { className: "col pack-rows" }, model.rows.map(r =>
+            node("packRow", { productId: r.productId, title: r.title, validity: r.validityLine, price: r.formattedPrice,
+              label: r.label, busy: r.busy, disabledReason: r.disabledReason,
+              action: r.enabled && !r.busy ? ["billingBuy", r.productId] : null,
+              status: r.status && (r.status.text || r.status.action) ? { text: r.status.text, state: r.status.state,
+                action: r.status.action ? [r.status.action.id, r.productId] : null, actionLabel: r.status.action?.label } : null }))),
+          button(B.COPY.howCreditsWork, model.locked ? null : open("terms", { anchor: "price" }), "text")
+        ], {...opts, className:"settings-subpage"});
+      }
       case "redeemVoucher": {
         const data = ui.data || {};
         const needsTerms = !data.termsAccepted;
@@ -1730,7 +1776,9 @@ const Ahaarly = (() => {
       }
       case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
       case "noCredits": return modal("Not enough credits", [t("Your message and photos are saved. Redeem a voucher in Credits, then retry the message."),
-        row("end", button("Later", ["close"], "text"), button("Redeem voucher", ["noCreditsRedeem"]))]);
+        // BL-11 / HA-71: in the play build, while packs are offered, Buy credits sits beside Redeem voucher.
+        row("end", button("Later", ["close"], "text"), button("Redeem voucher", ["noCreditsRedeem"]),
+          canBuy(ui) && button(B.COPY.title, ["noCreditsBuy"], "secondary"))]);
       case "resetDemo": return confirm("Reset preview?", "This replaces your preview data in this browser with the sample records.", "Reset", ["resetDemo"], "danger");
       case "termsAcceptance": {
         const gate=ui.termsGate;if(!gate)return null;const feedback=N.termsFeedback(gate);
@@ -2298,7 +2346,14 @@ const Ahaarly = (() => {
         ]);
       }
       case "source": return modal("Source code and licence", [t("Ahaarly · Open source Android app"), t("github.com/piyushdoorwar/ahaarly", "bodyMedium", "muted"), button("Close", ["close"])]);
-      case "terms": return modal("Terms of Service", [t("18 or older. Nutrition estimates and experimental label insights are general information, not medical advice."), officialLink("Read full Terms of Service","https://ahaarly.com/terms/"), button("Close", ["close"])]);
+      case "terms": return modal("Terms of Service", [t("18 or older. Nutrition estimates and experimental label insights are general information, not medical advice."),
+        // BL-12: How credits work opens the Terms at clause 15.
+        officialLink("Read full Terms of Service","https://ahaarly.com/terms/" + (data?.anchor === "price" ? "#price" : "")), button("Close", ["close"])]);
+      // BL-25: a simulated Google Play purchase sheet. Pay buys, Pay later leaves the payment pending, Close cancels.
+      case "playSheet": return modal("Google Play", [t("Google Play sheet (preview)", "label", "muted"),
+        card(t(data.title, "title"), t(data.validity, "bodyMedium", "muted"), t(data.price, "bodyLarge")),
+        row("end", button("Close", ["billingSheet", "close"], "text"), button("Pay later", ["billingSheet", "later"], "secondary"),
+          button("Pay", ["billingSheet", "pay"]))], "alert", { noOutside: true });
       case "privacyPolicy": return modal("Privacy policy", [t("Ahaarly uses Google sign-in to verify your identity. Chats, photos and logged entries stay on the device. Optional connections let you sync approved nutrition and hydration or keep backups in your own Drive."), button("Close", ["close"])]);
       default: return null;
     }
@@ -2427,7 +2482,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

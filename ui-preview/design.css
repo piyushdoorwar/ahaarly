@@ -548,3 +548,14 @@ button.onb-row {cursor:pointer;}
   #app .celebration > i { animation: celebrate var(--motion-credits) var(--ease-enter) both; }
 }
 @keyframes celebrate { from { translate: 0 0; opacity: 1; } to { translate: var(--x) var(--y); opacity: 0; } }
+/* BL-12 / BL-23: Buy credits pack rows. One 48dp-or-taller target; at large text the price wraps under the title. */
+.pack-rows {gap:8px;}
+.pack-row {display:flex;flex-direction:column;gap:8px;}
+.pack-row-button {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;min-height:48px;width:100%;padding:12px 16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--ink);text-align:left;}
+.pack-row-button:hover:not(:disabled) {background:var(--surfaceRaised);}
+.pack-row-button .copy {flex:1 1 auto;display:grid;gap:2px;min-width:0;}
+.pack-row-button strong {font-weight:600;}
+.pack-row-button small {color:var(--muted);font-size:14px;line-height:20px;}
+.pack-row-button .pack-price {margin-left:auto;font-size:16px;line-height:24px;font-weight:600;white-space:nowrap;}
+:root[data-preview-text="large"] #app .pack-row-button .pack-price {flex-basis:100%;margin-left:0;}
+.pack-notice {gap:12px;}

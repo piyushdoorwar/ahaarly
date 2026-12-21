@@ -101,6 +101,11 @@
       "Voucher and Terms-gate preview tests"
     ],
     [
+      "buyCredits",
+      "BL-11..BL-23, BL-25 (43)",
+      "billing.test.js"
+    ],
+    [
       "usage",
       "UL-05a",
       "Browser journey + clear tests"
@@ -123,7 +128,8 @@
       "driveConsent",
       "leaveSetup",
       "redeemOnb",
-      "noCredits"
+      "noCredits",
+      "playSheet"
     ],
     "Chat, navigation and profile (DC, CS, NB, PR, MP)": [
       "menu",

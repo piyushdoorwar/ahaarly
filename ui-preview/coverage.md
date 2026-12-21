@@ -23,6 +23,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | settings | ST-20/21, LK-31, PK-19 | Browser journey |
 | credits | HA-15, HA-70 | Browser journey + parity tests |
 | redeemVoucher | HA-41, HA-70a/b | Browser journey + Terms-gate tests |
+| buyCredits | BL-11..BL-23, BL-25 (43) | Billing Connections fixtures + billing.test.js |
 | health | HC, LK-31 | Browser journey |
 | healthPermissions | HC-18 | Simulated device page, manual |
 | profile | PR, MP-01..04, CG-11..13, CG-16a | Browser journey + calorie-goal.test.js |
@@ -31,7 +32,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 
 ## Overlay groups
 
-**Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `resetDemo`, `sysPermission`, `driveConsent`, `leaveSetup`, `redeemOnb`, `noCredits` (HA-71, ST-17/19).
+**Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `resetDemo`, `sysPermission`, `driveConsent`, `leaveSetup`, `redeemOnb`, `noCredits` (HA-71, ST-17/19), `playSheet` (simulated Google Play sheet, BL-25).
 
 **Chat, navigation and profile (DC, CS, NB, PR, MP)**: `menu`, `chatOptions`, `rename`, `attachments`, `pickPhoto`, `photo`, `dictation`, `messageActions`, `share`, `chooseEntry`, `discardChanges`, `discardDraft`, `profileCountry`, `profilePhotoActions`, `finishExistingFood`.
 

@@ -3,6 +3,7 @@
 const V = Ahaarly;
 const N = PreviewNavigation;
 const O = PreviewOnboarding;
+const B = PreviewBilling;
 const Motion = PreviewMotion;
 // Kept from the folder's old name so demo data saved in the browser survives the rename.
 const storageKey = "ahaarly-figma-preview-v1";
@@ -13,6 +14,8 @@ const profileKeys = new Set(Object.keys(V.seed().profile));
 const { samplePhoto, scaleFood, canonicalBarcode, value, amount, isPositive, validDrink, loggedTime, validDate, responseTo } = V;
 const theme = document.querySelector("#preview-theme");
 const connections = document.querySelector("#preview-connections");
+// BL-01 / BL-25: which build the preview stands in for; the site build offers no purchase.
+const buildControl = document.querySelector("#preview-build");
 const calorieFixture = document.querySelector("#preview-calorie-goal");
 const resetButton = document.querySelector("#preview-reset");
 const reviewControls = ["size", "text"];
@@ -41,6 +44,9 @@ function initialUi() {
     chatDrafts: {}, remainingPhotos: [], referenceText: "", dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
     termsGate:state.signed&&state.previewRequiredTermsVersion?V.termsGate(state,"updated"):null,
     recoveryFixture: Boolean(state.deletionReceipt), draftDesign: true,
+    build: buildControl?.value === "site" ? "site" : "play",
+    // BL-25: results of simulated purchases in this browser session, laid over the fixture summary.
+    billingLocal: { grants: [], pending: [], owned: [], termsAccepted: false },
   };
 }
 let ui = initialUi();
@@ -857,6 +863,22 @@ function block(d) {
     }
     case "history": return chatHistoryItem(d);
     case "profileLink": return act("link-row", "Open Profile", d.action, [block({ type: "avatar", name: d.name, photo: d.photo }), el("span", "profile-name", d.label)]);
+    case "packRow": {
+      // BL-12 / BL-23: the whole pack row is one button; its outcome shows in the row (BL-18), announced politely.
+      const button = act("pack-row-button", d.label, d.action, [
+        add(el("span", "copy"), [el("strong", "", d.title), el("small", "", d.validity)]),
+        d.busy ? labelIcon("status-running") : el("span", "pack-price", d.price)
+      ]);
+      button.setAttribute("aria-label", d.label);
+      button.dataset.packRow = d.productId;
+      if (d.disabledReason && !d.action) button.setAttribute("aria-description", d.disabledReason);
+      if (d.busy) button.setAttribute("aria-busy", "true");
+      const status = d.status && add(el("div", "col pack-row-status"), [
+        d.status.text && block({ type: "status", text: d.status.text, state: d.status.state, live: true, children: [] }),
+        d.status.action && act("button secondary block", d.status.actionLabel, d.status.action)
+      ]);
+      return add(el("div", "pack-row"), [button, status]);
+    }
     case "link": {
       const button = act("link-row" + (d.sheet ? " sheet-action" : "") + (d.danger ? " danger" : ""), d.label, d.action, [
         d.name && labelIcon(d.name),
@@ -1271,7 +1293,7 @@ const creditsCacheKey = storageKey + "-credits-display";
 const turnsSeen = new Map();
 function draw() {
   const cache = V.rememberedCredits(readStorage(creditsCacheKey), state.signed ? "demo-account" : null, V.creditsFixture(ui.mode));
-  ui.creditsSummary = cache?.summary ?? null;
+  ui.creditsSummary = B.withLocal(cache?.summary ?? null, ui.billingLocal);
   try {
     if (cache) localStorage.setItem(creditsCacheKey, JSON.stringify(cache));
     else localStorage.removeItem(creditsCacheKey);
@@ -1639,6 +1661,7 @@ function go(page, data = {}) {
   if (page === "foods") ui.query = "";
   if (page === "foodLog") state.date = ui.data.date || V.today;
   if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
+  if (page === "buyCredits") loadBillingPage();
 }
 function back(force = false) {
   if (ui.page === "onboarding") { onbBack(); return; }
@@ -2613,10 +2636,114 @@ function startTermsFixture() {
   };
   setTimeout(submit,350);
 }
+// BL-12 / BL-18 / BL-25: Buy credits refreshes the summary when it opens, then asks the fixture Google
+// Play for its prices. Nothing is paid or sent: Google Play and the Ahaarly server are Connections fixtures.
+const billingDelay = () => ui.mode === "slow-response" ? 2000 : 550;
+const billingPack = id => B.config(ui.creditsSummary).packs?.find(p => p.productId === id) || B.PACKS.find(p => p.productId === id);
+function loadBillingPage() {
+  const owner = ui.data;
+  clearTimeout(owner.priceTimer);
+  Object.assign(owner, { phase: "loading", offers: [], removed: [], tapped: null, rowState: null, rowExtra: null, locked: false });
+  setTimeout(() => {
+    if (ui.data !== owner || owner.phase !== "loading") return;
+    // Offline, or credits that never load: the summary refresh fails and no rows show.
+    if (!V.creditsFixture(ui.mode)) { clearTimeout(owner.priceTimer); owner.phase = "summaryFailed"; draw(); return; }
+    if (!B.offered(ui.creditsSummary, ui.build)) { clearTimeout(owner.priceTimer); owner.phase = "ready"; draw(); return; }
+    setTimeout(() => {
+      if (ui.data !== owner || owner.phase !== "loading") return;
+      clearTimeout(owner.priceTimer);
+      owner.offers = B.PLAY_OFFERS.map(o => ({ ...o })); owner.phase = "ready"; draw();
+    }, billingDelay());
+  }, billingDelay());
+  // BL-18: after 10 seconds without prices the page says so and offers Try again.
+  owner.priceTimer = setTimeout(() => { if (ui.data === owner && owner.phase === "loading") { owner.phase = "pricesTimeout"; draw(); } }, 10000);
+}
+function billingBuy(productId) {
+  const owner = ui.data;
+  if (ui.page !== "buyCredits" || owner.locked) return;
+  const model = B.pageModel(ui.creditsSummary, ui.build, owner);
+  const row = model.rows.find(r => r.productId === productId);
+  if (!row || !row.enabled) return;
+  Object.assign(owner, { tapped: productId, rowState: null, rowExtra: null, locked: true });
+  if (!model.needsTerms) { billingLaunch(owner, row); return; }
+  // BL-14: record the Terms acceptance first; Google Play's sheet opens only after it succeeds.
+  owner.rowState = "accepting"; draw();
+  setTimeout(() => {
+    if (ui.data !== owner) return;
+    if (ui.mode === "offline") { owner.locked = false; owner.rowState = "termsFailed"; draw(); return; }
+    ui.billingLocal.termsAccepted = true;
+    billingLaunch(owner, row);
+    draw();
+    if (ui.modal) focusOverlay();
+  }, billingDelay());
+}
+function billingLaunch(owner, row) {
+  const outcome = B.forLaunch(B.launchCode(ui.mode, ui.billingLocal.owned.map(p => p.productId), row.productId));
+  if (outcome === "Ok") {
+    owner.rowState = "sheet";
+    open("playSheet", { productId: row.productId, title: row.title, validity: row.validityLine, price: row.formattedPrice });
+    return;
+  }
+  if (outcome === "RecoverOwned") {
+    // BL-20: send the earlier purchase first; relaunch once only if Google Play no longer lists it as owned.
+    const earlier = ui.billingLocal.owned.find(p => p.productId === row.productId);
+    owner.rowState = "finishing";
+    billingSend(owner, earlier, true);
+    return;
+  }
+  if (outcome === "ProductUnavailable") { owner.removed = [...(owner.removed || []), row.productId]; owner.locked = false; owner.rowState = null; return; }
+  owner.locked = false; owner.rowState = outcome;
+}
+function billingSheet(choice) {
+  const owner = ui.data, sheet = ui.modal?.id === "playSheet" ? ui.modal.data : null;
+  close(true);
+  if (ui.page !== "buyCredits" || !sheet) return;
+  // BL-18: closing Google Play's sheet shows nothing and unlocks the rows; focus returns to the tapped row.
+  if (choice === "close") { owner.locked = false; owner.rowState = null; return; }
+  const purchase = { productId: sheet.productId, state: choice === "later" ? "PENDING" : "PURCHASED", since: new Date().toISOString() };
+  // BL-16: a paid purchase stays in the outbox (and owned on Google Play) until the server gives a final answer.
+  if (purchase.state === "PURCHASED") ui.billingLocal.owned.push(purchase);
+  owner.rowState = "confirming";
+  billingSend(owner, purchase, false);
+}
+function billingCheckNow(productId) {
+  const owner = ui.data;
+  if (ui.page !== "buyCredits" || owner.locked) return;
+  const purchase = ui.billingLocal.owned.find(p => p.productId === productId);
+  if (!purchase) return;
+  Object.assign(owner, { tapped: productId, locked: true, rowState: "confirming", rowExtra: null });
+  billingSend(owner, purchase, false);
+}
+function billingSend(owner, purchase, recovering) {
+  draw();
+  setTimeout(() => {
+    const answer = B.serverAnswer(ui.mode, purchase.state, billingPack(purchase.productId));
+    const outcome = B.purchaseOutcome(answer.status, answer.body);
+    if (!outcome.keep) ui.billingLocal.owned = ui.billingLocal.owned.filter(p => p !== purchase);
+    if (outcome.kind === "Granted") ui.billingLocal.grants.push({ micro: outcome.credits * 1e6, expiresAt: outcome.expiresAt });
+    // BL-21: the server lists a pending payment until Google Play confirms it.
+    if (purchase.state === "PENDING" && !purchase.listed) { purchase.listed = true; ui.billingLocal.pending.push({ productId: purchase.productId, since: purchase.since }); }
+    if (ui.data !== owner) { draw(); return; }
+    owner.locked = false;
+    if (recovering && !ui.billingLocal.owned.includes(purchase)) {
+      const row = B.pageModel(B.withLocal(V.creditsFixture(ui.mode), ui.billingLocal), ui.build, owner).rows.find(r => r.productId === purchase.productId);
+      if (row) { owner.locked = true; billingLaunch(owner, row); draw(); if (ui.modal) focusOverlay(); return; }
+    }
+    // A pending payment that Ahaarly could not reach is still pending on Google Play.
+    owner.rowState = purchase.state === "PENDING" && outcome.kind === "RetryLater" ? "Pending" : outcome.kind;
+    owner.rowExtra = outcome;
+    // ON-08: a grant from setup ticks the Credits step like a redeem.
+    if (outcome.kind === "Granted" && owner.fromOnboarding && ui.onboarding && O.stepKey(ui.onboarding) === "credits")
+      setOnb({ ...ui.onboarding, credits: { ...ui.onboarding.credits, state: "loaded", redeemed: true, purchased: true } });
+    draw();
+  }, billingDelay());
+}
 function dispatch(action) {
   const [id, a, b, replace] = action;
   // LK-71: the viewer shrinks back into its thumbnail before it closes; nothing redraws meanwhile.
   if (id === "close" && ui.modal?.id === "photo" && shrinkPhoto()) return;
+  // BL-25: Escape on the simulated Google Play sheet is its Close.
+  if (id === "close" && ui.modal?.id === "playSheet") { billingSheet("close"); draw(); return; }
   // LK-72: choosing a saved food highlights its row and the sheet leaves before the next step.
   if (id === "open" && a === "serving" && ui.modal?.id === "pickFood" && leaveSheet(action, true)) return;
   // LK-77: a sheet closes faster than it opened (200ms, accelerate).
@@ -2628,6 +2755,8 @@ function dispatch(action) {
   const draft = m.draft;
   const previousModal = ui.modal?.id;
   if(ui.page==="redeemVoucher"&&ui.data?.voucherBusy&&["back","close","go"].includes(id))return;
+  // BL-15 / LK-26: one purchase at a time; rows and Back stay locked until the result shows.
+  if(ui.page==="buyCredits"&&ui.data?.locked&&["back","go","tab","open"].includes(id))return;
   if(ui.busy?.operation==="profileSave"){if(id==="back"||id==="close")notify(V.busyReason(ui));return;}
   if(ui.termsGate?.pending){if(id==="back"||id==="close")notify("Wait for agreement to finish.");return;}
   if(ui.termsGate&&!["togglePreviewTerms","acceptPreviewTerms","declinePreviewTerms","open","close","back","signOut","demoAccountDeletion"].includes(id))return;
@@ -2638,9 +2767,18 @@ function dispatch(action) {
   switch (id) {
     case "go": go(a, b); break;
     case "noCreditsRedeem": close(true); go("credits"); break;
+    case "noCreditsBuy": close(true); go("buyCredits"); break;
+    case "billingBuy": billingBuy(a); break;
+    case "billingSheet": billingSheet(a); break;
+    case "billingCheckNow": billingCheckNow(a); break;
+    case "billingRetryRow": if(ui.page==="buyCredits"&&!ui.data.locked){ui.data.rowState=null;billingBuy(a);} break;
+    case "billingReload": if(ui.page==="buyCredits"&&!ui.data.locked)loadBillingPage(); break;
+    case "billingRedeem": go("redeemVoucher",{termsAccepted:false,currentTermsVersion:"2026-12-16"}); break;
     case "tab": switchTab(a, b); break;
     case "toggleVoucherTerms":
       if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy){ui.data.voucherTermsChecked=!!a;draw();}
+      // BL-14: the same Terms panel gates the pack rows on Buy credits.
+      if(ui.page==="buyCredits"&&!ui.data?.locked){ui.data.termsChecked=!!a;draw();}
       break;
     case "redeemWaiting": {
       // HA-48: Redeem on a waiting voucher opens the subpage for it; with the Terms accepted the tap is the redemption.
@@ -2740,6 +2878,8 @@ function dispatch(action) {
       state = V.seed();
       ui = initialUi();
       connections.value = "working";
+      if (buildControl) buildControl.value = "play";
+      ui.build = "play";
       calorieFixture.value = "";
       break;
     case "newChat": selectChat(newChat()); break;
@@ -3657,6 +3797,10 @@ for (const name of reviewControls) {
     try { localStorage.setItem(key, JSON.stringify(control.value)); } catch { /* Review works for this visit. */ }
   });
 }
+buildControl?.addEventListener("change", () => {
+  ui.build = buildControl.value === "site" ? "site" : "play";
+  draw();
+});
 connections.addEventListener("change", () => {
   ui.mode = connections.value;
   if(ui.draftDesign&&ui.mode==="terms-updated"&&state.signed&&!ui.termsGate&&state.previewTermsVersion!==V.updatedVersion&&!ui.busy){
