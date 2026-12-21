@@ -230,6 +230,9 @@ subscription later.
 | UP-Q1 (2026-12-19) | Updates come from Google Play only; the website's Download button opens the Play listing, and every new version is a required update (UP-14). | 12 |
 | UP-Q2 (2026-12-19) | Keep building the APK and keep it on GitHub Releases; the website offers no APK (UP-14 6). | 12 |
 | UP-Q1 | The chat banner's update action already works on my phone. Add the install action to the manual update flow and improve the Settings update section. | 12 |
+| CG-Q1 | Is the Terms change for the automatic calorie goal material (new Terms version, "What changed" line and re-acceptance once GA-05d is built), or an addition to the existing estimates clauses that does not move the version? | Material, because it adds a health-related output (TM-04); the operator decides when approving the wording (checklist item 21) | 41, 12 TM-04 |
+| CG-Q2 | The sedentary factor 1.2 already allows for some daily movement, so a step credit partly counts it again. Subtract a baseline (for example the first 3,000 steps a day) before the 25%? | No; the 25% share and the 250 kcal cap already absorb it, and a baseline adds a number users must be told about. Revisit if users report the goal running high | 41 CG-06, CG-07 |
+| CG-Q3 | Later: correct the automatic goal from the user's intake and weight trend over several weeks, as MacroFactor does, and an automatic protein target (grams per kg)? | Not now; ship the fixed formula first and look at usage | 41 |
 
 ## Defaults adopted for implementation
 

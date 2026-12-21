@@ -2997,3 +2997,34 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   no faster than the unlimited SC-14. Chosen by Piyush, taking the proposed defaults. A
   deeper pass (dependencies, Cloudflare, Drive flow, proxy abuse) is scheduled before Play
   production (SEC-12). Terms impact: none. Architecture: none.
+
+## 2026-12-21 Automatic daily calorie goal (spec 41)
+
+- **The calorie target can be worked out on the phone each food day (Automatic), with the
+  typed number kept as Fixed.** Fixed by the operator: Mifflin-St Jeor resting energy × 1.2,
+  minus 10% to lose or plus 10% to gain, plus 25% of a rolling 7-day average of active calories
+  (steps converted by body weight when there are no active calories), capped at about 250 kcal,
+  all on the phone, labelled an estimate in the app and the Terms. Why: users should not have to
+  look up a number, and comparable apps that add 100% of tracker calories during the day draw
+  complaints about a climbing goal, double counting and over-generous wearable figures
+  (MyFitnessPal, Lifesum; MyNetDiary adds 50% for that reason; MacroFactor adds none).
+- **Product owner defaults, each the operator's to overrule:** floor 1,200 kcal female and
+  1,500 kcal male (Harvard Health), applied after the goal adjustment and before the activity
+  credit, so activity still shows at the floor; rounding to the nearest 10 kcal, halves up, per
+  line so the breakdown adds up; steps converted at weight ÷ 3,000 kcal per step (100 steps a
+  minute is about 3 METs, CADENCE-Adults; only the energy above rest counts); one activity
+  source per day, active calories first, never both, and a zero total counts as no data; the 7
+  completed food days before today, at least 3 with data, mean over the days with data; the
+  goal is set once per food day and changes that day only on a saved edit or a recovered read,
+  so it holds still and the cached Claude prompt stays stable; weight and height from the newer
+  of Health Connect and new optional Profile fields (30 to 250 kg, 120 to 230 cm), because many
+  users in India have no weight in Health Connect; no goal without birth year, sex, weight and
+  height (no guessed sex), goal unset counts as maintain, adults 18 to 100 only; new installs
+  and installs with no calorie target start on Automatic, installs with a target stay Fixed,
+  never switched silently; Claude gets the automatic number only when the Health Connect kinds
+  it used are shared with Claude (HX-01), and never weight, height or the breakdown; nothing new
+  goes to Ahaarly's server (the profile sync keeps the last Fixed number); no new permission and
+  no new Data safety type, but the Health Connect declaration text names the new use (operator
+  checklist item 21); the Terms change is treated as material (CG-Q1). Terms impact: Terms
+  sections 5, 6, 18 and 19 and the Privacy Policy's Health Connect section. Architecture: none
+  (inside the existing app, existing read types and stores).

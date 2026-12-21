@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17. NV-03 and NV-04 revised and NV-12..13 added on 2026-12-17 (Menu drawer from the left and the credits ring, requested by the owner; built in the preview and Android on 2026-12-17) (device acceptance pending: the drawer's swipe from the start edge, the ring at large text, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13). PR-21: Sign out relocation implemented in Android and preview; CI/device acceptance pending. NV-16 (one centred header with 48dp side slots for Chat, Meal plan and Profile) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: PR-16/PR-17/PR-19 amended for the automatic calorie goal (spec 41: Automatic or Fixed, Weight and Height fields, Add your details) Approved 2026-12-21, not built. NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17. NV-03 and NV-04 revised and NV-12..13 added on 2026-12-17 (Menu drawer from the left and the credits ring, requested by the owner; built in the preview and Android on 2026-12-17) (device acceptance pending: the drawer's swipe from the start edge, the ring at large text, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13). PR-21: Sign out relocation implemented in Android and preview; CI/device acceptance pending. NV-16 (one centred header with 48dp side slots for Chat, Meal plan and Profile) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 These requirements govern navigation where they overlap [04 Settings](04-settings.md),
 [13 My Foods](13-my-foods.md), [14 Chat interaction](14-chat-interaction.md),
@@ -431,7 +431,9 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
   2,000 mL · 8,000 steps", leaving out unset targets) and **Food preferences** ("Vegetarian ·
   1 allergy", or "Not set"). The gear for Settings stays in the header. A row opens its page
   inside the Profile tab: a Back arrow returns to the overview and the tab bar stays. The
-  overview has no Save. Personal information holds Name, Birth year, Sex and Goal. Food
+  overview has no Save. Personal information holds Name, Birth year, Sex and Goal, and from
+  2026-12-21 the optional Weight (kg) and Height (cm) used only for the automatic calorie goal
+  ([41](41-calorie-goal.md) CG-16a; local, not in the summary, not sent to Claude). Food
   preferences holds the chip groups, Country, Foods I avoid and Anything else (MP-01, MP-61).
 - PR-17 **Daily targets.** One group replaces Daily nutrition goals and Dashboard targets:
   Calories per day and Protein per day (a pair, PR-13), Fluids per day (mL), Steps per day and
@@ -441,6 +443,10 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
   is On a start time, an end time and an interval of 1, 2 or 3 hours. Unlike the targets, these
   save instantly and are outside the shared draft of PR-18; the Fluids per day field above
   also stops the reminders for a day once met (DH-30).
+  Amended 2026-12-21 (spec 41): Calories per day gains an **Automatic** or **Fixed** choice
+  (CG-11..CG-13). Fixed is the existing field; Automatic shows today's worked-out goal, its
+  breakdown and the estimate wording. Calories then takes the full width and is no longer
+  paired with Protein. The PR-16 summary shows the automatic number as "1,940 kcal (auto)".
 - PR-18 **One draft, one Save.** All three pages share one set of unsaved edits for the visit.
   Each page has the pinned Save changes (PR-14), which saves every edited field on any page.
   Leaving a sub-page by Back, or Profile by another tab, with unsaved edits asks Keep editing or
@@ -454,6 +460,8 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
   Dashboard; tapping another tab with unsaved edits asks first. The Profile tab is never changed by
   it: tapping Profile afterwards shows Profile's own remembered place (NV-14). The Dashboard still
   never edits a target itself. The pencil is gone, because a pencil reads as editing in place.
+  With the automatic calorie goal on and inputs missing, **Add your details** takes the place
+  of **Set target** for calories and opens the same page ([41](41-calorie-goal.md) CG-10).
   *(test: Dashboard, Daily targets, Back lands on Dashboard; Dashboard, Daily targets, Profile
   shows the Profile overview; Save returns to Dashboard with the new target shown)*
 - PR-20 **Terms impact: none.** Layout and navigation only; the same data is stored, backed up

@@ -1,6 +1,6 @@
 # 03 Health Connect
 
-Status: Built (HC-20/HC-20a core retry selection and regression tests implemented; CI and device acceptance pending; HC-L1 is delivered by spec 17)
+Status: Built (HC-20/HC-20a core retry selection and regression tests implemented; CI and device acceptance pending; HC-L1 is delivered by spec 17). HC-01 note for the automatic calorie goal (spec 41) Approved 2026-12-21, not built (no new permission)
 
 ## Permissions
 
@@ -8,7 +8,9 @@ Status: Built (HC-20/HC-20a core retry selection and regression tests implemente
   `android.permission.health.READ_NUTRITION`, requested together. The only other Health
   Connect permissions are the optional body, activity, and history reads in spec 15
   (HX-01, HX-07), and the dashboard reads and hydration write in spec 17 (DH-07, DH-16),
-  each requested only when I turn it on.
+  each requested only when I turn it on. The automatic calorie goal (spec 41 CG-17) reads
+  weight, height, steps and active calories on the phone with those same declared
+  permissions, requested when I choose Automatic; it adds no permission.
 - HC-02 The app declares the permission-rationale entry points Health Connect requires:
   an activity handling `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`, and on
   Android 14+ an `activity-alias` with `android.intent.action.VIEW_PERMISSION_USAGE` and
@@ -97,7 +99,7 @@ Status: Built (HC-20/HC-20a core retry selection and regression tests implemente
 
 ## Not done
 
-- No background reads. No reading of data types other than those in HC-01 and specs 15 and 17.
+- No background reads. No reading of data types other than those in HC-01 and specs 15, 17 and 41.
   History beyond what Health Connect allows by default (about 30 days before access was
   first granted) only with the optional history permission (HX-07).
 

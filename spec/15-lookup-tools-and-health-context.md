@@ -181,8 +181,9 @@ Dashboard access to step totals is covered separately in
 - HX-04 The privacy text lists each kind and why each is read. The Play Health Connect
   declaration justifies each permission: nutrition write and read (logging and checking
   its own writes, day totals), hydration write and read (drink logging, fluid totals),
-  steps and active calories (dashboard and the day's energy context), weight and height
-  (targets and context the user asks about). Before submitting, re-read Health Connect's
+  steps and active calories (dashboard, the day's energy context and the automatic calorie
+  goal), weight and height (the automatic calorie goal worked out on the phone, [41](41-calorie-goal.md)
+  CG-17, and context the user asks about). Before submitting, re-read Health Connect's
   data policy on sending data to a third party (here Anthropic, only in a lookup the
   user's question triggered) and record the result in `decisions.md`; if it is not
   allowed, body and activity data stays on the phone and `get_health_data` is removed.
@@ -193,7 +194,10 @@ Dashboard access to step totals is covered separately in
   estimates), goal (lose, maintain, or gain weight), daily calorie and protein targets,
   and food preferences plus **Anything else** (the existing diet notes field, MP-01..04). Structured preferences stay local except Claude context and authorized backup; GA-06 basic profile sync is unchanged. It is stored on the device and
   sent as a short block in the cached system prompt, so it costs almost nothing per
-  turn.
+  turn. With the automatic calorie goal the calorie line reads "Daily calorie target: N kcal
+  (automatic estimate for today)" and is sent only when the Health Connect kinds it used are
+  shared under HX-01; the Profile weight and height fields are never sent
+  ([41](41-calorie-goal.md) CG-18).
 
 ## Planning
 

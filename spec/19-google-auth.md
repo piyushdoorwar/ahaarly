@@ -26,7 +26,9 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   `identity` schema with UUIDv7 IDs and row metadata (PB-13..PB-15):
   - `identity.users`: `Id`, unique `GoogleSub`, `Email`, `DisplayName`, `PictureUrl`,
     `ProfileJson` (optional basic profile preferences: birth year, sex, goal,
-    daily calorie/protein/fluid/step targets, and diet notes up to 500 characters),
+    daily calorie/protein/fluid/step targets, and diet notes up to 500 characters; the
+    calorie target is the last Fixed value only, never the automatic goal, its mode, or the
+    Profile weight and height, which stay on the phone, 41 CG-20),
     `SeenNoticesJson` (string keys recording onboarding or prompts already shown to
     the user), `SignInCount`, `CreatedAt`, `LastSeenAt`, and `DisabledAt`.
   - `identity.sessions`: `Id`, `UserId`, unique `TokenHash` (SHA-256 hex digest of a

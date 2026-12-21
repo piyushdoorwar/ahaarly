@@ -34,7 +34,7 @@ Status: Approved (BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore b
   `images`. Export streams the JSON to the file so a large backup does not need to fit in
   memory; import reads it the same way.
 - BK-08 The backup includes the Profile name, photo, and About me (PR-07). The profile
-  photo is stored under `images` as `profile/photo.jpg`. About me includes MP-01..04 structured food preferences; old backups default them to empty and preserve legacy notes. Version 2 also includes local drink
+  photo is stored under `images` as `profile/photo.jpg`. About me includes MP-01..04 structured food preferences and, from spec 41 (CG-21), the calorie goal mode and the optional Weight and Height with their saved dates (a backup without a mode restores as Fixed when it has a calorie target, otherwise Automatic); target history keeps the per-date automatic marker; old backups default them to empty and preserve legacy notes. Version 2 also includes local drink
   entries, target history, and the saved bottle capacity (DH-15). A version 1 backup restores
   without drink entries or a saved bottle, using DH-09 for existing Profile targets.
   Version 3 retains chat edit snapshots and proposal resolutions (SK-54 to SK-58). Older

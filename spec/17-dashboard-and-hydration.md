@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-09a automatic calorie goal in target history, spec 41, Approved 2026-12-21, not built; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -48,7 +48,7 @@ against my own targets today and how those same measures changed over the past s
 
 | Measure | What counts | Target |
 |---|---|---|
-| Calories and protein | Confirmed Ahaarly Food log entries plus nutrition from other Health Connect apps when connected | Existing daily targets in **Profile** |
+| Calories and protein | Confirmed Ahaarly Food log entries plus nutrition from other Health Connect apps when connected | Existing daily targets in **Profile**; calories may be the automatic goal ([41](41-calorie-goal.md)) |
 | Carbs, fat and fiber | The same local and Health Connect entries. Show the sum of the reported values with no extra label (DH-19); leave wholly unreported values blank | — |
 | Fluids | Confirmed Ahaarly drink volumes plus hydration from other Health Connect apps when connected. Plain water is a subtotal of identifiable local entries | Optional daily fluid target in mL |
 | Steps | Health Connect's `StepsRecord.COUNT_TOTAL` for the food day | Optional daily step target |
@@ -149,6 +149,13 @@ against my own targets today and how those same measures changed over the past s
   Earlier dates keep the targets effective then. When upgrading, use current Profile targets
   from the first day the dashboard is available and show older dates as **No target recorded**
   if there is no target history. Profile and Dashboard use the same stored targets.
+- DH-09a **Automatic calorie goal (spec 41, approved 2026-12-21).** With Automatic on, the
+  calorie target for a food day is worked out on the phone once per food day and recorded in
+  this history with a marker that it was automatic (CG-09, CG-16). The DH-09 rules still
+  apply: the last saved value for a day applies, a day with no entry takes the latest earlier
+  one, and past entries are never recomputed. Today's card adds an **Auto** button and a
+  breakdown sheet (CG-16); **Add your details** replaces **Set target** while inputs are
+  missing (CG-10).
 
 ## Logging drinks
 

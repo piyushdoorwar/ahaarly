@@ -156,7 +156,7 @@ Re-read each Play Console form when filling it in; the questions change.
   | Data type (Play) | Collected | Shared | Why | Optional | Source |
   |---|---|---|---|---|---|
   | Name, email address, user IDs | Yes | No | Account management | No (sign-in required) | GA-02 |
-  | Health info, fitness info (nutrition, weight, height, steps, active calories) | Yes | No | App functionality: sent to Claude only in a lookup the user's question triggers | Yes | HX-02, LT-01 |
+  | Health info, fitness info (nutrition, weight, height, steps, active calories) | Yes | No | App functionality: sent to Claude only in a lookup the user's question triggers, and the daily calorie target in the profile context (the automatic goal is worked out on the phone; only its number is sent, CG-18) | Yes | HX-02, LT-01, HX-05, 41 CG-18 |
   | Photos | Yes | No | App functionality: meal photos, and label photos Claude asks for | Yes | DC-10, LR-08 |
   | Other in-app messages (chat text) | Yes | No | App functionality: sent to Claude to estimate food | No | 06 |
   | Other user-generated content (product data, AI reply reports) | Yes | No | App functionality, fraud prevention | Yes | SC-07, RP-03 |
@@ -204,7 +204,8 @@ Re-read each Play Console form when filling it in; the questions change.
   policy does not apply. Not designed for children. No ads; not a news, government or
   financial app.
 - PL-19 **Health declarations:** the Health Connect permissions declaration (HX-04,
-  PL-Q7) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
+  PL-Q7; it names the automatic calorie goal as a use of weight, height, steps and active
+  calories, 41 CG-17, operator checklist item 21) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
   a medical device, and gives no diagnosis or treatment.
 
 ## Before the closed test (M10)

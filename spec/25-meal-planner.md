@@ -422,6 +422,8 @@ linked rows; planner chat absent from history and search; old plan cards read-on
   calorie target minus 500 kcal (MP-Q1). Enforced by the validator (MP-21).
 - MP-32 With no calorie target set, Claude does not plan lighter and the floor is 1,200
   kcal.
+  With the automatic calorie goal ([41](41-calorie-goal.md) CG-19), "my calorie target" in
+  MP-21 and MP-30..32 is today's automatic goal, and a plan for a later day uses today's goal.
 
 ## Remembering a change
 
