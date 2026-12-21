@@ -396,6 +396,8 @@ jobs:
       AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY: ${{ secrets.AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY }}
       AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY: ${{ secrets.AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY }}
       AHAARLY_HOSTED_AI_VOUCHER_PEPPER: ${{ secrets.AHAARLY_HOSTED_AI_VOUCHER_PEPPER }}
+      # PI-26: optional (RL-07a); when absent the deploy writes nothing and Play Integrity reports not_configured.
+      AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON: ${{ secrets.AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON }}
 
   prepare_site:
     name: Prepare website and in-app update

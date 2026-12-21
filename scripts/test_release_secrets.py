@@ -79,6 +79,18 @@ jobs:
         self.assertIn("AHAARLY_HOSTED_AI_VOUCHER_PEPPER", real)
         self.assertNotIn("AHAARLY_KEYSTORE_BASE64", real)
 
+    def test_pi_26_play_integrity_key_is_read_but_optional(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        name = "AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON"
+        self.assertIn(name, MOD.required(workflow))
+        self.assertIn(name, MOD.caller_secrets(workflow))
+        self.assertNotIn(name, MOD.required_for_release(workflow))
+        # Every other secret stays required.
+        self.assertEqual(MOD.required(workflow) - {name}, MOD.required_for_release(workflow))
+        deploy = (ROOT / ".github/workflows/deploy-aws.yml").read_text()
+        self.assertIn(name + ":\n        required: false", deploy)
+        self.assertIn("vars.AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER", deploy)
+
     def test_rl_21_reports_only_absent_names_in_order(self):
         self.assertEqual(["B", "C"], MOD.missing({"C", "A", "B"}, {"A", "D"}))
         self.assertEqual([], MOD.missing({"A"}, {"A", "B"}))

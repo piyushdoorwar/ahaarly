@@ -60,6 +60,31 @@ case "$RELEASE_STAGE" in
             fi
             unset "$secret_name" secret_value
         done
+        # PI-26: optional Play Integrity decoding key and Cloud project number (RL-07a). Absent values
+        # write nothing, so the API reports not_configured. The key is compacted to one line of JSON
+        # (read from the environment, never from arguments) and never printed.
+        if [[ -n ${AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON:-} ]]; then
+            if ! compact_key=$(printf '%s' "$AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON" | python3 -c '
+import json, sys
+key = json.loads(sys.stdin.read())
+if not isinstance(key, dict) or key.get("type") != "service_account" or not key.get("client_email") or not key.get("private_key"):
+    raise SystemExit(1)
+print(json.dumps(key, separators=(",", ":")))
+' 2>/dev/null) || [[ -z $compact_key || $compact_key == *$'\n'* || $compact_key == *$'\r'* ]]; then
+                echo "::error::Set AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON to the service account's JSON key file." >&2
+                exit 1
+            fi
+            printf 'AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON=%s\n' "$compact_key" >> "$payload/admin.env"
+            unset compact_key
+        fi
+        unset AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON
+        if [[ -n ${AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER:-} ]]; then
+            if [[ ! $AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER =~ ^[0-9]{1,20}$ ]]; then
+                echo "::error::Set AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER to the Cloud project number (digits only)." >&2
+                exit 1
+            fi
+            printf 'AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER=%s\n' "$AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" >> "$payload/admin.env"
+        fi
         if [[ -n ${AHAARLY_ACCESS_ISSUER:-} ]]; then
             if [[ ! $AHAARLY_ACCESS_ISSUER =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com$ ]]; then
                 echo "::error::Set AHAARLY_ACCESS_ISSUER to https://<team>.cloudflareaccess.com." >&2

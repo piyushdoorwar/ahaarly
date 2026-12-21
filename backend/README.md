@@ -99,6 +99,19 @@ production Anthropic key there, not in CI secrets. Set the dedicated Anthropic
 workspace's monthly spend limit in the Anthropic Console (HA-32) and record the
 workspace and limit in the project decisions without any credentials.
 
+**Play Integrity** (spec 42, log-only) is optional and reports `not_configured` until both values
+exist. In the Google Cloud project linked to the app in Play Console (Play Console > App integrity),
+enable the Play Integrity API, create a service account, and create a JSON key for it. Store the
+whole key file as the repository secret `AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON`
+(`gh secret set AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON < key.json`, then delete the local
+file) and the project number (digits only) as the repository variable
+`AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` (`gh variable set ...`). The API deploy checks
+both, compacts the key to one line and delivers them with the release as
+`PlayIntegrity:ServiceAccountJson` and `PlayIntegrity:CloudProjectNumber` (PB-07); unset values
+write nothing. Never commit or paste the key anywhere else. `/admin/settings/hosted-ai/integrity`
+then shows **Logging**, the service account name, decode counts, Google errors and the
+versioned mode, budgets and token waits. Nothing is blocked, limited or charged on a verdict.
+
 Android uses the signed-in catalog capability to show **Add products**. Operators
 in the admin allowlist can seed immediately. Set `AHAARLY_CATALOG_SEEDER_EMAILS` in
 `runtime.env` to invite other verified Google accounts (comma-separated). Seeding
