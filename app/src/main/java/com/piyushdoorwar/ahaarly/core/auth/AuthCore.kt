@@ -198,7 +198,8 @@ object AuthPolicy {
         remote: RemoteUserSummary,
     ): HydratedLocalProfile {
         val rp = remote.profile
-        val mergedAbout = AboutMe(
+        // CG-20: the calorie mode and the Profile weight and height are local only and kept as they are.
+        val mergedAbout = local.aboutMe.copy(
             birthYear = local.aboutMe.birthYear ?: rp?.birthYear,
             sex = local.aboutMe.sex ?: rp?.sex?.takeIf { it in AboutMe.SEXES },
             goal = local.aboutMe.goal ?: rp?.goal?.takeIf { it in AboutMe.GOALS },
@@ -207,8 +208,13 @@ object AuthPolicy {
             notes = local.aboutMe.notes.ifBlank { rp?.notes?.trim().orEmpty() },
             foodPreferences = local.aboutMe.foodPreferences,
         )
+        // CG-12: an Automatic goal keeps today's worked-out number; a Fixed one takes the typed target.
+        val automatic = mergedAbout.automaticCalories
+        val localFixed = local.targets.calories.takeIf { !local.targets.caloriesAutomatic }
         val mergedTargets = DailyTargets(
-            calories = local.targets.calories ?: mergedAbout.calorieTarget,
+            calories = if (automatic) local.targets.calories.takeIf { local.targets.caloriesAutomatic }
+                else localFixed ?: mergedAbout.calorieTarget,
+            caloriesAutomatic = automatic && local.targets.caloriesAutomatic && local.targets.calories != null,
             protein = local.targets.protein ?: mergedAbout.proteinTarget,
             fluids = local.targets.fluids ?: rp?.fluidsTarget,
             steps = local.targets.steps ?: rp?.stepsTarget,

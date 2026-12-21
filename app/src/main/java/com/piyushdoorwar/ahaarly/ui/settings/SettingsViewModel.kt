@@ -254,8 +254,33 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, glassMl: Double?, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.", "Saving your profile…") {
         container.settings.saveProfile(name.trim(), about, fluids, steps, glassMl)
+        // CG-09: a saved input or mode change works today's automatic goal out again at once.
+        try { container.calorieGoal.recomputeAfterEdit() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         onSaved()
     }
+
+    /** CG-13: Health Connect readings for the Automatic section's preview of unsaved edits. */
+    val goalReadings = container.calorieGoal.readings
+
+    fun loadGoalReadings() {
+        viewModelScope.launch {
+            try { container.calorieGoal.previewReadings() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+    }
+
+    /** CG-17: a permission granted from the Connect row is used at once. */
+    fun goalPermissionsChanged() {
+        refreshPermissions()
+        viewModelScope.launch {
+            try {
+                container.calorieGoal.recomputeAfterEdit()
+                container.calorieGoal.previewReadings()
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+    }
+
+    /** CG-17: the read permissions the automatic goal uses. */
+    fun goalPermissions(): Set<String> = com.piyushdoorwar.ahaarly.data.goal.CalorieGoalService.KINDS.map(gateway::permission).toSet()
 
     fun replaceProfilePhoto(uri: Uri?) = runProfileAction("Couldn't update your profile photo.", "Updating your profile photo…") {
         val replacement = uri?.let { container.photos.saveProfilePhoto(it) }

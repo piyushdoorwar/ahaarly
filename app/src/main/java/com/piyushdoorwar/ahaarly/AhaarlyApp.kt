@@ -120,6 +120,8 @@ class AppContainer internal constructor(
     val telemetry by lazy { AppTelemetry(app, settings) }
     val claude by lazy { claudeService ?: ClaudeService(app) }
     val health by lazy { HealthConnectGateway(app, telemetry) }
+    /** Spec 41: the automatic daily calorie goal, worked out on the phone. */
+    internal val calorieGoal by lazy { com.piyushdoorwar.ahaarly.data.goal.CalorieGoalService(settings, health) }
     internal val backup by lazy { BackupRepository(app, database, settings, photos) }
     internal val drive by lazy { DriveBackup(app, backup, settings, syncSource, versionName.orEmpty(), telemetry) }
     internal val driveScheduler by lazy { DriveSyncScheduler(app, drive, database, settings) }

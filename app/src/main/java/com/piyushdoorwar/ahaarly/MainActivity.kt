@@ -160,6 +160,19 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
+            // CG-09: today's automatic calorie goal is worked out the first time the app is in the foreground
+            // in a food day (and checked each minute so 04:00 is noticed); Health Connect is read only here (HC-17).
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                backup.startup.first { it == BackupStartup.READY }
+                val goals = (application as AhaarlyApp).container.calorieGoal
+                while (true) {
+                    try { goals.ensureToday() } catch (error: kotlinx.coroutines.CancellationException) { throw error }
+                    catch (_: Exception) { /* Tried again on the next pass. */ }
+                    delay(60_000L)
+                }
+            }
+        }
+        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 backup.startup.first { it == BackupStartup.READY }
                 while (true) {
