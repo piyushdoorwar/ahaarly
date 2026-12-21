@@ -5,6 +5,7 @@ const Ahaarly = (() => {
   const I = typeof module === "object" ? require("./label-insights.js") : PreviewInsights;
   const N = typeof module === "object" ? require("./navigation-review.js") : PreviewNavigation;
   const O = typeof module === "object" ? require("./onboarding.js") : PreviewOnboarding;
+  const CG = typeof module === "object" ? require("./calorie-goal.js") : PreviewCalorieGoal;
   const { today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, product, dateLabel, addDate,
     number, portion, macros, sum, packagedAmount } = D;
 
@@ -113,8 +114,12 @@ const Ahaarly = (() => {
   const initials = name => (name || "").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   function profileBlockReason(p, year = new Date().getFullYear()) {
     if(String(p.notes??"").length>300 && p.notesEdited) return "Use at most 300 characters for Anything else.";
+    // CG-16a: optional weight and height use the same field-reason pattern (LK-27).
+    const measure = CG.fieldReason("weight", p.weightKg) || CG.fieldReason("height", p.heightCm);
+    if (measure) return measure;
     const ranges = [["year",1900,year,"Enter a birth year between 1900 and " + year],
-      ["calories",500,10000,"Enter calories between 500 and 10000"],
+      // CG-11: the calories field is only on screen, and only validated, in Fixed mode.
+      ...(CG.calorieMode(p) === "fixed" ? [["calories",500,10000,"Enter calories between 500 and 10000"]] : []),
       ["protein",1,1000,"Enter protein between 1 and 1000 g"],
       ["fluids",1,2147483647,"Enter a positive whole-number fluid target"],
       ["steps",1,2147483647,"Enter a positive whole-number step target"]];
@@ -129,22 +134,64 @@ const Ahaarly = (() => {
     reason: profileBlockReason({...s.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields||{},"notes")}), error:ui.profileSaveError,
     busy: Boolean(ui.busy), changed: N.dirtyPage(s,ui), pending: ui.busy?.operation === "profileSave"
   });
-  const profileFields = p => [
-    field("Name", "name", p.name), field("Birth year", "year", p.year, "number"),
-    field("Sex", "sex", p.sex, "select", ["", "Female", "Male", "Other"]),
-    field("Activity level", "activity", p.activity, "select", ["", "Sedentary", "Lightly active", "Moderately active", "Very active"]),
-    node("structured", {className:"profile-pair"}, [{...field("Calories per day", "calories", p.calories, "number"),suffix:"kcal"}, {...field("Protein per day", "protein", p.protein, "number"),suffix:"g"}]),
-    field("Anything else", "notes", p.notes, "textarea"),
-    {...field("Fluids per day", "fluids", p.fluids, "number"),suffix:"mL"}, field("Steps per day", "steps", p.steps, "number")
+  const profileFields = p => ({
+    name: field("Name", "name", p.name), year: field("Birth year", "year", p.year, "number"),
+    sex: field("Sex", "sex", p.sex, "select", ["", "Female", "Male", "Other"]),
+    // PR-16 / CG-01: the Profile goal the automatic calorie goal uses.
+    goal: field("Goal", "goal", p.goal, "select", ["", ...Object.values(CG.GOAL_LABELS)]),
+    activity: field("Activity level", "activity", p.activity, "select", ["", "Sedentary", "Lightly active", "Moderately active", "Very active"]),
+    // CG-16a: optional, local, used only for the automatic calorie goal.
+    weight: {...field("Weight (kg)", "weightKg", p.weightKg, "decimal"), suffix:"kg", invalid: !!CG.fieldReason("weight", p.weightKg)},
+    height: {...field("Height (cm)", "heightCm", p.heightCm, "decimal"), suffix:"cm", invalid: !!CG.fieldReason("height", p.heightCm)},
+    calories: {...field("Calories per day", "calories", p.calories, "number"),suffix:"kcal"},
+    protein: {...field("Protein per day", "protein", p.protein, "number"),suffix:"g"},
+    notes: field("Anything else", "notes", p.notes, "textarea"),
+    fluids: {...field("Fluids per day", "fluids", p.fluids, "number"),suffix:"mL"}, steps: field("Steps per day", "steps", p.steps, "number")
+  });
+  // 41 CG-02/CG-06: the preview's Health Connect readings for the goal. Offline or unavailable reads give none,
+  // so the goal uses Profile values and no activity credit (CG-09a, HC-04). Fixtures are invented (CG-22).
+  const demoPastSteps = [6400, 5540, 4135, 5326, 4878, 4230];
+  function calorieHealth(s, ui) {
+    if (["offline", "health-unavailable"].includes(ui?.mode)) return { weights: [], heights: [], days: [] };
+    const f = s.calorieFixture && CG.fixture(s.calorieFixture, today);
+    return f ? f.health : { weights: [], heights: [], days: demoPastSteps.map(steps => ({ steps })) };
+  }
+  // CG-08 / CG-13: today's goal from the given profile values (the draft on Daily targets, saved values elsewhere).
+  function automaticGoal(s, ui, p = s.profile) {
+    return CG.calorieGoal(CG.goalInputs(p, calorieHealth(s, ui), today));
+  }
+  // CG-14: one focusable item per line; the spoken label says minus and plus.
+  const calorieLines = result => [
+    result.lines.map(l => node("calorieLine", { label: l.label, amount: l.text, sub: l.sub, spoken: l.spoken })),
+    t(result.from, "label", "muted"),
+    result.stale && t(result.stale, "label", "warning")
   ];
+  // CG-11..CG-13 / CG-15: Automatic or Fixed above the calories value. The Automatic number follows the draft.
+  function calorieTargetSection(s, ui, p, fields) {
+    const mode = CG.calorieMode(p);
+    const choice = mode => ui.busy ? null : ["profileCalorieMode", mode];
+    const control = node("segmented", { label: "Calorie goal", className: "calorie-mode", items: [
+      { label: "Automatic", active: mode === "automatic", action: choice("automatic") },
+      { label: "Fixed", active: mode === "fixed", action: choice("fixed") }] });
+    if (mode === "fixed") return [t("Calorie goal", "titleSmall"), control, fields.calories];
+    const result = automaticGoal(s, ui, p);
+    const toPersonal = ui.busy ? null : ["profileOpen", "personal"];
+    return [t("Calorie goal", "titleSmall"), control, node("structured", { className: "col calorie-auto" }, [
+      result.ok ? [t("Today: " + number(result.goal) + " kcal", "title"), calorieLines(result)] : [
+        result.ageIssue && (result.ageIssue.startsWith("Check") ? link(result.ageIssue, "", toPersonal) : t(result.ageIssue, "bodyMedium")),
+        result.rows.map(row => link(row.label, "", toPersonal, "", "add"))],
+      t(CG.ESTIMATE, "label", "muted")])];
+  }
   // PR-16: one-line summaries on the Profile overview, from the shared draft.
-  const profileSummaries = p => {
+  const profileSummaries = (p, auto) => {
     const n = v => v === "" || v == null ? null : Number(v);
+    const automatic = CG.calorieMode(p) === "automatic";
     const catalog = D.preferenceCatalog;
     const allergies = (p.allergies || []).length;
     return {
-      personal: [p.year && "Born " + p.year, p.activity, p.sex].filter(Boolean).join(" · ") || "Not set",
-      targets: [n(p.calories) && number(n(p.calories)) + " kcal", n(p.protein) && number(n(p.protein)) + " g protein",
+      personal: [p.year && "Born " + p.year, p.goal, p.activity, p.sex].filter(Boolean).join(" · ") || "Not set",
+      // PR-17 (spec 41): the automatic number reads "1,940 kcal (auto)".
+      targets: [automatic ? auto?.ok && number(auto.goal) + " kcal (auto)" : n(p.calories) && number(n(p.calories)) + " kcal", n(p.protein) && number(n(p.protein)) + " g protein",
         n(p.fluids) && number(n(p.fluids)) + " mL", n(p.steps) && number(n(p.steps)) + " steps"].filter(Boolean).join(" · ") || "Not set",
       food: [p.diet && catalog.diet[p.diet], allergies && allergies + (allergies === 1 ? " allergy" : " allergies")].filter(Boolean).join(" · ") || "Not set"
     };
@@ -815,11 +862,19 @@ const Ahaarly = (() => {
       ? [{ name: "Banana", kcal: 165, p: 2, c: 42, f: 1, fiber: 4 }] : []);
     const fluids = chosen => byDate(s.drinks, chosen).concat(!checking && !healthUnavailable && sx.otherDrinks && chosen === today ? [{ amount: 250 }] : []);
     const actual = (m, date) => {
-      if (m.key === "steps") return date===today?stepRead.value:!checking && !healthUnavailable && sx.steps ? [4230, 4878, 5326, 4135, 5540, 6400, 5930][recentDays.indexOf(date)] : undefined;
+      if (m.key === "steps") return date===today?stepRead.value:!checking && !healthUnavailable && sx.steps ? pastSteps(date) : undefined;
       const values = (m.key === "amount" ? fluids(date) : nutrition(date)).filter(item => item[m.key] != null);
       return values.length ? sum(values, m.key) : undefined;
     };
-    const targetOf = m => Number(s.profile[m.target]) || 0;
+    // CG-22: a calorie-goal fixture's step days also drive the Steps card, so both read the same day.
+    const fixtureDays = s.calorieFixture ? calorieHealth(s, ui).days : null;
+    const pastSteps = date => fixtureDays ? Number(fixtureDays[-recentDays.indexOf(date) + 5]?.steps) || undefined
+      : [4230, 4878, 5326, 4135, 5540, 6400, 5930][recentDays.indexOf(date)];
+    // CG-16 / DH-09a: with Automatic on, today's calorie target is the worked-out goal. The preview keeps no
+    // target history, so every day of Last 7 days shows today's targets, as it does for Fixed targets.
+    const automatic = CG.calorieMode(s.profile) === "automatic";
+    const auto = automatic ? automaticGoal(s, ui) : null;
+    const targetOf = m => m.key === "kcal" && automatic ? (auto.ok ? auto.goal : 0) : Number(s.profile[m.target]) || 0;
     const note = (label) => t(label, "label", "muted");
     const dashcard = (title, name, action, ...children) => node("dashcard", { title, name, action }, children);
     const sourceInfo = {
@@ -852,9 +907,18 @@ const Ahaarly = (() => {
           value == null ? node("structured", { className: "dashboard-amount placeholder" }, [t(checking || m.key === "steps" && (!sx.steps || healthUnavailable) ? "—" : empty || "No data", "title")])
             : node("dashboardAmount", { value: number(value), unit: m.unit })),
         // LK-81: the meter carries its day so it fills from empty the first time the day is shown.
-        target ? [{...meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]), fillKey: m.key + ":" + today},
-          note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
-        ] : {...button("Set target", go("profile", { section: "targets", dashboard: true }), "text", false, "add"), accessibleLabel: "Set " + m.label.toLowerCase() + " target"} // DH-02, as in the app
+        // CG-09a: while the first read is pending the automatic target is a placeholder, never Set target.
+        m.key === "kcal" && automatic && checking ? note("\u00a0")
+        : target ? [{...meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]), fillKey: m.key + ":" + today},
+          m.key === "kcal" && automatic ? node("structured", { className: "calorie-target-line" }, [
+            note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target))),
+            // CG-16: Auto opens the breakdown sheet.
+            {...button("Auto", open("calorieGoal"), "text"), accessibleLabel: "Automatic calorie goal, " + number(target) + " kilocalories. Show how it is worked out"}])
+          : note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
+        ] : m.key === "kcal" && automatic
+          // CG-10: missing inputs show Add your details in place of Set target, opening Daily targets (PR-19).
+          ? {...button("Add your details", go("profile", { section: "targets", dashboard: true }), "text", false, "add"), accessibleLabel: "Add your details for the automatic calorie goal"}
+          : {...button("Set target", go("profile", { section: "targets", dashboard: true }), "text", false, "add"), accessibleLabel: "Set " + m.label.toLowerCase() + " target"} // DH-02, as in the app
       ]);
     };
     const [calories, protein, hydration, steps] = dashboardMetrics;
@@ -917,7 +981,9 @@ const Ahaarly = (() => {
           note("Target met on " + met + " of " + completed.length + " days with a target"),
         bars(points.map((point, index) => [recentDays[index], recentDays[index].slice(-2), point, point == null ? "No data" : number(point) + " " + m.unit]), date, "weekDate"),
         node("rule"), button(showValues ? "Hide daily values" : "Daily values", ["dailyValues", m.key], "text"),
-        showValues && recentDays.map((day, index) => link(dateLabel(day), points[index] == null ? "No data" : number(points[index]) + " " + m.unit, ["weekDate", day]))
+        showValues && recentDays.map((day, index) => link(dateLabel(day), [points[index] == null ? "No data" : number(points[index]) + " " + m.unit,
+          // CG-16: a calorie target that was automatic is marked in Daily values.
+          m.key === "kcal" && automatic && target > 0 && number(target) + " kcal target (automatic)"].filter(Boolean).join(" · "), ["weekDate", day]))
       );
     };
     const rows = nutrition(today);
@@ -1471,7 +1537,7 @@ const Ahaarly = (() => {
         const notice = requiresUpdate(s, ui) && requiredUpdate("Profile changes stay on this phone until you update and sync resumes.");
         const open_ = key => ui.busy ? null : ["profileOpen", key];
         if (!section_) {
-          const sum = profileSummaries(p);
+          const sum = profileSummaries(p, CG.calorieMode(p) === "automatic" ? automaticGoal(s, ui, p) : null);
           // PR-16: a short overview; each row opens its own page inside the Profile tab.
           return screen("Profile", [notice, identity, node("structured", { className: "settings-navigation" }, [
             link("Personal information", sum.personal, open_("personal"), "", "person"),
@@ -1483,10 +1549,15 @@ const Ahaarly = (() => {
         const glassChips = [200,250,300].map(ml => chip(ml + " mL", ui.busy ? null : ["profileGlass", ml], Number(p.glassMl) === ml));
         const pages = {
           personal: ["Personal information", [
-            fields[0], t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"),
-            node("structured",{className:"profile-pair"},[fields[1],fields[2]]), fields[3]]],
+            fields.name, t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"),
+            node("structured",{className:"profile-pair"},[fields.year,fields.sex]),
+            // CG-16a: Weight and Height follow Sex; they are not in the summary and not sent to Claude.
+            node("structured",{className:"profile-pair"},[fields.weight,fields.height]),
+            t("Used for the automatic calorie goal when Health Connect has no newer reading. Stays on this phone.", "label", "muted"),
+            fields.goal, fields.activity]],
           targets: ["Daily targets", [
-            fields[4], fields.at(-2), fields.at(-1),
+            calorieTargetSection(s, ui, p, fields),
+            fields.protein, fields.fluids, fields.steps,
             // PR-17 / ST-20: glass size is edited here and saved with Save changes.
             t("Glass size for quick drink entries","titleSmall"),
             row("preference-chips", glassChips),
@@ -1502,7 +1573,7 @@ const Ahaarly = (() => {
             t("Foods I avoid","titleSmall"),t("Dislikes, not allergies. Tap a chip to remove it.","label","muted"),
             row("preference-chips",(p.avoidedFoods||[]).map(name=>button(name+" ×",ui.busy?null:["removeAvoided",name],"secondary"))),
             // Same as the app: an inline field with an Add button, no dialog.
-            row("nowrap avoid-add",field("Add a food","avoidedDraft",p.avoidedDraft||""),button("Add",ui.busy?null:["addProfileAvoided"],"text")),fields[5]]]
+            row("nowrap avoid-add",field("Add a food","avoidedDraft",p.avoidedDraft||""),button("Add",ui.busy?null:["addProfileAvoided"],"text")),fields.notes]]
         };
         const [title, content] = pages[section_] || pages.personal;
         return screen(title, [notice, content], {...opts,className:"profile-screen profile-page",back:true,footer:[profileSave(s,ui)]});
@@ -1596,6 +1667,16 @@ const Ahaarly = (() => {
     const chat = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
     const proposal = data.message == null ? chat.proposal : chat.messages[data.message]?.proposal;
     switch (id) {
+      // CG-16 / CG-14 / CG-15: the Dashboard's breakdown of today's automatic goal.
+      case "calorieGoal": {
+        const result = automaticGoal(s, ui);
+        return modal("How today's goal is set", [
+          result.ok ? [t("Today: " + number(result.goal) + " kcal", "title"), calorieLines(result)]
+            : result.rows.map(row => t(row.label, "bodyMedium")),
+          t(CG.ESTIMATE, "label", "muted"),
+          button("Change in Daily targets", go("profile", { section: "targets", dashboard: true }), "secondary", true)
+        ], "sheet");
+      }
       case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
       case "noCredits": return modal("Not enough credits", [t("Your message and photos are saved. Redeem a voucher in Credits, then retry the message."),
         row("end", button("Later", ["close"], "text"), button("Redeem voucher", ["noCreditsRedeem"]))]);
@@ -2279,7 +2360,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, CalorieGoal: CG, calorieHealth, automaticGoal, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

@@ -13,6 +13,7 @@ const profileKeys = new Set(Object.keys(V.seed().profile));
 const { samplePhoto, scaleFood, canonicalBarcode, value, amount, isPositive, validDrink, loggedTime, validDate, responseTo } = V;
 const theme = document.querySelector("#preview-theme");
 const connections = document.querySelector("#preview-connections");
+const calorieFixture = document.querySelector("#preview-calorie-goal");
 const resetButton = document.querySelector("#preview-reset");
 const reviewControls = ["size", "text"];
 
@@ -21,6 +22,11 @@ function readStorage(key) {
 }
 
 let state = readStorage(storageKey) || V.seed();
+// CG-12 / CG-21: demo data saved before spec 41 gets the mode from its calorie target and empty weight and height.
+if (state.profile && !Object.hasOwn(state.profile, "calorieMode")) {
+  state.profile = { goal: "", weightKg: "", weightSaved: "", heightCm: "", heightSaved: "", ...state.profile,
+    calorieMode: V.CalorieGoal.calorieMode(state.profile) };
+}
 recoverPreviewTurns(state.chats);
 if (state.signed) {
   state.dayChat = (state.chats.find(chat => chat.date === V.today) || newChat(V.today)).id;
@@ -738,9 +744,9 @@ function block(d) {
       return nav;
     }
     case "segmented": {
-      const group = el("div", "segmented");
+      const group = el("div", "segmented" + (d.className ? " " + d.className : ""));
       group.setAttribute("role", "group");
-      group.setAttribute("aria-label", "Food");
+      group.setAttribute("aria-label", d.label || "Food");
       for (const item of d.items) {
         const option = act("", item.label, item.action, [item.label]);
         option.setAttribute("aria-pressed", String(!!item.active));
@@ -870,6 +876,16 @@ function block(d) {
       return footer;
     }
     case "field": return fieldControl(d);
+    case "calorieLine": {
+      // CG-14: one focusable item per breakdown line; the label speaks the sign as minus or plus.
+      const line = add(el("div", "calorie-line"), [
+        add(el("div", "calorie-line-main"), [el("span", "t bodyMedium", d.label), el("strong", "t bodyMedium calorie-line-amount", d.amount)]),
+        (d.sub || []).map(text => el("p", "t label muted", text))]);
+      line.tabIndex = 0;
+      line.setAttribute("role", "group");
+      line.setAttribute("aria-label", d.spoken);
+      return line;
+    }
     case "filter": { const list = add(el("div", "col"), children()); list.dataset.filter = d.key; return list; }
     case "mark": return add(el("span", "mark" + (d.filled ? " mark-filled" : "")), [labelIcon("bowl")]);
     case "avatar": {
@@ -2691,6 +2707,7 @@ function dispatch(action) {
       state = V.seed();
       ui = initialUi();
       connections.value = "working";
+      calorieFixture.value = "";
       break;
     case "newChat": selectChat(newChat()); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
@@ -3305,6 +3322,17 @@ function dispatch(action) {
       break;
     case "profileOpen": if (ui.page === "profile" && !ui.busy && ["personal","targets","food"].includes(a)) ui.data = { ...ui.data, section: a }; break;
     case "profileGlass": if (ui.page === "profile" && !ui.busy) ui.fields.glassMl = a; break;
+    case "profileCalorieMode": {
+      if (ui.page !== "profile" || ui.busy || !["automatic","fixed"].includes(a)) break;
+      const draft = {...state.profile, ...ui.fields};
+      // CG-12: Fixed keeps the last Fixed number, else takes today's automatic goal, else stays empty.
+      if (a === "fixed" && V.CalorieGoal.calorieMode(draft) === "automatic" && !String(draft.calories ?? "").trim()) {
+        const auto = V.automaticGoal(state, ui, draft);
+        if (auto.ok) ui.fields.calories = String(auto.goal);
+      }
+      ui.fields.calorieMode = a;
+      break;
+    }
     case "saveProfile": {
       if (ui.busy || !V.dirtyPage(state,ui)) break;
       const reason = V.profileBlockReason({...state.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields,"notes")});
@@ -3313,6 +3341,15 @@ function dispatch(action) {
       const glass = ui.fields.glassMl === undefined ? null : V.amount(ui.fields.glassMl);
       for (const key of ["year","calories","protein","fluids","steps"]) if (changed[key] !== undefined)
         changed[key] = String(changed[key]).trim() ? Number(changed[key]) : null;
+      // CG-11: in Automatic mode the hidden calories field keeps the last Fixed number.
+      if (V.CalorieGoal.calorieMode({...state.profile, ...ui.fields}) === "automatic") delete changed.calories;
+      // CG-02 / CG-16a: a saved weight or height is dated, so the newer of it and Health Connect wins.
+      for (const [key, saved] of [["weightKg","weightSaved"],["heightCm","heightSaved"]]) if (changed[key] !== undefined) {
+        const raw = String(changed[key]).trim().replace(",", ".");
+        changed[key] = raw ? String(Number(raw)) : "";
+        if (key === "weightKg" && raw) changed[key] = Number(raw).toFixed(1);
+        changed[saved] = raw ? V.today : "";
+      }
       delete ui.profileSaveError;
       simulate("profileSave", (online,mode) => {
         const next={...state,profile:{...state.profile,...changed}};
@@ -3579,6 +3616,21 @@ connections.addEventListener("change", () => {
   if (ui.page === "dashboard") checkDashboardHealth();
   draw();
 });
+// CG-22: a calorie-goal fixture sets the demo Profile to its invented details, on Automatic, and supplies its
+// Health Connect weight and activity days. Demo data keeps the Profile as it is.
+if (calorieFixture) {
+  calorieFixture.value = state.calorieFixture || "";
+  calorieFixture.addEventListener("change", () => {
+    const fixture = V.CalorieGoal.fixture(calorieFixture.value, V.today);
+    state.calorieFixture = fixture ? fixture.id : "";
+    if (fixture) {
+      state.profile = { ...state.profile, ...fixture.profile };
+      if (ui.page === "profile") for (const key of Object.keys(fixture.profile)) delete ui.fields[key];
+    }
+    persist();
+    draw();
+  });
+}
 resetButton.addEventListener("click", () => dispatch(["open", "resetDemo"]));
 
 // DC-07a: a font that arrives after the first draw re-wraps the text and changes the page height. A chat that

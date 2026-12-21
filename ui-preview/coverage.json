@@ -32,8 +32,8 @@
     ],
     [
       "dashboard",
-      "ND, DH",
-      "Browser journey"
+      "ND, DH, CG-16",
+      "Browser journey + calorie-goal.test.js"
     ],
     [
       "mealPlan",
@@ -82,8 +82,8 @@
     ],
     [
       "profile",
-      "PR, MP-01..04",
-      "Browser journey"
+      "PR, MP-01..04, CG-11..13, CG-16a",
+      "Browser journey + calorie-goal.test.js"
     ],
     [
       "backup",
@@ -176,7 +176,8 @@
       "shareConsent",
       "permission",
       "clearUsage",
-      "usageOptions"
+      "usageOptions",
+      "calorieGoal"
     ],
     "Backup (BK, DS)": [
       "driveAuth",

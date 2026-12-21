@@ -759,3 +759,12 @@ button.proposal-edit { min-height: 48px; }
 .header-slot { width: 48px; height: 48px; flex: none; }
 .tab-root .header-actions { min-width: 48px; min-height: 48px; justify-content: flex-end; flex: none; }
 .tab-root h1 { text-align: center; }
+/* 41 CG-11 / CG-14 / CG-16: Automatic or Fixed control, breakdown lines and the Dashboard Auto button. */
+.segmented.calorie-mode button { min-height: 48px; }
+.calorie-auto { gap: 8px; }
+.calorie-line { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.calorie-line:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.calorie-line-main { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.calorie-line-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calorie-target-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; min-width: 0; }
+.calorie-target-line > .button.text { min-height: 48px; padding-inline: 8px; }

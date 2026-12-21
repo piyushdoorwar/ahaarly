@@ -199,3 +199,29 @@ PR-16..19 / ST-25 preview: open Profile for the overview (Personal information, 
 NV-14 / UC-14/16/18 preview: open Food log, then Profile, then press Escape (the preview's system back): you return to Food log, then Chat, then nothing. Each tab keeps its scroll position while another is open. Selected chips show a check mark (the Today / Last 7 days switch does not). The preview models no page-to-page motion (NB-01 and NB-13 are checked on a device).
 
 DH-25 preview: Dashboard, Last 7 days. Calories and Protein open the food log from a header icon, and the daily average sits beside the selected day with its target and difference. No production change.
+
+## Automatic calorie goal (spec 41, CG-11..CG-16a, CG-22)
+
+Use the **Calorie goal** control in the toolbar. **Demo data** keeps the demo Profile as it is (it starts on
+**Fixed** at 2,000 kcal, CG-12). Each fixture sets the demo Profile to invented details on **Automatic** and supplies
+its own Health Connect weight and activity days: **E1** (lose weight, 400 active kcal a day, 1,940 kcal), **E3**
+(raised to the 1,200 kcal minimum, 1,210 kcal), **E4** (credit capped at 250, 2,800 kcal), **E5** (2 of 7 days, no
+credit, 1,840 kcal) and **M1** (sex not set). The numbers come from `calorie-goal.js`, the same calculation as the
+spec's worked examples; run `node --test ui-preview/calorie-goal.test.js`.
+
+- Dashboard, Today: the calories line reads "of 1,940 kcal · … left" followed by **Auto**, which opens
+  **How today's goal is set** with the breakdown, the estimate wording and **Change in Daily targets**. With M1 the
+  card shows **Add your details** instead of **Set target**.
+- Profile > Daily targets: **Automatic** or **Fixed** above the calories value. Automatic shows "Today: N kcal", the
+  breakdown and the estimate wording, or one row per missing item that opens Personal information. Switching to
+  Fixed keeps the last Fixed number, or fills in today's automatic goal when there is none.
+- Profile > Personal information: optional **Weight (kg)** and **Height (cm)** after Sex. A saved value is dated today,
+  so it wins over an older Health Connect reading (E1's weight comes from Health Connect three days ago).
+- Last 7 days > Calories > **Daily values** marks each target "(automatic)".
+- **Health Connect unavailable** or **Offline** in Connections gives the goal from Profile values only, with no
+  activity credit; E1 then asks for a weight.
+
+Where the preview differs: it keeps no target history, so every day of Last 7 days shows today's automatic goal; it
+works the goal out live rather than once per food day (CG-09); choosing Automatic asks for no Health Connect
+permissions and there is no **Connect** row (CG-17); the Goal field is added to Personal information beside the
+preview's existing Activity level; sex **Other** counts as not set.

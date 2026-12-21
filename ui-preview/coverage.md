@@ -13,7 +13,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | privacy | GA-L1, RL-16 | Manual review |
 | day | DC, CS, SK, CF, MP | Browser journey |
 | foodLog | FL, HC-19 | Browser journey + recovery tests |
-| dashboard | ND, DH | Browser journey |
+| dashboard | ND, DH, CG-16 | Browser journey + calorie-goal.test.js |
 | mealPlan | MP-60..69 (fixed plan, slot tabs, planner chat) | Browser journey |
 | nutrition | ND-01..04 | Manual review |
 | drinks | DH-10..20 | Unit + manual review |
@@ -25,7 +25,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | redeemVoucher | HA-41, HA-70a/b | Browser journey + Terms-gate tests |
 | health | HC, LK-31 | Browser journey |
 | healthPermissions | HC-18 | Simulated device page, manual |
-| profile | PR, MP-01..04 | Browser journey |
+| profile | PR, MP-01..04, CG-11..13, CG-16a | Browser journey + calorie-goal.test.js |
 | backup | BK, DS | Browser journey + unit recovery |
 | usage | UL-05a | Browser journey + clear tests |
 
@@ -37,7 +37,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 
 **Food, label and review (CF, FL, MF, LR, PK, BC, SC, LI, RSI)**: `localLabel`, `review`, `editItem`, `pickFood`, `serving`, `logOptions`, `removeFood`, `barcode`, `labelInsights`, `labelMethodology`, `webSearchFixture`, `webProductReview`, `barcodeActions`, `scanner`, `packaged`, `foodSaveRecovery`, `discardFoodSaveRecovery`, `foodEditor`, `shareCatalogProduct`, `seedAlreadyListed`, `deleteSaved`, `removeHealthRecord`.
 
-**Hydration and preferences (DH, ST, HC, UL)**: `editDrink`, `deleteDrink`, `syncDrinks`, `shareConsent`, `permission`, `clearUsage`, `usageOptions`.
+**Hydration and preferences (DH, ST, HC, UL)**: `editDrink`, `deleteDrink`, `syncDrinks`, `shareConsent`, `permission`, `clearUsage`, `usageOptions`, `calorieGoal`.
 
 **Backup (BK, DS)**: `driveAuth`, `driveAccount`, `deleteDrive`, `driveMore`, `backupFile`, `importBackup`, `driveList`, `restore`.
 

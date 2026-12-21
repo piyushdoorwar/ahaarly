@@ -15,6 +15,7 @@
   <script src="demo.js" defer></script>
   <script src="navigation-review.js" defer></script>
   <script src="onboarding.js" defer></script>
+  <script src="calorie-goal.js" defer></script>
   <script src="views.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -93,6 +94,16 @@
             <option value="account-deletion-lost-response">Deletion accepted, response lost</option>
             <option value="orphan-recovery-failure">Health Connect-only recovery fails</option>
             <option value="orphan-recovery-stale">Health Connect-only record changed</option>
+          </select>
+        </label>
+        <label>Calorie goal
+          <select id="preview-calorie-goal" aria-label="Calorie goal">
+            <option value="">Demo data</option>
+            <option value="e1">E1: lose weight, 400 active kcal a day</option>
+            <option value="e3">E3: raised to the minimum</option>
+            <option value="e4">E4: activity credit capped</option>
+            <option value="e5">E5: too few days of activity</option>
+            <option value="m1">M1: sex not set</option>
           </select>
         </label>
         <button type="button" id="preview-reset">Reset demo</button>
