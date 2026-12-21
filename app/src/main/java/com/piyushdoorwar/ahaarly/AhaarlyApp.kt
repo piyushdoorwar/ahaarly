@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
+import com.piyushdoorwar.ahaarly.core.integrity.IntegrityConfig
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper
@@ -50,6 +51,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 open class AhaarlyApp : Application() {
@@ -118,7 +121,9 @@ class AppContainer internal constructor(
     internal val syncSettings by lazy { SyncSettingsTracker(database, settings) }
     internal val syncSource by lazy { RoomSyncSource(database, syncSettings, photos, app.cacheDir) }
     val telemetry by lazy { AppTelemetry(app, settings) }
-    val claude by lazy { claudeService ?: ClaudeService(app) }
+    /** PI-01, PI-10: Play Integrity in the Play build; the site build's class is a no-op. Memory only (PI-15). */
+    internal val integrity by lazy { com.piyushdoorwar.ahaarly.data.integrity.AppIntegrity(app, background) }
+    val claude by lazy { claudeService ?: ClaudeService(app, integrity.gate) }
     val health by lazy { HealthConnectGateway(app, telemetry) }
     /** Spec 41: the automatic daily calorie goal, worked out on the phone. */
     internal val calorieGoal by lazy { com.piyushdoorwar.ahaarly.data.goal.CalorieGoalService(settings, health) }
@@ -145,6 +150,13 @@ class AppContainer internal constructor(
             // DH-30, DH-32: the local water reminder check; it decides itself whether to post.
             runCatching { com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.schedule(app) }
             background.launch { syncSettings.observe() }
+            // PI-06, PI-10: the remembered credits summary drives warm-up, at start and after each refresh.
+            background.launch {
+                settings.values
+                    .map { IntegrityConfig.fromIntegrity(it.cachedCredits?.integrity) }
+                    .distinctUntilChanged()
+                    .collect { integrity.configure(it) }
+            }
             background.launch { driveScheduler.observe() }
             background.launch {
                 database.myFoodCatalog().observe().collect { rows ->

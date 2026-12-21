@@ -17,6 +17,8 @@ import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionRequest
+import com.piyushdoorwar.ahaarly.core.integrity.IntegrityAction
+import com.piyushdoorwar.ahaarly.core.integrity.IntegrityGate
 import com.piyushdoorwar.ahaarly.core.update.AppVersion
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import java.io.ByteArrayOutputStream
@@ -113,19 +115,28 @@ class BackendAuthClient internal constructor(
         acceptedTermsVersion: String?,
         requestId: String? = null,
         voucherId: String? = null,
+        integrity: IntegrityGate = IntegrityGate.None,
     ): VoucherRedemptionReceipt = withContext(Dispatchers.IO) {
+        // PI-12: with integrity On every redemption carries a UUID Idempotency-Key; a retry passes its own again.
+        val key = requestId?.takeIf { it.isNotBlank() }
+            ?: if (integrity.enabled) java.util.UUID.randomUUID().toString() else null
+        // PI-13 1: the token request starts as soon as the key exists.
+        val attempt = integrity.begin(IntegrityAction.VOUCHER_REDEEM, key)
         // HA-48: a waiting voucher is redeemed by its id; the code stays out of the body then.
         val body = Json.encodeToString(VoucherRedemptionRequest(
             code = code.takeIf { voucherId == null },
             acceptedTermsVersion = acceptedTermsVersion,
             voucherId = voucherId,
         ))
+        // PI-13, PI-14: waits at most voucherWaitMs; nothing is added while integrity is Off.
+        val integrityHeaders = attempt.headers()
         VoucherRedemptionReceipt.decode(request(
             method = "POST",
             path = "/api/credits/vouchers/redeem",
             bearerToken = sessionToken,
             jsonBody = body,
-            idempotencyKey = requestId,
+            idempotencyKey = key,
+            extraHeaders = integrityHeaders,
         ))
     }
 
@@ -195,6 +206,7 @@ class BackendAuthClient internal constructor(
         jsonBody: String?,
         seeding: Boolean = false,
         idempotencyKey: String? = null,
+        extraHeaders: Map<String, String> = emptyMap(),
     ): String {
         if (path != LOGOUT_PATH && path != DELETION_PATH && versionGate.currentRequirement() != null) {
             throw AuthHttpException(UPDATE_REQUIRED, "update_required")
@@ -213,6 +225,8 @@ class BackendAuthClient internal constructor(
             setRequestProperty("Accept", "application/json")
             if (seeding) setRequestProperty("X-Ahaarly-Catalog-Seeding", "1")
             if (!idempotencyKey.isNullOrBlank()) setRequestProperty("Idempotency-Key", idempotencyKey)
+            // PI-14: per-request integrity headers; never logged (PI-15).
+            extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
             if (bearerToken != null) {
                 setRequestProperty("Authorization", "Bearer $bearerToken")
             }

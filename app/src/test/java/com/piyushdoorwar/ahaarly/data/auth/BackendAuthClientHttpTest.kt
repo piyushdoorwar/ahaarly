@@ -34,7 +34,8 @@ import org.junit.Test
 /** RL-26: real loopback HTTP; the production HTTPS origin guard is still exercised. */
 class BackendAuthClientHttpTest {
     private data class Response(val status: Int, val body: String = "", val retryAfter: String? = null)
-    private data class Request(val method: String, val path: String, val authorization: String?, val body: String)
+    private data class Request(val method: String, val path: String, val authorization: String?, val body: String,
+        val headers: Map<String, String> = emptyMap())
     private val replies = LinkedBlockingQueue<Response>()
     private val requests = LinkedBlockingQueue<Request>()
     private lateinit var server: HttpServer
@@ -47,7 +48,9 @@ class BackendAuthClientHttpTest {
             try {
                 requests.add(Request(exchange.requestMethod, exchange.requestURI.path,
                     exchange.requestHeaders.getFirst("Authorization"),
-                    exchange.requestBody.use { it.readBytes().decodeToString() }))
+                    exchange.requestBody.use { it.readBytes().decodeToString() },
+                    listOf("Idempotency-Key", "Ahaarly-Integrity-Token", "Ahaarly-Integrity-Error", "Ahaarly-Integrity-Ms")
+                        .mapNotNull { name -> exchange.requestHeaders.getFirst(name)?.let { name to it } }.toMap()))
                 val response = replies.poll() ?: Response(500)
                 response.retryAfter?.let { exchange.responseHeaders.set("Retry-After", it) }
                 val bytes = response.body.encodeToByteArray()
@@ -206,6 +209,54 @@ class BackendAuthClientHttpTest {
         assertEquals("0193f0aa-0000-7000-8000-000000000001", body.getValue("voucherId").jsonPrimitive.content)
         assertEquals(false, body.containsKey("code"))
         assertEquals(false, body.containsKey("acceptedTermsVersion"))
+    }
+
+    private class FakeGate(override val enabled: Boolean, private val headers: Map<String, String>) :
+        com.piyushdoorwar.ahaarly.core.integrity.IntegrityGate {
+        val begun = mutableListOf<Pair<com.piyushdoorwar.ahaarly.core.integrity.IntegrityAction, String?>>()
+        override fun begin(action: com.piyushdoorwar.ahaarly.core.integrity.IntegrityAction, requestId: String?) =
+            object : com.piyushdoorwar.ahaarly.core.integrity.IntegrityAttempt {
+                init { begun += action to requestId }
+                override suspend fun headers() = this@FakeGate.headers
+            }
+    }
+
+    private val redeemed = """{
+          "creditsAdded":100,"creditsAddedMicro":100000000,"expiresAt":"2027-02-17T18:29:59Z",
+          "debtRepaidMicro":0,"balanceMicro":100000000,"balanceCredits":100,
+          "acceptedTermsVersion":"2026-12-16"
+        }"""
+
+    @Test fun `PI-12 PI-14 with integrity On a redemption binds its Idempotency-Key and sends the integrity headers`() = runBlocking {
+        val gate = FakeGate(true, mapOf("Ahaarly-Integrity-Error" to "TIMEOUT", "Ahaarly-Integrity-Ms" to "2000"))
+        replies.add(Response(200, redeemed))
+        client.redeemVoucher(session, "AHRL-1234-5678-9ABC", "2026-12-16", integrity = gate)
+        val first = request()
+        val key = first.headers.getValue("Idempotency-Key")
+        java.util.UUID.fromString(key)
+        assertEquals(listOf(com.piyushdoorwar.ahaarly.core.integrity.IntegrityAction.VOUCHER_REDEEM to key), gate.begun)
+        assertEquals("TIMEOUT", first.headers["Ahaarly-Integrity-Error"])
+        assertEquals("2000", first.headers["Ahaarly-Integrity-Ms"])
+        assertNull(first.headers["Ahaarly-Integrity-Token"])
+
+        // A retry of the same redemption reuses its key; each new redemption gets a new one.
+        val retryKey = "3f2b8c1e-5d4a-4e7b-9c0d-1a2b3c4d5e6f"
+        repeat(2) {
+            replies.add(Response(200, redeemed))
+            client.redeemVoucher(session, "AHRL-1234-5678-9ABC", "2026-12-16", requestId = retryKey, integrity = gate)
+            assertEquals(retryKey, request().headers["Idempotency-Key"])
+        }
+        replies.add(Response(200, redeemed))
+        client.redeemVoucher(session, "AHRL-1234-5678-9ABC", "2026-12-16", integrity = gate)
+        assertNotEquals(key, request().headers["Idempotency-Key"])
+    }
+
+    @Test fun `PI-01 with integrity Off a redemption sends no integrity header and no new key`() = runBlocking {
+        replies.add(Response(200, redeemed))
+        client.redeemVoucher(session, "AHRL-1234-5678-9ABC", "2026-12-16")
+        val sent = request()
+        assertTrue(sent.headers.keys.none { it.startsWith("Ahaarly-Integrity-") })
+        assertNull(sent.headers["Idempotency-Key"])
     }
 
     @Test fun `HA-70b Terms conflict exposes only the authoritative current Terms version`() = runBlocking {

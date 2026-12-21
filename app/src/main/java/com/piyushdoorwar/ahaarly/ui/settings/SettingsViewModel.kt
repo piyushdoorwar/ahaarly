@@ -176,7 +176,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val receipt = container.authClient.redeemVoucher(
-                    session, code, acceptedTermsVersion, currentRedemption.requestId, voucherId = waiting?.id)
+                    session, code, acceptedTermsVersion, currentRedemption.requestId, voucherId = waiting?.id,
+                    integrity = container.integrity.gate)
                 if (container.settings.values.first().creditsScope != scope) return@launch
                 _voucherRedemption.value = _voucherRedemption.value.succeeded(receipt)
                 _credits.value = _credits.value.copy(
