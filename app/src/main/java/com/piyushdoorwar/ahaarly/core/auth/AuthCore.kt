@@ -27,7 +27,9 @@ object AuthUrls {
         val rawPath = uri.rawPath ?: return false
         val allowedPath = rawPath.startsWith("/api/v1/") ||
             rawPath == "/api/credits" ||
-            rawPath == "/api/credits/vouchers/redeem"
+            rawPath == "/api/credits/vouchers/redeem" ||
+            rawPath == "/api/credits/terms" ||
+            rawPath == "/api/credits/play/purchases"
         if (!allowedPath || rawPath.contains("..") || rawPath.contains("%2e", ignoreCase = true)) {
             return false
         }

@@ -32,6 +32,11 @@ class AuthCoreTest {
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/v1/products/01234567890128"))
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits"))
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/vouchers/redeem"))
+        // BL-14, BL-17: Terms acceptance before a purchase, and the purchase send.
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/terms"))
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/play/purchases"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/play/purchases/other"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/play/rtdn"))
         assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/other"))
         assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/vouchers/redeem/other"))
         assertFalse(AuthUrls.isAllowedApiUrl("http://ahaarly.com/api/v1/auth/google"))
