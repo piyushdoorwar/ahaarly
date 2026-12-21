@@ -97,6 +97,8 @@ internal static class AccountDeletionEndpoints
             await CreditsLedger.ForfeitOnAccountDeletionInTxAsync(db, userId, now, ct);
             // HA-49: vouchers assigned to the address lose it; an unredeemed one is revoked.
             await VoucherService.ReleaseAssignedOnAccountDeletionInTxAsync(db, email, now, ct);
+            // PI-25: integrity records go with the account, in the same transaction.
+            await PlayIntegrityRetention.DeleteForAccountInTxAsync(db, userId, ct);
             // FK cascade removes sessions and draft quotas, SetNull unlinks catalog drafts.
             db.Users.Remove(user);
             await db.SaveChangesAsync(ct);

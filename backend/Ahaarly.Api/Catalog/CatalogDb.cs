@@ -53,6 +53,8 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
     internal DbSet<AdminAdjustment> AdminAdjustments => Set<AdminAdjustment>();
     internal DbSet<AccountLookupCount> AccountLookupCounts => Set<AccountLookupCount>();
     internal DbSet<HostedAiPauseCount> HostedAiPauseCounts => Set<HostedAiPauseCount>();
+    internal DbSet<PlayIntegrityCheck> PlayIntegrityChecks => Set<PlayIntegrityCheck>();
+    internal DbSet<PlayIntegritySettingsVersion> PlayIntegritySettingsVersions => Set<PlayIntegritySettingsVersion>();
 
     internal string Actor => actor?.Name ?? RowActor.System;
 
@@ -370,6 +372,33 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         pauseCounts.ToTable("daily_pause_counts", CreditsSchema);
         pauseCounts.HasKey(row => new { row.Day, row.Reason });
         pauseCounts.Property(row => row.Reason).HasMaxLength(64);
+
+        // PI-24: summarised Play Integrity verdicts only; never a token or request hash. Deleted with the account (PI-25).
+        var integrityChecks = model.Entity<PlayIntegrityCheck>();
+        integrityChecks.ToTable("integrity_checks", CreditsSchema);
+        integrityChecks.HasKey(row => row.Id);
+        integrityChecks.Property(row => row.Id).ValueGeneratedNever();
+        integrityChecks.Property(row => row.Action).HasMaxLength(32);
+        integrityChecks.Property(row => row.Outcome).HasMaxLength(32);
+        integrityChecks.Property(row => row.ClientErrorCode).HasMaxLength(64);
+        integrityChecks.Property(row => row.MalformedReason).HasMaxLength(32);
+        integrityChecks.Property(row => row.AppRecognitionVerdict).HasMaxLength(64);
+        integrityChecks.Property(row => row.DeviceRecognitionLabels).HasMaxLength(512);
+        integrityChecks.Property(row => row.DeviceActivityLevel).HasMaxLength(64);
+        integrityChecks.Property(row => row.AppLicensingVerdict).HasMaxLength(64);
+        integrityChecks.HasIndex(row => new { row.UserId, row.ReceivedAt });
+        integrityChecks.HasIndex(row => row.ReceivedAt);
+        integrityChecks.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // PI-05: versioned Play Integrity admin settings.
+        var integritySettings = model.Entity<PlayIntegritySettingsVersion>();
+        integritySettings.ToTable("integrity_settings_versions", CreditsSchema);
+        integritySettings.HasKey(row => row.Version);
+        integritySettings.Property(row => row.Version).ValueGeneratedNever();
+        integritySettings.Property(row => row.Mode).HasMaxLength(16);
+        integritySettings.Property(row => row.Operator).HasMaxLength(320);
+        integritySettings.Property(row => row.Reason).HasMaxLength(500);
 
         foreach (var entity in model.Model.GetEntityTypes().Where(entity => typeof(TrackedRow).IsAssignableFrom(entity.ClrType)))
         {

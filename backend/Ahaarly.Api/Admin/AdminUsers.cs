@@ -124,8 +124,11 @@ internal static class AdminUserEndpoints
             .OrderByDescending(row => row.Day).Take(100).ToArrayAsync(ct);
         var adjustments = await db.AdminAdjustments.AsNoTracking().Where(row => row.UserId == id)
             .OrderByDescending(row => row.CreatedAt).Take(100).ToArrayAsync(ct);
+        // PI-31: integrity checks for the last 30 days.
+        var (integrityCounts, integrityLatest) = await AdminPlayIntegrityEndpoints.UserChecksAsync(db, id, time.GetUtcNow(), ct);
         return AdminViews.HostedAiUserDetail(user, credit, lots, ledger, vouchers, requests,
-            lookupCounts, adjustments, credit?.DailyCapOverrideMicro ?? activeLimits.PerUserDailyCapMicro);
+            lookupCounts, adjustments, credit?.DailyCapOverrideMicro ?? activeLimits.PerUserDailyCapMicro,
+            integrityCounts, integrityLatest);
     }
 
     private static async Task<IResult> Adjust(Guid id, HttpContext http, CatalogDb db, CreditsLedger ledger,

@@ -16,12 +16,12 @@ internal static partial class AdminViews
         $"""<label>{H(label)}<input type="number" name="{H(name)}" value="{H(value)}" min="{min}" max="{max}" step="{step}" {(required ? "required" : "")}></label>""";
     private static string ConfigReason() => """<label>Reason<input name="reason" maxlength="300" required></label>""";
 
-    // One tab bar for the Hosted AI settings pages (key, limits, rate card).
+    // One tab bar for the Hosted AI settings pages (key, limits, rate card, integrity: PI-30).
     private static string HostedAiTabs(string current)
     {
         string Current(string key) => current == key ? " aria-current=\"page\"" : "";
         return $"""
-            <nav class="tabs" aria-label="Hosted AI settings sections"><a href="{AdminHostedAiEndpoints.Path}"{Current("hosted-ai")}>Key</a><a href="{AdminHostedAiConfigEndpoints.LimitsPath}"{Current("limits")}>Limits</a><a href="{AdminHostedAiConfigEndpoints.RatesPath}"{Current("rate-card")}>Rate card</a></nav>
+            <nav class="tabs" aria-label="Hosted AI settings sections"><a href="{AdminHostedAiEndpoints.Path}"{Current("hosted-ai")}>Key</a><a href="{AdminHostedAiConfigEndpoints.LimitsPath}"{Current("limits")}>Limits</a><a href="{AdminHostedAiConfigEndpoints.RatesPath}"{Current("rate-card")}>Rate card</a><a href="{AdminPlayIntegrityEndpoints.Path}"{Current("integrity")}>Integrity</a></nav>
             """;
     }
 

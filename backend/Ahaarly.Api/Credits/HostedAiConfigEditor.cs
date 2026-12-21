@@ -26,6 +26,16 @@ internal static class HostedAiConfigEditor
                 return existing.All(id => next.Models.Any(m => m.ModelId == id));
             }, () => db.RateCardVersions.Add(next), ct);
 
+    // PI-05: Play Integrity settings are versioned and audited the same way.
+    internal static async Task<bool> SavePlayIntegritySettingsAsync(CatalogDb db, int expected,
+        PlayIntegritySettingsVersion next, CancellationToken ct)
+    {
+        await PlayIntegritySettingsCache.EnsureSeededAsync(db, ct);
+        return await SaveAsync(db, expected, next.Operator, next.Reason, "play_integrity_settings_version_created", next.Version,
+            async () => await db.PlayIntegritySettingsVersions.MaxAsync(s => s.Version, ct) == expected,
+            () => db.PlayIntegritySettingsVersions.Add(next), ct);
+    }
+
     private static async Task<bool> SaveAsync(CatalogDb db, int expected, string actor, string reason,
         string action, int version, Func<Task<bool>> check, Action add, CancellationToken ct)
     {

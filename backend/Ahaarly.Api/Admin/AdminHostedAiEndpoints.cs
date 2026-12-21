@@ -15,6 +15,7 @@ internal static class AdminHostedAiEndpoints
         admin.MapGet("/settings/hosted-ai", Settings);
         admin.MapPost("/settings/hosted-ai", UpdateKey);
         admin.MapHostedAiConfig();
+        admin.MapPlayIntegrityAdmin();
     }
 
     private static async Task<IResult> Settings(CatalogDb db, HostedAiKeyStore keys, CancellationToken ct) =>

@@ -71,6 +71,26 @@ builder.Services.AddSingleton<HostedAiRateLimit>();
 builder.Services.AddSingleton<BarcodeLookupRateLimit>();
 builder.Services.AddSingleton<HostedAiProxyOptions>();
 builder.Services.AddSingleton<IHostedAnthropicTransport, HttpHostedAnthropicTransport>();
+// PI-05, PI-20..PI-26: Play Integrity, log-only. Capture on the request path; decode in the worker.
+builder.Services.AddSingleton<PlayIntegritySettingsCache>();
+builder.Services.AddSingleton<PlayIntegrityServiceConfig>();
+builder.Services.AddSingleton<PlayIntegrityQueue>();
+builder.Services.AddSingleton<PlayIntegrityMonitor>();
+builder.Services.AddSingleton<PlayIntegrityCollector>();
+builder.Services.AddSingleton<IPlayIntegrityDecoder, GooglePlayIntegrityDecoder>();
+builder.Services.AddSingleton<PlayIntegrityProcessor>();
+builder.Services.AddHostedService<PlayIntegrityWorker>();
+builder.Services.AddHttpClient(GooglePlayIntegrityDecoder.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("Ahaarly-Backend/1.0");
+}).RemoveAllLoggers()
+  // The request carries a Google access token; never follow a redirect with it.
+  .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+  {
+      AllowAutoRedirect = false,
+      PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+  });
 builder.Services.AddHttpClient(HttpHostedAnthropicTransport.HttpClientName, client =>
 {
     client.Timeout = Timeout.InfiniteTimeSpan;
