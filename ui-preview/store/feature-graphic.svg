@@ -6,21 +6,12 @@
     @font-face { font-family: "DM Sans"; src: url("../assets/dm-sans.ttf") format("truetype"); font-weight: 100 1000; }
     text { font-family: "DM Sans", sans-serif; }
   </style>
-  <defs>
-    <linearGradient id="band" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#084928"/>
-      <stop offset="1" stop-color="#06371E"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.78" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#3CC27A" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#3CC27A" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="1024" height="500" fill="url(#band)"/>
-  <rect width="1024" height="500" fill="url(#glow)"/>
+  <rect width="1024" height="500" fill="#084928"/>
+  <!-- Flowing shape: the same family as the screenshot wave (PL-15b) -->
+  <path d="M0 430 C 180 360 300 470 480 400 C 660 330 780 150 1024 120 L1024 500 L0 500 Z" fill="#0D6638"/>
+  <path d="M0 470 C 200 420 340 500 520 450 C 700 400 840 260 1024 250 L1024 500 L0 500 Z" fill="#3CC27A" fill-opacity="0.16"/>
 
-  <!-- Logo mark (same drawing as site/assets/ahaarly.svg, inverted for the dark band) -->
-  <g transform="translate(64 92) scale(0.74)">
+  <g transform="translate(56 48) scale(0.5)">
     <rect width="108" height="108" rx="24" fill="#FFFFFF"/>
     <g fill="#0E7A43">
       <path d="M27 53h54a27 24 0 0 1-27 24a27 24 0 0 1-27-24z"/>
@@ -29,18 +20,14 @@
       <path d="M53.5 49c-1-8-6-13-14-15c0 8 6 13 14 15z"/>
     </g>
   </g>
-  <text x="60" y="262" fill="#FFFFFF" font-size="84" font-weight="700" letter-spacing="-2.5">Ahaarly</text>
-  <text x="64" y="320" fill="#DDE9E2" font-size="29" font-weight="500">Log Indian meals by chat or photo.</text>
-  <text x="64" y="360" fill="#DDE9E2" font-size="29" font-weight="500">Every nutrient goes to Health Connect.</text>
-  <g font-size="19" font-weight="600" fill="#3CC27A">
-    <rect x="64" y="392" width="156" height="38" rx="19" fill="#3CC27A" fill-opacity="0.14"/>
-    <text x="142" y="417" text-anchor="middle">You check first</text>
-    <rect x="232" y="392" width="180" height="38" rx="19" fill="#3CC27A" fill-opacity="0.14"/>
-    <text x="322" y="417" text-anchor="middle">Barcode scanning</text>
-  </g>
+  <text x="124" y="91" fill="#FFFFFF" font-size="40" font-weight="700" letter-spacing="-1">Ahaarly</text>
+  <text x="56" y="204" fill="#FFFFFF" font-size="62" font-weight="700" letter-spacing="-1.5">Log meals by chat</text>
+  <text x="56" y="272" fill="#FFFFFF" font-size="62" font-weight="700" letter-spacing="-1.5">or photo.</text>
+  <text x="56" y="346" fill="#DDE9E2" font-size="32" font-weight="500">Every nutrient goes to</text>
+  <text x="56" y="388" fill="#DDE9E2" font-size="32" font-weight="500">Health Connect.</text>
 
-  <!-- Chat: the user's message and the estimate they review -->
-  <g transform="translate(596 64)">
+  <!-- Chat: the user's message and the estimate they review; larger than life, cropped by the bottom edge -->
+  <g transform="translate(556 70) scale(1.2)">
     <rect x="72" y="0" width="292" height="52" rx="18" fill="#FFFFFF" fill-opacity="0.14"/>
     <text x="350" y="33" text-anchor="end" fill="#FFFFFF" font-size="19" font-weight="500">2 rotis, dal and a bowl of rice</text>
 

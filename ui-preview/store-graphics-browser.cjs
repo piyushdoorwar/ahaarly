@@ -154,9 +154,13 @@ async function screens(browser) {
       const r = e.getBoundingClientRect();
       return { x: r.left + e.clientLeft, y: r.top + e.clientTop, width: e.clientWidth, height: e.clientHeight };
     });
-    await save(name, type => page.screenshot({ type, clip, animations: "disabled", caret: "hide", ...(type === "jpeg" ? { quality: 95 } : {}) }), 1080, 1920);
+    // PL-15b: the capture is framed with a headline afterwards, so keep it as a data URL.
+    const raw = await page.screenshot({ type: "png", clip, animations: "disabled", caret: "hide" });
+    if (pngInfo(raw).width !== 1080 || pngInfo(raw).height !== 1920) throw Error(`${name} capture is not 1080 x 1920`);
+    captures.push({ name, image: "data:image/png;base64," + raw.toString("base64") });
   };
   let review;
+  const captures = [];
   await step("1 chat with a meal estimate", async () => {
     await app.getByRole("textbox", { name: "Message Ahaarly" }).fill("I had two rotis and a bowl of dal for lunch");
     await app.getByRole("button", { name: "Send", exact: true }).click();
@@ -197,6 +201,30 @@ async function screens(browser) {
     await shot("phone-3-barcode");
   });
   await page.close();
+  await frames(browser, captures);
+}
+
+// PL-15b: headline, large cropped phone and a flowing shape that continues across the set.
+const headlines = {
+  "phone-1-chat-estimate": "Type or snap\nyour meal",
+  "phone-2-review": "You check\nevery figure",
+  "phone-3-barcode": "Scan any\npackaged food",
+  "phone-4-dashboard": "Your day\nat a glance",
+  "phone-5-my-foods": "Favourites\nin one tap",
+  "phone-6-drink": "Log water\nand drinks"
+};
+const order = Object.keys(headlines);
+async function frames(browser, captures) {
+  for (const capture of captures) {
+    await step("frame " + capture.name, async () => {
+      const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+      try {
+        await page.goto(url + "store/screenshot-frame.html");
+        await page.evaluate(args => window.frame(args), { image: capture.image, headline: headlines[capture.name], index: order.indexOf(capture.name) });
+        await save(capture.name, type => page.screenshot({ type, ...(type === "jpeg" ? { quality: 95 } : {}) }), 1080, 1920);
+      } finally { await page.close(); }
+    });
+  }
 }
 
 async function run() {
