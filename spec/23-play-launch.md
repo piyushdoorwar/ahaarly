@@ -131,6 +131,29 @@ Re-read each Play Console form when filling it in; the questions change.
   Connect, a barcode result, the dashboard, My Foods, and the drink sheet. All from the
   local UI preview (`ui-preview/`) with invented foods and numbers (RL-11); never from a
   real device log.
+- PL-15b **Screenshot design.** Each phone screenshot is a framed marketing image at
+  1080 x 1920, not a bare app capture. Why: the screenshots decide whether a visitor
+  installs, and a bare capture does not say what the screen is for.
+  - **One short headline per screen**, five words or fewer, no paragraph and no
+    sub-copy: "Type or snap your meal" (chat estimate), "You check every figure"
+    (review), "Scan any packaged food" (barcode), "Your day at a glance" (dashboard),
+    "Favourites in one tap" (My Foods), "Log water and drinks" (drink sheet). No
+    ranking or "best" claim, no medical or weight-loss promise, no emoji, no rating
+    badge (there are no ratings yet; never invent one).
+  - **A large phone, cropped by the bottom edge**, so the app screen is readable at
+    thumbnail size. The capture is the same preview image as before, in a plain
+    rounded device outline with no real handset brand.
+  - **Solid brand colours, no stacked gradients:** the site band green behind white
+    headline text, the phone on top. One calm shape (a soft leaf-green wave) flows
+    across all six screenshots as a single drawing cut into six slices, so they read as
+    one set in the Play carousel.
+  - **Strongest screens first:** the order is the PL-15 order, and the first two carry
+    the product's promise (estimate, then review before saving).
+  - The **feature graphic** keeps the site colours and gets the same treatment: the
+    wordmark and promise at the left, a larger estimate card at the right, text at least
+    32 px so it stays legible at the small size Play shows.
+  Terms impact: none; listing graphics add no feature, data flow or service. Architecture
+  impact: none.
 - PL-15a **How the graphics are made.** `ui-preview/store-graphics-browser.cjs` renders
   all eight files in CI, in the **Play store graphics** workflow (run by hand, and on any
   change to the preview or the graphic sources). The six screenshots come from the
