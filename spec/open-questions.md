@@ -40,6 +40,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | DS-Q3 | Phase 2: with two Android phones, should both write web or other-device entries to their own Health Connect? | Yes; each phone's Health Connect is separate and client record ids prevent duplicates within it | 32 DS-33 |
 | BR-Q1 | Should the logo gain a thali ring: a plate rim around a filled bowl (a food mound under the sprout)? Raised 2026-12-17; concept in `docs/brand/logo-concept-thali-ring.svg`, same green and one colour, ring inside the 66dp safe circle. | Keep the current mark. If adopted later: touch up the concept, check it at 24px and as the monochrome themed icon, then change DESIGN.md Logo and all logo files together. | DESIGN.md Logo |
 | DS-Q4 | Phase 2: should chatting on the website send each turn to Drive right away so the phone sees it within seconds, or on the same 30-second debounce? | Same debounce as the app (DS-07) | 32 DS-07, DS-32 |
+| PL-Q21 | App-side fixes for flaws the Play screenshots hide at capture time (PL-15c): the drink-chip tick is not vertically centred, the review table is wider than the sheet (Carbohydrate, Fat and Fibre need a horizontal scroll), the Add drink date field shows DD/MM/YYYY under a YYYY-MM-DD label, and the Hydration card title row wraps its tools onto a second line | Fix in the app as ordinary small changes; the screenshots keep their capture-time polish until then | 23 PL-15c |
 
 ## Pending: token cost per chat message (raised 2026-12-09)
 
