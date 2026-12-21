@@ -541,6 +541,7 @@ function block(d) {
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
     case "structured": {
       const node = add(el("div", d.className), children());
+      if (d.ariaLabel) { node.setAttribute("role", "group"); node.setAttribute("aria-label", d.ariaLabel); }
       if (d.localLabelFooter) {
         node.dataset.localLabelFooter = "";
         if (d.localLabelReason) {
@@ -611,6 +612,29 @@ function block(d) {
         d.name && add(el("span", "row-glyph"), [labelIcon(d.name)]), el("h2", "t title", d.title), d.action && block(d.action)
       ]), children()
     ]);
+    case "drinkCard": {
+      // DH-40..43: row 1 name and time, row 2 volume, source and actions, an optional foot.
+      const card = el("section", "drink-card");
+      const title = add(el("div", "drink-card-title"), [labelIcon("drink"), el("h2", "t title", d.title),
+        d.synced && labelIcon("status-done"), el("span", "t label muted drink-time", d.time)]);
+      title.setAttribute("role", "group");
+      title.setAttribute("aria-label", d.description);
+      for (const part of title.children) if (part.nodeName !== "svg") part.removeAttribute("aria-label");
+      const actions = d.external ? null : add(el("div", "drink-card-actions"), [block(d.edit), block(d.remove)]);
+      const volume = add(el("div", "drink-card-volume", ""), [el("span", "t title drink-amount", d.amount + " mL"),
+        d.source && el("span", "t label muted", d.source)]);
+      volume.setAttribute("aria-hidden", "true");
+      const chips = (d.chips || []).map(label => {
+        const chip = el("span", "drink-chip t label muted"); chip.setAttribute("aria-hidden", "true");
+        if (label === "Food log") chip.append(labelIcon("link"));
+        chip.append(el("span", "", label)); return chip;
+      });
+      const status = d.status && add(el("p", "t label status " + (d.status.state === "failed" ? "warning" : "muted")),
+        [labelIcon("status-" + d.status.state), el("span", "", d.status.text)]);
+      if (status) status.setAttribute("aria-hidden", "true");
+      const foot = (chips.length || status || d.retryAction) && add(el("div", "drink-card-foot"), [...chips, status, d.retryAction && block(d.retryAction)]);
+      return add(card, [title, add(el("div", "drink-card-body"), [volume, actions]), foot]);
+    }
     case "infoNote": { const glyph=labelIcon("info");glyph.setAttribute("aria-hidden","true");return add(el("div","settings-info-note"),[glyph,el("p","t label muted",d.text)]); }
     case "officialLink": { const a=el("a","official-link",d.label);a.href=d.url;a.target="_blank";a.rel="noopener noreferrer";return a; }
     case "text": { const text = el("p", "t " + d.style + " " + d.tone, d.text); if (d.hidden) text.hidden = true; return text; }
@@ -1963,11 +1987,13 @@ function saveReview(source, index, shareWeb = false) {
   const previous = structuredClone(state);
   const writesNutrition = state.settings.nutrition && !ui.busy;
   const saved = { foods: [], drinks: [], edits: [] };
-  for (const food of pending.foods) {
+  const foodIds = [];
+  for (const [foodIndex, food] of pending.foods.entries()) {
     const { before, ...values } = food;
     const item = { ...values, version: (values.version || 0) + 1, synced: false, syncError: "Health Connect permission not granted" };
     if (pending.planLink) item.fixturePlanLink = {...pending.planLink};
     upsert(state.foodLog, item);
+    foodIds[foodIndex] = item.id;
     if (before) {
       saved.edits.push({ id: item.id, name: item.name, kcal: item.kcal, previousKcal: before.kcal });
       const drink = state.drinks.find(row => row.foodEntryId === item.id);
@@ -1976,7 +2002,14 @@ function saveReview(source, index, shareWeb = false) {
     } else saved.foods.push(item.id);
   }
   for (const drink of pending.drinks) {
-    const item = { ...drink, synced: false };
+    const { foodIndex, remember, ...rest } = drink;
+    const item = { ...rest, synced: false };
+    // DH-36, DH-39: the drink links to its food; Remember for this food sets the saved food On.
+    if (foodIndex != null && foodIds[foodIndex]) {
+      item.foodEntryId = foodIds[foodIndex];
+      const savedFood = state.foods.find(f => f.id === pending.foods[foodIndex].myFoodId);
+      if (savedFood && savedFood.countsInHydration == null && remember !== false) savedFood.countsInHydration = true;
+    }
     if (state.settings.syncDrinks) item.syncError = "Health Connect sync pending";
     else delete item.syncError;
     upsert(state.drinks, item);
@@ -2742,6 +2775,17 @@ function dispatch(action) {
     case "formToggle":
       draft[a] = !(draft[a] ?? (a === "scale" || (a==="add"&&m.id==="packaged"&&V.packagedSaveDefault(state.settings))));
       break;
+    case "setFluidAttr": draft.countsInHydration = a; break;
+    case "setFluid": case "rememberFluid": {
+      // DH-36, DH-39: the switch changes only this proposal's drink row; Remember is applied when the review saves.
+      const target = a == null ? day().proposal : day().messages[a]?.proposal;
+      if (!target) break;
+      const foodIndex = b, saved = state.foods.find(food => food.id === target.foods[foodIndex]?.myFoodId);
+      if (id === "rememberFluid") { const drink = target.drinks.find(d => d.foodIndex === foodIndex); if (drink) drink.remember = replace; break; }
+      const next = V.setProposalFluid(target, foodIndex, replace, saved);
+      target.drinks = next.drinks;
+      break;
+    }
     case "drinkAmount": draft.amountMode = a; if (a === V.glassSize(state.settings)+" mL") draft.amount = V.glassSize(state.settings); break;
     case "period": ui.period = a; ui.weekDate = V.today; break;
     case "weekDate": ui.weekDate = a; break;

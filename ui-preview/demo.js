@@ -250,6 +250,41 @@ const PreviewDemo = (() => {
     return units[unit?.toLowerCase()];
   }
 
+  // DH-36, DH-38, DH-39, IR-15: a saved food that counts in hydration adds one linked drink with a volume portion.
+  function fluidDrinkFor(saved, food, foodIndex = 0) {
+    if (!saved || saved.countsInHydration !== true || !food) return null;
+    const measure = savedMeasure(food.unit);
+    if (measure?.[0] !== "volume" || !(Number(food.amount) > 0)) return null;
+    const amount = Number(food.amount) * measure[1];
+    return amount > 0 && amount <= 100000 ? { name: food.name, amount, date: food.date, time: food.time, foodIndex } : null;
+  }
+  // DH-39: a Not set food with a volume portion starts Off and offers the switch; Remember appears once it is On.
+  function fluidCandidate(saved, food) {
+    if (!saved || saved.countsInHydration != null || !food) return null;
+    const measure = savedMeasure(food.unit);
+    return measure?.[0] === "volume" && Number(food.amount) > 0 ? Number(food.amount) * measure[1] : null;
+  }
+  // DH-36: the switch changes only the proposal's drink row, never the food.
+  function setProposalFluid(proposal, foodIndex, on, saved) {
+    const drinks = (proposal.drinks || []).filter(d => d.foodIndex !== foodIndex);
+    const food = proposal.foods[foodIndex];
+    const amount = on && fluidCandidate(saved, food);
+    return { ...proposal, drinks: amount ? [...drinks, { name: food.name, amount, date: food.date, time: food.time, foodIndex }] : drinks };
+  }
+  // OC-08: a drink linked to an earlier turn's food is its own "Added to hydration" row, never a blank turn.
+  function hydrationOutcome(drink, foodLog, today) {
+    const food = drink.foodEntryId == null ? null : foodLog.find(entry => entry.id === drink.foodEntryId);
+    const when = food && (food.date === drink.date ? food.time : food.date);
+    return { title: "Added to hydration", item: drink.name + " · " + number(drink.amount) + " mL",
+      linked: food ? "Linked to Food log: " + [food.name, food.meal, when].filter(Boolean).join(", ") : null,
+      description: "Added to hydration, " + drink.name + ", " + number(drink.amount) + " millilitres" + (food ? ", linked to Food log entry " + food.name : "") };
+  }
+
+  function fluidProposal(saved, food) {
+    const drink = fluidDrinkFor(saved, food);
+    return { foods: [food], drinks: drink ? [drink] : [] };
+  }
+
   function needsSavedEquivalent(food, unit) {
     const requested = savedMeasure(unit)?.[0];
     return Boolean(requested && savedMeasure(food.unit)?.[0] !== requested &&
@@ -810,7 +845,7 @@ const PreviewDemo = (() => {
       if (!selectedFood) return { choice: { question: "Which saved " + matchingName[0].name.toLowerCase() + " did you have?", multi: false,
         savedFoodRequest: text, options: matchingName.map(food => ({ label: [food.name, food.brand, food.size, portion(food)].filter(Boolean).join(" · "), value: String(food.id) })) } };
       if (!weighed) return { savedFoodId: selectedFood.id,
-        proposal: { foods: [{ ...selectedFood, id: undefined, myFoodId:selectedFood.id, date, time, meal, source: "my_food" }], drinks: [] } };
+        proposal: fluidProposal(selectedFood, { ...selectedFood, id: undefined, myFoodId:selectedFood.id, date, time, meal, source: "my_food" }) };
     }
     const reference = weighed && (selectedFood || matchingName[0]);
     if (reference) {
@@ -825,7 +860,7 @@ const PreviewDemo = (() => {
       const ratio = Number(weighed[1]) * savedMeasure(unit)[1] / (referenceUnits * savedMeasure(referenceUnit)[1]);
       const food = scaleFood(reference, reference.amount * ratio, unit);
       return { savedFoodId: selectedFood?.id,
-        proposal: { foods: [{ ...food, id: undefined, myFoodId:reference.id, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
+        proposal: fluidProposal(reference, { ...food, id: undefined, myFoodId:reference.id, amount: Number(weighed[1]), date, time, meal, source: "my_food" }) };
     }
     const drinks = [];
     const mentionsDrink = /\b(water|drink|drank|coffee|tea|bottle)\b|mL\b/i.test(input);
@@ -875,7 +910,7 @@ const PreviewDemo = (() => {
   };
   return { celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidCandidate, setProposalFluid, hydrationOutcome };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

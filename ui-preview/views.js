@@ -365,6 +365,20 @@ const Ahaarly = (() => {
     const label = /^(g|kg)$/i.test(offer.unit) ? "Add a weight to the saved food" : "Add a volume to the saved food";
     return button(label, busy ? null : open("foodEditor", { id: food.id, equivalentFor: offer.unit }), "text");
   });
+  // DH-36, DH-39: one muted line under the item with a 48dp switch; Remember follows once a Not set food is turned On.
+  function fluidLine(proposal, i, messageIndex, busy, s) {
+    const food = proposal.foods[i], saved = food.myFoodId == null ? null : s.foods.find(x => x.id === food.myFoodId);
+    const drink = (proposal.drinks || []).find(d => d.foodIndex === i);
+    const candidate = D.fluidCandidate(saved, food);
+    const amount = drink ? drink.amount : candidate;
+    if (amount == null || proposal.resolution === "superseded") return null;
+    const on = Boolean(drink);
+    return node("structured", { className: "col fluid-line" }, [
+      node("switch", { label: "Counts in hydration: " + number(amount) + " mL", checked: on,
+        action: busy ? null : ["setFluid", messageIndex, i, !on], detail: "" }),
+      on && candidate != null && node("switch", { label: "Remember for this food", checked: drink.remember !== false,
+        action: busy ? null : ["rememberFluid", messageIndex, i, drink.remember === false] })]);
+  }
   function estimate(proposal, index, busy, s) {
     const edits = proposal.foods.filter(f => f.before).length;
     const adds = proposal.foods.length - edits + proposal.drinks.length;
@@ -381,9 +395,10 @@ const Ahaarly = (() => {
       photo ? row("nowrap proposal-heading", node("mealThumb", { src: photo, size: 32 }), heading) : heading,
       proposal.copiedFrom && row("nowrap copied-from", node("inlineIcon", { name: "copy" }), t("Copied from " + dateLabel(proposal.copiedFrom), "label", "muted")),
       proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
+        !stale && !readonly && fluidLine(proposal, i, index, busy, s),
         f.source !== "my_food" && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food")]),
       // Spec 14: a proposed drink shows its date only when it differs from the chat's food day.
-      proposal.drinks.map((d, i) => link(d.name, [number(d.amount) + " mL", d.date && d.date !== (s.chats.find(c => c.id === s.dayChat)?.date || today) && dateLabel(d.date)].filter(Boolean).join(" · "),
+      proposal.drinks.map((d, i) => d.foodIndex != null && proposal.foods[d.foodIndex] && !readonly ? null : link(d.name, [number(d.amount) + " mL", d.date && d.date !== (s.chats.find(c => c.id === s.dayChat)?.date || today) && dateLabel(d.date)].filter(Boolean).join(" · "),
         busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }), "", "drink")),
       row("between", t("Total", "title"), t(number(sum(proposal.foods, "kcal")) + " kcal", "title")),
       readonly ? t("Replaced by the proposal below", "label", "muted") : [
@@ -393,8 +408,8 @@ const Ahaarly = (() => {
       ]
     ]);
   }
-  const receiptRow = (name, title, amount, items, actions = null, sync = [], photo = null, key = null) => ({
-    content: node("structured", { className: "receipt-row" }, [photo ? node("mealThumb", { src: photo, size: 32 }) : glyph(name, key), col(
+  const receiptRow = (name, title, amount, items, actions = null, sync = [], photo = null, key = null, description = null) => ({
+    content: node("structured", { className: "receipt-row", ariaLabel: description }, [photo ? node("mealThumb", { src: photo, size: 32 }) : glyph(name, key), col(
       row("entry-heading", t(title, "titleSmall"), amount && t(amount, "label")),
       items, actions
     )]), sync
@@ -660,6 +675,30 @@ const Ahaarly = (() => {
     return feedback.detail && node("status", {text:feedback.detail,
       state:feedback.pending ? "running" : feedback.failed ? "failed" : "waiting", live:true});
   }
+  // DH-40..42: one compact drink card. Settled sync is a glyph only; pending, failed and paused say so in words.
+  function drinkSyncState(d, sx) {
+    if (d.synced) return { state: "synced", text: "" };
+    if (d.syncError) return { state: "failed", text: d.syncError, retry: Boolean(sx.syncDrinks) };
+    if (d.pending || sx.syncDrinks) return sx.syncDrinks ? { state: "pending", text: "Health Connect update pending", retry: true }
+      : { state: "paused", text: "Health Connect update paused", retry: false };
+    return { state: "none", text: "" };
+  }
+  function drinkCardModel(d, s, sx) {
+    const sync = drinkSyncState(d, sx);
+    // DH-41: the chip is shown only while the Food log entry still exists.
+    const linked = Boolean(d.foodEntryId) && s.foodLog.some(food => food.id === d.foodEntryId);
+    const words = [d.name, number(d.amount) + " millilitres", d.time, "Ahaarly", linked && "linked to Food log",
+      sync.state === "synced" ? "synced to Health Connect" : sync.text].filter(Boolean).join(", ");
+    return { id: d.id, title: d.name, amount: number(d.amount), source: "Ahaarly", time: d.time, synced: sync.state === "synced",
+      chips: linked ? ["Food log"] : [], status: sync.text ? { text: sync.text, state: sync.state === "failed" ? "failed" : "waiting" } : null,
+      retry: Boolean(sync.retry), description: words };
+  }
+  function drinkCard(d, s, sx) {
+    const m = drinkCardModel(d, s, sx);
+    return node("drinkCard", { ...m, edit: icon("edit", "Edit " + d.name, open("editDrink", { id: d.id })),
+      remove: icon("delete", "Delete " + d.name, open("deleteDrink", { id: d.id })),
+      retryAction: m.retry ? button("Retry sync", ["retryDrink", d.id], "text") : null });
+  }
   function turnOutcomes(m, index, s, ui, busy) {
     const rows = [];
     const saved = m.saved && typeof m.saved === "object" ? m.saved : {};
@@ -691,8 +730,11 @@ const Ahaarly = (() => {
     for (const meal of new Set(foods.map(food => food.meal))) foodRow("Logged to " + meal, foods.filter(food => food.meal === meal));
     const edits = (saved.edits || []).map(edit => ({ ...s.foodLog.find(food => food.id === edit.id), ...edit }));
     for (const meal of new Set(edits.map(food => food.meal || "food log"))) foodRow("Updated " + meal, edits.filter(food => (food.meal || "food log") === meal), true);
-    for (const drink of s.drinks.filter(d => saved.drinks?.includes(d.id) && !d.foodEntryId)) {
-      rows.push(receiptRow("drink", "Logged a drink", null, receiptItem(drink.name + " · " + number(drink.amount) + " mL"), null, drinkSync(drink)));
+    // OC-08: a drink folded under a food saved in this turn is on that food's row; every other one is its own row.
+    const foldedHere = new Set(foods.map(food => food.id));
+    for (const drink of s.drinks.filter(d => saved.drinks?.includes(d.id) && !foldedHere.has(d.foodEntryId))) {
+      const outcome = D.hydrationOutcome(drink, s.foodLog, today);
+      rows.push(receiptRow("drink", outcome.title, null, col(receiptItem(outcome.item), outcome.linked && t(outcome.linked, "label", "muted")), null, drinkSync(drink), null, null, outcome.description));
     }
     for (const suggestion of m.suggestions || []) {
       const entry = s.foodLog.find(food => food.id === suggestion.id);
@@ -838,7 +880,7 @@ const Ahaarly = (() => {
   function turnFollowUps(m, index, s, busy, editor) {
     if (editor || m.role !== "assistant" || !m.saved || typeof m.saved !== "object") return null;
     const foods = s.foodLog.filter(food => m.saved.foods?.includes(food.id));
-    const drinks = s.drinks.filter(d => m.saved.drinks?.includes(d.id) && !d.foodEntryId);
+    const drinks = s.drinks.filter(d => m.saved.drinks?.includes(d.id) && !foods.some(food => food.id === d.foodEntryId));
     if (!foods.length && !drinks.length) return null;
     const single = foods.length === 1 && !drinks.length ? foods[0] : null;
     return node("structured", { className: "row follow-ups" }, [
@@ -945,13 +987,9 @@ const Ahaarly = (() => {
           sx.syncDrinks && icon("refresh", "Sync existing drinks", open("syncDrinks"), true),
           icon("add", "Add drink", open("editDrink", { date }), true)), !local.length && !external && note("No drinks logged. Tap + to add one."),
           note(number(sum(local.filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly")),
-        local.map(d => dashcard(d.name, "drink", row("",
-          icon("edit", "Edit " + d.name, open("editDrink", { id: d.id })), icon("delete", "Delete " + d.name, open("deleteDrink", { id: d.id }))),
-          t(number(d.amount) + " mL · " + d.time + " · Ahaarly"),
-          d.synced && statusLine("Synced to Health Connect", "done"),
-          d.syncError && statusLine(d.syncError, "failed"),
-          d.syncError && sx.syncDrinks && button("Retry sync", ["retryDrink", d.id], "secondary"))),
-        external && dashcard("Health Connect", "", null, t("250 mL · 10:00"), note("Health Connect")),
+        local.map(d => drinkCard(d, s, sx)),
+        external && node("drinkCard", { external: true, title: "Health Connect", amount: "250", time: "10:00", chips: ["From Health Connect"],
+          description: "Health Connect, 250 millilitres, 10:00, from Health Connect" }),
         source("otherDrinks", true)
       ], { ...opts, className: "dashboard-screen dashboard-detail" });
     }
@@ -1852,8 +1890,9 @@ const Ahaarly = (() => {
           editing && foods.map(f => f.before ? t(f.name + " · Was: " + previousDetails(f) + " → " + portion(f) + " · " + number(f.kcal) + " kcal", "label") : t("Add " + f.name, "label")),
           foods.length > 0 && t("Tap an item to edit it. Scroll across to see all nutrients.", "bodyMedium", "muted"),
           foods.length > 0 && node("review", { foods, source: data.source, message: data.message, pending }),
-          drinks.length > 0 && section(s.settings.syncDrinks ? "Drinks · Sync to Health Connect" : "Drinks · Save to Ahaarly",
-            drinks.map((d, index) => link(d.name, number(d.amount) + " mL", pending ? null : open("editDrink", { proposal: true, index, message: data.message }), "", "drink"))),
+          review && data.source === "chat" && foods.map((f, i) => fluidLine(review, i, data.message, pending, s)),
+          drinks.filter(d => !(d.foodIndex != null && foods[d.foodIndex])).length > 0 && section(s.settings.syncDrinks ? "Drinks · Sync to Health Connect" : "Drinks · Save to Ahaarly",
+            drinks.map((d, index) => d.foodIndex != null && foods[d.foodIndex] ? null : link(d.name, number(d.amount) + " mL", pending ? null : open("editDrink", { proposal: true, index, message: data.message }), "", "drink"))),
           review?.saveFood && foodChanges(s.foods, review.saveFood),
           data.source === "chat" && !pending && equivalentButtons(s, chat.messages[data.message]?.equivalentOffers, false),
           selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
@@ -2085,6 +2124,9 @@ const Ahaarly = (() => {
           field("Food name", "name", f.name), field("Brand", "brand", f.brand), field("Product size", "size", f.size),
           field("Aliases, separated by commas", "aliases", f.aliases), row("split", editAmount("Portion", f.amount), field("Unit", "unit", f.unit)),
           row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
+          // MF-19: Not set shows as Off; the switch needs a volume portion to have any effect.
+          toggle("Count in hydration when logged", f.countsInHydration === true, ["setFluidAttr", f.countsInHydration !== true],
+            /^(ml|l)$/i.test(f.unit || "") || (Number(f.equivalent) > 0 && /^ml$/i.test(f.equivalentUnit || "")) ? "" : "Needs a portion in mL or L, or a volume equivalent"),
           // SK-27: a serving or piece without a weight or volume cannot convert g or mL amounts later.
           !/^(g|kg|ml|l)$/i.test(f.unit || "") && !(Number(f.equivalent) > 0) && t("Add a weight or volume so other amounts can be logged.", "label", "muted"),
           section("Nutrition per reference portion", nutrientFields(f), draft.more && nutrientFields(f, true)),
@@ -2360,7 +2402,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, CalorieGoal: CG, calorieHealth, automaticGoal, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
