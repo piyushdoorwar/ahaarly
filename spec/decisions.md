@@ -3068,3 +3068,29 @@ grouped numbers (CG-13, CG-14, CG-16).
   with the published page (same fix as the 2026-12-19 entry).
 - Not built yet: the wider re-acceptance prompt for existing users (GA-05d, GA-05e); existing
   accounts are asked at their next voucher redemption. Terms impact: as above.
+
+## 2026-12-21 Drinks count in hydration by default; a drink linked to an earlier food gets a chat row; View drinks card (DH-34..43, OC-08..09, MF-19, SK-65..66, IR-15)
+
+- Observed on the device: "250 ml Zero Sparkling Yuzu Orange" resolved from My Foods as a 0 kcal food
+  without hydration; "This should count in hydration as well" produced an accepted DH-13 link review and a
+  blank chat turn. Cause of the blank turn: the outcome card showed a linked drink only under a food saved or
+  edited in the same turn (OC-03). Decision: OC-08 gives such a drink its own "Added to hydration" row and OC-09
+  makes "no saved turn renders blank" a rule with a test. OC-03 also says the "counted as fluid" line comes only
+  from a stored linked drink, never from the portion unit.
+- Automatic counting: a per-food tri-state attribute (On, Off, Not set) rather than a name list in the app,
+  because the local router has no model and a keyword list would count soup or miss "chaas". Claude classifies at
+  save (SK-65), the user can switch it in My Foods, and every proposal shows a per-entry switch (DH-36) so
+  CF-11 is kept and a wrong default costs one tap. Alternatives rejected: always asking (a follow-up is the
+  complaint), a global drink-word list (wrong for soup and kadhi), and counting any food measured in mL (soup, curd).
+- Comparable apps: Cronometer keeps a drinking-water goal and a Total Water figure from food and drinks; Garmin
+  users ask for drinks to count automatically. Ahaarly's DH-11 (nonalcoholic drinks count, food moisture does not)
+  is kept.
+- Defaults chosen, all overrulable: classification examples (DH-34); decide, do not ask, for ambiguous items
+  (DH-37); no drink row without a usable volume, with one sentence from Claude (DH-35); legacy foods stay Not set
+  and no silent back-fill or AI pass (DH-39); alcohol never gets an automatic drink row and the validator rejects
+  one (SK-66); Remember for this food defaults checked only after the user turns the switch On.
+- View drinks card: volume made the prominent figure, time to the trailing edge, source and sync state demoted,
+  link shrunk to a chip, synced state reduced to a glyph, cards 8dp apart; about 96dp per synced unlinked card.
+  Link chip tappable by default (DH-Q3).
+- Terms impact: none for any of these (same estimate clauses; one boolean added to the saved-food context already
+  sent). Architecture impact (ARCH-01): none (one Room column with migration, one schema field).

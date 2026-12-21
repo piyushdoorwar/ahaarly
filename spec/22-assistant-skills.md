@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
+Status: Approved (SK-65..66 fluid classification and in-proposal drink approved 2026-12-21, not built; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -250,6 +250,25 @@ the app from its own data, not retyped by Claude, so a reply cannot misquote the
 - SK-64 Live scenarios (SK-32): "how much protein is in my oats" with oats in My Foods
   yields `show_food` and a reply without the protein figure; with two oats foods it yields
   `ask_choice` first.
+
+- SK-65 **Fluid classification (Approved 2026-12-21, not built).** Contract change to
+  `draft_my_food`: add a required, nullable boolean `counts_as_fluid` (hand-written JSON
+  schema; never generated from classes). `true` for a DH-34 fluid, `false` for any other
+  food including alcohol, `null` only when Claude cannot tell. `propose_food_entries`
+  keeps its schema: the linked drink is the existing `drinks[]` row with `food_item_index`
+  (SK-12, SK-13). *(test: schema)*
+- SK-66 **Guide and validator.** The tool guide tells Claude to add the linked drink in
+  the same proposal when the item is a DH-34 fluid with a known volume (DH-35), never for
+  alcohol, soup or incidental moisture, never with an invented volume, and to explain once
+  in its reply when it leaves the drink out for lack of a volume. The validator rejects a
+  drink row whose `food_item_index` item is named alcohol (a small local keyword list
+  beside the vocabulary, tested) with `alcohol does not count in hydration (DH-11)`, and
+  keeps SK-13 for the rest. Live scenarios (SK-32): "250 ml Zero Sparkling Yuzu Orange"
+  (food plus linked 250 mL drink), "a glass of buttermilk" (glass size), "a can of cola"
+  with no pack size (food without drink and one sentence), "two beers" (no drink row),
+  "bowl of tomato soup" (no drink row), "200 ml black coffee" (hydration-only), and "this
+  should count in hydration" after an earlier food (drink linked with `existing_food_id`,
+  DH-13). A tool schema change needs the CL-05f live check before tagging. *(test)*
 
 ## SK-J Ask with options
 

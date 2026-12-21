@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
+Status: Approved (MF-19 counts-in-hydration attribute approved 2026-12-21, not built; previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -228,6 +228,23 @@ as **Add food**.
   original eaten portion, or propose the original household portion with a known
   equivalent. Normal validation and confirmation still apply. Do not change the
   original food log, Health Connect or catalog contribution rules. *(test)*
+
+- MF-19 **Counts in hydration (Approved 2026-12-21, not built).** Each saved food has a
+  tri-state attribute **Counts in hydration**: On, Off, Not set (stored as a nullable
+  boolean; Not set is null). The food editor shows it as a switch row, "Count in
+  hydration when logged", under the portion fields, with the note "Needs a portion in mL
+  or L, or a volume equivalent" when the food is weight-only. A new food from Claude
+  (`draft_my_food`, SK-65) arrives with the switch preset by Claude's DH-34 classification
+  and editable before Save. A food saved from a logged entry that has a linked drink
+  (MF-12) arrives On. A food added by hand or from a packaged label with no AI
+  classification arrives Not set shown as Off. Foods saved before this requirement are
+  Not set and are never changed by an update (DH-39). Behaviour when logging is DH-38.
+  Backup carries the attribute (spec 09); an older backup restores every food as Not set;
+  a restore never turns the attribute On. Past log entries keep what they saved (MF-Q9).
+  Terms impact: none (DH-34..39). Architecture impact: none beyond a nullable Room
+  column with a migration. *(test: round trip through Room and backup; Not set after
+  restoring an old backup; editing the switch leaves nutrients untouched; a weight-only
+  food On adds no drink on log.)*
 
 ## Release checks
 

@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (TS-03, FU-06 and the drink-row date rule added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented; TS-05 (no targets in the totals strip, even macro columns at large text, protein green, carbs blue, fat orange) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (OC-08..09 added 2026-12-21, not built: a drink linked to an earlier food gets its own "Added to hydration" row and no saved turn renders blank; TS-03, FU-06 and the drink-row date rule added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented; TS-05 (no targets in the totals strip, even macro columns at large text, protein green, carbs blue, fat orange) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-24/26 food review preparation and dismissal feedback implemented; LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
@@ -297,8 +297,10 @@ one had a border.)*
   Rows are 12dp apart with a 1dp `border` divider between them, inset to start after the
   icon. Text starts at one edge in every row.
 - OC-03 **A drink linked to a logged food is not its own row.** It shows as one more line
-  under that food's item, in `labelMedium` `muted`: "250 mL counted as fluid" (DH). An
-  unlinked drink is its own row.
+  under that food's item, in `labelMedium` `muted`: "250 mL counted as fluid" (DH). The line
+  appears only when a stored, logged drink row is linked to that food in this turn; it is
+  never inferred from the portion unit. A drink linked to a food from an earlier turn, or
+  that is unlinked, is its own row (OC-08).
 - OC-04 **Health Connect status once per card.** The card ends with one status line in
   `labelMedium` with its IC-05 glyph, after a 1dp `border` divider: "Saving to Health
   Connect" (running), "In Health Connect" (done, `muted`), or "Not in Health Connect" with
@@ -328,6 +330,42 @@ one had a border.)*
   250 millilitres, 109 kilocalories"), followed by the status line. The icons are
   decorative. *(test: one card holds every outcome of a turn, with one row per outcome and
   a linked drink folded into its food)*
+- OC-08 **A drink added to an earlier food, or on its own, is its own row (2026-12-21).**
+  *(Observed: the user typed "250 ml Zero Sparkling Yuzu Orange", then "This should count
+  in hydration as well"; Claude linked a drink to the earlier Food log entry (DH-13), the
+  user accepted the review, hydration was right, and the chat turn showed only a timestamp.)*
+  When an accepted drink is not folded under a food saved or edited in the same turn
+  (OC-03), the card gets a row in the OC-02 shape:
+  - icon `water_drop`; title **Added to hydration** in `titleSmall` `ink`;
+  - one item line in `bodyMedium` `body`: the drink name and volume ("Zero Sparkling Yuzu
+    Orange · 250 mL"), up to two lines;
+  - when the drink is linked to a food entry, a second line in `labelMedium` `muted`:
+    "Linked to Food log: Zero Sparkling Yuzu Orange, Other, 14:12" (food name, meal, the
+    entry's time; time omitted if the entry's day is not the drink's day, then the date);
+  - an edited drink says **Updated drink** and a removed one **Removed from hydration**
+    (volume only removed from a linked food: "Removed from hydration. The Food log entry
+    stays");
+  - the foot is the OC-04 status line for the drink's Health Connect state: once per card,
+    "Saving to Health Connect", "In Health Connect", or "Not in Health Connect" with the
+    reason and **Retry**; with hydration sync off the foot is omitted (the drink is local
+    only, DH-16), never "In Health Connect".
+  The row's TalkBack text reads "Added to hydration, Zero Sparkling Yuzu Orange, 250
+  millilitres, linked to Food log entry Zero Sparkling Yuzu Orange". *(test)*
+- OC-09 **No turn that changed something renders blank.** Every assistant turn in which the
+  user accepted a review, or the app wrote, edited or removed anything (food entry, drink,
+  My Foods item, preference, action), shows at least one OC-02 row for it, whatever the
+  kind or the combination (food plus drink in any turns, drink only, linked-drink edit,
+  removal). A kind the card builder does not recognise shows a generic row, title **Saved**,
+  icon `check`, with the item name, never an empty card and never only a timestamp. The
+  collapsed and expanded forms of a saved proposal (FU-02) keep this rule after an app
+  restart, because the rows are rebuilt from stored rows, not from the live proposal.
+  *(test: OC-08, OC-09: a drink linked to an earlier turn's food yields an "Added to
+  hydration" row with name, volume, the food it links to and the OC-04 foot; a drink-only
+  turn, an edit and a removal each yield a row; the same drink with a food in the same turn
+  yields one folded line (OC-03) and no extra row; an unrecognised outcome yields a
+  generic row; no turn with a stored outcome produces zero rows.)*
+- OC-08, OC-09 Terms impact: none; they only show what was already saved. Architecture
+  impact (ARCH-01): none (UI only).
 
 ## Totals strip
 

@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved 2026-12-21, not built; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -198,7 +198,7 @@ against my own targets today and how those same measures changed over the past s
   servings with no volume conversion, keep the reviewed amount editable. Deleting the food
   entry reviews and removes the linked hydration entry too. Removing just the linked fluid
   volume leaves the food entry. A repeated save or retry of one approved operation keeps the
-  same identifiers and contributes one volume to the total.
+  same identifiers and contributes one volume to the total. The card layout is DH-40..43.
 
 ## Storage, sync and privacy
 
@@ -389,3 +389,166 @@ service, no account data leaves the phone. Meal reminders stay out of scope (MP-
   permission at their next saved drink. Terms impact: none (nothing is sent). Architecture impact (ARCH-01): a local WorkManager
   job and notification channel only, no new service, store, data flow or trust boundary;
   the phone box of the platform diagram names the job when it is built.
+
+## DH-34..39 Drinks count in hydration by default (Approved 2026-12-21, not built)
+
+*(Observed: "250 ml Zero Sparkling Yuzu Orange" resolved from My Foods as a 0 kcal food
+and did not count in hydration; the user had to type "This should count in hydration as
+well". Comparable apps split on this: Cronometer counts water inside drinks and food in a
+separate Total Water figure and keeps its water goal to drinking water only, with a user
+request for drinks to count automatically; the Garmin forum has the same request; none asks
+a follow-up. Ahaarly already has DH-11: nonalcoholic drinks count, alcohol and food moisture
+do not. These requirements make that happen in the first proposal. Sources:
+[Cronometer on tracking water](https://cronometer.com/blog/how-to-track-water-in-cronometer),
+[Garmin forum request](https://forums.garmin.com/apps-software/mobile-apps-web/f/garmin-connect-mobile-andriod/428919/nutrition-add-drink-to-hydration).)*
+
+- DH-34 **What counts as a fluid.** A food counts as a fluid when it is a drinkable,
+  nonalcoholic liquid taken as a drink: plain, sparkling and flavoured water, zero-calorie
+  and ordinary soda, juice, coconut water, milk and milk drinks, buttermilk and chaas,
+  lassi, tea, coffee, sherbet, oral rehydration drinks, energy and sports drinks, and
+  protein or meal-replacement shakes drunk from a bottle. It does not count: alcohol (also
+  low-alcohol), soup, broth, dal and kadhi eaten as a dish, curd and yogurt, ice cream,
+  smoothie bowls, fruit and any food whose moisture is incidental (DH-11). Claude decides
+  by what it is and how it is consumed, never by volume alone. *(Default; the operator may
+  move any example to the other list.)*
+- DH-35 **First proposal includes the drink.** When Claude proposes a food that is a fluid
+  (DH-34) with a known consumed volume, the same proposal carries one linked drink row for
+  it (`drinks[].food_item_index`, DH-13, SK-12), so no follow-up is needed. A drink with no
+  nutrition worth logging (water, black coffee or tea) stays hydration-only (DH-13). The
+  consumed volume is the amount stated ("250 ml", "a litre"), a glass size stated or set
+  (ST-20 for a bare "glass"), or the pack size when the product is identified (SK-14).
+  With no usable volume there is no drink row: the food is still proposed, Claude says
+  once in its reply that hydration was not counted for lack of an amount, and never makes
+  up a volume (DH-12). Alcohol never gets an automatic drink row, and Claude does not
+  offer one.
+- DH-36 **The review shows it and can switch it off.** Nothing reaches Health Connect
+  without the review (CF-11). In the proposal and in the final review, a food with a
+  linked drink shows one extra line under the item in `labelMedium` `muted`, "Counts in
+  hydration: 250 mL", with a **Count in hydration** switch (48dp target, On). Turning it
+  Off removes only the drink row from the proposal (DH-12a); the food entry is unchanged
+  and the proposal never needs a second review. The switch label and state are read by
+  TalkBack ("Count in hydration, 250 millilitres, on"). The volume is editable in the same
+  place (spec 07 drink editor, DH-10 validation). Turning the switch Off does not change
+  the saved food (DH-38); it applies to this entry only.
+- DH-37 **Ambiguous items default to the review, with no question.** When it is unclear
+  whether an item is drunk or eaten (a smoothie, a milkshake, a ready-to-drink lassi in a
+  cup, a thin soup), Claude decides by wording: named as a drink, shake, smoothie, juice
+  or lassi counts; soup, broth, kadhi, dal, payasam, kheer and anything eaten with a spoon
+  does not. It never asks a question just to classify, because a wrong default is one tap
+  to correct in the review (DH-36). The user's later correction in chat ("this should count
+  in hydration", "don't count that") is handled by DH-13 (link to the earlier entry) or by
+  removing the drink row (DH-14) as today. *(Default: decide, do not ask; open question
+  DH-Q1.)*
+- DH-38 **My Foods remembers it.** Each saved food has an attribute **Counts in hydration**
+  with three states: On, Off and Not set (MF-19). A saved food that is On and has a volume
+  portion (reference portion in mL or L, or a stated volume equivalent, MF-14) logs with the
+  linked drink row in the same review (DH-36), through Claude, the local intent router
+  (IR-15) and quick entry alike, with the volume scaled to the amount eaten. On with a
+  weight-only portion (g) and no volume equivalent adds no drink row and no guess; the My
+  Foods editor says so. Off never adds a drink row. Not set behaves as in DH-39.
+- DH-39 **Foods saved before this change stay Not set; nothing is back-filled silently.**
+  An update does not change any saved food, change stored entries or make an AI call. A Not
+  set food with a volume portion that is logged locally shows the line "Counts in
+  hydration: 250 mL" with the switch **Off** and a second control, **Remember for this
+  food**, shown only after the switch is turned On (default checked); saving then sets the
+  food On, and an Off choice leaves it Not set (a single rejection teaches nothing). A Not set
+  food logged through Claude follows DH-35 for that entry only. Past entries are never
+  re-linked or scanned (DH-13). *(Default; the alternative of one on-demand "Check my foods"
+  pass over old items is open question DH-Q2.)*
+- DH-34..39 acceptance *(test)*: (1) a proposal for "250 ml Zero Sparkling Yuzu Orange" from
+  Claude, from an On saved food, and from quick entry each contain a food item and one linked
+  drink of 250 mL with the switch On; (2) switch Off then Apply writes the food and no drink,
+  and a hydration total unchanged; (3) "I had 200 ml whisky" and a "bowl of tomato soup"
+  produce no drink row; (4) "a can of cola" with no pack size and no known product produces
+  no drink row and one sentence saying why; (5) a weight-only On food produces no drink row;
+  (6) a Not set food shows the switch Off, and On plus Remember sets it On for the next
+  log; (7) a volume above 100 L or at or below 0 is rejected as in DH-10; (8) the receipt
+  of the turn shows the folded line "250 mL counted as fluid" (OC-03) and the hydration
+  total includes 250 mL once on the View drinks page.
+- DH-34..39 **Terms impact: none.** The same estimate and no-medical-advice clauses already
+  cover AI food and drink output, and a fluid classification is another such estimate; the
+  review remains the control. No new data leaves the phone: one boolean per saved food is
+  added to the saved-food context already sent to Claude (spec 13 MF-Q4), under the same
+  consent. **Architecture impact (ARCH-01): none.** No service, store, flow or boundary is
+  added; one Room column on the saved-food table (migration with a Not set default, spec 02
+  note in MF-19) and one schema field (SK-65).
+
+## DH-40..43 View drinks card layout (Approved 2026-12-21, not built)
+
+*(Observed on the device: each drink card spent a full title row, a body line, a
+"Synced to Health Connect" line and, for linked drinks, a full-size "Linked to Food log"
+line; the list was tall and the secondary facts looked as important as the volume.)* This
+extends DH-14 and changes layout only. Every value and state shown today stays.
+
+- DH-40 **One drink card, two rows and an optional foot.** Replace the per-drink
+  `DashboardCard` on **View drinks** with a compact row card: `surface`, 1dp `border`, 16dp
+  radius (same shape as DashboardCard), padding 12dp vertical (`AhaarlySpacing.m`) and 16dp
+  horizontal (`l`). Cards are `AhaarlySpacing.s` (8dp) apart; the date summary card is
+  `m`-gapped below it as before.
+  - **Row 1:** a 20dp `water_drop` icon in `accent` (decorative), the drink name in
+    `titleSmall` `ink` (up to two lines, then ellipsis), and the time at the trailing edge
+    in `labelLarge` `muted`, tabular figures (ND-01), local clock, same format as today
+    (`HH:mm`). The time is the right-hand element of this row.
+  - **Row 2:** the volume at the start in `titleMedium` `ink` tabular ("300 mL", unit in
+    the same style), immediately followed by the source in `labelMedium` `muted` ("Ahaarly"),
+    separated by 8dp; then, at the trailing edge, the edit and delete icon buttons. Each
+    is a 48dp touch target around a 20dp icon, 8dp apart, edit in `ink`, delete in
+    `danger`, with the tooltips and descriptions "Edit {name}" and "Delete {name}". Row 2
+    is 48dp high.
+  - **Foot (only when it has content):** one `FlowRow`, 8dp horizontal and 4dp vertical
+    gaps, 8dp below row 2, holding the link chip (DH-41) and the unsettled sync status
+    (DH-42). No foot, no space.
+  A synced, unlinked drink is therefore about 96dp high at default font size (24dp padding,
+  24dp row 1, 48dp row 2), against roughly twice that before. *(Default numbers; the
+  operator may overrule.)*
+- DH-41 **"Linked to Food log" is a small chip.** A drink with a food entry shows a chip in
+  the foot: a 14dp `link` icon and the text "Food log" in `labelSmall` `muted`, 1dp `border`,
+  8dp radius, 8dp horizontal and 4dp vertical padding, with the 48dp touch target
+  extended by padding outside the visible chip. It is tappable and opens the Food log on
+  that entry's food day (spec 26), scrolled to the entry where the screen supports it;
+  if the entry no longer exists the chip is not shown. TalkBack reads "Linked to Food log
+  entry {food name}, button" and the chip is its own focus stop. The card's text node says
+  "linked to Food log" too, so it reads once in the merged description. *(Default: a
+  tappable link; a plain label is the fallback if the Food log cannot open a given day,
+  open question DH-Q3.)*
+- DH-42 **Health Connect status is quiet when settled and visible when not.**
+  - **Synced** (hydration sync on, row written): no text. A 16dp `check_circle` glyph
+    (IC-05 done, `muted`) sits just before the time in row 1, with the description "Synced
+    to Health Connect". It is the only trace of the status.
+  - **Pending, deleting, failed, or paused** (hydration sync off): a foot line in
+    `labelMedium` with its IC-05 glyph (waiting `muted`; failed or paused `warning`) and the
+    same words as today ("Health Connect update pending", the stored error, "Health Connect
+    update paused"). With sync on, a **Retry sync** text button follows in the same foot
+    (visible height 36dp, 48dp target), calling the existing retry. Retry is hidden while
+    paused, as today.
+  - A drink never synced because hydration sync was always off and not pending shows no
+    status at all.
+  - **Health Connect (external) cards**: same row shape. Row 1 is the source name as the
+    title and the time; row 2 is the volume only (no actions); the foot holds a chip
+    "From Health Connect" in `labelSmall` `muted` (replacing the plain "Health Connect"
+    line). No edit, delete or sync status.
+- DH-43 **Date summary card and list.** The date summary card keeps its header (date, then
+  **Sync existing drinks** and **Add drink** icons, DH-14) and its facts, with the body
+  line "{n} mL plain water logged in Ahaarly" in `bodyMedium` `body` and the empty note
+  unchanged; its inner gap is 8dp. A transient status or error stays below, in the
+  same body. The list is a group, so `s` (8dp) between cards (LK-36).
+- DH-40..43 **Accessibility and large text.** The text of each card (name, volume, time,
+  source, link, sync) is one merged TalkBack node in that order ("Zero Sparkling Yuzu
+  Orange, 250 millilitres, 14:12, Ahaarly, linked to Food log, synced to Health
+  Connect"); edit, delete, the link chip and Retry are separate stops. At large text
+  (system scale 1.3 and above) the name wraps to up to four lines and the time drops under
+  the name if it does not fit beside it, never truncating the time; row 2 wraps the source
+  below the volume before the actions move; actions never overlap or clip. Targets are 48dp
+  with at least 8dp between them (LK-22). Colour is never the only carrier of state (a
+  failed line has words and a glyph). Only `ui/theme` tokens; no hard-coded colour, size
+  literal or font (LK-36, spec 37).
+- DH-40..43 **Browser preview parity.** `ui-preview` renders the same card from the same
+  fixtures: synced, pending, failed (with error text), paused (sync off), linked, long
+  name, large text, external Health Connect, empty day. *(test: preview test names
+  DH-40..43 and checks that a synced unlinked card is at most 104dp high at default size,
+  the time sits right of the name, there is no "Synced to Health Connect" text, the link
+  chip text is "Food log", delete and edit are each at least 48dp and 8dp apart, and a
+  failed card shows its error text and Retry.)*
+- DH-40..43 **Terms impact: none** (layout only; the same data is read, stored and sent).
+  **Architecture impact (ARCH-01): none.**
+

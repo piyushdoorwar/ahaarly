@@ -123,6 +123,17 @@ This spec adds a local router in front of Claude for those, and keeps Claude for
   choice-question component; **Matched on device** uses the existing badge style; no new
   colours (DESIGN.md); no emojis.
 
+- IR-15 **Fluids in local cards (Approved 2026-12-21 with DH-38; the router itself stays Draft).**
+  When a matched saved food is On (MF-19) and has a volume portion, the review card
+  carries the linked drink row and the **Count in hydration** switch exactly as DH-36
+  with the scaled volume. A usual amount from history (IR-06) gives the drink its volume
+  and is marked "usual amount" like the food. A Not set food follows DH-39. No drink row
+  is ever added from the phrase alone ("sparkling" in the text does not count; only the
+  saved attribute does), because the local path has no model to classify. A food that
+  matches nothing goes to Claude (DH-35). Terms impact: none. Architecture impact: none.
+  *(test: On with mL portion yields the drink; On weight-only, Off and Not set yield none
+  or the DH-39 switch Off.)*
+
 ## Terms and privacy impact
 
 - Stage A and shadow mode: none (no new data flow; on-device).
