@@ -164,7 +164,7 @@ class IntegrityTokens(
         val startedAt = elapsedMs()
         val budget = on.waitMs(action)
         val hash = IntegrityRequestHash.compute(action, requestId)
-            ?: return Settled(IntegrityResult.Error(IntegrityErrorCode.UNKNOWN), startedAt)
+            ?: return Settled(IntegrityResult.Error(IntegrityErrorCode.UNKNOWN))
         // A provider 6 hours old, or none after the gap, is prepared in the background (PI-11).
         maybePrepare()
         val token = scope.async { obtain(hash) }
@@ -228,7 +228,8 @@ class IntegrityTokens(
         }
     }
 
-    private inner class Settled(private val result: IntegrityResult, private val startedAt: Long) : IntegrityAttempt {
-        override suspend fun headers(): Map<String, String> = IntegrityHeaders.of(result, elapsedMs() - startedAt)
+    /** PI-13: no token was requested (the id is not a UUID), so nothing was waited for: Ms is 0. */
+    private class Settled(private val result: IntegrityResult) : IntegrityAttempt {
+        override suspend fun headers(): Map<String, String> = IntegrityHeaders.of(result, 0)
     }
 }
