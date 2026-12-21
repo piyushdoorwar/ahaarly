@@ -207,7 +207,7 @@ internal sealed class VoucherService(
     VoucherAbuseTracker abuseTracker)
 {
     internal const string GenericRedeemErrorMessage = "This code can't be used";
-    internal const string DefaultTermsVersion = "2026-12-21";
+    internal const string DefaultTermsVersion = "2026-12-22";
     private const string CrockfordAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private readonly SemaphoreSlim _redeemGate = new(1, 1);
 
