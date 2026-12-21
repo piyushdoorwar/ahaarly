@@ -97,7 +97,7 @@ public sealed class PlayBillingTests
     private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement.Clone();
 
     private static JsonElement OrderBody(string units, int nanos = 0, string currency = "INR") =>
-        Json($$"""{"orderId":"GPA.x","total":{"currencyCode":"{{currency}}","units":"{{units}}","nanos":{{nanos}}}}""");
+        Json($$$"""{"orderId":"GPA.x","total":{"currencyCode":"{{{currency}}}","units":"{{{units}}}","nanos":{{{nanos}}}}}""");
 
     /// <summary>The Google Play Developer API, faked. Answers come from the tables below; nothing leaves the process.</summary>
     private sealed class FakePlayApi : IPlayDeveloperApi
@@ -515,14 +515,14 @@ public sealed class PlayBillingTests
     {
         var data = Convert.ToBase64String(Encoding.UTF8.GetBytes(developerNotification));
         var wrapper = extra
-            ? $$"""{"message":{"data":"{{data}}","messageId":"{{messageId}}","message_id":"{{messageId}}","publishTime":"2026-12-21T06:00:00Z","attributes":{}},"subscription":"projects/fixture/subscriptions/play"}"""
+            ? $$$"""{"message":{"data":"{{{data}}}","messageId":"{{{messageId}}}","message_id":"{{{messageId}}}","publishTime":"2026-12-21T06:00:00Z","attributes":{}},"subscription":"projects/fixture/subscriptions/play"}"""
             : $$"""{"message":{"data":"{{data}}","messageId":"{{messageId}}"},"subscription":"projects/fixture/subscriptions/play"}""";
         return Encoding.UTF8.GetBytes(wrapper);
     }
 
     private static string OneTimeNotification(int type, string token = "opaque-test-token-0001", string sku = "credits_200",
         string package = Package) =>
-        $$"""{"version":"1.0","packageName":"{{package}}","eventTimeMillis":"1766296800000","oneTimeProductNotification":{"version":"1.0","notificationType":{{type}},"purchaseToken":"{{token}}","sku":"{{sku}}"}}""";
+        $$$"""{"version":"1.0","packageName":"{{{package}}}","eventTimeMillis":"1766296800000","oneTimeProductNotification":{"version":"1.0","notificationType":{{{type}}},"purchaseToken":"{{{token}}}","sku":"{{{sku}}}"}}""";
 
     [Fact]
     public void BL_41_one_sample_per_kind()
@@ -536,23 +536,23 @@ public sealed class PlayBillingTests
         Assert.Equal((RtdnOneTimeKind.Other, 7), (other.Type, other.RawType));
 
         var voided = Assert.IsType<RtdnNotification.Voided>(RtdnParser.Parse(Push(
-            $$"""{"version":"1.0","packageName":"{{Package}}","voidedPurchaseNotification":{"purchaseToken":"opaque-test-token-0002","orderId":"GPA.1","productType":2,"refundType":1,"unknown":true}}""")));
+            $$$"""{"version":"1.0","packageName":"{{{Package}}}","voidedPurchaseNotification":{"purchaseToken":"opaque-test-token-0002","orderId":"GPA.1","productType":2,"refundType":1,"unknown":true}}""")));
         Assert.Equal(("opaque-test-token-0002", "GPA.1", 2, 1), (voided.Token, voided.OrderId, voided.ProductType, voided.RefundType));
         Assert.DoesNotContain("opaque-test-token", voided.ToString(), StringComparison.Ordinal);
 
         Assert.Equal(new RtdnNotification.Test("m-1"), RtdnParser.Parse(Push(
-            $$"""{"version":"1.0","packageName":"{{Package}}","eventTimeMillis":"1","testNotification":{"version":"1.0"}}""")));
+            $$$"""{"version":"1.0","packageName":"{{{Package}}}","eventTimeMillis":"1","testNotification":{"version":"1.0"}}""")));
         Assert.Equal(new RtdnNotification.Ignored("m-1", "package"),
             RtdnParser.Parse(Push(OneTimeNotification(1, package: "com.example.other"))));
         Assert.Equal(new RtdnNotification.Ignored("m-1", "subscription"), RtdnParser.Parse(Push(
-            $$"""{"version":"1.0","packageName":"{{Package}}","subscriptionNotification":{"version":"1.0","notificationType":4,"purchaseToken":"t"}}""")));
+            $$$"""{"version":"1.0","packageName":"{{{Package}}}","subscriptionNotification":{"version":"1.0","notificationType":4,"purchaseToken":"t"}}""")));
         Assert.Equal(new RtdnNotification.Ignored("m-1", "subscription"), RtdnParser.Parse(Push(
-            $$"""{"packageName":"{{Package}}","voidedPurchaseNotification":{"purchaseToken":"t","productType":1,"refundType":1}}""")));
+            $$$"""{"packageName":"{{{Package}}}","voidedPurchaseNotification":{"purchaseToken":"t","productType":1,"refundType":1}}""")));
 
         Assert.Equal(new RtdnNotification.Invalid("data"), RtdnParser.Parse(Encoding.UTF8.GetBytes(
             """{"message":{"data":"%%%not base64%%%","messageId":"m-1"}}""")));
         Assert.Equal(new RtdnNotification.Invalid("data"), RtdnParser.Parse(Encoding.UTF8.GetBytes(
-            $$"""{"message":{"data":"{{Convert.ToBase64String(Encoding.UTF8.GetBytes("not json"))}}","messageId":"m-1"}}""")));
+            $$$"""{"message":{"data":"{{{Convert.ToBase64String(Encoding.UTF8.GetBytes("not json"))}}}","messageId":"m-1"}}""")));
         Assert.Equal(new RtdnNotification.Invalid("wrapper"), RtdnParser.Parse(Encoding.UTF8.GetBytes("not json")));
         Assert.Equal(new RtdnNotification.Invalid("wrapper"), RtdnParser.Parse(Encoding.UTF8.GetBytes("""{"subscription":"x"}""")));
         Assert.Equal(new RtdnNotification.Invalid("message_id"), RtdnParser.Parse(Encoding.UTF8.GetBytes(
