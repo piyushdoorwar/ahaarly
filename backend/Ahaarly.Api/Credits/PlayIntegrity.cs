@@ -102,10 +102,14 @@ internal static partial class PlayIntegrityCapture
         var errors = headers.TryGetValue(ErrorHeader, out var errorValues) ? errorValues : default;
         if (tokens.Count == 0 && errors.Count == 0)
             return IntegrityHeaderResult.Absent.Instance;
-        if (tokens.Count > 1 || errors.Count > 1)
-            return new IntegrityHeaderResult.Malformed(ReasonRepeatedHeader);
-        if (tokens.Count == 1 && errors.Count == 1)
+        // PI-21: reasons are checked in the spec's order; both headers wins over everything else.
+        if (tokens.Count > 0 && errors.Count > 0)
             return new IntegrityHeaderResult.Malformed(ReasonBothHeaders);
+        // A comma-joined value is two header values folded into one line.
+        if (tokens.Count > 1 || errors.Count > 1 ||
+            (tokens.Count == 1 && tokens[0]?.Contains(',', StringComparison.Ordinal) == true) ||
+            (errors.Count == 1 && errors[0]?.Contains(',', StringComparison.Ordinal) == true))
+            return new IntegrityHeaderResult.Malformed(ReasonRepeatedHeader);
 
         var waited = ReadWait(headers);
         if (tokens.Count == 1)
@@ -144,8 +148,11 @@ internal static partial class PlayIntegrityCapture
 }
 
 /// <summary>PI-12: the request hash the app binds into the token, recomputed on the server.</summary>
-internal static class PlayIntegrityRequestHash
+internal static partial class PlayIntegrityRequestHash
 {
+    [GeneratedRegex(@"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex UuidPattern();
+
     internal const string Prefix = "ahaarly-integrity-v1";
 
     /// <summary>Lowercase hex SHA-256 of <c>ahaarly-integrity-v1|action|requestId</c>, or null when
@@ -161,7 +168,9 @@ internal static class PlayIntegrityRequestHash
     internal static bool TryParseRequestId(string? value, out Guid id)
     {
         id = Guid.Empty;
-        return value is not null && Guid.TryParseExact(value, "D", out id);
+        // PI-12: exactly the 36-character hyphenated form; no surrounding spaces or line breaks,
+        // which Guid parsing would otherwise trim.
+        return value is not null && UuidPattern().IsMatch(value) && Guid.TryParseExact(value, "D", out id);
     }
 }
 
