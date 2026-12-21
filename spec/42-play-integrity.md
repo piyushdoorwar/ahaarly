@@ -476,7 +476,8 @@ Nothing in admin ever shows a token or a request hash.
 
   and in clause 10 changes "Google Play, which provides app updates" to "Google Play, which
   provides app updates and, in the Google Play version, app integrity checks". Turning on
-  any enforcement later is a material change (PI-Q1).
+  any enforcement later is a material change (PI-Q1). Spec 43 widens this paragraph to
+  credit purchases (BL-71, 2026-12-21).
 - PI-51 **Privacy Policy, in-app privacy page (RL-16) and Data safety (PL-16).** The
   website's Privacy Policy and the in-app privacy page add a section **App integrity checks
   (Google Play version)**, in these words or close to them:
@@ -499,6 +500,7 @@ Nothing in admin ever shows a token or a request hash.
   states that the API transfers no data to third parties, and Ahaarly uses the results only
   for its own abuse detection. Re-read Play's definitions when filling in the form (PL-Q18
   convention); over-declare rather than under-declare.
+  Spec 43 widens the privacy section to credit purchases (BL-72, 2026-12-21).
 - PI-52 **No tracking.** Records are used only to detect misuse of hosted AI, vouchers and
   (later) purchases. They are never used to identify a device across accounts, joined with
   telemetry, or shared (Play Integrity API Terms: "You may not use the Play Integrity API to

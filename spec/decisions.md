@@ -3378,3 +3378,107 @@ resolved by the product owner. Each is a **Default** the operator can overrule.
 - Terms impact: none (no change to what is collected, kept or shown to users; PI-50 stands).
   Architecture impact (ARCH-01): none beyond PI-53 (the settings table is inside the existing
   `credits` schema and the in-memory cache is inside the API).
+
+## 2026-12-21 Play Billing build clarifications (spec 43)
+
+Gaps and contradictions found by the three developers (server, app, UI preview) and a
+spec-only tester while building spec 43, resolved by the product owner. Each is a **Default**
+the operator can overrule. "Matches the build" means the code already does it.
+
+- **Partial refunds are not applied (BL-42, BL-44, BL-45).** Packs are sold one at a time
+  (multi-quantity off, checklist B3), so a quantity-based partial refund should not happen; a
+  notification reporting one is recorded as `partial_refund`, takes nothing and is listed in
+  admin's warning, and the voided poll does not ask for them. Why: applying a part-refund
+  needs quantities the product setup never creates, and the operator can act by hand on a
+  case that should not exist. Alternative: apply `PlayClawback` with the voided quantity
+  (kept as a tested function for later). Matches the build.
+- **A second consume counts as success (BL-35).** A `2xx`, or a `4xx` whose message contains
+  "already consumed". Google does not document the answer, so BL-Q4 checks it on the internal
+  track. Matches the build.
+- **Missing quantity is 1; an empty account reference is absent (BL-32).** Google omits
+  defaults in JSON; an empty reference cannot belong to an account, and treating it as absent
+  lets a promo code grant to the sender. The quantity matches the build; the developer
+  confirms the empty-reference rule.
+- **Abandoned rows drop the token ciphertext (BL-38). Changes the build.** BL-38 keeps the
+  encrypted token only while the server needs it to call Google; an abandoned row is never
+  called again unless the app or a notification sends the token, and both carry it.
+  Alternative: keep it (the build), rejected because it would sit for 8 years for nothing.
+- **No billing secret: notifications answer 503 (BL-42).** The token cannot be stored
+  encrypted without the secret, so Pub/Sub keeps the message and delivers it later. Matches
+  the build.
+- **Retry schedule (BL-43).** Delays are between attempts; `attempts` counts the first inline
+  call; windows run from the grant (consume), first seen (verify, pending) and the consume
+  (price); a due time exactly at the window's end is used and a later one stops. Why: it
+  reads the original list as written and gives the same number of calls to Google either way.
+  Matches the build.
+- **Retention purge (BL-53).** By first-seen time in IST, rows before 1 April of (current
+  financial year's start year minus 8); it deletes the purchase rows and their lots' ledger
+  entries and keeps the lot rows and debt entries so balances still add up. Matches the build.
+- **Admin totals (BL-56, BL-57).** Last payment is the newest grant time of non-test
+  purchases; total paid is the gross of non-test order totals, voided ones included because
+  each shows its void. Matches the build.
+- **Editor limits (BL-05).** 200 tester emails, 50 pack rows, purchase wait 100 to 3,000 ms.
+  Matches the build.
+- **The retry job's consume takes no lock (BL-35).** Consume is repeatable and the job picks
+  only unconsumed granted rows, so a race costs one extra call and no credits. Matches the
+  build.
+- **No stored submitter (BL-33).** Notifications and the retry job decide without one, so a
+  reference-less purchase they verify becomes `unclaimed` until the app sends it. Only promo
+  codes lack the reference and none are issued. Alternative: store the submitting account
+  (rejected for now: a column and a rule for a case that does not exist yet). Matches the
+  build.
+- **Push email must be a user-managed service account (BL-46).** The deploy fails on a set but
+  malformed value (as for the secret), never on a missing one. Matches the build.
+- **Audience may be a list (BL-40).** It must contain the configured audience exactly, as
+  OpenID Connect allows several audiences. The developer confirms the code does "contains".
+- **Inactive packs still grant their listed values (BL-06).** The active flag only decides
+  what is offered. The developer confirms the lookup.
+- **Terms and Privacy integrity text covers purchases (BL-71, BL-72).** BL-61 checks
+  purchases, so clause 9's integrity paragraph and the privacy section say so. Not material
+  by itself; it ships in the 22 December 2026 version, whose "What changed" line already names
+  section 9. Changes the built text. The version is 22 December, not the commit date, because
+  2026-12-21 already shipped in v0.26.0 and a new version must differ from every released one.
+- **"What changed" line (BL-71).** Under the version line in the Terms page header; the in-app
+  reader shows it once GA-05d is built. Matches the build.
+- **App copy adopted as built (BL-17, BL-18, BL-20, BL-22).** `RetryShortly` uses `Failed`'s
+  text (the user's next step is the same: try again); `RetryLater` on a pending purchase shows
+  the pending text; singulars "1 credit added." and "1 credit owed."; "Loading credits…" (the
+  app's existing line); any failed price query other than `PlayUnavailable` shows "Couldn't
+  load prices from Google Play." with **Try again**; statuses outside the BL-17 table and a
+  malformed `granted` are `RetryLater`, a `rejected` without reason is `Rejected("unknown")`;
+  credits must be plain JSON integers; a repeated Play product keeps the first; a null
+  response name is `Failed`.
+- **Terms acceptance before buying (BL-14).** `POST /api/credits/terms` existed on the server
+  without a spec; now specified (200 for the current version, also repeated; 409
+  `terms_required` otherwise; 400 for a missing field). One failure sentence for the app and
+  the preview: "Couldn't record your acceptance of the Terms. Check your connection and try
+  again." (the app's; it names what failed). On 409: "The Terms changed. Review and accept the
+  current version before buying." and the box clears. Changes the preview's sentence.
+- **14-day outbox drop (BL-19).** A dropped entry that Google Play still lists comes back at
+  the next sync with a new first-seen time: a purchase Google still holds is never given up,
+  and the 14 days only bounds entries Google no longer lists. Matches the build.
+- **Check now (BL-17)** sends at once, ignoring the sync waits; one tap is one send. Matches
+  the build. **Start sync (BL-19)** runs once per process after the first summary of a
+  signed-in account. Matches the build.
+- **Finishing an earlier purchase does not relaunch Google Play (BL-18, BL-20). Changes the
+  build.** After `ITEM_ALREADY_OWNED` the earlier purchase is finished and its outcome (for a
+  grant, its receipt) shows in the row; the user taps again to buy another. Why: the user
+  tapped because they wanted those credits; reopening the payment sheet at once hides that the
+  earlier credits just arrived and invites a second purchase they may not want. Alternative:
+  relaunch once (the original wording and the build).
+- **Outcomes for purchases the page did not start (BL-18)** show in that product's row.
+  Matches the build.
+- **Setup step (BL-11, ON-08).** **Buy credits** is a secondary button between **Redeem
+  voucher** and **Skip**; after a purchase the line reads "Credits added." Changes the app
+  (it showed "Voucher redeemed. Credits added."); the preview already does this.
+- **402 sheet (BL-11, HA-71).** When packs are offered: "Your message and photos are saved. Buy
+  credits or redeem a voucher, then retry the message." **Redeem voucher** keeps its style and
+  **Buy credits** is secondary. Changes the text in the app and the preview.
+- **Credits page order (BL-11)**: balance, Buy credits, Payment pending, vouchers waiting,
+  Redeem voucher; purchase lots are labelled "Credit pack". Matches the preview; the app
+  confirms.
+- **Large text (BL-23).** The price moves under the title from font scale 1.5. Matches the
+  build.
+- Terms impact: the clause 9 and privacy integrity sentences above, inside the already
+  material 22 December 2026 version; no new version. Architecture impact (ARCH-01): none
+  beyond BL-80, whose text in 01 is now written.

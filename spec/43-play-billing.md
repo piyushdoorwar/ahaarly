@@ -1,9 +1,11 @@
 # 43 Google Play Billing credit packs
 
-Status: Approved 2026-12-21 (BL-01..BL-85). Not built. Details phase 2 of
-[24](24-hosted-ai-credits.md) (HA-50..HA-58) and answers PL-Q23 and PB-Q1. Every value marked
-**Default** is the product owner's choice and the operator's to overrule (`decisions.md`
-2026-12-21).
+Status: Approved 2026-12-21 (BL-01..BL-85; gaps found while building resolved the same day,
+`decisions.md` 2026-12-21 "Play Billing build clarifications (spec 43)"). Built 2026-12-21 in
+the server, app, UI preview, deploy wiring and diagrams; CI pending; operator steps B1..B13 and
+the M10b acceptance (BL-85) pending. Details phase 2 of [24](24-hosted-ai-credits.md)
+(HA-50..HA-58) and answers PL-Q23 and PB-Q1. Every value marked **Default** is the product
+owner's choice and the operator's to overrule (`decisions.md` 2026-12-21).
 
 In the version of Ahaarly installed from Google Play, a person can buy a pack of credits
 through Google Play's billing system. Google Play takes the payment; Ahaarly's server checks
@@ -122,6 +124,11 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   | Credit pack table | HA-51 (BL-06) |
   | Token wait for purchases (Play Integrity) | 2,000 ms (BL-60) |
 
+  Editor limits (**Default**, added 2026-12-21): the tester list holds at most 200 emails; the
+  pack table holds at most 50 rows; the purchase token wait is 100 to 3,000 ms, the same range
+  the app clamps to (BL-60). A save outside a limit is refused with the reason and creates no
+  new version. *(test: 201 emails, 51 rows, 99 and 3,001 ms refused; 200, 50, 100 and 3,000
+  accepted)*
   The service is **configured** when the service account JSON parses with a `client_email`
   and `private_key`, and the secret decodes to at least 32 bytes. The **effective state** is:
   `off` when the setting is `off`; `not_configured` when it is not `off` and the service is not
@@ -144,10 +151,13 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   or 90), and active (yes or no). Version 1 is HA-51 (`credits_trial_30` 30 credits 30 days,
   `credits_200` 200 credits 60 days, `credits_500` 500 credits 90 days, all active). A product
   id matches `[a-z0-9][a-z0-9_.]{0,63}` and appears once per version. Only active products are
-  offered (BL-07). A grant uses the credits and validity of that product id in the version
-  active at grant time; when the product is inactive in that version, it uses the newest
-  version in which it is defined, so a withdrawn pack bought earlier still grants. A product id
-  never defined in any version is unknown (BL-33). Prices are not in this table: the operator
+  offered (BL-07). A grant uses the credits and validity of the product id's row in the newest
+  version that lists it, active or not: when the version active at grant time lists the
+  product, even marked inactive, its values there apply; when that version no longer lists it,
+  the newest earlier version that lists it applies, so a withdrawn pack bought earlier still
+  grants. The active flag only decides what is offered, never what a grant gives (clarified
+  2026-12-21). A product id never defined in any version is unknown (BL-33). Prices are not in
+  this table: the operator
   sets them in Play Console and the app shows Google Play's price (BL-13). *(test: validation
   of each field; grant lookup for an active, an inactive and an unknown product)*
 - BL-07 **The app learns what to sell from the credits summary.** `GET /api/credits` (HA-15)
@@ -185,10 +195,12 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   `Unavailable` when `playBilling` is missing or `null`, when `accountRef` does not match
   `[A-Za-z0-9_-]{1,64}`, or when no valid pack remains; otherwise `Available(accountRef,
   packs)`. A pack is kept only when its product id matches BL-06's pattern, credits are 1 to
-  10,000 and validity is 1 to 365 days; a repeated product id keeps the first. `pendingPurchases`
+  10,000 and validity is 1 to 365 days; a repeated product id keeps the first. Credits and
+  validity must be JSON numbers written as plain integers: a JSON string ("200"), a fraction
+  (200.5 or 200.0) or an exponent (2e2) drops the pack. `pendingPurchases`
   is parsed separately into a list (invalid entries dropped). *(test: missing, null, bad
   reference, 65-character reference, one bad pack among good ones, all packs bad, duplicate
-  ids, pending list with an invalid entry)*
+  ids, pending list with an invalid entry, credits as a string and as a fraction)*
 
 ## App (play flavor)
 
@@ -202,11 +214,21 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   - **Credits page (HA-70):** a full-width **Buy credits** button directly below the balance
     card. While it shows, it is the page's primary button (UC-02) and **Redeem voucher** below
     it becomes the secondary style; without it, **Redeem voucher** stays primary as today.
-    **Default.**
-  - **Not enough credits sheet (HA-71):** **Buy credits** beside **Redeem voucher**; it opens the
-    Buy credits page, and after a grant the staged message sends as HA-71 says.
-  - **Setup Credits step (ON-08):** **Buy credits** beside **Redeem voucher** and **Skip**; it
-    opens the Buy credits page and returns to the step; a grant ticks the step like a redeem.
+    **Default.** The page reads, top to bottom: the balance card (with the BL-22 line), **Buy
+    credits**, the **Payment pending** section (BL-21), the assigned vouchers waiting for the
+    account (HA-48), then **Redeem voucher**. A lot that came from a purchase is labelled
+    "Credit pack" in the lots list (HA-70). *(test: preview order)*
+  - **Not enough credits sheet (HA-71):** **Buy credits** as a secondary (outlined) button beside
+    **Redeem voucher**, which keeps its style; it opens the Buy credits page, and after a grant
+    the staged message sends as HA-71 says. While **Buy credits** shows, the sheet's text is
+    "Your message and photos are saved. Buy credits or redeem a voucher, then retry the
+    message."; without it, the text stays "Your message and photos are saved. Redeem a voucher
+    in Credits, then retry the message." *(test: both texts in the preview and the app)*
+  - **Setup Credits step (ON-08):** **Buy credits** as a secondary (outlined) button between
+    **Redeem voucher** and **Skip**; it opens the Buy credits page and returns to the step; a
+    grant ticks the step like a redeem. After a purchase grant the step's status line reads
+    "Credits added."; after a voucher it stays "Voucher redeemed. Credits added." (when both
+    happened, the later one decides). *(test: the line after a grant and after a redeem)*
   Nowhere else (no banner, no chat prompt, no notification). *(test: preview and app, each
   place with `playBilling` present and null, and in the site build)*
 - BL-12 **Buy credits page.** A subpage with the title **Buy credits** and the usual back
@@ -229,15 +251,33 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   comma for thousands), `validityLine` ("Use within 1 day" or "Use within N days"),
   `formattedPrice` as given, `offerToken`. Rows are ordered by credits ascending, then product
   id. Products Google did not return (an unfetched product, or one not yet created in Play
-  Console) are left out. *(test: matching, missing on either side, blank price, ordering, 1
-  and 1,000 credits)*
+  Console) are left out. When Google Play returns the same product id twice, the first one
+  returned is used. *(test: matching, missing on either side, blank price, ordering, 1
+  and 1,000 credits, a repeated Play product)*
 - BL-14 **Terms before paying.** When the summary says the current Terms are not accepted
   (HA-70b, HA-82), every pack row is disabled with the reason "Accept the updated Terms of
   Service to buy credits." under the panel (LK-27) until the box is ticked. Tapping a pack then
-  first records acceptance with `POST /api/credits/terms` (the existing endpoint) and opens
-  Google Play's purchase sheet only after it succeeds; a failure shows the HA-70b error and
-  opens nothing. The purchase endpoint itself never refuses a paid purchase for Terms (BL-30).
-  *(test: preview: rows disabled until ticked; a failed acceptance opens no sheet)*
+  first records acceptance with `POST /api/credits/terms` and opens Google Play's purchase
+  sheet only after it succeeds. The purchase endpoint itself never refuses a paid purchase for
+  Terms (BL-30).
+  - **The acceptance endpoint (specified 2026-12-21; it already exists on the server and is
+    used by no other spec).** `POST /api/credits/terms`, session-authenticated like the rest of
+    `/api/credits`, body `{"acceptedTermsVersion": "<version>"}` with the summary's
+    `currentTermsVersion`. Answers: `200` when the version equals the server's current Terms
+    version (HA-70b); the acceptance is recorded on the account with the time, and sending the
+    same version again also answers `200` and changes nothing; `409` `{"error":
+    "terms_required"}` when the version is not the current one; `400` `invalid_request` when the
+    field is missing or not a string; `401` and `403` as the rest of `/api/credits`. It grants
+    nothing and is not counted against the purchase limit (BL-30).
+  - **What the user sees.** While the call runs, the tapped row shows progress and every row
+    is locked (BL-15). On `409`, the summary refreshes, the box clears and the panel shows "The
+    Terms changed. Review and accept the current version before buying."; on `401`, the
+    session-expired path (GA-03); on any other failure or no answer, "Couldn't record your
+    acceptance of the Terms. Check your connection and try again." with the box still ticked.
+    In every failure no purchase sheet opens. The same two sentences are used in the app and
+    the preview.
+  *(test: preview: rows disabled until ticked; a failed acceptance opens no sheet; the `409`
+  clears the box; server: current version 200 twice, old version 409, missing field 400)*
 - BL-15 **Starting a purchase.** Tapping a row calls `launchBillingFlow` with that row's
   product details and offer token and `setObfuscatedAccountId(accountRef)` from the summary
   that built the page. One purchase at a time: from the tap until the result is shown, every
@@ -267,42 +307,58 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   | 403 | `NotAvailableForAccount` | kept |
   | 429 | `RetryLater(after)` from `Retry-After` seconds, else 60 | kept |
   | 503, other 5xx, no answer | `RetryLater` | kept |
+  | any status not listed (for example 3xx, 404, 409, 413, 426) | `RetryLater` | kept |
+
+  A `granted` answer without `credits` as a whole number of at least 1, or without `expiresAt`
+  as an ISO 8601 time, is `RetryLater` (entry kept). A `rejected` answer without a `reason`
+  string is `Rejected("unknown")`. (Clarified 2026-12-21.)
 
   The app never retries a send by itself while the Buy credits page shows; the user's **Check
-  now** or the next sync (BL-19) sends again. *(test: one case per row)*
+  now** or the next sync (BL-19) sends again. **Check now** sends that row's entry at once,
+  without the 60-second and 15-minute waits of BL-19, and is locked while its send runs.
+  *(test: one case per row, the three answers above)*
 - BL-18 **What the user sees** (Buy credits page, in the row that was tapped, announced in a
   polite live region; LK-80 for the success moment):
 
   | Situation | Shown |
   |---|---|
-  | Loading prices | the rows' place shows progress and "Loading prices from Google Play"; after 10 seconds without an answer, "Couldn't load prices from Google Play." and **Try again** |
+  | Summary refreshing on open | progress and "Loading credits…" |
+  | Loading prices | the rows' place shows progress and "Loading prices from Google Play"; after 10 seconds without an answer, or when Google Play answers the price query with any code other than `OK` that is not `PlayUnavailable` (BL-20), "Couldn't load prices from Google Play." and **Try again** |
   | Summary refresh failed on open | "Can't reach Ahaarly right now. Check your connection and try again." and **Try again**; no rows |
   | `playBilling` became null | "Buying credits isn't available right now. You can still redeem a voucher." and **Redeem voucher** |
   | Google Play can't take payments (BL-20 `PlayUnavailable`) | "Google Play can't take payments on this phone right now. Check that you're signed in to Google Play and it's up to date." and **Try again** |
   | No rows after loading | "No credit packs are available right now." |
   | User closed Google Play's sheet | nothing; the rows unlock |
   | After Google Play's sheet, while sending | the row turns into progress, "Confirming your purchase" |
-  | `Granted` | LK-80 check and ring sweep; the receipt "200 credits added. Use by 19 Feb 2027." (expiry date in IST); the summary refreshes |
+  | `Granted` | LK-80 check and ring sweep; the receipt "200 credits added. Use by 19 Feb 2027." (expiry date in IST; "1 credit added." for one credit); the summary refreshes |
   | `Pending` | "Payment pending. Credits are added when Google Play confirms the payment. You can leave this screen." |
   | `RetryLater` after a `PURCHASED` purchase | "Google Play took your payment. Ahaarly will add your credits as soon as it can be reached, usually within a few minutes." and **Check now** |
+  | `RetryLater` after a `PENDING` purchase | the `Pending` text above |
+  | Google Play answers the launch with `RetryShortly` or `Failed` (BL-20) | "Something went wrong with Google Play. Try again." and **Try again** |
   | `OtherAccount` | "This purchase was made on another Ahaarly account, and its credits were added there." |
   | `Rejected` | "These credits couldn't be added. If you were charged, Google Play refunds a purchase that isn't completed after 3 days." |
   | `Cancelled` | "Google Play cancelled this payment, so no credits were added." |
   | `SignInNeeded` | the app's usual session-expired path (GA-03); the entry stays in the outbox |
   | `NotAvailableForAccount` | "Purchases aren't available for this account." |
-  | Finishing an earlier purchase (BL-20 `RecoverOwned`) | the row shows progress, "Finishing an earlier purchase", then one of the outcomes above |
+  | Finishing an earlier purchase (BL-20 `RecoverOwned`) | the row shows progress, "Finishing an earlier purchase", then the earlier purchase's outcome from the rows above (for a grant, its receipt); Google Play's sheet is not opened again by itself, and the user taps the row again to buy another pack |
+  | A purchase the page did not start (for example a pending payment that completes while the page shows) | its outcome shows in that product's row as above; when the product has no row, nothing shows on the page and a grant still refreshes the summary |
 
   *(test: preview fixture for each row; the strings above appear exactly)*
-- BL-19 **Purchase sync (resend after a kill or an outage).** The app runs one sync when it
-  starts with a signed-in account (after the first summary answer or failure), and each time
-  the Credits page or the Buy credits page comes to the foreground. A sync connects the billing
+- BL-19 **Purchase sync (resend after a kill or an outage).** The app runs one start sync per
+  process: after the first credits summary answer or failure of a signed-in account in that
+  process (an account that signs in later in the same process gets it after its first
+  summary). It also runs a sync each time the Credits page or the Buy credits page comes to
+  the foreground. A sync connects the billing
   client, calls `queryPurchasesAsync` for one-time products, and sends what
   `PurchaseSyncPlan.plan(now, playPurchases, outbox)` in `core/` returns, one at a time. It
   runs whether or not `playBilling` is present, so purchases made before selling was switched
   off are still finished. Rules of `plan`:
   1. candidates are every Play purchase in state `PURCHASED` or `PENDING` (added to the outbox
      if missing) and every outbox entry not in Google Play's list;
-  2. outbox entries first seen 14 days ago or more are returned as `drop` and not sent;
+  2. outbox entries first seen 14 days ago or more are returned as `drop` and not sent; when
+     Google Play still lists that purchase as `PURCHASED` or `PENDING`, the next sync adds it
+     again under rule 1 with a new first-seen time, so a purchase Google Play still holds is
+     never given up (clarified 2026-12-21);
   3. a candidate whose last send was less than 60 seconds ago is skipped;
   4. a candidate whose last outcome was `Pending` and whose last send was less than 15 minutes
      ago is skipped;
@@ -313,14 +369,16 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
 - BL-20 **Google Play response codes in `core/`.** The Android layer passes the library's
   `BillingResponseCode` constant name; `BillingOutcome.forLaunch(name)` returns: `OK` -> `Ok`;
   `USER_CANCELED` -> `Silent`; `ITEM_ALREADY_OWNED` -> `RecoverOwned` (run a sync for that
-  product, then relaunch the purchase once only if Google Play no longer lists the product as
-  owned); `BILLING_UNAVAILABLE`, `FEATURE_NOT_SUPPORTED` -> `PlayUnavailable`;
+  product and show the earlier purchase's outcome in the row, BL-18; the purchase is not
+  relaunched by itself, changed 2026-12-21); `BILLING_UNAVAILABLE`, `FEATURE_NOT_SUPPORTED` ->
+  `PlayUnavailable`;
   `SERVICE_UNAVAILABLE`, `SERVICE_DISCONNECTED`, `NETWORK_ERROR`, `ERROR`, `SERVICE_TIMEOUT`
   -> `RetryShortly` (the page shows **Try again**; no automatic retry inside the purchase
   sheet); `ITEM_UNAVAILABLE` -> `ProductUnavailable` (the row is removed and the products are
-  queried again); `DEVELOPER_ERROR`, `ITEM_NOT_OWNED` and any other name -> `Failed` ("Something
-  went wrong with Google Play. Try again." with **Try again**). During a sync, every outcome
-  except `Ok` just ends the sync quietly. *(test: one case per name and an unknown name)*
+  queried again); `DEVELOPER_ERROR`, `ITEM_NOT_OWNED`, any other name and a missing (null)
+  name -> `Failed` ("Something went wrong with Google Play. Try again." with **Try again**;
+  `RetryShortly` shows the same text). During a sync, every outcome except `Ok` just ends the
+  sync quietly. *(test: one case per name, an unknown name and null)*
 - BL-21 **Pending payments on the Credits page.** When `pendingPurchases` is not empty, a
   **Payment pending** section below the balance card lists each as one row: "200 credits"
   (from the pack table, or the product id when unknown) and a muted "Waiting for Google Play to
@@ -328,10 +386,12 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   *(test: preview fixture)*
 - BL-22 **Debt after a refund.** When the summary's `debtMicro` is at least one credit, the
   balance card adds one line: "150 credits owed. New credits repay this first." (whole credits,
-  rounded up). Applies to both builds, since debt also comes from HA-33. *(test: 0.4 credits of
-  debt shows nothing; 149.2 shows "150 credits owed")*
-- BL-23 **Large text and TalkBack.** At 200% text a pack row wraps: the title and validity
-  stay on the left and the price moves under them, never cut; the row stays one target of at
+  rounded up; "1 credit owed. New credits repay this first." for one). Applies to both builds,
+  since debt also comes from HA-33. *(test: 0.4 credits of debt shows nothing; 149.2 shows
+  "150 credits owed"; 1 shows "1 credit owed")*
+- BL-23 **Large text and TalkBack.** From a font scale of 1.5 (150% text) up, a pack row wraps:
+  the title and validity stay on the left and the price moves under them, never cut; the row
+  stays one target of at
   least 48dp. Each state change in BL-18 is announced once. Focus returns to the tapped row
   after Google Play's sheet closes (LK-21).
 - BL-24 **Nothing else is kept or sent.** The purchase token lives only in the outbox and in
@@ -373,7 +433,9 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   token, with a 10-second timeout, and reads: `purchaseStateContext.purchaseState`,
   `productLineItem[]` (`productId`, `productOfferDetails.quantity`), `obfuscatedExternalAccountId`,
   `orderId`, `regionCode`, `purchaseCompletionTime`, `testPurchaseContext` and
-  `acknowledgementState`. A `404` or `410` from Google, or an answer without a purchase state,
+  `acknowledgementState`. A line item without `productOfferDetails.quantity` has quantity 1.
+  An `obfuscatedExternalAccountId` that is missing, null, empty or only spaces counts as
+  absent. A `404` or `410` from Google, or an answer without a purchase state,
   rejects the token (`invalid_token`). Any other failure or timeout leaves the row in
   `verify_failed`, schedules a retry (BL-43) and answers `503` `play_unavailable` with
   `Retry-After: 60`; the token ciphertext is kept (BL-38).
@@ -394,7 +456,13 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   9. no `obfuscatedExternalAccountId` and a submitter (a promo code redeemed in the Play
      Store): `Grant(submitterAccountId, productId, quantity, otherAccount = false)`;
   10. no `obfuscatedExternalAccountId` and no submitter (a notification): `Unclaimed`.
-  *(test: one case per rule and the order between them)*
+  The submitter is the account whose app sent the token in this request; it is not stored. A
+  notification (BL-42) and the retry job (BL-43) decide with no submitter, so a purchase
+  without an account reference that they verify becomes `Unclaimed`; it is granted to the
+  submitter when the app sends it (an `Unclaimed` row is not final, BL-51). Only a Play Store
+  promo code can lack the reference (BL-02), and the app sends its purchases at start and on
+  the Credits pages (BL-19), usually well inside Google's 3-day window. **Default.**
+  *(test: one case per rule and the order between them; an empty reference counts as absent)*
 - BL-34 **Granting exactly once.** A `Grant` runs in one transaction under the account lock
   (HA-12): the purchase row becomes `granted` with the account, credits and lot; a lot is
   created with source `play`, source id the purchase id, amount `credits x quantity` from the
@@ -409,10 +477,15 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
 - BL-35 **Consume after the grant.** After the grant commits, the server calls
   `purchases.products.consume` (10-second timeout). Success sets `consumed_at` and deletes the
   token ciphertext (BL-38). A failure leaves the row `granted` without `consumed_at` for the
-  retry job (BL-43); the answer to the app is still `granted`. A consume answer that says the
-  purchase is already consumed counts as success. Never consume before the grant has committed,
-  and never consume a purchase that was not granted. *(test with a fake Google client: grant
-  then consume; consume failure keeps credits and schedules a retry)*
+  retry job (BL-43); the answer to the app is still `granted`. A `2xx`, or a `4xx` whose error
+  message contains "already consumed" (case ignored), counts as success; every other answer is
+  a failure. Never consume before the grant has committed, and never consume a purchase that
+  was not granted. The retry job's consume does not take the purchase lock of BL-31: consume
+  is repeatable (a second consume counts as success by the rule above) and the job only picks
+  rows that are `granted` without `consumed_at`, so a race with the app's request costs at most
+  one extra consume call and changes no credits. *(test with a fake Google client:
+  grant then consume; consume failure keeps credits and schedules a retry; a 400 "already
+  consumed" counts as consumed)*
 - BL-36 **Price paid.** After the consume, the server calls `orders.get` for the `orderId`
   once (10-second timeout) and stores the order's `total` and its currency; a failure leaves
   them empty and the retry job tries again at its next run for up to 7 days. Purchases without
@@ -427,8 +500,10 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   It also stores the token encrypted, only while it needs it to call Google: AES-256-GCM with
   `tokenKey = HKDF-SHA-256(PlayBilling:Secret, salt empty, info "ahaarly-play-token-v1",
   length 32)`, a random 96-bit nonce and the token hash as associated data. The ciphertext is
-  deleted when the purchase is consumed, cancelled, rejected or voided, and when an
-  `Unclaimed` row is 3 days old. The token never appears in logs, admin, telemetry, error
+  deleted when the purchase is consumed, cancelled, rejected, voided or becomes `abandoned`
+  (changed 2026-12-21: every way back for an abandoned row, an app send or a notification,
+  carries the token again), and when an `Unclaimed` row is 3 days old (counted from first
+  seen). The token never appears in logs, admin, telemetry, error
   reports, exports or backups. *(test: round trip; wrong hash as associated data fails;
   ciphertext gone after consume)*
 - BL-39 **Logging.** Log lines name the purchase id, state, product id and Google HTTP status,
@@ -437,13 +512,15 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   push requests. It is not session-authenticated. It requires `Authorization: Bearer <JWT>`,
   verifies the signature against Google's published OAuth 2.0 certificates with Google's
   official .NET auth library (pinned from its release page), and then
-  `RtdnTokenCheck.Validate(claims, expectedAudience, expectedEmail, now)` requires: `aud`
-  equals `PlayBilling:RtdnAudience`; `iss` is `accounts.google.com` or
+  `RtdnTokenCheck.Validate(claims, expectedAudience, expectedEmail, now)` requires: `aud`, a
+  single value or a list, contains `PlayBilling:RtdnAudience` exactly (case and trailing slash
+  matter; an empty list fails); `iss` is `accounts.google.com` or
   `https://accounts.google.com`; `email` equals `PlayBilling:RtdnPushEmail` (case ignored);
   `email_verified` is true; `exp` is after `now` minus 60 seconds. Any failure, or a missing
   `PlayBilling:RtdnPushEmail`, answers `401` with no body and records nothing but a counter.
   Bodies over 64 KB are refused with `413`. *(test of `Validate`: each claim wrong, missing,
-  the issuer without scheme, exp at the 60-second edge)*
+  the issuer without scheme, exp at the 60-second edge, an audience list with and without the
+  expected value, an empty list)*
 - BL-41 **Parsing notifications, pure.** `RtdnParser.Parse(body)` reads the push wrapper
   (`message.data` base64, `message.messageId`) and the decoded developer notification, ignoring
   unknown fields, and returns: `OneTime(messageId, type, token, sku)` for
@@ -456,29 +533,48 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
 - BL-42 **Notifications are queued, then processed.** For anything but `Invalid`, the endpoint
   inserts one row in `credits.play_events` (message id unique, kind, token hash and token
   ciphertext when a token is present, order id for voids, received at) and answers `204`; a
-  repeated message id answers `204` without a second row. `Invalid` answers `400` so Pub/Sub
+  repeated message id answers `204` without a second row. When `PlayBilling:Secret` is missing
+  or invalid (BL-05), the token cannot be encrypted, so after authentication the endpoint
+  answers `503` and stores nothing; Pub/Sub delivers the message again later. `Invalid` answers `400` so Pub/Sub
   retries and the operator sees it. A background worker processes rows within seconds:
   `OneTime` purchased or canceled runs BL-31..BL-35 with no submitter (a granted or voided row
-  that Google now reports `CANCELLED` is voided, BL-45); `Voided` runs BL-45; `Test` records
+  that Google now reports `CANCELLED` is voided, BL-45); `Voided` runs BL-45 when its
+  `refundType` is 1 (full refund) or missing, and a quantity-based partial refund
+  (`refundType` 2) is recorded with the detail `partial_refund`, takes nothing and is listed
+  in the Play Billing tab's warning (BL-55) for the operator; `Test` records
   "last test notification" for admin. While the service is not configured, rows wait and are
   tried again every 10 minutes. Rows are deleted after 30 days. *(test: duplicate
-  message id; a purchased notification for an app-submitted token grants nothing twice)*
+  message id; a purchased notification for an app-submitted token grants nothing twice; no
+  billing secret answers 503 and stores no row; a partial refund takes nothing)*
 - BL-43 **Retry job.** Every 10 minutes the server works through purchases that need Google,
-  using `PlayRetrySchedule.Next(kind, attempts, firstSeenAt, lastAttemptAt)`:
-  - `consume` (granted, not consumed): after 1, 5 and 15 minutes, then every 30 minutes, until
-    3 days after the grant; then it stops (Google refunds; the void arrives as BL-44);
-  - `verify` (`verify_failed`): after 1, 5, 15 and 60 minutes, then hourly, until 3 days after
-    first seen; then the row becomes `abandoned`;
-  - `pending`: hourly for 3 days after first seen, then every 6 hours until 14 days; then the
-    row becomes `abandoned`;
-  - `price` (BL-36): daily for 7 days.
+  using `PlayRetrySchedule.Next(kind, attempts, firstSeenAt, lastAttemptAt)`, whose third
+  argument is the start of that kind's window (below), and which returns the time the next
+  attempt is due, or nothing (null) when it would be due after the window ends. The
+  delays are between attempts, counted from the last attempt; `attempts` counts every call
+  already made for that kind, including the first one made inline by the request, notification
+  or consume that created the work (so after that first call `attempts` is 1). A due time
+  exactly at the window's end is still used; a later one stops. A due attempt runs at the
+  job's next run, so it can start up to 10 minutes late. (Clarified 2026-12-21.)
+  - `consume` (granted, not consumed; window from the grant): 1, 5 and 15 minutes after
+    attempts 1, 2 and 3, then 30 minutes after each later one, until 3 days after the grant;
+    then it stops (Google refunds; the void arrives as BL-44);
+  - `verify` (`verify_failed`; window from first seen): 1, 5, 15 and 60 minutes after attempts
+    1 to 4, then 60 minutes after each later one, until 3 days after first seen; then the row
+    becomes `abandoned`;
+  - `pending` (window from first seen): 1 hour after each attempt made less than 3 days after
+    first seen, 6 hours after each later one, until 14 days after first seen; then the row
+    becomes `abandoned`;
+  - `price` (BL-36; window from the consume): 1 day after each attempt, until 7 days after
+    the consume; then the price stays empty.
   A `401`, `403` or `429` from Google pauses all billing calls to Google for 15 minutes and
   shows in admin. Admin warns about any granted purchase not consumed 24 hours after its grant
-  (BL-55). *(test: each kind's sequence and stop point)*
+  (BL-55). *(test: each kind's sequence and stop point, including a due time exactly at the
+  window's end and one minute after it)*
 - BL-44 **Daily voided purchases poll.** At 04:30 IST the server calls
   `purchases.voidedpurchases.list` with `type=0` (one-time products), `startTime` the end of the
   last successful poll minus 2 days (never earlier than 30 days ago), `maxResults` 1000, and
-  follows `nextPageToken`. Each entry is matched by token hash, else by order id, and voided as
+  follows `nextPageToken`. It does not set `includeQuantityBasedPartialRefund`, so Google lists
+  only full refunds and voids (BL-45). Each entry is matched by token hash, else by order id, and voided as
   BL-45; an unmatched entry is recorded once as a `void_unmatched` event for admin. Admin has a
   **Check refunds now** button that runs the same poll (audited). The poll's end time is saved
   only when every page succeeded. *(test with a fake client: two pages, a match by order id, an
@@ -493,7 +589,15 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   voided - clawback)` where `spent = initial - remaining - expired`, added to the account's
   debt (HA-33). Credits that expired unused are never turned into debt. A void for a purchase
   that was never granted only records the void. A second void of the same purchase does
-  nothing. *(test, in credits:)*
+  nothing.
+
+  **Partial refunds are not applied (Default, 2026-12-21).** The products are sold one at a time
+  (multi-quantity off, checklist B3), so a quantity-based partial refund should never happen.
+  If a notification reports one anyway (`refundType` 2, BL-42), the server records it as
+  `partial_refund`, takes no credits and lists it in the Play Billing tab's warning (BL-55) for
+  the operator to handle by hand; the voided poll does not ask for them (BL-44). The processing
+  therefore calls `Compute` with `voidedQuantity` null; the quantity rows of the table stay as
+  unit tests of the function, ready for multi-quantity packs. *(test, in credits:)*
 
   | Initial | Remaining | Expired | Qty | Voided qty | Clawback | Debt |
   |---|---|---|---|---|---|---|
@@ -510,7 +614,11 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   before it expires. The key follows AV-02 rules and is delivered like PI-26: repository secret
   `AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON`, repository secret `AHAARLY_PLAY_BILLING_SECRET`,
   repository variable `AHAARLY_PLAY_BILLING_RTDN_PUSH_EMAIL`, all optional in
-  `release_secrets.py` and the deploy (RL-07a). Admin shows only whether each is set and the
+  `release_secrets.py` and the deploy (RL-07a). A missing value never fails the deploy; a value
+  that is set but malformed does, with an error that names the variable: the secret must be at
+  least 32 bytes in base64 (43 or more base64 characters, then up to two `=`), and the push
+  email must match `^[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com$`, a user-managed
+  service account such as `ahaarly-play-rtdn-push` (checklist B7). **Default.** Admin shows only whether each is set and the
   part of the service account's `client_email` before the `@`. This service account is not the
   CI publisher (`ahaarly-play-publisher`) or the integrity decoder (PI-26). **Default.**
   *(test: missing values, unreadable JSON and a valid fake key give `not_configured`,
@@ -542,7 +650,15 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   purchase was made, without any account link after deletion, then deleted by a daily job.
   Notification rows are deleted after 30 days. **Default**, chosen to be longer than any record
   period the operator's CA is expected to name; the CA confirms before the open beta
-  (checklist B12). *(test: the purge boundary at 31 March)*
+  (checklist B12). How the daily job decides (clarified 2026-12-21): a purchase belongs to the
+  financial year of its first-seen time in IST; on a day in the financial year that starts on
+  1 April of year Y, the job deletes purchase rows first seen before 1 April of Y minus 8, IST
+  (a purchase first seen on 31 March 2027 is deleted from 1 April 2035; one first seen on 1
+  April 2027, from 1 April 2036). With each purchase row it deletes the ledger entries of that
+  purchase's `play` lot. It keeps the lot row itself (expired years earlier) and any debt the
+  purchase added to the account with its ledger entry, because the account's balance and debt
+  must still add up. *(test: the purge boundary at 31 March and 1 April, IST, and that the
+  lot row and the debt entry stay)*
 
 ## Admin
 
@@ -555,17 +671,20 @@ hash, the account reference or the order's buyer address.
   configured"; the service account name; last notification and last test notification times;
   last voided poll (time, entries, error) and **Check refunds now**; "Google calls paused until"
   when paused; counts of purchases by state today; a warning listing granted purchases not
-  consumed 24 hours after the grant, and `verify_failed`, `unclaimed` and `void_unmatched`
-  items; editors for the selling switch with tester emails, the credit pack table (new version
+  consumed 24 hours after the grant, and `verify_failed`, `unclaimed`, `void_unmatched` and
+  `partial_refund` items; editors for the selling switch with tester emails, the credit pack table (new version
   with reason) and the purchase token wait. *(test: each effective state renders its label;
   the warning shows for a 25-hour-old unconsumed grant)*
 - BL-56 **User detail (HA-63 phase 2).** A **Purchases** section: count, total paid by currency
-  (test purchases excluded and counted separately), last payment date, and each purchase:
+  (the sum of the stored order totals, BL-36, of purchases that are not test purchases, voided
+  ones included since each shows its void; test purchases are counted separately), last
+  payment date (the newest grant time among purchases that are not test purchases, a later
+  void included, shown as a date in IST), and each purchase:
   time (IST), product, credits, state, test mark, price, consumed, voided with reason, clawback
   and debt added, and its Play Integrity outcome when one was recorded (BL-61). Empty state:
   "No purchases."
 - BL-57 **Users list and overview (HA-62, HA-64).** The users list's "last payment" ignores
-  test purchases. The overview adds per IST day: purchases granted (count and credits), paid
+  test purchases and uses the same rule as BL-56. The overview adds per IST day: purchases granted (count and credits), paid
   totals by currency without test purchases, test purchases, voids, credits clawed back, debt
   added, and unconsumed grants.
 - BL-58 **Audit.** Every change to the selling switch, tester list, pack table and purchase
@@ -613,8 +732,11 @@ hash, the account reference or the order's buyer address.
   Google Play's price (BL-12). **Default.**
 - BL-71 **Terms (TM-04): a material change.** Why: it starts a paid feature, adds Google Play
   as the payment processor, and adds an owed balance after a refund. The visible Terms version
-  date and `HostedAi:TermsVersion` move to the date of the commit that adds this text (HA-70b
-  test), so every buyer has accepted it (BL-14). The developer makes these changes in
+  date and `HostedAi:TermsVersion` move to a new date, the date of the commit that adds this
+  text unless that date is already a released version (HA-70b test), so every buyer has
+  accepted it (BL-14). Built: 22 December 2026, because 2026-12-21 already shipped in v0.26.0
+  for the calorie goal change and a version must differ from every released one to require
+  re-acceptance. The developer makes these changes in
   `site/terms/` and the in-app reader:
   - Clause 15, retitled **Credits, purchases and price**, replaced by:
 
@@ -650,7 +772,18 @@ hash, the account reference or the order's buyer address.
     becomes "the amount you paid for Ahaarly credits, including through Google Play, in the 12
     months before the claim".
   - The "What changed" summary: "Credit packs can be bought through Google Play; how purchases,
-    expiry, refunds and an owed balance work (sections 9, 10, 15 and 19)."
+    expiry, refunds and an owed balance work (sections 9, 10, 15 and 19)." It is the line
+    "What changed: ..." directly under the "Version: ..." line in the Terms page header. Until
+    GA-05d is built, the in-app Terms reader shows the clauses and not the header line; the
+    HA-70b panel's link opens the full Terms. **Default** (clarified 2026-12-21).
+  - Clause 9's **App integrity checks** paragraph (PI-50) also covers purchases, because BL-61
+    checks them: its first two sentences become "In the version of Ahaarly installed from
+    Google Play, the app asks Google Play's integrity service to confirm that a hosted AI
+    request, a voucher redemption or a credit purchase comes from the genuine app on a genuine
+    Android device. We record the result to detect misuse of hosted AI, vouchers and
+    purchases." The rest of the paragraph is unchanged. Not material by itself (log-only,
+    nothing blocked); it ships inside this version, and the "What changed" line already names
+    section 9 (added 2026-12-21).
   Arbitration, the cap's INR 1,000 floor, severability and the TM-03 carve-outs stay as they
   are. Clauses 2 and 17 already cover acceptance before the first purchase and forfeiture for
   breach.
@@ -668,6 +801,14 @@ hash, the account reference or the order's buyer address.
   > When you delete your account, the link between these records and you is removed, and the
   > records are kept without it for 8 years after the end of the financial year of the
   > purchase, then deleted.
+
+  The **App integrity checks (Google Play version)** section (PI-51) also covers purchases
+  (added 2026-12-21): its first sentence becomes "When the app installed from Google Play sends
+  an AI request, redeems a voucher or sends a credit purchase to Ahaarly, it asks Google Play on
+  your phone to confirm that it is the genuine Ahaarly app from Google Play on a genuine Android
+  device.", and "to detect misuse of AI credits and vouchers" becomes "to detect misuse of AI
+  credits, vouchers and purchases". The rest is unchanged. Data safety needs no new entry: the
+  device attestation is already declared (PI-51).
 - BL-73 **Data safety (PL-16).** "Purchase history": collected, not shared; purposes **App
   functionality** (credit balance) and **Fraud prevention, security, and compliance** (refunds
   and clawback); optional (only people who buy). No financial payment info is collected:
@@ -695,7 +836,8 @@ hash, the account reference or the order's buyer address.
   `docs/architecture/ahaarly-platform.drawio`, its matching `ahaarly-platform.svg`, the platform
   Mermaid reference and the architecture text in the root README and
   [01](01-architecture.md), showing billing as not configured until the operator steps are
-  done. `ahaarly-learning.*` is unaffected.
+  done. `ahaarly-learning.*` is unaffected. Done 2026-12-21: the diagrams, SVG and README by
+  the developer, the text in [01](01-architecture.md) by the product owner.
 
 ## Testing and acceptance
 
@@ -728,4 +870,5 @@ hash, the account reference or the order's buyer address.
 ## Open
 
 Tracked in [open-questions.md](open-questions.md): BL-Q1 the four Play Billing protection
-items, BL-Q2 purchase token length, BL-Q3 server-side refunds through `orders.refund`.
+items, BL-Q2 purchase token length, BL-Q3 server-side refunds through `orders.refund`, BL-Q4 Google's
+answer to a second consume.

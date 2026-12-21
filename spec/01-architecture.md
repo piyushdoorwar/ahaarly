@@ -77,15 +77,37 @@ pending. The repository code is not yet a deployed or release-ready product path
 Prompts, replies and images pass through
 API memory only and are never stored (HA-16). No cache service is added: the key and rate
 card are cached in process and invalidated on save, and all correctness (holds, voucher
-redemption, purchase grants) rests on PostgreSQL transactions. Phase 2
-([spec 43](43-play-billing.md), approved, not built) adds Play Billing in the `play` build,
-outbound calls to the Google Play Developer API (purchase check, consume, order, voided
-purchases), an inbound route `/api/play/rtdn` for Pub/Sub push notifications authenticated by
-a Google-signed token, a billing service account key and secret on the VM, the tables
-`credits.play_account_refs` and `credits.play_events`, and three background jobs
-(notification worker, retry job, daily voided poll); BL-80 lists the diagram changes. Trust boundaries: the phone never holds an Anthropic key after
+redemption, purchase grants) rests on PostgreSQL transactions. Phase 2, Play Billing, is
+described below. Trust boundaries: the phone never holds an Anthropic key after
 the cutover; the API holds one, encrypted at rest with a VM secret. Diagrams show the
 hosted-AI path as planned until deployment and live acceptance (ARCH-01).
+
+Play Billing credit packs ([spec 43](43-play-billing.md) BL-80; built 2026-12-21, not
+configured until the operator steps B1..B13): only the `play` flavor depends on the Play
+Billing Library and shows **Buy credits**, and only while the credits summary carries
+`playBilling`; the `site` flavor has no billing dependency. The phone never grants or consumes:
+it keeps each purchase token in a private outbox (not in backups or Drive sync) and posts it to
+`POST /api/credits/play/purchases`, resending at start and when the Credits pages open. The API
+verifies the token with the Google Play Developer API (`purchases.productsv2` get), grants a
+dated `play` lot once per token in one PostgreSQL transaction (unique token hash and a
+per-token lock), then consumes it (`purchases.products.consume`) and reads the price (`orders`
+get). New trust boundary: Google Cloud Pub/Sub pushes real-time developer notifications to
+`/api/play/rtdn`, accepted only with a Google-signed token whose audience and push service
+account match the configuration; the endpoint only queues them in `credits.play_events`. New
+background work inside the API: the notification worker, a 10-minute retry job (verify,
+consume, pending, price) and a daily voided-purchases poll that claws back refunded credits
+and turns spent ones into debt. New stores: `credits.play_account_refs` (the HMAC account
+reference sent to Google as `obfuscatedAccountId`), `credits.play_events`, the reshaped
+`credits.play_purchases` and versioned billing settings and pack tables. The purchase token is
+stored only as a SHA-256 hash and, until the purchase is finished, as AES-256-GCM ciphertext
+keyed from the billing secret. New VM secrets, all optional: `PlayBilling:ServiceAccountJson`,
+`PlayBilling:Secret` and `PlayBilling:RtdnPushEmail`. Without the key or the secret, the
+purchase route answers `503 purchases_unavailable` and no Buy credits shows; without the push
+email, notifications are refused and purchases still complete through the app, the retry job
+and the voided poll.
+Play Integrity checks purchases log-only, bound to the purchase token (BL-61). The platform
+diagram, its SVG and the README Mermaid show billing as not configured until the operator
+steps are done; the learning diagram is unaffected.
 
 Play Integrity ([spec 42](42-play-integrity.md), approved, not built): the `play` build asks
 Google Play services on the phone for a standard integrity token and sends it in a header
