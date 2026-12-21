@@ -12,7 +12,7 @@ enum class IntegrityAction(val wire: String) {
     AI_REQUEST("ai_request"),
     /** Every voucher redemption, `POST /api/credits/vouchers/redeem`. */
     VOUCHER_REDEEM("voucher_redeem"),
-    /** Reserved for Play Billing purchase verification (PI-40); nothing sends it yet. */
+    /** Every Play Billing purchase send, `POST /api/credits/play/purchases` (BL-61). */
     PLAY_PURCHASE("play_purchase"),
 }
 
@@ -85,12 +85,24 @@ object IntegrityRequestHash {
     /** Lowercase hex SHA-256 of `ahaarly-integrity-v1|<action>|<lowercase uuid>`, or null when not a UUID. */
     fun compute(action: IntegrityAction, requestId: String?): String? {
         if (requestId == null || !uuid.matches(requestId)) return null
-        val input = "$PREFIX|${action.wire}|${requestId.lowercase()}"
-        return MessageDigest.getInstance("SHA-256").digest(input.encodeToByteArray())
-            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return sha256Hex("$PREFIX|${action.wire}|${requestId.lowercase()}")
     }
 
     fun isUuid(value: String?): Boolean = value != null && uuid.matches(value)
+
+    /**
+     * BL-61: a purchase binds its token, not a UUID: lowercase hex SHA-256 of
+     * `ahaarly-integrity-v1|play_purchase|<purchaseToken>` (the token exactly as given), or null for
+     * an empty token.
+     */
+    fun computeForPurchase(purchaseToken: String?): String? {
+        if (purchaseToken.isNullOrEmpty()) return null
+        return sha256Hex("$PREFIX|${IntegrityAction.PLAY_PURCHASE.wire}|$purchaseToken")
+    }
+
+    private fun sha256Hex(input: String): String =
+        MessageDigest.getInstance("SHA-256").digest(input.encodeToByteArray())
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
 /** PI-13: the error code sent in `Ahaarly-Integrity-Error`. */

@@ -50,6 +50,12 @@ interface IntegrityGate {
 
     fun begin(action: IntegrityAction, requestId: String?): IntegrityAttempt
 
+    /**
+     * BL-61: action `play_purchase`, bound to the purchase token (`IntegrityRequestHash.computeForPurchase`).
+     * A gate that does not request tokens adds nothing.
+     */
+    fun beginPurchase(purchaseToken: String): IntegrityAttempt = IntegrityAttempt.None
+
     /** The `site` flavor, and tests: never requests a token, never sends a header (PI-01). */
     object None : IntegrityGate {
         override val enabled: Boolean = false
@@ -159,11 +165,18 @@ class IntegrityTokens(
     }
 
     /** PI-13 1: starts the token request now, in parallel with the rest of the request's preparation. */
-    override fun begin(action: IntegrityAction, requestId: String?): IntegrityAttempt {
+    override fun begin(action: IntegrityAction, requestId: String?): IntegrityAttempt =
+        start(action) { IntegrityRequestHash.compute(action, requestId) }
+
+    /** BL-61: the same as [begin], with the purchase token as the bound value and the purchase wait. */
+    override fun beginPurchase(purchaseToken: String): IntegrityAttempt =
+        start(IntegrityAction.PLAY_PURCHASE) { IntegrityRequestHash.computeForPurchase(purchaseToken) }
+
+    private inline fun start(action: IntegrityAction, requestHash: () -> String?): IntegrityAttempt {
         val on = synchronized(lock) { config as? IntegrityConfig.On } ?: return IntegrityAttempt.None
         val startedAt = elapsedMs()
         val budget = on.waitMs(action)
-        val hash = IntegrityRequestHash.compute(action, requestId)
+        val hash = requestHash()
             ?: return Settled(IntegrityResult.Error(IntegrityErrorCode.UNKNOWN))
         // A provider 6 hours old, or none after the gap, is prepared in the background (PI-11).
         maybePrepare()
