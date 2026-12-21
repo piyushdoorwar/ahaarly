@@ -1,6 +1,10 @@
 # 42 Play Integrity (log-only)
 
-Status: Approved 2026-12-21 (PI-01..PI-53; PI-03 and PI-40 updated the same day for purchases, spec 43). Not built. Answers PL-Q22. Every value marked
+Status: Approved 2026-12-21 (PI-01..PI-53; PI-03 and PI-40 updated the same day for purchases,
+spec 43; gaps found while building resolved the same day, `decisions.md` 2026-12-21 "Play
+Integrity build clarifications"). Built 2026-12-21 in the app, server, deploy wiring and
+diagrams; CI pending; operator setup (I1..I8) and phone acceptance pending. Answers PL-Q22.
+Every value marked
 **Default** is the product owner's choice and the operator's to overrule (`decisions.md`
 2026-12-21).
 
@@ -85,70 +89,134 @@ read from this machine; see PI-26 and the operator checklist.
   - `PlayIntegrity:ServiceAccountJson`, a secret: the JSON key of the decoding service
     account (PI-26);
   - `PlayIntegrity:CloudProjectNumber`, not secret: the number of the Google Cloud project
-    linked to the app in Play Console (digits only).
-  Four values are versioned admin settings with a required reason, stored like HA-35:
+    linked to the app in Play Console.
+  Five values are versioned admin settings with a required reason, stored in their own
+  versioned table `credits.integrity_settings_versions` (one row per saved version, the
+  newest is in force) and written to the admin audit log with operator, time and reason, as
+  HA-35:
 
-  | Setting | Default |
-  |---|---|
-  | Integrity mode | `log` (the other value is `off`) |
-  | Decodes per account per IST day | 100 |
-  | Decodes for the whole service per IST day | 8,000 |
-  | Token wait for AI requests | 800 ms |
-  | Token wait for voucher redemption | 2,000 ms |
+  | Setting | Default | Editor accepts |
+  |---|---|---|
+  | Integrity mode | `log` | `log` or `off` |
+  | Decodes per account per IST day | 100 | whole number 0 to 10,000 |
+  | Decodes for the whole service per IST day | 8,000 | whole number 0 to 1,000,000 |
+  | Token wait for AI requests | 800 ms | whole number 100 to 3,000 |
+  | Token wait for voucher redemption | 2,000 ms | whole number 100 to 3,000 |
 
-  The service is **configured** when both VM values are present and the project number is
-  1 to 20 digits. The **effective state** is: `off` when the mode is `off`; `not_configured`
-  when the mode is `log` and the service is not configured; `logging` otherwise. Admin shows
-  it (PI-30). Changing any of these applies within 5 minutes without a deployment.
-  *(test: each combination of mode and the two VM values gives the stated effective state)*
+  The editor ranges are **Defaults**. A value outside its range, a non-integer or an empty
+  reason is refused with a field error and saves nothing. Before any version is saved, the
+  defaults above are in force. The wait for purchases is a spec 43 setting (BL-05, BL-60),
+  not one of these five.
+
+  **Valid project number** (**Default**, one rule for both sides): a string of 1 to 18
+  ASCII digits, no sign, no spaces, first digit not `0` (so the value is greater than zero).
+  Real Cloud project numbers are 12 digits; 18 digits always fits a signed 64-bit integer.
+  The server applies this rule to `PlayIntegrity:CloudProjectNumber` after trimming
+  surrounding whitespace from the VM value; anything else counts as missing.
+
+  The service is **configured** when the service account JSON parses with a `client_email`
+  and a `private_key` and the project number is valid. The **effective state** is: `off`
+  when the mode is `off`; `not_configured` when the mode is `log` and the service is not
+  configured; `logging` otherwise. Admin shows it (PI-30).
+
+  **How a change takes effect.** The request path (PI-20) reads the mode from an in-memory
+  cache, never from the database per request. The cache is reloaded at least once a minute
+  and at once when an admin saves a new version on the same API process. Until the first
+  load completes after the API starts, the request path assumes `log` and captures; the
+  worker checks the loaded mode before it handles each item and drops the item, storing
+  nothing, when the loaded mode is `off`. The budgets are read by the worker from the same
+  cache. The waits reach the app with its next credits summary (PI-06). No deployment is
+  needed for any change.
+  *(test: each combination of mode and the two VM values gives the stated effective state;
+  project numbers `1`, `123456789012` and 18 nines are valid; empty, `0`, `0123`, `-5`,
+  `+5`, `12a`, 19 digits and 20 digits are not; each editor bound and one past it; an item
+  captured before the first load is dropped by the worker when the loaded mode is `off`)*
 - PI-06 **The app learns the configuration from the credits summary.** `GET /api/credits`
   (HA-15) adds `integrity`: when the effective state is `logging` it is
-  `{"cloudProjectNumber": "<digits>", "aiWaitMs": <int>, "voucherWaitMs": <int>}`;
-  otherwise it is `null`. The app keeps it with the summary it already remembers (NV-12a).
+  `{"cloudProjectNumber": "<digits>", "aiWaitMs": <int>, "voucherWaitMs": <int>}`, the
+  number as a JSON string, plus `"purchaseWaitMs": <int>` once spec 43 is built (BL-07,
+  BL-60); otherwise it is `null`. The app keeps it with the summary it already remembers (NV-12a).
   A `play` build requests tokens only while the last summary it has (fresh or remembered)
   holds a non-null `integrity`. With no summary ever loaded, it requests none.
   *(test: summary with and without `integrity` for each effective state)*
 - PI-07 **Config parsing in `core/`.** `IntegrityConfig.fromSummary(json)` returns `Off`
-  when `integrity` is missing, `null`, or has a `cloudProjectNumber` that is not 1 to 20
-  digits; otherwise `On(cloudProjectNumber: Long, aiWaitMs, voucherWaitMs)`, with each wait
-  clamped to 100..3,000 ms and a missing or non-integer wait replaced by its default (800 and
-  2,000). *(test: missing, null, empty number, letters in number, 21 digits, wait 0 becomes
-  100, wait 10,000 becomes 3,000, missing wait becomes default)*
+  when `integrity` is missing, `null`, not an object, or its `cloudProjectNumber` is not a
+  JSON string holding a valid project number (PI-05: 1 to 18 digits, no sign, first digit
+  not `0`). A JSON number in `cloudProjectNumber` (for example `123456789012` without
+  quotes) is `Off`. Otherwise it returns `On(cloudProjectNumber: Long, aiWaitMs,
+  voucherWaitMs, purchaseWaitMs)`, with each wait clamped to 100..3,000 ms and a missing or
+  non-integer wait (including a JSON string such as `"800"`) replaced by its default (800,
+  2,000 and 2,000; `purchaseWaitMs` is BL-60). The server sends the number as a string, the
+  same digits as the VM value after trimming. *(test: missing, null, empty string, letters,
+  a leading zero, a sign, 19 digits, a JSON number, `"123456789012"` gives `On`, wait 0
+  becomes 100, wait 10,000 becomes 3,000, missing wait becomes default, `purchaseWaitMs`
+  missing becomes 2,000)*
 
 ## App (play flavor)
 
-- PI-10 **Warm-up.** When the configuration turns `On` (at app start from the remembered
-  summary, or when a summary refresh first returns it), the app prepares a standard token
-  provider in the background with the configured Cloud project number. Preparing never runs
-  on the main thread and never delays the first screen. When the configuration turns `Off`,
-  the app drops the provider and stops requesting tokens. *(test: a fake provider source
-  sees one prepare after an `On` summary and none after an `Off` one)*
+- PI-10 **Warm-up and configuration changes.** When the configuration turns `On` (at app
+  start from the remembered summary, or when a summary refresh first returns it), the app
+  prepares a standard token provider in the background with the configured Cloud project
+  number. Preparing never runs on the main thread and never delays the first screen. When
+  the configuration turns `Off`, the app drops the provider and stops requesting tokens.
+  A **configuration change** is a summary whose configuration differs from the one in use:
+  - a different Cloud project number, or `Off` followed later by `On`: the app drops any
+    held provider and clears the consecutive transient failures, the non-retryable stop and
+    the time of the last prepare attempt, so PI-11 allows a prepare at once; the count of
+    prepare attempts in the current IST day is kept;
+  - only the waits differ (same project number, still `On`): the held provider and all
+    prepare state are kept; the new waits apply to the next action.
+  **When the app asks PI-11.** It runs the prepare policy and prepares when it says
+  `Prepare`: (a) on a configuration change and when the configuration turns `On`; (b) at the
+  start of each PI-03 action; (c) right after a provider is dropped
+  (`INTEGRITY_TOKEN_PROVIDER_INVALID`, PI-13); (d) when a transient-retry timer (PI-11 rule
+  3) fires. Only transient retries use timers. The 6-hour refresh (rule 6) and any prepare
+  that PI-11 refuses at (c) happen at the next action start; the app runs no other
+  background timer for integrity. *(test: a fake provider source sees one prepare after an
+  `On` summary and none after an `Off` one; a new project number prepares at once even
+  within 60 seconds of the last attempt and keeps the day count; a waits-only change
+  prepares nothing; a provider 6 hours old is refreshed at the next action, not before)*
 - PI-11 **Prepare policy in `core/`.** `IntegrityPreparePolicy.decide(now, state)` returns
   `Prepare` or `Wait`. `state` holds: whether a provider is held, whether a prepare is in
   flight, the time of the last prepare attempt, the number of prepare attempts in the current
-  IST day, the consecutive transient failures, and the provider's age. Rules, in order:
+  IST day, the consecutive transient failures, whether a non-retryable failure has stopped
+  preparing, and the provider's age. Rules, in order:
   1. a prepare in flight: `Wait`;
   2. 10 prepare attempts already this IST day: `Wait` (**Default**, well inside Google's 5 a
      minute per instance and the 10,000 a day shared limit);
-  3. after a transient failure (PI-13), the next attempt waits 5, then 10, then 20 seconds
-     after the previous attempt; after three consecutive transient failures, `Wait` until the
-     app process restarts or the configuration changes (Google's background retry schedule,
-     error-codes page);
-  4. after a non-retryable failure (PI-13), `Wait` until the app process restarts or the
-     configuration changes;
+  3. after consecutive transient failures (PI-13): after the 1st, the next attempt is
+     allowed 5 seconds after the time of the last prepare attempt; after the 2nd, 10 seconds; after
+     the 3rd, 20 seconds; after the 4th, `Wait` until the app process restarts or a
+     configuration change (PI-10) clears it (Google's background retry schedule,
+     error-codes page). Before its delay has passed, `Wait`; once it has passed, `Prepare`
+     (also when a failed refresh left the older provider in use). These delays replace rule 5's
+     60-second gap while there are consecutive transient failures; a successful prepare
+     resets the count to 0;
+  4. after a non-retryable failure (PI-13), `Wait` until the app process restarts or a
+     configuration change clears it;
   5. no provider held and at least 60 seconds since the last attempt (or no attempt yet):
      `Prepare`;
   6. a provider held that is 6 hours old or older, and at least 60 seconds since the last
      attempt: `Prepare` (refresh, **Default**; Google advises re-preparing periodically but
      gives no lifetime); the old provider stays in use until the new one is ready;
   7. otherwise `Wait`.
-  The day count resets at midnight IST (the calendar day, not the 04:00 food day).
-  *(test: one case per rule, including the 5/10/20 s steps and the midnight IST reset)*
+  Every prepare attempt, whatever its result, counts toward rule 2 and sets the time of the
+  last attempt. The day count resets at midnight IST (the calendar day, not the 04:00 food
+  day). *(test: one case per rule, including: 4.9 s after the 1st transient failure `Wait`
+  and 5 s `Prepare`; 10 s after the 2nd; 20 s after the 3rd; after the 4th `Wait` at any
+  later time; a transient retry at 5 s is allowed although less than 60 s have passed; the
+  midnight IST reset)*
 - PI-12 **Request hash in `core/`.** `IntegrityRequestHash.compute(action, requestId)`
   returns the lowercase hexadecimal SHA-256 (64 characters) of the UTF-8 bytes of
   `ahaarly-integrity-v1|<action wire value>|<requestId>`, where `requestId` is the request's
-  UUID written in lowercase with hyphens. It returns `null` when `requestId` is not a UUID.
-  Input case does not matter (an upper-case UUID gives the same hash). The hash holds no
+  UUID written in lowercase with hyphens. This function and the UUID rule apply to
+  `ai_request` and `voucher_redeem` only; `play_purchase` binds to the purchase token instead
+  (BL-61, PI-40). A **UUID** here is exactly the 36-character hyphenated form
+  `8-4-4-4-12` of hexadecimal digits, in any letter case, with no other characters. Braces
+  (`{...}`), the 32-digit form without hyphens, a `urn:uuid:` prefix, and leading or
+  trailing spaces are not UUIDs: the app's function returns `null`, and the server treats
+  the id as unusable (outcome `no_request_id`, PI-22). Version and variant digits are not
+  checked. Input case does not matter (an upper-case UUID gives the same hash). The hash holds no
   voucher code, account id, email, prompt or other personal data. The server computes the
   same function (PI-22) and both sides test the same vectors: *(test)*
 
@@ -159,6 +227,9 @@ read from this machine; see PI-26 and the operator checklist.
   | `voucher_redeem` | `3f2b8c1e-5d4a-4e7b-9c0d-1a2b3c4d5e6f` | `84899424662fb0a6e515dd200308472578e47a82a3863cbb97d060799699fcf1` |
   | `ai_request` | `00000000-0000-4000-8000-000000000001` | `fc8e732bc9c09f7634e0be29d522ee9ec197b9e4c1238c3319c3a15cecebe1c2` |
   | `ai_request` | `not-a-uuid` | `null` |
+  | `ai_request` | `{3f2b8c1e-5d4a-4e7b-9c0d-1a2b3c4d5e6f}` | `null` |
+  | `ai_request` | `3f2b8c1e5d4a4e7b9c0d1a2b3c4d5e6f` | `null` |
+  | `ai_request` | ` 3f2b8c1e-5d4a-4e7b-9c0d-1a2b3c4d5e6f` (leading space) | `null` |
 
   The request id is the one the server already sees: `Ahaarly-Request-Id` for an AI request
   (HA-10, one per HTTP attempt), and `Idempotency-Key` for a voucher redemption (HA-84). With
@@ -187,7 +258,14 @@ read from this machine; see PI-26 and the operator checklist.
   - `TIMEOUT` when the wait ended first;
   - `PROVIDER_NOT_READY` when no provider is held and none is being prepared (for example the
     prepare policy is waiting);
-  - `UNKNOWN` for any other failure.
+  - `UNKNOWN` for any other failure, including: an `ai_request` or `voucher_redeem` whose
+    request id is not a UUID (PI-12 gives `null`, so no token is requested and `Ms` is 0);
+    and a token that arrived in time but that the app's HTTP client refuses as a header
+    value (the token is discarded and the error header sent instead).
+  When no provider is held and a prepare is in flight or starts at the action (PI-10 (b)),
+  the action waits for that prepare and then the token within the same wait. If that
+  prepare fails before the wait ends, the header carries that prepare's Play error code
+  (for example `NETWORK_ERROR`), not `PROVIDER_NOT_READY`; if the wait ends first, `TIMEOUT`.
   `IntegrityErrorCode.normalise(raw)` in `core/` maps a raw name to the header value: a name
   that matches `[A-Z0-9_]{1,64}` passes unchanged; anything else, including an empty or null
   value, becomes `UNKNOWN`. *(test)*
@@ -205,7 +283,8 @@ read from this machine; see PI-26 and the operator checklist.
   *(test)*
 - PI-15 **Nothing about the token is kept or shown.** The app does not store the token, the
   provider or verdicts in Room, DataStore, backups, Drive sync, telemetry, crash reports or
-  logs; it holds them in memory only. No screen, label or setting mentions integrity.
+  logs; it holds them in memory only. No screen, label or setting mentions integrity,
+  except the in-app privacy page, which carries the PI-51 section.
   Diagnostics and usage telemetry (spec 21) gets nothing new. **Default.**
 
 ## Server
@@ -226,16 +305,24 @@ read from this machine; see PI-26 and the operator checklist.
   - `ClientError(code, waitedMs)`: one `Ahaarly-Integrity-Error` value matching
     `[A-Z0-9_]{1,64}` and no token;
   - `Absent`: neither header;
-  - `Malformed(reason)`: both headers, a repeated header, an empty value, a token over
-    16,384 characters (reason `token_too_large`) or with other characters, or an error code
-    that does not match.
-  `waitedMs` is the `Ahaarly-Integrity-Ms` integer when it is 0 to 60,000, otherwise null.
-  The 16,384-character cap is a **Default** (PI-Q4). *(test: one case per branch)*
+  - `Malformed(reason)`, with exactly one of these reason codes, checked in this order:
+    `both_headers` (a token and an error header are both present), `repeated_header` (the
+    token or the error header appears more than once, or one header holds a comma-joined
+    list), `empty_value` (the token or error header is present with an empty value),
+    `token_too_large` (a token over 16,384 characters), `token_characters` (a token with a
+    character outside the set above), `error_code` (an error value that does not match
+    `[A-Z0-9_]{1,64}`).
+  `waitedMs` is the `Ahaarly-Integrity-Ms` value when it appears exactly once and is plain
+  ASCII digits only (no sign, no spaces, no decimal point) with a value from 0 to 60,000;
+  otherwise it is null. So `250` gives 250; `+250`, ` 250`, `250.0`, `-1`, `60001`, an
+  empty value and a repeated `Ms` header give null. A null `waitedMs` never makes the read
+  `Malformed`. The 16,384-character cap is a **Default** (PI-Q4). *(test: one case per
+  branch and per reason code, and each `Ms` example above)*
 - PI-22 **Decode worker.** A background worker takes capture items from the queue (capacity
   1,000, **Default**) and handles each one; at most 2 decodes run at a time (**Default**).
   For each item it works out the request id (the AI request's `Ahaarly-Request-Id`, or the
-  redemption's `Idempotency-Key`, else the body's `requestId`) and the expected hash
-  (PI-12), then decides:
+  redemption's `Idempotency-Key`, else the body's `requestId`; usable only when it is a UUID
+  by PI-12's rule) and the expected hash (PI-12; for `play_purchase`, BL-61), then decides:
   1. `Absent`, `ClientError` or `Malformed`: store the record (PI-24) with outcome
      `absent`, `client_error` or `malformed`, no decode;
   2. no usable request id: outcome `no_request_id`, no decode;
@@ -244,10 +331,19 @@ read from this machine; see PI-26 and the operator checklist.
   5. budget (PI-23) says skip: outcome `budget_account` or `budget_global`, no decode;
   6. otherwise call Google's `decodeIntegrityToken` for package `com.piyushdoorwar.ahaarly`
      with a 10-second timeout, once. The token is never decoded twice and a failed decode is
-     never retried (a second decode returns blanked verdicts). A Google answer other than
-     success, or no answer in time, gives outcome `decode_failed` with Google's HTTP status
-     (or 0 for none). A `401`, `403` or `429` from Google also pauses decoding for 15
-     minutes (**Default**) and is shown in admin. A success is summarised by PI-23a.
+     never retried (a second decode returns blanked verdicts). Outcome `decode_failed`,
+     with the stored Google HTTP status, when: Google answers with a non-2xx status (that
+     status); Google answers 2xx but the body is not JSON or has no `tokenPayloadExternal`
+     object (that 2xx status); or there is no answer within 10 seconds, the connection
+     fails, or an access token cannot be obtained (status 0). A `401`, `403` or `429` from
+     Google also pauses decoding for 15 minutes (**Default**) and is shown in admin. A 2xx
+     with a `tokenPayloadExternal` object is a success and is summarised by PI-23a.
+  The pause, the time and status of the last Google error, the time of the last successful
+  decode and the dropped-items counter are held in the API's memory only: they are not
+  stored, and an API restart clears them (no pause, no last error, no last success shown
+  until the next decode). Because up to 2 decodes run at once, the budget check (PI-23) of
+  one item can run before another in-flight decode is counted, so a day's decodes may
+  exceed a budget by at most 1 (concurrency minus 1); this is accepted.
   When the queue is full, the item is dropped and an in-process counter of dropped items
   (since the API started) goes up; nothing else happens. The worker never affects the
   request, its charge or its answer. *(test: with a fake decoder, one case per step; a 403
@@ -279,6 +375,13 @@ read from this machine; see PI-26 and the operator checklist.
   6. `device_basic_only`: it holds `MEETS_BASIC_INTEGRITY` but not `MEETS_DEVICE_INTEGRITY`;
   7. `unlicensed`: `accountDetails.appLicensingVerdict` is not `LICENSED`;
   8. `pass`.
+  **Field types.** Google sends its 64-bit integer fields (`requestDetails.timestampMillis`,
+  `appIntegrity.versionCode`) as JSON strings of digits; the server accepts either a JSON
+  string of digits or a JSON integer for them. Any field of the wrong JSON type (for example
+  a number where a string is expected, an object where a list is expected, or a string that
+  is not digits for an integer field) is treated as missing, with the result the rules
+  above give for missing. **Device labels** are stored only when each matches
+  `[A-Z0-9_]{1,64}`; others are dropped; at most the first 8 matching labels are stored.
   Fields the server does not know (new verdicts Google adds, or optional ones the operator
   turns on in Play Console) are ignored, never an error (Play Console response changes
   "take effect immediately"). `testingDetails.isTestingResponse` true is kept as a flag on
@@ -325,15 +428,20 @@ Nothing in admin ever shows a token or a request hash.
   card**. It shows: effective state (**Logging**, **Off**, or **Not configured** with what is
   missing: "Service account key", "Cloud project number", or both); key set or not and the
   service account name; Cloud project number; last successful decode time; last Google error
-  (status and time); "Decoding paused until" when paused; items dropped since the API
-  started; today's decodes against the service budget. An editor for the PI-05 admin
-  settings creates a new version with a required reason, as HA-35. *(test: each effective
+  (status and time); "Decoding paused until" when paused (these three and the dropped count
+  are in memory and reset on an API restart, PI-22); items dropped since the API
+  started; today's decodes against the service budget. An editor for the five PI-05 admin
+  settings creates a new version with a required reason, as HA-35, within the PI-05 ranges. *(test: each effective
   state renders its label)*
 - PI-31 **User detail (HA-63).** A section **Integrity checks** shows, for the last 30 days,
   counts by action and outcome, and the latest 20 records: time (IST), action, outcome,
   app recognition, device labels, licensing, activity level, version code, app wait ms and a
   "Test response" mark when the testing flag is set. Empty state: "No integrity checks in the
-  last 30 days." *(test)*
+  last 30 days." Times and day boundaries in this section, in the Integrity tab (PI-30) and
+  in PI-32 are in IST and labelled "IST" (for example the column header **Time (IST)**),
+  because the decode budgets and day counts are IST days; the rest of admin keeps its own
+  time zone. **Default.** *(test: a record received at 2026-12-20 19:00 UTC shows as
+  2026-12-21 00:30 IST and counts in the 2026-12-21 IST day)*
 - PI-32 **Service overview (HA-64).** Per IST day: captures, decodes, counts by outcome,
   budget skips, decode failures, and accounts with at least one `pass`. Read-only. *(test)*
 
@@ -343,9 +451,11 @@ Nothing in admin ever shows a token or a request hash.
   /api/credits/play/purchases` carries the integrity headers with action `play_purchase`,
   captured and decoded as here, still log-only. The bound value is the purchase token, not a
   UUID: `requestHash` = SHA-256 hex of `ahaarly-integrity-v1|play_purchase|<purchaseToken>`
-  (BL-61). The wait budget is a fifth admin setting, **Token wait for purchases**, default
-  2,000 ms, returned as `integrity.purchaseWaitMs` and parsed by PI-07 like the other waits
-  (BL-60). Integrity records for purchases keep the purchase's token hash instead of a request
+  (BL-61); PI-12's UUID rule does not apply to it. The wait budget is the spec 43 admin
+  setting **Token wait for purchases** (BL-05), default 2,000 ms, stored with the Play
+  Billing settings and not in `credits.integrity_settings_versions`, returned as
+  `integrity.purchaseWaitMs` whenever `integrity` is not null and parsed by PI-07 like the
+  other waits (BL-60). Integrity records for purchases keep the purchase's token hash instead of a request
   id (BL-61). Built with spec 43, not under this spec.
 
 ## Terms, privacy, Data safety and architecture

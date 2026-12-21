@@ -3319,3 +3319,62 @@ grouped numbers (CG-13, CG-14, CG-16).
   BL-73. Architecture impact (ARCH-01): new flows to Google Play billing, the Play Developer
   API and from Pub/Sub, new secrets, tables and background jobs; platform diagram, SVG, README
   and spec 01 (BL-80).
+
+## 2026-12-21 Play Integrity build clarifications (spec 42)
+
+Gaps and contradictions found by the developers and a spec-only tester while building spec 42,
+resolved by the product owner. Each is a **Default** the operator can overrule.
+
+- **Project number (PI-05, PI-07).** One rule for both sides: a JSON string of 1 to 18
+  digits, no sign, first digit not zero. Why: the app holds it as a signed 64-bit integer
+  (19 digits at most, and not every 19-digit string fits), real numbers are 12 digits, and
+  one rule removes the 19-versus-20 mismatch. A JSON number is `Off`, so a server or proxy
+  that turns the string into a float cannot silently change the digits. Changes the built
+  code: the server accepted 1 to 20 digits and the app 1 to 19.
+- **Transient prepare retries (PI-11 rule 3).** Retries after the 1st, 2nd and 3rd
+  consecutive transient failure wait 5, 10 and 20 s; after the 4th the app waits until a
+  restart or configuration change. These waits replace the 60 s gap. Matches the build and
+  Google's 5/10/20 s retry schedule (error-codes page); the old "stop after three" wording
+  contradicted the three listed waits.
+- **Configuration change and when prepares run (PI-10).** A new project number, or `Off`
+  then `On`, clears failure state and the last-attempt time and keeps the IST day count (the
+  daily cap still protects Google's quota); a waits-only change keeps the provider. Only
+  transient retries use timers; the 6-hour refresh and the re-prepare after a dropped
+  provider happen at the next action. Why: no background work when the user is idle, and the
+  next action is when a token is needed. Matches the build.
+- **UUID form (PI-12).** Only the hyphenated 36-character form, any case. Braces, no
+  hyphens, `urn:uuid:` or spaces are not UUIDs (app `null`, server `no_request_id`). Applies
+  to `ai_request` and `voucher_redeem`; purchases bind to the purchase token (BL-61).
+  Matches the build.
+- **Error code for an unusable id or a refused token header (PI-13): `UNKNOWN`.** Neither
+  happens with the app's own UUIDs and a valid Play token, so a new code would be noise. A
+  prepare that fails during the action's wait reports its own Play code. Matches the build.
+- **Privacy page exemption (PI-15).** The in-app privacy page carries the PI-51 section; it
+  is the one screen that mentions integrity. PI-15 contradicted PI-51.
+- **Malformed reasons and `Ms` (PI-21).** Reason codes `both_headers`, `repeated_header`,
+  `empty_value`, `token_too_large`, `token_characters`, `error_code`; `Ms` valid only as plain
+  digits 0 to 60,000, once. Matches the build.
+- **Verdict field types (PI-23a).** Google's REST JSON encodes int64 fields as strings
+  (protobuf JSON mapping), so string or number is accepted; a wrong type counts as missing.
+  Device labels: at most 8 stored, each `[A-Z0-9_]{1,64}`. Matches the build.
+- **Decode failures and in-memory state (PI-22).** A 2xx without `tokenPayloadExternal` is
+  `decode_failed` with that status; timeout, network or access-token failure is status 0.
+  Up to 1 decode over budget is accepted from the two concurrent decodes, which is cheaper
+  than a lock for a log-only signal. Pause, last success and last error live in memory and
+  reset on restart. Matches the build.
+- **Admin settings (PI-05).** Editor ranges: waits 100 to 3,000 ms (the same as the app's
+  clamp), per-account decodes 0 to 10,000, service decodes 0 to 1,000,000. Own versioned
+  table `credits.integrity_settings_versions`, audited like HA-35. The request path reads a
+  cached mode refreshed at least every minute and at once on save; before the first load it
+  assumes `log` and the worker drops items when the loaded mode is `off`. Why: no database
+  call on the request path (PI-20), and no capture is stored against an `off` setting.
+  Replaces "within 5 minutes" with "within a minute". Matches the build.
+- **Admin time zone (PI-30..PI-32): IST, labelled.** Budgets and day counts are IST days, so
+  showing record times in IST keeps a record in the same day as its count; the label avoids
+  confusion with the UTC used elsewhere in admin. Alternative: UTC everywhere (rejected: a
+  record at 19:00 UTC would show on a different day from the budget day it counted in).
+- **Purchase wait (PI-07, PI-40).** `purchaseWaitMs` is parsed by PI-07 (BL-60) and is a
+  spec 43 setting (BL-05), not one of the five integrity settings.
+- Terms impact: none (no change to what is collected, kept or shown to users; PI-50 stands).
+  Architecture impact (ARCH-01): none beyond PI-53 (the settings table is inside the existing
+  `credits` schema and the in-memory cache is inside the API).
