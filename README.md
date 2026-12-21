@@ -70,6 +70,7 @@ flowchart TB
     User --> UI
     UI <-->|"play flavor only · In-App Updates API · every new version is a required immediate update · nothing sent to Ahaarly"| PlayUpdate["Google Play on the phone"]
     Core -.->|"play flavor only · Play Integrity standard token per hosted AI request / voucher redemption (PI-01..PI-03) · log-only, only while the credits summary says logging"| PlayServices["Google Play services on the phone · Play Integrity"]
+    UI -.->|"play flavor only · Play Billing Library · Buy credits sheet and Google's purchase screen · shown only while the credits summary carries playBilling (spec 43)"| PlayBuy["Google Play billing on the phone"]
     Core <-->|"Permissioned reads and confirmed writes"| HC["Android Health Connect"]
     UI <-->|"Google identity"| Google["Google sign-in"]
     Sync <-->|"Opt-in segments, snapshots and photos"| Drive["User's Google Drive appDataFolder"]
@@ -90,7 +91,7 @@ flowchart TB
     Core <-->|"Session-authenticated account / catalog APIs"| Edge
     UI -->|"POST /api/v1/auth/nonce before Google sign-in, also web delete-account page"| Edge
     MailRt -->|"Forward inbound mail"| Mailbox
-    UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes deployed, hosted AI paused until the key is set · play flavor adds Ahaarly-Integrity-* headers (PI-13)"| Edge
+    UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes deployed, hosted AI paused until the key is set · play flavor adds Ahaarly-Integrity-* headers (PI-13) · play flavor posts purchase tokens to /api/credits/play/purchases (BL-30)"| Edge
     UI -->|"Explicit reply reports"| Edge
     UI -->|"Scrubbed app diagnostics and anonymous AI summaries"| Worker
     Visitor --> Edge
@@ -104,6 +105,7 @@ flowchart TB
         Catalog["Barcode lookup · reviewed catalog and draft intake"]
         Admin["Protected admin · catalog review / accounts / reports / MCP"]
         HostedAI["Hosted AI / credits · deployed, paused until the hosted key is set (spec 24)"]
+        Billing["Play Billing · purchase verify / grant / consume · RTDN worker, retry job, daily voided poll · not configured until the operator steps (spec 43)"]
         Integrity["Play Integrity capture · bounded in-process queue (1,000) · decode worker (2 at a time) · log-only, never blocks or charges (spec 42)"]
         PG[("PostgreSQL 17 · identity and catalog schemas · sealed operator AI keys / AI check records")]
         Tunnel --> API
@@ -118,6 +120,8 @@ flowchart TB
         HostedAI -.->|"Credits schema: ledger, rate card, vouchers · deployed"| PG
         HostedAI -.->|"Capture integrity headers without waiting (PI-20)"| Integrity
         Integrity -.->|"credits.integrity_checks · verdict summary only, no token or hash · 90-day retention, deleted with the account"| PG
+        HostedAI -.->|"Purchase submissions and RTDN (BL-30, BL-40)"| Billing
+        Billing -.->|"credits.play_purchases (token hash, token AES-GCM ciphertext until done), play_events, play_account_refs, play lots in the ledger · deleted with the account / FY+8 retention"| PG
     end
 
     Edge -->|"Public and app API routes"| Tunnel
@@ -126,7 +130,8 @@ flowchart TB
     Admin -.->|"Admin-only AI check · product data only · operator key (setup pending)"| Claude
     Core -.->|"Implemented in Android · Ahaarly session; route deployed, paused until the hosted key is set"| Edge
     HostedAI -.->|"Streaming proxy · 504 on upstream timeout · Ahaarly key; paused until the key is set"| Claude
-    HostedAI -.->|"Planned phase 2 · verify and consume Play purchases"| PlayBilling["Google Play Billing"]
+    Billing -.->|"Google Play Developer API · productsv2 get, products consume, orders get, voidedpurchases list · billing service account key (VM secret) · not configured until the operator adds the key and billing secret"| PlayBilling["Google Play Developer API"]
+    PubSub["Google Cloud Pub/Sub · push subscription · Play real-time developer notifications"] -.->|"POST /api/play/rtdn · new trust boundary · Google-signed OIDC token (audience, push account email) checked before anything is read (BL-40)"| Edge
     Integrity -.->|"decodeIntegrityToken · service account key (VM secret) · log-only · not configured until the operator adds the key and Cloud project number"| PlayIntegrityAPI["Google Play Integrity API"]
     API -->|"Authenticated backend / VM / DB metrics"| Worker
     Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
@@ -174,10 +179,10 @@ flowchart TB
     class Google,Drive google
     class Edge,Access,Worker,Engine,Logs,Tunnel,MailRt cloudflare
     class SSM aws
-    class API,Identity,Catalog,Admin,Caches,Integrity dotnet
+    class API,Identity,Catalog,Admin,Caches,Integrity,Billing dotnet
     class PG postgres
     class Releases,GHCR github
-    class Play,PlayUpdate,PlayServices,PlayIntegrityAPI google
+    class Play,PlayUpdate,PlayServices,PlayIntegrityAPI,PlayBuy,PlayBilling,PubSub google
     class Actions actions
     class Grafana grafana
     class S3 storage
@@ -219,6 +224,20 @@ budgets, and stores only the verdict summary in `credits.integrity_checks` (90 d
 the account). Nothing is blocked, limited or charged on a verdict. Decoding needs the optional VM
 secret `PlayIntegrity:ServiceAccountJson` and `PlayIntegrity:CloudProjectNumber`; until the
 operator sets them, admin and the API report `not_configured`.
+**Play Billing (spec 43, credit packs).** The `play` flavor sells one-time credit packs through
+Google Play billing, only while the credits summary carries `playBilling`; the `site` flavor never
+does. The phone posts each purchase token to `POST /api/credits/play/purchases`; the API
+verifies it with the Google Play Developer API (`productsv2` get), grants a dated credit lot once
+per token in the ledger, then consumes it (`products` consume) and reads the price (`orders` get).
+Google Cloud Pub/Sub pushes real-time developer notifications to `/api/play/rtdn`, a new inbound
+trust boundary accepted only with a Google-signed token for the configured audience and push
+service account; a worker processes them, a retry job finishes verify, consume and price reads,
+and a daily poll of `voidedpurchases` claws back refunded credits. The token is stored only as a
+SHA-256 hash and, until the purchase is finished, as AES-256-GCM ciphertext keyed from the
+billing secret; `credits.play_account_refs` holds the per-account reference sent to Google.
+Everything needs the optional VM secrets `PlayBilling:ServiceAccountJson` and `PlayBilling:Secret`
+(plus `PlayBilling:RtdnPushEmail` for notifications); until the operator sets them and turns on
+selling in admin, no Buy credits shows and the purchase route answers `503 purchases_unavailable`.
 The release jobs run `publish_android`, `prepare_site`, `site`, `verify`, then `publish_play`
 (Play internal track, from the GitHub release assets, off unless enabled); the `production`
 environment gates the signing and Play upload jobs.
@@ -348,7 +367,8 @@ unavailable without the isolated context. There is no foreground dependency on l
 | Accounts and catalog | Google sessions, admission/waitlist, reviewed products, protected admin, MCP, reply reports and account deletion | Account/capacity and rollout checks follow the specs. |
 | Observability | Edge diagnostics, backend metrics, anonymous AI summaries, dashboard definitions | New audience/learning dashboards and live data sources require their documented acceptance; no trusted learning cohort adapter. |
 | Controlled AI improvement | Isolated draft lifecycle, offline evaluation, review, worker restrictions, retention, monitoring and guarded execution foundations | Default-off; no production learning, autonomous prompt promotion or remote registry. |
-| Hosted AI and credits | Android proxy cutover, post-reply summary refresh and HA-71 low-credit UX are implemented; backend ledger, proxy, vouchers, rate card, limits and HA-61..64 admin pages are in the repository. Not deployed or release-ready. | UI-preview alignment, deployment, live endpoint and device acceptance are pending. Phase 2 Play Billing is not built. No Redis. |
+| Hosted AI and credits | Android proxy cutover, post-reply summary refresh and HA-71 low-credit UX are implemented; backend ledger, proxy, vouchers, rate card, limits and HA-61..64 admin pages are in the repository. Not deployed or release-ready. | UI-preview alignment, deployment, live endpoint and device acceptance are pending. Play Billing is tracked in its own row. No Redis. |
+| Play Billing credit packs | Server purchase route, verify / grant / consume / price, RTDN route and worker, retry job, daily voided poll and clawback, account reference, token encryption, retention, deletion and the admin Play Billing tab (spec 43) | Not configured until the operator sets the billing key, billing secret and push email and turns on selling (checklist B1..B13). Android purchase flow and device acceptance follow spec 43. |
 | Play Integrity (log-only) | Server capture, decode worker, verdict summary, `credits.integrity_checks`, retention, deletion and the admin Integrity tab (spec 42) | Log-only; not configured until the operator sets the service account key and Cloud project number (checklist I1..I5). Play-build token requests and device acceptance follow spec 42. |
 
 ### Architecture references
