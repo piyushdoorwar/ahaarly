@@ -351,6 +351,10 @@ public sealed class PlayBillingTests
         Assert.Equal(new PlayPackSnapshot("credits_trial_30", 30, 30, true), PlayPackCatalog.ForGrant(versions, "credits_trial_30"));
         Assert.Null(PlayPackCatalog.ForGrant(versions, "credits_1000"));
         Assert.Equal(["credits_200"], PlayPackCatalog.Offered(versions).Select(p => p.ProductId));
+        // Listed but marked inactive in the active version: its values there apply, though it is not offered.
+        IReadOnlyList<PlayPackTableSnapshot> withdrawn = [.. versions, V(4, new("credits_200", 350, 60, false))];
+        Assert.Equal(new PlayPackSnapshot("credits_200", 350, 60, false), PlayPackCatalog.ForGrant(withdrawn, "credits_200"));
+        Assert.Empty(PlayPackCatalog.Offered(withdrawn));
         Assert.Equal(["credits_200", "credits_500", "credits_trial_30"],
             PlayPackCatalog.KnownProductIds(versions).Order(StringComparer.Ordinal));
     }
@@ -462,6 +466,10 @@ public sealed class PlayBillingTests
             PlayPurchaseDecision.Decide(View(reference: null), submitter, null, known));
         // 10: no reference and no submitter.
         Assert.IsType<PlayDecision.Unclaimed>(PlayPurchaseDecision.Decide(View(reference: null), null, null, known));
+        // An empty or blank reference counts as absent (rules 9 and 10, never 8).
+        Assert.Equal(new PlayDecision.Grant(submitter, "credits_200", 1, false),
+            PlayPurchaseDecision.Decide(View(reference: ""), submitter, null, known));
+        Assert.IsType<PlayDecision.Unclaimed>(PlayPurchaseDecision.Decide(View(reference: "  "), null, null, known));
     }
 
     [Fact]
@@ -479,6 +487,12 @@ public sealed class PlayBillingTests
         Assert.Null(PlayPurchaseView.Parse(Json("""{"productLineItem":[]}""")));
         Assert.Null(PlayPurchaseView.Parse(Json("""{"purchaseStateContext":{"purchaseState":1}}""")));
         Assert.False(PlayPurchaseView.Parse(PurchaseBody())!.IsTestPurchase);
+        // BL-32: a missing, null, empty or blank obfuscatedExternalAccountId is absent.
+        Assert.Null(PlayPurchaseView.Parse(PurchaseBody())!.ObfuscatedAccountId);
+        Assert.Null(PlayPurchaseView.Parse(PurchaseBody(accountRef: ""))!.ObfuscatedAccountId);
+        Assert.Null(PlayPurchaseView.Parse(PurchaseBody(accountRef: "   "))!.ObfuscatedAccountId);
+        Assert.Null(PlayPurchaseView.Parse(Json(
+            """{"purchaseStateContext":{"purchaseState":"PURCHASED"},"obfuscatedExternalAccountId":null}"""))!.ObfuscatedAccountId);
     }
 
     // ---------- BL-40, BL-41: notifications ----------
@@ -494,7 +508,12 @@ public sealed class PlayBillingTests
 
         Assert.False(RtdnTokenCheck.Validate(Good() with { Audiences = ["https://ahaarly.com/other"] }, Audience, PushEmail, now));
         Assert.False(RtdnTokenCheck.Validate(Good() with { Audiences = [] }, Audience, PushEmail, now));
-        Assert.False(RtdnTokenCheck.Validate(Good() with { Audiences = [Audience, "extra"] }, Audience, PushEmail, now));
+        // An audience list passes when it contains the configured value exactly (case and trailing slash matter).
+        Assert.True(RtdnTokenCheck.Validate(Good() with { Audiences = [Audience, "extra"] }, Audience, PushEmail, now));
+        Assert.True(RtdnTokenCheck.Validate(Good() with { Audiences = ["extra", Audience] }, Audience, PushEmail, now));
+        Assert.False(RtdnTokenCheck.Validate(Good() with { Audiences = ["extra", "other"] }, Audience, PushEmail, now));
+        Assert.False(RtdnTokenCheck.Validate(Good() with { Audiences = [Audience + "/"] }, Audience, PushEmail, now));
+        Assert.False(RtdnTokenCheck.Validate(Good() with { Audiences = [Audience.ToUpperInvariant()] }, Audience, PushEmail, now));
         Assert.False(RtdnTokenCheck.Validate(Good() with { Issuer = "https://evil.example.com" }, Audience, PushEmail, now));
         Assert.False(RtdnTokenCheck.Validate(Good() with { Issuer = null }, Audience, PushEmail, now));
         Assert.False(RtdnTokenCheck.Validate(Good() with { Email = "other@fixture-project.iam.gserviceaccount.com" }, Audience, PushEmail, now));
@@ -899,6 +918,67 @@ public sealed class PlayBillingTests
             await fixture.Jobs.RunRetryJobAsync(db, default);
         Assert.Equal(PlayPurchaseStates.Granted, (await fixture.PurchaseAsync(token)).State);
         Assert.Single(await fixture.LotsAsync(userId));
+    }
+
+    [Fact]
+    public async Task BL_38_an_abandoned_row_drops_its_token_ciphertext_in_the_same_write()
+    {
+        await using var fixture = await BillingFixture.CreateAsync();
+        var userId = await fixture.AddUserAsync();
+        var reference = await fixture.RefAsync(userId);
+
+        // Verification keeps failing: the retry after the 3-day window abandons the row and drops the token.
+        const string failing = "opaque-test-token-0012";
+        fixture.Google.Purchases[failing] = new PlayGoogleAnswer(500, null);
+        await fixture.SendAsync(failing, userId);
+        // A pending payment that never completes: the retry after the 14-day window abandons it.
+        const string pending = "opaque-test-token-0013";
+        fixture.Google.Answer(pending, PurchaseBody("PENDING", accountRef: reference));
+        await fixture.SendAsync(pending, userId);
+        Assert.NotNull((await fixture.PurchaseAsync(failing)).TokenCiphertext);
+        Assert.NotNull((await fixture.PurchaseAsync(pending)).TokenCiphertext);
+
+        fixture.Clock.Advance(TimeSpan.FromDays(3));
+        await using (var db = fixture.Db())
+            await fixture.Jobs.RunRetryJobAsync(db, default);
+        var failed = await fixture.PurchaseAsync(failing);
+        Assert.Equal(PlayPurchaseStates.Abandoned, failed.State);
+        Assert.Null(failed.TokenCiphertext);
+        Assert.Null(failed.NextAttemptAt);
+        Assert.Equal(PlayPurchaseStates.Pending, (await fixture.PurchaseAsync(pending)).State);
+
+        fixture.Clock.Advance(TimeSpan.FromDays(11));
+        await using (var db = fixture.Db())
+            await fixture.Jobs.RunRetryJobAsync(db, default);
+        var gaveUp = await fixture.PurchaseAsync(pending);
+        Assert.Equal(PlayPurchaseStates.Abandoned, gaveUp.State);
+        Assert.Null(gaveUp.TokenCiphertext);
+        Assert.Null(gaveUp.NextAttemptAt);
+
+        // The app sends the token again: the row is processed with it and grants.
+        fixture.Google.Answer(pending, PurchaseBody(accountRef: reference));
+        Assert.Equal(PlayPurchaseOutcomeKind.Granted, (await fixture.SendAsync(pending, userId)).Kind);
+        Assert.Single(await fixture.LotsAsync(userId));
+    }
+
+    [Fact]
+    public async Task BL_38_an_unclaimed_token_is_kept_for_3_days_from_first_seen()
+    {
+        await using var fixture = await BillingFixture.CreateAsync();
+        await using (var db = fixture.Db())
+        {
+            db.PlayPurchases.Add(new PlayPurchase { TokenHash = "unclaimed", ProductId = "credits_200",
+                State = PlayPurchaseStates.Unclaimed, FirstSeenAt = Start, TokenCiphertext = [1, 2, 3] });
+            await db.SaveChangesAsync();
+        }
+        await using (var db = fixture.Db())
+            await PlayBillingJobs.PurgeAsync(db, Start + TimeSpan.FromDays(3), default);
+        await using (var db = fixture.Db())
+            Assert.NotNull((await db.PlayPurchases.AsNoTracking().SingleAsync()).TokenCiphertext);
+        await using (var db = fixture.Db())
+            await PlayBillingJobs.PurgeAsync(db, Start + TimeSpan.FromDays(3) + TimeSpan.FromSeconds(1), default);
+        await using (var db = fixture.Db())
+            Assert.Null((await db.PlayPurchases.AsNoTracking().SingleAsync()).TokenCiphertext);
     }
 
     // ---------- BL-45: voids ----------
@@ -1621,6 +1701,63 @@ public sealed class PlayBillingTests
         Assert.DoesNotContain("first@example.com", entry.After!, StringComparison.Ordinal);
         Assert.DoesNotContain("second@example.com", entry.After!, StringComparison.OrdinalIgnoreCase);
         Assert.Single(await db.Audit.AsNoTracking().Where(a => a.Action == "play_pack_table_version_created").ToListAsync());
+    }
+
+    [Fact]
+    public async Task BL_05_editor_limits_refuse_a_save_outside_them_and_create_no_version()
+    {
+        using var access = new CatalogAdminTests.AccessIssuer();
+        await using var origin = await AdminAiReviewTests.OriginAsync(access, Configured());
+        using var admin = AdminAiReviewTests.Admin(origin, access.Token());
+        await admin.GetStringAsync(BillingPath);
+        static string Emails(int count) => string.Join('\n', Enumerable.Range(1, count).Select(i => $"tester{i}@example.com"));
+        Dictionary<string, string> Settings(int version, string testers, string wait) => new()
+        {
+            ["version"] = version.ToString(System.Globalization.CultureInfo.InvariantCulture), ["sellMode"] = "testers",
+            ["testers"] = testers, ["purchaseWaitMs"] = wait, ["reason"] = "Limits",
+        };
+        Dictionary<string, string> Packs(int version, int rows)
+        {
+            var form = new Dictionary<string, string>
+            {
+                ["version"] = version.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["count"] = rows.ToString(System.Globalization.CultureInfo.InvariantCulture), ["reason"] = "Limits",
+            };
+            for (var i = 0; i < rows; i++)
+            {
+                form[$"productId{i}"] = $"credits_{i + 1}";
+                form[$"credits{i}"] = "10";
+                form[$"validity{i}"] = "30";
+                form[$"active{i}"] = "yes";
+            }
+            return form;
+        }
+
+        foreach (var refused in new[] { Settings(1, Emails(201), "1500"), Settings(1, "", "99"), Settings(1, "", "3001") })
+            Assert.Equal(HttpStatusCode.BadRequest, (await AdminAiReviewTests.PostForm(admin, BillingPath, refused)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await AdminAiReviewTests.PostForm(admin, AdminPlayBillingEndpointsPath("packs"), Packs(1, 51))).StatusCode);
+        await using (var scope = origin.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            Assert.Equal(1, await db.PlayBillingSettingsVersions.CountAsync());
+            Assert.Equal(1, await db.PlayPackTableVersions.CountAsync());
+        }
+
+        var settingsVersions = 1;
+        foreach (var accepted in new[] { Settings(1, Emails(200), "1500"), Settings(2, "", "100"), Settings(3, "", "3000") })
+        {
+            Assert.Equal(HttpStatusCode.Found, (await AdminAiReviewTests.PostForm(admin, BillingPath, accepted)).StatusCode);
+            settingsVersions++;
+        }
+        Assert.Equal(HttpStatusCode.Found,
+            (await AdminAiReviewTests.PostForm(admin, AdminPlayBillingEndpointsPath("packs"), Packs(1, 50))).StatusCode);
+        await using (var scope = origin.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            Assert.Equal(settingsVersions, await db.PlayBillingSettingsVersions.CountAsync());
+            Assert.Equal(50, (await db.PlayPackTableVersions.AsNoTracking().Include(t => t.Packs).SingleAsync(t => t.Version == 2)).Packs.Count);
+        }
     }
 
     private static string AdminPlayBillingEndpointsPath(string leaf) => BillingPath + "/" + leaf;

@@ -136,14 +136,11 @@ internal static class PlayPackCatalog
     internal static IReadOnlySet<string> KnownProductIds(IReadOnlyList<PlayPackTableSnapshot> versions) =>
         versions.SelectMany(version => version.Packs).Select(pack => pack.ProductId).ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>BL-06: the product as defined in the active version when active there; otherwise in the newest
-    /// version that defines it (so a withdrawn pack bought earlier still grants); null when never defined.</summary>
+    /// <summary>BL-06: the product's row in the newest version that lists it, active or not (the active flag only
+    /// decides what is offered), so a withdrawn pack bought earlier still grants; null when never defined.</summary>
     internal static PlayPackSnapshot? ForGrant(IReadOnlyList<PlayPackTableSnapshot> versions, string productId)
     {
-        var ordered = versions.OrderByDescending(version => version.Version).ToArray();
-        if (ordered.Length > 0 && ordered[0].Packs.FirstOrDefault(pack => pack.ProductId == productId) is { Active: true } live)
-            return live;
-        foreach (var version in ordered)
+        foreach (var version in versions.OrderByDescending(v => v.Version))
         {
             if (version.Packs.FirstOrDefault(pack => pack.ProductId == productId) is { } defined)
                 return defined;
@@ -281,7 +278,9 @@ internal sealed record PlayPurchaseView(
         return new PlayPurchaseView(
             state,
             items,
-            PlayJson.Text(root, "obfuscatedExternalAccountId") is { Length: > 0 } reference ? reference : null,
+            // BL-32: missing, null, empty or only spaces counts as absent.
+            PlayJson.Text(root, "obfuscatedExternalAccountId") is { } reference && !string.IsNullOrWhiteSpace(reference)
+                ? reference : null,
             orderId is { Length: > 0 and <= 128 } ? orderId : null,
             region is { Length: > 0 and <= 8 } ? region : null,
             completed,
@@ -329,7 +328,7 @@ internal static class PlayPurchaseDecision
             return new PlayDecision.Reject(PlayRejectReasons.UnknownProduct);
         if (item.Quantity < 1)
             return new PlayDecision.Reject(PlayRejectReasons.InvalidQuantity);
-        if (view.ObfuscatedAccountId is not null)
+        if (!string.IsNullOrWhiteSpace(view.ObfuscatedAccountId))
         {
             return refOwnerAccountId is { } owner
                 ? new PlayDecision.Grant(owner, productId, item.Quantity,
@@ -359,7 +358,8 @@ internal static class RtdnTokenCheck
     {
         if (string.IsNullOrWhiteSpace(expectedEmail) || string.IsNullOrEmpty(expectedAudience))
             return false;
-        if (claims.Audiences.Count != 1 || !string.Equals(claims.Audiences[0], expectedAudience, StringComparison.Ordinal))
+        // A single value or a list (OpenID Connect allows several); it must contain the configured audience exactly.
+        if (!claims.Audiences.Any(audience => string.Equals(audience, expectedAudience, StringComparison.Ordinal)))
             return false;
         if (claims.Issuer is not ("accounts.google.com" or "https://accounts.google.com"))
             return false;

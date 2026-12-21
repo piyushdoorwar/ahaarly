@@ -187,7 +187,7 @@ internal sealed class PlayPurchaseProcessor(
                 row.UserId = claimedBy;
                 row.NextAttemptAt = PlayRetrySchedule.Next(PlayRetryKind.Pending, row.Attempts, row.FirstSeenAt, now);
                 if (row.NextAttemptAt is null)
-                    row.State = PlayPurchaseStates.Abandoned;
+                    Abandon(row);
                 await SaveAndLogAsync(db, row, answer.HttpStatus, cancellation);
                 return row.State == PlayPurchaseStates.Pending
                     ? new PlayPurchaseOutcome(PlayPurchaseOutcomeKind.Pending, row.Id, row.ProductId)
@@ -423,17 +423,26 @@ internal sealed class PlayPurchaseProcessor(
         return new PlayPurchaseOutcome(PlayPurchaseOutcomeKind.Rejected, row.Id, Reason: reason);
     }
 
-    /// <summary>BL-32: the row is left <c>verify_failed</c> with a retry (or <c>abandoned</c> once the 3-day window
-    /// has passed); the ciphertext is kept.</summary>
+    /// <summary>BL-32: the row is left <c>verify_failed</c> with a retry and the ciphertext kept, or <c>abandoned</c>
+    /// once the 3-day window has passed (BL-38: the ciphertext goes in the same write).</summary>
     private async Task<PlayPurchaseOutcome> VerifyFailedAsync(CatalogDb db, PlayPurchase row, DateTimeOffset now,
         CancellationToken cancellation)
     {
         row.State = PlayPurchaseStates.VerifyFailed;
         row.NextAttemptAt = PlayRetrySchedule.Next(PlayRetryKind.Verify, Math.Max(1, row.Attempts), row.FirstSeenAt, now);
         if (row.NextAttemptAt is null)
-            row.State = PlayPurchaseStates.Abandoned;
+            Abandon(row);
         await SaveAndLogAsync(db, row, row.LastGoogleStatus, cancellation);
         return new PlayPurchaseOutcome(PlayPurchaseOutcomeKind.PlayUnavailable, row.Id);
+    }
+
+    /// <summary>BL-38, BL-51: an abandoned row is never called again unless the app or a notification sends the
+    /// token, and both carry it, so the ciphertext is dropped with the state change.</summary>
+    private static void Abandon(PlayPurchase row)
+    {
+        row.State = PlayPurchaseStates.Abandoned;
+        row.NextAttemptAt = null;
+        row.TokenCiphertext = null;
     }
 
     private void RecordGoogle(PlayPurchase row, int status, DateTimeOffset at)
