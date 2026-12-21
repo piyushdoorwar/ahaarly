@@ -2596,7 +2596,8 @@ function onbAction(id,a,b){
       simulate("onbRedeem",online=>{const cur=ui.onboarding;
         if(!online){notify("Couldn't redeem. Check your connection and retry.");return;}
         if(waiting)grantWaitingVoucher(waiting);
-        setOnb({...cur,credits:{...cur.credits,state:"loaded",redeemed:true}});});
+        // BL-11: the later of a purchase and a voucher decides the line, so a voucher clears purchased.
+        setOnb({...cur,credits:{...cur.credits,state:"loaded",redeemed:true,purchased:false}});});
       return true;
     }
     case "onbDone": onbAdvance(a); return true;
@@ -2685,10 +2686,12 @@ function billingLaunch(owner, row) {
     return;
   }
   if (outcome === "RecoverOwned") {
-    // BL-20: send the earlier purchase first; relaunch once only if Google Play no longer lists it as owned.
+    // BL-18, BL-20: finish the earlier purchase and show its outcome in the row (for a grant, its receipt).
+    // Google Play's sheet is not opened again by itself: the user taps the row again to buy another pack.
     const earlier = ui.billingLocal.owned.find(p => p.productId === row.productId);
+    if (!earlier) { owner.locked = false; owner.rowState = "Failed"; return; }
     owner.rowState = "finishing";
-    billingSend(owner, earlier, true);
+    billingSend(owner, earlier);
     return;
   }
   if (outcome === "ProductUnavailable") { owner.removed = [...(owner.removed || []), row.productId]; owner.locked = false; owner.rowState = null; return; }
@@ -2704,7 +2707,7 @@ function billingSheet(choice) {
   // BL-16: a paid purchase stays in the outbox (and owned on Google Play) until the server gives a final answer.
   if (purchase.state === "PURCHASED") ui.billingLocal.owned.push(purchase);
   owner.rowState = "confirming";
-  billingSend(owner, purchase, false);
+  billingSend(owner, purchase);
 }
 function billingCheckNow(productId) {
   const owner = ui.data;
@@ -2712,9 +2715,9 @@ function billingCheckNow(productId) {
   const purchase = ui.billingLocal.owned.find(p => p.productId === productId);
   if (!purchase) return;
   Object.assign(owner, { tapped: productId, locked: true, rowState: "confirming", rowExtra: null });
-  billingSend(owner, purchase, false);
+  billingSend(owner, purchase);
 }
-function billingSend(owner, purchase, recovering) {
+function billingSend(owner, purchase) {
   draw();
   setTimeout(() => {
     const answer = B.serverAnswer(ui.mode, purchase.state, billingPack(purchase.productId));
@@ -2725,10 +2728,6 @@ function billingSend(owner, purchase, recovering) {
     if (purchase.state === "PENDING" && !purchase.listed) { purchase.listed = true; ui.billingLocal.pending.push({ productId: purchase.productId, since: purchase.since }); }
     if (ui.data !== owner) { draw(); return; }
     owner.locked = false;
-    if (recovering && !ui.billingLocal.owned.includes(purchase)) {
-      const row = B.pageModel(B.withLocal(V.creditsFixture(ui.mode), ui.billingLocal), ui.build, owner).rows.find(r => r.productId === purchase.productId);
-      if (row) { owner.locked = true; billingLaunch(owner, row); draw(); if (ui.modal) focusOverlay(); return; }
-    }
     // A pending payment that Ahaarly could not reach is still pending on Google Play.
     owner.rowState = purchase.state === "PENDING" && outcome.kind === "RetryLater" ? "Pending" : outcome.kind;
     owner.rowExtra = outcome;

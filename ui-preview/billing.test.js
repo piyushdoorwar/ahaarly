@@ -47,12 +47,19 @@ test("BL-11 the 402 sheet and the setup Credits step add Buy credits only while 
  assert.ok(s.some(n=>n.label==="Redeem voucher"));
  assert.equal(buy(sheet("billing-not-offered")),undefined);
  assert.equal(buy(sheet("working")),undefined);
+ // HA-71: the text names Buy credits only while it shows.
+ const text=n=>n.filter(x=>typeof x.text==="string").map(x=>x.text);
+ assert.ok(text(s).includes("Your message and photos are saved. Buy credits or redeem a voucher, then retry the message."));
+ assert.ok(text(sheet("billing-not-offered")).includes("Your message and photos are saved. Redeem a voucher in Credits, then retry the message."));
+ assert.ok(!text(s).includes("Your message and photos are saved. Redeem a voucher in Credits, then retry the message."));
  const step=setup("billing-working");
  assert.deepEqual(buy(step).action,["go","buyCredits",{fromOnboarding:true}]);
  assert.deepEqual(step.filter(n=>n.type==="button").map(n=>n.label),["Redeem voucher","Buy credits","Skip"]);
  assert.equal(buy(setup("billing-not-offered")),undefined);
  // ON-08: a grant from the step ticks it like a redeem, with its own line.
  assert.equal(O.creditsView({credits:{state:"loaded",redeemed:true,purchased:true}}).text,"Credits added.");
+ // A voucher after a purchase: the later one decides.
+ assert.equal(O.creditsView({credits:{state:"loaded",redeemed:true,purchased:false}}).text,"Voucher redeemed. Credits added.");
 });
 
 test("BL-01 BL-25 the site build shows no purchase option anywhere, and keeps the debt line",()=>{
@@ -137,7 +144,7 @@ test("BL-14 Terms not accepted: the panel shows, rows are disabled with the reas
  // A failed acceptance opens nothing: the tapped row shows the error and the rows unlock.
  const failed=all(buyPage("billing-terms",{termsChecked:true,tapped:"credits_200",rowState:"termsFailed"}));
  const row=failed.find(n=>n.type==="packRow"&&n.productId==="credits_200");
- assert.equal(row.status.text,"Couldn't record agreement. Check your connection and retry.");
+ assert.equal(row.status.text,"Couldn't record your acceptance of the Terms. Check your connection and try again.");
  assert.ok(Array.isArray(row.action));
  // Accepted Terms show no panel.
  assert.ok(!all(buyPage("billing-working")).some(n=>n.type==="voucherTermsConsent"));

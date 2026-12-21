@@ -1775,10 +1775,16 @@ const Ahaarly = (() => {
         ], "sheet");
       }
       case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
-      case "noCredits": return modal("Not enough credits", [t("Your message and photos are saved. Redeem a voucher in Credits, then retry the message."),
-        // BL-11 / HA-71: in the play build, while packs are offered, Buy credits sits beside Redeem voucher.
-        row("end", button("Later", ["close"], "text"), button("Redeem voucher", ["noCreditsRedeem"]),
-          canBuy(ui) && button(B.COPY.title, ["noCreditsBuy"], "secondary"))]);
+      case "noCredits": {
+        // BL-11 / HA-71: in the play build, while packs are offered, Buy credits sits beside Redeem voucher
+        // and the text names both.
+        const buyable = canBuy(ui);
+        return modal("Not enough credits", [t(buyable
+            ? "Your message and photos are saved. Buy credits or redeem a voucher, then retry the message."
+            : "Your message and photos are saved. Redeem a voucher in Credits, then retry the message."),
+          row("end", button("Later", ["close"], "text"), button("Redeem voucher", ["noCreditsRedeem"]),
+            buyable && button(B.COPY.title, ["noCreditsBuy"], "secondary"))]);
+      }
       case "resetDemo": return confirm("Reset preview?", "This replaces your preview data in this browser with the sample records.", "Reset", ["resetDemo"], "danger");
       case "termsAcceptance": {
         const gate=ui.termsGate;if(!gate)return null;const feedback=N.termsFeedback(gate);

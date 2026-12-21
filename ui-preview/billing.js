@@ -26,8 +26,8 @@ const PreviewBilling = (() => {
     paidThrough: "Paid through Google Play. Credits have no cash value and can't be refunded except as Google Play or the law requires.",
     howCreditsWork: "How credits work",
     termsReason: "Accept the updated Terms of Service to buy credits.",
-    // HA-70b names no acceptance error; this is the preview's existing agreement failure line.
-    termsError: "Couldn't record agreement. Check your connection and retry.",
+    // BL-14: the same failure sentence as the app.
+    termsError: "Couldn't record your acceptance of the Terms. Check your connection and try again.",
     loading: "Loading prices from Google Play",
     pricesTimeout: "Couldn't load prices from Google Play.",
     summaryFailed: "Can't reach Ahaarly right now. Check your connection and try again.",
