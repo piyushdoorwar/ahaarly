@@ -503,14 +503,10 @@ extends DH-14 and changes layout only. Every value and state shown today stays.
   operator may overrule.)*
 - DH-41 **"Linked to Food log" is a small chip.** A drink with a food entry shows a chip in
   the foot: a 14dp `link` icon and the text "Food log" in `labelSmall` `muted`, 1dp `border`,
-  8dp radius, 8dp horizontal and 4dp vertical padding, with the 48dp touch target
-  extended by padding outside the visible chip. It is tappable and opens the Food log on
-  that entry's food day (spec 26), scrolled to the entry where the screen supports it;
-  if the entry no longer exists the chip is not shown. TalkBack reads "Linked to Food log
-  entry {food name}, button" and the chip is its own focus stop. The card's text node says
-  "linked to Food log" too, so it reads once in the merged description. *(Default: a
-  tappable link; a plain label is the fallback if the Food log cannot open a given day,
-  open question DH-Q3.)*
+  8dp radius, 8dp horizontal and 4dp vertical padding. It is a plain label, not a control:
+  no tap, no 48dp target, not its own TalkBack stop. The card's merged description says
+  "linked to Food log" (decided by the operator 2026-12-21, DH-Q3). If the entry no longer
+  exists the chip is not shown.
 - DH-42 **Health Connect status is quiet when settled and visible when not.**
   - **Synced** (hydration sync on, row written): no text. A 16dp `check_circle` glyph
     (IC-05 done, `muted`) sits just before the time in row 1, with the description "Synced
@@ -535,7 +531,7 @@ extends DH-14 and changes layout only. Every value and state shown today stays.
 - DH-40..43 **Accessibility and large text.** The text of each card (name, volume, time,
   source, link, sync) is one merged TalkBack node in that order ("Zero Sparkling Yuzu
   Orange, 250 millilitres, 14:12, Ahaarly, linked to Food log, synced to Health
-  Connect"); edit, delete, the link chip and Retry are separate stops. At large text
+  Connect"); edit, delete and Retry are separate stops. At large text
   (system scale 1.3 and above) the name wraps to up to four lines and the time drops under
   the name if it does not fit beside it, never truncating the time; row 2 wraps the source
   below the volume before the actions move; actions never overlap or clip. Targets are 48dp

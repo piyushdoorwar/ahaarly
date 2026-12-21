@@ -3091,6 +3091,7 @@ grouped numbers (CG-13, CG-14, CG-16).
   one (SK-66); Remember for this food defaults checked only after the user turns the switch On.
 - View drinks card: volume made the prominent figure, time to the trailing edge, source and sync state demoted,
   link shrunk to a chip, synced state reduced to a glyph, cards 8dp apart; about 96dp per synced unlinked card.
-  Link chip tappable by default (DH-Q3).
+  Link chip is a plain label (owner, 2026-12-21, DH-Q3). DH-Q1: no asking for ambiguous drinks unless the confusion is very
+  large; the user can say "add it to fluids". DH-Q2 and DH-Q4: no extra prompts or passes, keep interaction minimal.
 - Terms impact: none for any of these (same estimate clauses; one boolean added to the saved-food context already
   sent). Architecture impact (ARCH-01): none (one Room column with migration, one schema field).
