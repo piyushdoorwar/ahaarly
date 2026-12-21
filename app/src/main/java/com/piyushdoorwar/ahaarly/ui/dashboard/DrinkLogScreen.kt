@@ -4,7 +4,15 @@ import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -148,9 +156,9 @@ internal fun DrinkLogScreen(
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("Drinks", back)
         LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(), contentPadding = PaddingValues(AhaarlySpacing.l),
-            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             item {
-                DashboardCard(date.format(dashboardDate), AppIcons.drink, headerActions = {
+                DashboardCard(date.format(dashboardDate), AppIcons.drink, contentGap = AhaarlySpacing.s, headerActions = {
                     if (settings?.hydrationSync == true) RefreshActionIcon("Sync existing drinks", "Checking drinks to sync",
                         action.checkingExisting, enabled = !action.busy) { vm.loadExistingDrinks { syncReview = it } }
                     DrinkQuickAdd(vm, date, today, zone, settings, iconOnly = true)
@@ -163,40 +171,12 @@ internal fun DrinkLogScreen(
                 }
             }
             items(shown, key = { it.id }) { row ->
-                DashboardCard(row.label, AppIcons.drink, headerActions = {
-                    if (row.isLoggedDrink()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                            TooltipIconButton(AppIcons.edit, "Edit ${row.label}", enabled = !action.busy) {
-                                vm.clearError()
-                                editing = row
-                            }
-                            TooltipIconButton(AppIcons.delete, "Delete ${row.label}",
-                                tint = colors.danger, enabled = !action.busy) { deleting = row }
-                        }
-                    }
-                }) {
-                    Text("${displayAmount(row.volumeMl, "mL")} mL · ${row.loggedTime()} · Ahaarly")
-                    when (row.status) {
-                        DRINK_SYNCED -> ActivityStatusLine("Synced to Health Connect", ActivityStatus.DONE)
-                        DRINK_PENDING, DRINK_DELETING -> {
-                            val error = row.syncError
-                            ActivityStatusLine(error ?: if (settings?.hydrationSync == true) "Health Connect update pending"
-                                else "Health Connect update paused", if (error == null) ActivityStatus.WAITING else ActivityStatus.FAILED)
-                            if (settings?.hydrationSync == true) {
-                                DashboardOutlineAction(AppIcons.refresh, "Retry sync", enabled = !action.busy) {
-                                    vm.retryDrink(row.id)
-                                }
-                            }
-                        }
-                    }
-                    if (row.foodEntryId != null) Text("Linked to Food log", color = colors.muted)
-                }
+                DrinkCard(row, hydrationSync = settings?.hydrationSync == true, busy = action.busy,
+                    onEdit = { vm.clearError(); editing = row }, onDelete = { deleting = row }, onRetry = { vm.retryDrink(row.id) })
             }
             items(external.sortedBy { it.time }) { record ->
-                DashboardCard(record.source) {
-                    Text("${displayAmount(record.volume, "mL")} mL · ${record.time.atZone(zone).toLocalTime().format(drinkClock)}")
-                    Text("Health Connect", color = colors.muted)
-                }
+                ExternalDrinkCard(record.source, displayAmount(record.volume, "mL"),
+                    record.time.atZone(zone).toLocalTime().format(drinkClock))
             }
             item {
                 DashboardActions {
@@ -333,4 +313,129 @@ private fun DrinkEditor(
         },
         dismissButton = { TextButton(onClick = close, enabled = !action.busy) { Text("Cancel") } },
     )
+}
+
+/** DH-42: what a drink card shows about Health Connect; settled sync is only a glyph. */
+internal sealed interface DrinkSyncDisplay {
+    data object None : DrinkSyncDisplay
+    data object Synced : DrinkSyncDisplay
+    data class Line(val text: String, val status: ActivityStatus, val retry: Boolean) : DrinkSyncDisplay
+}
+
+internal fun drinkSyncDisplay(row: DrinkEntry, hydrationSync: Boolean): DrinkSyncDisplay = when (row.status) {
+    DRINK_SYNCED -> DrinkSyncDisplay.Synced
+    DRINK_PENDING, DRINK_DELETING -> {
+        val error = row.syncError
+        DrinkSyncDisplay.Line(error ?: if (hydrationSync) "Health Connect update pending" else "Health Connect update paused",
+            if (error == null) ActivityStatus.WAITING else ActivityStatus.FAILED, retry = hydrationSync)
+    }
+    else -> DrinkSyncDisplay.None
+}
+
+/** DH-40..42: the TalkBack text of the card body, in reading order; edit, delete and Retry stay separate stops. */
+internal fun drinkCardDescription(row: DrinkEntry, sync: DrinkSyncDisplay): String = buildList {
+    add(row.label)
+    add(displayAmount(row.volumeMl, "mL").let { "$it millilitres" })
+    add(row.loggedTime())
+    add("Ahaarly")
+    if (row.foodEntryId != null) add("linked to Food log")
+    when (sync) {
+        DrinkSyncDisplay.Synced -> add("synced to Health Connect")
+        is DrinkSyncDisplay.Line -> add(sync.text)
+        DrinkSyncDisplay.None -> Unit
+    }
+}.joinToString(", ")
+
+/** DH-41, DH-42: a plain label, not a control: no tap, no target, not its own TalkBack stop. */
+@Composable
+private fun DrinkChip(text: String, icon: Int? = null) {
+    val colors = LocalAhaarlyColors.current
+    Row(Modifier.clearAndSetSemantics { }.border(1.dp, colors.border, androidx.compose.foundation.shape.RoundedCornerShape(AhaarlySpacing.s))
+        .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(14.dp), tint = colors.muted)
+        Text(text, color = colors.muted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** DH-40: surface, 1dp border, large radius; padding m by l. */
+@Composable
+private fun DrinkCardFrame(content: @Composable () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val shape = MaterialTheme.shapes.large
+    Column(Modifier.fillMaxWidth().background(colors.surface, shape).border(1.dp, colors.border, shape)
+        .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m)) { content() }
+}
+
+/** DH-40: row 1 name and time; at large text the time drops under the name rather than being cut. */
+@Composable
+private fun DrinkTitleRow(title: String, time: String, description: String, trailingGlyph: Boolean) {
+    val colors = LocalAhaarlyColors.current
+    val large = LocalDensity.current.fontScale >= 1.3f
+    val timeText: @Composable () -> Unit = {
+        Text(time, color = colors.muted, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).semantics(mergeDescendants = true) { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(AppIcons.drink), null, Modifier.size(20.dp), tint = colors.accent)
+        if (large) Column(Modifier.weight(1f)) {
+            Text(title, color = colors.ink, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            timeText()
+        } else {
+            Text(title, Modifier.weight(1f), color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleSmall)
+            if (trailingGlyph) Icon(painterResource(AppIcons.statusDone), null, Modifier.size(16.dp), tint = colors.muted)
+            timeText()
+        }
+        if (large && trailingGlyph) Icon(painterResource(AppIcons.statusDone), null, Modifier.size(16.dp), tint = colors.muted)
+    }
+}
+
+@Composable
+internal fun DrinkCard(
+    row: DrinkEntry, hydrationSync: Boolean, busy: Boolean, onEdit: () -> Unit, onDelete: () -> Unit, onRetry: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    val sync = drinkSyncDisplay(row, hydrationSync)
+    val logged = row.isLoggedDrink()
+    DrinkCardFrame {
+        DrinkTitleRow(row.label, row.loggedTime(), drinkCardDescription(row, sync), trailingGlyph = sync == DrinkSyncDisplay.Synced)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(Modifier.weight(1f).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+                verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
+                Text("${displayAmount(row.volumeMl, "mL")} mL", color = colors.ink,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+                Text("Ahaarly", color = colors.muted, style = MaterialTheme.typography.labelMedium)
+            }
+            if (logged) Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                TooltipIconButton(AppIcons.edit, "Edit ${row.label}", tint = colors.ink, enabled = !busy, glyphSize = 20.dp, onClick = onEdit)
+                TooltipIconButton(AppIcons.delete, "Delete ${row.label}", tint = colors.danger, enabled = !busy, glyphSize = 20.dp, onClick = onDelete)
+            }
+        }
+        val line = sync as? DrinkSyncDisplay.Line
+        if (row.foodEntryId != null || line != null) FlowRow(Modifier.padding(top = AhaarlySpacing.s),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            if (row.foodEntryId != null) DrinkChip("Food log", AppIcons.link)
+            if (line != null) {
+                Box(Modifier.clearAndSetSemantics { }) { ActivityStatusLine(line.text, line.status, style = MaterialTheme.typography.labelMedium) }
+                if (line.retry && logged) TextButton(enabled = !busy, onClick = onRetry,
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Retry sync") }
+            }
+        }
+    }
+}
+
+/** DH-42: a Health Connect card has the same shape; the volume only, a chip, no edit, delete or sync status. */
+@Composable
+private fun ExternalDrinkCard(source: String, volume: String, time: String) {
+    val colors = LocalAhaarlyColors.current
+    DrinkCardFrame {
+        DrinkTitleRow(source, time, "$source, $volume millilitres, $time, from Health Connect", trailingGlyph = false)
+        Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("$volume mL", Modifier.clearAndSetSemantics { }, color = colors.ink,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+        }
+        Row(Modifier.padding(top = AhaarlySpacing.s)) { DrinkChip("From Health Connect") }
+    }
 }

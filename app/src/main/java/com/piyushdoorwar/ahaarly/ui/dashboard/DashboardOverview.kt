@@ -104,6 +104,7 @@ internal fun DashboardCard(
     @DrawableRes icon: Int? = null,
     summary: Boolean = false,
     headerActions: @Composable () -> Unit = {},
+    contentGap: androidx.compose.ui.unit.Dp = AhaarlySpacing.m,
     content: @Composable () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
@@ -111,7 +112,7 @@ internal fun DashboardCard(
     Column(
         Modifier.fillMaxWidth().background(if (summary) colors.surfaceRaised else colors.surface, shape)
             .then(if (summary) Modifier else Modifier.border(1.dp, colors.border, shape)).padding(AhaarlySpacing.l),
-        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
+        verticalArrangement = Arrangement.spacedBy(contentGap),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
             verticalAlignment = Alignment.CenterVertically) {
