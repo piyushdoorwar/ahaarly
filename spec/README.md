@@ -17,6 +17,11 @@ Code follows the spec, never the other way round.
 5. **If implementation shows the spec is wrong**, stop, fix the spec (and say why in
    `decisions.md`), then continue. The spec and the code must never disagree on `main`.
 
+The product owner, developer and tester roles in
+[CLAUDE.md](../CLAUDE.md#roles-product-owner-developer-tester) run this loop for features:
+the product owner writes steps 1 and 2, the developer steps 3 and 4, and the tester checks
+the acceptance criteria from the spec alone.
+
 ## Status values
 
 `Draft` (under discussion) -> `Approved` (ready to build) -> `Built` (code matches, tests

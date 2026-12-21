@@ -87,3 +87,11 @@ update the affected editable draw.io files and matching SVGs in
 Mermaid reference and relevant architecture/rollout text, in the same implementation
 change. Validate the diagram against the code and configuration; distinguish planned,
 default-off and deployed capabilities. Internal-only refactors need no diagram edits.
+
+## Ahaarly project rule: product owner, developer and tester roles
+
+Features go through the product owner, developer and tester roles described in
+[CLAUDE.md](CLAUDE.md#roles-product-owner-developer-tester), with definitions in
+[.claude/agents/](.claude/agents/). The tester works from the spec only. Small changes skip
+the product owner and tester; the per-commit check stays light and the release keeps the
+RL-21 preflight as the heavy gate.
