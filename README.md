@@ -69,6 +69,7 @@ flowchart TB
 
     User --> UI
     UI <-->|"play flavor only · In-App Updates API · every new version is a required immediate update · nothing sent to Ahaarly"| PlayUpdate["Google Play on the phone"]
+    Core -.->|"play flavor only · Play Integrity standard token per hosted AI request / voucher redemption (PI-01..PI-03) · log-only, only while the credits summary says logging"| PlayServices["Google Play services on the phone · Play Integrity"]
     Core <-->|"Permissioned reads and confirmed writes"| HC["Android Health Connect"]
     UI <-->|"Google identity"| Google["Google sign-in"]
     Sync <-->|"Opt-in segments, snapshots and photos"| Drive["User's Google Drive appDataFolder"]
@@ -89,7 +90,7 @@ flowchart TB
     Core <-->|"Session-authenticated account / catalog APIs"| Edge
     UI -->|"POST /api/v1/auth/nonce before Google sign-in, also web delete-account page"| Edge
     MailRt -->|"Forward inbound mail"| Mailbox
-    UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes deployed, hosted AI paused until the key is set"| Edge
+    UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes deployed, hosted AI paused until the key is set · play flavor adds Ahaarly-Integrity-* headers (PI-13)"| Edge
     UI -->|"Explicit reply reports"| Edge
     UI -->|"Scrubbed app diagnostics and anonymous AI summaries"| Worker
     Visitor --> Edge
@@ -103,6 +104,7 @@ flowchart TB
         Catalog["Barcode lookup · reviewed catalog and draft intake"]
         Admin["Protected admin · catalog review / accounts / reports / MCP"]
         HostedAI["Hosted AI / credits · deployed, paused until the hosted key is set (spec 24)"]
+        Integrity["Play Integrity capture · bounded in-process queue (1,000) · decode worker (2 at a time) · log-only, never blocks or charges (spec 42)"]
         PG[("PostgreSQL 17 · identity and catalog schemas · sealed operator AI keys / AI check records")]
         Tunnel --> API
         API --> Identity
@@ -114,6 +116,8 @@ flowchart TB
         Admin --> PG
         API -.-> HostedAI
         HostedAI -.->|"Credits schema: ledger, rate card, vouchers · deployed"| PG
+        HostedAI -.->|"Capture integrity headers without waiting (PI-20)"| Integrity
+        Integrity -.->|"credits.integrity_checks · verdict summary only, no token or hash · 90-day retention, deleted with the account"| PG
     end
 
     Edge -->|"Public and app API routes"| Tunnel
@@ -123,6 +127,7 @@ flowchart TB
     Core -.->|"Implemented in Android · Ahaarly session; route deployed, paused until the hosted key is set"| Edge
     HostedAI -.->|"Streaming proxy · 504 on upstream timeout · Ahaarly key; paused until the key is set"| Claude
     HostedAI -.->|"Planned phase 2 · verify and consume Play purchases"| PlayBilling["Google Play Billing"]
+    Integrity -.->|"decodeIntegrityToken · service account key (VM secret) · log-only · not configured until the operator adds the key and Cloud project number"| PlayIntegrityAPI["Google Play Integrity API"]
     API -->|"Authenticated backend / VM / DB metrics"| Worker
     Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
     Edge -.->|"Web / HTTP analytics query definitions"| Grafana
@@ -169,10 +174,10 @@ flowchart TB
     class Google,Drive google
     class Edge,Access,Worker,Engine,Logs,Tunnel,MailRt cloudflare
     class SSM aws
-    class API,Identity,Catalog,Admin,Caches dotnet
+    class API,Identity,Catalog,Admin,Caches,Integrity dotnet
     class PG postgres
     class Releases,GHCR github
-    class Play,PlayUpdate google
+    class Play,PlayUpdate,PlayServices,PlayIntegrityAPI google
     class Actions actions
     class Grafana grafana
     class S3 storage
@@ -204,6 +209,16 @@ In-App Updates API on every start and sends nothing to Ahaarly, and any newer ve
 installed before the app is used (UP-14). The `site` flavor no longer checks `latest.json` or
 installs an APK itself, and the website's install buttons open the Play listing. An API `426`
 opens Google Play or ahaarly.com (UP-12, UP-13, UP-10).
+**Play Integrity (spec 42, log-only).** The `play` flavor asks Google Play services on the phone
+for a standard Play Integrity token with each hosted AI request and voucher redemption, only while
+the credits summary carries `integrity`, and sends it in `Ahaarly-Integrity-*` headers; the `site`
+flavor never does. The API reads the headers after the session check, queues them in memory
+without waiting and never forwards them to Anthropic or logs them; a background worker decodes at
+most two at a time with Google's `decodeIntegrityToken`, within per-account and service daily
+budgets, and stores only the verdict summary in `credits.integrity_checks` (90 days, deleted with
+the account). Nothing is blocked, limited or charged on a verdict. Decoding needs the optional VM
+secret `PlayIntegrity:ServiceAccountJson` and `PlayIntegrity:CloudProjectNumber`; until the
+operator sets them, admin and the API report `not_configured`.
 The release jobs run `publish_android`, `prepare_site`, `site`, `verify`, then `publish_play`
 (Play internal track, from the GitHub release assets, off unless enabled); the `production`
 environment gates the signing and Play upload jobs.
@@ -334,6 +349,7 @@ unavailable without the isolated context. There is no foreground dependency on l
 | Observability | Edge diagnostics, backend metrics, anonymous AI summaries, dashboard definitions | New audience/learning dashboards and live data sources require their documented acceptance; no trusted learning cohort adapter. |
 | Controlled AI improvement | Isolated draft lifecycle, offline evaluation, review, worker restrictions, retention, monitoring and guarded execution foundations | Default-off; no production learning, autonomous prompt promotion or remote registry. |
 | Hosted AI and credits | Android proxy cutover, post-reply summary refresh and HA-71 low-credit UX are implemented; backend ledger, proxy, vouchers, rate card, limits and HA-61..64 admin pages are in the repository. Not deployed or release-ready. | UI-preview alignment, deployment, live endpoint and device acceptance are pending. Phase 2 Play Billing is not built. No Redis. |
+| Play Integrity (log-only) | Server capture, decode worker, verdict summary, `credits.integrity_checks`, retention, deletion and the admin Integrity tab (spec 42) | Log-only; not configured until the operator sets the service account key and Cloud project number (checklist I1..I5). Play-build token requests and device acceptance follow spec 42. |
 
 ### Architecture references
 
