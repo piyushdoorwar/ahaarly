@@ -25,7 +25,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | NV-Q2 | Tapping the Chat tab while already in Chat: do nothing, or open History? | Do nothing (NV-02). | 16 NV-02 |
 | RV-Q1 | `SessionStore.useSaved()` clears the session on any `GeneralSecurityException`, so a transient Android Keystore failure signs the user out. Which errors prove the key is gone? | Keep as is for v0.19.0 (a stuck session is worse); classify the errors after a device check. | 19 GA-05 |
 | RV-Q3 | The voucher and catalog draft idempotency caches live in memory, so a restart or a second origin loses them (HA-84). Move them to the database? | Keep in memory; the worst case is an "already redeemed" message after a lost reply. | 24 HA-84 |
-| PB-Q1 | Play billing (credit packs bought through Google Play): start once internal testing installs and updates through Play and the Play payments profile (checklist item 7) is ready. Needs its own spec: products, purchase verification on the server, refunds and clawback (Terms clauses 9 and 15). | Spec first, after the Play internal track works. | 24, 23 |
 | NV-Q3 | Does the bottom bar hide while the keyboard is open, to give the composer room? | Keep it visible; revisit on device. | 16 NV-01 |
 | NV-Q4 | Is a gear icon enough to find Settings (AI setup, Health Connect, backup, account deletion), or does Profile also need a labelled row? | Gear only (NV-06), with the Settings screen's own section names. | 16 NV-06, 04 ST-12 |
 | NV-Q5 | Moving between screens still has small rough edges the owner noticed on 2026-12-17 (not major, none listed yet). Which transitions or back paths need work? | Collect them in use; each becomes an NB or NV requirement | 16 NV-14, NV-14a, NB-01..13 |
@@ -45,7 +44,9 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | PI-Q2 | Turn on Play Integrity's optional environment verdicts (app access risk, Play Protect) or device recall? They make Google collect more (app activity) and change Data safety. | No; only the extra device labels and recent device activity (operator checklist I2). Revisit with PI-Q1. | 42 PI-24, PI-51 |
 | PI-Q3 | Google's default is 10,000 decodes and 10,000 preparations a day per Cloud project. When should the operator ask Google for more? The request needs the app on Play, a linked project, and can take up to a week. | When the 7-day peak of daily decodes (admin, PI-32) passes 6,000, and in any case before the open beta (M10c) if the beta's expected AI requests a day exceed the service budget. | 42 PI-05, PI-23 |
 | PI-Q4 | Google does not document the size of a standard token. Is the 16,384-character header cap (PI-21) enough, and does it pass Cloudflare and Kestrel header limits? | Measure on the internal track: record the largest token length seen (length only) during the first week, then keep or adjust the cap. | 42 PI-21 |
-| PL-Q23 | Play Billing protection (0 of 4 in Protected with Play) and "Prevent installs on risky devices" (Store listing device checks, off): turn on the billing protections together with the billing build (spec 24 phase 2, HA-50..HA-58, real-time notifications HA-55, voids and refunds HA-56) once pack prices are final (HA-Q1, a CA's GST view, checklist item 12); the four items were not read yet, so confirm which apply when billing is built. Leave the device-checks toggle off during the closed test so no tester is blocked, and decide it later from real data | **Operator decision 2026-12-21: build Play Billing before go-live**, early enough to test and stabilise it on a Play track (M10b), not after production is ready. Billing protection goes on with it; device checks stay off for now | 24, 23 |
+| BL-Q1 | Which four items make up "Play Billing protection" in Protected with Play (0 of 4)? The help page lists none, so they were not read. | Operator reads them in Play Console once a billing build is on a track (checklist B11) and turns on each one the build supports; any item the build does not cover becomes a spec change. | 43 BL-74 |
+| BL-Q2 | Google does not document the length of a purchase token. Is the 4,096-character cap of the purchase endpoint enough? | Measure on the internal track: record the largest token length seen (length only) in the first week, then keep or change the cap. | 43 BL-30 |
+| BL-Q3 | Should the server refund and revoke a purchase it rejects (`orders.refund` with revoke) instead of leaving it unconsumed for Google's automatic refund after 3 days? It needs a refund permission for the billing service account. | Not now: rejections are rare (a deleted account, an unknown product); the operator can refund sooner in Play Console. Revisit if admin shows rejected purchases. | 43 BL-34, BL-46 |
 
 ## Pending: token cost per chat message (raised 2026-12-09)
 
@@ -82,16 +83,19 @@ start date drives the launch date.
 
 ## Hosted AI and credits (raised 2026-12-16)
 
-Tracked in [24](24-hosted-ai-credits.md#open): HA-Q1 final pack prices (Play India fee, GST,
-closed-test cost), HA-Q3 Play policy on expiring
-consumables, HA-Q4 retention of purchase and ledger records after deletion, HA-Q5 a
-subscription later.
+Tracked in [24](24-hosted-ai-credits.md#open): HA-Q1 final pack prices (default adopted
+2026-12-21; the CA's GST view before the open beta), HA-Q5 a subscription later. HA-Q3 and
+HA-Q4 were answered as defaults on 2026-12-21 ([43](43-play-billing.md) BL-70, BL-53).
 
 ## Answered (2026-12-21)
 
 | ID | Answer | Landed in |
 |---|---|---|
 | PL-Q22 | Operator decision 2026-12-21: build Play Integrity before go-live, log-only, in parallel with the closed test. Product owner defaults: standard requests on every hosted AI request and voucher redemption in the `play` build only (the `site` build never asks), bound by a request hash of the action and the existing request id, sent in `Ahaarly-Integrity-*` headers within an 800 ms (AI) or 2,000 ms (voucher) wait; decoded by Google asynchronously off the request path with per-account (100) and service (8,000) daily decode budgets; only the verdict summary kept 90 days and deleted with the account; admin Integrity tab, user detail and overview; Terms change not material. Enforcement is PI-Q1. | [42](42-play-integrity.md) PI-01..PI-53 |
+| PL-Q23 | Operator decision 2026-12-21: build Play Billing before go-live, early enough to test and stabilise it on a Play track (M10b); billing protection goes on with it; store listing device checks stay off. Product owner defaults: consumable packs of HA-51 sold only in the `play` build, offered only when the server is configured and the admin switch is `testers` (M10b) or `on` (M10c), default `off`; HMAC account reference as `obfuscatedAccountId`; the server verifies with `purchases.productsv2`, grants once keyed on the purchase token, then consumes; pending payments grant nothing; app resend on start and when Credits opens, a 10-minute server retry job, authenticated Pub/Sub notifications and a daily voided poll; clawback with spent credits as debt; purchase records kept 8 years after the financial year without the account link; Play Integrity bound to the purchase token with a 2,000 ms wait; Terms change material (clause 15 rewritten). The four billing protection items are BL-Q1. | [43](43-play-billing.md) BL-01..BL-85; [24](24-hosted-ai-credits.md) HA-50..HA-58 |
+| PB-Q1 | Specified on 2026-12-21 in its own spec, as asked: products, server verification, refunds and clawback, Terms clauses 9, 10, 15 and 19. Built before go-live (PL-Q23), not after the internal track settles. | [43](43-play-billing.md) |
+| HA-Q3 | Expiring consumable credits are allowed: no Play policy page read forbids an expiry, and the Payments policy requires clear terms and pricing, so validity is shown on every pack row, the receipt and the Play product description, and the Terms say unused credits expire without refund. Default. | [43](43-play-billing.md) BL-70 |
+| HA-Q4 | Purchase records and `play` ledger entries are kept 8 years after the end of the financial year of the purchase, with no account link after deletion, then purged. Default; the CA confirms it covers the GST and income-tax record periods. | [43](43-play-billing.md) BL-53; [24](24-hosted-ai-credits.md) HA-81 |
 
 ## Answered (2026-12-20)
 

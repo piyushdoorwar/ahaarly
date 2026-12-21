@@ -3206,3 +3206,116 @@ grouped numbers (CG-13, CG-14, CG-16).
 - Terms impact: clauses 9 and 10, not material (PI-50). Architecture impact (ARCH-01): new
   flows to Google Play services and the Play Integrity API, a new secret, worker and table;
   platform diagram and README (PI-53).
+
+## 2026-12-21 Google Play Billing credit packs (spec 43, PL-Q23, HA-Q3, HA-Q4, PI-40)
+
+- **Fixed by the operator (PL-Q23):** build Play Billing before go-live, early enough to test
+  and stabilise it on a Play track (M10b); billing protection goes on with it; store listing
+  device checks stay off. The product owner makes the other defaults.
+- **Own spec (43) with BL ids; HA-50..HA-58 stay as the summary.** Why: phase 2 needs about 60
+  testable requirements (app, server, notifications, admin, Terms); spec 24 is already long and
+  mostly built. Alternative: extend spec 24 (rejected: mixes built phase 1 with unbuilt phase 2).
+- **Library 9.2.1, consumables, pending purchases enabled, auto reconnection (BL-01, BL-10).**
+  Release notes list 9.2.1 (2026-12-08) as newest; the deprecation page accepts version 8
+  until 31 Aug 2027 and 9 until 31 Aug 2028; "Your app must enable and support pending
+  transactions for one-time products" (integrate page). Google Maven was not readable, so the
+  developer confirms 9.2.1 there before pinning.
+- **Selling switch `off` / `testers` / `on`, default `off` (BL-05, BL-05a).** Why: nothing may
+  wait on the operator's console steps, and closed testers are real users who could pay real
+  money; `testers` limits offers to license testers' emails during M10b, `on` opens sales at
+  M10c. A paid purchase is finished in every state. Alternative: a build flag (rejected: needs
+  a release to start or stop selling).
+- **Server-derived HMAC account reference as `obfuscatedAccountId` (BL-08).** Google: limited
+  to 64 characters, no PII in cleartext ("results in purchases being blocked"), use "a one-way
+  hash" (BillingFlowParams.Builder reference). HKDF of one billing secret, then HMAC-SHA-256 of
+  the account id, base64url, 43 characters, stored per account. Why stored: notifications carry
+  only a token, so the server must find the account from the reference that Google returns in
+  `obfuscatedExternalAccountId`; this also grants a purchase to the account it was made for
+  when another account on the same phone sends it. Alternative: the app computes a plain
+  SHA-256 of the account id (rejected: anyone with an account id could link it; and an app-side
+  value cannot be changed without a release).
+- **Verify, grant once, then consume; keyed on the token (BL-31..BL-35).** Google: verify on a
+  backend before granting; grant only when `PURCHASED`; acknowledge within three days or the
+  purchase is refunded; for consumables with a backend use `purchases.products.consume`, which
+  "also acknowledges"; "purchaseToken is globally unique ... primary key"; "Don't use orderId to
+  check for duplicate purchases ... not all purchases generate an orderId" (integrate,
+  lifecycle and security pages). So the unique key is the token hash, the order id becomes
+  nullable and not unique, and consume runs only after the grant commits. The server uses
+  `purchases.productsv2.getproductpurchasev2`, the method the one-time lifecycle page names.
+- **The server keeps the token encrypted only while it must call Google (BL-38).** Why: the
+  retry job and pending checks need the token; HA-58 wanted only a hash. The ciphertext is
+  deleted at consume or any final state.
+- **Rejected purchases are left for Google's automatic refund (BL-34, BL-Q3).** Google advises
+  an explicit refund rather than relying on the 3-day window. Not chosen now: rejections need a
+  deleted account or an unknown product, and refunds need a broader Play Console permission
+  for the server's key. The operator can refund sooner by hand.
+- **Notifications by Pub/Sub push with OIDC, plus a daily voided poll (BL-40..BL-44).** Google:
+  push "is generally easier to implement"; grant `google-play-developer-notifications@system.gserviceaccount.com`
+  Pub/Sub Publisher; choose "Subscriptions, voided purchases, and all one-time products";
+  notifications "tell you only that the purchase state changed", so the server calls the API;
+  check `messageId` for duplicates (getting-ready, RTDN reference). Pub/Sub: the push carries a
+  Google-signed JWT; check `email`, `aud` and `email_verified`; the Go sample accepts only
+  `accounts.google.com` and `https://accounts.google.com` as issuer; 102, 200, 201, 202 and 204
+  acknowledge (Pub/Sub push and authentication pages). Voided Purchases API: only the past 30
+  days, 6,000 queries a day, `type=0` for one-time products; voidedSource 0 user, 1 developer,
+  2 Google; voidedReason 0 to 8 including 7 chargeback and 8 unacknowledged purchase.
+- **Clawback: unused credits first, spent credits become debt, expired credits never do
+  (BL-45).** HA-56 said spent credits become debt; the formula excludes credits that expired
+  unused because the user got nothing from them. Debt already blocks new AI requests (HA-33);
+  the Credits page now says how much is owed (BL-22).
+- **Expiring credits allowed (HA-Q3, BL-70).** The Payments policy requires Play billing for
+  virtual items and that developers "clearly and accurately inform users about the terms and
+  pricing" and that "In-app pricing must match the pricing displayed in the user-facing Play
+  billing interface"; neither it nor the product-types page addresses expiry. So validity is
+  shown before purchase, on the receipt, in the Play product description and in the Terms,
+  and the app shows only Google Play's formatted price.
+- **Retention 8 years after the financial year (HA-Q4, BL-53).** A product-owner default chosen
+  to be longer than any period the CA is expected to name; not a statement of the legal
+  period, which the CA confirms with HA-Q1.
+- **Prices (HA-Q1).** Keep the HA-51 prices as defaults. Service fees page: India falls under
+  "All other markets", 15% on the first USD 1M a year for enrolled developers; the operator
+  enrolled. Prices live in Play Console only. The CA's GST view is still needed before M10c.
+- **Play Integrity on purchases (PI-40, BL-60, BL-61).** Bound to the purchase token, not a
+  UUID: it ties Google's answer to the purchase being claimed, and the server has the token in
+  the body. Wait 2,000 ms, the same as vouchers, because purchases are rare and the user is
+  already waiting. Log-only.
+- **Terms change is material (BL-71).** TM-04 lists a paid feature as a Terms change; this one
+  adds Google Play as the payment processor, expiry without refund, and a negative balance
+  after a refund that blocks hosted AI. Moving the version means every buyer accepted this text
+  before paying (BL-14). Alternative: not material, because clauses 2, 9 and 15 already mention
+  purchases (rejected: the owed balance and expiry without refund are new obligations, and the
+  operator carries personal liability).
+- **Billing protections (BL-74, BL-Q1).** The Protected with Play help page lists four groups
+  but no items under Play Billing protection, so the four items were not read; the operator
+  reads them in Play Console and anything the build lacks becomes a spec change.
+- Could not read or confirm: Google Maven (9.2.1 availability), the exact Play Console
+  permission names for the billing service account beyond "View financial data", whether
+  `consume` is idempotent (BL-35 treats "already consumed" as success), the size of a purchase
+  token (BL-Q2).
+- Sources (read 2026-12-21): https://developer.android.com/google/play/billing/release-notes,
+  https://developer.android.com/google/play/billing/deprecation-faq,
+  https://developer.android.com/google/play/billing/integrate,
+  https://developer.android.com/reference/com/android/billingclient/api/BillingFlowParams.Builder,
+  https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.OneTimePurchaseOfferDetails,
+  https://developer.android.com/google/play/billing/errors,
+  https://developer.android.com/google/play/billing/lifecycle/one-time,
+  https://developer.android.com/google/play/billing/getting-ready,
+  https://developer.android.com/google/play/billing/rtdn-reference,
+  https://developer.android.com/google/play/billing/security,
+  https://developer.android.com/google/play/billing/test,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/consume,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/orders,
+  https://developers.google.com/android-publisher/voided-purchases,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.voidedpurchases,
+  https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions,
+  https://docs.cloud.google.com/pubsub/docs/push,
+  https://support.google.com/googleplay/android-developer/answer/9858738,
+  https://support.google.com/googleplay/android-developer/answer/16431770,
+  https://support.google.com/googleplay/android-developer/answer/112622,
+  https://support.google.com/googleplay/android-developer/answer/13857328.
+- Terms impact: material; clauses 9, 10, 15 and 19 (BL-71). Privacy and Data safety: BL-72,
+  BL-73. Architecture impact (ARCH-01): new flows to Google Play billing, the Play Developer
+  API and from Pub/Sub, new secrets, tables and background jobs; platform diagram, SVG, README
+  and spec 01 (BL-80).

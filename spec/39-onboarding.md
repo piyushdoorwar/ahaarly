@@ -142,8 +142,9 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
 - ON-08 **Credits (step 5).** One line: AI estimates use credits, and logging by hand, My
   Foods and barcode lookups work without them (ST-17); the status line above it says
   whether the account has credits or a voucher waiting (UC-22). Actions: **Redeem voucher** (opens the HA-70a voucher subpage and returns
-  to this step) and **Skip**; in the `play` build **Buy credits** is added when phase 2 of
-  24 ships and never appears in the `site` build. The step does not show a balance until
+  to this step) and **Skip**; in the `play` build **Buy credits** is added while the credits summary offers packs
+  ([43](43-play-billing.md) BL-11; it opens the Buy credits page and a grant ticks the step) and
+  never appears in the `site` build. The step does not show a balance until
   the account and credits sync has finished: it shows a progress line for up to 10 seconds,
   then either the balance or "Couldn't load credits. You can check later in Settings."
   with no error screen, no blocking, and Skip always enabled. A successful redeem ticks the

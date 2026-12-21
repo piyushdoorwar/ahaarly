@@ -285,7 +285,8 @@ Status: Built (GA-L1..GA-L8), in the app, the backend and the `/delete-account` 
   Google subject hash for 90 days (GA-L7); purge expired records daily and on sign-in.
   Automated review and deletion can follow later. Deleting an account also removes its
   ID from any pending catalog drafts (SC-10) and deletes its Play Integrity records
-  ([42](42-play-integrity.md) PI-25).
+  ([42](42-play-integrity.md) PI-25) and its Play Billing account reference; its purchase
+  records are kept without the account link ([43](43-play-billing.md) BL-52, BL-53).
 - GA-L4 **Web deletion page (PL-Q4).** `https://ahaarly.com/delete-account`
   lets someone request deletion without the app, for Play's data deletion URL. The page
   uses the site's design and explains what is deleted (the Ahaarly account, its

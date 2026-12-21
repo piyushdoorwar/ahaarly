@@ -204,7 +204,7 @@ Re-read each Play Console form when filling it in; the questions change.
   | Photos | Yes | No | App functionality: meal photos, and label photos Claude asks for | Yes | DC-10, LR-08 |
   | Other in-app messages (chat text) | Yes | No | App functionality: sent to Claude to estimate food | No | 06 |
   | Other user-generated content (product data, AI reply reports) | Yes | No | App functionality, fraud prevention | Yes | SC-07, RP-03 |
-  | Purchase history | Yes | No | App functionality: credit balance | Yes | HA-03 |
+  | Purchase history | Yes | No | App functionality: credit balance; Fraud prevention, security, and compliance: refunds and clawback | Yes (only people who buy) | HA-83, 43 BL-73 |
   | Crash logs, diagnostics, other app performance data | Yes | No | Analytics | Yes (Diagnostics and usage switch) | OB-05, OB-06 |
   | App interactions | Yes | No | Analytics | Yes | OB-06 |
   | Device or other IDs (random install ID) | Yes | No | Analytics | Yes | OB-05 |

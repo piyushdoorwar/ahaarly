@@ -1,6 +1,6 @@
 # 42 Play Integrity (log-only)
 
-Status: Approved 2026-12-21 (PI-01..PI-53). Not built. Answers PL-Q22. Every value marked
+Status: Approved 2026-12-21 (PI-01..PI-53; PI-03 and PI-40 updated the same day for purchases, spec 43). Not built. Answers PL-Q22. Every value marked
 **Default** is the product owner's choice and the operator's to overrule (`decisions.md`
 2026-12-21).
 
@@ -68,8 +68,8 @@ read from this machine; see PI-26 and the operator checklist.
     (`ai_request`);
   - every voucher redemption, `POST /api/credits/vouchers/redeem`, typed code or waiting
     voucher (`voucher_redeem`);
-  - reserved: Play Billing purchase verification (`play_purchase`), specified with billing
-    (PI-40). Nothing else (sign-in, credits summary, barcode lookup, catalog drafts, reports,
+  - every Play Billing purchase sent to `POST /api/credits/play/purchases` (`play_purchase`),
+    specified in [43](43-play-billing.md) BL-60, BL-61 (PI-40). Nothing else (sign-in, credits summary, barcode lookup, catalog drafts, reports,
     deletion) carries a token. **Default.**
 - PI-04 **Log-only, always.** No user-facing behaviour depends on the integrity result or on
   whether a token was obtained: the request is processed, charged and answered exactly as it
@@ -339,11 +339,14 @@ Nothing in admin ever shows a token or a request hash.
 
 ## Play Billing hook
 
-- PI-40 **Purchases come next.** When Play Billing is specified (spec 24 HA-50..HA-58, PL-Q23),
-  `POST /api/credits/play/purchases` will also carry the integrity headers with action
-  `play_purchase` and the purchase request's UUID as request id, captured and decoded as
-  here, still log-only. The billing spec decides the wait budget and whether the purchase
-  token, not a UUID, is the bound value. Nothing for billing is built under this spec.
+- PI-40 **Purchases (decided in [43](43-play-billing.md), 2026-12-21).** `POST
+  /api/credits/play/purchases` carries the integrity headers with action `play_purchase`,
+  captured and decoded as here, still log-only. The bound value is the purchase token, not a
+  UUID: `requestHash` = SHA-256 hex of `ahaarly-integrity-v1|play_purchase|<purchaseToken>`
+  (BL-61). The wait budget is a fifth admin setting, **Token wait for purchases**, default
+  2,000 ms, returned as `integrity.purchaseWaitMs` and parsed by PI-07 like the other waits
+  (BL-60). Integrity records for purchases keep the purchase's token hash instead of a request
+  id (BL-61). Built with spec 43, not under this spec.
 
 ## Terms, privacy, Data safety and architecture
 

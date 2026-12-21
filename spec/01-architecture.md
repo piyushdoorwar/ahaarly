@@ -77,9 +77,13 @@ pending. The repository code is not yet a deployed or release-ready product path
 Prompts, replies and images pass through
 API memory only and are never stored (HA-16). No cache service is added: the key and rate
 card are cached in process and invalidated on save, and all correctness (holds, voucher
-redemption, purchase grants) rests on PostgreSQL transactions. Phase 2 adds outbound
-calls to the Google Play Developer API and an authenticated route for Play real-time
-developer notifications. Trust boundaries: the phone never holds an Anthropic key after
+redemption, purchase grants) rests on PostgreSQL transactions. Phase 2
+([spec 43](43-play-billing.md), approved, not built) adds Play Billing in the `play` build,
+outbound calls to the Google Play Developer API (purchase check, consume, order, voided
+purchases), an inbound route `/api/play/rtdn` for Pub/Sub push notifications authenticated by
+a Google-signed token, a billing service account key and secret on the VM, the tables
+`credits.play_account_refs` and `credits.play_events`, and three background jobs
+(notification worker, retry job, daily voided poll); BL-80 lists the diagram changes. Trust boundaries: the phone never holds an Anthropic key after
 the cutover; the API holds one, encrypted at rest with a VM secret. Diagrams show the
 hosted-AI path as planned until deployment and live acceptance (ARCH-01).
 
