@@ -159,6 +159,22 @@ Re-read each Play Console form when filling it in; the questions change.
     32 px so it stays legible at the small size Play shows.
   Terms impact: none; listing graphics add no feature, data flow or service. Architecture
   impact: none.
+- PL-15c **Screenshots are polished at capture time, not in the app (operator
+  2026-12-21).** The listing must look right without waiting for an app release, and
+  must not change every time the app does. So `store-graphics-browser.cjs` applies small
+  cosmetic corrections to the preview while it captures, and the app itself is not
+  touched. Why: the screenshots are the first thing a visitor sees, and layout flaws in a
+  screen the listing depends on cost installs. Current corrections: tick marks vertically
+  centred in the drink chips; the review table narrowed to the columns that fit the sheet,
+  with wrapped headers; the chat thread scrolled to the top with step summaries,
+  timestamps, the jump button and "Save to My Foods" rows hidden, so the estimate and its
+  Review and save button are fully visible; the barcode screen without the "already in My
+  Foods" notice and the refresh button; the dashboard without the Today / Last 7 days strip
+  and with a clear gap under the header; the drink sheet without the date and time fields
+  (the preview shows the date as DD/MM/YYYY under a YYYY-MM-DD label). Each correction
+  hides or restyles only; none adds content, figures or a feature the app does not have.
+  Real app fixes for the same flaws are tracked in `spec/open-questions.md`, not here.
+  Terms impact: none. Architecture impact: none.
 - PL-15a **How the graphics are made.** `ui-preview/store-graphics-browser.cjs` renders
   all eight files in CI, in the **Play store graphics** workflow (run by hand, and on any
   change to the preview or the graphic sources). The six screenshots come from the
