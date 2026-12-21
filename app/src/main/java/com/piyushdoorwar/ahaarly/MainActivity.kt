@@ -370,7 +370,8 @@ class MainActivity : ComponentActivity() {
 
                 val selectTab: (AppTab) -> Unit = { tab ->
                     // NV-06: leaving Profile by a tab asks first when it has unsaved edits.
-                    if ((currentRoute == "profile" && tab != AppTab.PROFILE) || currentRoute == "dashboard_targets") profileLeave = { goToTab(tab) }
+                    if ((currentRoute == "profile" && tab != AppTab.PROFILE) || currentRoute == "dashboard_targets" ||
+                        currentRoute == "profile_targets") profileLeave = { goToTab(tab) }
                     else goToTab(tab)
                 }
                 // DH-31: a reminder tap opens Add drink on the Dashboard, Water preselected.
@@ -589,7 +590,8 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable("health_connect") { entry ->
-                        HealthConnectScreen(settings, { nav.popFrom(entry) }, { safeStartActivity(it) })
+                        HealthConnectScreen(settings, { nav.popFrom(entry) }, { safeStartActivity(it) },
+                            openDailyTargets = { nav.navigate("profile_targets") { launchSingleTop = true } })
                     }
                     composable("credits") { entry ->
                         CreditsScreen(
@@ -617,6 +619,19 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
+                    // CG-17: Daily targets opened from Settings > Health Connect, inside the Profile tab.
+                    composable("profile_targets") { entry ->
+                        val currentAuth by auth.state.collectAsStateWithLifecycle()
+                        val currentAccount = currentAuth as? AuthGateState.SignedIn
+                        if (currentAccount != null) ProfileScreen(settings, currentAccount.account.email, onBack = { nav.popFrom(entry) },
+                            openSettings = {}, fixedSection = "targets",
+                            leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
+                            updateNotice = updateRequired?.let { requirement ->
+                                { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
+                            },
+                            onSaved = { auth.syncLocalProfile() },
+                        )
+                    }
                     composable("dashboard_targets") { entry ->
                         val currentAuth by auth.state.collectAsStateWithLifecycle()
                         val currentAccount = currentAuth as? AuthGateState.SignedIn
@@ -760,7 +775,7 @@ internal fun tabFor(route: String?): AppTab? = when (route) {
 
 /** NV-15: Profile's nested connection pages expose the tab bar when reached from Profile. */
 internal fun visibleTabFor(route: String?, profileOnStack: Boolean): AppTab? =
-    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "health_connect", "usage")) AppTab.PROFILE else null
+    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "health_connect", "usage", "profile_targets")) AppTab.PROFILE else null
 
 /** Only a tab's canonical page is a saved navigation root, never a nested page. */
 internal fun isRememberedTabRoute(route: String?): Boolean =

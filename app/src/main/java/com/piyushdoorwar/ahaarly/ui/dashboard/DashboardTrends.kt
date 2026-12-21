@@ -243,5 +243,9 @@ private fun MetricDay.dayLabel(today: LocalDate): String =
 private fun MetricDay.actualLabel(metric: DashboardMetric): String =
     actual?.let { Numbers.withUnit(it, metric.unit) } ?: "No data"
 
-private fun MetricDay.targetLabel(metric: DashboardMetric): String =
-    target?.let { "Target ${Numbers.withUnit(it.toDouble(), metric.unit)}" } ?: "No target recorded"
+private fun MetricDay.targetLabel(metric: DashboardMetric): String = dashboardTargetLabel(this, metric)
+
+/** DH-03, CG-16: a recorded target, marked when the calorie target that day was the automatic goal. */
+internal fun dashboardTargetLabel(point: MetricDay, metric: DashboardMetric): String =
+    point.target?.let { "Target ${Numbers.withUnit(it.toDouble(), metric.unit)}" + (if (point.targetAutomatic) " (automatic)" else "") }
+        ?: "No target recorded"

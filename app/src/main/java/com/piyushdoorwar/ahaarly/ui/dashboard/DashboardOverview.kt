@@ -57,6 +57,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.SourceHeaderAction
 import com.piyushdoorwar.ahaarly.core.dashboard.headerAction
 import com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder
 import com.piyushdoorwar.ahaarly.core.format.Numbers
+import com.piyushdoorwar.ahaarly.core.goal.AutomaticGoal
 import com.piyushdoorwar.ahaarly.ui.components.RowGlyph
 import com.piyushdoorwar.ahaarly.ui.components.EmptyDrawing
 import com.piyushdoorwar.ahaarly.ui.components.EmptyState
@@ -128,14 +129,27 @@ internal fun DashboardCard(
     }
 }
 
+/** CG-09a, CG-10, CG-16: today's calorie target in Automatic mode; all false or null in Fixed mode. */
+internal data class CalorieTargetState(
+    val goal: AutomaticGoal? = null,
+    val pending: Boolean = false,
+    val needsDetails: Boolean = false,
+    val readFailed: Boolean = false,
+)
+
 @Composable
 internal fun NutritionCard(
     nutrients: Map<String, ReportedNutrient>, calories: MetricDay, protein: MetricDay,
-    state: SourceStatus, openProfile: () -> Unit, onDetails: () -> Unit, source: @Composable () -> Unit,
+    state: SourceStatus, openProfile: () -> Unit, onDetails: () -> Unit,
+    calorieTarget: CalorieTargetState = CalorieTargetState(), onAuto: () -> Unit = {}, onRetryGoal: () -> Unit = {},
+    source: @Composable () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     DashboardCard("Nutrition", AppIcons.mealUnknown, summary = true, headerActions = {
         source()
+        // CG-09a: a failed read for the automatic goal shows the DH-17 read-failed icon on this card.
+        if (calorieTarget.readFailed) TooltipIconButton(AppIcons.statusFailed, "Retry calorie goal read", colors.warning,
+            onClick = onRetryGoal)
         TooltipIconButton(AppIcons.next, "View nutrition", colors.muted, onClick = onDetails)
     }) {
         // LK-61: a day with no food shows the 64dp drawing above one line instead of empty figures.
@@ -147,12 +161,13 @@ internal fun NutritionCard(
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             if (maxWidth >= 250.dp * fontScale) {
                 Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
-                    TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile, Modifier.weight(1f))
+                    TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile, Modifier.weight(1f),
+                        calorieTarget = calorieTarget, onAuto = onAuto)
                     TodayMetric(DashboardMetric.PROTEIN, protein, state, openProfile, Modifier.weight(1f))
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                    TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile)
+                    TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile, calorieTarget = calorieTarget, onAuto = onAuto)
                     TodayMetric(DashboardMetric.PROTEIN, protein, state, openProfile)
                 }
             }
@@ -262,6 +277,7 @@ internal fun DashboardOutlineAction(@DrawableRes icon: Int, label: String, enabl
 private fun TodayMetric(
     metric: DashboardMetric, point: MetricDay, state: SourceStatus, openProfile: () -> Unit,
     modifier: Modifier = Modifier, emptyLabel: String = "No data",
+    calorieTarget: CalorieTargetState = CalorieTargetState(), onAuto: () -> Unit = {},
 ) {
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
@@ -305,8 +321,34 @@ private fun TodayMetric(
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp, drawStopIndicator = {},
             )
-            DashboardNote("of ${Numbers.withUnit(target.toDouble(), metric.unit)}" +
-                (actual?.let { " · " + metric.difference(it, target).replace(" remaining", " left") } ?: ""))
+            val note = "of ${Numbers.withUnit(target.toDouble(), metric.unit)}" +
+                (actual?.let { " · " + metric.difference(it, target).replace(" remaining", " left") } ?: "")
+            val goal = calorieTarget.goal
+            if (goal != null) {
+                // CG-16: the target line is followed by Auto, which opens How today's goal is set.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+                    DashboardNote(note)
+                    TextButton(onClick = onAuto, modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.xs)) {
+                        Text("Auto", Modifier.clearAndSetSemantics {
+                            contentDescription = com.piyushdoorwar.ahaarly.core.goal.CalorieGoal.autoButtonLabel(goal)
+                        })
+                    }
+                }
+            } else DashboardNote(note)
+        } else if (calorieTarget.pending) {
+            // CG-09a: a placeholder of the same size until the first attempt finishes, never a flash of Set target.
+            Box(Modifier.heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = "Working out today's calorie goal" },
+                contentAlignment = Alignment.CenterStart) { DashboardNote("—") }
+        } else if (calorieTarget.needsDetails) {
+            // CG-10: Add your details takes the place of Set target and opens Daily targets (PR-19).
+            TextButton(onClick = openProfile, contentPadding = PaddingValues(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.s)) {
+                Icon(painterResource(AppIcons.add), null, Modifier.size(16.dp))
+                Spacer(Modifier.width(AhaarlySpacing.xs))
+                Text("Add your details", Modifier.clearAndSetSemantics {
+                    contentDescription = "Add your details for the automatic calorie goal"
+                })
+            }
         } else {
             TextButton(onClick = openProfile, contentPadding = PaddingValues(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.s)) {
                 Icon(painterResource(AppIcons.add), null, Modifier.size(16.dp))
@@ -407,4 +449,18 @@ private fun rememberMeterFill(key: String, share: Float): androidx.compose.anima
         else fill.snapTo(share)
     }
     return fill
+}
+
+/** CG-16: How today's goal is set: the CG-14 breakdown, the CG-15 wording and Change in Daily targets (PR-19). */
+@Composable
+internal fun CalorieGoalSheet(goal: AutomaticGoal, onDismiss: () -> Unit, openDailyTargets: () -> Unit) {
+    com.piyushdoorwar.ahaarly.ui.components.ActionSheet(onDismiss = onDismiss, title = "How today's goal is set") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.l),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+            Text(com.piyushdoorwar.ahaarly.core.goal.CalorieGoal.todayText(goal), style = MaterialTheme.typography.titleMedium,
+                color = LocalAhaarlyColors.current.ink)
+            com.piyushdoorwar.ahaarly.ui.components.CalorieGoalBreakdown(goal)
+            TextButton(onClick = openDailyTargets, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change in Daily targets") }
+        }
+    }
 }

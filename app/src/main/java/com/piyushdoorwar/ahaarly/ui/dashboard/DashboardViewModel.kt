@@ -91,6 +91,16 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, DashboardHealth())
     private val _action = MutableStateFlow(DrinkAction())
     val action = _action.asStateFlow()
+    /** CG-09a: the food day whose automatic goal attempt finished, and whether its read failed. */
+    val goalAttempted = container.calorieGoal.attempted
+    val goalReadings = container.calorieGoal.readings
+
+    /** CG-09a: retry a failed read for the automatic goal; a successful read works the goal out again. */
+    fun retryCalorieGoal() {
+        viewModelScope.launch {
+            try { container.calorieGoal.recomputeAfterEdit() } catch (error: CancellationException) { throw error } catch (_: Exception) { }
+        }
+    }
 
 
     fun meals(first: LocalDate, last: LocalDate) =
