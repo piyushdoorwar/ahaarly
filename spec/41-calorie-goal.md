@@ -338,7 +338,8 @@ Missing data examples *(test)*:
    calorie target: it becomes Automatic.
 8. With weight sharing for Claude off and weight from Health Connect, start a chat: the request's
    profile block has no calorie target line. Turn weight sharing on: the line reads "Daily
-   calorie target: 1,940 kcal (automatic estimate for today)".
+   calorie target: 1940 kcal (automatic estimate for today)" (plain digits, as the Fixed line,
+   so the prompt does not depend on the phone's number format).
 9. Back up, reinstall, restore: mode, weight, height and per-date markers return; permissions
    are asked again only when Automatic is chosen or by onboarding.
 10. TalkBack and 200% font: the mode control, **Auto** button, each breakdown line and the

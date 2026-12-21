@@ -3028,3 +3028,11 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   checklist item 21); the Terms change is treated as material (CG-Q1). Terms impact: Terms
   sections 5, 6, 18 and 19 and the Privacy Policy's Health Connect section. Architecture: none
   (inside the existing app, existing read types and stores).
+
+## 2026-12-21 CG-18 Claude line uses plain digits
+
+The tester found that the automatic Claude line reads "1940 kcal" while acceptance item 8
+showed "1,940". The spec now says plain digits, matching the existing Fixed line
+("Daily calorie target: N kcal"), because a prompt that changes with the phone's number
+format would rebuild the cached prompt and differ between users for no gain. Screens keep
+grouped numbers (CG-13, CG-14, CG-16).
