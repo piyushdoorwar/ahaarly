@@ -3095,3 +3095,16 @@ grouped numbers (CG-13, CG-14, CG-16).
   large; the user can say "add it to fluids". DH-Q2 and DH-Q4: no extra prompts or passes, keep interaction minimal.
 - Terms impact: none for any of these (same estimate clauses; one boolean added to the saved-food context already
   sent). Architecture impact (ARCH-01): none (one Room column with migration, one schema field).
+
+## 2026-12-21 The app writes the not-counted note (DH-35, DH-35a, SK-66)
+
+- Live tests against the real API showed the fast model proposes a fluid with no volume correctly (food, no drink
+  row, no invented volume) but does not reliably write the sentence DH-35 asked of it; sometimes it sends the
+  proposal with no text. The owner decided the app writes the note, and that interaction stays minimal: no question
+  and no `ask_choice` for such a food.
+- Chosen: a deterministic on-device test (not alcohol or soup keywords, and either a saved food On whose portion gave
+  no volume, or a unit of mL, L, glass, cup, can or bottle) shows "Not counted in hydration: no amount given" with an
+  Add amount path to the drink editor. Rejected: a new `propose_food_entries` field (needs a schema change, a
+  prompt-version bump and a live re-check for a line the app can derive), and a second AI call. Cost of a miss is one
+  missing line; the review switch and My Foods remain the controls.
+- Terms impact: none (app text, no new data or AI output). Architecture impact (ARCH-01): none.

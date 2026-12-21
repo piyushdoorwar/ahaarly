@@ -259,13 +259,14 @@ the app from its own data, not retyped by Claude, so a reply cannot misquote the
   (SK-12, SK-13). *(test: schema)*
 - SK-66 **Guide and validator.** The tool guide tells Claude to add the linked drink in
   the same proposal when the item is a DH-34 fluid with a known volume (DH-35), never for
-  alcohol, soup or incidental moisture, never with an invented volume, and to explain once
-  in its reply when it leaves the drink out for lack of a volume. The validator rejects a
+  alcohol, soup or incidental moisture, never with an invented volume, and never to ask a question
+  (no `ask_choice`) for a fluid with no volume; it just leaves the drink out. The app, not
+  Claude, shows the "Not counted in hydration" note (DH-35a). The validator rejects a
   drink row whose `food_item_index` item is named alcohol (a small local keyword list
   beside the vocabulary, tested) with `alcohol does not count in hydration (DH-11)`, and
   keeps SK-13 for the rest. Live scenarios (SK-32): "250 ml Zero Sparkling Yuzu Orange"
   (food plus linked 250 mL drink), "a glass of buttermilk" (glass size), "a can of cola"
-  with no pack size (food without drink and one sentence), "two beers" (no drink row),
+  with no pack size (live assertions only: proposal made, no drink row, no invented volume, no `ask_choice`; the note is a JVM and preview test, DH-35a), "two beers" (no drink row),
   "bowl of tomato soup" (no drink row), "200 ml black coffee" (hydration-only), and "this
   should count in hydration" after an earlier food (drink linked with `existing_food_id`,
   DH-13). A tool schema change needs the CL-05f live check before tagging. *(test)*

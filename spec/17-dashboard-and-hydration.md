@@ -417,10 +417,31 @@ do not. These requirements make that happen in the first proposal. Sources:
   nutrition worth logging (water, black coffee or tea) stays hydration-only (DH-13). The
   consumed volume is the amount stated ("250 ml", "a litre"), a glass size stated or set
   (ST-20 for a bare "glass"), or the pack size when the product is identified (SK-14).
-  With no usable volume there is no drink row: the food is still proposed, Claude says
-  once in its reply that hydration was not counted for lack of an amount, and never makes
-  up a volume (DH-12). Alcohol never gets an automatic drink row, and Claude does not
-  offer one.
+  With no usable volume there is no drink row: the food is still proposed, Claude never
+  makes up a volume (DH-12) and never asks a question for it (no `ask_choice`), and the
+  **app** (not Claude) shows the DH-35a note. Alcohol never gets an automatic drink row,
+  and Claude does not offer one. *(Owner decision 2026-12-21: live tests showed the model
+  does not reliably write a sentence, so the note is deterministic app text.)*
+- DH-35a **Not-counted note, written by the app.** In the proposal card and in the final
+  review, a food item shows one line under it in `labelMedium` `muted`, exactly "Not
+  counted in hydration: no amount given", when all of these hold: (1) the item looks like
+  a fluid by the app-only test below; (2) the proposal has no linked drink row for it;
+  (3) the user has not switched it off in the review (DH-36; an Off choice or a saved food
+  set Off never shows the note). **Fluid test, on the device, no AI call:** the item is
+  not alcohol, soup, broth, dal, kadhi, curd, yogurt or other DH-34 non-fluid (the same
+  small local keyword list as the SK-66 validator, tested), and either it is a saved food
+  with Counts in hydration On (DH-38) whose portion gave no usable volume, or its stated
+  quantity unit is mL, L, glass, cup, can or bottle. The test uses no new tool field:
+  `counts_as_fluid` stays on `draft_my_food` only (SK-65), `propose_food_entries` and the
+  prompt are unchanged, and no prompt-version change is needed. A fluid the test misses
+  simply shows no note (the cost is one missing line). Beside the line sits a text button
+  **Add amount** (48dp target, TalkBack "Add amount to count in hydration"); it opens the
+  existing drink editor (spec 07) with the volume empty and the item linked, validated as
+  DH-10, and saving the drink adds the linked drink row to this proposal (DH-36), so the
+  note disappears. The note never blocks Apply, and never writes anything to Health
+  Connect: only the review's Apply does (CF-11). The chat outcome card after save (OC-02)
+  does not repeat the note, and a past entry never shows it. *(test: JVM for the rule,
+  preview for the line and the path)*
 - DH-36 **The review shows it and can switch it off.** Nothing reaches Health Connect
   without the review (CF-11). In the proposal and in the final review, a food with a
   linked drink shows one extra line under the item in `labelMedium` `muted`, "Counts in
@@ -460,7 +481,10 @@ do not. These requirements make that happen in the first proposal. Sources:
   drink of 250 mL with the switch On; (2) switch Off then Apply writes the food and no drink,
   and a hydration total unchanged; (3) "I had 200 ml whisky" and a "bowl of tomato soup"
   produce no drink row; (4) "a can of cola" with no pack size and no known product produces
-  no drink row and one sentence saying why; (5) a weight-only On food produces no drink row;
+  no drink row, no ask_choice, and the DH-35a note shows under the food; "Add amount" opens
+  the drink editor with the volume empty, and a saved amount adds the linked drink and hides
+  the note; the note is absent for alcohol, soup, a food switched Off, and the outcome card;
+  Apply works with the note showing and writes no drink; (5) a weight-only On food produces no drink row;
   (6) a Not set food shows the switch Off, and On plus Remember sets it On for the next
   log; (7) a volume above 100 L or at or below 0 is rejected as in DH-10; (8) the receipt
   of the turn shows the folded line "250 mL counted as fluid" (OC-03) and the hydration
