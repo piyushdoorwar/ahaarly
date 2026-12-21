@@ -3057,3 +3057,14 @@ grouped numbers (CG-13, CG-14, CG-16).
   maintain, gain and unset, with "Capped at 250 kcal" or "Capped at 500 kcal". CG-Q2's answer
   updated. Terms impact: none; section 6 already says only part of recent activity is counted,
   which stays true. Architecture: none.
+
+## 2026-12-21 Calorie goal Terms change is material; Terms version moves to 2026-12-21 (CG-Q1, TM-04)
+
+- Decision: the operator read and approved the Terms (sections 5, 6, 18, 19) and Privacy
+  Policy wording for the automatic calorie goal and chose the default for CG-Q1: the change
+  is material, because it adds a health-related output. The visible Terms version date and
+  the review date (TM-05) are 2026-12-21, and `VoucherService.DefaultTermsVersion` becomes
+  `2026-12-21` so the HA-70b test and the voucher and credit-purchase acceptance check agree
+  with the published page (same fix as the 2026-12-19 entry).
+- Not built yet: the wider re-acceptance prompt for existing users (GA-05d, GA-05e); existing
+  accounts are asked at their next voucher redemption. Terms impact: as above.
