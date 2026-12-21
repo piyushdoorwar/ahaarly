@@ -342,8 +342,8 @@ public sealed class PlayBillingTests
         IReadOnlyList<PlayPackTableSnapshot> versions =
         [
             V(1, PlayPackCatalog.Initial),
-            V(2, new("credits_200", 250, 60, true), new("credits_500", 500, 90, false)),
-            V(3, new("credits_200", 300, 90, true)),
+            V(2, new PlayPackSnapshot("credits_200", 250, 60, true), new PlayPackSnapshot("credits_500", 500, 90, false)),
+            V(3, new PlayPackSnapshot("credits_200", 300, 90, true)),
         ];
         Assert.Equal(new PlayPackSnapshot("credits_200", 300, 90, true), PlayPackCatalog.ForGrant(versions, "credits_200"));
         // Inactive in version 2, absent from the active version 3: the newest definition still grants.
@@ -352,7 +352,7 @@ public sealed class PlayBillingTests
         Assert.Null(PlayPackCatalog.ForGrant(versions, "credits_1000"));
         Assert.Equal(["credits_200"], PlayPackCatalog.Offered(versions).Select(p => p.ProductId));
         // Listed but marked inactive in the active version: its values there apply, though it is not offered.
-        IReadOnlyList<PlayPackTableSnapshot> withdrawn = [.. versions, V(4, new("credits_200", 350, 60, false))];
+        IReadOnlyList<PlayPackTableSnapshot> withdrawn = [.. versions, V(4, new PlayPackSnapshot("credits_200", 350, 60, false))];
         Assert.Equal(new PlayPackSnapshot("credits_200", 350, 60, false), PlayPackCatalog.ForGrant(withdrawn, "credits_200"));
         Assert.Empty(PlayPackCatalog.Offered(withdrawn));
         Assert.Equal(["credits_200", "credits_500", "credits_trial_30"],
