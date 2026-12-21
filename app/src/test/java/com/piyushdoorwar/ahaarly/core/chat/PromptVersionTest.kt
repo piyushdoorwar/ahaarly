@@ -31,6 +31,7 @@ class PromptVersionTest {
         "2026-12-17.2" to "bc430e03418aa92bc36062a3bd5d4b9262bcb1f3221bac62e1c3ddff0bc7710f",
         // DH-35, SK-65, SK-66: fluid guide text and the counts_as_fluid field on draft_my_food.
         "2026-12-21.1" to "3ea99761a571a843555ff6420a8b4d6632b41368cfbdb78f68b6380d19d5d762",
+        "2026-12-21.2" to "23af3373ee54337f28d96fa90df65491f7325fe012f2b9975c984fb84f28555e",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {
