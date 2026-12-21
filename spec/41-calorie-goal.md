@@ -1,6 +1,8 @@
 # 41 Automatic daily calorie goal
 
-Status: Approved 2026-12-21 (CG-01..CG-22; not built). The operator agreed to the design on
+Status: Approved 2026-12-21 (CG-01..CG-22). Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
+build passed; device acceptance pending); Terms and Privacy wording added, the Terms version not moved
+(CG-Q1, also the backend's voucher Terms version); CG-22 browser preview tracked separately. The operator agreed to the design on
 2026-12-21; every default marked **Default** below is his to overrule.
 
 Today the calorie target is a number the user types in **Profile > Daily targets** (PR-17) and
