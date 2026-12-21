@@ -127,6 +127,7 @@ import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.isCopiedReply
 import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.db.summary
@@ -318,6 +319,25 @@ fun DayScreen(
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var editingCardFood by remember(chat.id) { mutableStateOf<com.piyushdoorwar.ahaarly.core.model.FoodReference?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
+    // DH-36, DH-39: the Count in hydration switch; a Not set saved food starts Off and Remember starts checked.
+    var rememberOff by remember(chat.id) { mutableStateOf(emptySet<String>()) }
+    val fluidCandidates = remember(entries, savedFoods) {
+        entries.filter { it.status == "proposed" && it.edit_snapshot == null }.mapNotNull { row ->
+            val food = savedFoods.firstOrNull { it.id == row.my_food_id }?.food ?: return@mapNotNull null
+            if (food.counts_in_hydration != null) null
+            else food.volumeMl(row.quantity, row.unit)?.takeIf(::validDrinkMl)?.let { row.id to it }
+        }.toMap()
+    }
+    val fluidControls = FluidControls(fluidCandidates, fluidCandidates.keys - rememberOff,
+        onSet = { food, drink, on ->
+            if (drink != null && !on) vm.removeDrink(drink, {}, {})
+            else if (drink == null && on) fluidCandidates[food.id]?.let { vm.addFluid(food, it) }
+        }, onRemember = { id, on -> rememberOff = if (on) rememberOff - id else rememberOff + id })
+    fun rememberChosenFluids(rows: List<FoodEntry>, drinks: List<DrinkEntry>) {
+        val ids = rows.filter { row -> row.id in fluidCandidates && row.id !in rememberOff && drinks.any { it.foodEntryId == row.id } }
+            .mapNotNull { it.my_food_id }
+        if (ids.isNotEmpty()) vm.rememberFluid(ids)
+    }
     val autoSavePackaged by vm.savePackagedFoods.collectAsStateWithLifecycle(initialValue = true)
     val catalogSharePolicy by vm.catalogSharePolicy.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(chat.id, catalogSharePolicy, content.actions.map { it.id to it.state }) {
@@ -718,6 +738,7 @@ fun DayScreen(
                                                         vm.discard(message.id)
                                                     },
                                                     drinks = presentation.drinks, onEditDrink = { openDrinkEditor(it) },
+                                                    fluid = fluidControls,
                                                     resolution = resolution(message),
                                                     onSaveFood = { openFoodFromEntry(it.id, null) },
                                                     copiedLocally = message.isCopiedReply(),
@@ -893,7 +914,9 @@ fun DayScreen(
             if (activeBarcodeReview?.needsWebConfirmation == true && activeBarcodeReview.saveFood != null) {
                 webContributionReview = true
             } else {
+                val rowsNow = reviewRows; val drinksNow = reviewDrinks
                 vm.approve(reviewRows, reviewDrinks, reviewLinked, saveFood = activeBarcodeReview?.saveFood) {
+                    rememberChosenFluids(rowsNow, drinksNow)
                     reviewing = null
                     if (messageId != null) {
                         barcodeReviews.remove(messageId)
@@ -905,6 +928,7 @@ fun DayScreen(
         enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null && selectedEquivalent == null &&
             (reviewOriginals.isEmpty() || targets != null && linked != null),
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { openDrinkEditor(it) },
+        fluid = fluidControls,
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
         saving = action.savingLocally, saveError = action.error,
         blockedReason = when {

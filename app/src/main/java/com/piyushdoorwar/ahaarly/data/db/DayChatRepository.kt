@@ -13,6 +13,7 @@ import com.piyushdoorwar.ahaarly.core.chat.MealPlanning
 import com.piyushdoorwar.ahaarly.core.chat.WeekDigest
 import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
 import com.piyushdoorwar.ahaarly.core.chat.QuickItem
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.chat.QuickRead
 import com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry
 import com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead
@@ -131,11 +132,21 @@ class DayChatRepository(
                 proposal_message_id = assistant, created_at = at, updated_at = at,
                 product_size = food.saved?.food?.size)
         }
-        val drinks = if (read.complete) read.items.filterIsInstance<QuickItem.Water>().map {
+        val waterDrinks = if (read.complete) read.items.filterIsInstance<QuickItem.Water>().map {
             val consumedAt = it.loggedAt(foodDay, now)
             DrinkEntry(RecordIds.new(), foodDay.toString(), consumedAt.toInstant().toEpochMilli(), consumedAt.offset.totalSeconds,
                 "Water", true, it.ml, null, assistant, DRINK_PROPOSED)
         } else emptyList()
+        // DH-38, IR-15: only the saved On attribute adds a linked drink here; nothing is guessed from the text.
+        val fluidItems = if (read.complete && localProposalRows == null) read.items.filterIsInstance<QuickItem.Food>()
+            .mapIndexedNotNull { index, item ->
+                val food = item.saved?.food?.takeIf { it.counts_in_hydration == true } ?: return@mapIndexedNotNull null
+                val ml = food.volumeMl(item.amount, item.unit)?.takeIf(::validDrinkMl) ?: return@mapIndexedNotNull null
+                val row = rows[index]
+                index to DrinkEntry(RecordIds.new(), row.date, row.eaten_at, row.eaten_at_offset, row.name, false, ml,
+                    row.id, assistant, DRINK_PROPOSED)
+            } else emptyList()
+        val drinks = waterDrinks + fluidItems.map { it.second }
         db.withTransaction {
             val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
             val previous = history.lastOrNull()
@@ -165,9 +176,12 @@ class DayChatRepository(
                             }))
                         }
                     }))
-                    put("drinks", JsonArray(drinks.map { row -> buildJsonObject {
+                    put("drinks", JsonArray(waterDrinks.map { row -> buildJsonObject {
                         put("name", row.label); put("plain_water", true); put("volume_ml", row.volumeMl)
                         put("food_date", row.date)
+                    } } + fluidItems.map { (index, row) -> buildJsonObject {
+                        put("name", row.label); put("plain_water", false); put("volume_ml", row.volumeMl)
+                        put("food_item_index", index); put("food_date", row.date)
                     } }))
                 })
             })) else JsonArray(emptyList())

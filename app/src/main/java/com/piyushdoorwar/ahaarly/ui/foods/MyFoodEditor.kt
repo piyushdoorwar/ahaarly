@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -74,6 +77,8 @@ fun MyFoodEditor(
     var equivalent by remember(initial) { mutableStateOf(initial.equivalent_amount?.let(::displayAmount).orEmpty()) }
     var equivalentUnit by remember(initial) { mutableStateOf(initial.equivalent_unit.orEmpty()) }
     var more by remember(initial) { mutableStateOf(false) }
+    // MF-19: Not set shows as Off and stays Not set until the user touches the switch.
+    var countsFluid by remember(initial) { mutableStateOf(initial.counts_in_hydration) }
     val values = remember(initial) { mutableStateMapOf<String, String>().apply {
         initial.nutrients.forEach { (key, value) -> put(key, Numbers.editable(value, NutrientCatalog[key]?.unit?.symbol)) }
     } }
@@ -90,7 +95,7 @@ fun MyFoodEditor(
                 (unchanged ?: raw.number())?.let { key to it }
             }.toMap(),
         )
-        if (reviewingCapture) edited else edited.afterManualEdit(initial)
+        (if (reviewingCapture) edited else edited.afterManualEdit(initial)).copy(counts_in_hydration = countsFluid)
     }
     val invalid = if (requestedEquivalent != null) emptyMap() else values.filter { (key, raw) ->
         raw.isNotBlank() && (!Numbers.validNutrientInput(raw, NutrientCatalog[key]?.unit?.symbol) ||
@@ -185,6 +190,17 @@ fun MyFoodEditor(
                         OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("g or ml") }, singleLine = true, enabled = !busy)
                     }
                     if (requestedEquivalent == null) {
+                        val on = countsFluid == true
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = on, enabled = !busy, role = Role.Switch,
+                            onValueChange = { countsFluid = it }), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Count in hydration when logged", style = MaterialTheme.typography.bodyLarge)
+                                if (!food.hasVolumePortion) Text("Needs a portion in mL or L, or a volume equivalent",
+                                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            androidx.compose.material3.Switch(checked = on, onCheckedChange = null, enabled = !busy)
+                        }
                         if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
                         Text("Nutrition per reference portion", style = MaterialTheme.typography.titleSmall)
                         fields.filterNot { it in missingNutrients }.forEach { nutrientField(it) }

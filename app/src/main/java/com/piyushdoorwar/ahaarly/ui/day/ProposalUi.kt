@@ -202,6 +202,7 @@ fun ProposalCard(
     foodDay: LocalDate? = null,
     photo: java.io.File? = null,
     entering: Boolean = false,
+    fluid: FluidControls? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     // LK-68: a new card grows open from the status line, and its first five rows fade in 30ms apart.
@@ -276,6 +277,8 @@ fun ProposalCard(
                     }
                     row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                 }
+                if (fluid != null && resolution == null) FluidLine(row, drinks.firstOrNull { it.foodEntryId == row.id }, enabled, fluid,
+                    onEditDrink, Modifier.padding(horizontal = AhaarlySpacing.m))
                 val hasPackagedLine = if (resolution == null) packagedLine?.invoke(row, enabled) == true else false
                 if (resolution == null && !hasPackagedLine) barcodeNudge?.invoke(row, enabled)
                 if (onSaveFood != null && resolution == null && !hasPackagedLine && row.source != "my_food") {
@@ -288,7 +291,9 @@ fun ProposalCard(
                 }
                 HorizontalDivider(color = colors.border)
             }
-            drinks.forEachIndexed { index, row ->
+            val shownUnderFood = if (fluid == null || resolution != null) emptySet()
+                else drinks.mapNotNull { it.foodEntryId }.filter { id -> rows.any { it.id == id } }.toSet()
+            drinks.filter { it.foodEntryId !in shownUnderFood }.forEachIndexed { index, row ->
                 // Drink-only review is an icon-led list; mixed food/drink review retains table rules.
                 if (rows.isEmpty()) BetweenRowsDivider(index, startInset = AhaarlySpacing.m + listRowTextInset(20.dp, AhaarlySpacing.s))
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = "Edit ${row.label}") {
@@ -338,6 +343,7 @@ fun ReviewSheet(
     saving: Boolean = false,
     saveError: String? = null,
     blockedReason: String? = null,
+    fluid: FluidControls? = null,
 ) {
     var attemptedSave by remember { mutableStateOf(false) }
     val colors = LocalAhaarlyColors.current
@@ -427,10 +433,16 @@ fun ReviewSheet(
                         }
                     }
                 }
-                if (drinks.isNotEmpty() || revisedDrinks.isNotEmpty()) item {
+                if (fluid != null && editOriginals.isEmpty()) items(rows.filter { row ->
+                    row.id in fluid.candidates || drinks.any { it.foodEntryId == row.id } }, key = { "fluid:" + it.id }) { row ->
+                    Text(row.name, color = colors.body, style = MaterialTheme.typography.labelLarge)
+                    FluidLine(row, drinks.firstOrNull { it.foodEntryId == row.id }, !saving, fluid, onEditDrink)
+                }
+                val standalone = if (fluid != null && editOriginals.isEmpty()) drinks.filter { d -> rows.none { it.id == d.foodEntryId } } else drinks
+                if (standalone.isNotEmpty() || revisedDrinks.isNotEmpty()) item {
                     Text(if (hydrationSync) "Drinks · Sync to Health Connect" else "Drinks · Save to Ahaarly",
                         style = MaterialTheme.typography.titleSmall)
-                    (drinks + revisedDrinks).forEach { row ->
+                    (standalone + revisedDrinks).forEach { row ->
                         val summary = "${row.label} · ${d(row.volumeMl, "mL")} mL"
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                             Icon(painterResource(AppIcons.drink), null, Modifier.size(18.dp), tint = colors.muted)
@@ -675,3 +687,52 @@ internal fun foodEntryEditReason(
 }
 
 private fun String.nonNegative() = trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+
+
+/**
+ * DH-36, DH-39: what the review needs to show and change one food's Count in hydration switch.
+ * [candidates] maps a proposed food to the mL a Not set saved food would add; [remembered] holds the foods
+ * whose Remember for this food box is checked (default checked once the switch is turned On).
+ */
+data class FluidControls(
+    val candidates: Map<String, Double> = emptyMap(),
+    val remembered: Set<String> = emptySet(),
+    val onSet: (FoodEntry, DrinkEntry?, Boolean) -> Unit,
+    val onRemember: (String, Boolean) -> Unit,
+)
+
+internal fun fluidSwitchDescription(ml: Double, on: Boolean): String =
+    "Count in hydration, ${d(ml, "mL")} millilitres, ${if (on) "on" else "off"}"
+
+/** DH-36: one muted line under the item and a 48dp switch; Off removes only the drink row. */
+@Composable
+internal fun FluidLine(
+    food: FoodEntry, drink: DrinkEntry?, enabled: Boolean, controls: FluidControls,
+    onEditDrink: ((DrinkEntry) -> Unit)?, modifier: Modifier = Modifier,
+) {
+    val colors = LocalAhaarlyColors.current
+    val ml = drink?.volumeMl ?: controls.candidates[food.id] ?: return
+    val on = drink != null
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {
+            contentDescription = fluidSwitchDescription(ml, on)
+        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            Text("Counts in hydration: ${d(ml, "mL")} mL", Modifier.weight(1f).then(
+                if (drink != null && onEditDrink != null) Modifier.clickable(enabled = enabled, role = Role.Button,
+                    onClickLabel = "Edit ${drink.label} volume") { onEditDrink(drink) } else Modifier),
+                color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
+            Switch(checked = on, enabled = enabled, onCheckedChange = { controls.onSet(food, drink, it) },
+                modifier = Modifier.clearAndSetSemantics { })
+        }
+        if (on && food.id in controls.candidates) {
+            val remember = food.id in controls.remembered
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Checkbox) {
+                controls.onRemember(food.id, !remember)
+            }, verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(checked = remember, onCheckedChange = null, enabled = enabled)
+                Text("Remember for this food", Modifier.padding(start = AhaarlySpacing.s),
+                    color = colors.muted, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}

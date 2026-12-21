@@ -190,6 +190,19 @@ class DrinkRepository internal constructor(
         }
     }
 
+    /** DH-39: the user turned Count in hydration On for a proposed food; the drink joins the same proposal. */
+    suspend fun addProposalFluid(food: FoodEntry, volumeMl: Double) = mutex.withLock {
+        database.withTransaction {
+            val day = database.dayDao()
+            val current = day.entry(food.id)
+            if (current == null || current != food || current.status != "proposed" || dao.linked(food.id) != null ||
+                food.proposal_message_id == null || day.message(food.proposal_message_id) == null) throw StaleProposalEdit()
+            require(validDrinkMl(volumeMl))
+            dao.insert(DrinkEntry(com.piyushdoorwar.ahaarly.core.model.RecordIds.new(), food.date, food.eaten_at,
+                food.eaten_at_offset, food.name, false, volumeMl, food.id, food.proposal_message_id, DRINK_PROPOSED))
+        }
+    }
+
     suspend fun removeProposalDrink(row: DrinkEntry) = mutex.withLock {
         database.withTransaction {
             requireCurrentProposal(row, dao.entry(row.id), row.proposalMessageId?.let { database.dayDao().message(it) })
