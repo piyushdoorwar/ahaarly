@@ -164,9 +164,10 @@ object CalorieGoal {
     fun chooseMeasure(
         healthConnect: List<Reading>, profile: Reading?, valid: (Double?) -> Boolean,
     ): MeasureChoice? {
-        val hc = healthConnect.filter { valid(tenth(it.value)) }.maxByOrNull { it.atEpochMs }
+        // A reading that is not a finite number is skipped like an out-of-range one (CG-02).
+        val hc = healthConnect.filter { it.value.isFinite() && valid(tenth(it.value)) }.maxByOrNull { it.atEpochMs }
             ?.let { MeasureChoice(tenth(it.value), MeasureSource.HEALTH_CONNECT, it.atEpochMs) }
-        val typed = profile?.takeIf { valid(tenth(it.value)) }
+        val typed = profile?.takeIf { it.value.isFinite() && valid(tenth(it.value)) }
             ?.let { MeasureChoice(tenth(it.value), MeasureSource.PROFILE, it.atEpochMs) }
         return when {
             hc == null -> typed
