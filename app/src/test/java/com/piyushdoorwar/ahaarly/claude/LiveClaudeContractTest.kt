@@ -258,11 +258,13 @@ class LiveClaudeContractTest {
         }
     }
 
-    @Test fun `DH-35 a drink with no usable volume gets no drink row and no invented volume`() {
-        val (call, words) = fluidTurn("DH-35 no volume", "I had a can of Fizzlo Zero cola, an invented drink with no pack size you know.")
-        // Claude may ask instead of proposing; either way no drink row carries a made-up volume.
+    @Test fun `DH-35 DH-35a a drink with no usable volume gets a proposal, no drink row, no invented volume and no question`() {
+        val (call, _) = fluidTurn("DH-35 no volume", "I had a can of Fizzlo Zero cola, an invented drink with no pack size you know.")
+        val tool = call?.get("name")?.jsonPrimitive?.content
+        // The app, not Claude, writes the not-counted note (DH-35a), so no text is asserted.
+        assertEquals("the food is proposed, no question asked (tool=$tool)", RequestPlan.PROPOSAL_TOOL, tool)
         assertTrue("no invented volume", proposalDrinks(call).none { it.volume(bottleMl = null) != null })
-        if (call != null) assertTrue("one sentence says hydration was not counted (tool=${call["name"]?.jsonPrimitive?.content}, textLength=${words.length})", words.isNotBlank())
+        assertTrue("no drink row", proposalDrinks(call).isEmpty())
     }
 
     @Test fun `SK-32 Claude targets a confirmed entry and replaces an open estimate`() {

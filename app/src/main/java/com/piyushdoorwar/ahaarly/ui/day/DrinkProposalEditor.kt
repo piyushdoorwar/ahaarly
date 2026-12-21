@@ -61,11 +61,12 @@ internal fun validateDrinkProposalEdit(
 
 @Composable
 internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave: (DrinkEntry) -> Unit, onRemove: () -> Unit,
-    busy: Boolean = false, canSubmit: Boolean = true, progress: String? = null, saveError: String? = null) {
+    busy: Boolean = false, canSubmit: Boolean = true, progress: String? = null, saveError: String? = null,
+    emptyVolume: Boolean = false) {
     val clock = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val stored = remember(row) { Instant.ofEpochMilli(row.consumedAt).atOffset(ZoneOffset.ofTotalSeconds(row.offsetSeconds)) }
     val originalTime = stored.format(clock)
-    var amount by remember(row) { mutableStateOf(row.volumeMl.toBigDecimal().stripTrailingZeros().toPlainString()) }
+    var amount by remember(row) { mutableStateOf(if (emptyVolume) "" else row.volumeMl.toBigDecimal().stripTrailingZeros().toPlainString()) }
     var date by remember(row) { mutableStateOf(row.date) }
     var time by remember(row) { mutableStateOf(originalTime) }
     val validation = validateDrinkProposalEdit(row, amount, date, time, Instant.now(), ZoneId.systemDefault())
@@ -86,7 +87,7 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
                         isError = validation.issue == DrinkProposalIssue.DATE)
                     OutlinedTextField(time, { time = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm)") }, enabled = !busy, singleLine = true, isError = validation.issue == DrinkProposalIssue.TIME || validation.issue == DrinkProposalIssue.FUTURE)
                 } else Text("The drink uses the linked food entry's date and time.")
-                TextButton(enabled = !busy && canSubmit,
+                if (!emptyVolume) TextButton(enabled = !busy && canSubmit,
                     modifier = Modifier.semantics { if (removeReason != null) stateDescription = removeReason },
                     onClick = onRemove) { Text(if (busy && progress?.startsWith("Removing") == true) progress else "Remove drink") }
                 if (!busy && saveError != null) Text(saveError, color = androidx.compose.material3.MaterialTheme.colorScheme.error)

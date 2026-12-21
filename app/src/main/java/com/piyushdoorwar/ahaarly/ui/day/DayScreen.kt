@@ -330,7 +330,18 @@ fun DayScreen(
         }.toMap()
     }
     var offFluids by remember(chat.id) { mutableStateOf(emptyMap<String, Double>()) }
+    var addingAmount by remember(chat.id) { mutableStateOf<FoodEntry?>(null) }
+    // DH-35a: the on-device fluid test; a food switched Off in this review (offFluids) never shows the note.
+    val noAmount = remember(entries, savedFoods, content.drinks, offFluids) {
+        entries.filter { it.status == "proposed" && it.edit_snapshot == null }.filter { row ->
+            val saved = savedFoods.firstOrNull { it.id == row.my_food_id }?.food
+            com.piyushdoorwar.ahaarly.core.chat.FluidNote.applies(row.name, row.quantity, row.unit, saved,
+                hasDrinkRow = content.drinks.any { it.foodEntryId == row.id && it.status == DRINK_PROPOSED },
+                switchedOff = row.id in offFluids)
+        }.map { it.id }.toSet()
+    }
     val fluidControls = FluidControls(fluidCandidates, offFluids, fluidCandidates.keys - rememberOff,
+        noAmount = noAmount, onAddAmount = { addingAmount = it },
         onSet = { food, drink, on ->
             if (drink != null && !on) {
                 offFluids = offFluids + (food.id to drink.volumeMl)
@@ -973,6 +984,13 @@ fun DayScreen(
             onDismiss = { editingEquivalent = null }, onSave = { food ->
                 vm.saveEquivalent(ref, food, offer.measure) { editingEquivalent = null }
             })
+    }
+    addingAmount?.let { food ->
+        // DH-35a: the existing drink editor with the volume empty and the item linked (DH-10 validation).
+        val blank = remember(food.id) { DrinkEntry(com.piyushdoorwar.ahaarly.core.model.RecordIds.new(), food.date, food.eaten_at,
+            food.eaten_at_offset, food.name, false, 1.0, food.id, food.proposal_message_id, DRINK_PROPOSED) }
+        DrinkProposalEditor(blank, onDismiss = { addingAmount = null }, emptyVolume = true, canSubmit = !action.busy,
+            onSave = { updated -> vm.addFluid(food, updated.volumeMl); addingAmount = null }, onRemove = {})
     }
     editingDrink?.let { row ->
         DrinkProposalEditor(row, onDismiss = { if (!editFeedback.busy) editingDrink = null },
