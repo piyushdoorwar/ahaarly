@@ -180,6 +180,61 @@ internal sealed class CreditsLedger(TimeProvider time)
         return (lot, repaid);
     }
 
+    /// <summary>BL-45, HA-56: takes back a voided Play purchase's credits inside the caller's account-lock
+    /// transaction: the lot's unused credits go (<c>refund_clawback</c> on the lot), and credits already spent
+    /// become debt (<c>refund_clawback</c> with no lot, HA-33). Credits that expired unused are never debt.</summary>
+    internal static async Task<(long ClawbackMicro, long DebtMicro)> ClawBackPlayLotInTxAsync(
+        CatalogDb db,
+        AccountCredit account,
+        DateTimeOffset now,
+        Guid lotId,
+        int grantedQuantity,
+        int? voidedQuantity,
+        string sourceId,
+        CancellationToken cancellation)
+    {
+        await WriteOffAccountExpiredLotsInTxAsync(db, account, now, cancellation);
+        // The write-off adds its ledger entries to the change tracker; save them so the sum below sees them.
+        await db.SaveChangesAsync(cancellation);
+        var lot = await db.CreditLots.SingleOrDefaultAsync(l => l.Id == lotId && l.UserId == account.UserId, cancellation);
+        if (lot is null)
+            return (0, 0);
+        var expiredMicro = await db.CreditLedgerEntries.AsNoTracking()
+            .Where(entry => entry.LotId == lotId && entry.Kind == "expired")
+            .SumAsync(entry => entry.AmountMicro, cancellation);
+        var (clawback, debt) = PlayClawback.Compute(lot.InitialMicro, lot.RemainingMicro, expiredMicro,
+            grantedQuantity, voidedQuantity);
+        const string reason = "Google Play refund, reversal or chargeback (BL-45).";
+        if (clawback > 0)
+        {
+            lot.RemainingMicro -= clawback;
+            db.CreditLedgerEntries.Add(new CreditLedgerEntry
+            {
+                UserId = account.UserId,
+                Kind = "refund_clawback",
+                AmountMicro = clawback,
+                LotId = lot.Id,
+                SourceId = sourceId,
+                Reason = reason,
+            });
+        }
+        if (debt > 0)
+        {
+            account.DebtMicro += debt;
+            db.CreditLedgerEntries.Add(new CreditLedgerEntry
+            {
+                UserId = account.UserId,
+                Kind = "refund_clawback",
+                AmountMicro = debt,
+                LotId = null,
+                SourceId = sourceId,
+                Reason = reason,
+            });
+        }
+        await RecomputeAccountBalanceInTxAsync(db, account, now, cancellation);
+        return (clawback, debt);
+    }
+
     /// <summary>HA-63: applies a manual positive or negative adjustment with required reason.</summary>
     internal async Task<AdminAdjustment> ApplyAdminAdjustmentAsync(
         CatalogDb db,

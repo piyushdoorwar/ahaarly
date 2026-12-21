@@ -73,7 +73,20 @@ public sealed class AdminHostedAiUsersTests
                 OrderId = "fixture-order",
                 TokenHash = "fixture-token-hash",
                 Currency = "INR",
-                PurchasedAt = now.AddDays(-3),
+                State = PlayPurchaseStates.Granted,
+                FirstSeenAt = now.AddDays(-3),
+                GrantedAt = now.AddDays(-3),
+            });
+            // BL-57: a later test purchase does not count as the last payment.
+            db.PlayPurchases.Add(new PlayPurchase
+            {
+                UserId = user.Id,
+                ProductId = "fixture-pack",
+                TokenHash = "fixture-test-token-hash",
+                State = PlayPurchaseStates.Granted,
+                IsTestPurchase = true,
+                FirstSeenAt = now.AddDays(-1),
+                GrantedAt = now.AddDays(-1),
             });
             await db.SaveChangesAsync();
         }
@@ -88,6 +101,7 @@ public sealed class AdminHostedAiUsersTests
         Assert.Contains(">1</td>", html);
         Assert.Contains("AI blocked", html);
         Assert.Contains(now.AddDays(-3).ToString("dd MMM yyyy HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture), html);
+        Assert.DoesNotContain(now.AddDays(-1).ToString("dd MMM yyyy HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture), html);
         Assert.DoesNotContain("9.00", html);
         Assert.DoesNotContain("other@example.com", html);
 

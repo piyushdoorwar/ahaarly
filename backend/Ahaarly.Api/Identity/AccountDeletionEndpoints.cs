@@ -99,6 +99,8 @@ internal static class AccountDeletionEndpoints
             await VoucherService.ReleaseAssignedOnAccountDeletionInTxAsync(db, email, now, ct);
             // PI-25: integrity records go with the account, in the same transaction.
             await PlayIntegrityRetention.DeleteForAccountInTxAsync(db, userId, ct);
+            // BL-52: the Play Billing account reference goes; purchase rows stay without the account link.
+            await db.PlayAccountRefs.Where(reference => reference.UserId == userId).ExecuteDeleteAsync(ct);
             // FK cascade removes sessions and draft quotas, SetNull unlinks catalog drafts.
             db.Users.Remove(user);
             await db.SaveChangesAsync(ct);

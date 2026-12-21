@@ -17,7 +17,8 @@ internal static partial class AdminViews
         IReadOnlyList<AdminAdjustment> adjustments,
         long effectiveDailyCapMicro,
         IReadOnlyList<PlayIntegrityCount>? integrityCounts = null,
-        IReadOnlyList<PlayIntegrityCheck>? integrityLatest = null)
+        IReadOnlyList<PlayIntegrityCheck>? integrityLatest = null,
+        IReadOnlyList<PlayPurchaseAdminRow>? purchases = null)
     {
         var id = user.Id;
         var lotRows = string.Join("", lots.Select(lot => $"""
@@ -99,6 +100,7 @@ internal static partial class AdminViews
             <div class="two-up">{Table("Credit lots", "<th>Granted</th><th>Source</th><th class=\"num\">Initial</th><th class=\"num\">Remaining</th><th>Expires</th>", lotRows, "No credit lots.")}
             {Table("Credit ledger", "<th>Time</th><th>Kind</th><th class=\"num\">Amount</th><th>Direction</th><th>Reason / source</th>", ledgerRows, "No ledger entries.")}</div>
             {Table("Voucher redemptions", "<th>Redeemed</th><th>Voucher reference</th><th class=\"num\">Credits</th><th>Lot</th>", voucherRows, "No vouchers redeemed.")}
+            {PlayPurchasesUserSection(purchases ?? [])}
             {Table("Recent AI requests", "<th>Time</th><th>Purpose</th><th>Model</th><th>Status</th><th class=\"num\">Input tokens</th><th class=\"num\">Output tokens</th><th class=\"num\">Credits</th>", requestRows, "No AI requests in the last 90 days.")}
             {Table("Barcode lookups by day", "<th>IST day</th><th class=\"num\">Count</th>", lookupRows, "No recorded barcode lookups.")}
             {Table("Manual adjustments", "<th>Time</th><th class=\"num\">Credits</th><th class=\"num\">Validity days</th><th>Operator</th><th>Reason</th>", adjustmentRows, "No manual adjustments.")}
@@ -110,7 +112,8 @@ internal static partial class AdminViews
     internal static IResult HostedAiOverview(
         IReadOnlyList<HostedAiDailySummary> days,
         IReadOnlyList<HostedAiPauseDailyReason> pauses,
-        IReadOnlyList<PlayIntegrityDailySummary>? integrity = null)
+        IReadOnlyList<PlayIntegrityDailySummary>? integrity = null,
+        IReadOnlyList<PlayBillingDailySummary>? billing = null)
     {
         var pauseRows = string.Join("", pauses.Select(row =>
             $"""<tr><td>{H(row.Day.ToString("yyyy-MM-dd"))}</td><td class="wrap">{H(row.Reason)}</td><td class="num">{row.Count:N0}</td></tr>"""));
@@ -133,6 +136,7 @@ internal static partial class AdminViews
             </tbody></table></div>
             """)}
             <section class="panel"><h2>Pause reasons by day</h2>{pauseTable}</section>
+            {PlayBillingOverviewSection(billing ?? [])}
             {PlayIntegrityOverviewSection(integrity ?? [])}
             """);
     }

@@ -84,6 +84,8 @@ internal static class CreditsEndpoints
         group.MapGet("", GetSummaryAsync);
         group.MapPost("/vouchers/redeem", RedeemVoucherAsync);
         group.MapPost("/terms", AcceptTermsAsync);
+        // BL-30: Google Play purchases (play build).
+        group.MapPost("/play/purchases", PlayBillingEndpoints.SubmitPurchaseAsync);
     }
 
     /// <summary>HA-15, HA-24, HA-28, HA-82, UL-07: returns balance, unexpired lots, today's cap usage,
@@ -97,6 +99,8 @@ internal static class CreditsEndpoints
         VoucherService vouchers,
         PlayIntegritySettingsCache integritySettings,
         PlayIntegrityServiceConfig integrityConfig,
+        PlayBillingSettingsCache billingSettings,
+        PlayBillingServiceConfig billingConfig,
         CancellationToken cancellation)
     {
         http.Response.Headers.CacheControl = "no-store";
@@ -162,6 +166,10 @@ internal static class CreditsEndpoints
 
         var currentTerms = vouchers.CurrentTermsVersion;
         var termsAccepted = string.Equals(account?.AcceptedTermsVersion, currentTerms, StringComparison.Ordinal);
+        // BL-07: what to sell (or null), the account's pending purchases, and the purchase token wait (BL-60).
+        var billing = await billingSettings.GetAsync(db, cancellation);
+        var playBilling = await PlayBillingEndpoints.SummaryAsync(db, billing, billingConfig, user, aiBlocked, cancellation);
+        var pendingPurchases = await PlayBillingEndpoints.PendingPurchasesAsync(db, user.Id, cancellation);
         var hostedAiAvailable = settings.HostedAiOn &&
             !string.IsNullOrEmpty(activeKey) &&
             !aiBlocked &&
@@ -207,16 +215,20 @@ internal static class CreditsEndpoints
                 codeLast4 = v.CodeLast4,
             }).ToArray(),
             recentRequests,
-            integrity = await IntegritySummaryAsync(db, integritySettings, integrityConfig, cancellation),
+            integrity = await IntegritySummaryAsync(db, integritySettings, integrityConfig,
+                billing.Settings.PurchaseWaitMs, cancellation),
+            playBilling,
+            pendingPurchases,
         });
     }
 
     private static readonly JsonElement JsonNull = JsonDocument.Parse("null").RootElement.Clone();
 
-    /// <summary>PI-06: <c>{cloudProjectNumber, aiWaitMs, voucherWaitMs}</c> while the effective state is
-    /// <c>logging</c>, otherwise an explicit JSON <c>null</c> (a null property would be omitted).</summary>
+    /// <summary>PI-06, BL-60: <c>{cloudProjectNumber, aiWaitMs, voucherWaitMs, purchaseWaitMs}</c> while the effective
+    /// state is <c>logging</c>, otherwise an explicit JSON <c>null</c> (a null property would be omitted).</summary>
     internal static async Task<JsonElement> IntegritySummaryAsync(
-        CatalogDb db, PlayIntegritySettingsCache settings, PlayIntegrityServiceConfig config, CancellationToken cancellation)
+        CatalogDb db, PlayIntegritySettingsCache settings, PlayIntegrityServiceConfig config, int purchaseWaitMs,
+        CancellationToken cancellation)
     {
         var active = await settings.GetAsync(db, cancellation);
         var status = config.Status;
@@ -228,6 +240,7 @@ internal static class CreditsEndpoints
             cloudProjectNumber = project,
             aiWaitMs = active.AiWaitMs,
             voucherWaitMs = active.VoucherWaitMs,
+            purchaseWaitMs,
         });
     }
 

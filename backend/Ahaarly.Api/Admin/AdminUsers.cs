@@ -77,11 +77,8 @@ internal static class AdminUserEndpoints
                 ChargedMicro = group.Sum(row => row.ChargedMicro),
             })
             .ToDictionaryAsync(row => row.UserId, ct);
-        var payments = await db.PlayPurchases.AsNoTracking()
-            .Where(row => row.UserId != null && userIds.Contains(row.UserId.Value))
-            .GroupBy(row => row.UserId!.Value)
-            .Select(group => new { UserId = group.Key, LastPaymentAt = group.Max(row => row.PurchasedAt) })
-            .ToDictionaryAsync(row => row.UserId, row => (DateTimeOffset?)row.LastPaymentAt, ct);
+        // BL-57: the last payment ignores test purchases.
+        var payments = await AdminPlayBillingEndpoints.LastPaymentsAsync(db, userIds, ct);
 
         var rows = visibleUsers.Select(user =>
         {
@@ -126,9 +123,11 @@ internal static class AdminUserEndpoints
             .OrderByDescending(row => row.CreatedAt).Take(100).ToArrayAsync(ct);
         // PI-31: integrity checks for the last 30 days.
         var (integrityCounts, integrityLatest) = await AdminPlayIntegrityEndpoints.UserChecksAsync(db, id, time.GetUtcNow(), ct);
+        // BL-56: purchases with their Play Integrity outcome.
+        var purchases = await AdminPlayBillingEndpoints.UserPurchasesAsync(db, id, ct);
         return AdminViews.HostedAiUserDetail(user, credit, lots, ledger, vouchers, requests,
             lookupCounts, adjustments, credit?.DailyCapOverrideMicro ?? activeLimits.PerUserDailyCapMicro,
-            integrityCounts, integrityLatest);
+            integrityCounts, integrityLatest, purchases);
     }
 
     private static async Task<IResult> Adjust(Guid id, HttpContext http, CatalogDb db, CreditsLedger ledger,

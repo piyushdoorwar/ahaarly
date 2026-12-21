@@ -91,6 +91,29 @@ builder.Services.AddHttpClient(GooglePlayIntegrityDecoder.HttpClientName, client
       AllowAutoRedirect = false,
       PooledConnectionLifetime = TimeSpan.FromMinutes(5),
   });
+// BL-04..BL-46: Google Play Billing. Everything is optional until the operator's console steps are done.
+builder.Services.AddSingleton<PlayBillingServiceConfig>();
+builder.Services.AddSingleton<PlayBillingSettingsCache>();
+builder.Services.AddSingleton<PlayBillingMonitor>();
+builder.Services.AddSingleton<PlayPurchaseLocks>();
+builder.Services.AddSingleton<PlayPurchaseRateLimit>();
+builder.Services.AddSingleton<PlayBillingSignal>();
+builder.Services.AddSingleton<IPlayDeveloperApi, GooglePlayDeveloperApi>();
+builder.Services.AddSingleton<IRtdnSignatureVerifier, GoogleRtdnSignatureVerifier>();
+builder.Services.AddSingleton<PlayPurchaseProcessor>();
+builder.Services.AddSingleton<PlayBillingJobs>();
+builder.Services.AddHostedService<PlayBillingWorker>();
+builder.Services.AddHttpClient(GooglePlayDeveloperApi.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("Ahaarly-Backend/1.0");
+}).RemoveAllLoggers()
+  // The request carries a Google access token and a purchase token; never follow a redirect with them.
+  .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+  {
+      AllowAutoRedirect = false,
+      PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+  });
 builder.Services.AddHttpClient(HttpHostedAnthropicTransport.HttpClientName, client =>
 {
     client.Timeout = Timeout.InfiniteTimeSpan;
@@ -195,6 +218,7 @@ app.MapAccountDeletion();
 app.MapProductLookup();
 app.MapHostedAiProxy();
 app.MapCreditsEndpoints();
+app.MapPlayBillingNotifications();
 
 // WS-03: no indexing even for unauthorized, missing or disabled admin routes.
 app.Use((context, next) =>

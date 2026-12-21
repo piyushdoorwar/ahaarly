@@ -932,7 +932,9 @@ public sealed class PlayIntegrityTests
         Assert.Equal(ProjectNumber, logging.GetProperty("cloudProjectNumber").GetString());
         Assert.Equal(800, logging.GetProperty("aiWaitMs").GetInt32());
         Assert.Equal(2_000, logging.GetProperty("voucherWaitMs").GetInt32());
-        Assert.Equal(3, logging.EnumerateObject().Count());
+        // BL-60: the purchase token wait joins the summary once spec 43 is built.
+        Assert.Equal(2_000, logging.GetProperty("purchaseWaitMs").GetInt32());
+        Assert.Equal(4, logging.EnumerateObject().Count());
 
         // not_configured
         Assert.Equal(JsonValueKind.Null, (await Integrity(unconfigured, "summary-unconfigured")).ValueKind);

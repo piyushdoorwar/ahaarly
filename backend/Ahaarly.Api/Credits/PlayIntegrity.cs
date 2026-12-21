@@ -11,17 +11,21 @@ internal enum IntegrityAction
 {
     AiRequest,
     VoucherRedeem,
+    /// <summary>BL-61, PI-40: bound to the purchase token, not a UUID.</summary>
+    PlayPurchase,
 }
 
 internal static class IntegrityActions
 {
     internal const string AiRequest = "ai_request";
     internal const string VoucherRedeem = "voucher_redeem";
+    internal const string PlayPurchase = "play_purchase";
 
     internal static string Wire(IntegrityAction action) => action switch
     {
         IntegrityAction.AiRequest => AiRequest,
         IntegrityAction.VoucherRedeem => VoucherRedeem,
+        IntegrityAction.PlayPurchase => PlayPurchase,
         _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };
 }
@@ -162,6 +166,16 @@ internal static partial class PlayIntegrityRequestHash
         if (!TryParseRequestId(requestId, out var id))
             return null;
         var input = $"{Prefix}|{action}|{id.ToString("D", CultureInfo.InvariantCulture)}";
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(input)));
+    }
+
+    /// <summary>BL-61: lowercase hex SHA-256 of <c>ahaarly-integrity-v1|play_purchase|purchaseToken</c> (the token
+    /// exactly as given), or null for a null or empty token.</summary>
+    internal static string? ComputeForPurchase(string? purchaseToken)
+    {
+        if (string.IsNullOrEmpty(purchaseToken))
+            return null;
+        var input = $"{Prefix}|{IntegrityActions.PlayPurchase}|{purchaseToken}";
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(input)));
     }
 

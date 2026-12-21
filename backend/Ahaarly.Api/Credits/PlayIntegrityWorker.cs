@@ -10,13 +10,17 @@ using Microsoft.EntityFrameworkCore;
 namespace Ahaarly.Api.Credits;
 
 /// <summary>PI-20: one capture handed from the request path to the decode worker. Its
-/// <see cref="object.ToString"/> never prints the token (see <see cref="IntegrityHeaderResult.Token"/>).</summary>
+/// <see cref="object.ToString"/> never prints the integrity token or the bound value, which for
+/// <c>play_purchase</c> is the purchase token (BL-61).</summary>
 internal sealed record PlayIntegrityCaptureItem(
     Guid UserId,
     IntegrityAction Action,
     IntegrityHeaderResult Header,
     string? RequestIdCandidate,
-    DateTimeOffset ReceivedAt);
+    DateTimeOffset ReceivedAt)
+{
+    public override string ToString() => $"PlayIntegrityCaptureItem({IntegrityActions.Wire(Action)})";
+}
 
 /// <summary>PI-22: the bounded in-process queue (capacity 1,000, Default). A full queue drops the item
 /// and counts it; nothing else happens.</summary>
@@ -212,7 +216,12 @@ internal sealed class PlayIntegrityProcessor(
             return null;
 
         var action = IntegrityActions.Wire(item.Action);
-        Guid? requestId = PlayIntegrityRequestHash.TryParseRequestId(item.RequestIdCandidate, out var parsed) ? parsed : null;
+        // BL-61: a purchase binds the purchase token; the record keeps its token hash, never a request id.
+        var purchase = item.Action == IntegrityAction.PlayPurchase;
+        Guid? requestId = !purchase && PlayIntegrityRequestHash.TryParseRequestId(item.RequestIdCandidate, out var parsed)
+            ? parsed : null;
+        var purchaseTokenHash = purchase && !string.IsNullOrEmpty(item.RequestIdCandidate)
+            ? PlayBillingKeys.TokenHash(item.RequestIdCandidate) : null;
         string outcome;
         string? clientError = null, malformedReason = null;
         int? appWait = null, latency = null, googleStatus = null;
@@ -231,8 +240,11 @@ internal sealed class PlayIntegrityProcessor(
                 break;
             case IntegrityHeaderResult.Token token:
                 appWait = token.WaitedMs;
+                var expectedHash = purchase
+                    ? PlayIntegrityRequestHash.ComputeForPurchase(item.RequestIdCandidate)
+                    : requestId is { } id ? PlayIntegrityRequestHash.Compute(action, id.ToString("D")) : null;
                 (outcome, latency, googleStatus, verdict) =
-                    await DecideAndDecodeAsync(db, item, action, requestId, token, active, cancellation);
+                    await DecideAndDecodeAsync(db, item, expectedHash, token, active, cancellation);
                 break;
             default:
                 outcome = PlayIntegrityOutcomes.Absent;
@@ -244,6 +256,7 @@ internal sealed class PlayIntegrityProcessor(
             UserId = item.UserId,
             Action = action,
             RequestId = requestId,
+            PurchaseTokenHash = purchaseTokenHash,
             ReceivedAt = item.ReceivedAt,
             Outcome = outcome,
             ClientErrorCode = clientError,
@@ -274,10 +287,9 @@ internal sealed class PlayIntegrityProcessor(
     }
 
     private async Task<(string Outcome, int? Latency, int? Status, PlayIntegrityVerdictSummary? Verdict)> DecideAndDecodeAsync(
-        CatalogDb db, PlayIntegrityCaptureItem item, string action, Guid? requestId, IntegrityHeaderResult.Token token,
+        CatalogDb db, PlayIntegrityCaptureItem item, string? expectedHash, IntegrityHeaderResult.Token token,
         PlayIntegritySettingsSnapshot active, CancellationToken cancellation)
     {
-        var expectedHash = requestId is { } id ? PlayIntegrityRequestHash.Compute(action, id.ToString("D")) : null;
         if (expectedHash is null)
             return (PlayIntegrityOutcomes.NoRequestId, null, null, null);
         if (!config.Status.Configured)

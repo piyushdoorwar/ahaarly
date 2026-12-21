@@ -9,10 +9,13 @@ internal sealed class PlayIntegrityCheck : TrackedRow
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public Guid UserId { get; init; }
-    /// <summary><c>ai_request</c> or <c>voucher_redeem</c> (PI-03).</summary>
+    /// <summary><c>ai_request</c>, <c>voucher_redeem</c> or <c>play_purchase</c> (PI-03, BL-61).</summary>
     public required string Action { get; init; }
-    /// <summary>The usable request id (PI-22), or null.</summary>
+    /// <summary>The usable request id (PI-22), or null; always null for <c>play_purchase</c>.</summary>
     public Guid? RequestId { get; init; }
+    /// <summary>BL-61: for <c>play_purchase</c>, the purchase's token hash (BL-31) so admin can show the verdict
+    /// beside the purchase. Never the request hash.</summary>
+    public string? PurchaseTokenHash { get; init; }
     public DateTimeOffset ReceivedAt { get; init; }
     /// <summary>One of <see cref="PlayIntegrityOutcomes"/>.</summary>
     public required string Outcome { get; init; }
