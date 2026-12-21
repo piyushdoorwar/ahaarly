@@ -262,7 +262,7 @@ class LiveClaudeContractTest {
         val (call, words) = fluidTurn("DH-35 no volume", "I had a can of Fizzlo Zero cola, an invented drink with no pack size you know.")
         // Claude may ask instead of proposing; either way no drink row carries a made-up volume.
         assertTrue("no invented volume", proposalDrinks(call).none { it.volume(bottleMl = null) != null })
-        if (call != null) assertTrue("one sentence says hydration was not counted", words.isNotBlank())
+        if (call != null) assertTrue("one sentence says hydration was not counted (tool=${call["name"]?.jsonPrimitive?.content}, textLength=${words.length})", words.isNotBlank())
     }
 
     @Test fun `SK-32 Claude targets a confirmed entry and replaces an open estimate`() {
