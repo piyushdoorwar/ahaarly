@@ -266,18 +266,31 @@ const PreviewDemo = (() => {
   }
   // DH-36: the switch changes only the proposal's drink row, never the food.
   function setProposalFluid(proposal, foodIndex, on, saved) {
+    const current = (proposal.drinks || []).find(d => d.foodIndex === foodIndex);
+    const stash = { ...(proposal.removedFluids || {}) };
     const drinks = (proposal.drinks || []).filter(d => d.foodIndex !== foodIndex);
     const food = proposal.foods[foodIndex];
-    const amount = on && fluidCandidate(saved, food);
-    return { ...proposal, drinks: amount ? [...drinks, { name: food.name, amount, date: food.date, time: food.time, foodIndex }] : drinks };
+    if (!on) {
+      if (current) stash[foodIndex] = current;
+      return { ...proposal, drinks, removedFluids: stash };
+    }
+    if (current) return proposal;
+    // DH-36: Off is reversible; the removed row (or the saved food's own volume) comes back.
+    const amount = fluidCandidate(saved, food);
+    const back = stash[foodIndex] || (amount ? { name: food.name, amount, date: food.date, time: food.time, foodIndex } : null);
+    delete stash[foodIndex];
+    return { ...proposal, drinks: back ? [...drinks, back] : drinks, removedFluids: stash };
   }
   // OC-08: a drink linked to an earlier turn's food is its own "Added to hydration" row, never a blank turn.
-  function hydrationOutcome(drink, foodLog, today) {
+  function hydrationOutcome(drink, foodLog, today, opts = {}) {
     const food = drink.foodEntryId == null ? null : foodLog.find(entry => entry.id === drink.foodEntryId);
     const when = food && (food.date === drink.date ? food.time : food.date);
-    return { title: "Added to hydration", item: drink.name + " · " + number(drink.amount) + " mL",
-      linked: food ? "Linked to Food log: " + [food.name, food.meal, when].filter(Boolean).join(", ") : null,
-      description: "Added to hydration, " + drink.name + ", " + number(drink.amount) + " millilitres" + (food ? ", linked to Food log entry " + food.name : "") };
+    const kind = /^(edited|updated)$/.test(opts.kind) ? "updated" : opts.kind === "removed" ? "removed" : "added";
+    const title = { added: "Added to hydration", updated: "Updated drink", removed: "Removed from hydration" }[kind];
+    const verb = { added: "Added to hydration", updated: "Updated drink", removed: "Removed from hydration" }[kind];
+    return { title, item: kind === "removed" && food ? drink.name + " · " + number(drink.amount) + " mL" : drink.name + " · " + number(drink.amount) + " mL",
+      linked: kind === "removed" ? (food ? "The Food log entry stays" : null) : food ? "Linked to Food log: " + [food.name, food.meal, when].filter(Boolean).join(", ") : null,
+      description: verb + ", " + drink.name + ", " + number(drink.amount) + " millilitres" + (food ? ", linked to Food log entry " + food.name : "") };
   }
 
   function fluidProposal(saved, food) {

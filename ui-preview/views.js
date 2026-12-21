@@ -370,7 +370,7 @@ const Ahaarly = (() => {
     const food = proposal.foods[i], saved = food.myFoodId == null ? null : s.foods.find(x => x.id === food.myFoodId);
     const drink = (proposal.drinks || []).find(d => d.foodIndex === i);
     const candidate = D.fluidCandidate(saved, food);
-    const amount = drink ? drink.amount : candidate;
+    const amount = drink ? drink.amount : proposal.removedFluids?.[i]?.amount ?? candidate;
     if (amount == null || proposal.resolution === "superseded") return null;
     const on = Boolean(drink);
     return node("structured", { className: "col fluid-line" }, [
@@ -735,6 +735,15 @@ const Ahaarly = (() => {
     for (const drink of s.drinks.filter(d => saved.drinks?.includes(d.id) && !foldedHere.has(d.foodEntryId))) {
       const outcome = D.hydrationOutcome(drink, s.foodLog, today);
       rows.push(receiptRow("drink", outcome.title, null, col(receiptItem(outcome.item), outcome.linked && t(outcome.linked, "label", "muted")), null, drinkSync(drink), null, null, outcome.description));
+    }
+    for (const [kind, list] of [["edited", saved.drinkEdits], ["removed", saved.drinksRemoved]]) for (const drink of list || []) {
+      const outcome = D.hydrationOutcome(drink, s.foodLog, today, { kind });
+      rows.push(receiptRow("drink", outcome.title, null, col(receiptItem(outcome.item), outcome.linked && t(outcome.linked, "label", "muted")), null, [], null, null, outcome.description));
+    }
+    // OC-09: an outcome kind this builder does not know still shows a generic row, never a blank turn.
+    const known = new Set(["foods", "drinks", "edits", "drinkEdits", "drinksRemoved"]);
+    for (const [key, list] of Object.entries(saved)) if (!known.has(key) && Array.isArray(list)) for (const item of list) {
+      rows.push(receiptRow("check", "Saved", null, receiptItem(typeof item === "string" ? item : item?.name || key), null, []));
     }
     for (const suggestion of m.suggestions || []) {
       const entry = s.foodLog.find(food => food.id === suggestion.id);
