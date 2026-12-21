@@ -298,6 +298,28 @@ const PreviewDemo = (() => {
     return { foods: [food], drinks: drink ? [drink] : [] };
   }
 
+  // DH-35a: the app's own fluid test (no AI). Same small keyword lists as the native FluidNote.
+  const nonFluidWords = new Set(["alcohol", "alcoholic", "beer", "beers", "wine", "wines", "rum", "vodka", "whisky", "whiskey", "brandy",
+    "liqueur", "sake", "gin", "tequila", "sherry", "cider", "champagne", "prosecco", "cocktail", "cocktails", "mojito", "margarita",
+    "scotch", "bourbon", "lager", "ale", "stout", "mead", "toddy", "feni", "arrack", "cognac", "soup", "soups", "broth", "dal", "daal",
+    "dhal", "kadhi", "curd", "yogurt", "yoghurt", "dahi", "ice", "cream", "kulfi", "sorbet", "sambar", "rasam", "stew", "porridge"]);
+  const fluidUnits = new Set(["ml", "l", "glass", "glasses", "cup", "cups", "can", "cans", "bottle", "bottles"]);
+  const NOT_COUNTED_NOTE = "Not counted in hydration: no amount given";
+  function fluidNoteApplies(food, saved, hasDrinkRow, switchedOff) {
+    if (!food || hasDrinkRow || switchedOff) return false;
+    const words = String(food.name || "").toLowerCase().split(/[^a-z0-9]+/);
+    if (words.some(word => nonFluidWords.has(word))) return false;
+    if (saved && saved.countsInHydration === false) return false;
+    const savedOnNoVolume = saved && saved.countsInHydration === true && !fluidDrinkFor(saved, food);
+    return Boolean(savedOnNoVolume || fluidUnits.has(String(food.unit || "").toLowerCase()));
+  }
+  // DH-35a: Add amount validates as DH-10 and adds the linked drink row to the proposal.
+  function addProposalAmount(proposal, foodIndex, input) {
+    const food = proposal.foods[foodIndex];
+    if (!food || !validDrink(input)) return { reason: "Enter an amount greater than 0 and at most 100,000 mL.", proposal };
+    const drink = { name: food.name, amount: amount(input), date: food.date, time: food.time, foodIndex };
+    return { reason: "", proposal: { ...proposal, drinks: [...(proposal.drinks || []).filter(d => d.foodIndex !== foodIndex), drink] } };
+  }
   function needsSavedEquivalent(food, unit) {
     const requested = savedMeasure(unit)?.[0];
     return Boolean(requested && savedMeasure(food.unit)?.[0] !== requested &&
@@ -923,7 +945,7 @@ const PreviewDemo = (() => {
   };
   return { celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidCandidate, setProposalFluid, hydrationOutcome };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

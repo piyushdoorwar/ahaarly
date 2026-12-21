@@ -2776,6 +2776,14 @@ function dispatch(action) {
       draft[a] = !(draft[a] ?? (a === "scale" || (a==="add"&&m.id==="packaged"&&V.packagedSaveDefault(state.settings))));
       break;
     case "setFluidAttr": draft.countsInHydration = a; break;
+    case "addFluidAmount": {
+      const target = a == null ? day().proposal : day().messages[a]?.proposal;
+      if (!target) break;
+      const added = V.addProposalAmount(target, b, draft.amount ?? "");
+      if (added.reason) break;
+      target.drinks = added.proposal.drinks;
+      close(); break;
+    }
     case "setFluid": case "rememberFluid": {
       // DH-36, DH-39: the switch changes only this proposal's drink row; Remember is applied when the review saves.
       const target = a == null ? day().proposal : day().messages[a]?.proposal;

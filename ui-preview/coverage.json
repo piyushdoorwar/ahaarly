@@ -171,6 +171,7 @@
     ],
     "Hydration and preferences (DH, ST, HC, UL)": [
       "editDrink",
+      "addFluidAmount",
       "deleteDrink",
       "syncDrinks",
       "shareConsent",

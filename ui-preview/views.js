@@ -371,7 +371,11 @@ const Ahaarly = (() => {
     const drink = (proposal.drinks || []).find(d => d.foodIndex === i);
     const candidate = D.fluidCandidate(saved, food);
     const amount = drink ? drink.amount : proposal.removedFluids?.[i]?.amount ?? candidate;
-    if (amount == null || proposal.resolution === "superseded") return null;
+    if (proposal.resolution === "superseded") return null;
+    // DH-35a: the app writes the note; a food switched Off (removedFluids) never shows it.
+    if (amount == null) return D.fluidNoteApplies(food, saved, false, Boolean(proposal.removedFluids?.[i]))
+      ? node("structured", { className: "row fluid-note" }, [t(D.NOT_COUNTED_NOTE, "label", "muted"),
+          button("Add amount", busy ? null : open("addFluidAmount", { message: messageIndex, index: i }), "text")]) : null;
     const on = Boolean(drink);
     return node("structured", { className: "col fluid-line" }, [
       node("switch", { label: "Counts in hydration: " + number(amount) + " mL", checked: on,
@@ -1952,6 +1956,18 @@ const Ahaarly = (() => {
         const food = s.foodLog.find(item => item.id === data.id);
         return confirm("Remove this entry?", (food ? food.name + " · " + portion(food) + " · " + food.date + "\n\n" : "") +
           "This removes the entry from the food log and Health Connect.", "Remove entry", ["deleteLog", data.id], "danger");
+      }
+      case "addFluidAmount": {
+        // DH-35a: the drink editor with the volume empty, the item linked, DH-10 validation.
+        const target = data.message == null ? chat.proposal : chat.messages[data.message]?.proposal;
+        const food = target?.foods[data.index];
+        const check = target ? D.addProposalAmount(target, data.index, draft.amount ?? "") : { reason: "This proposal changed. Close and reopen it." };
+        return modal("Add amount", [
+          t(food?.name || "", "title"), field("Amount drunk in mL", "amount", draft.amount ?? "", "decimal"),
+          t("The drink uses the linked food entry’s date and time.", "bodyMedium", "muted"),
+          check.reason && t(check.reason, "bodyMedium", "muted"),
+          actionFooter("Add", check.reason ? null : ["addFluidAmount", data.message, data.index])
+        ]);
       }
       case "editDrink": {
         const source = data.proposal ? proposal?.drinks[data.index] : s.drinks.find(d => d.id === data.id);
