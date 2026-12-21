@@ -95,6 +95,21 @@ class TurnOutcomesTest {
         shapes.forEach { assertTrue(it.foods.isNotEmpty() || it.drinks.isNotEmpty()) }
     }
 
+    @Test fun `OC-08 a re-saved drink says Updated drink and a removed one says Removed from hydration`() {
+        val d = DrinkEntry("d", "2026-12-10", 1, 0, "Fizz", false, 250.0, status = "synced", syncVersion = 1)
+        assertEquals(DrinkOutcomeKind.ADDED, d.outcomeKind())
+        assertEquals(DrinkOutcomeKind.UPDATED, d.copy(syncVersion = 2).outcomeKind())
+        val gone = d.copy(status = "pending_delete")
+        assertEquals(DrinkOutcomeKind.REMOVED, gone.outcomeKind())
+        assertEquals(listOf(gone), loggedOutcomes(emptyList(), emptyList(), listOf(gone), emptyList()).drinks)
+        assertTrue(hydrationOutcomeDescription(gone, null, DrinkOutcomeKind.REMOVED).startsWith("Removed from hydration, Fizz"))
+    }
+
+    @Test fun `OC-09 an unrecognised outcome yields a generic Saved row`() {
+        val outcomes = loggedOutcomes(emptyList(), emptyList(), emptyList(), emptyList(), other = listOf("Thing"))
+        assertEquals(listOf("Thing"), outcomes.other)
+    }
+
     @Test fun `PK-09 PK-10 matches and incomplete products retain distinct outcomes`() {
         assertEquals("Update saved food", packagedReceiptTitle("different", true))
         assertEquals("Saved food match needs review", packagedReceiptTitle("ambiguous", false))

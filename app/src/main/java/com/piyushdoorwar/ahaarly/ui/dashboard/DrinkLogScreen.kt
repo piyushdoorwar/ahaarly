@@ -149,6 +149,9 @@ internal fun DrinkLogScreen(
     val colors = LocalAhaarlyColors.current
     val action by vm.action.collectAsStateWithLifecycle()
     val shown = drinks.filter { it.isLoggedDrink() || it.status == DRINK_DELETING }
+    val existingFood by androidx.compose.runtime.produceState(emptySet<String>(), shown.mapNotNull { it.foodEntryId }) {
+        value = vm.existingFoodIds(shown.mapNotNull { it.foodEntryId })
+    }
     var editing by remember(date) { mutableStateOf<DrinkEntry?>(null) }
     var deleting by remember(date) { mutableStateOf<DrinkEntry?>(null) }
     var syncReview by remember(date) { mutableStateOf<List<DrinkEntry>?>(null) }
@@ -171,7 +174,7 @@ internal fun DrinkLogScreen(
                 }
             }
             items(shown, key = { it.id }) { row ->
-                DrinkCard(row, hydrationSync = settings?.hydrationSync == true, busy = action.busy,
+                DrinkCard(row, linked = row.foodEntryId in existingFood, hydrationSync = settings?.hydrationSync == true, busy = action.busy,
                     onEdit = { vm.clearError(); editing = row }, onDelete = { deleting = row }, onRetry = { vm.retryDrink(row.id) })
             }
             items(external.sortedBy { it.time }) { record ->
@@ -333,12 +336,12 @@ internal fun drinkSyncDisplay(row: DrinkEntry, hydrationSync: Boolean): DrinkSyn
 }
 
 /** DH-40..42: the TalkBack text of the card body, in reading order; edit, delete and Retry stay separate stops. */
-internal fun drinkCardDescription(row: DrinkEntry, sync: DrinkSyncDisplay): String = buildList {
+internal fun drinkCardDescription(row: DrinkEntry, sync: DrinkSyncDisplay, linked: Boolean = row.foodEntryId != null): String = buildList {
     add(row.label)
     add(displayAmount(row.volumeMl, "mL").let { "$it millilitres" })
     add(row.loggedTime())
     add("Ahaarly")
-    if (row.foodEntryId != null) add("linked to Food log")
+    if (linked) add("linked to Food log")
     when (sync) {
         DrinkSyncDisplay.Synced -> add("synced to Health Connect")
         is DrinkSyncDisplay.Line -> add(sync.text)
@@ -393,13 +396,13 @@ private fun DrinkTitleRow(title: String, time: String, description: String, trai
 
 @Composable
 internal fun DrinkCard(
-    row: DrinkEntry, hydrationSync: Boolean, busy: Boolean, onEdit: () -> Unit, onDelete: () -> Unit, onRetry: () -> Unit,
+    row: DrinkEntry, linked: Boolean, hydrationSync: Boolean, busy: Boolean, onEdit: () -> Unit, onDelete: () -> Unit, onRetry: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     val sync = drinkSyncDisplay(row, hydrationSync)
     val logged = row.isLoggedDrink()
     DrinkCardFrame {
-        DrinkTitleRow(row.label, row.loggedTime(), drinkCardDescription(row, sync), trailingGlyph = sync == DrinkSyncDisplay.Synced)
+        DrinkTitleRow(row.label, row.loggedTime(), drinkCardDescription(row, sync, linked), trailingGlyph = sync == DrinkSyncDisplay.Synced)
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             FlowRow(Modifier.weight(1f).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                 verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
@@ -413,10 +416,10 @@ internal fun DrinkCard(
             }
         }
         val line = sync as? DrinkSyncDisplay.Line
-        if (row.foodEntryId != null || line != null) FlowRow(Modifier.padding(top = AhaarlySpacing.s),
+        if (linked || line != null) FlowRow(Modifier.padding(top = AhaarlySpacing.s),
             horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
             itemVerticalAlignment = Alignment.CenterVertically) {
-            if (row.foodEntryId != null) DrinkChip("Food log", AppIcons.link)
+            if (linked) DrinkChip("Food log", AppIcons.link)
             if (line != null) {
                 Box(Modifier.clearAndSetSemantics { }) { ActivityStatusLine(line.text, line.status, style = MaterialTheme.typography.labelMedium) }
                 if (line.retry && logged) TextButton(enabled = !busy, onClick = onRetry,

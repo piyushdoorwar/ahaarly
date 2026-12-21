@@ -260,6 +260,10 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         delay(refreshProgressRemainingMillis(SystemClock.elapsedRealtime() - startedAt))
         show(rows)
     }
+    /** DH-41: which linked Food log entries still exist, for the card's chip. */
+    suspend fun existingFoodIds(ids: Collection<String>): Set<String> =
+        ids.filterTo(mutableSetOf()) { container.database.dayDao().entry(it) != null }
+
     fun syncExisting(entries: List<DrinkEntry>) = act { container.drinks.reviewedExisting(entries) }
     fun clearError() { if (!_action.value.busy) _action.value = DrinkAction() }
 

@@ -26,6 +26,7 @@ import com.piyushdoorwar.ahaarly.ui.components.listRowTextInset
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_SYNCED
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
@@ -44,13 +45,27 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 internal data class LoggedOutcomeItem(val food: FoodEntry, val fluid: DrinkEntry?)
 internal data class LoggedOutcomeGroup(val meal: MealType, val edited: Boolean, val items: List<LoggedOutcomeItem>)
-internal data class LoggedOutcomes(val foods: List<LoggedOutcomeGroup>, val drinks: List<DrinkEntry>)
+/** OC-08: a drink row is Added, Updated (saved again after a first save) or Removed. */
+internal enum class DrinkOutcomeKind(val title: String) {
+    ADDED("Added to hydration"), UPDATED("Updated drink"), REMOVED("Removed from hydration")
+}
+
+internal fun DrinkEntry.outcomeKind() = when {
+    status == DRINK_DELETING -> DrinkOutcomeKind.REMOVED
+    syncVersion > 1 -> DrinkOutcomeKind.UPDATED
+    else -> DrinkOutcomeKind.ADDED
+}
+
+/** OC-09: [other] are names of saved items of a kind this builder does not recognise; they get a generic row. */
+internal data class LoggedOutcomes(val foods: List<LoggedOutcomeGroup>, val drinks: List<DrinkEntry>,
+    val other: List<String> = emptyList())
 
 // OC-01..03, OC-08, OC-09: a drink folded under a food saved or edited in the same turn is already
 // represented by that food's receipt; every other logged drink, including one linked to an earlier
 // turn's food, is its own row so that no saved turn renders blank.
 internal fun loggedOutcomes(
     saved: List<FoodEntry>, edits: List<FoodEntry>, drinks: List<DrinkEntry>, linked: List<DrinkEntry>,
+    other: List<String> = emptyList(),
 ): LoggedOutcomes {
     // OC-03: a food saved in this turn folds only a drink stored in this turn; an edited food keeps its linked drink.
     val turnFluids = drinks.filter(DrinkEntry::isLoggedDrink).associateBy { it.foodEntryId }
@@ -64,7 +79,7 @@ internal fun loggedOutcomes(
         }
     }
     val folded = foods.flatMap { it.items }.mapNotNull { it.fluid?.id }.toSet()
-    return LoggedOutcomes(foods, drinks.filter { it.isLoggedDrink() && it.id !in folded })
+    return LoggedOutcomes(foods, drinks.filter { (it.isLoggedDrink() || it.status == DRINK_DELETING) && it.id !in folded }, other)
 }
 
 /** OC-08: the muted second line for a drink linked to a food entry from an earlier turn. */
@@ -78,8 +93,9 @@ internal fun linkedFoodLine(drink: DrinkEntry, food: FoodEntry?): String? {
 }
 
 /** OC-08: what TalkBack reads for the row. */
-internal fun hydrationOutcomeDescription(drink: DrinkEntry, food: FoodEntry?): String =
-    "Added to hydration, ${drink.label}, ${Numbers.withUnit(drink.volumeMl, "mL").replace("mL", "millilitres")}" +
+internal fun hydrationOutcomeDescription(drink: DrinkEntry, food: FoodEntry?,
+    kind: DrinkOutcomeKind = DrinkOutcomeKind.ADDED): String =
+    "${kind.title}, ${drink.label}, ${Numbers.withUnit(drink.volumeMl, "mL").replace("mL", "millilitres")}" +
         (food?.let { ", linked to Food log entry ${it.name}" } ?: "")
 
 private data class ReceiptSync(val status: ActivityStatus, val reason: String?, val foodId: String? = null, val drinkId: String? = null)
@@ -107,8 +123,8 @@ internal fun TurnOutcomes(
     photo: java.io.File? = null,
     actionRow: @Composable (Int) -> Unit,
 ) {
-    val (foods, drinks) = outcomes
-    if (foods.isEmpty() && drinks.isEmpty() && actionCount == 0) return
+    val (foods, drinks, other) = outcomes
+    if (foods.isEmpty() && drinks.isEmpty() && other.isEmpty() && actionCount == 0) return
     val colors = LocalAhaarlyColors.current
     val foodSyncs = foods.map { group ->
         group.items.flatMap { item ->
@@ -142,17 +158,22 @@ internal fun TurnOutcomes(
             drinks.forEachIndexed { index, drink ->
                 if (foods.isNotEmpty() || index > 0) ReceiptDivider()
                 val linkedFood = drink.foodEntryId?.let(foodById)
-                OutcomeRow(AppIcons.drink, "Added to hydration", savedLocally = true,
-                    description = hydrationOutcomeDescription(drink, linkedFood),
+                val kind = drink.outcomeKind()
+                OutcomeRow(AppIcons.drink, kind.title, savedLocally = true,
+                    description = hydrationOutcomeDescription(drink, linkedFood, kind),
                     saveFeedback = saveFeedback.takeIf { foods.isEmpty() && index == 0 }) {
                     OutcomeItem("${drink.label} · ${Numbers.withUnit(drink.volumeMl, "mL")}")
-                    linkedFoodLine(drink, linkedFood)?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium) }
+                    (if (kind == DrinkOutcomeKind.REMOVED) linkedFood?.let { "The Food log entry stays" } else linkedFoodLine(drink, linkedFood))?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium) }
                 }
                 if (hasMixedResult) ReceiptStatus(drinkSyncs[index].filter { it.status == ActivityStatus.FAILED },
                     busy, retry, allowNutrition, modifier = Modifier.padding(start = AhaarlySpacing.xxl))
             }
-            repeat(actionCount) { index ->
+            other.forEachIndexed { index, name ->
                 if (foods.isNotEmpty() || drinks.isNotEmpty() || index > 0) ReceiptDivider()
+                OutcomeRow(AppIcons.check, "Saved", savedLocally = true) { OutcomeItem(name) }
+            }
+            repeat(actionCount) { index ->
+                if (foods.isNotEmpty() || drinks.isNotEmpty() || other.isNotEmpty() || index > 0) ReceiptDivider()
                 actionRow(index)
             }
             val foot = if (hasMixedResult) syncs.filter { it.status != ActivityStatus.FAILED } else syncs

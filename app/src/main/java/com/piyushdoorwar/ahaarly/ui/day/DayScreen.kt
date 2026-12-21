@@ -128,6 +128,7 @@ import com.piyushdoorwar.ahaarly.data.db.isCopiedReply
 import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.db.summary
@@ -252,7 +253,7 @@ fun DayScreen(
         if (message.isLabelFallback()) return@filter false
         message.id in choices || message.text != null || message.image_paths != null || message.awaiting_reply ||
             entries.any { it.proposal_message_id == message.id } || drinksByMessage[message.id].orEmpty().any {
-                it.status == DRINK_PROPOSED || it.isLoggedDrink()
+                it.status == DRINK_PROPOSED || it.isLoggedDrink() || it.status == DRINK_DELETING
             } || content.actions.any { it.message_id == message.id }
     }
     val entrances = remember(chat.id) { TurnEntrances(System.currentTimeMillis()) }
@@ -328,10 +329,16 @@ fun DayScreen(
             else food.volumeMl(row.quantity, row.unit)?.takeIf(::validDrinkMl)?.let { row.id to it }
         }.toMap()
     }
-    val fluidControls = FluidControls(fluidCandidates, fluidCandidates.keys - rememberOff,
+    var offFluids by remember(chat.id) { mutableStateOf(emptyMap<String, Double>()) }
+    val fluidControls = FluidControls(fluidCandidates, offFluids, fluidCandidates.keys - rememberOff,
         onSet = { food, drink, on ->
-            if (drink != null && !on) vm.removeDrink(drink, {}, {})
-            else if (drink == null && on) fluidCandidates[food.id]?.let { vm.addFluid(food, it) }
+            if (drink != null && !on) {
+                offFluids = offFluids + (food.id to drink.volumeMl)
+                vm.removeDrink(drink, {}, {})
+            } else if (drink == null && on) (fluidCandidates[food.id] ?: offFluids[food.id])?.let {
+                offFluids = offFluids - food.id
+                vm.addFluid(food, it)
+            }
         }, onRemember = { id, on -> rememberOff = if (on) rememberOff - id else rememberOff + id })
     fun rememberChosenFluids(rows: List<FoodEntry>, drinks: List<DrinkEntry>) {
         val ids = rows.filter { row -> row.id in fluidCandidates && row.id !in rememberOff && drinks.any { it.foodEntryId == row.id } }
@@ -554,7 +561,10 @@ fun DayScreen(
                             }
                         }
                         val savedCardSummary = receiptDetails.values.firstNotNullOfOrNull { it?.savedFood?.let(::savedFoodCardText) }
-                        val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
+                        val knownStatuses = setOf("proposed", "confirmed", "sync_failed", "synced", EDIT_APPLIED, "pending_delete", "discarded", "removed")
+                        val outcomes = loggedOutcomes(saved, edits,
+                            drinksByMessage[message.id].orEmpty().filter { it.isLoggedDrink() || it.status == DRINK_DELETING }, receiptDrinks,
+                            other = byMessage[message.id].orEmpty().filter { it.status !in knownStatuses }.map { it.name })
                         val asked = choices[message.id]
                         val reported = messageActions.any { it.type == REPORT_MARKER }
                         var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
@@ -720,7 +730,8 @@ fun DayScreen(
                                 }
                             }
                             val presentation = ReceiptPresentation(proposal, proposedDrinks,
-                                saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty(), receipts.isNotEmpty() || packagedOutcomes.isNotEmpty())
+                                saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty() ||
+                                    outcomes.drinks.isNotEmpty() || outcomes.other.isNotEmpty(), receipts.isNotEmpty() || packagedOutcomes.isNotEmpty())
                             if (presentation.hasContent) {
                                 ReceiptTransition(presentation) { presentation, active ->
                                     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {

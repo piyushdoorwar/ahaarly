@@ -434,7 +434,7 @@ fun ReviewSheet(
                     }
                 }
                 if (fluid != null && editOriginals.isEmpty()) items(rows.filter { row ->
-                    row.id in fluid.candidates || drinks.any { it.foodEntryId == row.id } }, key = { "fluid:" + it.id }) { row ->
+                    row.id in fluid.candidates || row.id in fluid.restorable || drinks.any { it.foodEntryId == row.id } }, key = { "fluid:" + it.id }) { row ->
                     Text(row.name, color = colors.body, style = MaterialTheme.typography.labelLarge)
                     FluidLine(row, drinks.firstOrNull { it.foodEntryId == row.id }, !saving, fluid, onEditDrink)
                 }
@@ -696,6 +696,8 @@ private fun String.nonNegative() = trim().replace(',', '.').toDoubleOrNull()?.ta
  */
 data class FluidControls(
     val candidates: Map<String, Double> = emptyMap(),
+    /** DH-36: the volume of a drink row the user switched Off, so Off can be undone. */
+    val restorable: Map<String, Double> = emptyMap(),
     val remembered: Set<String> = emptySet(),
     val onSet: (FoodEntry, DrinkEntry?, Boolean) -> Unit,
     val onRemember: (String, Boolean) -> Unit,
@@ -711,7 +713,7 @@ internal fun FluidLine(
     onEditDrink: ((DrinkEntry) -> Unit)?, modifier: Modifier = Modifier,
 ) {
     val colors = LocalAhaarlyColors.current
-    val ml = drink?.volumeMl ?: controls.candidates[food.id] ?: return
+    val ml = drink?.volumeMl ?: controls.candidates[food.id] ?: controls.restorable[food.id] ?: return
     val on = drink != null
     Column(modifier) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {
