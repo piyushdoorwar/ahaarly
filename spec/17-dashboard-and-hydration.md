@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (DH-09a automatic calorie goal in target history, spec 41, Approved 2026-12-21, not built; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress

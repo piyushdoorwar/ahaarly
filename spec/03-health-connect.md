@@ -1,6 +1,6 @@
 # 03 Health Connect
 
-Status: Built (HC-20/HC-20a core retry selection and regression tests implemented; CI and device acceptance pending; HC-L1 is delivered by spec 17). HC-01 note for the automatic calorie goal (spec 41) Approved 2026-12-21, not built (no new permission)
+Status: Built (HC-20/HC-20a core retry selection and regression tests implemented; CI and device acceptance pending; HC-L1 is delivered by spec 17). HC-01 note for the automatic calorie goal (spec 41) Approved and built 2026-12-21 (no new permission)
 
 ## Permissions
 
