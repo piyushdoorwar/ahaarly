@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Ahaarly.Api.Credits;
 
 internal sealed record RedeemVoucherRequest(string? Code, string? AcceptedTermsVersion = null, string? RequestId = null, Guid? VoucherId = null);
-internal sealed record AcceptTermsRequest(string? AcceptedTermsVersion);
 
 /// <summary>X-9: replays successful voucher redemption receipts on lost-response retries with the same Idempotency-Key.</summary>
 internal sealed class VoucherRedeemIdempotencyCache(TimeProvider time)
@@ -363,28 +362,38 @@ internal static class CreditsEndpoints
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
             bodyLimit.MaxRequestBodySize = 2048;
 
-        AcceptTermsRequest? body;
+        // BL-14: the field must be present and a string, else 400 invalid_request.
+        string? accepted;
         try
         {
-            body = await JsonSerializer.DeserializeAsync<AcceptTermsRequest>(
-                http.Request.Body,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
-                cancellation);
+            using var document = await JsonDocument.ParseAsync(http.Request.Body, cancellationToken: cancellation);
+            accepted = document.RootElement.ValueKind == JsonValueKind.Object &&
+                       document.RootElement.TryGetProperty("acceptedTermsVersion", out var field) &&
+                       field.ValueKind == JsonValueKind.String
+                ? field.GetString()
+                : null;
         }
         catch (JsonException)
         {
-            return Results.BadRequest(new { error = "invalid_terms_version" });
+            accepted = null;
         }
+        if (accepted is null)
+            return Results.BadRequest(new { error = "invalid_request" });
 
+        // BL-14: any version other than the current one is 409 terms_required with the current version.
         var current = vouchers.CurrentTermsVersion;
-        if (!string.Equals(body?.AcceptedTermsVersion?.Trim(), current, StringComparison.Ordinal))
-            return Results.BadRequest(new { error = "invalid_terms_version", currentTermsVersion = current });
+        if (!string.Equals(accepted, current, StringComparison.Ordinal))
+            return Results.Conflict(new { error = "terms_required", currentTermsVersion = current });
 
         var user = SessionAuthFilter.Require(http).User;
         await ledger.RunWithAccountLockAsync(db, user.Id, (account, now) =>
         {
-            account.AcceptedTermsVersion = current;
-            account.AcceptedTermsAt = now;
+            // Sending the same version again answers 200 and changes nothing (the first acceptance time stays).
+            if (!string.Equals(account.AcceptedTermsVersion, current, StringComparison.Ordinal))
+            {
+                account.AcceptedTermsVersion = current;
+                account.AcceptedTermsAt = now;
+            }
             return Task.FromResult(true);
         }, cancellation);
 
