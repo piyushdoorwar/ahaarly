@@ -124,6 +124,30 @@ class PlayPurchaseSync(
         return entries.mapNotNull { send(it.purchaseToken, it.productId, PlayPurchaseState.PURCHASED, quiet = false) }
     }
 
+    /** BL-18, BL-20 RecoverOwned: what is known of an earlier purchase of one product after a sync. */
+    sealed interface Earlier {
+        /** This sync sent it; [answer] is the server's answer. */
+        data class Answered(val answer: PurchaseEvent.Answered) : Earlier
+
+        /** Not sent by this sync (sent under a minute ago, or a pending wait, BL-19) but still in the outbox. */
+        data class Held(val entry: OutboxEntry) : Earlier
+
+        /** Nothing of it is held (the sync ended early, or Google Play lists nothing for the product). */
+        data object Unknown : Earlier
+    }
+
+    /**
+     * BL-18, BL-20 RecoverOwned: runs a purchase sync (waiting for one already running) and returns
+     * the earlier purchase of [productId]. It never opens Google Play's purchase sheet: the user taps
+     * the row again to buy another pack (changed 2026-12-21).
+     */
+    suspend fun finishEarlier(productId: String): Earlier {
+        val result = sync(waitIfRunning = true)
+        result?.answered?.lastOrNull { it.productId == productId }?.let { return Earlier.Answered(it) }
+        val held = outboxLock.withLock { outbox.read() }.filter { it.productId == productId }.maxByOrNull { it.firstSeen }
+        return held?.let { Earlier.Held(it) } ?: Earlier.Unknown
+    }
+
     /** True while the outbox holds an entry for [productId]. */
     suspend fun holds(productId: String): Boolean = outboxLock.withLock { outbox.read() }.any { it.productId == productId }
 

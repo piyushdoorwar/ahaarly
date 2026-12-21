@@ -256,7 +256,10 @@ class MainActivity : ComponentActivity() {
                 if (showInsufficientCredits) AlertDialog(
                     onDismissRequest = { showInsufficientCredits = false },
                     title = { Text("Not enough credits") },
-                    text = { Text("Your message and photos are saved. Redeem a voucher in Credits, then retry the message.") },
+                    text = {
+                        Text(if (sheetOffersPacks) "Your message and photos are saved. Buy credits or redeem a voucher, then retry the message."
+                            else "Your message and photos are saved. Redeem a voucher in Credits, then retry the message.")
+                    },
                     confirmButton = {
                         Row {
                             if (sheetOffersPacks) TextButton(onClick = {

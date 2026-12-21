@@ -102,6 +102,20 @@ class OnboardingTest {
     }
 
     @Test
+    fun `BL-11 ON-08 the Credits step line after a grant and after a redeem, the later one deciding`() {
+        assertEquals(null, OnboardingProgress().creditsAddedLine)
+        val bought = OnboardingProgress().creditsAdded(byPurchase = true)
+        assertTrue(bought.creditsRedeemed)
+        assertEquals("Credits added.", bought.creditsAddedLine)
+        val redeemed = OnboardingProgress().creditsAdded(byPurchase = false)
+        assertEquals("Voucher redeemed. Credits added.", redeemed.creditsAddedLine)
+        assertEquals("Voucher redeemed. Credits added.", bought.creditsAdded(byPurchase = false).creditsAddedLine)
+        assertEquals("Credits added.", redeemed.creditsAdded(byPurchase = true).creditsAddedLine)
+        val raw = Json.encodeToString(OnboardingProgress.serializer(), bought)
+        assertEquals(bought, Json.decodeFromString(OnboardingProgress.serializer(), raw))
+    }
+
+    @Test
     fun `ON-12 no onboarding copy mentions telemetry or diagnostics`() {
         val copy = OnboardingPermission.entries.joinToString(" ") { it.title + it.reason } +
             OnboardingProgress.CREDITS_UNAVAILABLE + OnboardingProgress().doneSummary(true).joinToString { it.label + it.text }

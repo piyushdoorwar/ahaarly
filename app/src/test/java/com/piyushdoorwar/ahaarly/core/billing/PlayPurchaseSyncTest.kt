@@ -109,4 +109,28 @@ class PlayPurchaseSyncTest {
         assertEquals(granted, answered.single().outcome)
         assertEquals(emptyList<OutboxEntry>(), stored.entries)
     }
+    @Test fun `BL-20 RecoverOwned finishes the earlier purchase and returns its answer, sending nothing new`() = runBlocking {
+        playList = PurchaseQuery("OK", listOf(PlayPurchase("earlier", "credits_200", PlayPurchaseState.PURCHASED)))
+        answers["earlier"] = granted
+        val earlier = sync.finishEarlier("credits_200")
+        assertEquals(PlayPurchaseSync.Earlier.Answered(PurchaseEvent.Answered("credits_200", PlayPurchaseState.PURCHASED, granted)), earlier)
+        assertEquals(listOf("earlier"), sent)
+        assertEquals(1, grants)
+    }
+
+    @Test fun `BL-20 RecoverOwned keeps an earlier purchase sent under a minute ago as held, without sending it again`() = runBlocking {
+        answers["earlier"] = PurchaseOutcome.RetryLater()
+        sync.received(listOf(PlayPurchase("earlier", "credits_200", PlayPurchaseState.PURCHASED)))
+        playList = PurchaseQuery("OK", listOf(PlayPurchase("earlier", "credits_200", PlayPurchaseState.PURCHASED)))
+        now = now.plusSeconds(30)
+        val earlier = sync.finishEarlier("credits_200")
+        assertTrue(earlier is PlayPurchaseSync.Earlier.Held)
+        assertEquals("retry_later", (earlier as PlayPurchaseSync.Earlier.Held).entry.lastOutcome)
+        assertEquals(listOf("earlier"), sent)
+    }
+
+    @Test fun `BL-20 RecoverOwned with nothing held for the product is unknown`() = runBlocking {
+        playList = PurchaseQuery("SERVICE_DISCONNECTED", emptyList())
+        assertEquals(PlayPurchaseSync.Earlier.Unknown, sync.finishEarlier("credits_200"))
+    }
 }

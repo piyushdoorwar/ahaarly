@@ -181,7 +181,7 @@ fun OnboardingScreen(
                 buy = false
                 voucher = true
             },
-            onGranted = { vm.markCreditsRedeemed() },
+            onGranted = { vm.markCreditsAdded(byPurchase = true) },
         )
         return
     }
@@ -190,8 +190,13 @@ fun OnboardingScreen(
         BackHandler { voucher = false }
         VoucherRedemptionScreen(settings, onBack = { voucher = false }, onOpenTerms = onOpenTerms)
         val credits by settings.credits.collectAsStateWithLifecycle()
+        val redemption by settings.voucherRedemption.collectAsStateWithLifecycle()
         LaunchedEffect(credits.summary?.balanceCredits) {
             if ((credits.summary?.balanceCredits ?: 0) > 0) vm.markCreditsRedeemed()
+        }
+        // BL-11: a voucher redeemed here sets the step's line, also after an earlier purchase.
+        LaunchedEffect(redemption.receipt) {
+            if (redemption.receipt != null) vm.markCreditsAdded(byPurchase = false)
         }
         return
     }
@@ -412,8 +417,9 @@ private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, s
     }
     val loaded = credits.summary != null
     val waiting = credits.summary?.waitingVouchers?.firstOrNull()?.takeIf { !progress.creditsRedeemed }
+    val added = progress.creditsAddedLine
     val text = when {
-        progress.creditsRedeemed -> "Voucher redeemed. Credits added."
+        added != null -> added
         waiting != null -> "A voucher for ${waiting.credits} credits is waiting for you."
         loaded -> if ((credits.summary?.balanceCredits ?: 0) > 0) "You have credits." else "You have no credits yet."
         gaveUp || credits.error != null -> OnboardingProgress.CREDITS_UNAVAILABLE

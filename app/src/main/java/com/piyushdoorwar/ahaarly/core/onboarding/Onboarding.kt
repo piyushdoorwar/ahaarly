@@ -78,8 +78,21 @@ data class OnboardingProgress(
     val permissions: Map<OnboardingPermission, PermissionResult> = emptyMap(),
     val backup: BackupResult = BackupResult.NOT_ASKED,
     val creditsRedeemed: Boolean = false,
+    /** BL-11: the credits that ticked the step came from a Google Play purchase (the later of the two decides). */
+    val creditsPurchased: Boolean = false,
     val finished: Boolean = false,
 ) {
+    /** BL-11, ON-08: credits were added by a purchase grant ([byPurchase]) or a voucher; the later one decides. */
+    fun creditsAdded(byPurchase: Boolean): OnboardingProgress = copy(creditsRedeemed = true, creditsPurchased = byPurchase)
+
+    /** BL-11, ON-08: the Credits step's status line once credits were added, or null before. */
+    val creditsAddedLine: String?
+        get() = when {
+            !creditsRedeemed -> null
+            creditsPurchased -> "Credits added."
+            else -> "Voucher redeemed. Credits added."
+        }
+
     fun stepStates(): List<Pair<OnboardingStep, StepState>> = OnboardingStep.entries.map {
         it to when {
             it == step -> StepState.CURRENT

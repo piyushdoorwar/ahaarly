@@ -236,7 +236,8 @@ private fun CreditLotRow(lot: CreditLot) {
 
 private fun String.creditLotLabel(): String = when (this) {
     "voucher" -> "Voucher"
-    "play" -> "Google Play"
+    // BL-11: a lot that came from a purchase is labelled "Credit pack" (HA-70).
+    "play" -> "Credit pack"
     "admin" -> "Ahaarly grant"
     else -> replace('_', ' ').replaceFirstChar(Char::uppercase)
 }

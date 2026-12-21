@@ -2,7 +2,6 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import android.app.Activity
 import android.app.Application
-import java.lang.ref.WeakReference
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
@@ -12,6 +11,7 @@ import com.piyushdoorwar.ahaarly.core.billing.PackRows
 import com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig
 import com.piyushdoorwar.ahaarly.core.billing.PlayBillingText
 import com.piyushdoorwar.ahaarly.core.billing.PlayPurchaseState
+import com.piyushdoorwar.ahaarly.core.billing.PlayPurchaseSync
 import com.piyushdoorwar.ahaarly.core.billing.PurchaseEvent
 import com.piyushdoorwar.ahaarly.core.billing.PurchaseOutcome
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
@@ -70,10 +70,6 @@ class BuyCreditsViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(BuyCreditsState())
     val state: StateFlow<BuyCreditsState> = _state.asStateFlow()
     private var loadJob: Job? = null
-    /** BL-20 RecoverOwned: the purchase is relaunched at most once per tap. */
-    private var relaunched = false
-    /** The activity of the last tap, for a RecoverOwned relaunch; never kept alive by the page. */
-    private var activityRef: WeakReference<Activity>? = null
 
     init {
         val sync = container.playPurchases
@@ -154,8 +150,6 @@ class BuyCreditsViewModel(app: Application) : AndroidViewModel(app) {
         val current = _state.value
         if (current.locked || current.phase != BuyPagePhase.ROWS) return
         val accountRef = current.accountRef ?: return
-        relaunched = false
-        activityRef = WeakReference(activity)
         _state.value = current.copy(busyProductId = row.productId, status = null, termsError = null)
         viewModelScope.launch {
             if (acceptTermsVersion != null && !acceptTerms(acceptTermsVersion, onTermsAccepted)) return@launch
@@ -176,9 +170,11 @@ class BuyCreditsViewModel(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (e: BackendAuthClient.AuthHttpException) {
             session?.let { container.reportUnauthorizedSession(e.statusCode, it) }
+            // BL-14: 401 is the session-expired path; 409 terms_required means the Terms changed (the
+            // summary refreshes and the box clears); any other failure keeps the box ticked.
             when {
-                e.statusCode == 401 || e.statusCode == 403 -> SIGN_IN_FOR_TERMS
-                e.errorCode == "invalid_terms_version" -> {
+                e.statusCode == 401 -> SIGN_IN_FOR_TERMS
+                e.statusCode == 409 && e.errorCode == "terms_required" -> {
                     _state.value = _state.value.copy(termsReset = _state.value.termsReset + 1)
                     container.requestCreditsRefresh()
                     TERMS_CHANGED
@@ -235,29 +231,25 @@ class BuyCreditsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * BL-20 RecoverOwned: "Finishing an earlier purchase", a sync, then one relaunch only when
-     * Google Play no longer lists the product as owned; otherwise the earlier purchase's outcome.
+     * BL-18, BL-20 RecoverOwned: "Finishing an earlier purchase", a purchase sync, then the earlier
+     * purchase's outcome in the row (for a grant, its receipt). Google Play's sheet is not opened
+     * again by itself; the user taps the row again to buy another pack (changed 2026-12-21).
      */
     private fun recoverOwned(productId: String) {
         val sync = container.playPurchases ?: return finish(productId, null)
         _state.value = _state.value.copy(busyProductId = productId,
             status = RowStatus.Progress(productId, PlayBillingText.FINISHING_EARLIER))
         viewModelScope.launch {
-            val result = sync.sync(waitIfRunning = true)
-            val answer = result?.answered?.lastOrNull { it.productId == productId }
-            val query = billing.queryPurchases()
-            val stillOwned = query.responseCode != "OK" || query.purchases.any { it.productId == productId }
-            val row = _state.value.rows.firstOrNull { it.productId == productId }
-            val accountRef = _state.value.accountRef
-            val activity = activityRef?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
-            if (!stillOwned && !relaunched && activity != null && row != null && accountRef != null) {
-                relaunched = true
-                _state.value = _state.value.copy(status = null)
-                launchSheet(activity, row, accountRef)
-            } else {
-                finish(productId, answer?.let { statusFor(productId, it.state, it.outcome) }
-                    ?: RowStatus.Message(productId, PlayBillingText.PLAY_FAILED, RowAction.TRY_AGAIN))
+            val status = when (val earlier = sync.finishEarlier(productId)) {
+                is PlayPurchaseSync.Earlier.Answered ->
+                    statusFor(productId, earlier.answer.state, earlier.answer.outcome)
+                // Sent moments ago and kept: still waiting for Google Play, or paid and not yet added.
+                is PlayPurchaseSync.Earlier.Held ->
+                    if (earlier.entry.lastOutcome == PurchaseOutcome.PENDING) RowStatus.Message(productId, PlayBillingText.PENDING)
+                    else RowStatus.Message(productId, PlayBillingText.PAID_NOT_ADDED, RowAction.CHECK_NOW)
+                PlayPurchaseSync.Earlier.Unknown -> RowStatus.Message(productId, PlayBillingText.PLAY_FAILED, RowAction.TRY_AGAIN)
             }
+            finish(productId, status)
         }
     }
 
