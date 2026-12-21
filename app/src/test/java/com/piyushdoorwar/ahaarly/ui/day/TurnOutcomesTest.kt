@@ -50,6 +50,51 @@ class TurnOutcomesTest {
         assertTrue(packagedReceiptRows(listOf(chaach.copy(my_food_id = "saved")), listOf(marker)).isEmpty())
     }
 
+    private fun food(id: String, turn: String, name: String = "Zero Sparkling Yuzu Orange") = FoodEntry(
+        id = id, date = "2026-12-10", eaten_at = 1_765_000_000_000, eaten_at_offset = 0,
+        meal_type = "unknown", name = name, brand = null, quantity = 250.0, unit = "mL",
+        kcal = 0.0, protein_g = 0.0, carbs_g = 0.0, fat_g = 0.0, fiber_g = null, nutrients = "{}",
+        confidence = "high", note = null, proposal_message_id = turn, status = "synced", created_at = 1, updated_at = 1)
+
+    @Test fun `OC-08 OC-09 a drink linked to an earlier turn's food gets its own Added to hydration row`() {
+        val earlier = food("food-1", "turn-1")
+        val drink = DrinkEntry("drink-1", earlier.date, earlier.eaten_at, 0, earlier.name, false, 250.0,
+            foodEntryId = earlier.id, proposalMessageId = "turn-2", status = "synced")
+        // The second turn saved no food of its own: before OC-08 this rendered as a blank card.
+        val outcomes = loggedOutcomes(emptyList(), emptyList(), listOf(drink), listOf(drink))
+        assertTrue(outcomes.foods.isEmpty())
+        assertEquals(listOf(drink), outcomes.drinks)
+        assertEquals("Linked to Food log: Zero Sparkling Yuzu Orange, Other, 05:46", linkedFoodLine(drink, earlier))
+        assertEquals("Added to hydration, Zero Sparkling Yuzu Orange, 250 millilitres, linked to Food log entry Zero Sparkling Yuzu Orange",
+            hydrationOutcomeDescription(drink, earlier))
+        assertNull(linkedFoodLine(drink, null))
+        // The first turn does not claim the later drink as its own "counted as fluid" line.
+        val firstTurn = loggedOutcomes(listOf(earlier), emptyList(), emptyList(), listOf(drink))
+        assertNull(firstTurn.foods.single().items.single().fluid)
+    }
+
+    @Test fun `OC-03 OC-08 the same turn folds the drink into the food and adds no extra row`() {
+        val fresh = food("food-2", "turn-3")
+        val drink = DrinkEntry("drink-2", fresh.date, fresh.eaten_at, 0, fresh.name, false, 250.0,
+            foodEntryId = fresh.id, proposalMessageId = "turn-3", status = "synced")
+        val outcomes = loggedOutcomes(listOf(fresh), emptyList(), listOf(drink), listOf(drink))
+        assertEquals(drink, outcomes.foods.single().items.single().fluid)
+        assertTrue(outcomes.drinks.isEmpty())
+        val water = drink.copy(id = "water", label = "Water", foodEntryId = null, plainWater = true)
+        assertEquals(listOf(water), loggedOutcomes(emptyList(), emptyList(), listOf(water), emptyList()).drinks)
+    }
+
+    @Test fun `OC-09 no turn with a stored outcome produces zero rows`() {
+        val earlier = food("food-3", "turn-1")
+        val shapes = listOf(
+            loggedOutcomes(listOf(earlier), emptyList(), emptyList(), emptyList()),
+            loggedOutcomes(emptyList(), listOf(earlier.copy(status = "edited")), emptyList(), emptyList()),
+            loggedOutcomes(emptyList(), emptyList(), listOf(DrinkEntry("d", earlier.date, 1, 0, "Tea", false, 200.0,
+                foodEntryId = "gone", proposalMessageId = "turn-4", status = "local")), emptyList()),
+        )
+        shapes.forEach { assertTrue(it.foods.isNotEmpty() || it.drinks.isNotEmpty()) }
+    }
+
     @Test fun `PK-09 PK-10 matches and incomplete products retain distinct outcomes`() {
         assertEquals("Update saved food", packagedReceiptTitle("different", true))
         assertEquals("Saved food match needs review", packagedReceiptTitle("ambiguous", false))

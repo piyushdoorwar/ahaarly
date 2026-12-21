@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,20 +46,41 @@ internal data class LoggedOutcomeItem(val food: FoodEntry, val fluid: DrinkEntry
 internal data class LoggedOutcomeGroup(val meal: MealType, val edited: Boolean, val items: List<LoggedOutcomeItem>)
 internal data class LoggedOutcomes(val foods: List<LoggedOutcomeGroup>, val drinks: List<DrinkEntry>)
 
-// OC-01..03: a drink with a food entry is already represented by that food's receipt.
+// OC-01..03, OC-08, OC-09: a drink folded under a food saved or edited in the same turn is already
+// represented by that food's receipt; every other logged drink, including one linked to an earlier
+// turn's food, is its own row so that no saved turn renders blank.
 internal fun loggedOutcomes(
     saved: List<FoodEntry>, edits: List<FoodEntry>, drinks: List<DrinkEntry>, linked: List<DrinkEntry>,
 ): LoggedOutcomes {
-    val fluids = (linked + drinks).filter(DrinkEntry::isLoggedDrink).associateBy { it.foodEntryId }
+    // OC-03: a food saved in this turn folds only a drink stored in this turn; an edited food keeps its linked drink.
+    val turnFluids = drinks.filter(DrinkEntry::isLoggedDrink).associateBy { it.foodEntryId }
+    val editFluids = (linked + drinks).filter(DrinkEntry::isLoggedDrink).associateBy { it.foodEntryId }
     val foods = listOf(false to saved, true to edits).flatMap { (edited, entries) ->
+        val fluids = if (edited) editFluids else turnFluids
         entries.groupBy { MealType.fromKey(it.meal_type) }.map { (meal, group) ->
             LoggedOutcomeGroup(meal, edited, group.map { row ->
                 LoggedOutcomeItem(row, fluids[row.editOriginal()?.id ?: row.id])
             })
         }
     }
-    return LoggedOutcomes(foods, drinks.filter { it.isLoggedDrink() && it.foodEntryId == null })
+    val folded = foods.flatMap { it.items }.mapNotNull { it.fluid?.id }.toSet()
+    return LoggedOutcomes(foods, drinks.filter { it.isLoggedDrink() && it.id !in folded })
 }
+
+/** OC-08: the muted second line for a drink linked to a food entry from an earlier turn. */
+internal fun linkedFoodLine(drink: DrinkEntry, food: FoodEntry?): String? {
+    food ?: return null
+    val meal = MealType.fromKey(food.meal_type).label
+    val whenText = if (food.date == drink.date) java.time.Instant.ofEpochMilli(food.eaten_at)
+        .atOffset(java.time.ZoneOffset.ofTotalSeconds(food.eaten_at_offset))
+        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) else food.date
+    return "Linked to Food log: ${food.name}, $meal, $whenText"
+}
+
+/** OC-08: what TalkBack reads for the row. */
+internal fun hydrationOutcomeDescription(drink: DrinkEntry, food: FoodEntry?): String =
+    "Added to hydration, ${drink.label}, ${Numbers.withUnit(drink.volumeMl, "mL").replace("mL", "millilitres")}" +
+        (food?.let { ", linked to Food log entry ${it.name}" } ?: "")
 
 private data class ReceiptSync(val status: ActivityStatus, val reason: String?, val foodId: String? = null, val drinkId: String? = null)
 
@@ -79,6 +101,7 @@ private fun DrinkEntry.receiptSync(): ReceiptSync? = when (status) {
 @Composable
 internal fun TurnOutcomes(
     outcomes: LoggedOutcomes, currentFoods: Map<String, FoodEntry>, actionCount: Int,
+    foodById: (String) -> FoodEntry? = { null },
     busy: Boolean, retry: (List<String>, List<String>) -> Unit, allowNutrition: () -> Unit,
     saveFeedback: SaveFeedbackEvent? = null,
     photo: java.io.File? = null,
@@ -118,9 +141,12 @@ internal fun TurnOutcomes(
             }
             drinks.forEachIndexed { index, drink ->
                 if (foods.isNotEmpty() || index > 0) ReceiptDivider()
-                OutcomeRow(AppIcons.drink, "Logged a drink", savedLocally = true,
+                val linkedFood = drink.foodEntryId?.let(foodById)
+                OutcomeRow(AppIcons.drink, "Added to hydration", savedLocally = true,
+                    description = hydrationOutcomeDescription(drink, linkedFood),
                     saveFeedback = saveFeedback.takeIf { foods.isEmpty() && index == 0 }) {
                     OutcomeItem("${drink.label} · ${Numbers.withUnit(drink.volumeMl, "mL")}")
+                    linkedFoodLine(drink, linkedFood)?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium) }
                 }
                 if (hasMixedResult) ReceiptStatus(drinkSyncs[index].filter { it.status == ActivityStatus.FAILED },
                     busy, retry, allowNutrition, modifier = Modifier.padding(start = AhaarlySpacing.xxl))
@@ -147,11 +173,14 @@ internal fun OutcomeRow(
     @DrawableRes icon: Int, title: String, amount: String? = null, completed: Boolean = false,
     savedLocally: Boolean = false, saveFeedback: SaveFeedbackEvent? = null,
     photo: java.io.File? = null,
+    description: String? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     SaveFeedback(saveFeedback) { progress, motion ->
-    Row(Modifier.fillMaxWidth().then(motion).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+    Row(Modifier.fillMaxWidth().then(motion).semantics(mergeDescendants = true) {
+        if (description != null) contentDescription = description
+    }, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
         // LK-60: the collapsed summary row shows the same meal photo at 32dp; LK-56 ink glyph otherwise.
         if (photo != null) com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail(photo, 32.dp)
         // LK-73: a food saved to My Foods turns the outlined bookmark into the filled one (150ms).

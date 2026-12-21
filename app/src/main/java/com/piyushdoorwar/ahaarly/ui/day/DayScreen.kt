@@ -636,7 +636,7 @@ fun DayScreen(
                             }).distinctBy(FoodEntry::id)
                             val packagedOutcomes = packagedReceiptRows(currentRows, messageActions)
                             val renderedReceipts: @Composable () -> Unit = {
-                                TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, action.busy, vm::retryTurnSync,
+                                TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, { id -> entries.firstOrNull { it.id == id } }, action.busy, vm::retryTurnSync,
                                     requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second,
                                     photo = mealPhoto) { receiptIndex ->
                                     if (receiptIndex >= receipts.size) {
