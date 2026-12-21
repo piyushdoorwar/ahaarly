@@ -3108,3 +3108,101 @@ grouped numbers (CG-13, CG-14, CG-16).
   prompt-version bump and a live re-check for a line the app can derive), and a second AI call. Cost of a miss is one
   missing line; the review switch and My Foods remain the controls.
 - Terms impact: none (app text, no new data or AI output). Architecture impact (ARCH-01): none.
+
+## 2026-12-21 Play Integrity, log-only, on hosted AI and voucher redemption (spec 42, PL-Q22)
+
+- **Fixed by the operator:** build Play Integrity before go-live, start log-only with nothing
+  blocked, run it in parallel with the closed test; the product owner makes the other
+  defaults. Why (PL-Q22): hosted AI and vouchers cost money per use, and a script or modified
+  app with a real session is the main abuse risk.
+- **Standard requests, not classic (PI-02).** Google: standard requests are for "frequent,
+  on-demand checks" with a few hundred milliseconds of latency after a warm-up; classic
+  requests are for occasional checks of the highest-value actions, cost more and take
+  seconds (overview, classic pages). Every hosted AI HTTP request and every voucher
+  redemption is frequent enough for standard. Alternative: classic for vouchers (rejected:
+  seconds of wait for a log-only signal, a second code path, and nonce bookkeeping).
+- **Binding (PI-12).** `requestHash` = SHA-256 hex of `ahaarly-integrity-v1|action|request
+  id`, using the ids the server already has (`Ahaarly-Request-Id`, `Idempotency-Key`). Google:
+  at most 500 characters, hash rather than put data in plain text, recompute on the server
+  and compare (standard page). The hash leaves out the account id and the voucher code: the
+  request id is already unique per account (HA-11 check 3), and Google sees the hash.
+  Known limit: a genuine device could mint tokens for request ids a script then uses (a
+  token farm); Google's replay mitigation and recent device activity help, and log-only does
+  not depend on it.
+- **Inline header with a short wait, decode off the request path (PI-13, PI-20, PI-22).**
+  The app waits at most 800 ms (AI) or 2,000 ms (voucher) for the token and then sends an
+  error code instead; the server only queues the header and a worker decodes later. Why: the
+  operator required no noticeable delay and no failed action; inline headers are also the
+  path an enforcing mode would use later, so the log measures the real thing (including the
+  app's wait, `Ahaarly-Integrity-Ms`, to tune the budget). Alternative: send the token in a
+  separate call after the action (zero wait, but double the requests and not the path
+  enforcement would use). Waits are admin settings returned in the credits summary, so the
+  operator can tune them without an app release.
+- **The server switch drives the app (PI-05, PI-06).** The app asks for tokens only when the
+  credits summary carries `integrity`, which it does only when the mode is `log` and both the
+  service account key and the Cloud project number are set. Why: nothing waits on the
+  operator's console steps, a missing step costs no quota or latency, and it starts working
+  when he adds them. The Cloud project number comes from the server, not the build, so no
+  app release is needed to link a project.
+- **Decode budgets (PI-23): 100 per account and 8,000 for the service per IST day.** Google's
+  defaults are 10,000 decryptions and 10,000 token requests (classic plus standard
+  preparations) per day per Cloud project, and 5 preparations a minute per app instance
+  (setup, classic pages). 8,000 leaves headroom for tests and spikes. 100 per account covers
+  a normal day's calls; a heavy account can reach about 200 Haiku calls at the 25-credit
+  per-user cap (HA-23 worked example, about 0.11 credits a call), and checks after its first
+  100 are recorded as skipped, which is enough for a log and stops one account using the
+  service budget. Prepares are capped at 10 per
+  install per day with Google's 5/10/20 s background retry schedule (error-codes page).
+- **Never decode twice, never retry a decode (PI-22).** Google: repeated decryption returns
+  empty device recognition and `UNEVALUATED` app and licensing verdicts (standard page). A
+  `401`/`403`/`429` pauses decoding for 15 minutes so a credential or quota problem does not
+  burn the budget.
+- **Outcomes (PI-23a).** Request checks first (package, hash, a 120 s / -60 s timestamp
+  window; Google states no maximum age and leaves the window to the developer, verdicts
+  page), then `UNEVALUATED` (replay-like), app recognition, device labels, licensing.
+  `device_basic_only` is kept separate from `device_failed` so the log can tell custom ROMs
+  and unlocked bootloaders (which Google's text puts under `MEETS_BASIC_INTEGRITY`, "locked or
+  unlocked") from devices with signs of attack. Google: on Android 13+
+  `MEETS_DEVICE_INTEGRITY` needs "hardware-backed proof that the device bootloader is locked
+  and the loaded Android OS is a certified device manufacturer image" (verdicts page). No
+  official source quantifies false fails on Indian budget phones; the log-only stance stands
+  and enforcement is PI-Q1.
+- **Optional verdicts:** turn on `MEETS_BASIC_INTEGRITY`, `MEETS_STRONG_INTEGRITY` and recent
+  device activity; leave device recall, app access risk and Play Protect off (PI-Q2). Why:
+  the labels and activity level answer the abuse question; environment details make Google
+  collect app activity and widen Data safety. The server ignores unknown fields because
+  Play Console response changes "take effect immediately" (setup page).
+- **Storage (PI-24, PI-25).** Only the verdict summary, never the token, hash, certificate
+  digests or device recall; 90 days; deleted with the account. Play Integrity API Terms:
+  "You may not use the Play Integrity API to fingerprint or track individual users or
+  devices" (terms page), so records are per account and never joined across accounts.
+- **Terms not material (PI-50).** Nothing is blocked, limited or charged; clauses 9 and 10 gain
+  a short disclosure, and the version stays. Enforcement later is material. Alternative:
+  treat it as material now (rejected: re-acceptance for a change with no effect on the user's
+  rights would add friction before the closed test for no protection).
+- **Privacy and Data safety (PI-51).** Google lists what the API collects (request hash,
+  app metadata, licence status, a key attestation certificate and device attestation token)
+  and says data "is not transferred to any third parties" and is deleted after a fixed
+  retention period, and that the developer is "solely responsible" for the form (terms
+  page). Play: data sent off the phone by an SDK must be declared; fraud prevention is its
+  own purpose (Data safety help). So "Device or other IDs" gains Fraud prevention, security,
+  and compliance and becomes not optional.
+- **Library:** `com.google.android.play:integrity`, latest listed 1.7.0 (2026-12-16) on the
+  release notes page, read 2026-12-21. Not verified as stable on Google Maven:
+  `dl.google.com` and `developers.google.com` are blocked from this machine, so the developer
+  confirms before pinning (Versions policy). The REST reference and any IAM role for the
+  decoding service account were also not readable; the developer page names only a service
+  account in the linked project and the `playintegrity` scope.
+- Sources: https://developer.android.com/google/play/integrity/standard,
+  https://developer.android.com/google/play/integrity/classic,
+  https://developer.android.com/google/play/integrity/overview,
+  https://developer.android.com/google/play/integrity/verdicts,
+  https://developer.android.com/google/play/integrity/error-codes,
+  https://developer.android.com/google/play/integrity/setup,
+  https://developer.android.com/google/play/integrity/terms,
+  https://developer.android.com/google/play/integrity/reference/com/google/android/play/core/release-notes,
+  https://googleapis.github.io/google-api-python-client/docs/dyn/playintegrity_v1.v1.html,
+  https://support.google.com/googleplay/android-developer/answer/10787469 (all read 2026-12-21).
+- Terms impact: clauses 9 and 10, not material (PI-50). Architecture impact (ARCH-01): new
+  flows to Google Play services and the Play Integrity API, a new secret, worker and table;
+  platform diagram and README (PI-53).

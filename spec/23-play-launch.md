@@ -236,6 +236,11 @@ Re-read each Play Console form when filling it in; the questions change.
   - Barcodes sent for catalog lookup are not linked to the user (RL-16) and need no
     entry. Product data a user shares is covered by "Other user-generated content".
 
+  Play Integrity (spec 42 PI-51, from the release that ships it): "Device or other IDs"
+  adds the purpose Fraud prevention, security, and compliance and becomes not optional,
+  because the Play build sends a device attestation token with every AI request and voucher
+  redemption. Operator checklist I7.
+
 ### Content rating and audience
 
 - PL-17 **Content rating (IARC questionnaire):** no violence, sexual content, profanity,

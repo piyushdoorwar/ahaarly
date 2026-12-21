@@ -1,6 +1,6 @@
 # 24 Hosted AI and credits
 
-Status: Approved 2026-12-16 (phase 1 development is implemented on `main`, deployed since v0.18.0 and answering "paused" until the operator enters the hosted key in `/admin` (operator checklist R7), with live acceptance (R9) pending. Android hosted-proxy cutover with per-request `Ahaarly-Request-Id`, BYOK removal, credits summary refresh and Usage credit settlement (`HA-72`/`UL-07`, device-local `credits_micro`), UL-06 USD UI and pricing guard removal, Credits/voucher UI and `ui-preview/` parity (`LK-25`), HA-71 low-credit UX, and Terms consent are implemented. Backend ledger, proxy, vouchers, rate card and limits, HA-61..64 admin pages, and pause counters are implemented. Remaining work: CI verification, operator Terms/Privacy review, production key/vouchers, deployment, and live/device acceptance). Rewritten from the earlier Draft: bring-your-own-key HA-70b voucher Terms panel layout built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending); the preview chat now gates on usable credits, not a key (HA-71, ST-17).
+Status: Approved 2026-12-16 (HA-18 Play Integrity hook to spec 42 Approved 2026-12-21, not built; phase 1 development is implemented on `main`, deployed since v0.18.0 and answering "paused" until the operator enters the hosted key in `/admin` (operator checklist R7), with live acceptance (R9) pending. Android hosted-proxy cutover with per-request `Ahaarly-Request-Id`, BYOK removal, credits summary refresh and Usage credit settlement (`HA-72`/`UL-07`, device-local `credits_micro`), UL-06 USD UI and pricing guard removal, Credits/voucher UI and `ui-preview/` parity (`LK-25`), HA-71 low-credit UX, and Terms consent are implemented. Backend ledger, proxy, vouchers, rate card and limits, HA-61..64 admin pages, and pause counters are implemented. Remaining work: CI verification, operator Terms/Privacy review, production key/vouchers, deployment, and live/device acceptance). Rewritten from the earlier Draft: bring-your-own-key HA-70b voucher Terms panel layout built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending); the preview chat now gates on usable credits, not a key (HA-71, ST-17).
 is removed, every Claude call goes through the Ahaarly API, and credits come from vouchers
 first and Google Play Billing second. See `decisions.md` 2026-12-16.
 
@@ -130,6 +130,12 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   *(test: no body text appears in logs for a request that fails at every stage)*
 - HA-17 **Rate limits stay.** The per-account limits of PB-10 apply to this endpoint in
   addition to HA-11.
+- HA-18 **Play Integrity, log-only ([42](42-play-integrity.md)).** In the `play` build, this
+  endpoint and voucher redemption (HA-41) also receive `Ahaarly-Integrity-*` headers; the
+  server captures them before the HA-11 checks without changing any check, charge or answer,
+  decodes them later off the request path and shows the results in admin (PI-30..PI-32).
+  `GET /api/credits` adds `integrity` (PI-06). Integrity records are deleted with the account
+  (PI-25).
 
 ## Credits, rate card and ledger
 

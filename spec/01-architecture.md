@@ -83,6 +83,14 @@ developer notifications. Trust boundaries: the phone never holds an Anthropic ke
 the cutover; the API holds one, encrypted at rest with a VM secret. Diagrams show the
 hosted-AI path as planned until deployment and live acceptance (ARCH-01).
 
+Play Integrity ([spec 42](42-play-integrity.md), approved, not built): the `play` build asks
+Google Play services on the phone for a standard integrity token and sends it in a header
+with hosted AI requests and voucher redemptions; the API queues it in process and a
+background worker decodes it with Google's Play Integrity API using a service account key
+(VM secret), storing only a verdict summary in `credits.integrity_checks`. Log-only, off the
+request path, and not configured until the operator links the Cloud project and adds the key
+(PI-53 lists the diagram changes).
+
 Day Chat barcode scans use the existing on-device scanner, validator and authenticated
 catalog lookup. After the user accepts a matched product and portion, the app appends a
 local proposal turn to the open chat and stores its unconfirmed proposal in Room. This
