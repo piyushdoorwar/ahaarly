@@ -165,8 +165,26 @@ fun OnboardingScreen(
     onFinished: () -> Unit,
     onRestored: () -> Unit,
     onOpenTerms: () -> Unit,
+    buyCredits: com.piyushdoorwar.ahaarly.ui.settings.BuyCreditsViewModel? = null,
+    onOpenUrl: (String) -> Unit = {},
 ) {
     var voucher by rememberSaveable { mutableStateOf(false) }
+    var buy by rememberSaveable { mutableStateOf(false) }
+    if (buy && buyCredits != null) {
+        // ON-08, BL-11: the Buy credits page; Back returns to this step and a grant ticks it like a redeem.
+        com.piyushdoorwar.ahaarly.ui.settings.BuyCreditsScreen(
+            settings, buyCredits,
+            onBack = { buy = false },
+            onOpenTerms = onOpenUrl,
+            onRedeemVoucher = {
+                settings.clearVoucherRedemption()
+                buy = false
+                voucher = true
+            },
+            onGranted = { vm.markCreditsRedeemed() },
+        )
+        return
+    }
     if (voucher) {
         // ON-08: the real voucher page; Back returns to this step.
         BackHandler { voucher = false }
@@ -198,7 +216,8 @@ fun OnboardingScreen(
         }
         OnboardingStep.PERMISSIONS -> PermissionsStep(progress, account, vm, signOutAction)
         OnboardingStep.BACKUP -> BackupStep(progress, account, vm, backup, signOutAction, onRestored)
-        OnboardingStep.CREDITS -> CreditsStep(progress, vm, settings, signOutAction) { waiting ->
+        OnboardingStep.CREDITS -> CreditsStep(progress, vm, settings, signOutAction,
+            onBuy = { buy = true }.takeIf { buyCredits != null }) { waiting ->
             // HA-48: with a voucher waiting for this account, Redeem voucher opens the page for it.
             if (waiting != null) settings.selectWaitingVoucher(waiting) else settings.clearVoucherRedemption()
             voucher = true
@@ -378,8 +397,12 @@ private fun BackupStep(progress: OnboardingProgress, account: SignedInAccount, v
 
 @Composable
 private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, settings: SettingsViewModel,
-    topAction: (@Composable () -> Unit)?, onRedeem: (com.piyushdoorwar.ahaarly.core.credits.WaitingVoucher?) -> Unit) {
+    topAction: (@Composable () -> Unit)?, onBuy: (() -> Unit)? = null,
+    onRedeem: (com.piyushdoorwar.ahaarly.core.credits.WaitingVoucher?) -> Unit) {
     val credits by settings.credits.collectAsStateWithLifecycle()
+    // BL-11: Buy credits only in the Play build and only while the latest summary offers packs.
+    val buyOffered = onBuy != null && settings.billingSupported && com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig
+        .fromPlayBilling(credits.summary?.playBilling) is com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig.Available
     var gaveUp by rememberSaveable { mutableStateOf(false) }
     // ON-08: ask for the account and credits sync once, and stop waiting after 10 seconds without an error screen.
     LaunchedEffect(Unit) {
@@ -401,6 +424,10 @@ private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, s
             if (progress.creditsRedeemed) Primary("Continue") { vm.advance(StepMark.DONE) }
             else {
                 Primary("Redeem voucher") { onRedeem(waiting) }
+                if (buyOffered && onBuy != null) {
+                    androidx.compose.material3.OutlinedButton(onClick = onBuy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Buy credits") }
+                }
                 Skip("Skip") { vm.advance(StepMark.SKIPPED) }
             }
         }) {

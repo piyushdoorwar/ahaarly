@@ -80,9 +80,32 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshCredits(force: Boolean = false) {
-        if (credits.value.loading && !force) return
+        startCreditsRefresh(force)
+    }
+
+    /**
+     * BL-12, BL-18: the Buy credits page refreshes the summary when it opens and needs to know
+     * whether that worked: the refreshed summary, or null when the refresh failed.
+     */
+    suspend fun refreshCreditsForPurchase(): com.piyushdoorwar.ahaarly.core.credits.CreditsSummary? {
+        startCreditsRefresh(force = true)?.join()
+        // A newer refresh may have taken over; its answer counts.
+        val state = _credits.first { !it.loading }
+        return state.summary?.takeIf { state.error == null }
+    }
+
+    /** BL-14: the purchase's Terms acceptance was recorded; the page stops asking before the refresh lands. */
+    fun markCreditsTermsAccepted(version: String) {
+        _credits.value = _credits.value.copy(
+            summary = _credits.value.summary?.copy(currentTermsVersion = version, termsAccepted = true),
+        )
+        refreshCredits(force = true)
+    }
+
+    private fun startCreditsRefresh(force: Boolean): kotlinx.coroutines.Job? {
+        if (credits.value.loading && !force) return null
         val requestId = ++creditsRefreshRequestId
-        viewModelScope.launch {
+        return viewModelScope.launch {
             var sessionToken: String? = null
             try {
                 val account = container.settings.values.first().account ?: return@launch
@@ -109,6 +132,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     // A local cache write must not turn a valid server answer into a failure.
                 }
                 if (container.settings.values.first().creditsScope == scope) reconcileUsageCredits(summary.recentRequests)
+                // BL-19: the start sync runs after the first summary answer of a signed-in account.
+                container.syncPlayPurchasesAtStart()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
@@ -116,11 +141,20 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 if (requestId == creditsRefreshRequestId) {
                     _credits.value = _credits.value.failed(creditsLoadError(e.statusCode))
                 }
+                // BL-19: ... or after its first failure.
+                if (!sessionToken.isNullOrBlank()) container.syncPlayPurchasesAtStart()
             } catch (_: Exception) {
                 if (requestId == creditsRefreshRequestId) _credits.value = _credits.value.failed(creditsLoadError(null))
+                if (!sessionToken.isNullOrBlank()) container.syncPlayPurchasesAtStart()
             }
         }
     }
+
+    /** BL-19: the Credits and Buy credits pages came to the foreground. */
+    fun syncPlayPurchases() = container.syncPlayPurchases()
+
+    /** BL-01, BL-11: true only in the Play build. */
+    val billingSupported: Boolean get() = container.billing.supported
 
     private suspend fun reconcileUsageCredits(recentRequests: List<com.piyushdoorwar.ahaarly.core.credits.RecentCreditRequest>) {
         if (recentRequests.isEmpty()) return

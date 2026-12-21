@@ -102,6 +102,8 @@ class MainActivity : ComponentActivity() {
     private val updates: UpdateViewModel by viewModels()
     private val day: DayViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
+    /** BL-12: the Buy credits page (Play build only). */
+    private val buyCredits: com.piyushdoorwar.ahaarly.ui.settings.BuyCreditsViewModel by viewModels()
     private val foods: MyFoodsViewModel by viewModels()
     private val dashboard: DashboardViewModel by viewModels()
     private val mealPlan: com.piyushdoorwar.ahaarly.ui.plan.MealPlanViewModel by viewModels()
@@ -246,15 +248,26 @@ class MainActivity : ComponentActivity() {
                         showInsufficientCredits = true
                     }
                 }
+                val sheetCredits by settings.credits.collectAsStateWithLifecycle()
+                // BL-11, HA-71: Buy credits beside Redeem voucher, Play build only, while packs are offered.
+                val sheetOffersPacks = settings.billingSupported &&
+                    com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig.fromPlayBilling(sheetCredits.summary?.playBilling) is
+                        com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig.Available
                 if (showInsufficientCredits) AlertDialog(
                     onDismissRequest = { showInsufficientCredits = false },
                     title = { Text("Not enough credits") },
                     text = { Text("Your message and photos are saved. Redeem a voucher in Credits, then retry the message.") },
                     confirmButton = {
-                        TextButton(onClick = {
-                            showInsufficientCredits = false
-                            nav.navigate("credits")
-                        }) { Text("Redeem voucher") }
+                        Row {
+                            if (sheetOffersPacks) TextButton(onClick = {
+                                showInsufficientCredits = false
+                                nav.navigate("buy_credits")
+                            }) { Text("Buy credits") }
+                            TextButton(onClick = {
+                                showInsufficientCredits = false
+                                nav.navigate("credits")
+                            }) { Text("Redeem voucher") }
+                        }
                     },
                     dismissButton = { TextButton(onClick = { showInsufficientCredits = false }) { Text("Later") } },
                 )
@@ -295,7 +308,7 @@ class MainActivity : ComponentActivity() {
                 if (!onboardingProgress.finished) {
                     OnboardingScreen(
                         progress = onboardingProgress, account = signedIn.account, vm = onboarding,
-                        settings = settings, backup = backup,
+                        settings = settings, backup = backup, buyCredits = buyCredits,
                         onSignOut = auth::signOut, onFinished = { auth.syncLocalProfile() },
                         onRestored = {
                             day.resetAfterRestore()
@@ -303,6 +316,7 @@ class MainActivity : ComponentActivity() {
                             foods.end()
                         },
                         onOpenTerms = { safeOpenUrl("https://ahaarly.com/terms/") },
+                        onOpenUrl = { safeOpenUrl(it) },
                     )
                     return@AhaarlyTheme
                 }
@@ -605,6 +619,18 @@ class MainActivity : ComponentActivity() {
                             { waiting ->
                                 // HA-48: one tap on a waiting voucher opens its page, already redeeming.
                                 settings.selectWaitingVoucher(waiting)
+                                nav.navigate("voucher_redemption")
+                            },
+                            onBuyCredits = { nav.navigate("buy_credits") },
+                        )
+                    }
+                    composable("buy_credits") { entry ->
+                        com.piyushdoorwar.ahaarly.ui.settings.BuyCreditsScreen(
+                            settings, buyCredits,
+                            onBack = { nav.popFrom(entry) },
+                            onOpenTerms = { safeOpenUrl(it) },
+                            onRedeemVoucher = {
+                                settings.clearVoucherRedemption()
                                 nav.navigate("voucher_redemption")
                             },
                         )
