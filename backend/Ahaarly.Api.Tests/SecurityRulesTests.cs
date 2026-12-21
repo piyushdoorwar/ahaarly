@@ -28,7 +28,8 @@ public sealed class SecurityRulesTests
     public void SEC_04_SC_31_outbound_http_lives_only_in_the_known_fixed_destination_clients()
     {
         // Google sign-in keys, Cloudflare Access keys, the hosted AI transport to Anthropic and
-        // telemetry. Each calls a fixed, configured destination; none takes a URL from a draft.
+        // telemetry, and the Play Integrity decode call to Google (PI-26). Each calls a fixed,
+        // configured destination; none takes a URL from a draft.
         var allowed = new HashSet<string>(StringComparer.Ordinal)
         {
             "Program.cs",
@@ -36,6 +37,7 @@ public sealed class SecurityRulesTests
             "Identity/GoogleTokenVerifier.cs",
             "Operations/TelemetryReporter.cs",
             "Operations/AdminAccess.cs",
+            "Credits/PlayIntegrityWorker.cs",
         };
         var outbound = Sources().Where(source => OutboundHttp.IsMatch(source.Text)).Select(source => source.Name).ToHashSet();
         Assert.Subset(allowed, outbound);
