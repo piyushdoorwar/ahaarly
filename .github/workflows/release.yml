@@ -177,7 +177,7 @@ jobs:
           gzip -9 -c app/build/outputs/mapping/siteRelease/mapping.txt > "dist/ahaarly-$AHAARLY_VERSION-mapping.txt.gz"
           apk_certs=$("$apksigner" verify --print-certs "dist/ahaarly-$AHAARLY_VERSION.apk" | grep -v -i "sha-1")
           printf '%s\n' "$apk_certs"
-          apk_sha256=$(printf '%s\n' "$apk_certs" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/[^0-9a-fA-F]/, "", $2); print tolower($2); exit}')
+          apk_sha256=$(printf '%s\n' "$apk_certs" | awk -F': ' '/certificate SHA-256 digest:/ {d=$NF; gsub(/[^0-9a-fA-F]/, "", d); print tolower(d); exit}')
           if [ -z "$apk_sha256" ]; then echo "::error::Could not extract APK certificate SHA-256"; exit 1; fi
           # RL-04 (RV-Q4): the pin is required; an unset, malformed or different value fails.
           python3 scripts/check_cert_pin.py AHAARLY_RELEASE_CERT_SHA256 "$apk_sha256"
