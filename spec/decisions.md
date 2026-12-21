@@ -3036,3 +3036,24 @@ showed "1,940". The spec now says plain digits, matching the existing Fixed line
 ("Daily calorie target: N kcal"), because a prompt that changes with the phone's number
 format would rebuild the cached prompt and differ between users for no gain. Screens keep
 grouped numbers (CG-13, CG-14, CG-16).
+
+## 2026-12-21 Activity credit by goal (CG-07)
+
+- **The activity credit's share and cap now depend on the Profile goal.** Lose keeps 25% of
+  the 7-day average, capped at 250 kcal; maintain, gain and an unset goal (which counts as
+  maintain, CG-01) use 50%, capped at 500 kcal. Decided by the operator on 2026-12-21, after
+  spec 41 was first approved and built with 25% and 250 kcal for every goal. Why: wearables
+  overstate burn (15% to 48% in the study MacroFactor cites), and over-crediting stalls weight
+  loss, so lose stays conservative; for maintain and gain the risk is the other way, since at
+  25% an active person is credited a few hundred kcal a day less than they burn, which works
+  against a gain goal. 50% is MyNetDiary's default, already in the spec's research.
+- **Spec changes:** CG-07 formula `min(cap, round10(share × average))` with the share and cap
+  taken from the goal in force for the food day; the cap is reached from an average of 980
+  (lose) or 990 (maintain and gain) because round10 rounds halves up; saving a different goal
+  changes the share and cap at once (CG-09). Worked examples E2 (1,560 to 1,600) and E4 (2,800
+  to 3,050, capped at 500) recomputed; new E10 (maintain, capped at 500, 2,540), E11 (gain, 300
+  below the cap, 1,960) and E12 (goal not set, 2,240); lose rows E1, E3, E5, E6, E8, E9
+  unchanged. CG-14 sub-line reads "A quarter of your ..." for lose and "Half of your ..." for
+  maintain, gain and unset, with "Capped at 250 kcal" or "Capped at 500 kcal". CG-Q2's answer
+  updated. Terms impact: none; section 6 already says only part of recent activity is counted,
+  which stays true. Architecture: none.

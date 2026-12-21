@@ -1,7 +1,8 @@
 # 41 Automatic daily calorie goal
 
 Status: Approved 2026-12-21 (CG-01..CG-22). Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
-build passed; device acceptance pending); Terms and Privacy wording added, the Terms version not moved
+build passed; device acceptance pending) except the activity credit by goal: CG-07, the CG-14 activity
+sub-line and worked examples E2, E4, E10..E12 changed 2026-12-21, Approved, not built; Terms and Privacy wording added, the Terms version not moved
 (CG-Q1, also the backend's voucher Terms version); CG-22 browser preview tracked separately. The operator agreed to the design on
 2026-12-21; every default marked **Default** below is his to overrule.
 
@@ -21,13 +22,20 @@ unsafe level."
 1. Base: resting energy by Mifflin-St Jeor from weight, height, age (from Profile birth year)
    and sex (Profile female/male), times the sedentary activity factor 1.2; then minus 10% for
    goal **lose**, plus 10% for **gain**, nothing for **maintain**.
-2. Activity credit: 25% of active calories burned, as a rolling 7-day average, not today's
-   figure alone. With steps only, steps are converted to calories by body weight and the same
-   25% applies.
-3. The credit adds at most about 250 kcal.
+2. Activity credit: a share of active calories burned, as a rolling 7-day average, not today's
+   figure alone: **25% for goal lose, 50% for maintain and gain** (item 7). With steps only,
+   steps are converted to calories by body weight and the same share applies.
+3. The credit adds at most **250 kcal for lose and 500 kcal for maintain and gain** (item 7).
 4. A manual Fixed goal stays available.
 5. The app and the Terms say the number is an estimate.
 6. Everything is computed on the phone.
+7. Changed 2026-12-21, after the first approval (which used 25% and about 250 kcal for every
+   goal): the share and the cap depend on the goal. **Lose** keeps 25% up to 250 kcal, because
+   wearables overstate burn (15% to 48%, MacroFactor below) and over-crediting stalls weight
+   loss. **Maintain** and **gain**, and an unset goal (which counts as maintain, CG-01), use 50%
+   up to 500 kcal, because for them under-crediting is the risk: at 25% an active person drifts
+   several hundred kcal a day below what they burn, which works against a gain goal. 50% is
+   MyNetDiary's default (below).
 
 ## Research
 
@@ -84,8 +92,10 @@ unsafe level."
 - **What users complain about:** a goal that climbs through the day, crediting the same walk
   twice (steps plus logged exercise), over-generous wearable numbers that stall weight loss, and
   not knowing why the number changed. The design answers each: the number is set once per food
-  day from completed days (CG-08), one activity source per day (CG-06), a 25% share and a cap
-  (CG-07), and a visible breakdown (CG-14).
+  day from completed days (CG-08), one activity source per day (CG-06), only a share of the
+  average with a cap, smaller for lose (25%, up to 250 kcal) than for maintain and gain (50%, up
+  to 500 kcal, so active people who want to keep or gain weight are not under-fed) (CG-07), and
+  a visible breakdown (CG-14).
 
 ## The calculation
 
@@ -123,9 +133,15 @@ unsafe level."
   needed. *(test)*
 - CG-07 **Activity credit.** With at least **3 of the 7 days** with data (**Default**: fewer
   days say too little about a usual week), `average` is the mean over the days with data and
-  `credit = min(250, round10(0.25 × average))`. With fewer than 3 days, `credit = 0`. Today is
-  never in the average. **Default** cap: 250 kcal, reached at an average of 1,000 active kcal.
-  *(test)*
+  `credit = min(cap, round10(share × average))`, where the share and the cap come from the goal
+  in force for the food day (CG-01): **lose** `share = 0.25`, `cap = 250`; **maintain**,
+  **gain** and goal not set `share = 0.50`, `cap = 500` (operator, 2026-12-21, item 7 above).
+  With fewer than 3 days, `credit = 0`. Today is never in the average. Because `round10` rounds
+  halves up, the lose cap is reached from an average of 980 active kcal (245 becomes 250) and the
+  maintain and gain cap from 990 (495 becomes 500). Saving a different goal changes the share
+  and the cap at once, with the goal adjustment (CG-09). *(test: for each goal, averages just
+  below, at and above the cap point: lose 960, 980, 1,020 give 240, 250, 250; maintain and gain
+  960, 990, 1,020 give 480, 500, 500)*
 - CG-08 **Today's goal.** `goal = planned + credit`, a multiple of 10. *(test)*
 
 ### Worked examples *(test: each row is a unit test vector, and the UI preview fixtures use the same numbers)*
@@ -133,14 +149,21 @@ unsafe level."
 | # | Inputs | Activity, last 7 completed days | Maintenance | Goal adj. | Floor | Credit | **Goal** |
 |---|---|---|---|---|---|---|---|
 | E1 | male, 30, 75 kg, 175 cm, lose | 400 active kcal every day | resting 1,698.75 × 1.2 = 2,038.5 → 2,040 | −200 | no | 0.25 × 400 = 100 | **1,940** |
-| E2 | female, 35, 60 kg, 160 cm, maintain | steps only, 8,000 every day | resting 1,264 × 1.2 = 1,516.8 → 1,520 | 0 | no | 8,000 × 60 ÷ 3,000 = 160; 0.25 × 160 = 40 | **1,560** |
+| E2 | female, 35, 60 kg, 160 cm, maintain | steps only, 8,000 every day | resting 1,264 × 1.2 = 1,516.8 → 1,520 | 0 | no | 8,000 × 60 ÷ 3,000 = 160; 0.50 × 160 = 80 | **1,600** |
 | E3 | female, 70, 45 kg, 150 cm, lose | steps only, 2,000 every day | resting 876.5 × 1.2 = 1,051.8 → 1,050 | −110 (940) | raised to 1,200 (+260) | 2,000 × 45 ÷ 3,000 = 30; 7.5 → 10 | **1,210** |
-| E4 | male, 25, 90 kg, 185 cm, gain | 1,200 active kcal every day | resting 1,936.25 × 1.2 = 2,323.5 → 2,320 | +230 | no | 0.25 × 1,200 = 300, capped | **2,800** (2,550 + 250) |
+| E4 | male, 25, 90 kg, 185 cm, gain | 1,200 active kcal every day | resting 1,936.25 × 1.2 = 2,323.5 → 2,320 | +230 | no | 0.50 × 1,200 = 600, capped at 500 | **3,050** (2,550 + 500) |
 | E5 | as E1 | 600 active kcal on 2 days, nothing on 5 | 2,040 | −200 | no | 2 of 7 days: 0 | **1,840** |
 | E6 | as E1 | day 1: 500 active; day 2: 300 active and 12,000 steps; day 3: 9,000 steps; day 4: 6,000 steps; days 5-6: nothing; day 7: active 0 | 2,040 | −200 | no | values 500, 300, 225, 150 (day 2 uses active only; day 7 is no data); mean 293.75; 73.4 → 70 | **1,910** |
 | E7 | male, 30, 75 kg, 175 cm, goal not set | no Health Connect access | 2,040 | 0 (maintain) | no | 0 | **2,040** |
 | E8 | female, 40, 70 kg, 165 cm, lose | none | resting 1,370.25 × 1.2 = 1,644.3 → 1,640 | −160 | no | 0 | **1,480** |
 | E9 | male, 60, 55 kg, 160 cm, lose | 300 active kcal every day | resting 1,255 × 1.2 = 1,506 → 1,510 | −150 (1,360) | raised to 1,500 (+140) | 0.25 × 300 = 75 → 80 | **1,580** |
+| E10 | as E1, maintain | 1,200 active kcal every day | 2,040 | 0 | no | 0.50 × 1,200 = 600, capped at 500 | **2,540** |
+| E11 | female, 28, 55 kg, 162 cm, gain | 700, 500, 650 and 550 active kcal on 4 days, nothing on 3 | resting 1,261.5 × 1.2 = 1,513.8 → 1,510 | +150 | no | 4 of 7 days; mean 600; 0.50 × 600 = 300 (below the cap) | **1,960** |
+| E12 | as E1, goal not set | 400 active kcal every day | 2,040 | 0 (maintain) | no | 0.50 × 400 = 200 (maintain share, CG-01) | **2,240** |
+
+Rows E1, E3, E5, E6, E8 and E9 are goal lose and use 25% up to 250 kcal; E2, E4, E10, E11 and
+E12 use 50% up to 500 kcal; E7 has no activity. E1 and E12 differ only in the goal: the same
+400 kcal average gives +100 to lose and +200 to an unset (maintain) goal.
 
 Missing data examples *(test)*:
 - M1: sex not set, everything else present: no automatic goal (CG-10).
@@ -214,9 +237,12 @@ Missing data examples *(test)*:
   2. "Goal: lose weight −200 kcal", "Goal: gain weight +230 kcal" or "Goal: maintain weight 0 kcal"
      ("Goal not set, so maintaining 0 kcal" when unset)
   3. Only when the floor applied: "Raised to the 1,200 kcal minimum +260 kcal"
-  4. "Recent activity +100 kcal" with a sub-line: "A quarter of your 400 kcal daily average of
-     active calories over 7 of the last 7 days" (or "of steps, as calories", or "from active
-     calories and steps" when days mixed), "Capped at 250 kcal" when capped, or "Not enough
+  4. "Recent activity +100 kcal" with a sub-line that names the share for the goal: for lose
+     "A quarter of your 400 kcal daily average of active calories over 7 of the last 7 days";
+     for maintain, gain or goal not set "Half of your 400 kcal daily average of active calories
+     over 7 of the last 7 days" (E12, +200 kcal) (either with "of steps, as calories", or "from
+     active calories and steps" when days mixed); a second sub-line when capped, "Capped at 250
+     kcal" for lose or "Capped at 500 kcal" for maintain and gain (E4, E10); or "Not enough
      activity data in the last 7 days (2 of 7 days)" with 0 kcal
   5. "From: 30 years, male, 75.0 kg (Health Connect, 18 Dec), 175 cm (Profile)". When the
      weight used is more than 30 days old, a line "Weighed more than a month ago. A newer weight
@@ -224,7 +250,8 @@ Missing data examples *(test)*:
   Wording is neutral: never "earned", "burn it off", "cheat" or similar; activity is described,
   not rewarded (DH-02, MP-30). Signs are spoken as "minus" and "plus" by TalkBack; each line is
   one focusable item; large text wraps without truncating numbers. *(test: lines sum to the
-  goal for E1 to E9)*
+  goal for E1 to E12; the sub-line says "A quarter" for E1 and "Half" for E2 and E12; E4 and
+  E10 say "Capped at 500 kcal")*
 - CG-15 **Estimate wording.** Under the breakdown, and on the sheet: "An estimate from a
   standard formula and your recent activity. It is not medical or dietary advice. If you are
   pregnant or breastfeeding, have a medical condition, or are on a supervised diet, use a Fixed
@@ -292,7 +319,7 @@ Missing data examples *(test)*:
 - CG-22 **Preview parity.** The browser UI preview mirrors the mode control, the Automatic
   section with breakdown and estimate wording, the missing-input rows, the Personal information
   fields, the Dashboard **Auto** button and sheet and the Daily values marker, with invented
-  fixtures for E1, E3 (floor), E4 (cap), E5 (too few days) and M1 (missing sex), and the same
+  fixtures for E1, E3 (floor), E4 (cap at 500 for gain), E5 (too few days) and M1 (missing sex), and the same
   calculation so its numbers match the table. *(test: preview tests for those fixtures)*
 - **Terms impact (TM-04).** A new health-related output, so `site/terms/` changes in the same
   release: sections 5 and 6 must say that Ahaarly can suggest an automatic daily calorie goal
@@ -308,7 +335,9 @@ Missing data examples *(test)*:
   weight and height are not sent to Ahaarly, and that only the resulting number reaches Claude,
   and only when those kinds are shared with Claude. **Default:** treat this as a material Terms
   change (new version and "What changed" line, re-acceptance once GA-05d is built), because it
-  adds a health-related output; see CG-Q1.
+  adds a health-related output; see CG-Q1. The 2026-12-21 activity credit by goal (CG-07) needs
+  no Terms change: section 6 says only part of recent activity is counted, which stays true at
+  25% and 50%.
 - **Architecture impact (ARCH-01): none.** The calculation runs inside the existing Android app
   from existing Health Connect read types and existing local stores (DataStore target history
   and About me). No new service, store, dependency, trust boundary or server flow; the diagram's
@@ -328,7 +357,12 @@ Missing data examples *(test)*:
 2. Enter E1's details (birth year giving age 30, male, 75.0 kg, 175 cm, Lose weight) with a fake
    Health Connect source holding 400 active kcal on each of the last 7 completed days: Today
    shows "of 1,940 kcal" and **Auto**; the sheet lists 2,040, −200, +100 and adds up.
-3. Repeat for E2 to E9 and M1 to M7 and compare with the tables.
+3. Repeat for E2 to E12 and M1 to M7 and compare with the tables. E4 shows 3,050 with "Capped
+   at 500 kcal"; E2 and E12 show "Half of your ..." on the activity sub-line.
+3a. With E1's details and activity, change the goal to **Maintain weight** and save: today's goal
+   changes at once from 1,940 to 2,240 (2,040, 0, +200), and the activity sub-line changes from
+   "A quarter of your 400 kcal ..." to "Half of your 400 kcal ...". The same details with no goal
+   set give 2,240 too (E12).
 4. Add a 2,000 active kcal record for today: today's goal does not change; tomorrow's does.
 5. Save a new Profile weight of 80.0 kg today: the goal changes at once and the Last 7 days
    Daily values for today shows the new number "(automatic)"; yesterday keeps its own.
