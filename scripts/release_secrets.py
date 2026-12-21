@@ -18,8 +18,12 @@ WORKFLOW = ROOT / ".github/workflows/release.yml"
 BUILT_IN = {"GITHUB_TOKEN"}
 PLAY_SECRET = "AHAARLY_PLAY_SERVICE_ACCOUNT_JSON"
 # RL-07a: read by release.yml but optional. When absent the deploy writes nothing and the API
-# reports Play Integrity as not_configured (spec 42 PI-05, PI-26).
-OPTIONAL = {"AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON"}
+# reports Play Integrity (spec 42 PI-05, PI-26) or Play Billing (spec 43 BL-05, BL-46) as not_configured.
+OPTIONAL = {
+    "AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON",
+    "AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON",
+    "AHAARLY_PLAY_BILLING_SECRET",
+}
 PLAY_EVIDENCE = ROOT / "spec/drive-sync-acceptance.json"
 _REFERENCE = re.compile(r"\bsecrets\.([A-Za-z_][A-Za-z0-9_]*)")
 

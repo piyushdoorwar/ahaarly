@@ -398,6 +398,9 @@ jobs:
       AHAARLY_HOSTED_AI_VOUCHER_PEPPER: ${{ secrets.AHAARLY_HOSTED_AI_VOUCHER_PEPPER }}
       # PI-26: optional (RL-07a); when absent the deploy writes nothing and Play Integrity reports not_configured.
       AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON: ${{ secrets.AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON }}
+      # BL-46: optional (RL-07a); when absent the deploy writes nothing and Play Billing reports not_configured.
+      AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON: ${{ secrets.AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON }}
+      AHAARLY_PLAY_BILLING_SECRET: ${{ secrets.AHAARLY_PLAY_BILLING_SECRET }}
 
   prepare_site:
     name: Prepare website and in-app update

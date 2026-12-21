@@ -13,6 +13,9 @@ services:
       HostedAi__VoucherPepper: ${AHAARLY_HOSTED_AI_VOUCHER_PEPPER:-}
       PlayIntegrity__ServiceAccountJson: ${AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON:-}
       PlayIntegrity__CloudProjectNumber: ${AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER:-}
+      PlayBilling__ServiceAccountJson: ${AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON:-}
+      PlayBilling__Secret: ${AHAARLY_PLAY_BILLING_SECRET:-}
+      PlayBilling__RtdnPushEmail: ${AHAARLY_PLAY_BILLING_RTDN_PUSH_EMAIL:-}
       AdminAi__DefaultModel: ${AHAARLY_ADMIN_AI_DEFAULT_MODEL:-}
       AdminAi__DailyChecks: ${AHAARLY_ADMIN_AI_DAILY_CHECKS:-50}
       Catalog__DailyDraftLimit: ${AHAARLY_CATALOG_DAILY_DRAFT_LIMIT:-20}

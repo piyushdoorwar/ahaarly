@@ -112,6 +112,19 @@ write nothing. Never commit or paste the key anywhere else. `/admin/settings/hos
 then shows **Logging**, the service account name, decode counts, Google errors and the
 versioned mode, budgets and token waits. Nothing is blocked, limited or charged on a verdict.
 
+**Play Billing** (spec 43, credit packs) is optional and reports `not_configured` until the
+billing key and the billing secret exist; follow operator checklist B1..B13. Store the
+`ahaarly-play-billing` service account's whole key file as the repository secret
+`AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON`, 32 random bytes (`openssl rand -base64 32`, generated
+once and never regenerated after the first purchase) as the repository secret
+`AHAARLY_PLAY_BILLING_SECRET`, and the Pub/Sub push subscription's service account email as the
+repository variable `AHAARLY_PLAY_BILLING_RTDN_PUSH_EMAIL`. The API deploy checks all three and
+delivers them as `PlayBilling:ServiceAccountJson`, `PlayBilling:Secret` and
+`PlayBilling:RtdnPushEmail` (BL-05, BL-46); unset values write nothing and releases never fail
+on them (RL-07a). The push subscription posts to `https://ahaarly.com/api/play/rtdn` with that
+URL as the token audience (`PlayBilling:RtdnAudience` overrides it). Nothing is sold until
+`/admin/settings/hosted-ai/billing` sets **Sell credit packs** to `testers` or `on` with a reason.
+
 Android uses the signed-in catalog capability to show **Add products**. Operators
 in the admin allowlist can seed immediately. Set `AHAARLY_CATALOG_SEEDER_EMAILS` in
 `runtime.env` to invite other verified Google accounts (comma-separated). Seeding

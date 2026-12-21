@@ -86,10 +86,22 @@ jobs:
         self.assertIn(name, MOD.caller_secrets(workflow))
         self.assertNotIn(name, MOD.required_for_release(workflow))
         # Every other secret stays required.
-        self.assertEqual(MOD.required(workflow) - {name}, MOD.required_for_release(workflow))
+        self.assertEqual(MOD.required(workflow) - MOD.OPTIONAL, MOD.required_for_release(workflow))
         deploy = (ROOT / ".github/workflows/deploy-aws.yml").read_text()
         self.assertIn(name + ":\n        required: false", deploy)
         self.assertIn("vars.AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER", deploy)
+
+    def test_bl_46_play_billing_key_and_secret_are_read_but_optional(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        deploy = (ROOT / ".github/workflows/deploy-aws.yml").read_text()
+        for name in ("AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON", "AHAARLY_PLAY_BILLING_SECRET"):
+            self.assertIn(name, MOD.required(workflow))
+            self.assertIn(name, MOD.caller_secrets(workflow))
+            self.assertNotIn(name, MOD.required_for_release(workflow))
+            self.assertIn(name + ":\n        required: false", deploy)
+        self.assertEqual({"AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON", "AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON",
+                          "AHAARLY_PLAY_BILLING_SECRET"}, MOD.OPTIONAL)
+        self.assertIn("vars.AHAARLY_PLAY_BILLING_RTDN_PUSH_EMAIL", deploy)
 
     def test_rl_21_reports_only_absent_names_in_order(self):
         self.assertEqual(["B", "C"], MOD.missing({"C", "A", "B"}, {"A", "D"}))

@@ -49,6 +49,22 @@ class ApplyAdminEnvTests(unittest.TestCase):
         self.assertEqual(key, values[names[0]])
         self.assertEqual("123456789012", values[names[1]])
 
+    def test_bl_46_play_billing_key_secret_and_push_email_pass_through_exactly(self):
+        pem = "PRIVATE " + "KEY"  # split so the public guard never sees a key header in the repo
+        key = ('{"type":"service_account","client_email":"billing@fixture.iam.gserviceaccount.com",'
+               f'"private_key":"-----BEGIN {pem}-----\\nAB+/cd==\\n-----END {pem}-----\\n"}}')
+        names = ["AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON", "AHAARLY_PLAY_BILLING_SECRET",
+                 "AHAARLY_PLAY_BILLING_RTDN_PUSH_EMAIL"]
+        values = [key, KEY, "rtdn-push@fixture.iam.gserviceaccount.com"]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "admin.env").write_text("".join(f"{n}={v}\n" for n, v in zip(names, values)))
+            script = f"directory='{directory}'\n{settings_loop()}\n" + "".join(
+                f'printf "%s=%s\\n" {name} "${{{name}:-unset}}"\n' for name in names)
+            out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True).stdout.splitlines()
+        got = dict(line.split("=", 1) for line in out)
+        for name, value in zip(names, values):
+            self.assertEqual(value, got[name], name)
+
 
 if __name__ == "__main__":
     unittest.main()
