@@ -35,7 +35,7 @@ banner stays after an internal-track upload, ask Play support.
 | 10 | HA-Q2 decided 2026-12-16: no automatic starter credits; 100-credit vouchers (60-day validity) for closed-test testers | 24 HA-06 | Done |
 | 11 | Create vouchers in `/admin` once phase 1 ships: about 20 tester vouchers of 100 credits and one reviewer voucher (up to 10 redemptions, 30-day validity, HA-44) | 24 | Open (waits for the admin pages) |
 | 12 | HA-Q1, HA-Q3, HA-Q4: pack prices with a CA's GST view, Play policy on expiring credits, record retention | 24 | Open |
-| 13 | Terms and privacy wording approved (TM-05, PL-28); lawyer review before production | 12 | Open |
+| 13 | Terms and privacy wording approved (TM-05, PL-28); lawyer review before production | 12 | In progress: wording approved by the operator 2026-12-21 for v0.25.0; lawyer review still pending before production |
 | 14 | Listing text and graphics approved (PL-12..PL-15) | 23 | Open |
 | 15 | Drive sync device acceptance on the build with the BK-14 fix, then set DS-24 enforced (`spec/drive-sync-acceptance.json`). Internal testing may go first (DS-24a relaxed 2026-12-17); closed testing waits for this. Done so far: checks 1 and 2 observed on v0.18.2; checks 3 to 7 open (check 4 needs a day-old backup, 6 an old build, 7 a second account) | 32 | In progress |
 | 16 | Nutrition Insights device and TalkBack acceptance; DS-Q1 web client Drive test | 34, 32 | Open |
