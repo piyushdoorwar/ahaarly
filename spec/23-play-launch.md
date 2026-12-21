@@ -143,13 +143,18 @@ Re-read each Play Console form when filling it in; the questions change.
   - **A large phone, cropped by the bottom edge**, so the app screen is readable at
     thumbnail size. The capture is the same preview image as before, in a plain
     rounded device outline with no real handset brand.
-  - **Solid brand colours, no stacked gradients:** the site band green behind white
-    headline text, the phone on top. One calm shape (a soft leaf-green wave) flows
-    across all six screenshots as a single drawing cut into six slices, so they read as
-    one set in the Play carousel.
+  - **Dark mode throughout (operator 2026-12-21):** the app captures are taken in the
+    preview's dark theme, and the frame, the feature graphic and the wave use a deep
+    green dark palette with the dark-theme accent (`#3CC27A`). Why: the operator wants a
+    dark, premium look that stands out in the Play carousel. The app icon is unchanged:
+    Play shows it on its own tile, and it is the brand mark.
+  - **Solid colours, no stacked gradients:** one deep green behind white headline text,
+    the phone on top with a light outline so a dark screen does not melt into the
+    background. One calm shape (a soft green wave) flows across all six screenshots as
+    a single drawing cut into six slices, so they read as one set in the Play carousel.
   - **Strongest screens first:** the order is the PL-15 order, and the first two carry
     the product's promise (estimate, then review before saving).
-  - The **feature graphic** keeps the site colours and gets the same treatment: the
+  - The **feature graphic** uses the same dark palette and treatment: the
     wordmark and promise at the left, a larger estimate card at the right, text at least
     32 px so it stays legible at the small size Play shows.
   Terms impact: none; listing graphics add no feature, data flow or service. Architecture
@@ -157,7 +162,7 @@ Re-read each Play Console form when filling it in; the questions change.
 - PL-15a **How the graphics are made.** `ui-preview/store-graphics-browser.cjs` renders
   all eight files in CI, in the **Play store graphics** workflow (run by hand, and on any
   change to the preview or the graphic sources). The six screenshots come from the
-  preview's 360 x 640 device in light mode at 3x, so each is 1080 x 1920, from the seeded
+  preview's 360 x 640 device in dark mode at 3x, so each is 1080 x 1920, from the seeded
   demo account only, in an Indian locale and time zone, with seeded foods that carry another
   company's brand left out (a listing shows no third-party trademarks). The icon is `ui-preview/store/play-icon.svg`: the launcher mark
   (`ic_launcher_foreground` on `ic_launcher_background`) cropped to the adaptive icon's
