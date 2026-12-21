@@ -2,7 +2,7 @@
 
 Status: Approved 2026-12-21 (BL-01..BL-85; gaps found while building resolved the same day,
 `decisions.md` 2026-12-21 "Play Billing build clarifications (spec 43)"). Built 2026-12-21 in
-the server, app, UI preview, deploy wiring and diagrams; CI pending; operator steps B1..B13 and
+the server, app, UI preview, deploy wiring and diagrams; CI passed 2026-12-21 (Android build, tests and lint; backend and preview tests); operator steps B1..B13 and
 the M10b acceptance (BL-85) pending. Details phase 2 of [24](24-hosted-ai-credits.md)
 (HA-50..HA-58) and answers PL-Q23 and PB-Q1. Every value marked **Default** is the product
 owner's choice and the operator's to overrule (`decisions.md` 2026-12-21).

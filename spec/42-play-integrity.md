@@ -3,7 +3,7 @@
 Status: Approved 2026-12-21 (PI-01..PI-53; PI-03 and PI-40 updated the same day for purchases,
 spec 43; gaps found while building resolved the same day, `decisions.md` 2026-12-21 "Play
 Integrity build clarifications"). Built 2026-12-21 in the app, server, deploy wiring and
-diagrams; CI pending; operator setup (I1..I8) and phone acceptance pending. Answers PL-Q22.
+diagrams; CI passed 2026-12-21 (Android build, tests and lint; backend tests); operator setup (I1..I8) and phone acceptance pending. Answers PL-Q22.
 Every value marked
 **Default** is the product owner's choice and the operator's to overrule (`decisions.md`
 2026-12-21).
