@@ -120,7 +120,7 @@ internal sealed class GoogleRtdnSignatureVerifier : IRtdnSignatureVerifier
                 ExpirationTimeClockTolerance = RtdnTokenCheck.ExpirySkew,
                 IssuedAtClockTolerance = RtdnTokenCheck.ExpirySkew,
             }).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
-            return new RtdnClaims(payload.AudienceAsList ?? [], payload.Issuer, payload.Email, payload.EmailVerified,
+            return new RtdnClaims((payload.AudienceAsList ?? []).ToList(), payload.Issuer, payload.Email, payload.EmailVerified,
                 payload.ExpirationTimeSeconds);
         }
         catch (Exception) when (!cancellation.IsCancellationRequested)

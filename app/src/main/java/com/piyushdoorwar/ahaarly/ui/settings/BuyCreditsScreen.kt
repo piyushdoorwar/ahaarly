@@ -176,7 +176,7 @@ internal fun BuyCreditsScreen(
                 BuyPagePhase.ROWS -> SettingsStatusCard {
                     state.rows.forEachIndexed { index, row ->
                         if (index > 0) com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider(index)
-                        val requester = focus.getOrPut(row.productId) { FocusRequester() }
+                        val requester = remember(row.productId) { focus.getOrPut(row.productId) { FocusRequester() } }
                         PackRowItem(
                             row = row,
                             enabled = rowsEnabled,

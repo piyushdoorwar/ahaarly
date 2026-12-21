@@ -403,7 +403,8 @@ object PlayBillingText {
     /** BL-22: "150 credits owed. New credits repay this first." in whole credits, rounded up; null below one credit. */
     fun owedLine(debtMicro: Long): String? {
         if (debtMicro < MICRO_PER_CREDIT) return null
-        val whole = (debtMicro + MICRO_PER_CREDIT - 1) / MICRO_PER_CREDIT
+        // Round up without overflowing near Long.MAX_VALUE.
+        val whole = debtMicro / MICRO_PER_CREDIT + if (debtMicro % MICRO_PER_CREDIT == 0L) 0 else 1
         return "${credits(whole)} owed. New credits repay this first."
     }
 
