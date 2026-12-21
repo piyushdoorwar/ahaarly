@@ -292,7 +292,9 @@ public sealed class PlayIntegrityTests
         Malformed(PlayIntegrityCapture.ReasonEmptyValue, (errorHeader, ""));
         Malformed(PlayIntegrityCapture.ReasonTokenTooLarge, (tokenHeader, new string('a', PlayIntegrityCapture.MaxTokenLength + 1)));
         Malformed(PlayIntegrityCapture.ReasonTokenCharacters, (tokenHeader, "abc def"));
-        Malformed(PlayIntegrityCapture.ReasonTokenCharacters, (tokenHeader, "abc,def"));
+        // PI-21: a comma-joined value is two header values folded into one line.
+        Malformed(PlayIntegrityCapture.ReasonRepeatedHeader, (tokenHeader, "abc,def"));
+        Malformed(PlayIntegrityCapture.ReasonTokenCharacters, (tokenHeader, "abc;def"));
         Malformed(PlayIntegrityCapture.ReasonErrorCode, (errorHeader, "network_error"));
         Malformed(PlayIntegrityCapture.ReasonErrorCode, (errorHeader, new string('A', 65)));
 
