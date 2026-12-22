@@ -197,7 +197,9 @@ Dashboard access to step totals is covered separately in
   turn. With the automatic calorie goal the calorie line reads "Daily calorie target: N kcal
   (automatic estimate for today)" and is sent only when the Health Connect kinds it used are
   shared under HX-01; the Profile weight and height fields are never sent
-  ([41](41-calorie-goal.md) CG-18).
+  ([41](41-calorie-goal.md) CG-18). The automatic protein target (approved 2026-12-22, not
+  built) follows the same rule, and the strength training answer is never sent
+  ([44](44-protein-target.md) PT-19).
 
 ## Planning
 

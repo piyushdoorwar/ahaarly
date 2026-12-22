@@ -2,6 +2,41 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-22 Automatic daily protein target, not built, not in v0.27.0 (spec 44)
+
+- **Protein gets its own Automatic or Fixed choice.** The operator fixed the grams per kg
+  table, the range with the low end as the target, one strength training question, the 300
+  kcal line for active, 1.2 from age 65, the BMI 25 weight cap, rounding to 5 g, no sex
+  multiplier, goal unset as maintain, adults only, and Fixed staying for existing users.
+- **A new file (44), not more of spec 41.** It has its own mode, inputs, question and
+  disclaimer; spec 41 is built and shipping. Shared rules (weight and height source, activity
+  value, once a day, permissions) are cited from 41, not copied.
+- **Product owner defaults:** unanswered strength counts as none; sex not required, height
+  required (for the cap); actual weight for the steps conversion, capped weight only for
+  grams; fewer than 3 activity days means not active; single number outside the strength
+  column; range in Daily targets and the sheet, not on the Dashboard card; no cap against
+  calories and no floor; no smoothing around 300 kcal; strength answer, range and breakdown
+  never sent to Claude; onboarding unchanged; Terms change treated as material at build.
+- Alternative: detect strength work from Health Connect exercise sessions (they have strength
+  training and weightlifting types) instead of asking. Not taken: it needs a new exercise
+  read permission and many people log none (PT-Q6).
+- Terms impact: none now and none for v0.27.0; at build, sections 5, 6, 18, 19 and the
+  Privacy Policy (spec 44). Data safety: no new type. Health Connect declaration: add the use.
+  Architecture (ARCH-01): none.
+
+## 2026-12-22 Weight and Height show the Health Connect reading (CG-23..CG-28), not built
+
+- **The fields show the reading in force with its source and date; only a changed number is
+  stored.** Why: blank fields looked like a question the app could already answer; storing a
+  shown reading would freeze it, back it up and make it look newer than the next one.
+- **The page reads for display even when both targets are Fixed, but never asks for
+  permission then** (CG-27). Alternative: no reads in Fixed (rejected: blank fields again).
+- **No history permission.** Readings from more than 30 days before the first grant stay
+  invisible and are typed once. Alternative: request the history permission (removed for the
+  Play launch, PL-Q7; HC-Q1).
+- Terms impact: none; one Privacy Policy line at build. Data safety: no change. Architecture:
+  none.
+
 ## 2026-12-20 One centred header for Chat, Meal plan and Profile (NV-16)
 
 - **The three tab screens share one header: 48dp slots left and right, title centred, one

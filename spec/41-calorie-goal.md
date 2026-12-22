@@ -1,6 +1,7 @@
 # 41 Automatic daily calorie goal
 
-Status: Approved 2026-12-21 (CG-01..CG-22). Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
+Status: Approved. CG-23..CG-28 (Weight and Height show the Health Connect reading) approved 2026-12-22, **not
+built** and **not part of v0.27.0**. CG-01..CG-22 approved 2026-12-21. Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
 build passed; device acceptance pending), including the activity credit by goal (CG-07, the CG-14 activity
 sub-line, worked examples E2, E4, E10..E12) changed and built 2026-12-21 in the app and the preview; Terms and Privacy wording added and approved by the operator 2026-12-21, the Terms version moved to 2026-12-21
 (CG-Q1 decided material, including the backend's voucher Terms version); CG-22 browser preview tracked separately. The operator agreed to the design on
@@ -209,7 +210,7 @@ Missing data examples *(test)*:
 - CG-11 **The mode.** **Profile > Daily targets** (PR-17) gets a single choice above the
   calories value: **Automatic** or **Fixed** (a two-option segmented control, each option a 48dp
   target, the selected one announced by TalkBack). Fixed shows the existing **Calories per day**
-  field and validation. The mode is part of the shared Profile draft and is saved by **Save
+  field and validation. (Spec 44, approved and not built, adds the same choice for protein.) The mode is part of the shared Profile draft and is saved by **Save
   changes** (PR-18). Protein, fluids and steps targets are unchanged and stay typed. Calories
   and protein are no longer a side-by-side pair (PR-13); calories takes the full width. *(test)*
 - CG-12 **Defaults.** A new install starts on **Automatic** (onboarding asks for no targets,
@@ -282,6 +283,103 @@ Missing data examples *(test)*:
   "Used for the automatic calorie goal when Health Connect has no newer reading. Stays on this
   phone." The PR-16 Personal information summary does not show them. Invalid values use the
   existing field-reason pattern (LK-27). *(test)*
+  Amended 2026-12-22 by CG-23..CG-27 (approved, not built).
+
+## Weight and Height show what Health Connect already has (approved 2026-12-22, not built)
+
+Today the fields of CG-16a stay blank when the goal is already using a Health Connect reading,
+so the app seems to ask for something it knows. The user outcome: "If Ahaarly can read my
+weight and height, I see them and need not type them; if they are wrong, I type over them."
+These requirements amend CG-16a and CG-17. They also serve the automatic protein target
+([44](44-protein-target.md)). Not part of v0.27.0.
+
+**Feasibility: yes, no new permission.** `READ_WEIGHT` and `READ_HEIGHT` are already declared
+and the app already reads the newest readings for CG-02 (CG-17). One platform limit applies:
+without the history permission, which Ahaarly does not request (PL-Q7), an app can read other
+apps' data only from **30 days before its first Health Connect permission grant** onward, and
+a reinstall resets that date.
+[Health Connect, read data](https://developer.android.com/health-and-fitness/health-connect/read-data)
+So a height or weight recorded long before is not visible, the field stays blank, and the
+user types it once. CG-02's "newest record the app can read" means exactly this (HC-Q1).
+
+- CG-23 **What each field shows.** For Weight (kg) and Height (cm) separately, the field shows
+  the value in force (CG-02) with its source and date under it:
+  - Health Connect reading in force: the field holds "72.4" (unit suffix kg) and the line
+    under it reads "From Health Connect, 18 Dec". Height is converted to cm, one decimal only
+    when not zero.
+  - Typed value in force: the field holds it, with "Entered by you, 15 Dec". When Health
+    Connect also has an older usable reading that differs, a second line: "Health Connect has
+    72.0 kg from 10 Dec. Your newer entry is used."
+  - Neither: the field is empty.
+  The year is added to a date outside the current year. The date is the reading's own day in
+  the zone recorded with it, else the phone's zone. The helper under the pair is "Used for
+  automatic targets. A value you type stays on this phone." TalkBack reads label, value, unit
+  and source line as one field ("Weight, kilograms, 72.4, from Health Connect, 18 December"),
+  and both lines wrap at 200% font. *(test)*
+- CG-24 **A shown reading is not a typed value.** Only a number the user changes becomes a
+  Profile value. If at Save the field holds the same number as the shown reading (compared at
+  one decimal, whether untouched or retyped), nothing is stored for that field. A reading
+  shown this way is never written to the Profile store, a draft that survives the visit,
+  backup, Drive backup, the GA-02 profile sync, a Claude request or telemetry, and Save writes
+  nothing to Health Connect. It does not by itself make Save changes active or raise the
+  discard question (PR-18). *(test: open with a reading, change only the name, save: there is
+  still no typed weight or height, and a later Health Connect reading replaces the one shown)*
+- CG-25 **Typing over, newer wins, clearing.**
+  - Focusing a field that shows a reading selects the whole value, so typing replaces it.
+  - A saved typed value is dated at Save and is used until Health Connect has a reading dated
+    after it; then the field and every calculation use the reading again. The typed value
+    stays stored, hidden, and returns if that reading is no longer available.
+  - Emptying a field that holds a typed value and saving removes the typed value. The field
+    then shows the Health Connect reading if there is one, else it is empty. Before Save the
+    line under the emptied field reads "Saving will use Health Connect: 72.4 kg, 18 Dec" or,
+    with no reading, "Saving will remove your entry".
+  - Emptying a field that shows a reading stores and removes nothing; the reading returns when
+    the field loses focus.
+  - A typed value outside 30 to 250 kg or 120 to 230 cm shows the existing field reason
+    (LK-27) and is not saved.
+  - Automatic sections on screen use the typed draft value at once (CG-13). *(test)*
+- CG-26 **When there is no reading to show.** In each case the field behaves as an ordinary
+  optional field holding any typed value, and the user can type.
+  - **No permission** (never asked, refused or revoked): a **Read from Health Connect** button
+    under the pair asks for the missing weight and height reads, under CG-27's condition.
+    When Android no longer shows the request, it opens the app's Health Connect permissions.
+    A refusal shows no error. One kind granted and not the other works per field.
+  - **Health Connect unavailable** (HC-04): no button, no line.
+  - **No record** visible: the field is empty, with no line.
+  - **Out of range:** the newest in-range reading is shown (CG-02). If every visible reading is
+    out of range and nothing is typed: "Health Connect's reading is outside 30 to 250 kg.
+    Enter your weight." (height: 120 to 230 cm).
+  - **Read failed:** "Couldn't read Health Connect." with **Try again**. A typed value still
+    shows. No reading is cached from an earlier visit.
+  - **Still reading:** the field is usable; a result that arrives after the user has started
+    typing never replaces what they typed. Offline changes nothing, since the read is local.
+  *(test)*
+- CG-27 **When the page reads, and Fixed mode.** Weight and height are read, in the foreground,
+  each time Personal information opens or the app returns to it, whenever that read permission
+  is granted, **including when calories and protein are both Fixed**. **Default** reason: the
+  user opened the page that asks for these values, the read is local and only for display,
+  and a blank field would ask for something already known. It works out no target and writes
+  no history. The CG-26 button, which asks for permission, appears only when calories or
+  protein is Automatic; with both Fixed the app never asks. This narrows CG-17's "choosing
+  Fixed does" stop the reads: Fixed still stops every read for working out that target.
+  *(test: both Fixed with permission: the reading shows; both Fixed without permission: no
+  button and no request)*
+- CG-28 **Preview.** The browser UI preview shows invented fixtures for a Health Connect
+  reading, a newer typed value over an older reading, clearing a typed value, no permission
+  and a read failure. *(test)*
+
+Impact of CG-23..CG-28. **Terms:** none beyond one Privacy Policy line in `site/privacy/`, in
+the release that ships it, saying the Personal information page reads and shows your weight
+and height from Health Connect on this phone when you have allowed it, also when targets are
+Fixed. **Data safety:** no change (shown on the phone only). **Health Connect declaration:**
+no new permission; the weight and height text should also say they are shown in Profile.
+**Architecture (ARCH-01): none.**
+
+Acceptance (tester): (1) with a reading of 72.4 kg on 18 Dec and nothing typed, the field
+shows it with its source line; save without touching it and back up: the backup has no
+weight. (2) Type 75 and save: "Entered by you" with today's date; add a later reading of 71:
+the field shows 71. (3) Clear a typed value and save: the reading returns. (4) Refuse the
+permission: empty field, button present only while a target is Automatic.
 
 ## Health Connect, data and Claude
 

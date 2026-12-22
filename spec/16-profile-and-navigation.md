@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: PR-16/PR-17/PR-19 amended for the automatic calorie goal (spec 41: Automatic or Fixed, Weight and Height fields, Add your details) Approved and built in Android and the preview 2026-12-21 (device acceptance pending). NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17. NV-03 and NV-04 revised and NV-12..13 added on 2026-12-17 (Menu drawer from the left and the credits ring, requested by the owner; built in the preview and Android on 2026-12-17) (device acceptance pending: the drawer's swipe from the start edge, the ring at large text, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13). PR-21: Sign out relocation implemented in Android and preview; CI/device acceptance pending. NV-16 (one centred header with 48dp side slots for Chat, Meal plan and Profile) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: PR-17 and Personal information additions for specs 41 (CG-23..CG-27) and 44 Approved 2026-12-22, not built. PR-16/PR-17/PR-19 amended for the automatic calorie goal (spec 41: Automatic or Fixed, Weight and Height fields, Add your details) Approved and built in Android and the preview 2026-12-21 (device acceptance pending). NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17. NV-03 and NV-04 revised and NV-12..13 added on 2026-12-17 (Menu drawer from the left and the credits ring, requested by the owner; built in the preview and Android on 2026-12-17) (device acceptance pending: the drawer's swipe from the start edge, the ring at large text, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13). PR-21: Sign out relocation implemented in Android and preview; CI/device acceptance pending. NV-16 (one centred header with 48dp side slots for Chat, Meal plan and Profile) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 These requirements govern navigation where they overlap [04 Settings](04-settings.md),
 [13 My Foods](13-my-foods.md), [14 Chat interaction](14-chat-interaction.md),
@@ -447,6 +447,10 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
   (CG-11..CG-13). Fixed is the existing field; Automatic shows today's worked-out goal, its
   breakdown and the estimate wording. Calories then takes the full width and is no longer
   paired with Protein. The PR-16 summary shows the automatic number as "1,940 kcal (auto)".
+  Approved 2026-12-22, not built, not in v0.27.0: Protein per day gains its own Automatic or
+  Fixed choice ([44](44-protein-target.md) PT-12..PT-14, summary "120 g protein (auto)");
+  Personal information gains **Strength training** (PT-01); and its Weight and Height fields
+  show Health Connect readings ([41](41-calorie-goal.md) CG-23..CG-27).
 - PR-18 **One draft, one Save.** All three pages share one set of unsaved edits for the visit.
   Each page has the pinned Save changes (PR-14), which saves every edited field on any page.
   Leaving a sub-page by Back, or Profile by another tab, with unsaved edits asks Keep editing or
