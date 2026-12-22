@@ -3495,3 +3495,11 @@ the operator can overrule. "Matches the build" means the code already does it.
   Alternative: keep the full paragraph visible (the previous behaviour).
 - Terms impact: none; the disclaimer text is unchanged and still reachable in the same screen.
   Architecture impact (ARCH-01): none.
+
+## 2026-12-22: the totals strip fills the width and scrolls only on overflow (TS-05, NV-09)
+
+- The app switched to a left-packed scrolling row at any font scale above 1.0, so on a phone with
+  slightly enlarged text the calories, protein, carbs and fat bunched at the left. The spec and
+  preview only described "large text", and the preview's Large setting hid it. Now the row fills the
+  width and scrolls only when the figures do not fit. Changes the app and the preview; matches the
+  intent of the spec. Terms impact: none. Architecture impact (ARCH-01): none.

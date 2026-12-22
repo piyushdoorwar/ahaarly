@@ -413,6 +413,14 @@ one had a border.)*
     Carbs and Fat differed.)* Protein, Carbs and Fat are always three columns of equal
     width, so the dots, labels and figures sit at equal steps. When the row scrolls at large
     text (NV-09), all three take the width of the widest of them.
+  - **Fill the width, scroll only on overflow (added 2026-12-22).** *(Observed on a phone with
+    text only a little above default: the strip went left-packed, with the figures bunched at
+    the left and the right half empty, although everything fitted.)* The row always spans the
+    full width, with the four columns spread across it as in TS-03, at every text size. It
+    scrolls sideways only when the figures do not fit that width, never because the text scale
+    is above 1.0. When it scrolls, the three macro columns still share the width of the widest
+    (above). "Large text" in TS-03 and NV-09 means that overflow case, not a fixed scale.
+    **Terms impact: none. Architecture impact: none.** *(test)*
   - **Colours (changed 2026-12-20):** protein is green (`series3`), carbs blue (`series1`) and
     fat orange (`series2`) in the dots and the bar, here and wherever protein, carbs and fat
     share a split (spec 13 saved-food page, spec 17 Dashboard protein bar). *(Why: protein is
