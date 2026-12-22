@@ -6,7 +6,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| FS-Q3 | LT-10's `basis` is `my_food`, `catalog`, `knowledge` or `web`. Which is a food read from a label photo, or one whose numbers the user typed in chat? | Add `label` (badge "Read from label") and `user` ("Your numbers"). Needed before building LT-10 | 15 LT-10, 31 PK-06 |
 | FS-Q4 | LT-12's card says "about 1 credit". A search costs 1 credit plus its tokens. Keep the words? | Keep until the spec 46 measurement; if the measured action averages above 1.5 credits, say the measured figure | 15 LT-12, 46 |
 | FS-Q5 | SC-06 shares a web result only after an explicit **Save and share**; LT-12a shares a chat web result automatically while the sharing switch is on. Intended difference? | Yes: LT-12a is the later decision and covers chat only; My Foods barcode search unchanged | 27 SC-06, 15 LT-12a |
 | CM-Q1 | GST and reverse charge on Anthropic's invoice, and whether Play's fee is on the tax-inclusive price (for the CA, with HA-Q1) | The worse case (46 CM-11) | 46, 24 HA-Q1 |

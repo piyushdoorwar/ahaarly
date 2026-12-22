@@ -3608,3 +3608,10 @@ the operator can overrule. "Matches the build" means the code already does it.
   SC-29 aimed at; SC-14 already allows 600 barcode lookups a day. Terms impact: none; the
   Privacy Policy sentence of LT-13 ships with chat search. Architecture impact (ARCH-01): a new
   phone-to-API flow from chat and a per-account counter, drawn with the implementation.
+
+## 2026-12-22: two more food sources on the review table (FS-Q3)
+
+- LT-10 listed four bases and so had none for a food read from a label photo or given in the
+  user's own numbers. Piyush approved adding `label` ("Read from label") and `user` ("Your
+  numbers"). Terms impact: none; the badges describe where values came from. Architecture
+  impact (ARCH-01): none.

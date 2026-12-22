@@ -1,6 +1,6 @@
 # 15 Lookup tools and health context
 
-Status: Approved (previous requirements built; food search in chat, LT-07..LT-21, approved, not built: build notes added 2026-12-22, FS-Q3 open (FS-Q1 and FS-Q2 answered 2026-12-22: the existing search, with nutrition values and per-account limits); spec 33 learning integration planned). Previous status: Built
+Status: Approved (previous requirements built; food search in chat, LT-07..LT-21, approved, not built: build notes added 2026-12-22, FS-Q3 answered 2026-12-22 (FS-Q1 and FS-Q2 answered 2026-12-22: the existing search, with nutrition values and per-account limits); spec 33 learning integration planned). Previous status: Built
 
 Claude gets data when it asks for it, instead of in every request. The same mechanism
 lets it read my body and activity data from Health Connect, so it can answer questions
@@ -76,10 +76,11 @@ These requirements govern the saved-food context in
   the review table first (CF-11), and the same Save to My Foods choice (PK-19). *(test:
   a proposal with a wrong number for a catalog barcode shows the catalog's number)*
 - LT-10 **Every food item states its basis.** `propose_food_entries` items gain a required
-  `basis` (`my_food`, `catalog`, `knowledge` or `web`) and a nullable `catalog_barcode` and
-  `source_url` (CL-05e: the schema change needs the live check, CL-05f). The review table
+  `basis` (`my_food`, `catalog`, `knowledge`, `web`, `label` or `user`) and a nullable
+  `catalog_barcode` and `source_url` (CL-05e: the schema change needs the live check, CL-05f). The review table
   shows a badge per row: **My Foods**, **Ahaarly catalog** (with its version),
-  **Estimated from memory** or **Web** (with the cited link). A `knowledge` packaged food
+  **Estimated from memory**, **Web** (with the cited link), **Read from label** (values read from a label or
+  pack photo, PK-06) or **Your numbers** (values the user typed or said). A `knowledge` packaged food
   is saved as `ai_estimate` and is never contributed to the catalog (SC-16, SC-01); a later
   barcode scan or label photo replaces it with exact values. *(test)*
 - LT-11 **My Foods and the catalog differ.** My Foods wins and the user is not nagged; the
