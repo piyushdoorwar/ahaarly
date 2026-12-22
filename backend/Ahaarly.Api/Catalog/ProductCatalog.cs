@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -7,7 +8,18 @@ internal enum LookupOutcome { Catalog, Missing, Unavailable, MyFoods }
 
 internal sealed record CatalogPage(IReadOnlyList<ProductVersion> Products, int? NextPage);
 internal sealed record CatalogDiscoveryHit(string Barcode, string Name, string? Brand, string? Quantity,
-    string? Basis, int Version, string[] LabelIds, bool Incomplete);
+    string? Basis, int Version, string[] LabelIds, bool Incomplete)
+{
+    /// <summary>SC-28: the approved row's per-100 values, the only nutrition a result carries.</summary>
+    [JsonPropertyName("kcal"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? Kcal { get; init; }
+    [JsonPropertyName("protein_g"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? ProteinG { get; init; }
+    [JsonPropertyName("carbs_g"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? CarbsG { get; init; }
+    [JsonPropertyName("fat_g"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? FatG { get; init; }
+}
 internal sealed record CatalogDiscoveryPage(string Ruleset, IReadOnlyList<CatalogDiscoveryHit> Products,
     int Examined, int Incomplete, int? NextOffset);
 internal sealed record CatalogDraftGroup(string Barcode, int Count, DateTimeOffset Latest, DraftChoice[] OperatorDrafts,
@@ -129,8 +141,13 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
             var current = await LookupAsync(barcode, cancellation);
             if (current is null || current.Version != product.Version || current.UpdatedAt != product.UpdatedAt)
                 continue;
+            decimal? Value(string key) => product.Product.Nutrients is { } values && values.TryGetValue(key, out var value)
+                ? value : null;
             hits.Add(new(barcode, product.Product.Name ?? "", product.Product.Brand, product.Product.Quantity,
-                product.Product.Basis, product.Version, visible, missing));
+                product.Product.Basis, product.Version, visible, missing)
+            {
+                Kcal = Value("kcal"), ProteinG = Value("protein_g"), CarbsG = Value("carbs_g"), FatG = Value("fat_g"),
+            });
             if (hits.Count == DiscoveryResultLimit) break;
         }
         return new(LabelInsightsV2.RulesetId, hits, examined, incomplete,

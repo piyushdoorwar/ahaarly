@@ -131,6 +131,55 @@ public sealed class AccountRateLimitTests
     }
 
     [Fact]
+    public async Task SC_29_catalog_search_is_limited_per_account_by_minute_and_IST_day()
+    {
+        // 20:00 IST; the next IST day starts four hours later.
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 20, 14, 30, 0, TimeSpan.Zero));
+        using var issuer = new TestGoogleIssuer(clock);
+        await using var origin = await TestOrigin.CreateAsync(googleIssuer: issuer, timeProvider: clock,
+            extraConfig: new Dictionary<string, string?> { ["RateLimits:CatalogSearchPerDay"] = "3" });
+        using var first = await SignedInClient(origin, issuer, "search-one");
+        using var other = await SignedInClient(origin, issuer, "search-two");
+        const string path = "/api/v1/catalog/search";
+
+        // A 400 never counts.
+        Assert.Equal(HttpStatusCode.BadRequest, (await first.PostAsJsonAsync(path, new { offset = -1 })).StatusCode);
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.OK, (await first.PostAsJsonAsync(path, new { query = "oats" })).StatusCode);
+        using var limited = await first.PostAsJsonAsync(path, new { query = "oats" });
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal("daily_search_limit", (await limited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.InRange(limited.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 4 * 3600 - 60, 4 * 3600);
+        Assert.Equal(HttpStatusCode.OK, (await other.PostAsJsonAsync(path, new { query = "oats" })).StatusCode);
+
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var counters = await scope.ServiceProvider.GetRequiredService<CatalogDb>().AccountLookupCounts.ToListAsync();
+            Assert.Equal([1, 3], counters.Select(row => row.SearchCount).Order());
+            Assert.All(counters, row => Assert.Equal(0, row.Count));
+        }
+
+        clock.Advance(TimeSpan.FromHours(4));
+        Assert.Equal(HttpStatusCode.OK, (await first.PostAsJsonAsync(path, new { query = "oats" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task SC_29_catalog_search_has_a_per_minute_limit()
+    {
+        using var issuer = new TestGoogleIssuer();
+        await using var origin = await TestOrigin.CreateAsync(googleIssuer: issuer,
+            extraConfig: new Dictionary<string, string?> { ["RateLimits:CatalogSearchPerMinute"] = "2" });
+        using var client = await SignedInClient(origin, issuer, "search-minute");
+        const string path = "/api/v1/catalog/search";
+
+        for (var i = 0; i < 2; i++)
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(path, new { query = "oats" })).StatusCode);
+        using var limited = await client.PostAsJsonAsync(path, new { query = "oats" });
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal("rate_limited", (await limited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+    }
+
+    [Fact]
     public async Task SEC_01_SC_14_barcode_lookup_has_an_ist_day_limit_counting_misses_and_no_barcode()
     {
         // 20:00 IST; the next IST day starts four hours later.

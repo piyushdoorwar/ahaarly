@@ -49,6 +49,15 @@ internal static class ProductLookupEndpoint
         _ => throw new ArgumentOutOfRangeException(nameof(status))
     };
 
+    /// <summary>A per-account daily limit resets at the next IST midnight.</summary>
+    private static IResult DailyLimit(HttpContext http, TimeProvider time, string error)
+    {
+        var now = time.GetUtcNow();
+        http.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling((CreditsUnits.IstNextMidnight(now) - now).TotalSeconds))
+            .ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Results.Json(new { error }, statusCode: StatusCodes.Status429TooManyRequests);
+    }
+
     internal static void MapProductLookup(this WebApplication app)
     {
         app.MapGet("/api/v1/products/{barcode}", (string barcode, HttpContext http) =>
@@ -77,13 +86,7 @@ internal static class ProductLookupEndpoint
                 if (!minute.IsAcquired) return AccountRateLimit.Rejected(http.Response, minute);
             }
             if (!await CountAccountLookupAsync(scopes, time, userId, limits.PerDay, log, cancellation))
-            {
-                var now = time.GetUtcNow();
-                var nextMidnight = CreditsUnits.IstNextMidnight(now);
-                http.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling((nextMidnight - now).TotalSeconds))
-                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
-                return Results.Json(new { error = "daily_lookup_limit" }, statusCode: StatusCodes.Status429TooManyRequests);
-            }
+                return DailyLimit(http, time, "daily_lookup_limit");
 
             var start = Stopwatch.GetTimestamp();
             ProductVersion? result;
@@ -128,7 +131,8 @@ internal static class ProductLookupEndpoint
                 });
         }).AddEndpointFilter<SessionAuthFilter>();
 
-        app.MapPost("/api/v1/catalog/search", async (HttpContext http, ProductCatalog catalog, CancellationToken cancellation) =>
+        app.MapPost("/api/v1/catalog/search", async (HttpContext http, ProductCatalog catalog, CatalogSearchRateLimit limits,
+            IServiceScopeFactory scopes, TimeProvider time, ILogger<CatalogDemandStore> log, CancellationToken cancellation) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (!http.Request.HasJsonContentType())
@@ -147,6 +151,15 @@ internal static class ProductLookupEndpoint
                 ids.Length > LabelInsightsV2.SearchableIds.Count ||
                 ids.Any(id => id is null || !LabelInsightsV2.SearchableIds.Contains(id)))
                 return Results.BadRequest(new { error = "invalid_catalog_search" });
+
+            // SC-29: only an accepted search counts.
+            var userId = SessionAuthFilter.Require(http).User.Id;
+            using (var minute = limits.AcquireMinute(userId))
+            {
+                if (!minute.IsAcquired) return AccountRateLimit.Rejected(http.Response, minute);
+            }
+            if (!await CountAccountSearchAsync(scopes, time, userId, limits.PerDay, log, cancellation))
+                return DailyLimit(http, time, "daily_search_limit");
             try
             {
                 return Results.Ok(await catalog.DiscoverAsync(query, ids.ToHashSet(StringComparer.Ordinal),
@@ -259,6 +272,50 @@ internal static class ProductLookupEndpoint
     /// storing any barcode value. Returns false when the day's limit is already reached (the count
     /// is then not raised). A counter failure fails open: the lookup goes ahead, as before.
     /// </summary>
+    /// <summary>SC-29: counts one search for the IST day, or says the limit is reached. A count that cannot be
+    /// written lets the search through, as for barcode lookups.</summary>
+    private static async Task<bool> CountAccountSearchAsync(
+        IServiceScopeFactory scopes, TimeProvider time, Guid userId, int perDay, ILogger log, CancellationToken cancellation)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        budget.CancelAfter(TimeSpan.FromMilliseconds(300));
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var now = db.Now();
+            var day = CreditsUnits.IstDay(time.GetUtcNow());
+            if (db.Database.IsNpgsql())
+            {
+                var counted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO credits.barcode_lookup_counts
+                        ("UserId", "Day", "Count", "SearchCount", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
+                    VALUES ({userId}, {day}, 0, 1, {now}, {RowActor.App}, {now}, {RowActor.App})
+                    ON CONFLICT ("UserId", "Day") DO UPDATE
+                    SET "SearchCount" = credits.barcode_lookup_counts."SearchCount" + 1,
+                        "UpdatedAt" = {now},
+                        "UpdatedBy" = {RowActor.App}
+                    WHERE credits.barcode_lookup_counts."SearchCount" < {perDay}
+                    """, budget.Token);
+                return counted != 0;
+            }
+            scope.ServiceProvider.GetRequiredService<RowActor>().Name = RowActor.App;
+            var counter = await db.AccountLookupCounts
+                .SingleOrDefaultAsync(c => c.UserId == userId && c.Day == day, budget.Token);
+            if (counter is null)
+                db.AccountLookupCounts.Add(new AccountLookupCount { UserId = userId, Day = day, SearchCount = 1 });
+            else if (counter.SearchCount >= perDay)
+                return false;
+            else
+                counter.SearchCount += 1;
+            await db.SaveChangesAsync(budget.Token);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
+        catch (Exception) { log.LogWarning("Account search count could not be recorded."); }
+        return true;
+    }
+
     private static async Task<bool> CountAccountLookupAsync(
         IServiceScopeFactory scopes, TimeProvider time, Guid userId, int perDay, ILogger log, CancellationToken cancellation)
     {

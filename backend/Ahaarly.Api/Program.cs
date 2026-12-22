@@ -69,6 +69,7 @@ builder.Services.AddSingleton<VoucherAbuseTracker>();
 builder.Services.AddSingleton<VoucherService>();
 builder.Services.AddSingleton<HostedAiRateLimit>();
 builder.Services.AddSingleton<BarcodeLookupRateLimit>();
+builder.Services.AddSingleton<CatalogSearchRateLimit>();
 builder.Services.AddSingleton<HostedAiProxyOptions>();
 builder.Services.AddSingleton<IHostedAnthropicTransport, HttpHostedAnthropicTransport>();
 // PI-05, PI-20..PI-26: Play Integrity, log-only. Capture on the request path; decode in the worker.

@@ -238,6 +238,8 @@ internal sealed class AccountLookupCount : TrackedRow
     public Guid UserId { get; init; }
     public DateOnly Day { get; init; }
     public int Count { get; set; }
+    /// <summary>SC-29: catalog searches that day; counts only, never the query.</summary>
+    public int SearchCount { get; set; }
 }
 
 /// <summary>HA-64: bounded daily aggregate of hosted-AI requests rejected or paused by reason.</summary>

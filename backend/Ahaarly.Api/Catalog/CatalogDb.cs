@@ -377,6 +377,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         var lookupCounts = model.Entity<AccountLookupCount>();
         lookupCounts.ToTable("barcode_lookup_counts", CreditsSchema);
         lookupCounts.HasKey(row => new { row.UserId, row.Day });
+        lookupCounts.Property(row => row.SearchCount).HasDefaultValue(0);
         lookupCounts.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 

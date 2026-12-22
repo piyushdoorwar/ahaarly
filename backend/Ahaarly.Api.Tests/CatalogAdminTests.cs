@@ -715,6 +715,10 @@ public sealed class CatalogAdminTests
         Assert.Contains("high_protein", result.GetProperty("labelIds").EnumerateArray().Select(x => x.GetString()));
         Assert.Contains("low_sodium", result.GetProperty("labelIds").EnumerateArray().Select(x => x.GetString()));
         Assert.False(result.TryGetProperty("ingredients", out _));
+        // SC-28: the four values and no other nutrient.
+        Assert.All(new[] { "kcal", "protein_g", "carbs_g", "fat_g" }, key => Assert.True(result.TryGetProperty(key, out _), key));
+        Assert.False(result.TryGetProperty("sodium", out _));
+        Assert.False(result.TryGetProperty("nutrients", out _));
     }
 
     [Fact]
