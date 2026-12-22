@@ -1,0 +1,89 @@
+package com.piyushdoorwar.ahaarly.core.allergen
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AllergenCheckTest {
+    private fun pack(allergy: String, vararg ingredients: String, name: String = "Test pack", other: String = "") =
+        AllergenCheck.check(setOf(allergy), other, AllergenFood(name, ingredients = ingredients.toList(), packaged = true))
+    private fun dish(allergy: String, name: String) = AllergenCheck.check(setOf(allergy), "", AllergenFood(name))
+    private fun AllergenReport.text() = lines.map { it.text }
+    private fun contains(a: String, w: String) = "Contains $a, one of your allergies (ingredients: $w)"
+    private fun may(w: String, a: String) = "The pack says it may contain $w. $a is one of your allergies."
+    private val none = listOf(AllergenCheck.NONE_FOUND)
+
+    @Test fun `AW-22 V1 to V9`() {
+        assertEquals(listOf(contains("milk", "whey")), pack("milk", "Sugar, whey powder, salt").text())
+        assertEquals(none, pack("milk", "Rice, coconut milk, salt").text())
+        assertEquals(none, pack("milk", "Peanut butter, cocoa butter").text())
+        assertEquals(listOf(contains("peanuts", "Peanut")), pack("peanuts", "Peanut butter, salt").text())
+        assertEquals(listOf(may("milk", "Milk")), pack("milk", "Ingredients: cocoa. May contain milk.").text())
+        assertEquals(none, pack("milk", "Free from milk, egg and soy.", "oats, salt").text())
+        assertEquals(listOf(contains("egg", "egg white")), pack("egg", "No added egg. Ingredients: wheat flour, egg white").text())
+        assertEquals(none, pack("gluten", "Rice atta, ragi atta").text())
+        assertEquals(listOf(contains("wheat or gluten", "Maida")), pack("gluten", "Maida, sugar").text())
+    }
+
+    @Test fun `AW-22 V10 to V16`() {
+        assertEquals(listOf("Contains nuts. Tree nuts is one of your allergies; check which nut."),
+            pack("tree_nuts", "sugar, cocoa\nContains: Nut").text())
+        assertEquals(none, pack("peanuts", "Sugar, areca nut, coconut, nutmeg").text())
+        assertEquals(listOf(contains("milk", "दूध")), pack("milk", "चीनी, दूध पाउडर").text())
+        assertEquals(listOf(contains("milk", "milk solids"), AllergenCheck.PARTLY_CHECKED),
+            pack("milk", "Sugar, milk solids (").text())
+        assertEquals(none, pack("soy", "Emulsifier (322), sugar").text())
+        assertEquals(listOf(contains("sulphites", "223")), pack("sulphites", "Dough conditioner (223)").text())
+        assertEquals(none, pack("sulphites", "Energy 223 kcal", name = "Energy 223 kcal").text())
+    }
+
+    @Test fun `AW-22 V17 to V25`() {
+        assertEquals(listOf("Looks like milk, one of your allergies (name: Paneer)"), dish("milk", "Paneer tikka").text())
+        assertEquals(AllergenReport(dishUnmatched = true), dish("milk", "Dal tadka"))
+        assertEquals(AllergenReport(dishUnmatched = true), dish("gluten", "2 rotis"))
+        assertEquals(listOf("Looks like milk, one of your allergies (name: Milk)", AllergenCheck.PARTLY_CHECKED),
+            pack("milk", name = "Toned Milk").text())
+        assertEquals(listOf(contains("kiwi", "kiwi")), pack("other", "kiwi pulp", other = "kiwi, ajinomoto").text())
+        assertEquals(listOf(AllergenCheck.OTHER_NOT_CHECKED), pack("other", "sugar").text())
+        assertEquals(none, pack("fish", "Fishless seasoning, salt").text())
+        assertEquals(listOf(may("milk", "Milk")), pack("milk", "Not suitable for people with milk allergy").text().take(1))
+        assertEquals(AllergenReport(), AllergenCheck.check(emptySet(), "", AllergenFood("Milk", ingredients = listOf("milk"))))
+    }
+
+    @Test fun `AW-03 only the strongest evidence shows`() {
+        assertEquals(listOf(contains("milk", "whey")),
+            pack("milk", "whey. May contain milk.", name = "Milk biscuit").text())
+    }
+
+    @Test fun `AW-06 a statement alone is not a checked list`() {
+        assertEquals(listOf(AllergenCheck.NOT_CHECKED), pack("fish", "Contains: milk").text())
+        assertEquals(listOf("Contains milk, one of your allergies (the pack says Contains: Milk)", AllergenCheck.PARTLY_CHECKED),
+            pack("milk", "Contains: Milk").text())
+    }
+
+    @Test fun `AW-07 plurals, accents and Devanagari marks`() {
+        assertTrue(pack("tree_nuts", "Almonds, sugar").warns)
+        assertTrue(pack("egg", "Méringue").warns)
+        assertEquals(none, pack("fish", "Product codes 12").text())
+        assertEquals(none, pack("sesame", "ताल चीनी").text())
+    }
+
+    @Test fun `AW-09 negations hide only what they cover`() {
+        assertEquals(none, pack("egg", "Flour. Made without egg or milk.").text())
+        assertTrue(pack("milk", "Sugar free milk chocolate").warns)
+        assertEquals(none, pack("milk", "oats, dairy-free spread").text())
+        assertTrue(pack("milk", "Contains no milk. Ingredients: whey").warns)
+    }
+
+    @Test fun `AW-10 an ignored phrase does not reach across a comma`() {
+        assertTrue(pack("milk", "coconut, milk solids").warns)
+    }
+
+    @Test fun `AW-14 more than three words are counted and no wording says safe or free`() {
+        assertEquals(listOf(contains("milk", "whey, ghee, curd and 1 more")), pack("milk", "whey, ghee, curd, paneer").text())
+        val all = listOf(AllergenCheck.DISH_NOTE, AllergenCheck.NONE_FOUND, AllergenCheck.NOT_CHECKED,
+            AllergenCheck.PARTLY_CHECKED, AllergenCheck.OTHER_NOT_CHECKED, AllergenCheck.PREFERENCES_TEXT,
+            AllergenCheck.OTHER_HELPER, AllergenCheck.summary(1)!!, AllergenCheck.summary(3)!!)
+        assertTrue(all.none { Regex("\\b(safe|free)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) })
+    }
+}
