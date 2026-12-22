@@ -11,7 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.piyushdoorwar.ahaarly.core.goal.AutomaticGoal
+import com.piyushdoorwar.ahaarly.core.goal.AutomaticProtein
 import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
+import com.piyushdoorwar.ahaarly.core.goal.GoalLine
+import com.piyushdoorwar.ahaarly.core.goal.ProteinGoal
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.ZoneId
@@ -23,8 +26,21 @@ import java.time.ZoneId
  */
 @Composable
 internal fun CalorieGoalBreakdown(goal: AutomaticGoal, modifier: Modifier = Modifier, showEstimate: Boolean = true) {
-    val colors = LocalAhaarlyColors.current
     val lines = remember(goal) { CalorieGoal.breakdown(goal, ZoneId.systemDefault()) }
+    GoalLines(lines, CalorieGoal.ESTIMATE_TEXT.takeIf { showEstimate }, modifier)
+}
+
+/** PT-15, PT-16: the protein target's working, in the same form. */
+@Composable
+internal fun ProteinBreakdown(target: AutomaticProtein, modifier: Modifier = Modifier, showEstimate: Boolean = true) {
+    val lines = remember(target) { ProteinGoal.breakdown(target, ZoneId.systemDefault()) }
+    GoalLines(lines, ProteinGoal.ESTIMATE_TEXT.takeIf { showEstimate }, modifier)
+}
+
+/** One focusable item per line; a line with a number of its own is set larger. */
+@Composable
+private fun GoalLines(lines: List<GoalLine>, estimate: String?, modifier: Modifier) {
+    val colors = LocalAhaarlyColors.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         lines.forEach { line ->
             Column(Modifier.fillMaxWidth().clearAndSetSemantics {
@@ -37,6 +53,6 @@ internal fun CalorieGoalBreakdown(goal: AutomaticGoal, modifier: Modifier = Modi
                 }
             }
         }
-        if (showEstimate) Text(CalorieGoal.ESTIMATE_TEXT, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        estimate?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
     }
 }

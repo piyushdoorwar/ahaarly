@@ -20,8 +20,8 @@ class CalorieGoalDashboardTest {
     }
 
     @Test fun `CG-16 Fixed mode has no Auto button, placeholder or Add your details`() {
-        val fixed = CalorieTargetState()
-        assertEquals(null, fixed.goal)
+        val fixed = AutoTargetState()
+        assertEquals(null, fixed.autoLabel)
         assertFalse(fixed.pending || fixed.needsDetails || fixed.readFailed)
     }
 }

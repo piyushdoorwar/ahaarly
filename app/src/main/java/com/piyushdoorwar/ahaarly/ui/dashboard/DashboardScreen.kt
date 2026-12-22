@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
+import com.piyushdoorwar.ahaarly.core.goal.ProteinGoal
 import com.piyushdoorwar.ahaarly.ui.components.growsIntoPage
 
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
@@ -125,6 +127,7 @@ internal fun DashboardScreen(
     }
     var pendingSource by rememberSaveable { mutableStateOf<DashboardSource?>(null) }
     var goalSheet by rememberSaveable { mutableStateOf(false) }
+    var proteinSheet by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
         pendingSource?.let { vm.setSource(it, vm.gateway.dashboardPermission(it) in granted) }
         pendingSource = null
@@ -147,7 +150,11 @@ internal fun DashboardScreen(
     // CG-16: with Automatic on, today's calorie target is today's worked-out goal; earlier days keep their history.
     val automaticCalories = settings?.aboutMe?.automaticCalories == true
     val todayGoal = settings?.automaticGoalFor(today)
-    val metrics = remember(dates, settings?.dashboard, days, drinks, health.drinks, health.steps, automaticCalories, todayGoal) {
+    // PT-17: the same for protein, with its own choice.
+    val automaticProtein = settings?.aboutMe?.automaticProtein == true
+    val todayProtein = settings?.automaticProteinFor(today)
+    val metrics = remember(dates, settings?.dashboard, days, drinks, health.drinks, health.steps, automaticCalories, todayGoal,
+        automaticProtein, todayProtein) {
         DashboardMetric.entries.associateWith { metric ->
             dates.map { day ->
                 val targets = settings?.dashboard?.targetsOn(day)
@@ -156,7 +163,9 @@ internal fun DashboardScreen(
                     DashboardMetric.CALORIES -> if (automaticCalories && day == today) {
                         MetricDay(day, nutrients["kcal"]?.amount, todayGoal?.calories, targetAutomatic = todayGoal != null)
                     } else MetricDay(day, nutrients["kcal"]?.amount, targets?.calories, targets?.caloriesAutomatic == true)
-                    DashboardMetric.PROTEIN -> MetricDay(day, nutrients["protein_g"]?.amount, targets?.protein)
+                    DashboardMetric.PROTEIN -> if (automaticProtein && day == today) {
+                        MetricDay(day, nutrients["protein_g"]?.amount, todayProtein?.grams, targetAutomatic = todayProtein != null)
+                    } else MetricDay(day, nutrients["protein_g"]?.amount, targets?.protein, targets?.proteinAutomatic == true)
                     DashboardMetric.FLUIDS -> {
                         val amounts = drinks.filter { it.date == day.toString() && it.isLoggedDrink() }.map { it.volumeMl } +
                             health.drinks.filter { it.date == day }.map { it.volume }
@@ -171,6 +180,11 @@ internal fun DashboardScreen(
     val sheetGoal = todayGoal.takeIf { goalSheet && automaticCalories }
     if (sheetGoal != null) {
         CalorieGoalSheet(sheetGoal, onDismiss = { goalSheet = false }, openDailyTargets = { goalSheet = false; openProfile() })
+    }
+    val sheetProtein = todayProtein.takeIf { proteinSheet && automaticProtein }
+    if (sheetProtein != null) {
+        ProteinTargetSheet(sheetProtein, onDismiss = { proteinSheet = false },
+            openDailyTargets = { proteinSheet = false; openProfile() })
     }
     // NV-08: the Dashboard tab is a destination with no Back arrow; Back only closes a detail view.
     val goBack: () -> Unit = { detail = null }
@@ -298,16 +312,25 @@ internal fun DashboardScreen(
                             val status = health.statuses[DashboardSource.NUTRITION] ?: SourceStatus.UNCHECKED
                             Box(Modifier.growsIntoPage("dashboard:nutrition")) { // LK-75
                             // CG-09a, CG-10, CG-16: the Auto button, a placeholder until the first attempt, Add your details.
-                            val goalState = CalorieTargetState(
-                                goal = todayGoal.takeIf { automaticCalories },
+                            val readFailed = goalReadings?.let { it.day == today && it.failed } == true
+                            val goalState = AutoTargetState(
+                                autoLabel = todayGoal.takeIf { automaticCalories }?.let(CalorieGoal::autoButtonLabel),
                                 pending = automaticCalories && todayGoal == null && goalAttempted != today,
                                 needsDetails = automaticCalories && todayGoal == null && goalAttempted == today,
-                                readFailed = automaticCalories && goalReadings?.let { it.day == today && it.failed } == true,
+                                readFailed = automaticCalories && readFailed,
+                            )
+                            val proteinState = AutoTargetState(
+                                autoLabel = todayProtein.takeIf { automaticProtein }?.let(ProteinGoal::autoButtonLabel),
+                                pending = automaticProtein && todayProtein == null && goalAttempted != today,
+                                needsDetails = automaticProtein && todayProtein == null && goalAttempted == today,
+                                readFailed = automaticProtein && readFailed,
+                                name = "protein target",
                             )
                             NutritionCard(days.getValue(today), metrics.getValue(DashboardMetric.CALORIES).last(),
                                 metrics.getValue(DashboardMetric.PROTEIN).last(), status, openProfile,
                                 onDetails = { openDetail(DashboardSource.NUTRITION) }, calorieTarget = goalState,
-                                onAuto = { goalSheet = true }, onRetryGoal = vm::retryCalorieGoal) {
+                                onAuto = { goalSheet = true }, onRetryGoal = vm::retryCalorieGoal,
+                                proteinTarget = proteinState, onProteinAuto = { proteinSheet = true }) {
                                 connectionIcon(DashboardSource.NUTRITION)
                             }
                             }

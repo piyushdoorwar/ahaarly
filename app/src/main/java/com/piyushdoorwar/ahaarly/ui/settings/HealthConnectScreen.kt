@@ -147,10 +147,10 @@ internal fun HealthConnectScreen(
                         TextButton(onClick = { requestSource(source) }) { Text(reconnectLabel) }
                     }
                 }
-                // CG-17: local reads for the automatic calorie goal, On while Automatic is selected.
-                SettingsRow("Automatic calorie goal: weight, height, steps and active calories, read on this phone",
+                // CG-17, PT-22: local reads for the automatic targets, On while either is Automatic.
+                SettingsRow("Automatic targets: weight, height, steps and active calories, read on this phone",
                     onClick = openDailyTargets,
-                    detail = if (settings?.aboutMe?.automaticCalories == true) "On · Daily targets" else "Off · Daily targets")
+                    detail = if (settings?.aboutMe?.automaticTargets == true) "On · Daily targets" else "Off · Daily targets")
             }
         }
         item {

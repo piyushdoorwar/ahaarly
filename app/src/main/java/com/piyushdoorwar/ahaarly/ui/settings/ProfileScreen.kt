@@ -77,7 +77,10 @@ import com.piyushdoorwar.ahaarly.core.goal.BodyTyped
 import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
 import com.piyushdoorwar.ahaarly.core.goal.Reading
 import com.piyushdoorwar.ahaarly.core.goal.GoalOutcome
+import com.piyushdoorwar.ahaarly.core.goal.ProteinGoal
+import com.piyushdoorwar.ahaarly.core.goal.ProteinOutcome
 import com.piyushdoorwar.ahaarly.data.goal.goalInputs
+import com.piyushdoorwar.ahaarly.data.goal.proteinOutcome
 import com.piyushdoorwar.ahaarly.data.prefs.RETYPED_MEASURE
 import com.piyushdoorwar.ahaarly.data.prefs.withSavedDates
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
@@ -141,6 +144,9 @@ fun ProfileScreen(
     var notes by rememberSaveable { mutableStateOf(saved.notes) }
     // CG-11, CG-16a: the calorie goal mode and the optional weight and height are part of the same draft.
     var calorieMode by rememberSaveable { mutableStateOf(saved.mode) }
+    // PT-01, PT-12: the protein mode and the strength answer are part of the same draft.
+    var proteinMode by rememberSaveable { mutableStateOf(saved.proteinModeInEffect) }
+    var strength by rememberSaveable { mutableStateOf(saved.strength) }
     // CG-24: null while untouched, so a shown Health Connect reading never enters the draft.
     var weightDraft by rememberSaveable { mutableStateOf<String?>(null) }
     var heightDraft by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,6 +171,7 @@ fun ProfileScreen(
     val glassParsed = glassSizeInput(glass)
     val glassIssue = glassSizeIssue(glassParsed)
     val automatic = calorieMode == CalorieGoal.AUTOMATIC
+    val proteinAutomatic = proteinMode == CalorieGoal.AUTOMATIC
     val weightReason = weightIssue(weightDraft.orEmpty())
     val heightReason = heightIssue(heightDraft.orEmpty())
     val bodyReadings by vm.bodyReadings.collectAsStateWithLifecycle()
@@ -174,14 +181,17 @@ fun ProfileScreen(
     val heightReadings = bodyReadings?.heights.orEmpty()
     val weightTyped = BodyField.typedToSave(BodyKind.WEIGHT, weightDraft, savedWeight, weightReadings)
     val heightTyped = BodyField.typedToSave(BodyKind.HEIGHT, heightDraft, savedHeight, heightReadings)
-    val blockReason = profileBlockReason(birthYear, if (automatic) "" else calories, protein, fluids, steps, thisYear)
+    val blockReason = profileBlockReason(birthYear, if (automatic) "" else calories, if (proteinAutomatic) "" else protein, fluids, steps, thisYear)
         ?: weightReason ?: heightReason ?: glassIssue
     // CG-11: in Automatic mode the hidden field keeps the last Fixed number for the profile sync (CG-20).
     val calorieTargetToSave = if (automatic) calories.trim().toIntOrNull()?.takeIf { it in 500..10000 } ?: saved.calorieTarget
         else calories.trim().toIntOrNull()
-    val draftAbout = AboutMe(year, sex, goal, calorieTargetToSave, protein.trim().toIntOrNull(), notes.trim(), foodPreferences,
+    val proteinTargetToSave = if (proteinAutomatic) protein.trim().toIntOrNull()?.takeIf { it in 1..1000 } ?: saved.proteinTarget
+        else protein.trim().toIntOrNull()
+    val draftAbout = AboutMe(year, sex, goal, calorieTargetToSave, proteinTargetToSave, notes.trim(), foodPreferences,
         calorieMode = calorieMode, weightKg = weightTyped.value, heightCm = heightTyped.value,
-        weightSavedAt = RETYPED_MEASURE.takeIf { weightTyped.retyped }, heightSavedAt = RETYPED_MEASURE.takeIf { heightTyped.retyped })
+        weightSavedAt = RETYPED_MEASURE.takeIf { weightTyped.retyped }, heightSavedAt = RETYPED_MEASURE.takeIf { heightTyped.retyped },
+        proteinMode = proteinMode, strength = strength)
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
     // CG-13: the Automatic section follows the values on screen, with today's Health Connect readings.
     val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
@@ -193,8 +203,9 @@ fun ProfileScreen(
     val missingGoalPermissions = vm.goalPermissions() - grantedPermissions
     val goalPermissionLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { vm.goalPermissionsChanged() }
     val showsTargets = sectionKey == ProfileSection.TARGETS.key
-    LaunchedEffect(showsTargets, automatic) {
-        if (showsTargets && automatic) {
+    val anyAutomatic = automatic || proteinAutomatic
+    LaunchedEffect(showsTargets, anyAutomatic) {
+        if (showsTargets && anyAutomatic) {
             vm.refreshPermissions()
             vm.loadGoalReadings()
         }
@@ -202,10 +213,13 @@ fun ProfileScreen(
     val readingsToday = goalReadings?.takeIf { it.day == today }
     val goalPreview: GoalOutcome? = if (!automatic || (healthAvailable && readingsToday == null)) null
         else CalorieGoal.compute(goalInputs(withSavedDates(saved, draftAbout, System.currentTimeMillis()), readingsToday), today)
+    val proteinPreview: ProteinOutcome? = if (!proteinAutomatic || (healthAvailable && readingsToday == null)) null
+        else proteinOutcome(withSavedDates(saved, draftAbout, System.currentTimeMillis()), readingsToday, today)
 
     val dirty = name.trim() != settings.profileName.trim() ||
         birthYear.trim() != saved.birthYear?.toString().orEmpty() || sex != saved.sex || goal != saved.goal ||
         calories.trim() != saved.calorieTarget?.toString().orEmpty() ||
+        proteinMode != saved.proteinModeInEffect || strength != saved.strength ||
         protein.trim() != saved.proteinTarget?.toString().orEmpty() ||
         fluids.trim() != dashboardTargets.fluids?.toString().orEmpty() ||
         steps.trim() != dashboardTargets.steps?.toString().orEmpty() ||
@@ -218,7 +232,7 @@ fun ProfileScreen(
         calories = saved.calorieTarget?.toString().orEmpty(); protein = saved.proteinTarget?.toString().orEmpty()
         fluids = dashboardTargets.fluids?.toString().orEmpty(); steps = dashboardTargets.steps?.toString().orEmpty()
         notes = saved.notes; foodPreferences = saved.foodPreferences; glass = glassText(savedGlass)
-        calorieMode = saved.mode; weightDraft = null; heightDraft = null; detailReturn = null
+        calorieMode = saved.mode; proteinMode = saved.proteinModeInEffect; strength = saved.strength; weightDraft = null; heightDraft = null; detailReturn = null
     }
     var discard by rememberSaveable { mutableStateOf(false) }
     var discardForSignOut by rememberSaveable { mutableStateOf(false) }
@@ -318,7 +332,8 @@ fun ProfileScreen(
         }
             item {
                 val sums = profileSummaries(birthYear, sex, goal, calories, protein, fluids, steps, foodPreferences,
-                    automatic = automatic, automaticKcal = settings.automaticGoalFor(today)?.calories)
+                    automatic = automatic, automaticKcal = settings.automaticGoalFor(today)?.calories,
+                    automaticProtein = proteinAutomatic, automaticGrams = settings.automaticProteinFor(today)?.grams)
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                     AppNavigationRow(ProfileSection.PERSONAL.title, { sectionKey = ProfileSection.PERSONAL.key }, sums.personal, icon = AppIcons.person)
                     AppNavigationRow(ProfileSection.TARGETS.title, { sectionKey = ProfileSection.TARGETS.key }, sums.targets, icon = AppIcons.dashboard)
@@ -364,13 +379,22 @@ fun ProfileScreen(
                 )
                 // CG-16a, CG-23..CG-27: optional weight and height, shown from Health Connect when it has them.
                 BodyMeasureFields(
-                    vm = vm, readings = bodyReadings, enabled = !action.busy, automatic = automatic,
+                    vm = vm, readings = bodyReadings, enabled = !action.busy, automatic = anyAutomatic,
                     weight = BodyInput(weightDraft, savedWeight, weightReason) { weightDraft = it },
                     height = BodyInput(heightDraft, savedHeight, heightReason) { heightDraft = it },
                 )
                 SelectField("Goal", goal, listOf(null to "Optional") + AboutMe.GOALS.map { (key, label) ->
                     key to label.replaceFirstChar(Char::uppercase)
                 }, enabled = !action.busy) { goal = it }
+                // PT-01: one optional question; tapping the selected answer clears it.
+                Text("Strength training", style = MaterialTheme.typography.titleSmall)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                    ProteinGoal.STRENGTH.forEach { (key, label) ->
+                        AhaarlyFilterChip(selected = strength == key, onClick = { strength = key.takeUnless { it == strength } },
+                            enabled = !action.busy, modifier = Modifier.heightIn(min = 48.dp), label = { ChipLabel(label) })
+                    }
+                }
+                Text(ProteinGoal.STRENGTH_HELPER, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             }
         }
         }
@@ -408,9 +432,37 @@ fun ProfileScreen(
                             singleLine = true, keyboardOptions = numbers, isError = caloriesInvalid, enabled = !action.busy,
                             colors = fieldColors, suffix = { Text("kcal") })
                     }
-                    OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Protein per day") },
-                        singleLine = true, keyboardOptions = numbers, isError = proteinInvalid, enabled = !action.busy,
-                        colors = fieldColors, suffix = { Text("g") })
+                    // PT-12: its own Automatic or Fixed, independent of calories.
+                    Text("Protein per day", style = MaterialTheme.typography.titleSmall)
+                    CalorieModeControl(proteinMode, enabled = !action.busy, name = "Protein target") { chosen ->
+                        if (chosen == proteinMode) return@CalorieModeControl
+                        if (chosen == CalorieGoal.FIXED) {
+                            // PT-13: the last Fixed number, else today's automatic target, else empty.
+                            val todayGrams = settings.automaticProteinFor(today)?.grams
+                                ?: (proteinPreview as? ProteinOutcome.Ready)?.target?.grams
+                            protein = CalorieGoal.fixedValueOnSwitch(protein.trim().toIntOrNull(), todayGrams)?.toString().orEmpty()
+                        } else {
+                            protein = saved.proteinTarget?.toString().orEmpty()
+                            if (healthAvailable && missingGoalPermissions.isNotEmpty()) goalPermissionLauncher.launch(missingGoalPermissions)
+                        }
+                        proteinMode = chosen
+                    }
+                    if (proteinAutomatic) {
+                        AutomaticProteinSection(proteinPreview, strengthAnswered = strength != null, enabled = !action.busy,
+                            // PT-14: once for the page even when both are Automatic.
+                            showConnect = !automatic && healthAvailable && missingGoalPermissions.isNotEmpty(),
+                            onAddDetail = {
+                                if (!action.busy) {
+                                    detailReturn = ProfileSection.TARGETS.key
+                                    sectionKey = ProfileSection.PERSONAL.key
+                                }
+                            },
+                            onConnect = { goalPermissionLauncher.launch(missingGoalPermissions) })
+                    } else {
+                        OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Protein per day") },
+                            singleLine = true, keyboardOptions = numbers, isError = proteinInvalid, enabled = !action.busy,
+                            colors = fieldColors, suffix = { Text("g") })
+                    }
                     OutlinedTextField(fluids, { fluids = it }, Modifier.fillMaxWidth(), label = { Text("Fluids per day") },
                         singleLine = true, keyboardOptions = numbers, isError = fluidsInvalid, enabled = !action.busy,
                         colors = fieldColors, suffix = { Text("mL") })

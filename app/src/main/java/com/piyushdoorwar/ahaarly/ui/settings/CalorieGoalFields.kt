@@ -30,7 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.goal.BodyField
 import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
+import com.piyushdoorwar.ahaarly.core.goal.AutomaticProtein
 import com.piyushdoorwar.ahaarly.core.goal.GoalOutcome
+import com.piyushdoorwar.ahaarly.core.goal.ProteinGoal
+import com.piyushdoorwar.ahaarly.core.goal.ProteinOutcome
+import com.piyushdoorwar.ahaarly.ui.components.ProteinBreakdown
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import com.piyushdoorwar.ahaarly.ui.components.CalorieGoalBreakdown
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
@@ -55,9 +61,11 @@ internal fun measureText(value: Double): String = BodyField.measureText(value)
 
 /** CG-11: Automatic or Fixed, two 48dp options; the selected one is announced by TalkBack. */
 @Composable
-internal fun CalorieModeControl(mode: String, enabled: Boolean, onSelect: (String) -> Unit) {
+internal fun CalorieModeControl(mode: String, enabled: Boolean, name: String? = null, onSelect: (String) -> Unit) {
     val options = listOf(CalorieGoal.AUTOMATIC to "Automatic", CalorieGoal.FIXED to "Fixed")
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics {
+        if (name != null) contentDescription = "$name: Automatic or Fixed"
+    }) {
         options.forEachIndexed { index, (key, label) ->
             SegmentedButton(
                 selected = mode == key, onClick = { onSelect(key) },
@@ -65,6 +73,73 @@ internal fun CalorieModeControl(mode: String, enabled: Boolean, onSelect: (Strin
                 enabled = enabled, modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(label) }
         }
+    }
+}
+
+private const val CONNECT_DETAIL =
+    "Reads your weight, height, steps and active calories on this phone to work out your goal."
+
+/**
+ * PT-14: today's automatic protein target for the values on screen, or one row per missing input, the strength
+ * row while unanswered, and a Connect row unless the calorie section already shows it.
+ */
+@Composable
+internal fun AutomaticProteinSection(
+    outcome: ProteinOutcome?, strengthAnswered: Boolean, enabled: Boolean, showConnect: Boolean,
+    onAddDetail: () -> Unit, onConnect: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+        when (outcome) {
+            null -> Text("Working out today's protein target…", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            is ProteinOutcome.Ready -> ProteinSummary(outcome.target)
+            is ProteinOutcome.Unavailable -> {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                    outcome.ageMessage?.let { AppNavigationRow(it, onAddDetail, icon = AppIcons.person, enabled = enabled) }
+                    outcome.missing.forEach { missing ->
+                        AppNavigationRow(missing.row, onAddDetail, icon = AppIcons.person, enabled = enabled)
+                    }
+                }
+                Text(ProteinGoal.ESTIMATE_TEXT, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (!strengthAnswered) AppNavigationRow(ProteinGoal.ADD_STRENGTH_ROW, onAddDetail, icon = AppIcons.person, enabled = enabled)
+        if (showConnect) AppNavigationRow("Connect Health Connect", onConnect, detail = CONNECT_DETAIL,
+            icon = AppIcons.link, enabled = enabled)
+    }
+}
+
+/** PT-14: the target first, the range when there is one, and the working behind one info button. */
+@Composable
+internal fun ProteinSummary(target: AutomaticProtein) {
+    val colors = LocalAhaarlyColors.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.primaryTint) {
+            Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                Text(ProteinGoal.SUMMARY_LABEL, color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                Text("${target.grams} g", Modifier.semantics { contentDescription = "${target.grams} grams" },
+                    color = colors.accent, style = MaterialTheme.typography.headlineMedium)
+                ProteinGoal.rangeText(target)?.let { range ->
+                    Text(range, Modifier.semantics { contentDescription = ProteinGoal.spoken(range) },
+                        color = colors.body, style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(ProteinGoal.SUMMARY_SUPPORT, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { open = !open }
+            .semantics {
+                contentDescription = ProteinGoal.HOW_DESCRIPTION
+                stateDescription = if (open) "Expanded" else "Collapsed"
+            },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            Icon(painterResource(AppIcons.info), null, Modifier.size(20.dp), tint = colors.accent)
+            Text(CalorieGoal.HOW_LABEL, Modifier.weight(1f).clearAndSetSemantics {}, color = colors.accent,
+                style = MaterialTheme.typography.labelLarge)
+            Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp).rotate(if (open) 270f else 90f), tint = colors.muted)
+        }
+        if (open) ProteinBreakdown(target)
+        else Text(ProteinGoal.SHORT_NOTE, color = colors.muted, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -95,7 +170,7 @@ internal fun AutomaticGoalSection(
             }
         }
         if (missingPermissions) AppNavigationRow("Connect Health Connect", onConnect,
-            detail = "Reads your weight, height, steps and active calories on this phone to work out your goal.",
+            detail = CONNECT_DETAIL,
             icon = AppIcons.link, enabled = enabled)
     }
 }
