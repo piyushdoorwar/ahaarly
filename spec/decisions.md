@@ -3589,3 +3589,12 @@ the operator can overrule. "Matches the build" means the code already does it.
   content, times font scale) applies to every weekly card, and the target line wraps in place. The
   preview also shows "(automatic)" on that line so it can reproduce the case. Terms impact: none.
   Architecture impact (ARCH-01): none.
+
+## 2026-12-22: Dependabot skips .NET major versions
+
+- Dependabot opened .NET 11 updates for the backend's `dotnet/sdk` and `dotnet/aspnet` images. Alone
+  they break the build: `global.json` pins SDK 10 and the projects target `net10.0`, so a .NET major
+  has to move the SDK, target frameworks, packages, CI and the production runtime together. Piyush
+  chose to close those pull requests and have Dependabot skip .NET majors until such an upgrade is
+  planned. Minor and patch updates still arrive. Terms impact: none. Architecture impact (ARCH-01):
+  none; no service, store, data flow or deployment path changes.
