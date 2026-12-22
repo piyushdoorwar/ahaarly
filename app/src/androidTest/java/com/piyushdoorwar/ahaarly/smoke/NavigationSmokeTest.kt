@@ -85,7 +85,7 @@ class NavigationSmokeTest {
         }
         assertTrue(runBlocking { app.container.database.drinkDao().loggedIds().isEmpty() })
         clickText("Save")
-        waitText("Logged a drink")
+        waitText("Added to hydration")
         assertEquals(DRINK_LOCAL, runBlocking { app.container.database.drinkDao().all().single().status })
 
         // NV-05: My Foods is the second option of the switch on the Food log tab.
