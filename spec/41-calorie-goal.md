@@ -211,7 +211,7 @@ Missing data examples *(test)*:
 - CG-11 **The mode.** **Profile > Daily targets** (PR-17) gets a single choice above the
   calories value: **Automatic** or **Fixed** (a two-option segmented control, each option a 48dp
   target, the selected one announced by TalkBack). Fixed shows the existing **Calories per day**
-  field and validation. (Spec 44, approved and not built, adds the same choice for protein.) The mode is part of the shared Profile draft and is saved by **Save
+  field and validation. (Spec 44 adds the same choice for protein.) The mode is part of the shared Profile draft and is saved by **Save
   changes** (PR-18). Protein, fluids and steps targets are unchanged and stay typed. Calories
   and protein are no longer a side-by-side pair (PR-13); calories takes the full width. *(test)*
 - CG-12 **Defaults.** A new install starts on **Automatic** (onboarding asks for no targets,

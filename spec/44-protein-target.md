@@ -1,7 +1,7 @@
 # 44 Automatic daily protein target
 
-Status: Approved, not built (2026-12-22, PT-01..PT-22). **Not part of v0.27.0**; the operator
-will pick up development later. No app, preview, test, Terms or Privacy change exists for it.
+Status: Built 2026-12-22 (PT-01..PT-22) in the app and the preview (JVM and preview tests passed; device
+acceptance pending). Terms and Privacy wording written, awaiting the operator's approval (checklist item 25).
 The operator approved the design on 2026-12-22; every default marked **Default** below is his
 to overrule.
 

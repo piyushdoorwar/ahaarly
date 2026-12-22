@@ -47,6 +47,7 @@ banner stays after an internal-track upload, ask Play support.
 | 22 | Play Integrity (spec 42, log-only): steps I1..I8 below. Nothing in the build waits for them; the app asks for no token and the server reports "Not configured" until I1, I3 and I4 are done. | 42 | In progress: I1..I4 and I7 done 2026-12-22; I5, I6 and I8 follow the release |
 | 23 | Play Billing credit packs (spec 43): steps B1..B13 below. Nothing in the build waits for them; no Buy credits shows and the server answers "purchases unavailable" until B4 and B5 are done and the admin switch is `testers` or `on`. | 43 | In progress: B4 to B7 done 2026-12-22; B2, B3 and B8 onwards wait for the release |
 | 24 | Before the release that ships CG-23..CG-28: Play Console Health Connect permissions declaration, add to the weight and height text that they are also shown in Profile > Personal information. No new permission. | 41 CG-23, 23 PL-19 | Open |
+| 25 | Before the release that ships the automatic protein target (spec 44): (a) read and approve the new Terms and Privacy wording (site/terms/ sections 5, 6, 18, 19 and What changed; site/privacy/ Health Connect), TM-05; (b) Play Console Health Connect permissions declaration: add the automatic protein target as a use of weight, height, steps and active calories; check the health apps declaration; (c) Data safety health row: daily calorie and protein targets in the profile context. | 44, 23 PL-16, PL-19 | Open |
 
 
 ## Hosted AI release path (operator goal 2026-12-16: one release with hosted AI, Terms and Play)
