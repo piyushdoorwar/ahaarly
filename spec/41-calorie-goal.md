@@ -307,7 +307,7 @@ user types it once. CG-02's "newest record the app can read" means exactly this 
   the value in force (CG-02) with its source and date under it:
   - Health Connect reading in force: the field holds "72.4" (unit suffix kg) and the line
     under it reads "From Health Connect, 18 Dec". Height is converted to cm, one decimal only
-    when not zero.
+    when not zero. Weight always shows one decimal ("72.0"), in the field and in the lines under it.
   - Typed value in force: the field holds it, with "Entered by you, 15 Dec". When Health
     Connect also has an older usable reading that differs, a second line: "Health Connect has
     72.0 kg from 10 Dec. Your newer entry is used."
