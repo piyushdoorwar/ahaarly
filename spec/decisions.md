@@ -3598,3 +3598,13 @@ the operator can overrule. "Matches the build" means the code already does it.
   chose to close those pull requests and have Dependabot skip .NET majors until such an upgrade is
   planned. Minor and patch updates still arrive. Terms impact: none. Architecture impact (ARCH-01):
   none; no service, store, data flow or deployment path changes.
+
+## 2026-12-22: chat search reuses the discovery search (FS-Q1, FS-Q2)
+
+- SC-28 planned a narrow route for chat, but its path already served discovery search. Piyush
+  chose to reuse that route: add kcal, protein, carbohydrate and fat to each result and limit
+  each account to 60 searches a day and 10 a minute. Chat takes one page and keeps 10. Accepted
+  cost: the route keeps paging, so an account can reach 1,200 rows a day rather than the 600
+  SC-29 aimed at; SC-14 already allows 600 barcode lookups a day. Terms impact: none; the
+  Privacy Policy sentence of LT-13 ships with chat search. Architecture impact (ARCH-01): a new
+  phone-to-API flow from chat and a per-account counter, drawn with the implementation.

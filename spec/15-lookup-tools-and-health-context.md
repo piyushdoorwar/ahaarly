@@ -1,6 +1,6 @@
 # 15 Lookup tools and health context
 
-Status: Approved (previous requirements built; food search in chat, LT-07..LT-21, approved, not built: build notes added 2026-12-22, FS-Q1 and FS-Q3 open; spec 33 learning integration planned). Previous status: Built
+Status: Approved (previous requirements built; food search in chat, LT-07..LT-21, approved, not built: build notes added 2026-12-22, FS-Q3 open (FS-Q1 and FS-Q2 answered 2026-12-22: the existing search, with nutrition values and per-account limits); spec 33 learning integration planned). Previous status: Built
 
 Claude gets data when it asks for it, instead of in every request. The same mechanism
 lets it read my body and activity data from Health Connect, so it can answer questions
@@ -59,7 +59,7 @@ These requirements govern the saved-food context in
      here, marked as a memory estimate (LT-10, SK-16).
   4. **Web search**, last, because it costs the most (LT-12).
 - LT-08 **Catalog search runs on the phone like the other lookups (LT-02).** The app calls
-  the narrow search endpoint of [27](27-shared-food-catalog.md) SC-28 with Claude's query and
+  the catalog search of [27](27-shared-food-catalog.md) SC-28 with Claude's query and
   returns the candidates as the tool result, trimmed under LT-03. The status line says
   "Checking the Ahaarly catalog…". It uses one of the 4 lookups of a message (LT-02); Claude
   may retry once with a different query. Several close matches: Claude asks which brand
@@ -139,8 +139,8 @@ These requirements govern the saved-food context in
 
 State of the code on this date: the phone tools `search_catalog` and `request_web_search` do
 not exist; the hosted AI proxy allows neither tool nor the purpose `chat_web_search` (HA-11);
-`POST /api/v1/catalog/search` **already exists** and is the paged nutrition discovery search
-of [34](34-label-insights.md), not SC-28 (FS-Q1). The strict `propose_food_entries` schema
+`POST /api/v1/catalog/search` already exists as the paged nutrition discovery search of
+[34](34-label-insights.md) and serves chat too (SC-28). The strict `propose_food_entries` schema
 has 14 of the 16 union-typed parameters CL-05c allows; the two nullable fields of LT-10 take
 it to 16, so nothing else nullable can be added, and only the live check (CL-05f) proves the
 API accepts it. LT-12's web search runs on the fast tier, as the barcode search does.
@@ -152,7 +152,7 @@ the operator's to overrule.
   the client tools `search_catalog` and `request_web_search` and the purpose
   `chat_web_search`, and for that purpose allows the server tool `web_search` with at most
   one use, refusing a larger or missing limit with `400`. The catalog search of SC-28 and
-  SC-29 is live at the path FS-Q1 settles. *(test: each refusal)*
+  SC-29 is live. *(test: each refusal)*
 - LT-16 **The search card.** It is stored with the turn and survives a restart; nothing runs
   on restart. **Search** and **Not now** work once. **Default:** sending a new message or
   pressing Stop while it waits counts as **Not now**. Offline, **Search** is off with "You

@@ -353,33 +353,29 @@ products in bulk costs no Ahaarly AI tokens.
   page URL. Data from Open Food Facts or any other product database is never added, by
   any route.
 
-## Catalog search for chat (approved 2026-12-20, not built)
+## Catalog search for chat (approved 2026-12-20, revised 2026-12-22)
 
-The food chat can search the approved catalog by name (LT-07, LT-08). The endpoint is for
-that and must not become a way to copy the catalog. Note 2026-12-22: the path named below is
-already used by the nutrition discovery search ([34](34-label-insights.md)); see FS-Q1 and
-FS-Q2 in [open questions](open-questions.md) before building.
+The food chat can search the approved catalog by name (LT-07, LT-08). Revised 2026-12-22: chat
+reuses the discovery search of [34](34-label-insights.md) LI-27a instead of a second route
+(decisions.md, FS-Q1, FS-Q2).
 
-- SC-28 **`POST /api/v1/catalog/search`.** A signed-in session on an active account (`401`/`403`
-  as GA-03), JSON body `{"query": "..."}` (a POST so the food name stays out of URLs and
-  access logs). It searches approved, non-retired rows only (SC-10, SC-23) by name and brand,
-  partial words and accents ignored (the SC-12a/SC-21 matching). It needs a query: after
-  normalising, at least **3 letters or digits** and at most 80 characters, wildcard
-  characters (`%`, `_`, `*`, `\`) removed. Anything shorter, empty or wildcard-only is `400`
-  `query_too_short`. It returns at most **10** rows ranked by relevance, with **no offset,
-  cursor, page or sort parameter** (such fields are refused with `400`), and only: barcode,
-  name, brand, pack quantity, per-100 basis, kcal, protein, carbohydrate, fat and
-  `version`. Ingredients, FSSAI number, source URL, nutrients beyond those four and
-  audit data are never in the result; the full row stays behind SC-14 by exact barcode.
-  *(test: empty, one-letter, `%%`, 80+ character and paging-parameter cases; result shape)*
-- SC-29 **Limits.** Per account **60 searches a day** (IST day, as HA-11) and **10 a minute**;
-  over either is `429` with `Retry-After`. Only accepted searches count, not `400`s. At 10
-  rows a search an account can reach at most 600 rows a day, which is
-  slower than the exact-barcode lookups SC-14 allows (600 a day, SEC-01), so search adds no
-  faster way out. The server stores counts only (searches,
-  hits, rejections, limit hits) for the limits and telemetry, never the query text, and
-  never lists or exports catalog rows from this route. The route makes no upstream call.
-  *(test: limits, no query text in logs, telemetry or audit)*
+- SC-28 **`POST /api/v1/catalog/search` serves both.** Session, request (`query`, `labelIds`,
+  `offset`), matching, barcode ordering, 100-candidate scan and 20-result page stay as LI-27a.
+  Each result also carries the per-100 `kcal`, `protein_g`, `carbs_g` and `fat_g` of the
+  approved row, each absent when the row has none. Ingredients, FSSAI number, source URL,
+  other nutrients and audit data are never in a result; the full row stays behind SC-14 by
+  exact barcode. Older apps ignore the added fields. The chat lookup (LT-08) sends no
+  `labelIds`, `offset` 0, and only a query with at least **3 letters or digits** and at most
+  80 characters; it takes one page, puts results whose name or brand starts with a query word
+  first, and keeps at most **10**. *(test: the four values and nothing else added; a short
+  query makes no request; at most 10, ordered as stated)*
+- SC-29 **Limits.** The route allows each account **60 searches a day** (IST day, as HA-11) and
+  **10 a minute**, counting chat and Discover catalog together, each page as one search; over
+  either is `429` with `Retry-After`. Only accepted searches count, not `400`s. At 20 rows a
+  page an account can reach at most 1,200 rows a day. The server stores counts only for the
+  limits, never the query text, and never lists or exports catalog rows from this route. The
+  route makes no upstream call. *(test: both limits, another account unaffected, no query
+  text stored)*
 - SC-30 **Architecture and Terms impact (ARCH-01).** A new phone-to-API data flow reading
   `catalog.products` (and a small per-account counter), plus the proxy allowlist change
   (spec 24 HA-11). The platform diagram, its README text and the Mermaid reference gain the

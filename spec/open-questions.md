@@ -6,8 +6,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| FS-Q1 | SC-28 names `POST /api/v1/catalog/search`, but that route already serves the paged nutrition discovery search (LI-27) with offset and label filters, which SC-28 forbids. Where does chat search live? | A new route, `POST /api/v1/catalog/chat-search`, with every SC-28 and SC-29 rule; discovery unchanged. Needed before building LT-08 | 27 SC-28, 15 LT-08, 34 |
-| FS-Q2 | The discovery route has no per-account limit and pages through the whole catalog 20 rows at a time, so SC-29's aim (search adds no faster way to copy it) and SEC-01 are not met today. Limit it? | Yes: per account 60 a day and 10 a minute, counts only, in its own change before the open beta | 27 SC-29, 34, 40 |
 | FS-Q3 | LT-10's `basis` is `my_food`, `catalog`, `knowledge` or `web`. Which is a food read from a label photo, or one whose numbers the user typed in chat? | Add `label` (badge "Read from label") and `user` ("Your numbers"). Needed before building LT-10 | 15 LT-10, 31 PK-06 |
 | FS-Q4 | LT-12's card says "about 1 credit". A search costs 1 credit plus its tokens. Keep the words? | Keep until the spec 46 measurement; if the measured action averages above 1.5 credits, say the measured figure | 15 LT-12, 46 |
 | FS-Q5 | SC-06 shares a web result only after an explicit **Save and share**; LT-12a shares a chat web result automatically while the sharing switch is on. Intended difference? | Yes: LT-12a is the later decision and covers chat only; My Foods barcode search unchanged | 27 SC-06, 15 LT-12a |
