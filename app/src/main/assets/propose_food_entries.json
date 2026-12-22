@@ -221,7 +221,8 @@
                   }
                 },
                 "ingredients": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The ingredient list and any Contains and May contain statements, exactly as printed on the pack."
                 },
                 "fssai": {
                   "type": "string"
