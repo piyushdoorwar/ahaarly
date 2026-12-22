@@ -717,8 +717,7 @@ button.proposal-edit { min-height: 48px; }
 /* Text setting: tab labels grow; the chat totals stay on one scrollable row (preview). */
 :root[data-preview-text="large"] #app .tab-bar .tab-item { font-size: 14px; line-height: 18px; }
 :root[data-preview-text="large"] #app .tab-bar .tab-item .icon { width: 24px; height: 24px; }
-:root[data-preview-text="large"] #app .day-totals .totals-figures { display: flex; flex-wrap: nowrap; gap: 16px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-:root[data-preview-text="large"] #app .day-totals .totals-figures > * { flex: none; }
+:root[data-preview-text="large"] #app .day-totals .totals-figures { grid-template-columns: minmax(max-content, 1.4fr) repeat(3, minmax(max-content, 1fr)); overflow-x: auto; scrollbar-width: none; }
 :root[data-preview-text="large"] #app .day-totals .totals-figures * { white-space: nowrap; }
 
 /* MP-60..64: the plan table keeps its size so edits never shift the page. */

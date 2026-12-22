@@ -6,6 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
@@ -124,52 +127,51 @@ fun DayTotals(rows: List<FoodEntry>, modifier: Modifier = Modifier) {
     val shares = summary.macroShares
     Column(modifier.fillMaxWidth().background(colors.background)) {
         Column(Modifier.padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-            // NV-09, TS-03: four top-aligned columns, label above value; large text scrolls sideways.
-            val scrolls = LocalDensity.current.fontScale > 1f
+            // NV-09, TS-03, TS-05: four top-aligned columns that always span the width; the row scrolls
+            // sideways only when the figures do not fit, whatever the text scale.
             val valueStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
-            Row(if (scrolls) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (scrolls) AhaarlySpacing.l else AhaarlySpacing.s),
-                verticalAlignment = Alignment.Top) {
-                val kcal = Numbers.text(summary.kcal, "kcal")
-                // LK-68: after a save the figures count up from the old totals to the new ones.
-                val shownKcal = Numbers.text(countUp(summary.kcal), "kcal")
-                Column(
-                    (if (scrolls) Modifier else Modifier.weight(1.4f)).clearAndSetSemantics {
-                        contentDescription = "Calories $kcal kcal"
-                    },
-                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
-                ) {
-                    Text("Calories", color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-                    // LK-55: the calorie figure leads the strip in titleMedium. TS-05: no target here.
-                    Text(shownKcal, color = colors.ink, maxLines = 1, softWrap = false,
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
-                }
-                // TS-05: protein, carbs and fat are always equal-width columns. When the row scrolls they
-                // share the width of the widest, so the gaps between them stay even.
-                @Composable
-                fun RowScope.MacroColumns(columnModifier: Modifier) {
-                    listOf("Protein", "Carbs", "Fat").forEachIndexed { index, label ->
-                        val value = Numbers.withUnit(amounts[index], "g")
-                        val shownValue = Numbers.withUnit(countUp(amounts[index]), "g")
-                        Column(
-                            columnModifier.clearAndSetSemantics {
-                                contentDescription = "$label ${value.removeSuffix(" g")} grams"
-                            },
-                            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(8.dp).background(series[index], CircleShape))
-                                Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val viewport = constraints.maxWidth
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    Layout(content = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.Top) {
+                            val kcal = Numbers.text(summary.kcal, "kcal")
+                            // LK-68: after a save the figures count up from the old totals to the new ones.
+                            val shownKcal = Numbers.text(countUp(summary.kcal), "kcal")
+                            Column(
+                                Modifier.weight(1.4f).clearAndSetSemantics { contentDescription = "Calories $kcal kcal" },
+                                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
+                            ) {
+                                Text("Calories", color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                                // LK-55: the calorie figure leads the strip in titleMedium. TS-05: no target here.
+                                Text(shownKcal, color = colors.ink, maxLines = 1, softWrap = false,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                             }
-                            Text(shownValue, color = colors.ink, maxLines = 1, softWrap = false, style = valueStyle)
+                            // TS-05: protein, carbs and fat are always equal-width columns.
+                            listOf("Protein", "Carbs", "Fat").forEachIndexed { index, label ->
+                                val value = Numbers.withUnit(amounts[index], "g")
+                                val shownValue = Numbers.withUnit(countUp(amounts[index]), "g")
+                                Column(
+                                    Modifier.weight(1f).clearAndSetSemantics {
+                                        contentDescription = "$label ${value.removeSuffix(" g")} grams"
+                                    },
+                                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(8.dp).background(series[index], CircleShape))
+                                        Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                                    }
+                                    Text(shownValue, color = colors.ink, maxLines = 1, softWrap = false, style = valueStyle)
+                                }
+                            }
                         }
+                    }) { measurables, incoming ->
+                        // Fit: exactly the viewport. Overflow: the natural width, so the scroll row moves.
+                        val row = measurables.single()
+                        val width = maxOf(viewport, row.maxIntrinsicWidth(incoming.maxHeight.coerceAtMost(10_000)))
+                        val placeable = row.measure(Constraints.fixedWidth(width))
+                        layout(width, placeable.height) { placeable.place(0, 0) }
                     }
-                }
-                if (scrolls) {
-                    Row(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
-                        verticalAlignment = Alignment.Top) { MacroColumns(Modifier.weight(1f)) }
-                } else {
-                    MacroColumns(Modifier.weight(1f))
                 }
             }
             // LK-68: the macro bar segments grow to their new widths with the figures.
