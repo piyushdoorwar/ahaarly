@@ -149,7 +149,11 @@ production services.
   2026.12.00, connect-client 1.1.0 (1.2 is alpha), anthropic-java 3.17.0, Room 2.8.5,
   DataStore 1.3.0, Tink 1.24.0, WorkManager 2.12.0.
 - Toolchain: JDK 21 runs the build; bytecode targets Java 17.
-- Dependabot keeps Gradle dependencies and GitHub Actions current (weekly, grouped).
+- Dependabot keeps Gradle dependencies and GitHub Actions current (weekly, grouped), and npm,
+  NuGet and Docker base images weekly. It skips .NET major versions (the `dotnet/*` images and
+  the ASP.NET Core, EF Core, Npgsql EF and `dotnet-ef` packages that follow them): moving the
+  backend to a new .NET major is a planned upgrade of the SDK, target frameworks, packages and
+  production runtime together.
 
 ## SDK levels
 
