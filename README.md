@@ -88,7 +88,7 @@ flowchart TB
         Worker --> Logs
     end
 
-    Core <-->|"Session-authenticated account / catalog APIs"| Edge
+    Core <-->|"Session-authenticated account / catalog APIs · chat catalog search by food name (SC-28)"| Edge
     UI -->|"POST /api/v1/auth/nonce before Google sign-in, also web delete-account page"| Edge
     MailRt -->|"Forward inbound mail"| Mailbox
     UI -.->|"HA-15 summary / HA-41 voucher code + Terms version · API routes deployed, hosted AI paused until the key is set · play flavor adds Ahaarly-Integrity-* headers (PI-13) · play flavor posts purchase tokens to /api/credits/play/purchases (BL-30)"| Edge
