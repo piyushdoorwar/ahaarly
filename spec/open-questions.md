@@ -6,6 +6,9 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| AW-Q1 | Should dish words that nearly always mean wheat (roti, chapati, naan, paratha, bread) or milk (kheer, raita) warn by name? Today a gluten user logging "2 rotis" gets only the footer line. | No: the operator said never guess from a dish; bajra and jowar rotis exist. Revisit if users ask | 45 AW-10 |
+| AW-Q2 | Who checks the Hindi and Indian words of the allergen lists, and which other scripts matter (Tamil, Telugu, Bengali labels read nothing today)? | The operator reads the table once before the build; English and Devanagari only in v1 | 45 AW-06, AW-10 |
+| AW-Q3 | Should the meal planner's shorter allergen words (MP-21a) be replaced by the spec 45 lists? | Yes, in its own planner change after spec 45 is built | 25 MP-21a, 45 |
 | PT-Q1 | The ISSN stand puts 1.4 to 2.0 g/kg as enough for most exercising people. The approved middle column (active or 1 day of strength) is 1.2 to 1.4, and maintain with strength starts at 1.4, under Morton's 1.62 break point. Raise any of them? | No; keep the operator's table. ISSN is written for athletes and exercising people, and the strength range already reaches 1.6 and more | 44 PT-05, PT-09 |
 | PT-Q2 | The weight cap uses BMI 25. The 2009 consensus for Asian Indians puts overweight from 23 and obesity from 25 ([PubMed 19582986](https://pubmed.ncbi.nlm.nih.gov/19582986/)). Cap at 23 for this audience? | Keep 25 as approved; 23 would lower the target of everyone above it by 8% of the reference weight | 44 PT-04 |
 | PT-Q3 | The top of the lose range, 2.4, rests mainly on one 4-week trial in 40 young men training hard 6 days a week (Longland); Morton excluded energy-restricted people. Show a lower top? | Keep 2.4; it is only the top of a range, never the target, and ISSN allows 2.3 to 3.1 in this case | 44 PT-09 |
@@ -36,7 +39,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | NV-Q4 | Is a gear icon enough to find Settings (AI setup, Health Connect, backup, account deletion), or does Profile also need a labelled row? | Gear only (NV-06), with the Settings screen's own section names. | 16 NV-06, 04 ST-12 |
 | NV-Q5 | Moving between screens still has small rough edges the owner noticed on 2026-12-17 (not major, none listed yet). Which transitions or back paths need work? | Collect them in use; each becomes an NB or NV requirement | 16 NV-14, NV-14a, NB-01..13 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
-| MP-Q3 | Should logging warn when a proposed food lists one of my allergens? | Later, using the same allergen IDs as the plan | 22 SK-A, 25 |
 | MP-Q4 | "No beef", "no pork" and Jain rules (no root vegetables) cannot be checked from `animal_products`. Add finer fields, or leave them to the guide? | Leave to the guide for v1; check names against a short word list in `PreferenceCatalog` | 25 MP-21 |
 | RP-Q1 | Should Claude's replies have thumbs up and down (with an optional note) for answer quality, beside Report (RP-01)? Any rating that leaves the phone carries the reply text, which is my food data. | Not in v1. If added: local only, counted per skill and prompt version (CL-18) in telemetry with no text; text is sent only when I tap a separate Send with a preview, as RP-02 | 14 RP-01..RP-06, 21, 22 SK-32 |
 | LK-Q1 | Should the band also be on the detail pages (Profile, Usage, AI setup), or only on the top-level pages? | Top-level pages only (LK-04) | 30 LK-04 |
@@ -94,6 +96,12 @@ start date drives the launch date.
 Tracked in [24](24-hosted-ai-credits.md#open): HA-Q1 final pack prices (default adopted
 2026-12-21; the CA's GST view before the open beta), HA-Q5 a subscription later. HA-Q3 and
 HA-Q4 were answered as defaults on 2026-12-21 ([43](43-play-billing.md) BL-70, BL-53).
+
+## Answered (2026-12-22)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| MP-Q3 | Yes: warn from fixed word lists on the barcode result, the review table and the saved food; never say a food is safe; never block saving. | [45](45-allergen-warnings.md) |
 
 ## Answered (2026-12-21)
 

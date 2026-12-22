@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-22 Allergen warnings from word lists (spec 45), not built, not in v0.27.0
+
+- **Warn from fixed lists on the phone; never say safe; never block.** The operator approved
+  the three surfaces, the wording style, the "not checked" and "none found" cautions, name
+  matching for dishes and the Terms note. A new file, because it spans barcode, review, My
+  Foods, label reading and Terms.
+- **Product owner defaults:** dishes with no match get one footer line per review table, not a
+  line per row (noise); only the text is stored, never a verdict; Contains beats May contain
+  beats Name; brand is not matched; oils of allergens warn; dishes are not in the lists;
+  no warning on the chat proposal card; no extra confirmation.
+- **Name matching covers packaged foods too**, because FSSAI needs no statement when the
+  product is itself the allergen (a pack of milk or paneer).
+- **One ingredients string, no new tool field.** Claude is asked to include the Contains and
+  May contain statements in it, which keeps the grammar budget (CL-05c).
+- Alternative: ask Claude whether a food has the allergen. Rejected by the operator: not
+  repeatable, not testable, and it would read as assurance.
+- Terms impact: material, lawyer review (AW-24). Privacy: one sentence. Data safety, Health
+  Connect: none. Architecture (ARCH-01): none.
+
 ## 2026-12-22 Automatic daily protein target, not built, not in v0.27.0 (spec 44)
 
 - **Protein gets its own Automatic or Fixed choice.** The operator fixed the grams per kg

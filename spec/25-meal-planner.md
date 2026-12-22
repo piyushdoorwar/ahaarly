@@ -47,7 +47,7 @@ chat, a seven-day digest for planning, and adding a planned meal to today's log 
 the review table.
 
 Out, for now: plans for a specific date or a whole week, recipes and cooking steps, grocery lists, a pantry,
-meal reminders and notifications, and allergen warnings when logging (MP-Q3).
+meal reminders and notifications, and allergen warnings when logging (MP-Q3, answered 2026-12-22 by [45](45-allergen-warnings.md); the planner keeps its own rules).
 
 ## Food preferences in Profile
 
