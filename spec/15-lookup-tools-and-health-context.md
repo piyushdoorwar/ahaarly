@@ -1,6 +1,6 @@
 # 15 Lookup tools and health context
 
-Status: Approved (previous requirements built; food search in chat: LT-07..LT-20, including LT-12a, built in Android, the API and the UI preview on 2026-12-22 (JVM, API and preview tests and lint pass; the live check passed for the schema, unchanged since; the API with the LT-12a fields is deployed before the app, LT-15; device acceptance pending); LT-21 tester pass still to run; build notes added 2026-12-22, FS-Q3 answered 2026-12-22 (FS-Q1 and FS-Q2 answered 2026-12-22: the existing search, with nutrition values and per-account limits); spec 33 learning integration planned). Previous status: Built
+Status: Approved (previous requirements built; food search in chat: LT-07..LT-20, including LT-12a, built in Android, the API and the UI preview on 2026-12-22 (JVM, API and preview tests and lint pass; the live check passed for the schema, unchanged since; the API with the LT-12a fields is deployed before the app, LT-15; device acceptance pending); LT-21 tester pass run 2026-12-22 and its failures fixed; build notes added 2026-12-22, FS-Q3 answered 2026-12-22 (FS-Q1 and FS-Q2 answered 2026-12-22: the existing search, with nutrition values and per-account limits); spec 33 learning integration planned). Previous status: Built
 
 Claude gets data when it asks for it, instead of in every request. The same mechanism
 lets it read my body and activity data from Health Connect, so it can answer questions
