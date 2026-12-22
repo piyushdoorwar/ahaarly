@@ -208,7 +208,8 @@ as **Add food**.
   the Food log row and a chat request (`save_food`) still opened the AI session for a label
   item. Both now open the gap editor from the stored capture, with no Claude call (every
   field can be typed there). Items with no `label` object, and catalog or cited-web items
-  outside their receipt, still take the MF-12 session. Unit tests and the preview cover it;
+  outside their receipt, still take the MF-12 session. The editor offers Scan barcode but not
+  PK-10's Photograph the label or Photograph the front. Unit tests and the preview cover it;
   device acceptance is pending. **Not built:** tokens per save in Usage detail, because
   UL-09 (spec 10) says Usage never shows tokens.
 - MF-15a **Independent label reference.** When a legible package nutrition label supplies
