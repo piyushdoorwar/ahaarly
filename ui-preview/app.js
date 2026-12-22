@@ -21,6 +21,7 @@ const bodyControlSelect = document.querySelector("#preview-body");
 const proteinFixtureSelect = document.querySelector("#preview-protein");
 const allergenFixtureSelect = document.querySelector("#preview-allergen");
 const resetButton = document.querySelector("#preview-reset");
+document.querySelector("#preview-water-tap")?.addEventListener("click", () => waterReminderTap());
 const reviewControls = ["size", "text"];
 
 function readStorage(key) {
@@ -2165,7 +2166,20 @@ function review(foods, drinks = [], saveFood) {
   close(true);
   open("review", { source: "manual" });
 }
-// MP-73: Select food and Enter manually post a local chat turn; the proposal card is the review.
+// DH-46: the + menu writes into the open chat; other entry points into the drink's default day chat.
+function addDrinkTurn(drink, chosenTime, inOpenChat) {
+  const chat = inOpenChat ? day() : state.chats.find(c => c.date === drink.date) || newChat(drink.date);
+  chat.messages.push(...V.drinkTurnMessages(drink, chosenTime, V.today, new Date().toTimeString().slice(0, 5)));
+}
+// DH-45: the water reminder tap lands in today's chat with the sheet over it.
+function waterReminderTap() {
+  if (ui.modal) close(true);
+  state.dayChat = (state.chats.find(c => c.date === V.today) || newChat(V.today)).id;
+  switchTab("day", {}, true);
+  open("editDrink", { date: V.today, chat: true });
+  draw();
+}
+// MP-73: Select food posts a local chat turn; the proposal card is the review.
 function chosenFoodTime(date) { return date === V.today ? new Date().toTimeString().slice(0, 5) : "12:00"; }
 function addChosenFoodTurn(food) {
   const chat = day();
@@ -3199,15 +3213,10 @@ function dispatch(action) {
       setTimeout(() => { ui.healthRetrying = false; draw(); }, 550);
       break;
     }
-    case "logManually": {
-      const date = day().date || V.today;
-      open("editItem", { manual: { name: "", amount: 1, unit: "serving", meal: "Other", date, time: chosenFoodTime(date), source: "manual" } }, true);
-      break;
-    }
     case "applyItem": {
       const rows = data.proposal ? proposalAt(day(), data.message)?.foods : data.review ? ui.review?.foods : state.foodLog;
       const index = data.proposal || data.review ? data.index : rows.findIndex(f => f.id === data.id);
-      const old = data.manual || rows?.[index];
+      const old = rows?.[index];
       if (!old) break;
       const changed = { ...old, ...draft };
       const blocked = V.overlay(state, ui)?.children.find(node => node.type === "entryEditFooter")?.reason;
@@ -3218,8 +3227,7 @@ function dispatch(action) {
       changed.amount = amount(changed.amount);
       const finalReason = V.entryEditReason(changed);
       if (finalReason) { notify(finalReason); break; }
-      if (data.manual) addChosenFoodTurn(changed);
-      else if (data.id) {
+      if (data.id) {
         review([changed]);
       } else { rows[index] = changed; close(); }
       break;
@@ -3309,6 +3317,9 @@ function dispatch(action) {
       else delete drink.syncError;
       for (const key of ["type", "amountMode", "bottle", "bottleSize"]) delete drink[key];
       upsert(state.drinks, drink);
+      // LK-27 and DH-47: a new drink adds one turn; an edit adds no message (DH-48).
+      if (!previous) addDrinkTurn(drink, V.drinkChosenTime(draft.time, drink.date, V.today, new Date().toTimeString().slice(0, 5)), Boolean(data.chat));
+      persist();
       close(); notify("Drink saved"); break;
     }
     case "deleteDrink": state.drinks = state.drinks.filter(drink => drink.id !== a); close(); notify("Drink removed"); break;

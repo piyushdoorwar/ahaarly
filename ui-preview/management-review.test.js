@@ -71,17 +71,18 @@ test("MP-01..04 structured preferences preserve unknown IDs and don't infer coun
  assert.ok(V.profileBlockReason({notes:"x".repeat(301),notesEdited:true}));assert.equal(V.profileBlockReason({notes:"x".repeat(301)}),"");
 });
 
-test("MP-70 the day chat + menu offers Select food and Enter manually and no planning action",()=>{
+test("MP-70 DH-44 the day chat + menu offers Select food and Add water and no planning action",()=>{
  const s=V.seed(),chat=s.chats[0];s.chats=s.chats.filter(c=>c.id!==41);s.dayChat=chat.id;
  const ui={page:"day",data:{},photos:[],composer:"keep draft",modal:{id:"attachments",data:{editor:false}}};
  const menu=()=>nodes(V.overlay(s,ui));
  assert.ok(!JSON.stringify(V.page(s,ui).footer).includes("openMealPlan"));
  const labels=()=>menu().map(n=>n.label);
- for(const label of ["Take photo","Choose photos","Scan barcode","Select food","Enter manually"])assert.ok(labels().includes(label),label);
+ for(const label of ["Take photo","Choose photos","Scan barcode","Select food","Add water"])assert.ok(labels().includes(label),label);
  assert.ok(!labels().some(l=>/^Plan /.test(l||"")));
  assert.ok(!JSON.stringify(menu()).includes("openMealPlan"));
- assert.deepEqual(menu().find(n=>n.label==="Enter manually").action,["logManually"]);
- ui.photos=Array(4).fill("sample");assert.equal(menu().find(n=>n.label==="Take photo").action,null);
+ assert.ok(!labels().includes("Enter manually"));
+ assert.deepEqual(menu().find(n=>n.label==="Add water").action,["open","editDrink",{date:V.today,chat:true},true]);
+ ui.photos=Array(4).fill("sample");assert.equal(menu().find(n=>n.label==="Take photo").action,null);assert.ok(menu().find(n=>n.label==="Add water").action);
  assert.ok(menu().find(n=>n.label==="Select food").action);
  ui.photos=[];ui.modal.data.editor=true;assert.ok(!labels().includes("Select food"));
 });

@@ -848,9 +848,17 @@ const Ahaarly = (() => {
     for (const meal of new Set(edits.map(food => food.meal || "food log"))) foodRow("Updated " + meal, edits.filter(food => (food.meal || "food log") === meal), true);
     // OC-08: a drink folded under a food saved in this turn is on that food's row; every other one is its own row.
     const foldedHere = new Set(foods.map(food => food.id));
+    // DH-46, DH-48: a drink turn's card follows the drink, or says it was removed.
+    const turn = m.drinkTurn;
+    const chatDay = turn ? s.chats.find(c => c.id === s.dayChat)?.date || m.date : null;
     for (const drink of s.drinks.filter(d => saved.drinks?.includes(d.id) && !foldedHere.has(d.foodEntryId))) {
-      const outcome = D.hydrationOutcome(drink, s.foodLog, today);
+      const changed = turn && (turn.name !== drink.name || Number(turn.amount) !== Number(drink.amount) || turn.date !== drink.date);
+      const outcome = D.hydrationOutcome(drink, s.foodLog, today, { chatDay, kind: changed ? "updated" : "added" });
       rows.push(receiptRow("drink", outcome.title, null, col(receiptItem(outcome.item), outcome.linked && t(outcome.linked, "label", "muted")), null, drinkSync(drink), null, null, outcome.description));
+    }
+    if (turn && !s.drinks.some(d => d.id === turn.id)) {
+      const outcome = D.hydrationOutcome(turn, s.foodLog, today, { chatDay, kind: "removed" });
+      rows.push(receiptRow("drink", outcome.title, null, col(receiptItem(outcome.item)), null, [], null, null, outcome.description));
     }
     for (const [kind, list] of [["edited", saved.drinkEdits], ["removed", saved.drinksRemoved]]) for (const drink of list || []) {
       const outcome = D.hydrationOutcome(drink, s.foodLog, today, { kind });
@@ -2012,7 +2020,7 @@ const Ahaarly = (() => {
           photoAction("Use second product label", ["sampleSecondLabel"], "photos", "Different product · preview fixture"),
           !data.editor && sheetAction("Scan barcode", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "packaged-food"),
           !data.editor && sheetAction("Select food", !ui.busy ? open("pickFood", {}, true) : null, "saved-food"),
-          !data.editor && sheetAction("Enter manually", !ui.busy ? ["logManually"] : null, "edit")], "sheet");
+          !data.editor && sheetAction("Add water", !ui.busy ? open("editDrink", { date: s.chats.find(c => c.id === s.dayChat)?.date || D.today, chat: true }, true) : null, "drink")], "sheet");
       }
       case "localLabel": {
         const {food, reason} = D.labelReviewValidation(draft.name, draft.amount);
@@ -2104,19 +2112,19 @@ const Ahaarly = (() => {
           node("reviewSaveFooter", {reason, pending, source: data.source, message: data.message})], "sheet");
       }
       case "editItem": {
-        const source = data.manual || (data.proposal ? proposal?.foods[data.index] : data.review ? ui.review?.foods[data.index] : s.foodLog.find(f => f.id === data.id));
+        const source = (data.proposal ? proposal?.foods[data.index] : data.review ? ui.review?.foods[data.index] : s.foodLog.find(f => f.id === data.id));
         const f = { ...(source || roti), ...draft };
         if (source && f.scale !== false && D.isPositive(f.amount)) {
           const scaled = D.scaleFood(source, D.amount(f.amount), f.unit);
           for (const [key] of nutrients) if (!(key in draft)) f[key] = scaled[key];
         }
-        return modal(data.manual ? "Enter food manually" : "Edit item", [field("Name", "name", f.name), field("Food date (YYYY-MM-DD)", "date", f.date, "date"),
-          row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)), !data.manual && toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
+        return modal("Edit item", [field("Name", "name", f.name), field("Food date (YYYY-MM-DD)", "date", f.date, "date"),
+          row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)), toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
           row("split", field("Meal", "meal", f.meal, "select", meals), field("Time (HH:mm)", "time", f.time, "time")),
           nutrientFields(f), draft.more && nutrientFields(f, true),
           button(draft.more ? "Hide extra nutrients" : "More nutrients", ["formToggle", "more"], "text"),
           data.proposal && button("Remove item", ["removeProposalItem", data.index], "danger"),
-          node("entryEditFooter", { label: data.manual ? "Add to chat" : "Apply", reason: source ? D.entryEditReason(f) : "This entry changed. Close and reopen it." })
+          node("entryEditFooter", { label: "Apply", reason: source ? D.entryEditReason(f) : "This entry changed. Close and reopen it." })
         ], "sheet");
       }
       case "pickFood": {

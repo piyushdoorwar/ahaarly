@@ -15,6 +15,8 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   changes and save to update that entry. Try `Make it half` with an unsaved estimate to
   replace the open card.
 - Send `I drank 350 mL water`, then open Dashboard and view Drinks.
+- Choose **Add water** in the chat + menu, or select **Water reminder tap** above the preview,
+  then save: the drink appears in the chat. Edit or delete it in View drinks to see the card change.
 - Select **Health Connect checking**, then open Dashboard. Check that local totals appear
   immediately and the header icons settle without moving the other actions. Switch to
   **Health Connect unavailable** to try the unavailable icon and its explanation.

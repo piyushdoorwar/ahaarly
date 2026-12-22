@@ -282,15 +282,33 @@ const PreviewDemo = (() => {
     return { ...proposal, drinks: back ? [...drinks, back] : drinks, removedFluids: stash };
   }
   // OC-08: a drink linked to an earlier turn's food is its own "Added to hydration" row, never a blank turn.
+  // DH-46..48: a drink saved in the Add drink sheet is a local chat turn; the sheet was the review.
+  const clockLabel = time => String(time || "").padStart(5, "0");
+  // The chosen time, or null when it is now; an earlier day always has a chosen time.
+  const drinkChosenTime = (typed, drinkDate, today, now) => typed && (drinkDate !== today || clockLabel(typed) !== now) ? clockLabel(typed) : null;
+  const drinkTurnText = (drink, chosenTime) => number(drink.amount) + " mL " + drink.name + (chosenTime ? " at " + chosenTime : "");
+  function drinkTurnMessages(drink, chosenTime, date, time) {
+    return [
+      { role: "user", text: drinkTurnText(drink, chosenTime), date, time },
+      { role: "assistant", text: "", date, time, saved: { foods: [], drinks: [drink.id] },
+        drinkTurn: { id: drink.id, name: drink.name, amount: drink.amount, date: drink.date } }
+    ];
+  }
+  const otherDayLabel = (date, chatDay) => {
+    if (!date || !chatDay || date === chatDay) return "";
+    const day = new Date(date + "T12:00:00");
+    return day.toLocaleDateString("en-GB", { weekday: "short" }) + " " + day.getDate() + " " + day.toLocaleDateString("en-US", { month: "short" });
+  };
   function hydrationOutcome(drink, foodLog, today, opts = {}) {
     const food = drink.foodEntryId == null ? null : foodLog.find(entry => entry.id === drink.foodEntryId);
     const when = food && (food.date === drink.date ? food.time : food.date);
     const kind = /^(edited|updated)$/.test(opts.kind) ? "updated" : opts.kind === "removed" ? "removed" : "added";
     const title = { added: "Added to hydration", updated: "Updated drink", removed: "Removed from hydration" }[kind];
     const verb = { added: "Added to hydration", updated: "Updated drink", removed: "Removed from hydration" }[kind];
-    return { title, item: kind === "removed" && food ? drink.name + " · " + number(drink.amount) + " mL" : drink.name + " · " + number(drink.amount) + " mL",
+    const otherDay = otherDayLabel(drink.date, opts.chatDay);
+    return { title, item: drink.name + " · " + number(drink.amount) + " mL" + (otherDay ? " · " + otherDay : ""),
       linked: kind === "removed" ? (food ? "The Food log entry stays" : null) : food ? "Linked to Food log: " + [food.name, food.meal, when].filter(Boolean).join(", ") : null,
-      description: verb + ", " + drink.name + ", " + number(drink.amount) + " millilitres" + (food ? ", linked to Food log entry " + food.name : "") };
+      description: verb + ", " + drink.name + ", " + number(drink.amount) + " millilitres" + (food ? ", linked to Food log entry " + food.name : "") + (otherDay ? ", " + otherDay : "") };
   }
 
   function fluidProposal(saved, food) {
@@ -945,7 +963,7 @@ const PreviewDemo = (() => {
   };
   return { celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, drinkTurnText, drinkTurnMessages };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;
