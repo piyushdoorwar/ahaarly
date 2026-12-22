@@ -37,6 +37,7 @@ data class EstimatedFood(
     /** LT-10: where the values came from; null on turns stored before it. */
     val basis: String? = null,
     val catalogBarcode: String? = null,
+    val sourceUrl: String? = null,
 )
 
 object ProposalParser {
@@ -73,6 +74,7 @@ object ProposalParser {
             }, it.brand?.trim()?.takeIf(String::isNotBlank), it.product_size?.trim()?.takeIf(String::isNotBlank), it.my_food_id,
             it.replaces_entry_id, it.label, it.basis?.takeIf(String::isNotBlank),
             it.catalog_barcode?.trim()?.takeIf(String::isNotBlank),
+            it.source_url?.trim()?.takeIf(String::isNotBlank),
         )
     }
 

@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -49,6 +52,11 @@ internal fun ChatActionCard(
     onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
     val busy = action.busy
+    if (row.type == WebSearch.ACTION) {
+        WebSearchPrompt(row, open = latest && row.state == "ready", busy = busy,
+            onSearch = { vm.searchWeb(row) }, onDecline = { vm.declineWeb(row) })
+        return
+    }
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
     if (row.type == "add_avoided_food") {
         AvoidedFoodCard(details, row.state, action, row.id, { vm.confirmAvoidedFood(row.id) }, { vm.dismissAvoidedFood(row.id) })
@@ -261,4 +269,23 @@ internal fun DeleteLogDialog(
             Text(if (removing) "Removing…" else if (removal?.error != null && removal.canConfirm) "Retry" else "Remove entry")
         } },
         dismissButton = { TextButton(enabled = !removing, onClick = onDismiss) { Text("Cancel") } })
+}
+
+/** LT-12, LT-16: the exact query and its cost, before anything runs. TalkBack reads the full query. */
+@Composable
+private fun WebSearchPrompt(row: ChatActionRow, open: Boolean, busy: Boolean, onSearch: () -> Unit, onDecline: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val card = remember(row.payload) { runCatching { Json.decodeFromString<WebSearchCard>(row.payload) }.getOrNull() } ?: return
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxWidth(),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing.s)) {
+        androidx.compose.material3.Text(WebSearch.cardText(card.query), color = colors.ink,
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+        if (open) androidx.compose.foundation.layout.Row(horizontalArrangement =
+            androidx.compose.foundation.layout.Arrangement.spacedBy(com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing.s)) {
+            com.piyushdoorwar.ahaarly.ui.components.PrimaryButton(onClick = onSearch, enabled = !busy) {
+                androidx.compose.material3.Text("Search")
+            }
+            androidx.compose.material3.TextButton(onClick = onDecline, enabled = !busy) { androidx.compose.material3.Text("Not now") }
+        }
+    }
 }

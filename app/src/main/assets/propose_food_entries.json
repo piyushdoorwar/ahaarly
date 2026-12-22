@@ -46,8 +46,8 @@
           "properties": {
             "basis": {
               "type": "string",
-              "enum": ["my_food", "catalog", "knowledge", "label", "user"],
-              "description": "Where the values come from: my_food (a saved food), catalog (a search_catalog result or a known catalog product), label (read from a label or pack photo), user (numbers the user typed or said) or knowledge (your own estimate)."
+              "enum": ["my_food", "catalog", "knowledge", "web", "label", "user"],
+              "description": "Where the values come from: my_food (a saved food), catalog (a search_catalog result or a known catalog product), label (read from a label or pack photo), user (numbers the user typed or said) knowledge (your own estimate) or web (from a web search result in this chat)."
             },
             "catalog_barcode": {
               "type": "string",
@@ -55,7 +55,7 @@
             },
             "source_url": {
               "type": "string",
-              "description": "Always empty."
+              "description": "The page the web search returned when basis is web, else empty."
             },
             "replaces_entry_id": {
               "type": [

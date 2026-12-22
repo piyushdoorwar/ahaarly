@@ -96,6 +96,8 @@ data class FoodEntry(
     /** LT-10: where the values came from, for the review badge; with the catalog row's version. */
     val basis: String? = null,
     val catalog_version: Int? = null,
+    /** LT-10: the cited page of a web value. */
+    val source_url: String? = null,
 )
 
 @Entity(tableName = "usage_log", indices = [Index("uid", unique = true)])

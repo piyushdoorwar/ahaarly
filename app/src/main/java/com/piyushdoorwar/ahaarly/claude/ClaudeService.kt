@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.claude
 
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
 import android.content.Context
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
@@ -210,6 +211,31 @@ class ClaudeService internal constructor(
                 val result = executeStreamingCollect(client, params)
                 withContext(NonCancellable) { onComplete(result) }
                 CitedProductSearch.parse(barcode, result.stopReason, result.blocks)
+            } finally { client.close() }
+        }
+    }
+
+    /** LT-12: the chat's one web search. Only the query goes; never the chat, photos or history. */
+    internal suspend fun searchWeb(sessionToken: String, route: Route, query: String,
+        onComplete: suspend (ClaudeReply) -> Unit = {}): String = tagged(route) {
+        withContext(Dispatchers.IO) {
+            val requestId = newAiRequestId()
+            val params = MessageCreateParams.builder()
+                .putAdditionalHeader("Ahaarly-Request-Id", requestId.value)
+                .putAdditionalHeader("Ahaarly-Purpose", "chat_web_search")
+                .model(route.model)
+                .maxTokens(4096)
+                .system(WebSearch.instructions)
+                .addUserMessage(query)
+                .tools(listOf(mapper.readValue(WebSearch.TOOL_JSON, BetaToolUnion::class.java)))
+                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
+                .integrityHeaders(requestId)
+                .build()
+            val client = connect(sessionToken, "chat_web_search")
+            try {
+                val result = executeStreamingCollect(client, params)
+                withContext(NonCancellable) { onComplete(result) }
+                WebSearch.result(result.stopReason, result.blocks)
             } finally { client.close() }
         }
     }

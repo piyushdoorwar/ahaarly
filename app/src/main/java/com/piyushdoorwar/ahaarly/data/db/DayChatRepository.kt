@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.core.barcode.PhotoProductLookup
 import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
@@ -690,7 +692,7 @@ class DayChatRepository internal constructor(
                 return ReplyFailure.CORRECTION_LIMIT
             }
             val contract = validateTerminalCalls(calls, Lookups.names.toSet() +
-                setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL) +
+                setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL, WebSearch.TOOL) +
                 if (labelTool) setOf(RequestPlan.LABEL_PHOTO_TOOL) else emptySet())
             if (reply.stopReason == "tool_use" && calls.isEmpty()) {
                 learning?.let { it.validationFailures++ }
@@ -789,6 +791,7 @@ class DayChatRepository internal constructor(
                 // LT-18: only barcodes this conversation was given may be filled from the catalog.
                 (plan + extra).flatMapTo(mutableSetOf()) { CatalogChat.returnedBarcodes(it.toString()) } +
                     listOfNotNull(product?.barcode?.value),
+                (plan + extra).flatMapTo(mutableSetOf()) { WebSearch.returnedUrls(it.toString()) },
                 IngredientText.join(*reads.values.map { it?.text?.let(IngredientText::fromTranscript) }.toTypedArray()))
             val planCall = calls.singleOrNull()?.takeIf { it.isTool(MealPlanning.PLAN_TOOL) }
             if (planCall != null) {
@@ -851,7 +854,7 @@ class DayChatRepository internal constructor(
         val drinks = outcome.drinks
         val action = outcome.action
         val blocks = reply.blocks.map { it.jsonObject }
-        val replyText = if (action == null || action.type in setOf("show_food", "show_log", MEAL_PLAN)) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
+        val replyText = if (action == null || action.type in setOf("show_food", "show_log", MEAL_PLAN, WebSearch.ACTION)) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
         val visibleText = replyText.joinToString("\n\n").ifBlank { null }
         currentCoroutineContext().ensureActive()
         onCommitting()
@@ -938,6 +941,7 @@ class DayChatRepository internal constructor(
         photoProduct: PhotoProductLookup?, hasLabelPhoto: Boolean, labelReader: String,
         activeCaptures: List<com.piyushdoorwar.ahaarly.core.barcode.ProductCapture>,
         catalogBarcodes: Set<String>,
+        webPages: Set<String>,
         photoIngredients: String? = null,
     ): TurnOutcome {
         val blocks = reply.blocks.map { it.jsonObject }
@@ -972,7 +976,21 @@ class DayChatRepository internal constructor(
                 errors += e.message ?: "ask_choice: input could not be read"
             }
         }
-        val action = requested?.let { actions.resolve(it, history, assistantId, day, library, history.savedFoodEvidence()) }
+        // LT-12, LT-14: a web search only ever becomes a card for me to tap.
+        val search = blocks.singleOrNull { it.isTool(WebSearch.TOOL) }?.let { call ->
+            val query = (call["input"] as? JsonObject)?.field("query")?.trim().orEmpty()
+            val previous = history.lastOrNull { it.role == "assistant" }
+            val problem = WebSearch.problem(query)
+                ?: "request_web_search: one search per message; answer with what you have".takeIf {
+                    previous != null && dao.actionsForMessage(previous.id).any { it.type == WebSearch.ACTION && it.state == "done" }
+                }
+            if (problem != null) {
+                errors += problem
+                null
+            } else ChatActionRow("${WebSearch.ACTION}:$assistantId", assistantId, WebSearch.ACTION,
+                Json.encodeToString(WebSearchCard(query)))
+        }
+        val action = search ?: requested?.let { actions.resolve(it, history, assistantId, day, library, history.savedFoodEvidence()) }
         if (action?.type == "unresolved") {
             errors += "${RequestPlan.APP_ACTION_TOOL}: " + (Json.decodeFromString<ActionDetails>(action.payload).text
                 ?: "no matching item for this request; ask the user which item, date or meal")
@@ -988,6 +1006,8 @@ class DayChatRepository internal constructor(
                 if (problem != null) return@mapIndexed null to "items[$index].my_food_id: $problem"
             }
             // LT-09: a catalog item takes the approved row's numbers; whatever Claude wrote is ignored.
+            if (item.basis == "web" && item.sourceUrl !in webPages)
+                return@mapIndexed null to "items[$index].source_url: use the page the web search returned"
             var row: BarcodeProduct? = null
             var filled = item
             if (item.basis == "catalog" && item.myFoodId == null) {
@@ -1012,7 +1032,9 @@ class DayChatRepository internal constructor(
                 else resolveEdit(filled, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
             // AW-05: the photo's own text counts only for the one product it can be assigned to.
             val catalogFood = row
-            val entry = resolvedEntry.first?.let {
+            val entry = resolvedEntry.first?.let { found ->
+                if (found.basis == "web") found.copy(source_url = item.sourceUrl) else found
+            }?.let {
                 if (catalogFood == null) it else it.copy(basis = "catalog", catalog_version = catalogFood.version,
                     // LT-19, AW-13: the catalog's ingredients stay with the pending row.
                     ingredients = IngredientText.join(catalogFood.product.ingredients) ?: "")

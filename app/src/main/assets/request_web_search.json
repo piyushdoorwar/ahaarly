@@ -1,0 +1,14 @@
+{
+  "name": "request_web_search",
+  "description": "Ask the user to allow one web search for a packaged food that is neither a saved food, in the catalog, nor known to you. The app shows the query on a card; nothing runs unless the user taps Search. Send only a product name and brand. At most once per message, and end your turn.",
+  "strict": false,
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["query", "reason"],
+    "properties": {
+      "query": {"type": "string", "description": "Product name and brand only, one line, at most 100 characters. Never personal details or links."},
+      "reason": {"type": "string", "description": "Why a search is needed, in a few words."}
+    }
+  }
+}

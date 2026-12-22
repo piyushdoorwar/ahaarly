@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.data.db.recordUsage
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
 import com.piyushdoorwar.ahaarly.core.allergen.isPackaged
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import android.app.Application
@@ -484,6 +487,43 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun discardReply(id: String) {
         val chatId = _selected.value.id
         runAction { container.chat.discardUnanswered(chatId, id) }
+    }
+
+    /** LT-12, LT-16: Search runs the one search, then the result goes back to Claude. The card stays on a failure. */
+    fun searchWeb(row: ChatActionRow) {
+        if (_action.value.busy) return
+        _action.value = ChatAction(busy = true, status = "Searching the web…")
+        viewModelScope.launch {
+            val card = runCatching { Json.decodeFromString<WebSearchCard>(row.payload) }.getOrNull()
+            val session = container.sessions.useSaved()
+            val failed = if (card == null) "This search is no longer available." else if (session == null) "Sign in again to search the web." else try {
+                val route = ModelRouting.chat(newPhotos = false)
+                val result = container.claude.searchWeb(session, route, card.query, dao.recordUsage("chat_web_search", route))
+                dao.updateActionPayload(row.id, "ready", Json.encodeToString(card.copy(result = result)))
+                dao.transitionAction(row.id, "ready", "done")
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val failure = claudeFailure(e)
+                failure.httpStatus?.let { container.reportUnauthorizedSession(it, session) }
+                if (ReplyFailure.needsCredits(failure.reason)) container.requestInsufficientCreditsPrompt()
+                if (ReplyFailure.needsCredits(failure.reason)) ReplyFailure.message(failure.reason)
+                else "Couldn't search the web. Check your connection and try again."
+            } finally {
+                container.requestCreditsRefresh()
+            }
+            _action.value = ChatAction(error = failed)
+            if (failed == null) send(turnId = null, choice = ChoiceAnswer("Search the web", emptyList()))
+        }
+    }
+
+    fun declineWeb(row: ChatActionRow) {
+        if (_action.value.busy) return
+        viewModelScope.launch {
+            dao.transitionAction(row.id, "ready", "dismissed")
+            send(turnId = null, choice = ChoiceAnswer("Not now", emptyList()))
+        }
     }
 
     /** SK-44: a choice card answer is sent as a normal message with the chosen labels. */

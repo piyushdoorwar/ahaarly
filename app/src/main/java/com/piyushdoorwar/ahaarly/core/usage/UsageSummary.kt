@@ -27,6 +27,7 @@ enum class UsageFeature(val label: String) {
         fun of(purpose: String): UsageFeature = when {
             purpose == "my_food" || purpose.startsWith("my_food_") -> MY_FOODS
             purpose == "barcode_web_search" -> BARCODE
+            purpose == "chat_web_search" -> CHAT
             purpose == "title" -> TITLES
             else -> CHAT
         }

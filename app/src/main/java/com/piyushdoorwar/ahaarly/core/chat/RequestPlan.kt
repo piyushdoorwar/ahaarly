@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import java.time.LocalDate
@@ -19,7 +20,7 @@ object RequestPlan {
     const val EDIT_HINT = "To correct a saved item, send it again with replaces_entry_id set to its entry_id."
     const val APP_ACTION_TOOL = "request_app_action"
     const val MY_FOOD_TOOL = "draft_my_food"
-    val logToolNames: List<String> = listOf(PROPOSAL_TOOL, APP_ACTION_TOOL, ChoiceQuestion.TOOL) + Lookups.names.sorted()
+    val logToolNames: List<String> = listOf(PROPOSAL_TOOL, APP_ACTION_TOOL, ChoiceQuestion.TOOL, WebSearch.TOOL) + Lookups.names.sorted()
     const val LABEL_PHOTO_TOOL = "request_label_photo"
     val editorToolNames: List<String> = listOf(MY_FOOD_TOOL, ChoiceQuestion.TOOL, LABEL_PHOTO_TOOL)
     private val dateLabel = DateTimeFormatter.ofPattern("uuuu-MM-dd (EEE)", Locale.ENGLISH)
@@ -68,7 +69,7 @@ object RequestPlan {
         Read-only lookups: search_my_foods finds saved foods that are not listed below; get_food_log reads logged days;
         get_health_data reads body and activity data the user shared. Use a lookup only when the answer needs it,
         at most a few per message, and pass a saved food's ref as my_food_id.
-        For a food the user asks you to log, use the first source that works: (1) a saved food; (2) for a branded or packaged food that is not saved, search_catalog; (3) your own knowledge, going straight here for generic foods such as roti, dal or an apple; a well-known packaged food missing from the catalog may also be estimated, and say it is from memory. Set each item's basis to match. If the catalog is unavailable, carry on with your own estimate.
+        For a food the user asks you to log, use the first source that works: (1) a saved food; (2) for a branded or packaged food that is not saved, search_catalog; (3) your own knowledge, going straight here for generic foods such as roti, dal or an apple; a well-known packaged food missing from the catalog may also be estimated, and say it is from memory. Set each item's basis to match. If the catalog is unavailable, carry on with your own estimate. Only when neither the catalog nor your knowledge covers a packaged food, call request_web_search and end your turn; it is last because it costs the user more. Never put anything but a product name and brand in its query.
         A meal plan is never food eaten.
         For unsaved foods, fill kcal, protein_g, carbs_g and fat_g. Include optional nutrients when supported
         by a nutrition label, a supplied saved food or a reasonable estimate for a familiar food.

@@ -435,6 +435,7 @@ fun ReviewSheet(
                                     sourceBadge(rows[i].basis, rows[i].catalog_version, rows[i].my_food_id)?.let {
                                         Text(it, style = MaterialTheme.typography.labelSmall, color = colors.muted)
                                     }
+                                    rows[i].source_url?.let { com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(it) }
                                 }
                                 nutrients.forEach { nutrient ->
                                     val value = record.nutrients[nutrient.key]

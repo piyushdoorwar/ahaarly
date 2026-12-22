@@ -37,6 +37,8 @@ class PromptVersionTest {
         "2026-12-22.1" to "003786ef1a03e4348aa01e6662666e59ef838caacb8a4ce5648ca9d74b9f318a",
         // LT-07..LT-10: search_catalog, the food source order and basis on proposed items.
         "2026-12-22.2" to "56d025f05c4445f3d15687f71582a0c256270755d2a3ec578bbb65902fb873b5",
+        // LT-12, LT-14: request_web_search and the web basis.
+        "2026-12-22.3" to "0a76f21ecd112f2c8f35d1d5588e432b28bdb49d9544dab1e1162b7a78e87a95",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {

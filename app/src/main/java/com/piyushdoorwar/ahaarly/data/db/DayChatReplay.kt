@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.barcode.PhotoProductLookup
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
@@ -42,8 +44,16 @@ internal class DayChatReplay(
         Json.decodeFromString<JsonArray>(previous.api_content).map { it.jsonObject }
             .filter {
                 it.isProposal() || it.isTool(RequestPlan.APP_ACTION_TOOL) || it.isTool(ChoiceQuestion.TOOL) ||
-                    it.isTool(MealPlanning.PLAN_TOOL)
+                    it.isTool(MealPlanning.PLAN_TOOL) || it.isTool(WebSearch.TOOL)
             }.map { tool ->
+                // LT-16: a message sent while the card waits counts as Not now.
+                if (tool.isTool(WebSearch.TOOL)) return@map buildJsonObject {
+                    put("type", "tool_result")
+                    put("tool_use_id", requireNotNull(tool.field("id")))
+                    put("content", actions.firstOrNull { it.type == WebSearch.ACTION }
+                        ?.let { runCatching { Json.decodeFromString<WebSearchCard>(it.payload).result }.getOrNull() }
+                        ?: WebSearch.DECLINED)
+                }
                 // SK-44: a choice card is answered by the selection, or as typed when I wrote a reply instead.
                 if (tool.isTool(ChoiceQuestion.TOOL)) return@map ChoiceQuestion.toolResult(requireNotNull(tool.field("id")), choice)
                 if (tool.isTool(MealPlanning.PLAN_TOOL)) return@map mealPlanToolResult(

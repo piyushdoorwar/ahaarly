@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 13,
-    "identityHash": "d13dc3cbb397a266a57465228d6612d9",
+    "identityHash": "1a39f5b18b431fcbdfeb7028b9021c31",
     "entities": [
       {
         "tableName": "drink_entry",
@@ -227,7 +227,7 @@
       },
       {
         "tableName": "food_entry",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `date` TEXT NOT NULL, `eaten_at` INTEGER NOT NULL, `eaten_at_offset` INTEGER NOT NULL, `meal_type` TEXT NOT NULL, `name` TEXT NOT NULL, `brand` TEXT, `quantity` REAL NOT NULL, `unit` TEXT NOT NULL, `kcal` REAL NOT NULL, `protein_g` REAL NOT NULL, `carbs_g` REAL NOT NULL, `fat_g` REAL NOT NULL, `fiber_g` REAL, `nutrients` TEXT NOT NULL, `confidence` TEXT NOT NULL, `note` TEXT, `source` TEXT NOT NULL, `proposal_message_id` TEXT, `my_food_id` TEXT, `status` TEXT NOT NULL, `hc_record_id` TEXT, `hc_version` INTEGER NOT NULL, `synced_at` INTEGER, `sync_error` TEXT, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `product_size` TEXT, `edit_snapshot` TEXT, `ingredients` TEXT, `basis` TEXT, `catalog_version` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `date` TEXT NOT NULL, `eaten_at` INTEGER NOT NULL, `eaten_at_offset` INTEGER NOT NULL, `meal_type` TEXT NOT NULL, `name` TEXT NOT NULL, `brand` TEXT, `quantity` REAL NOT NULL, `unit` TEXT NOT NULL, `kcal` REAL NOT NULL, `protein_g` REAL NOT NULL, `carbs_g` REAL NOT NULL, `fat_g` REAL NOT NULL, `fiber_g` REAL, `nutrients` TEXT NOT NULL, `confidence` TEXT NOT NULL, `note` TEXT, `source` TEXT NOT NULL, `proposal_message_id` TEXT, `my_food_id` TEXT, `status` TEXT NOT NULL, `hc_record_id` TEXT, `hc_version` INTEGER NOT NULL, `synced_at` INTEGER, `sync_error` TEXT, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `product_size` TEXT, `edit_snapshot` TEXT, `ingredients` TEXT, `basis` TEXT, `catalog_version` INTEGER, `source_url` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -407,6 +407,11 @@
             "fieldPath": "catalog_version",
             "columnName": "catalog_version",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "source_url",
+            "columnName": "source_url",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -834,7 +839,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd13dc3cbb397a266a57465228d6612d9')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1a39f5b18b431fcbdfeb7028b9021c31')"
     ]
   }
 }
