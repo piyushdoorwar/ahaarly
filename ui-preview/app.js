@@ -2096,13 +2096,18 @@ function saveReview(source, index, shareWeb = false) {
     const { before, capture, ...values } = food;
     const packaged = before ? null : V.capturedSave(food, state.foods, state.settings);
     if (packaged?.food) upsert(state.foods, packaged.food);
+    // MF-18: the logged row keeps what the chat read, for a later Save to My Foods.
+    if (!before && capture?.label) values.labelCapture = capture;
+    let outcome;
     if (packaged) {
-      packagedOutcomes.push(packaged.outcome);
+      outcome = {...packaged.outcome};
+      packagedOutcomes.push(outcome);
       values.myFoodId = state.foods.find(f => f.name === packaged.outcome.name && f.brand === values.brand)?.id;
     }
     const item = { ...values, version: (values.version || 0) + 1, synced: false, syncError: "Health Connect permission not granted" };
     if (pending.planLink) item.fixturePlanLink = {...pending.planLink};
     upsert(state.foodLog, item);
+    if (outcome) outcome.entryId = item.id;
     foodIds[foodIndex] = item.id;
     if (before) {
       saved.edits.push({ id: item.id, name: item.name, kcal: item.kcal, previousKcal: before.kcal });
@@ -2261,6 +2266,9 @@ function entryFoodDraft(source, input = "") {
 }
 function beginFromEntry(source, origin = {}) {
   if (!source) { notify("This item is no longer available."); return; }
+  const offer = V.captureSaveOffer(source, state.foods);
+  if (offer?.saved) { notify("Already in My Foods"); return; }
+  if (offer) { open("foodEditor", { food: offer.food, capture: true, entryId: source.id, saveOrigin: origin }); return; }
   if (state.foodSession) { open("finishExistingFood"); return; }
   beginFoodDraft(undefined);
   ui.sourceFood = { ...source };
@@ -3166,7 +3174,7 @@ function dispatch(action) {
       const chat = day(), m = chat.messages[a];
       if (!m?.saved || ui.busy) break;
       const date = chat.date || V.today, time = chosenFoodTime(date);
-      const strip = ({ synced, syncError, ...rest }) => rest;
+      const strip = ({ synced, syncError, labelCapture, ...rest }) => rest;
       const foods = state.foodLog.filter(food => m.saved.foods?.includes(food.id))
         .map(food => ({ ...strip(food), id: nextId(), date, time }));
       const drinks = state.drinks.filter(d => m.saved.drinks?.includes(d.id) && !d.foodEntryId)
@@ -3571,6 +3579,7 @@ function dispatch(action) {
       if (blocked) { notify(blocked); break; }
       if (!setNutrients(f, source || {}, draft)) break;
       delete f.more;
+      if (data.capture && V.captureGaps(f).length) { notify("Complete the brand and pack size before saving."); break; }
       if (f.equivalent || f.equivalentUnit) {
         if (!isPositive(f.equivalent) || !/^(g|ml)$/i.test(f.equivalentUnit)) { notify("Enter an equivalent amount in g or mL."); break; }
         f.equivalent = amount(f.equivalent);
@@ -3592,6 +3601,23 @@ function dispatch(action) {
           open("webProductReview",{food:f,origin:"foods"});
           break;
         }
+      }
+      if (data.capture) {
+        const existing = state.foods.find(food => V.sameSavedFood(food, f));
+        if (!existing) upsert(state.foods, f);
+        const id = (existing || f).id;
+        const entry = state.foodLog.find(food => food.id === data.entryId);
+        if (entry) entry.myFoodId = id;
+        for (const message of day().messages || [])
+          for (const outcome of message.packagedOutcomes || [])
+            if (outcome.entryId === data.entryId) Object.assign(outcome, {state: existing ? "matched" : "created", missing: undefined});
+        const { actionIndex, suggestionIndex, itemId } = data.saveOrigin || {};
+        if (actionIndex != null) day().messages[actionIndex].action.done = "Saved to My Foods";
+        const suggested = day().messages[suggestionIndex]?.suggestions?.find(item => item.id === itemId);
+        if (suggested) suggested.done = true;
+        close(true);
+        if (existing) notify("Already in My Foods"); else savedToMyFoods();
+        break;
       }
       if (data.fromLog) delete f.id;
       if (data.origin === "day") { close(true); open("packaged", { food: f, origin: "day", date: data.date }); break; }

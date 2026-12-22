@@ -214,6 +214,8 @@ const PreviewDemo = (() => {
     const ratio = 100 / Number(row.amount);
     const food = changed ? { ...capture.food, name: row.name, brand: row.brand, source: "manual", sourceUrl: undefined,
       ...Object.fromEntries(["kcal", "p", "c", "f", "fiber"].map(key => [key, Number(row[key] || 0) * ratio])) } : { ...capture.food };
+    // PK-10: an incomplete label never blocks logging; the receipt offers the gap editor.
+    if (capture.label && captureGaps(food).length) return { food: null, outcome: { state: "ready", name: food.name, missing: gapLine(food) } };
     if (library.some(saved => sameSavedFood(saved, food))) return { food: null, outcome: { state: "matched", name: food.name } };
     const shared = food.source === "web_search" && Boolean(food.code) && settings?.shareCatalogProducts !== false;
     if (shared) food.catalogShare = "pending";
@@ -224,6 +226,7 @@ const PreviewDemo = (() => {
     if (!row.capture) return "";
     if (row.capture.skip) return "Will not save to My Foods";
     if (!packagedSaveDefault(settings)) return "Automatic My Foods saving is off; save from the receipt if needed";
+    if (row.capture.label && captureGaps(row.capture.food).length) return gapLine(row.capture.food);
     return library.some(saved => sameSavedFood(saved, row.capture.food)) ? "Already in My Foods" : "Will be saved to My Foods";
   }
   // LR-05 fixture only: accepted label data and separately matched catalog identity.
@@ -288,7 +291,21 @@ const PreviewDemo = (() => {
   function labelProposal(name,quantity,date,time) {
     const food=labelReview(name,quantity);
     if(!food||!validDate(date)||!loggedTime(time))return null;
-    return {...food,date,time,meal:"Other",source:"label_photo"};
+    // MF-18: what the chat read, per 100 g. This fixture label shows no brand or pack size.
+    const capture={label:true,food:{name:food.name,amount:100,unit:"g",kcal:100,p:5,c:11,f:4,source:"label_photo"}};
+    return {...food,date,time,meal:"Other",source:"label_photo",capture};
+  }
+  // PK-10: the product details a label save still needs.
+  const captureGaps = food => [["name","name"],["brand","brand"],["size","pack size"]]
+    .filter(([key]) => !value(food[key])).map(([,label]) => label);
+  const gapLine = food => "To save it, add: " + captureGaps(food).join(", ");
+  // MF-12/MF-18: Save to My Foods for a chat-read label opens the gap editor from the stored facts.
+  // Null: not a label read, so the My Foods session starts as before.
+  function captureSaveOffer(source, library) {
+    const capture = source?.labelCapture || source?.capture;
+    if (!capture?.label) return null;
+    const saved = source.myFoodId != null && library.find(food => food.id === source.myFoodId);
+    return saved ? {saved} : {food: {...capture.food}};
   }
 
   function canonicalBarcode(input) {
@@ -1067,7 +1084,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { captureGaps, captureSaveOffer, sameSavedFood, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages };
 })();

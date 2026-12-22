@@ -890,7 +890,8 @@ const Ahaarly = (() => {
       const titles = {created: "Saved to My Foods", matched: "Already in My Foods", different: "Update saved food", ready: "Save to My Foods?", ambiguous: "Saved food match needs review"};
       const title = titles[product.state];
       const share = {shared: "Shared with Ahaarly", queued: "Catalog sharing queued", ready: "Catalog sharing queued", already_listed: "Already in the Ahaarly catalog"}[product.share];
-      if (title || share) rows.push(receiptRow(product.state === "created" ? "saved-food-done" : "saved-food", title || share, null, col(receiptItem(product.name), product.missing && t(product.missing, "label", "muted"), title && share && t(share, "label", "muted")), null, [], null, "packaged:" + s.dayChat + ":" + index + ":" + product.name));
+      if (title || share) rows.push(receiptRow(product.state === "created" ? "saved-food-done" : "saved-food", title || share, null, col(receiptItem(product.name), product.missing && t(product.missing, "label", "muted"), title && share && t(share, "label", "muted")),
+        product.state === "ready" && product.entryId != null && chip("Save to My Foods", busy ? null : ["saveEntryFood", product.entryId]), [], null, "packaged:" + s.dayChat + ":" + index + ":" + product.name));
     }
     if (m.opened) rows.push(receiptRow("visibility", "Opened " + m.opened.label, null, null, button("Open again", ["openScreen", index], "text")));
     const a = m.action;
@@ -1034,7 +1035,8 @@ const Ahaarly = (() => {
       m.time && t(m.time, "label turn-time", "muted"),
       foods.length > 0 && chip("Change...", busy ? null : ["changeFromCard", index]),
       chip("Log again", busy ? null : ["logAgain", index]),
-      single && single.source !== "my_food" && !single.myFoodId && chip("Save to My Foods", busy ? null : open("foodEditor", { fromLog: single.id }))
+      single && single.source !== "my_food" && !single.myFoodId && !(m.packagedOutcomes || []).some(o => o.entryId === single.id) &&
+        chip("Save to My Foods", busy ? null : single.labelCapture ? ["saveEntryFood", single.id] : open("foodEditor", { fromLog: single.id }))
     ]);
   }
   const chatStatus = (busy, problem) => busy ? statusLine("Working on your request…", "running")
@@ -2350,7 +2352,8 @@ const Ahaarly = (() => {
         const f = { name: "", amount: 1, unit: "serving", ...source, ...draft };
         const identityKeys=["name","brand","size","code","amount","unit","equivalent","equivalentUnit","source","sourceUrl","kcal","p","c","f","fiber","sugar","saturated_fat","sodium","trans_fat"];
         if(source&&identityKeys.some(key=>String(source[key]??"")!==String(f[key]??""))){delete f.nutritionClassificationEvidence;delete f.printedServing;}
-        const save = node("foodEditorSave", { reason: D.foodEditorBlockReason(f, data.equivalentFor) });
+        const save = node("foodEditorSave", { reason: D.foodEditorBlockReason(f, data.equivalentFor)
+          || (data.capture && D.captureGaps(f).length ? "Complete the " + D.captureGaps(f).join(", ") + " before saving." : "") });
         if (selectedModal.pending) return modal("Save to My Foods", [
           t(f.name,"title"), node("status",{text:catalogConfirmationFeedback(s.settings,false,selectedModal.pending,"").detail,state:"running",live:true})
         ],"sheet");
@@ -2364,12 +2367,16 @@ const Ahaarly = (() => {
           source?.webResult && t("Web result · Verify source: " + source.sourceUrl, "label", "muted"),
           data.catalog && t("Ahaarly catalog · Version 1", "label", "muted"),
           insightAccess(s.settings,f,captureOrigin(f,{catalog:data.catalog,saved:!!data.id}),false,true),
-          data.origin !== "day" && foodChanges(s.foods, data.fromLog ? { ...f, id: undefined } : f),
+          data.origin !== "day" && !data.capture && foodChanges(s.foods, data.fromLog ? { ...f, id: undefined } : f),
           data.draft && ui.sourceFood && (logPortionComparison(ui.sourceFood, f) || node("logPortionComparison")),
-          data.origin !== "day" && button("Scan barcode", open("scanner", { origin: "foods", savedId: data.id || f.id, recheck: Boolean(data.id || f.id) }), "text"),
+          data.origin !== "day" && !data.capture && button("Scan barcode", open("scanner", { origin: "foods", savedId: data.id || f.id, recheck: Boolean(data.id || f.id) }), "text"),
           data.barcode && button("Estimate from label photo with AI", ["barcodeFallback", true], "text"),
           allergenNotes(allergenReport(s, f), f.name),
-          field("Food name", "name", f.name), field("Brand", "brand", f.brand), field("Product size", "size", f.size),
+          // PK-10: the gaps of a chat-read label come first.
+          data.capture && D.captureGaps(source).length > 0 && t("Missing details: " + D.captureGaps(source).join(", "), "title"),
+          data.capture && D.captureGaps(source).map(gap => { const [label, key] = {name:["Food name","name"], brand:["Brand","brand"], "pack size":["Product size","size"]}[gap]; return field(label, key, f[key]); }),
+          [["Food name","name"],["Brand","brand"],["Product size","size"]].filter(([, key]) => !data.capture || String(source?.[key] ?? "").trim())
+            .map(([label, key]) => field(label, key, f[key])),
           field("Aliases, separated by commas", "aliases", f.aliases), row("split", editAmount("Portion", f.amount), field("Unit", "unit", f.unit)),
           row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
           // MF-19: Not set shows as Off; the switch needs a volume portion to have any effect.
