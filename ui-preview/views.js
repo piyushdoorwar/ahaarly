@@ -179,6 +179,17 @@ const Ahaarly = (() => {
     const [kind, saved, records] = bodyContext(s, ui, key);
     return CG.bodySave(kind, ui.fields?.[key], saved, records);
   }
+  // CG-13 / CG-25: the Automatic section uses a typed, unsaved weight or height at once, dated today.
+  function withBodyDrafts(s, ui, p) {
+    const next = { ...p };
+    for (const [key, [, savedKey]] of Object.entries(BODY_KEYS)) {
+      if (ui.fields?.[key] === undefined) continue;
+      const typed = bodySave(s, ui, key);
+      next[key] = typed === undefined ? s.profile[key] : typed;
+      next[savedKey] = typed === undefined ? s.profile[savedKey] : typed ? today : "";
+    }
+    return next;
+  }
   function bodyControl(s, ui, key, control) {
     const view = bodyFieldView(s, ui, key);
     return { ...control, value: view.text, body: key, lines: view.lines, spoken: view.spoken,
@@ -208,7 +219,7 @@ const Ahaarly = (() => {
       { label: "Automatic", active: mode === "automatic", action: choice("automatic") },
       { label: "Fixed", active: mode === "fixed", action: choice("fixed") }] });
     if (mode === "fixed") return [t("Calorie goal", "titleSmall"), control, fields.calories];
-    const result = automaticGoal(s, ui, p);
+    const result = automaticGoal(s, ui, withBodyDrafts(s, ui, p));
     const toPersonal = ui.busy ? null : ["profileOpen", "personal"];
     return [t("Calorie goal", "titleSmall"), control, node("structured", { className: "col calorie-auto" }, [
       result.ok ? calorieSummary(result, ui) : [

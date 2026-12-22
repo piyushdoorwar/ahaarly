@@ -13,7 +13,7 @@ test("CG-23 a reading and a newer typed value show their sources", () => {
   assert.equal(shown.spoken, "Weight, kilograms, 72.4, from Health Connect, 18 December");
   const typed = G.bodyField("weight", undefined, { value: "75", date: "2026-12-20" }, [{ value: 72, date: "2025-12-10" }], T);
   assert.deepEqual(typed.lines, ["Entered by you, 20 Dec",
-    "Health Connect has 72 kg from 10 Dec 2025. Your newer entry is used."]);
+    "Health Connect has 72.0 kg from 10 Dec 2025. Your newer entry is used."]);
 });
 
 test("CG-24 untouched or retyped readings store nothing", () => {

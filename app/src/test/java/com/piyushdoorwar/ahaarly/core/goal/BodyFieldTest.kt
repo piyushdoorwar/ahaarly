@@ -28,9 +28,9 @@ class BodyFieldTest {
 
     @Test fun `CG-23 a newer typed value shows the older reading under it, with the year when not current`() {
         val view = view(null, Reading(75.0, at(2026, 12, 20)), listOf(Reading(72.0, at(2025, 12, 10))))
-        assertEquals("75", view.text)
+        assertEquals("75.0", view.text)
         assertEquals(listOf("Entered by you, 20 Dec",
-            "Health Connect has 72 kg from 10 Dec 2025. Your newer entry is used."), view.lines)
+            "Health Connect has 72.0 kg from 10 Dec 2025. Your newer entry is used."), view.lines)
     }
 
     @Test fun `CG-23 the date is the reading's own day in its recorded zone`() {

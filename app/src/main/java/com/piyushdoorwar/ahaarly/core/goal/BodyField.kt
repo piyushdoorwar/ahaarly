@@ -41,6 +41,11 @@ object BodyField {
             if (it.scale() < 0) it.setScale(0) else it
         }.toPlainString()
 
+    /** CG-23: a shown weight always has one decimal; a height only when it is not zero. */
+    fun shownText(kind: BodyKind, value: Double): String =
+        if (kind == BodyKind.WEIGHT) BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP).toPlainString()
+        else measureText(value)
+
     /** A weight or height typed with at most one decimal, with either decimal mark. */
     fun parse(text: String): Double? =
         text.trim().replace(',', '.').takeIf { it.matches(Regex("[0-9]{1,3}(\\.[0-9])?")) }?.toDouble()
@@ -70,7 +75,7 @@ object BodyField {
         fun day(choice: MeasureChoice, spoken: Boolean = false) = date(choice.atEpochMs, offsetOf(choice), today, zone, spoken)
         // CG-24: retyping the shown number changes nothing, so the source line stays.
         if (draft == null || (current != null && parse(draft) == current.value)) {
-            val text = draft ?: current?.let { measureText(it.value) }.orEmpty()
+            val text = draft ?: current?.let { shownText(kind, it.value) }.orEmpty()
             if (current == null) {
                 val outOfRange = saved == null && readings.isNotEmpty()
                 val lines = if (outOfRange) listOf(
@@ -82,7 +87,7 @@ object BodyField {
             val lines = mutableListOf("$source, ${day(current)}")
             val older = if (fromReading) null else newestReading(kind, readings)
             if (older != null && older.value != current.value) lines +=
-                "Health Connect has ${measureText(older.value)} ${kind.unit} from ${day(older)}. Your newer entry is used."
+                "Health Connect has ${shownText(kind, older.value)} ${kind.unit} from ${day(older)}. Your newer entry is used."
             val heard = listOf("$source, ${day(current, spoken = true)}") + lines.drop(1)
             return BodyFieldView(text, lines, showsReading = fromReading && draft == null,
                 spoken = spoken(kind, text, heard))
@@ -92,7 +97,7 @@ object BodyField {
             val lines = when {
                 !removing -> emptyList()
                 else -> listOf(newestReading(kind, readings)?.let {
-                    "Saving will use Health Connect: ${measureText(it.value)} ${kind.unit}, ${day(it)}"
+                    "Saving will use Health Connect: ${shownText(kind, it.value)} ${kind.unit}, ${day(it)}"
                 } ?: "Saving will remove your entry")
             }
             return BodyFieldView(draft, lines, restoresOnBlur = !removing, spoken = spoken(kind, draft, lines))
