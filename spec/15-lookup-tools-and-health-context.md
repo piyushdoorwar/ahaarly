@@ -1,6 +1,6 @@
 # 15 Lookup tools and health context
 
-Status: Approved (previous requirements built; food search in chat: LT-07..LT-10, LT-12, LT-13..LT-20 built in Android 2026-12-22 (live check passed for the schema; JVM tests pass; device acceptance pending); LT-12a sharing, the preview and tester pass still to build; build notes added 2026-12-22, FS-Q3 answered 2026-12-22 (FS-Q1 and FS-Q2 answered 2026-12-22: the existing search, with nutrition values and per-account limits); spec 33 learning integration planned). Previous status: Built
+Status: Approved (previous requirements built; food search in chat: LT-07..LT-20, including LT-12a, built in Android, the API and the UI preview on 2026-12-22 (JVM, API and preview tests and lint pass; the live check passed for the schema, unchanged since; the API with the LT-12a fields is deployed before the app, LT-15; device acceptance pending); LT-21 tester pass still to run; build notes added 2026-12-22, FS-Q3 answered 2026-12-22 (FS-Q1 and FS-Q2 answered 2026-12-22: the existing search, with nutrition values and per-account limits); spec 33 learning integration planned). Previous status: Built
 
 Claude gets data when it asks for it, instead of in every request. The same mechanism
 lets it read my body and activity data from Health Connect, so it can answer questions
@@ -47,7 +47,7 @@ These requirements govern the saved-food context in
 - LT-04 Every request in a lookup loop writes its own usage row (purpose `chat`), so
   Usage shows the real cost of lookups.
 
-## Where food values come from (approved 2026-12-20, not built)
+## Where food values come from (approved 2026-12-20, built 2026-12-22)
 
 - LT-07 **Source order for a food Claude is asked to log.** The static prompt tells Claude to
   use the first source that works, and the app never guesses from keywords (SK-12):
