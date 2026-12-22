@@ -1,6 +1,7 @@
 # 45 Allergen warnings
 
-Status: Approved 2026-12-22, not built (AW-01..AW-24); not in v0.27.0. The operator approved
+Status: Built 2026-12-22 (AW-01..AW-23) in the app and the preview (JVM and preview tests passed; live prompt
+check, device acceptance, lawyer review and Terms approval pending, checklist item 26). The operator approved
 the design on 2026-12-22; every default marked **Default** below is his to overrule. This
 answers MP-Q3.
 
