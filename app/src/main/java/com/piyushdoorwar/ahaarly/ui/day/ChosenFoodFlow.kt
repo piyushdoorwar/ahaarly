@@ -52,33 +52,20 @@ import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
 
-/** MP-70: the two + menu actions that log food with no AI call. */
-internal enum class ChosenFoodStart { SAVED, MANUAL }
-
 /**
- * MP-70/MP-73: Select food (picker, then amount) or Enter manually (food editor). Finishing either
- * adds a local chat turn whose proposal card is the review; nothing reaches Health Connect here.
+ * MP-70/MP-73: Select food (picker, then amount). Finishing it adds a local chat turn whose
+ * proposal card is the review; nothing reaches Health Connect here.
  */
 @Composable
 internal fun ChosenFoodFlow(
-    start: ChosenFoodStart, day: LocalDate, foods: List<FoodReference>, vm: DayViewModel, busy: Boolean,
-    onDone: () -> Unit,
+    day: LocalDate, foods: List<FoodReference>, vm: DayViewModel, busy: Boolean, onDone: () -> Unit,
 ) {
-    var serving by remember(start) { mutableStateOf<FoodReference?>(null) }
-    when {
-        start == ChosenFoodStart.MANUAL -> {
-            val draft = remember(day) { vm.newManualEntry(day) }
-            FoodEditor(draft, onDismiss = onDone, onSave = { entry ->
-                onDone()
-                vm.addChosenFood(entry.copy(source = "manual", my_food_id = null)) {}
-            }, creating = true, busy = busy)
-        }
-        serving == null -> SavedFoodPicker(foods, onDismiss = onDone, onPick = { serving = it })
-        else -> SavedServingDialog(requireNotNull(serving), busy, onDismiss = { serving = null }) { quantity, unit ->
-            vm.manualFood(requireNotNull(serving), day, quantity, unit)?.let { row ->
-                onDone()
-                vm.addChosenFood(row) {}
-            }
+    var serving by remember { mutableStateOf<FoodReference?>(null) }
+    if (serving == null) SavedFoodPicker(foods, onDismiss = onDone, onPick = { serving = it })
+    else SavedServingDialog(requireNotNull(serving), busy, onDismiss = { serving = null }) { quantity, unit ->
+        vm.manualFood(requireNotNull(serving), day, quantity, unit)?.let { row ->
+            onDone()
+            vm.addChosenFood(row) {}
         }
     }
 }

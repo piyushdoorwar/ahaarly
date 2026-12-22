@@ -48,14 +48,21 @@ class DrinkRepository internal constructor(
     internal suspend fun isCurrentProposal(row: DrinkEntry): Boolean =
         row.status == DRINK_PROPOSED && dao.entry(row.id) == row
 
-    suspend fun save(entry: DrinkEntry, onLocalSaved: () -> Unit = {}): FoodEntry? = mutex.withLock {
+    /**
+     * [turn] writes the chat turn of a newly added drink (DH-46) and returns its reply id. It runs in
+     * the drink's transaction, so both are stored or neither is, and a repeated Save adds nothing (DH-47).
+     */
+    suspend fun save(entry: DrinkEntry, turn: (suspend (DrinkEntry) -> String)? = null,
+        onLocalSaved: () -> Unit = {}): FoodEntry? = mutex.withLock {
         require(validDrinkMl(entry.volumeMl) && entry.label.isNotBlank() && entry.consumedAt <= Instant.now().toEpochMilli())
         val syncEnabled = preferences.first().hydrationSync
         val (saved, changedFood) = database.withTransaction {
             val current = dao.entry(entry.id)
+            if (turn != null && current != null) return@withTransaction current to null
             check(current == null || (current.isLoggedDrink() && current.syncVersion == entry.syncVersion))
-            val saved = if (current == null) entry.copy(status = if (syncEnabled) DRINK_PENDING else DRINK_LOCAL)
-                else editedDrink(current, entry, syncEnabled)
+            val added = if (current == null) entry.copy(status = if (syncEnabled) DRINK_PENDING else DRINK_LOCAL) else null
+            val saved = if (added == null) editedDrink(requireNotNull(current), entry, syncEnabled)
+                else turn?.let { added.copy(proposalMessageId = it(added)) } ?: added
             val food = current?.foodEntryId?.let { database.dayDao().entry(it) }
             val changed = food?.takeIf { it.date != saved.date || it.eaten_at != saved.consumedAt ||
                 it.eaten_at_offset != saved.offsetSeconds }?.let {

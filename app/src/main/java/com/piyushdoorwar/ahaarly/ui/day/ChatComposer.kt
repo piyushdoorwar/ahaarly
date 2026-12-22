@@ -106,10 +106,11 @@ internal fun composerSendReason(enabled: Boolean, listening: Boolean, hasContent
 /** DC-09 / LK-27: photo capacity never blocks an otherwise available barcode route. */
 internal data class AttachmentCapacity(val reason: String?, val canAddPhoto: Boolean, val canOpen: Boolean)
 
-internal fun attachmentCapacity(count: Int, hasBarcode: Boolean, enabled: Boolean = true): AttachmentCapacity {
+internal fun attachmentCapacity(count: Int, hasBarcode: Boolean, enabled: Boolean = true,
+    hasWater: Boolean = false): AttachmentCapacity {
     val reason = if (count >= PhotoPolicy.MAX_ATTACHMENTS)
         "Maximum ${PhotoPolicy.MAX_ATTACHMENTS} photos per message. Remove a photo to add another." else null
-    return AttachmentCapacity(reason, enabled && reason == null, enabled && (reason == null || hasBarcode))
+    return AttachmentCapacity(reason, enabled && reason == null, enabled && (reason == null || hasBarcode || hasWater))
 }
 
 internal const val ATTACHMENT_CREDIT_NOTE = "Photos and descriptions use AI credits. Saved and manual foods are free."
@@ -125,7 +126,7 @@ fun ChatComposer(
     canStopReply: Boolean = false,
     barcodeFlowActive: Boolean = false,
     onSelectFood: (() -> Unit)? = null,
-    onEnterManually: (() -> Unit)? = null,
+    onAddWater: (() -> Unit)? = null,
     creditBalance: Long? = null,
     onViewCredits: (() -> Unit)? = null,
 ) {
@@ -139,7 +140,7 @@ fun ChatComposer(
     var attachmentDraft by rememberSaveable { mutableStateOf(draftId) }
     val colors = LocalAhaarlyColors.current
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.allPhotos.size
-    val capacity = attachmentCapacity(draft.allPhotos.size, onBarcode != null, enabled)
+    val capacity = attachmentCapacity(draft.allPhotos.size, onBarcode != null, enabled, onAddWater != null)
     val hasContent = draft.text.isNotBlank() || draft.photos.isNotEmpty()
     val sendReason = composerSendReason(enabled, dictation.listening, hasContent)
     val canSend = sendReason == null
@@ -297,14 +298,14 @@ fun ChatComposer(
                 closeAttachments()
                 onBarcode()
             }
-            // MP-70: Select food and Enter manually add a chat turn with no AI call (MP-73).
+            // MP-70: Select food and Add water add a chat turn with no AI call (MP-73, DH-46).
             if (onSelectFood != null) AttachmentAction("Select food", AppIcons.savedFood, enabled = enabled) {
                 closeAttachments()
                 onSelectFood()
             }
-            if (onEnterManually != null) AttachmentAction("Enter manually", AppIcons.edit, enabled = enabled) {
+            if (onAddWater != null) AttachmentAction("Add water", AppIcons.drink, enabled = enabled) {
                 closeAttachments()
-                onEnterManually()
+                onAddWater()
             }
         }
         AttachmentSheet.Camera -> DraftCameraSheet(

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
 import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import org.junit.Assert.assertEquals
@@ -48,6 +49,20 @@ class TurnOutcomesTest {
         assertEquals("Shared with Ahaarly", packagedReceiptRows(listOf(chaach),
             listOf(marker.copy(state = "undone"), share.copy(state = "shared"))).single().title)
         assertTrue(packagedReceiptRows(listOf(chaach.copy(my_food_id = "saved")), listOf(marker)).isEmpty())
+    }
+
+    @Test fun `DH-48 a drink turn card follows the drink and says when it was removed`() {
+        val content = """[{"type":"tool_use","id":"toolu_local_drink_a","input":{"items":[],"drinks":[{"name":"Water","plain_water":true,"volume_ml":250.0,"food_date":"2026-12-22"}]}}]"""
+        val message = ChatMessage("turn", "2026-12-22", "assistant", null, api_content = content, created_at = 5)
+        val drink = DrinkEntry("d", "2026-12-22", 1, 0, "Water", true, 250.0, proposalMessageId = "turn")
+        assertEquals(DrinkOutcomeKind.ADDED, drinkTurnRows(message, listOf(drink)).single().outcomeKind())
+        // A restore resets the version, so the change is read from what the turn recorded.
+        assertEquals(DrinkOutcomeKind.UPDATED,
+            drinkTurnRows(message, listOf(drink.copy(volumeMl = 300.0))).single().outcomeKind())
+        val removed = drinkTurnRows(message, emptyList()).single()
+        assertEquals(DrinkOutcomeKind.REMOVED, removed.outcomeKind())
+        assertEquals("Water", removed.label)
+        assertEquals(1, loggedOutcomes(emptyList(), emptyList(), listOf(removed), emptyList()).drinks.size)
     }
 
     private fun food(id: String, turn: String, name: String = "Zero Sparkling Yuzu Orange") = FoodEntry(

@@ -25,6 +25,8 @@ import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.LocalTime
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -56,6 +58,9 @@ internal data class DashboardHealth(
     val stepsRefreshGeneration: Long = 0,
 )
 
+/** DH-46: where a new drink's turn goes; a null [chat] is the default chat of the drink's food day. */
+internal data class DrinkTurnTarget(val chat: String?, val daily: LocalDate?, val chosenTime: LocalTime?)
+
 internal data class DrinkAction(val busy: Boolean = false, val error: String? = null,
     val savingLocally: Boolean = false, val locallySaved: Boolean = false, val checkingExisting: Boolean = false) {
     val status: String? get() = when {
@@ -76,11 +81,6 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     private val connectionCheck = Mutex()
     private val _connection = MutableStateFlow<DashboardConnection?>(null)
     val connection = _connection.asStateFlow()
-    /** DH-31: a tap on the water reminder opens Add drink, Water preselected; nothing is logged by the tap. */
-    private val _addDrinkRequest = MutableStateFlow(false)
-    val addDrinkRequest = _addDrinkRequest.asStateFlow()
-    fun requestAddDrink() { _addDrinkRequest.value = true }
-    fun consumeAddDrinkRequest() { _addDrinkRequest.value = false }
     private val _health = MutableStateFlow(DashboardHealth())
     private var lastRange: Pair<LocalDate, ZoneId>? = null
     private val _steps = MutableStateFlow(StepsReadState())
@@ -234,8 +234,9 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun saveDrink(entry: DrinkEntry, bottle: Double?, done: () -> Unit) = act(savingLocally = true) {
-        container.drinks.save(entry) {
+    /** [turn] is set for a drink added in the sheet, never for an edit (DH-46, DH-48). */
+    fun saveDrink(entry: DrinkEntry, bottle: Double?, turn: DrinkTurnTarget?, done: () -> Unit) = act(savingLocally = true) {
+        container.drinks.save(entry, turn?.let(::turnWriter)) {
             _action.value = _action.value.afterLocalSave()
             done()
             // Preferences and diagnostics must not delay or redefine a committed drink.
@@ -250,6 +251,10 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                 catch (_: Exception) { }
             }
         }?.let { container.sync.syncAfterDrink(it, ZoneId.systemDefault()) }
+    }
+
+    private fun turnWriter(target: DrinkTurnTarget): suspend (DrinkEntry) -> String = { saved ->
+        container.chat.writeDrinkTurn(target.chat, target.daily, saved, target.chosenTime, ZonedDateTime.now())
     }
 
     fun deleteDrink(entry: DrinkEntry) = act { container.drinks.delete(entry) }

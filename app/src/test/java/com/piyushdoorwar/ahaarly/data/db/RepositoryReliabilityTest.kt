@@ -433,6 +433,45 @@ class RepositoryReliabilityTest {
         assertEquals(4, dao.messages("chat").size)
     }
 
+    @Test fun `DH-46 DH-47 DH-48 a sheet drink stores one drink and one local turn, once`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val water = DrinkEntry("00000000-0000-4000-8000-0000000000d1", date.toString(), time, 0, "Water", true, 250.0)
+        // The + menu writes into the open chat; other entry points into the drink's default day chat.
+        for ((index, open) in listOf("open-chat" to "open-chat", null to "day:$date").withIndex()) {
+            val drink = water.copy(id = water.id.dropLast(1) + index)
+            val turn: suspend (DrinkEntry) -> String =
+                { chat.writeDrinkTurn(open.first, null, it, java.time.LocalTime.of(12, 0), now) }
+            repeat(2) { drinks.save(drink, turn) }
+            val messages = dao.messages(open.second)
+            assertEquals(listOf("user", "assistant"), messages.map { it.role })
+            assertEquals("250 mL Water at 12:00", messages.first().text)
+            assertNull(messages.last().text)
+            assertNull(messages.last().ai_model)
+            assertTrue(messages.last().isDrinkTurnReply())
+            assertFalse(messages.last().isReportableAiReply())
+            assertEquals(messages.last().id, db.drinkDao().entry(drink.id)?.proposalMessageId)
+            assertEquals(1, db.drinkDao().proposal(messages.last().id).size)
+        }
+        assertEquals(date.toString(), dao.conversation("day:$date")?.daily_date)
+        assertEquals(2, db.drinkDao().all().size)
+        assertEquals(2, db.backupDao().messages().count { it.isDrinkTurnReply() })
+        val saved = requireNotNull(db.drinkDao().entry(water.id.dropLast(1) + 0))
+        assertTrue("proposalMessageId" in com.piyushdoorwar.ahaarly.data.drive.drinkSyncRow(saved))
+        drinks.delete(saved)
+        assertEquals(2, dao.messages("open-chat").size)
+    }
+
+    @Test fun `DH-47 a turn that cannot be written stores neither the drink nor a message`() = runBlocking {
+        val drink = DrinkEntry("00000000-0000-4000-8000-0000000000d2", date.toString(), time, 0, "Water", true, 250.0)
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { drinks.save(drink, { error("no turn") }) }
+        }
+        assertTrue(db.drinkDao().all().isEmpty())
+        assertEquals(0, health.hydration.size)
+    }
+
     @Test fun `LR-05 catalog prefill creates only a local label proposal after explicit quantity`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val store = PhotoStore(context)

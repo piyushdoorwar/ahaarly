@@ -391,13 +391,16 @@ class MainActivity : ComponentActivity() {
                         currentRoute == "profile_targets") profileLeave = { goToTab(tab) }
                     else goToTab(tab)
                 }
-                // DH-31: a reminder tap opens Add drink on the Dashboard, Water preselected.
+                // DH-31, DH-45: a reminder tap opens today's chat with Add drink over it, Water preselected.
                 val addDrinkRequested by openAddDrink.collectAsStateWithLifecycle()
-                LaunchedEffect(addDrinkRequested) {
-                    if (addDrinkRequested) {
+                val dayAction by day.action.collectAsStateWithLifecycle()
+                LaunchedEffect(addDrinkRequested, dayAction.busy) {
+                    // The chat cannot be switched while an action runs; wait for it to finish.
+                    if (addDrinkRequested && !dayAction.busy) {
                         openAddDrink.value = false
-                        goToTab(AppTab.DASHBOARD)
-                        dashboard.requestAddDrink()
+                        day.openToday()
+                        day.requestAddWater()
+                        goToTab(AppTab.CHAT)
                     }
                 }
                 // DH-28: asked once, in context, after a saved drink; never at onboarding.
@@ -459,6 +462,11 @@ class MainActivity : ComponentActivity() {
                         BackHandler(enabled = backToLog != null) { backToLog?.invoke() }
                         DayScreen(
                             day, updates,
+                            drinkSheet = { chatId, daily, close ->
+                                val today by day.today.collectAsStateWithLifecycle()
+                                com.piyushdoorwar.ahaarly.ui.dashboard.ChatDrinkSheet(dashboard, chatId, daily, today,
+                                    java.time.ZoneId.systemDefault(), preferences, close)
+                            },
                             openSettings = {
                                 // NV-06: Settings opened from chat sits inside the Profile tab.
                                 goToTab(AppTab.PROFILE)

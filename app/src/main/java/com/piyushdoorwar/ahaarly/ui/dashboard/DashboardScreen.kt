@@ -341,7 +341,7 @@ internal fun DashboardScreen(
                             val status = health.statuses[DashboardSource.HYDRATION] ?: SourceStatus.UNCHECKED
                             Box(Modifier.growsIntoPage("dashboard:hydration")) { // LK-75
                             HydrationCard(point, status, openProfile, onDetails = { openDetail(DashboardSource.HYDRATION) },
-                                addDrink = { DrinkQuickAdd(vm, today, today, zone, settings, iconOnly = true, openOnRequest = true) }) {
+                                addDrink = { DrinkQuickAdd(vm, today, today, zone, settings, iconOnly = true) }) {
                                 connectionIcon(DashboardSource.HYDRATION)
                             }
                             }

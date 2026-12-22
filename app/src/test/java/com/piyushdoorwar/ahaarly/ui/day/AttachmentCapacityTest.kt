@@ -29,4 +29,11 @@ class AttachmentCapacityTest {
             assertFalse(attachmentCapacity(PhotoPolicy.MAX_ATTACHMENTS, barcode, false).canOpen)
         }
     }
+
+    @Test fun `DH-44 Add water stays available at the photo limit`() {
+        val full = attachmentCapacity(PhotoPolicy.MAX_ATTACHMENTS, hasBarcode = false, hasWater = true)
+        assertTrue(full.canOpen)
+        assertFalse(full.canAddPhoto)
+        assertFalse(attachmentCapacity(0, hasBarcode = false, enabled = false, hasWater = true).canOpen)
+    }
 }

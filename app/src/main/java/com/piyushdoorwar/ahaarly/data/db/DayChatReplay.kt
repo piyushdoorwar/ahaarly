@@ -5,6 +5,7 @@ import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.barcode.PhotoProductLookup
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
+import com.piyushdoorwar.ahaarly.core.dashboard.DrinkTurn
 import com.piyushdoorwar.ahaarly.core.chat.MealPlanning
 import com.piyushdoorwar.ahaarly.core.chat.PhotoReplay
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
@@ -250,6 +251,9 @@ internal fun ChatMessage.localDoneLine(): String? =
 /** A local turn that carries a proposal card: a scanned barcode or a chosen food (BC-09, MP-73). */
 internal fun ChatMessage.isLocalProposalReply(): Boolean = isLocalBarcodeReply() || isLocalChosenFoodReply()
 internal fun ChatMessage.isLocalHelp(): Boolean = role == "assistant" && api_content == "[]"
+/** DH-46: the wordless local reply to a drink saved in the Add drink sheet. */
+internal fun ChatMessage.isDrinkTurnReply(): Boolean =
+    role == "assistant" && text == null && DrinkTurn.TOOL_ID_PREFIX in api_content
 /** RP-01: quick entries, Log again copies (FU-04) and local help were not written by AI. */
 internal fun ChatMessage.isReportableAiReply(): Boolean = role == "assistant" && !isQuickReply() &&
-    !isLocalProposalReply() && !isLocalHelp() && !isCopiedReply()
+    !isLocalProposalReply() && !isLocalHelp() && !isCopiedReply() && !isDrinkTurnReply()

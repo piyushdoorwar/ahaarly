@@ -58,6 +58,7 @@ import com.piyushdoorwar.ahaarly.core.proposal.activeLabelProblems
 import com.piyushdoorwar.ahaarly.core.proposal.labelProblems
 import com.piyushdoorwar.ahaarly.core.proposal.labelAssociationIssue
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
+import com.piyushdoorwar.ahaarly.core.dashboard.DrinkTurn
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
@@ -209,6 +210,39 @@ class DayChatRepository internal constructor(
             dao.touchConversation(chat, at + 1)
         }
         return rows
+    }
+
+    /**
+     * DH-46, DH-47: the local turn for a drink saved in the Add drink sheet. [chat] is the open chat
+     * for the + menu; null uses the default chat of the drink's food day. Call it inside the drink's
+     * transaction. Returns the reply's message id, which links the drink to the turn (DH-48).
+     */
+    internal suspend fun writeDrinkTurn(chat: String?, daily: LocalDate?, drink: DrinkEntry,
+        chosenTime: LocalTime?, now: ZonedDateTime): String = db.withTransaction {
+        val chatId = chat ?: "day:${drink.date}"
+        val chatDay = if (chat == null) LocalDate.parse(drink.date) else daily
+        val at = now.toInstant().toEpochMilli()
+        val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+        val history = dao.messages(chatId).filterNot { it.awaiting_reply || it.api_content == "[]" }
+        val previous = history.lastOrNull()
+        val text = DrinkTurn.text(drink.label, drink.volumeMl, chosenTime)
+        val userBlocks = JsonArray(resultsFor(previous) + resolvedProposalContext(history, previous?.id) +
+            RequestPlan.userText(day, now, text))
+        val assistant = RecordIds.new()
+        val assistantBlocks = JsonArray(listOf(buildJsonObject {
+            put("type", "tool_use")
+            put("id", DrinkTurn.TOOL_ID_PREFIX + assistant.replace("-", ""))
+            put("name", RequestPlan.PROPOSAL_TOOL)
+            put("input", DrinkTurn.input(drink.label, drink.plainWater, drink.volumeMl, drink.date))
+        }))
+        dao.insertConversation(Conversation(chatId, chatDay?.toString(), at, at, "New chat"))
+        dao.insert(ChatMessage(RecordIds.new(), day.toString(), "user", text,
+            api_content = userBlocks.toString(), created_at = at, chat_id = chatId))
+        dao.insert(ChatMessage(assistant, day.toString(), "assistant", null,
+            api_content = assistantBlocks.toString(), created_at = at + 1, chat_id = chatId))
+        dao.titleConversation(chatId, drink.label)
+        dao.touchConversation(chatId, at + 1)
+        assistant
     }
 
     /**

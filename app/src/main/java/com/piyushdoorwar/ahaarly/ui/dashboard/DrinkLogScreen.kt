@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
+import com.piyushdoorwar.ahaarly.core.dashboard.DrinkTurn
 import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.MealType
@@ -117,27 +118,26 @@ private enum class DrinkType {
 internal fun DrinkQuickAdd(
     vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
     iconOnly: Boolean = false,
-    /** DH-31: the Dashboard's Add drink also opens for a water reminder tap. */
-    openOnRequest: Boolean = false,
 ) {
     var add by rememberSaveable(date.toString()) { mutableStateOf(false) }
     val action by vm.action.collectAsStateWithLifecycle()
     val open = { vm.clearError(); add = true }
-    if (openOnRequest) {
-        val requested by vm.addDrinkRequest.collectAsStateWithLifecycle()
-        androidx.compose.runtime.LaunchedEffect(requested) {
-            if (requested) {
-                vm.consumeAddDrinkRequest()
-                open()
-            }
-        }
-    }
     if (iconOnly) TooltipIconButton(AppIcons.add, "Add drink", enabled = !action.busy, onClick = open)
     else PrimaryButton(onClick = open, enabled = !action.busy) {
         Icon(painterResource(AppIcons.add), null, Modifier.size(18.dp))
         Text("Add drink", Modifier.padding(start = AhaarlySpacing.s))
     }
     if (add) DrinkEditor(vm, date, today, zone, settings, null) { add = false }
+}
+
+/** DH-44, DH-45: the Add drink sheet over a food chat; the drink's turn goes into that chat. */
+@Composable
+internal fun ChatDrinkSheet(
+    vm: DashboardViewModel, chat: String, daily: LocalDate?, today: LocalDate, zone: ZoneId, settings: Settings?,
+    close: () -> Unit,
+) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.clearError() }
+    DrinkEditor(vm, daily ?: today, today, zone, settings, null, chat = chat, daily = daily, close = close)
 }
 
 @Composable
@@ -216,7 +216,7 @@ private fun DrinkEntry.loggedTime(): String =
 @Composable
 private fun DrinkEditor(
     vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
-    original: DrinkEntry?, close: () -> Unit,
+    original: DrinkEntry?, chat: String? = null, daily: LocalDate? = null, close: () -> Unit,
 ) {
     val action by vm.action.collectAsStateWithLifecycle()
     val id = rememberSaveable(original?.id) { original?.id ?: RecordIds.new() }
@@ -311,7 +311,9 @@ private fun DrinkEditor(
                     displayName, type == DrinkType.WATER, requireNotNull(volume), original?.foodEntryId,
                     original?.proposalMessageId, syncVersion = original?.syncVersion ?: 1)
                 attemptedSave = true
-                vm.saveDrink(row, parsedBottle.takeIf { choosingBottle && rememberBottle }, close)
+                val turn = if (original != null) null else DrinkTurnTarget(chat, daily,
+                    DrinkTurn.chosenTime(parsedTime, requireNotNull(parsedDate), today, now.atZone(zone).toLocalTime()))
+                vm.saveDrink(row, parsedBottle.takeIf { choosingBottle && rememberBottle }, turn, close)
             }) { Text(if (attemptedSave && action.savingLocally) "Saving…" else "Save") }
         },
         dismissButton = { TextButton(onClick = close, enabled = !action.busy) { Text("Cancel") } },

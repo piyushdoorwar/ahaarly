@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.components.listRowTextInset
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.format.Numbers
+import com.piyushdoorwar.ahaarly.core.dashboard.DrinkTurn
+import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
@@ -82,6 +84,22 @@ internal fun loggedOutcomes(
     return LoggedOutcomes(foods, drinks.filter { (it.isLoggedDrink() || it.status == DRINK_DELETING) && it.id !in folded }, other)
 }
 
+/**
+ * DH-46, DH-48: the drink rows of a drink turn. A drink that no longer exists shows as removed, from
+ * what the turn recorded. An edit is "Updated drink", also after a restore that resets the version.
+ */
+internal fun drinkTurnRows(message: ChatMessage, rows: List<DrinkEntry>): List<DrinkEntry> {
+    val snapshot = DrinkTurn.snapshot(message.api_content)
+    val current = rows.filter { it.isLoggedDrink() || it.status == DRINK_DELETING }.map { row ->
+        val changed = snapshot != null && (row.label != snapshot.label || row.volumeMl != snapshot.volumeMl ||
+            row.date != snapshot.date)
+        if (changed && row.syncVersion == 1L) row.copy(syncVersion = 2) else row
+    }
+    if (current.isNotEmpty() || snapshot == null) return current
+    return listOf(DrinkEntry("removed:${message.id}", snapshot.date, message.created_at, 0, snapshot.label, false,
+        snapshot.volumeMl, proposalMessageId = message.id, status = DRINK_DELETING))
+}
+
 /** OC-08: the muted second line for a drink linked to a food entry from an earlier turn. */
 internal fun linkedFoodLine(drink: DrinkEntry, food: FoodEntry?): String? {
     food ?: return null
@@ -121,6 +139,8 @@ internal fun TurnOutcomes(
     busy: Boolean, retry: (List<String>, List<String>) -> Unit, allowNutrition: () -> Unit,
     saveFeedback: SaveFeedbackEvent? = null,
     photo: java.io.File? = null,
+    /** DH-46: set for a drink turn, so a drink on another food day shows its date. */
+    chatDay: java.time.LocalDate? = null,
     actionRow: @Composable (Int) -> Unit,
 ) {
     val (foods, drinks, other) = outcomes
@@ -159,10 +179,11 @@ internal fun TurnOutcomes(
                 if (foods.isNotEmpty() || index > 0) ReceiptDivider()
                 val linkedFood = drink.foodEntryId?.let(foodById)
                 val kind = drink.outcomeKind()
+                val otherDay = chatDay?.let { DrinkTurn.otherDay(drink.date, it) }
                 OutcomeRow(AppIcons.drink, kind.title, savedLocally = true,
-                    description = hydrationOutcomeDescription(drink, linkedFood, kind),
+                    description = hydrationOutcomeDescription(drink, linkedFood, kind) + otherDay?.let { ", $it" }.orEmpty(),
                     saveFeedback = saveFeedback.takeIf { foods.isEmpty() && index == 0 }) {
-                    OutcomeItem("${drink.label} · ${Numbers.withUnit(drink.volumeMl, "mL")}")
+                    OutcomeItem("${drink.label} · ${Numbers.withUnit(drink.volumeMl, "mL")}" + otherDay?.let { " · $it" }.orEmpty())
                     (if (kind == DrinkOutcomeKind.REMOVED) linkedFood?.let { "The Food log entry stays" } else linkedFoodLine(drink, linkedFood))?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium) }
                 }
                 if (hasMixedResult) ReceiptStatus(drinkSyncs[index].filter { it.status == ActivityStatus.FAILED },

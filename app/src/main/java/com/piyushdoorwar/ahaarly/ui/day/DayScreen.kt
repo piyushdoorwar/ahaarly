@@ -67,6 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
 import com.piyushdoorwar.ahaarly.data.db.isQuickReply
+import com.piyushdoorwar.ahaarly.data.db.isDrinkTurnReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalProposalReply
 import com.piyushdoorwar.ahaarly.data.db.localDoneLine
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
@@ -199,6 +200,8 @@ fun DayScreen(
     creditBalance: Long? = null,
     creditsRing: CreditsRing = creditsRing(null),
     openCredits: () -> Unit = openAiSetup,
+    /** DH-44: the Add drink sheet for the open chat. */
+    drinkSheet: @Composable (chat: String, daily: LocalDate?, close: () -> Unit) -> Unit = { _, _, _ -> },
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
@@ -207,11 +210,20 @@ fun DayScreen(
     val today by vm.today.collectAsStateWithLifecycle()
     val openFoodLog = { openFoodLogFor((chat.daily ?: today).toString()) }
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
-    var chosenFood by remember(chat.id) { mutableStateOf<ChosenFoodStart?>(null) }
+    var choosingFood by remember(chat.id) { mutableStateOf(false) }
+    var addingWater by rememberSaveable(chat.id) { mutableStateOf(false) }
+    val waterRequested by vm.addWaterRequest.collectAsStateWithLifecycle()
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
     var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
     val barcodeReviews = remember(chat.id) { mutableStateMapOf<String, BarcodeReviewDraft>() }
     var webContributionReview by remember(chat.id) { mutableStateOf(false) }
+    // DH-45: a reminder tap opens the sheet over today's default chat.
+    LaunchedEffect(waterRequested, chat.id, today) {
+        if (waterRequested && chat.daily == today) {
+            vm.consumeAddWaterRequest()
+            addingWater = true
+        }
+    }
     LifecycleResumeEffect(today) {
         vm.showDay(today)
         onPauseOrDispose { vm.hideDay(today) }
@@ -254,7 +266,7 @@ fun DayScreen(
         message.id in choices || message.text != null || message.image_paths != null || message.awaiting_reply ||
             entries.any { it.proposal_message_id == message.id } || drinksByMessage[message.id].orEmpty().any {
                 it.status == DRINK_PROPOSED || it.isLoggedDrink() || it.status == DRINK_DELETING
-            } || content.actions.any { it.message_id == message.id }
+            } || content.actions.any { it.message_id == message.id } || message.isDrinkTurnReply()
     }
     val entrances = remember(chat.id) { TurnEntrances(System.currentTimeMillis()) }
     val mealTurns = remember(messages) { messages.map { MealPhoto.Turn(it.role, it.imagePaths()) } }
@@ -573,8 +585,11 @@ fun DayScreen(
                         }
                         val savedCardSummary = receiptDetails.values.firstNotNullOfOrNull { it?.savedFood?.let(::savedFoodCardText) }
                         val knownStatuses = setOf("proposed", "confirmed", "sync_failed", "synced", EDIT_APPLIED, "pending_delete", "discarded", "removed")
+                        // DH-46, DH-48: a drink turn's card follows the drink, or says it was removed.
+                        val drinkTurn = message.isDrinkTurnReply()
                         val outcomes = loggedOutcomes(saved, edits,
-                            drinksByMessage[message.id].orEmpty().filter { it.isLoggedDrink() || it.status == DRINK_DELETING }, receiptDrinks,
+                            if (drinkTurn) drinkTurnRows(message, drinksByMessage[message.id].orEmpty())
+                            else drinksByMessage[message.id].orEmpty().filter { it.isLoggedDrink() || it.status == DRINK_DELETING }, receiptDrinks,
                             other = byMessage[message.id].orEmpty().filter { it.status !in knownStatuses }.map { it.name })
                         val asked = choices[message.id]
                         val reported = messageActions.any { it.type == REPORT_MARKER }
@@ -659,7 +674,8 @@ fun DayScreen(
                             val renderedReceipts: @Composable () -> Unit = {
                                 TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, { id -> entries.firstOrNull { it.id == id } }, action.busy, vm::retryTurnSync,
                                     requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second,
-                                    photo = mealPhoto) { receiptIndex ->
+                                    photo = mealPhoto,
+                                    chatDay = if (drinkTurn) chat.daily ?: LocalDate.parse(message.date) else null) { receiptIndex ->
                                     if (receiptIndex >= receipts.size) {
                                         val product = packagedOutcomes[receiptIndex - receipts.size]
                                         val row = product.entry
@@ -828,9 +844,8 @@ fun DayScreen(
                 }
             }
             }
-            chosenFood?.let { start ->
-                ChosenFoodFlow(start, chat.daily ?: today, savedFoods, vm, action.busy) { chosenFood = null }
-            }
+            if (choosingFood) ChosenFoodFlow(chat.daily ?: today, savedFoods, vm, action.busy) { choosingFood = false }
+            if (addingWater) drinkSheet(chat.id, chat.daily) { addingWater = false }
             val labelEditor by vm.labelEditor.collectAsStateWithLifecycle()
             labelEditor?.takeIf { it.chatId == chat.id && it.draft == draft }?.let { editor ->
                 LocalLabelEditorDialog(editor, action.busy, action.error, vm::dismissLabelEditor,
@@ -861,8 +876,8 @@ fun DayScreen(
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 barcodeFlowActive = barcodeOpen || barcodeMatch != null || labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
-                onSelectFood = { chosenFood = ChosenFoodStart.SAVED },
-                onEnterManually = { chosenFood = ChosenFoodStart.MANUAL },
+                onSelectFood = { choosingFood = true },
+                onAddWater = { followLatest = true; addingWater = true },
                 focusRequester = composerFocus, canStopReply = action.canStopReply,
                 creditBalance = creditBalance,
                 onViewCredits = openAiSetup,

@@ -27,6 +27,7 @@ import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
+import com.piyushdoorwar.ahaarly.data.db.isDrinkTurnReply
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.isCopiedReply
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
@@ -249,7 +250,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     val content = _selected.flatMapLatest { chat ->
         combine(dao.observeMessages(chat.id), dao.observeChatEntries(chat.id), dao.observeActions(chat.id),
             container.database.drinkDao().observeChat(chat.id)) { messages, entries, actions, drinks ->
-            DayContent(chat.id, messages, entries, actions, drinks, loaded = true)
+            // DH-48: the message flow can arrive before the drink flow; reread so a new turn never reads as removed.
+            val linked = drinks.mapNotNullTo(mutableSetOf(), DrinkEntry::proposalMessageId)
+            val late = messages.filter { it.isDrinkTurnReply() && it.id !in linked }
+                .flatMap { container.database.drinkDao().proposal(it.id) }
+            DayContent(chat.id, messages, entries, actions, drinks + late, loaded = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DayContent(_selected.value.id))
 
@@ -299,6 +304,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         _selected.value = ChatSelection(RecordIds.new(), openRevision = _selected.value.openRevision + 1)
         _action.value = ChatAction()
     }
+
+    /** DH-45: a water reminder tap waits here until today's chat is showing. */
+    private val _addWaterRequest = MutableStateFlow(false)
+    val addWaterRequest = _addWaterRequest.asStateFlow()
+    fun requestAddWater() { _addWaterRequest.value = true }
+    fun consumeAddWaterRequest() { _addWaterRequest.value = false }
 
     fun openToday() {
         if (_action.value.busy) return
@@ -411,7 +422,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    /** MP-73: Select food and Enter manually post a local chat turn; the proposal card is the review. */
+    /** MP-73: Select food posts a local chat turn; the proposal card is the review. */
     internal fun addChosenFood(row: FoodEntry, onSaved: () -> Unit) {
         val chat = _selected.value
         runAction(status = "Adding to chat…") {
@@ -1221,7 +1232,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun manualFood(ref: FoodReference, day: LocalDate, amount: Double, unit: String) =
         manualEntry(ref.food, ref.id, day, amount, unit, MealType.UNKNOWN, null)
 
-    fun newManualEntry(day: LocalDate): FoodEntry = unreviewedEntry(day, 1.0, "serving", MealType.UNKNOWN, null)
 
     fun manualEntry(
         food: MyFood, savedId: String?, day: LocalDate, amount: Double, unit: String, meal: MealType, time: LocalTime?,
