@@ -20,6 +20,11 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
 - Select **Health Connect checking**, then open Dashboard. Check that local totals appear
   immediately and the header icons settle without moving the other actions. Switch to
   **Health Connect unavailable** to try the unavailable icon and its explanation.
+- Food sources (spec 15): send `I had oat crunch cookies` for an invented Ahaarly catalog row,
+  `I had a peak bar` to be asked which one, `I had millet puffs` for the web search card (**Search** or
+  **Not now**), or `I had ragi wafers` to search and then **Scan barcode**, which a page without one needs
+  before the product is shared. Review rows show where their values came from. Switch **Connections** to
+  **Catalog unavailable** for an estimate from memory, or **Offline** with a card open.
 - Send `I drank a coke` to get a choice card, pick a size and select **Send**.
 - Send `Open the dashboard` or `Scan a barcode` to open that screen from chat.
 - In My Foods, open **Barcode → Look up barcode**, then **Scan unknown barcode**. Choose **Photograph the

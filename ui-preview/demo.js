@@ -134,6 +134,98 @@ const PreviewDemo = (() => {
 
   const samplePhoto = "assets/demo-meal.webp";
   const unknownBarcode = "9999999999994";
+  // LT-07..LT-20: invented catalog rows and cited pages, values per 100 g. The preview never calls either.
+  const chatCatalog = [
+    { match: /\boat crunch\b/, name: "Oat Crunch Cookies", brand: "Example Mills", size: "150 g", code: "08901234500019", version: 1, serving: 30,
+      kcal: 460, p: 7, c: 66, f: 18, fiber: 5, ingredients: "Oats, wheat flour, sugar, milk solids" },
+    { match: /\bpeak bar choco\b/, group: /\bpeak bar\b/, name: "Peak Bar Choco", brand: "Example Foods", size: "40 g", code: "08901234500026", version: 2,
+      kcal: 410, p: 25, c: 45, f: 14, fiber: 8, ingredients: "Soy protein, dates, cocoa" },
+    { match: /\bpeak bar almond\b/, group: /\bpeak bar\b/, name: "Peak Bar Almond", brand: "Example Foods", size: "40 g", code: "08901234500033", version: 1,
+      kcal: 430, p: 24, c: 40, f: 19, fiber: 9, ingredients: "Soy protein, dates, almonds" }
+  ];
+  const chatWebPages = [
+    { match: /\bmillet puffs\b/, name: "Millet Puffs", brand: "Example Snacks", size: "60 g", code: "04006381333931",
+      url: "https://brand.example.com/millet-puffs", kcal: 440, p: 9, c: 68, f: 15, fiber: 6 },
+    { match: /\bragi wafers\b/, name: "Ragi Wafers", brand: "Example Snacks", size: "75 g", code: "",
+      url: "https://shop.example.com/ragi-wafers", kcal: 480, p: 8, c: 64, f: 21, fiber: 4 }
+  ];
+  const webSearchCardText = query => "Search the web for " + query + "? This uses about 1 credit.";
+  // LT-10: the review row's badge.
+  const sourceBadge = food => ({ web: "Web", catalog: "Ahaarly catalog" + (food.catalogVersion ? " v" + food.catalogVersion : ""),
+    my_food: "My Foods", knowledge: "Estimated from memory", label: "Read from label", user: "Your numbers" })[food.basis]
+    || (food.source === "my_food" || food.myFoodId != null ? "My Foods" : null);
+  const reference = row => ({ name: row.name, brand: row.brand, size: row.size, amount: 100, unit: "g",
+    kcal: row.kcal, p: row.p, c: row.c, f: row.f, fiber: row.fiber });
+  const amountOf = (input, row) => {
+    const weighed = input.match(/(\d+(?:\.\d+)?)\s*g\b/);
+    return weighed ? Number(weighed[1]) : row.serving || Number.parseFloat(row.size);
+  };
+  // LT-09 and LT-12a: the row eaten, carrying the exact per-100 values it will be saved with.
+  function packagedRow(row, amount, extra, saved) {
+    return { ...scaleFood(reference(row), amount, "g"), ...extra, capture: { food: { ...reference(row), ...saved }, pageCode: row.code || "" } };
+  }
+  const catalogFoodRow = (row, amount, at) => packagedRow(row, amount,
+    { ...at, source: "claude", basis: "catalog", catalogVersion: row.version, ingredients: row.ingredients },
+    { source: "label_photo", code: row.code, ingredients: row.ingredients });
+  // LT-07: saved food, then catalog, then memory, then (asked first) the web. Null: not a packaged fixture.
+  function packagedReply(input, state, at, mode) {
+    const variants = chatCatalog.filter(row => row.match.test(input) || row.group?.test(input));
+    const page = chatWebPages.find(row => row.match.test(input));
+    if (!variants.length && !page) return null;
+    const named = variants.find(row => row.match.test(input)) || (variants.length === 1 ? variants[0] : null);
+    const wanted = named || page;
+    const saved = wanted && state.foods.find(food => food.name === wanted.name && food.brand === wanted.brand);
+    if (saved) return { steps: ["Checked your saved foods"], savedFoodId: saved.id, proposal: { drinks: [], foods: [
+      { ...scaleFood(saved, amountOf(input, wanted), "g"), id: undefined, myFoodId: saved.id, ...at, source: "my_food", basis: "my_food" }] } };
+    if (variants.length) {
+      // LT-20: a failed search is silent to me; Claude carries on with its own estimate.
+      if (mode === "catalog-unavailable") {
+        const row = named || variants[0];
+        return { text: "Here’s my estimate from memory. Check the portions before saving.", proposal: { drinks: [], foods: [
+          { ...scaleFood(reference(row), amountOf(input, row), "g"), ...at, source: "claude", basis: "knowledge" }] } };
+      }
+      // LT-08: several close matches are asked about, never picked silently.
+      if (!named) return { steps: ["Checked the Ahaarly catalog"], choice: { question: "Which one did you have?", multi: false,
+        options: variants.map(row => ({ label: row.name + " " + row.size, value: row.code })) } };
+      return { steps: ["Checked the Ahaarly catalog"], text: "Here are the catalog’s values. Check the portion before saving.",
+        proposal: { drinks: [], foods: [catalogFoodRow(named, amountOf(input, named), at)] } };
+    }
+    // LT-12: nothing runs before Search.
+    return { steps: ["Checked the Ahaarly catalog"], webSearch: { query: page.brand + " " + page.name.toLowerCase(), state: "ready",
+      page: chatWebPages.indexOf(page), amount: amountOf(input, page), at } };
+  }
+  function webSearchReply(card, searched) {
+    const row = chatWebPages[card.page];
+    if (!searched) return { text: "No search ran. Here’s my estimate from memory. Check the values before saving.", proposal: { drinks: [], foods: [
+      { ...scaleFood(reference(row), card.amount, "g"), ...card.at, source: "claude", basis: "knowledge" }] } };
+    return { text: "I found this on a cited page. Check it before saving.", proposal: { drinks: [], foods: [
+      packagedRow(row, card.amount, { ...card.at, source: "web_search", basis: "web", sourceUrl: row.url },
+        { source: "web_search", sourceUrl: row.url, code: row.code })] } };
+  }
+  const sameSavedFood = (a, b) => Boolean(a.code && a.code === b.code) ||
+    ["name", "brand", "size"].every(key => (a[key] || "") === (b[key] || ""));
+  // PK-19, LT-12a: what saving does for a row's capture. Changed values are saved as typed and are not shared.
+  function capturedSave(row, library, settings) {
+    const capture = row.capture;
+    if (!capture || capture.skip || !packagedSaveDefault(settings)) return null;
+    const printed = scaleFood(capture.food, row.amount, row.unit);
+    const changed = ["name", "brand"].some(key => row[key] !== capture.food[key]) ||
+      ["kcal", "p", "c", "f"].some(key => Math.abs(Number(row[key]) - Number(printed[key])) > 0.05);
+    const ratio = 100 / Number(row.amount);
+    const food = changed ? { ...capture.food, name: row.name, brand: row.brand, source: "manual", sourceUrl: undefined,
+      ...Object.fromEntries(["kcal", "p", "c", "f", "fiber"].map(key => [key, Number(row[key] || 0) * ratio])) } : { ...capture.food };
+    if (library.some(saved => sameSavedFood(saved, food))) return { food: null, outcome: { state: "matched", name: food.name } };
+    const shared = food.source === "web_search" && Boolean(food.code) && settings?.shareCatalogProducts !== false;
+    if (shared) food.catalogShare = "pending";
+    return { food, outcome: { state: "created", name: food.name, share: shared ? "queued" : null } };
+  }
+  // PK-07: the quiet line under a row that will be saved.
+  function captureStatus(row, library, settings) {
+    if (!row.capture) return "";
+    if (row.capture.skip) return "Will not save to My Foods";
+    if (!packagedSaveDefault(settings)) return "Automatic My Foods saving is off; save from the receipt if needed";
+    return library.some(saved => sameSavedFood(saved, row.capture.food)) ? "Already in My Foods" : "Will be saved to My Foods";
+  }
   // LR-05 fixture only: accepted label data and separately matched catalog identity.
   const labelSample = "assets/demo-label.svg";
   const secondLabelSample = "assets/demo-label-second.svg";
@@ -823,7 +915,7 @@ const PreviewDemo = (() => {
     return !following && canScrollForward && surfaceFocused;
   }
 
-  function responseTo(text, photos, chat, state, targetId) {
+  function responseTo(text, photos, chat, state, targetId, mode) {
     const input = text.toLowerCase();
     const defaultDate = chat.date || today;
     const explicitDate = input.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
@@ -891,6 +983,8 @@ const PreviewDemo = (() => {
         ? "Your food log for this day has " + logged.length + " entries, totaling " + number(sum(logged, "kcal")) + " kcal and " + number(sum(logged, "p")) + " g protein."
         : "Try a bowl of dal with roti and plain curd. Adjust the portions to your appetite and goals." };
     }
+    const packaged = packagedReply(input, state, { date, time, meal }, mode);
+    if (packaged) return packaged;
     const weighed = input.match(/\b(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/);
     const matchingName = state.foods.filter(food => input.includes(food.name.toLowerCase()));
     let selectedFood;
@@ -939,7 +1033,7 @@ const PreviewDemo = (() => {
       const match = input.match(new RegExp("(\\d+(?:\\.\\d+)?|one|two|three)\\s*(?:bowls? of |pieces? of )?" + name));
       const quantity = match ? ({ one: 1, two: 2, three: 3 }[match[1]] || Number(match[1])) : f.amount;
       return isPositive(quantity) ? [{ ...scaleFood(f, quantity, f.unit), id: undefined, date, time, meal,
-        source: saved ? "my_food" : "claude", low: !saved && name === "curd" }] : [];
+        source: saved ? "my_food" : "claude", basis: saved ? "my_food" : "knowledge", low: !saved && name === "curd" }] : [];
     });
     if (/\boats\b/.test(input)) {
       const quantity = Number(input.match(/(\d+(?:\.\d+)?)\s*g\b/)?.[1]) || 40;
@@ -965,7 +1059,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages };
 })();

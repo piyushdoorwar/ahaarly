@@ -1130,13 +1130,22 @@ function block(d) {
   }
 }
 
+function sourceLink(url) {
+  const link = el("a", "official-link", url);
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
 function reviewTable(d) {
   const columns = V.nutrients.filter(([key]) => d.foods.some(food => food[key] != null));
   const header = add(el("tr"), ["Item / meal", ...columns.map(([, name, unit]) => name + " (" + unit + ")")].map(label => el("th", "", label)));
   const rows = d.foods.map((f, index) => add(el("tr"), [
     add(el("td"), [act("row nowrap", "Edit " + f.name, d.pending ? null : ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }],
       [V.foodSourceIcon(f) && labelIcon(V.foodSourceIcon(f)), f.name]),
-      add(el("div", "muted row nowrap"), [labelIcon(V.mealIcon(f.meal)), el("span", "", f.meal)])]),
+      add(el("div", "muted row nowrap"), [labelIcon(V.mealIcon(f.meal)), el("span", "", f.meal)]),
+      V.sourceBadge(f) && el("div", "t label muted", V.sourceBadge(f)),
+      f.basis === "web" && f.sourceUrl && sourceLink(f.sourceUrl)]),
     columns.map(([key, label, , max]) => {
       const after = f[key] == null ? "—" : V.number(f[key]);
       const invalid = V.reviewNutrientInvalid(f,key,max);
@@ -1922,12 +1931,12 @@ function reply(chat, message) {
       return;
     }
     const result = responseTo(message.savedFoodRequest || message.correction || message.text,
-      message.photos || (message.photo ? [message.photo] : []), chat, state, message.targetId);
+      message.photos || (message.photo ? [message.photo] : []), chat, state, message.targetId, mode);
     if (result.supersedes) {
       result.supersedes.proposal.resolution = "superseded";
       delete result.supersedes;
     }
-    if (result.proposal?.foods?.length) result.steps = result.proposal.foods.map(food =>
+    if (result.proposal?.foods?.length && !result.steps) result.steps = result.proposal.foods.map(food =>
       food.source === "my_food" ? "Checked your saved foods" : "Read your food log");
     finishReply(chat.messages, message, result);
     addUsage("Chat", hasPhotos);
@@ -2020,6 +2029,8 @@ function send(answer) {
   // SK-45: sending a later message closes an open choice card.
   for (const earlier of messages) {
     if (earlier.choice && !earlier.choice.answer) Object.assign(earlier.choice, { answer: [], typed: true });
+    // LT-16: a new message while the search card waits counts as Not now.
+    if (earlier.webSearch?.state === "ready") earlier.webSearch.state = "dismissed";
   }
   messages.push(message);
   resumeDayFollow();
@@ -2028,6 +2039,25 @@ function send(answer) {
     return;
   }
   reply(day(), message);
+}
+// LT-12: Search runs once; the reply then carries the cited row. Not now answers from memory, free.
+function answerWebSearch(index, searched) {
+  const chat = day(), card = chat.messages[index]?.webSearch;
+  if (ui.busy || card?.state !== "ready") return;
+  if (searched && ui.mode === "offline") return;
+  if (!V.hasUsableCredits(ui)) { open("noCredits"); return; }
+  card.state = searched ? "done" : "dismissed";
+  const message = { role: "user", text: searched ? "Search the web" : "Not now", date: V.today,
+    time: new Date().toTimeString().slice(0, 5), unanswered: true };
+  chat.messages.push(message);
+  resumeDayFollow();
+  simulate("chat", online => {
+    if (!online) { message.failure = "network"; return; }
+    if (searched) addUsage("Chat");
+    finishReply(chat.messages, message, V.webSearchReply(card, searched));
+    addUsage("Chat");
+  }, chat);
+  ui.busy.message = message;
 }
 function setNutrients(food, base, changes) {
   for (const [key, label, , max] of V.nutrients) {
@@ -2060,8 +2090,15 @@ function saveReview(source, index, shareWeb = false) {
   const writesNutrition = state.settings.nutrition && !ui.busy;
   const saved = { foods: [], drinks: [], edits: [] };
   const foodIds = [];
+  const packagedOutcomes = [];
   for (const [foodIndex, food] of pending.foods.entries()) {
-    const { before, ...values } = food;
+    const { before, capture, ...values } = food;
+    const packaged = before ? null : V.capturedSave(food, state.foods, state.settings);
+    if (packaged?.food) upsert(state.foods, packaged.food);
+    if (packaged) {
+      packagedOutcomes.push(packaged.outcome);
+      values.myFoodId = state.foods.find(f => f.name === packaged.outcome.name && f.brand === values.brand)?.id;
+    }
     const item = { ...values, version: (values.version || 0) + 1, synced: false, syncError: "Health Connect permission not granted" };
     if (pending.planLink) item.fixturePlanLink = {...pending.planLink};
     upsert(state.foodLog, item);
@@ -2092,6 +2129,7 @@ function saveReview(source, index, shareWeb = false) {
   const count = written.length + saved.drinks.length;
   if (source === "chat") {
     message.saved = saved;
+    if (packagedOutcomes.length) message.packagedOutcomes = packagedOutcomes;
     delete message.proposal;
     const foodKey = food => V.folded([food.name, food.brand, food.size].filter(Boolean).join(" "));
     const seen = new Set(chat.messages.flatMap(turn => (turn.suggestions || []).map(suggestion => suggestion.key)));
@@ -2100,7 +2138,7 @@ function saveReview(source, index, shareWeb = false) {
       const food = state.foodLog.find(item => item.id === id);
       const key = foodKey(food);
       const repeats = state.foodLog.filter(item => V.folded(item.name) === V.folded(food.name)).length;
-      if (food.source === "my_food" || seen.has(key) || savedKeys.has(key) ||
+      if (food.source === "my_food" || food.myFoodId != null || seen.has(key) || savedKeys.has(key) ||
           !V.coreNutrients.slice(0, 4).every(([nutrient]) => food[nutrient] != null) ||
           (!value(food.brand) && repeats < 3)) return [];
       seen.add(key);
@@ -3147,6 +3185,31 @@ function dispatch(action) {
     case "reviewSuggestedFood": prepareFixtureFoodReview(a,b,false); break;
     case "saveEntryFood": beginFromEntry(state.foodLog.find(food => food.id === a)); break;
     case "saveProposedFood": beginFromEntry(proposalAt(day(), a)?.foods[b]); break;
+    case "searchWeb": answerWebSearch(a, true); break;
+    case "declineWeb": answerWebSearch(a, false); break;
+    case "skipCapture": {
+      const food = proposalAt(day(), a)?.foods[b];
+      if (food?.capture) food.capture.skip = true;
+      break;
+    }
+    case "webBarcode": {
+      const food = proposalAt(day(), a)?.foods[b];
+      if (food?.capture) open("webBarcode", { message: a, index: b, name: food.name });
+      break;
+    }
+    case "sampleWebBarcode": m.draft.code = "8901234500040"; break;
+    case "confirmWebBarcode": {
+      const food = proposalAt(day(), data.message)?.foods[data.index];
+      const code = canonicalBarcode(value(draft.code));
+      if (!food?.capture) { m.error = "This review changed. Close and reopen it."; break; }
+      if (!code || state.foods.some(f => f.code === code)) {
+        m.error = "Couldn't attach this barcode. Check the number; it may belong to another saved food.";
+        break;
+      }
+      food.capture.food.code = code;
+      close(true);
+      break;
+    }
     case "pickChoice": {
       const message = (replace ? ui.foodMessages : day().messages)[a];
       if (!message?.choice || message.choice.answer) break;

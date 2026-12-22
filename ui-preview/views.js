@@ -512,7 +512,12 @@ const Ahaarly = (() => {
       proposal.copiedFrom && row("nowrap copied-from", node("inlineIcon", { name: "copy" }), t("Copied from " + dateLabel(proposal.copiedFrom), "label", "muted")),
       proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
         !stale && !readonly && fluidLine(proposal, i, index, busy, s),
-        f.source !== "my_food" && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food")]),
+        f.source !== "my_food" && !f.capture && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food"),
+        // PK-07, LT-12a: what saving will do, and the pack's barcode when the page showed none.
+        f.capture && !stale && !readonly && col(t(D.captureStatus(f, s.foods, s.settings), "label", "muted"),
+          !f.capture.skip && row("", f.capture.food.source === "web_search" && !f.capture.food.code &&
+              button("Scan barcode", busy ? null : ["webBarcode", index, i], "text"),
+            D.packagedSaveDefault(s.settings) && button("Don't save", busy ? null : ["skipCapture", index, i], "text")))]),
       // Spec 14: a proposed drink shows its date only when it differs from the chat's food day.
       proposal.drinks.map((d, i) => d.foodIndex != null && proposal.foods[d.foodIndex] && !readonly ? null : link(d.name, [number(d.amount) + " mL", d.date && d.date !== (s.chats.find(c => c.id === s.dayChat)?.date || today) && dateLabel(d.date)].filter(Boolean).join(" · "),
         busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }), "", "drink")),
@@ -940,6 +945,14 @@ const Ahaarly = (() => {
           node("choiceSend", { reason, reasonId: `choice-${editor ? "food" : "day"}-${index}-send-reason`,
             action: reason ? null : ["sendChoice", index, editor] })));
   }
+  // LT-12, LT-16: the query that will be sent, then Search or Not now, once.
+  function webSearchPrompt(search, index, busy, ui) {
+    const offline = ui?.mode === "offline";
+    return col(t(D.webSearchCardText(search.query), "bodyMedium"),
+      search.state === "ready" && offline && t("You are offline", "label", "muted"),
+      search.state === "ready" && row("", button("Search", busy || offline ? null : ["searchWeb", index]),
+        button("Not now", busy ? null : ["declineWeb", index], "text")));
+  }
   // MP-26 / LK-24/26/27: only durable fixture state may say Logged or Review pending.
   // MP-35 / RSI-07: only persisted terminal states can report an outcome.
   function avoidedFoodFeedback(name, state, busy, targeted, dismissing, error = "") {
@@ -1002,6 +1015,7 @@ const Ahaarly = (() => {
           ["auth", "no_credits"].includes(m.failure) && button("Open Credits", busy ? null : go("credits"), "text"))),
       m.proposal && estimate(m.proposal, index, busy, s),
       m.choice && choiceCard(m.choice, index, busy, editor),
+      !editor && m.webSearch && webSearchPrompt(m.webSearch, index, busy, ui),
       !editor && m.mealPlanFixture && mealPlanFixture(m.mealPlanFixture),
       !editor && m.avoidedFoodOffer && avoidedFoodFixture(m.avoidedFoodOffer, index, ui, s),
       turnOutcomes(m, index, s, ui, busy),
@@ -2111,6 +2125,12 @@ const Ahaarly = (() => {
           selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
           node("reviewSaveFooter", {reason, pending, source: data.source, message: data.message})], "sheet");
       }
+      case "webBarcode": return modal("Attach barcode", [
+        t("Confirm that this barcode belongs to " + data.name + ". Existing nutrition values will not change."),
+        field("Barcode number", "code", draft.code ?? ""),
+        button("Use sample barcode", ["sampleWebBarcode"], "text"),
+        selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
+        row("", button("Confirm barcode", ["confirmWebBarcode"]), cancel())]);
       case "editItem": {
         const source = (data.proposal ? proposal?.foods[data.index] : data.review ? ui.review?.foods[data.index] : s.foodLog.find(f => f.id === data.id));
         const f = { ...(source || roti), ...draft };
