@@ -24,9 +24,14 @@ object DrinkTurn {
     private val clock = DateTimeFormatter.ofPattern("HH:mm")
     private val day = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
-    /** DH-46: the time the user chose, or null when it is now. An earlier day always has a chosen time. */
-    fun chosenTime(typed: LocalTime?, drinkDay: LocalDate, today: LocalDate, now: LocalTime): LocalTime? =
-        typed?.takeIf { drinkDay != today || it.hour != now.hour || it.minute != now.minute }
+    /**
+     * DH-46: the time the user chose, or null when it is now: the minute of saving or the minute the
+     * sheet [opened]. An earlier day always has a chosen time.
+     */
+    fun chosenTime(typed: LocalTime?, drinkDay: LocalDate, today: LocalDate, now: LocalTime,
+        opened: LocalTime = now): LocalTime? = typed?.takeIf { time ->
+        drinkDay != today || listOf(now, opened).none { it.hour == time.hour && it.minute == time.minute }
+    }
 
     fun text(label: String, volumeMl: Double, chosenTime: LocalTime?): String =
         "${Numbers.withUnit(volumeMl, "mL")} $label" + chosenTime?.let { " at ${it.format(clock)}" }.orEmpty()

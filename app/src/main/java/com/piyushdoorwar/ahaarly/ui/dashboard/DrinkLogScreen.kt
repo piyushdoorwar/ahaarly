@@ -220,6 +220,7 @@ private fun DrinkEditor(
 ) {
     val action by vm.action.collectAsStateWithLifecycle()
     val id = rememberSaveable(original?.id) { original?.id ?: RecordIds.new() }
+    val openedAt = rememberSaveable(original?.id) { LocalTime.now(zone).toString() }
     var attemptedSave by remember(id) { mutableStateOf(false) }
     var type by remember(original) { mutableStateOf(when {
         original == null || original.plainWater -> DrinkType.WATER
@@ -312,7 +313,8 @@ private fun DrinkEditor(
                     original?.proposalMessageId, syncVersion = original?.syncVersion ?: 1)
                 attemptedSave = true
                 val turn = if (original != null) null else DrinkTurnTarget(chat, daily,
-                    DrinkTurn.chosenTime(parsedTime, requireNotNull(parsedDate), today, now.atZone(zone).toLocalTime()))
+                    DrinkTurn.chosenTime(parsedTime, requireNotNull(parsedDate), today, now.atZone(zone).toLocalTime(),
+                        LocalTime.parse(openedAt)))
                 vm.saveDrink(row, parsedBottle.takeIf { choosingBottle && rememberBottle }, turn, close)
             }) { Text(if (attemptedSave && action.savingLocally) "Saving…" else "Save") }
         },

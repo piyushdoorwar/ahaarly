@@ -21,6 +21,7 @@ class DrinkTurnTest {
         assertNull(DrinkTurn.chosenTime(LocalTime.of(15, 7), day, day, now))
         assertEquals(LocalTime.of(14, 0), DrinkTurn.chosenTime(LocalTime.of(14, 0), day, day, now))
         assertEquals(LocalTime.of(15, 7), DrinkTurn.chosenTime(LocalTime.of(15, 7), day.minusDays(1), day, now))
+        assertNull(DrinkTurn.chosenTime(LocalTime.of(15, 6), day, day, now, LocalTime.of(15, 6, 50)))
     }
 
     @Test fun `DH-46 the item line adds the date only for another food day`() {
