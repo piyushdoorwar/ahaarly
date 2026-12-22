@@ -87,3 +87,23 @@ class AllergenCheckTest {
         assertTrue(all.none { Regex("\\b(safe|free)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) })
     }
 }
+
+class IngredientTextTest {
+    @Test fun `AW-05 a two line list with milk solids on the second line warns`() {
+        val text = IngredientText.fromTranscript("Biscuit\nIngredients: wheat flour, sugar,\nmilk solids, salt\nNutrition per 100 g\nEnergy 450 kcal")!!
+        assertEquals("wheat flour, sugar, milk solids, salt", text)
+        assertTrue(AllergenCheck.check(setOf("milk"), "", AllergenFood("Biscuit", ingredients = listOf(text), packaged = true)).warns)
+    }
+
+    @Test fun `AW-05 statements elsewhere in the transcript are kept`() {
+        assertEquals("oats\nContains: nut\nMay contain milk",
+            IngredientText.fromTranscript("Ingredients: oats\nNet weight 200 g\nContains: nut\nMay contain milk"))
+        assertEquals(null, IngredientText.fromTranscript("Energy 100 kcal"))
+    }
+
+    @Test fun `AW-06 a factory statement alone is not a list`() {
+        val report = AllergenCheck.check(setOf("fish"), "", AllergenFood("Bar",
+            ingredients = listOf("Manufactured in a facility that processes milk"), packaged = true))
+        assertEquals(listOf(AllergenCheck.NOT_CHECKED), report.lines.map { it.text })
+    }
+}

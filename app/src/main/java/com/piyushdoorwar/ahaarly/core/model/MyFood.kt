@@ -32,6 +32,8 @@ data class MyFood(
     val sourceUrl: String? = null,
     /** MF-19: Counts in hydration. On, Off, or Not set (null); never changes nutrients. */
     val counts_in_hydration: Boolean? = null,
+    /** AW-13: the printed ingredients and allergen statements, up to 5,000 characters. Text only, never a verdict. */
+    val ingredients: String? = null,
 ) {
     fun issues(): List<String> = buildList {
         if (name.isNullOrBlank()) add("Name")

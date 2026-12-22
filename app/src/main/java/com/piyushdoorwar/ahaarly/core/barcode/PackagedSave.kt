@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.core.barcode
 
+import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
@@ -30,7 +31,8 @@ internal data class PackagedSave(val food: MyFood, val missing: List<String>, va
             val food = MyFood(name = capture.name?.value, brand = capture.brand?.value, size = capture.packSize?.value,
                 portion = ref?.amount, unit = ref?.unit, equivalent_amount = ref?.equivalent?.amount,
                 equivalent_unit = ref?.equivalent?.basis?.unit, nutrients = label.values().mapValues { it.value * factor },
-                barcode = capture.barcode?.value, source = MyFoodSource.LABEL_PHOTO)
+                barcode = capture.barcode?.value, source = MyFoodSource.LABEL_PHOTO,
+                ingredients = IngredientText.join(label.ingredients))
             return PackagedSave(food, capture.missingToSave(), barcodeFromPhoto = capture.barcode != null, labelReader = labelReader)
         }
     }

@@ -47,6 +47,7 @@ import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
+import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
 import com.piyushdoorwar.ahaarly.core.proposal.activeLabelProblems
 import com.piyushdoorwar.ahaarly.core.proposal.labelProblems
 import com.piyushdoorwar.ahaarly.core.proposal.labelAssociationIssue
@@ -130,7 +131,7 @@ class DayChatRepository(
                     "Not supplied: " + missing.joinToString { NutrientCatalog[it]?.label ?: it } + ". Stored as zero.",
                 source = if (food.saved == null) "manual" else "my_food", my_food_id = food.saved?.id,
                 proposal_message_id = assistant, created_at = at, updated_at = at,
-                product_size = food.saved?.food?.size)
+                product_size = food.saved?.food?.size, ingredients = food.saved?.food?.ingredients)
         }
         val waterDrinks = if (read.complete) read.items.filterIsInstance<QuickItem.Water>().map {
             val consumedAt = it.loggedAt(foodDay, now)
@@ -776,7 +777,8 @@ class DayChatRepository(
             outcome = evaluate(reply, history, day, sentAt, library, settings, equivalentOffers::add,
                 product, withheld.isNotEmpty() || waiting.apiImagePaths().any { photos.file(it).isFile },
                 if (withheld.isNotEmpty() && !releasedLabel) "claude_text" else "claude_image",
-                reads.values.mapNotNull { it?.reading?.capture })
+                reads.values.mapNotNull { it?.reading?.capture },
+                IngredientText.join(*reads.values.map { it?.text?.let(IngredientText::fromTranscript) }.toTypedArray()))
             val planCall = calls.singleOrNull()?.takeIf { it.isTool(MealPlanning.PLAN_TOOL) }
             if (planCall != null) {
                 val parsed = MealPlanning.parse(requireNotNull(planCall["input"]).toString())
@@ -924,6 +926,7 @@ class DayChatRepository(
         library: List<FoodReference>, settings: Settings, onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
         photoProduct: PhotoProductLookup?, hasLabelPhoto: Boolean, labelReader: String,
         activeCaptures: List<com.piyushdoorwar.ahaarly.core.barcode.ProductCapture>,
+        photoIngredients: String? = null,
     ): TurnOutcome {
         val blocks = reply.blocks.map { it.jsonObject }
         val assistantId = RecordIds.new()
@@ -974,7 +977,10 @@ class DayChatRepository(
             }
             val resolvedEntry = if (item.replacesEntryId == null) item.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
                 else resolveEdit(item, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
-            val entry = resolvedEntry.first
+            // AW-05: the photo's own text counts only for the one product it can be assigned to.
+            val entry = resolvedEntry.first?.let { row ->
+                if (items.size != 1) row else row.copy(ingredients = IngredientText.join(row.ingredients, photoIngredients))
+            }
             val label = item.label
             if (entry != null && label != null) {
                 // PK-06: compare with the actual resolved entry (including saved-food scaling).
@@ -998,7 +1004,7 @@ class DayChatRepository(
                     packaged += packagedSaveAction(entry.id, assistantId, PackagedSave.fromLabel(label, barcode, labelReader))
                 }
             }
-            resolvedEntry
+            entry to resolvedEntry.second
         }
         resolved.mapNotNullTo(errors) { it.second }
         val linkedFoods = mutableSetOf<String>()
@@ -1081,6 +1087,7 @@ class DayChatRepository(
             eaten_at = if (keepTime) original.eaten_at else row.eaten_at,
             eaten_at_offset = if (keepTime) original.eaten_at_offset else row.eaten_at_offset,
             brand = row.brand ?: original.brand, product_size = row.product_size ?: original.product_size,
+            ingredients = row.ingredients ?: original.ingredients,
             note = row.note ?: original.note,
             source = original.sourceAfterClaudeEdit(row),
             my_food_id = row.my_food_id ?: original.my_food_id,
@@ -1187,6 +1194,7 @@ class DayChatRepository(
             source = if (saved != null) "my_food" else "claude", my_food_id = ref?.id,
             proposal_message_id = messageId, created_at = now.toInstant().toEpochMilli(),
             updated_at = now.toInstant().toEpochMilli(), product_size = saved?.size ?: size,
+            ingredients = IngredientText.join(saved?.ingredients, label?.ingredients),
         ) to null
     }
 }

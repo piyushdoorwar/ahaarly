@@ -62,7 +62,7 @@ class EntrySyncRepository internal constructor(
                     check(NutritionRules.violations(row.foodItem()).isEmpty())
                     val edit = edits[row.id]
                     if (edit == null) {
-                        val confirmed = row.copy(status = "confirmed", updated_at = now)
+                        val confirmed = row.copy(status = "confirmed", updated_at = now, ingredients = null)
                         if (autoSave) packagedApproval(confirmed) else confirmed
                     }
                     else {
@@ -86,7 +86,7 @@ class EntrySyncRepository internal constructor(
     suspend fun approveNew(row: FoodEntry, zone: ZoneId, canRead: (LocalDate) -> Boolean,
         onLocalSaved: suspend () -> Unit = {}) = mutex.withLock {
         check(NutritionRules.violations(row.foodItem()).isEmpty())
-        val confirmed = row.copy(status = "confirmed")
+        val confirmed = row.copy(status = "confirmed", ingredients = null)
         dao.insertEntries(listOf(confirmed))
         onLocalSaved()
         sync(listOf(confirmed), zone, canRead)

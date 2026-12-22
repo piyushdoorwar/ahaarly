@@ -31,6 +31,7 @@ import com.piyushdoorwar.ahaarly.data.db.promptVersionMigration
 import com.piyushdoorwar.ahaarly.data.db.replyFailureMigration
 import com.piyushdoorwar.ahaarly.data.db.syncOutboxCallback
 import com.piyushdoorwar.ahaarly.data.db.syncOutboxMigration
+import com.piyushdoorwar.ahaarly.data.db.ingredientsMigration
 import com.piyushdoorwar.ahaarly.data.db.usageCreditsMigration
 import com.piyushdoorwar.ahaarly.data.db.usageRouteMigration
 import com.piyushdoorwar.ahaarly.data.drive.DriveBackup
@@ -104,7 +105,7 @@ class AppContainer internal constructor(
                 conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
                 usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app),
                 promptVersionMigration(app), syncOutboxMigration(app), myFoodCatalogMigration(app),
-                usageCreditsMigration(app),
+                usageCreditsMigration(app), ingredientsMigration(app),
             ).addCallback(syncOutboxCallback(app)).build()
     }
     val photos by lazy { PhotoStore(app) }

@@ -157,9 +157,10 @@ object AllergenCheck {
 
     private fun parse(text: String): Parsed {
         val sentences = tokens(text)
-        // AW-06: a "Contains" statement or precaution alone is not a list.
+        // AW-06: a "Contains" statement or precaution alone is not a list. One that follows list items is.
         val hasList = sentences.any { sentence ->
-            !startsStatement(sentence) && precautionStart(sentence) != 0 && negationStart(sentence) != 0
+            val qualifier = listOf(precautionStart(sentence), negationStart(sentence)).filter { it >= 0 }.minOrNull()
+            !startsStatement(sentence) && (qualifier == null || sentence.take(qualifier + 1).any { it.phraseBreakBefore })
         }
         return Parsed(text, sentences, hasList, readable(text))
     }
@@ -228,6 +229,7 @@ object AllergenCheck {
 
     /** "Contains: ..." or "Allergen information: contains ...". */
     private fun startsStatement(sentence: List<Token>): Boolean {
+        if (sentence.first().word in setOf("allergen", "allergens", "allergy")) return true
         val at = sentence.indexOfFirst { it.word == "contains" }
         if (at < 0 || sentence.getOrNull(at + 1)?.word == "no") return false
         val before = sentence.take(at).map { it.word }
