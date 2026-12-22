@@ -650,6 +650,7 @@ internal static partial class HostedAiProxyEndpoints
                 if (toolsEl.ValueKind != JsonValueKind.Array)
                     return (null, "invalid_tools");
 
+                var chatSearchTools = 0;
                 foreach (var tool in toolsEl.EnumerateArray())
                 {
                     if (tool.ValueKind != JsonValueKind.Object)
@@ -673,7 +674,9 @@ internal static partial class HostedAiProxyEndpoints
                         }
                         // LT-15: a chat web search states its limit, and it is one use.
                         if (purpose == "chat_web_search" && !(tool.TryGetProperty("max_uses", out var uses) &&
-                            uses.ValueKind == JsonValueKind.Number && uses.TryGetInt32(out var limit) && limit == 1))
+                            uses.ValueKind == JsonValueKind.Number && uses.TryGetInt32(out var limit) && limit == 1 &&
+                            // Two tools of one use each are two searches.
+                            ++chatSearchTools == 1))
                         {
                             return (null, "invalid_search_limit");
                         }
