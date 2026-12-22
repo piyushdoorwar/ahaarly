@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.lookup.sourceBadge
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenFood
 import com.piyushdoorwar.ahaarly.core.allergen.allergenFood
@@ -430,6 +431,10 @@ fun ReviewSheet(
                                         Icon(painterResource(record.meal.icon()), null, Modifier.size(16.dp), tint = colors.muted)
                                         Text(record.meal.label, style = MaterialTheme.typography.labelMedium)
                                     }
+                                    // LT-10: where this row's numbers came from.
+                                    sourceBadge(rows[i].basis, rows[i].catalog_version, rows[i].my_food_id)?.let {
+                                        Text(it, style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                                    }
                                 }
                                 nutrients.forEach { nutrient ->
                                     val value = record.nutrients[nutrient.key]
@@ -681,7 +686,9 @@ fun FoodEditor(
                             val raw = values[key].orEmpty()
                             raw != initial && raw.nonNegative() != initial.nonNegative()
                         }
-                        if (onReviewSave != null) onReviewSave(edited, changed) else onSave(edited)
+                        // LT-10: numbers I typed are mine, whatever filled them before.
+                        val sourced = if (changed.isEmpty()) edited else edited.copy(basis = "user", catalog_version = null)
+                        if (onReviewSave != null) onReviewSave(sourced, changed) else onSave(sourced)
                     }) { Text(if (busy) progress ?: "Working…" else if (creating) "Add to chat" else "Apply") }
                     TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
                 }

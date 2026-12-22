@@ -49,3 +49,12 @@ class CatalogChatTest {
         assertEquals("catalog" to "8900000000011", item.basis to item.catalogBarcode)
     }
 }
+
+class SourceBadgeTest {
+    @Test fun `LT-10 every basis has its badge`() {
+        assertEquals(listOf("Ahaarly catalog v3", "My Foods", "Estimated from memory", "Read from label", "Your numbers"),
+            listOf("catalog", "my_food", "knowledge", "label", "user").map { sourceBadge(it, 3, null) })
+        assertEquals("My Foods", sourceBadge(null, null, "id"))
+        assertNull(sourceBadge(null, null, null))
+    }
+}

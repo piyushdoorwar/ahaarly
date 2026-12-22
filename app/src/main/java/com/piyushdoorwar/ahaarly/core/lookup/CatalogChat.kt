@@ -57,3 +57,13 @@ object CatalogChat {
         return per100.mapValues { it.value * factor }
     }
 }
+
+/** LT-10: the review row's source badge; null for rows made without one (quick entry, a scan). */
+fun sourceBadge(basis: String?, catalogVersion: Int?, myFoodId: String?): String? = when (basis) {
+    "catalog" -> "Ahaarly catalog" + catalogVersion?.let { " v$it" }.orEmpty()
+    "my_food" -> "My Foods"
+    "knowledge" -> "Estimated from memory"
+    "label" -> "Read from label"
+    "user" -> "Your numbers"
+    else -> "My Foods".takeIf { myFoodId != null }
+}
