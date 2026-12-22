@@ -1,6 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
+import com.piyushdoorwar.ahaarly.core.allergen.asAllergenFood
+import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
+import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
+import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -108,6 +113,10 @@ internal fun FoodDetailPage(
             FoodIdentity(food, onRecheck?.let { action ->
                 { modalFocus.capture(recheckOpener, editOpener); action() }
             }, Modifier.focusRequester(recheckOpener))
+            // AW-12, AW-15: the saved food's own page warns too.
+            val allergens = AllergenCheck.check(LocalFoodPreferences.current, food.asAllergenFood())
+            AllergenLines(allergens, food.name.orEmpty())
+            if (allergens.dishUnmatched) AllergenDishNote()
             FoodLabelInsights(food)
             if (showBarcodeNudge && onAddBarcode != null) BarcodeNudgeLine("Add barcode", true,
                 { modalFocus.capture(nudgeOpener, editOpener); onAddBarcode() }, onDismissBarcodeNudge,

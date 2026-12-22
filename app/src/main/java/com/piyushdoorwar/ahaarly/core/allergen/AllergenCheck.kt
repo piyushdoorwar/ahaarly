@@ -118,7 +118,7 @@ object AllergenCheck {
     private data class Match(val kind: Kind, val written: String, val generic: Boolean)
 
     private fun line(target: Target, texts: List<Parsed>, names: List<Parsed>): String? {
-        val inText = texts.flatMap { matches(target, it, name = false) }
+        val inText = texts.flatMap { matches(target, it, name = false) + wrapped(target, it) }
         val contains = inText.filter { it.kind == Kind.LIST || it.kind == Kind.STATEMENT }
         val a = target.label
         if (contains.isNotEmpty()) {
@@ -134,6 +134,12 @@ object AllergenCheck {
         if (named.isNotEmpty()) return "Looks like $a, one of your allergies (name: ${words(named)})"
         return null
     }
+
+    /** AW-07: a listed phrase split over two lines, such as "sulphur\ndioxide". Only ever adds a match. */
+    private fun wrapped(target: Target, text: Parsed): List<Match> = if ('\n' !in text.original) emptyList()
+        else matches(target, parse(text.original.replace('\n', ' ')), name = false).filter { match ->
+            ' ' in match.written && match.written !in text.original
+        }
 
     private fun words(matches: List<Match>): String {
         val distinct = matches.map { it.written }.distinctBy { it.lowercase() }

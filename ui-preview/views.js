@@ -1534,6 +1534,7 @@ const Ahaarly = (() => {
               icon("refresh", "Re-check catalog", ui.busy ? null : ["recheckBarcode", f.id], true)
             ])
           ]),
+          allergenNotes(allergenReport(s, f), f.name),
           insightAccess(sx,f,"saved"),
           ui.data?.barcodeMatch && t("This barcode is already in My Foods.", "bodyMedium", "muted"),
           macroSplit(f), facts(f),

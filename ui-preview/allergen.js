@@ -152,7 +152,10 @@ const PreviewAllergen = (() => {
   };
   const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
   function line(target, texts, names) {
-    const inText = texts.flatMap(x => matches(target, x, false));
+    // AW-07: a listed phrase split over two lines. Only ever adds a match.
+    const wrapped = x => !x.original.includes("\n") ? [] : matches(target, parse(x.original.replace(/\n/g, " ")), false)
+      .filter(m => m.written.includes(" ") && !x.original.includes(m.written));
+    const inText = texts.flatMap(x => [...matches(target, x, false), ...wrapped(x)]);
     const contains = inText.filter(m => m.kind === "list" || m.kind === "statement");
     const a = target.label;
     if (contains.length) {
