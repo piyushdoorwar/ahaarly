@@ -89,8 +89,8 @@ businesses only.
   looks for a barcode in the label photo on the device (ML Kit, BC-02 formats) and
   records the result for the draft (SC-18).
   **Web search** is the fallback when I cannot photograph the label: Claude searches only
-  after a miss in steps 1 and 2, the app says it is about to search, and with my own API
-  key the search is billed to my key. A web result can be contributed only when it cites
+  after a miss in steps 1 and 2, the app says it is about to search, and the search costs
+  credits (spec 24). A web result can be contributed only when it cites
   the page it came from (the brand's site or a retailer listing). Check how the current
   Anthropic SDK exposes web search before building this; do not rely on memory.
   Use a separate single-request search with `web_search_20250305` (max 3 uses),
@@ -356,7 +356,9 @@ products in bulk costs no Ahaarly AI tokens.
 ## Catalog search for chat (approved 2026-12-20, not built)
 
 The food chat can search the approved catalog by name (LT-07, LT-08). The endpoint is for
-that and must not become a way to copy the catalog.
+that and must not become a way to copy the catalog. Note 2026-12-22: the path named below is
+already used by the nutrition discovery search ([34](34-label-insights.md)); see FS-Q1 and
+FS-Q2 in [open questions](open-questions.md) before building.
 
 - SC-28 **`POST /api/v1/catalog/search`.** A signed-in session on an active account (`401`/`403`
   as GA-03), JSON body `{"query": "..."}` (a POST so the food name stays out of URLs and

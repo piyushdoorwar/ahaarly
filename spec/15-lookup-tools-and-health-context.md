@@ -1,6 +1,6 @@
 # 15 Lookup tools and health context
 
-Status: Approved (previous requirements built; spec 33 learning integration planned). Previous status: Built
+Status: Approved (previous requirements built; food search in chat, LT-07..LT-21, approved, not built: build notes added 2026-12-22, FS-Q1 and FS-Q3 open; spec 33 learning integration planned). Previous status: Built
 
 Claude gets data when it asks for it, instead of in every request. The same mechanism
 lets it read my body and activity data from Health Connect, so it can answer questions
@@ -97,7 +97,7 @@ These requirements govern the saved-food context in
   `source_url`). Amended 2026-12-20: web values from chat may be
   contributed as catalog drafts (LT-12a). **Not now**, no result or an error returns to Claude, which then answers with its
   best estimate marked as such or asks the user. The cost shown comes from the rate card
-  (HA-21, HA-175). *(test)*
+  (HA-21). *(test)*
 - LT-12a **Chat web results are contributed as drafts.** A food read from a cited page in chat
   (`basis: "web"`) is sent to the review queue as a draft with `source: web_search` and the
   page URL (SC-07), because the user's credit already bought the data and every draft is
@@ -134,6 +134,60 @@ These requirements govern the saved-food context in
   Ahaarly's catalog search, and PK-20 gains that a food found through a web search in chat is
   shared for review like a label-read one (LT-12a), and the Terms review (TM-05) before the tag. Architecture
   impact (ARCH-01): see [27](27-shared-food-catalog.md) SC-30.
+
+### Build readiness (checked 2026-12-22)
+
+State of the code on this date: the phone tools `search_catalog` and `request_web_search` do
+not exist; the hosted AI proxy allows neither tool nor the purpose `chat_web_search` (HA-11);
+`POST /api/v1/catalog/search` **already exists** and is the paged nutrition discovery search
+of [34](34-label-insights.md), not SC-28 (FS-Q1). The strict `propose_food_entries` schema
+has 14 of the 16 union-typed parameters CL-05c allows; the two nullable fields of LT-10 take
+it to 16, so nothing else nullable can be added, and only the live check (CL-05f) proves the
+API accepts it. LT-12's web search runs on the fast tier, as the barcode search does.
+
+Nothing above changes an approved decision. The lines below fill gaps; each **Default** is
+the operator's to overrule.
+
+- LT-15 **Server first.** The API is deployed before the app that uses it: the proxy allows
+  the client tools `search_catalog` and `request_web_search` and the purpose
+  `chat_web_search`, and for that purpose allows the server tool `web_search` with at most
+  one use, refusing a larger or missing limit with `400`. The catalog search of SC-28 and
+  SC-29 is live at the path FS-Q1 settles. *(test: each refusal)*
+- LT-16 **The search card.** It is stored with the turn and survives a restart; nothing runs
+  on restart. **Search** and **Not now** work once. **Default:** sending a new message or
+  pressing Stop while it waits counts as **Not now**. Offline, **Search** is off with "You
+  are offline". Out of credits, the daily limit or paused AI show the existing hosted AI
+  messages and the card stays. `request_web_search` does not count against the 4 lookups
+  (**Default**; one per message already limits it). The card is read by TalkBack with the
+  full query and wraps at 200% font size. *(test)*
+- LT-17 **Scope.** **Default:** food chat only, not the My Foods chat or the planner chat.
+  `basis` is required on `items`, not on `drinks`; a drink row follows the item it is linked
+  to (DH-35). Quick entry, saved-food local replies, barcode scan and on-device label
+  reading make no catalog search. *(test)*
+- LT-18 **Only what was returned.** A `catalog_barcode` must be one that `search_catalog` or
+  the known-product context (PK-05) returned in the conversation's replayed history, and a
+  `source_url` must be the page the web search returned; otherwise the call is rejected with
+  an SK-02 error. Catalog scaling takes g, kg, mL, L, the printed serving or the pack; any
+  other unit is rejected with a request for grams or millilitres. *(test)*
+- LT-19 **Allergens ([45](45-allergen-warnings.md), when both are built).** The SC-14 row of
+  LT-09 brings `ingredients`, which stays with the proposal row (AW-13) and is checked on the
+  review table; `search_catalog` results carry none, and Claude receives no warning. Web and
+  from-memory items have no ingredient text: a packaged one says "Allergens not checked",
+  and names are still matched. *(test)*
+- LT-20 **Failure wording.** A catalog search that fails is silent to the user and reaches
+  Claude as "catalog unavailable"; the status line clears. A failed LT-09 fetch adds no row
+  and Claude says in its own words what it did instead. *(test)*
+- LT-21 **Acceptance (black box).** With invented catalog rows: a saved food is used without
+  a catalog search; a branded food not saved shows **Ahaarly catalog** with the catalog's
+  numbers; "2 rotis" makes no lookup; an unknown packaged food shows the card and spends
+  nothing on **Not now**; **Search** adds a **Web** row with its link; with sharing off no
+  draft is sent; airplane mode after the reply leaves the review usable.
+
+**Impact.** Terms: the LT-13 Privacy Policy sentence and PK-20 addition, then the TM-05
+review. Data safety: re-check at build whether the food-name query needs more than the
+existing app functionality rows (it is not stored, SC-29). Health Connect: none. Architecture
+(ARCH-01): the SC-30 flow plus the chat web search through the proxy; diagrams change with
+the build.
 
 ## Saved-food context
 

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-22 Food search in chat checked for build (LT-15..LT-21)
+
+- **No approved behaviour changed.** Gaps filled: server deploy order and proxy limits, the
+  search card's states, food chat only, barcodes and links must come from a tool result,
+  and how rows feed allergen warnings. Stale `HA-175` reference and own-API-key wording fixed.
+- **Contradictions are questions, not edits:** the search route already in use (FS-Q1), no
+  limit on discovery (FS-Q2), `basis` without a label or typed value (FS-Q3), the credit
+  wording (FS-Q4), two sharing rules for web results (FS-Q5).
+- Terms impact: as LT-13. Architecture (ARCH-01): as SC-30, at build.
+
 ## 2026-12-22 Allergen warnings from word lists (spec 45), not built, not in v0.27.0
 
 - **Warn from fixed lists on the phone; never say safe; never block.** The operator approved
