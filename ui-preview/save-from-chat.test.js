@@ -26,7 +26,7 @@ test("MF-18 PK-10 the gap editor asks for the gaps first and blocks Save until t
   const text = JSON.stringify(drawn());
   assert.ok(text.includes("Missing details: brand, pack size"));
   assert.ok(text.indexOf('"brand"') < text.indexOf('"name"'));
-  assert.ok(!text.includes("Scan barcode"));
+  assert.ok(text.includes("Scan barcode (optional)"));
   assert.equal(footer().reason, "Complete the brand, pack size before saving.");
   Object.assign(ui.modal.draft, { brand: "Example Foods", size: "60 g" });
   assert.equal(footer().reason, "");

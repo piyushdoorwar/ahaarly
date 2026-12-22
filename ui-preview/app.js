@@ -2102,7 +2102,10 @@ function saveReview(source, index, shareWeb = false) {
     if (packaged) {
       outcome = {...packaged.outcome};
       packagedOutcomes.push(outcome);
-      values.myFoodId = state.foods.find(f => f.name === packaged.outcome.name && f.brand === values.brand)?.id;
+      // PK-09/PK-10: only a saved or matched food is linked; an incomplete or ambiguous one is not.
+      if (["created", "matched", "different"].includes(outcome.state))
+        values.myFoodId = outcome.savedId ?? state.foods.find(f => f.name === outcome.name && f.brand === values.brand)?.id;
+      if (outcome.state === "different") values.captureDifferent = true;
     }
     const item = { ...values, version: (values.version || 0) + 1, synced: false, syncError: "Health Connect permission not granted" };
     if (pending.planLink) item.fixturePlanLink = {...pending.planLink};
@@ -2264,10 +2267,16 @@ function entryFoodDraft(source, input = "") {
     amount: portion === unit ? reference : 1, equivalent: portion === unit ? undefined : reference,
     equivalentUnit: portion === unit ? undefined : unit };
 }
+// PK-09: the saved food stays as it is until this comparison is saved.
+function openSavedComparison(food, existing, entryId, replace = false) {
+  open("foodEditor", { id: existing.id, food: { ...food, id: existing.id }, compare: true, entryId }, replace);
+}
 function beginFromEntry(source, origin = {}) {
   if (!source) { notify("This item is no longer available."); return; }
   const offer = V.captureSaveOffer(source, state.foods);
   if (offer?.saved) { notify("Already in My Foods"); return; }
+  if (offer?.ambiguous) { notify("Several saved foods match; review them in My Foods"); return; }
+  if (offer?.existing) { openSavedComparison(offer.food, offer.existing, source.id); return; }
   if (offer) { open("foodEditor", { food: offer.food, capture: true, entryId: source.id, saveOrigin: origin }); return; }
   if (state.foodSession) { open("finishExistingFood"); return; }
   beginFoodDraft(undefined);
@@ -3206,6 +3215,7 @@ function dispatch(action) {
       if (food?.capture) open("webBarcode", { message: a, index: b, name: food.name });
       break;
     }
+    case "sampleGapBarcode": m.draft.code = "8901234500040"; break;
     case "sampleWebBarcode": m.draft.code = "8901234500040"; break;
     case "confirmWebBarcode": {
       const food = proposalAt(day(), data.message)?.foods[data.index];
@@ -3579,7 +3589,9 @@ function dispatch(action) {
       if (blocked) { notify(blocked); break; }
       if (!setNutrients(f, source || {}, draft)) break;
       delete f.more;
-      if (data.capture && V.captureGaps(f).length) { notify("Complete the brand and pack size before saving."); break; }
+      if (data.capture && V.captureGaps(f).length) { notify("Complete the missing details before saving."); break; }
+      delete f.scanCode;
+      if (data.capture && f.code && !V.canonicalBarcode(f.code)) { notify("Check the barcode number, or clear it."); break; }
       if (f.equivalent || f.equivalentUnit) {
         if (!isPositive(f.equivalent) || !/^(g|ml)$/i.test(f.equivalentUnit)) { notify("Enter an equivalent amount in g or mL."); break; }
         f.equivalent = amount(f.equivalent);
@@ -3603,21 +3615,29 @@ function dispatch(action) {
         }
       }
       if (data.capture) {
-        const existing = state.foods.find(food => V.sameSavedFood(food, f));
-        if (!existing) upsert(state.foods, f);
-        const id = (existing || f).id;
+        const match = V.savedMatch(f, state.foods);
+        if (match.kind === "ambiguous") { m.error = "Several saved foods match; review them in My Foods"; break; }
+        if (match.kind === "new") upsert(state.foods, f);
+        const id = (match.existing || f).id;
+        const result = {new: "created", match: "matched", different: "different"}[match.kind];
         const entry = state.foodLog.find(food => food.id === data.entryId);
-        if (entry) entry.myFoodId = id;
+        if (entry) Object.assign(entry, {myFoodId: id, captureDifferent: result === "different" || undefined,
+          labelCapture: {...entry.labelCapture, food: {...f, id: undefined}}});
         for (const message of day().messages || [])
           for (const outcome of message.packagedOutcomes || [])
-            if (outcome.entryId === data.entryId) Object.assign(outcome, {state: existing ? "matched" : "created", missing: undefined});
+            if (outcome.entryId === data.entryId) Object.assign(outcome, {state: result, missing: undefined});
+        if (result === "different") { openSavedComparison(f, match.existing, data.entryId, true); break; }
         const { actionIndex, suggestionIndex, itemId } = data.saveOrigin || {};
         if (actionIndex != null) day().messages[actionIndex].action.done = "Saved to My Foods";
         const suggested = day().messages[suggestionIndex]?.suggestions?.find(item => item.id === itemId);
         if (suggested) suggested.done = true;
         close(true);
-        if (existing) notify("Already in My Foods"); else savedToMyFoods();
+        if (result === "matched") notify("Already in My Foods"); else savedToMyFoods();
         break;
+      }
+      if (data.compare) {
+        const entry = state.foodLog.find(food => food.id === data.entryId);
+        if (entry) delete entry.captureDifferent;
       }
       if (data.fromLog) delete f.id;
       if (data.origin === "day") { close(true); open("packaged", { food: f, origin: "day", date: data.date }); break; }

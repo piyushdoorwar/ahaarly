@@ -891,7 +891,8 @@ const Ahaarly = (() => {
       const title = titles[product.state];
       const share = {shared: "Shared with Ahaarly", queued: "Catalog sharing queued", ready: "Catalog sharing queued", already_listed: "Already in the Ahaarly catalog"}[product.share];
       if (title || share) rows.push(receiptRow(product.state === "created" ? "saved-food-done" : "saved-food", title || share, null, col(receiptItem(product.name), product.missing && t(product.missing, "label", "muted"), title && share && t(share, "label", "muted")),
-        product.state === "ready" && product.entryId != null && chip("Save to My Foods", busy ? null : ["saveEntryFood", product.entryId]), [], null, "packaged:" + s.dayChat + ":" + index + ":" + product.name));
+        ["ready", "different"].includes(product.state) && product.entryId != null &&
+          chip(product.state === "ready" ? "Save to My Foods" : "Update saved food", busy ? null : ["saveEntryFood", product.entryId]), [], null, "packaged:" + s.dayChat + ":" + index + ":" + product.name));
     }
     if (m.opened) rows.push(receiptRow("visibility", "Opened " + m.opened.label, null, null, button("Open again", ["openScreen", index], "text")));
     const a = m.action;
@@ -2362,7 +2363,7 @@ const Ahaarly = (() => {
           row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
           save
         ], "sheet");
-        return modal(data.id ? "Edit saved food" : data.barcode && data.origin === "day" ? "Packaged food details" : "Save to My Foods", [
+        return modal(data.compare ? "Update saved food" : data.id ? "Edit saved food" : data.barcode && data.origin === "day" ? "Packaged food details" : "Save to My Foods", [
           f.code && t("Barcode " + f.code, "label", "muted"),
           source?.webResult && t("Web result · Verify source: " + source.sourceUrl, "label", "muted"),
           data.catalog && t("Ahaarly catalog · Version 1", "label", "muted"),
@@ -2374,7 +2375,12 @@ const Ahaarly = (() => {
           allergenNotes(allergenReport(s, f), f.name),
           // PK-10: the gaps of a chat-read label come first.
           data.capture && D.captureGaps(source).length > 0 && t("Missing details: " + D.captureGaps(source).join(", "), "title"),
-          data.capture && D.captureGaps(source).map(gap => { const [label, key] = {name:["Food name","name"], brand:["Brand","brand"], "pack size":["Product size","size"]}[gap]; return field(label, key, f[key]); }),
+          data.capture && D.captureGaps(source).map(gap => { const identity = {name:["Food name","name"], brand:["Brand","brand"], "pack size":["Product size","size"]}[gap];
+            return identity && field(identity[0], identity[1], f[identity[1]]); }),
+          // PK-10: a missing barcode can be added; it is never needed to save.
+          data.capture && !source.code && (draft.scanCode
+            ? [field("Barcode number", "code", f.code || ""), button("Use sample barcode", ["sampleGapBarcode"], "text")]
+            : button("Scan barcode (optional)", ["formToggle", "scanCode"], "text")),
           [["Food name","name"],["Brand","brand"],["Product size","size"]].filter(([, key]) => !data.capture || String(source?.[key] ?? "").trim())
             .map(([label, key]) => field(label, key, f[key])),
           field("Aliases, separated by commas", "aliases", f.aliases), row("split", editAmount("Portion", f.amount), field("Unit", "unit", f.unit)),
