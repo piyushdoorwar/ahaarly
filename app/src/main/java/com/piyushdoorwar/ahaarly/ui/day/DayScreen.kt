@@ -24,6 +24,7 @@ import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SAVE
 import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE
 import com.piyushdoorwar.ahaarly.data.db.packagedSave
 import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
+import com.piyushdoorwar.ahaarly.core.barcode.asUpdateOf
 import com.piyushdoorwar.ahaarly.core.barcode.match
 import com.piyushdoorwar.ahaarly.core.barcode.PackagedMatchKind
 import androidx.compose.foundation.layout.WindowInsets
@@ -689,7 +690,7 @@ fun DayScreen(
                                                 saveFeedback = foodSaveFeedback?.takeIf { it.first == row.id }?.second,
                                                 onView = { ref?.let { editingCardFood = it } },
                                                 onUndo = { vm.undoPackagedSave(row.id) },
-                                                onUpdate = { ref?.let { packagedComparison = it to product.capture.food } },
+                                                onUpdate = { ref?.let { packagedComparison = it to product.capture.food.asUpdateOf(it.food) } },
                                                 onSave = { packagedDetails = row.id to product.capture.food })
                                         }
                                     } else {

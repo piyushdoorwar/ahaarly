@@ -2269,7 +2269,7 @@ function entryFoodDraft(source, input = "") {
 }
 // PK-09: the saved food stays as it is until this comparison is saved.
 function openSavedComparison(food, existing, entryId, replace = false) {
-  open("foodEditor", { id: existing.id, food: { ...food, id: existing.id }, compare: true, entryId }, replace);
+  open("foodEditor", { id: existing.id, food: V.captureUpdate(food, existing), compare: true, entryId }, replace);
 }
 function beginFromEntry(source, origin = {}) {
   if (!source) { notify("This item is no longer available."); return; }

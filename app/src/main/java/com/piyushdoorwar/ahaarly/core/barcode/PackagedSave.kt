@@ -58,6 +58,17 @@ internal data class PackagedSave(val food: MyFood, val missing: List<String>, va
 /** LT-12a: marks a capture made from a cited chat search rather than a label. */
 internal const val WEB_READER = "web"
 
+/**
+ * PK-09: what the Update saved food comparison proposes for [saved]: the label's values, keeping what
+ * the label does not carry (SK-18) and never changing Counts in hydration (DH-39).
+ */
+internal fun MyFood.asUpdateOf(saved: MyFood): MyFood = copy(
+    aliases = (saved.aliases + aliases).distinct(),
+    counts_in_hydration = saved.counts_in_hydration,
+    ingredients = ingredients ?: saved.ingredients,
+    barcode = barcode ?: saved.barcode,
+)
+
 /** LT-09: marks a capture filled from a catalog row. */
 internal const val CATALOG_READER = "catalog"
 

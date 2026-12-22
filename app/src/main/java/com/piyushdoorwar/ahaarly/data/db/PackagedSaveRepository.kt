@@ -17,6 +17,7 @@ import com.piyushdoorwar.ahaarly.core.barcode.WEB_READER
 import com.piyushdoorwar.ahaarly.core.barcode.CATALOG_READER
 import com.piyushdoorwar.ahaarly.core.barcode.SaveFromChat
 import com.piyushdoorwar.ahaarly.core.barcode.saveFromChatRoute
+import com.piyushdoorwar.ahaarly.core.barcode.asUpdateOf
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.barcode.afterReview
 import com.piyushdoorwar.ahaarly.core.barcode.withDetails
@@ -79,7 +80,8 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
         val route = saveFromChatRoute(capture, marker?.state, linked != null, library)
         // MF-19: a logged entry with a linked drink arrives with Counts in hydration On.
         val drink = database.drinkDao().linked(entryId)?.takeUnless { it.status == "pending_delete" }
-        CaptureOffer(route, capture?.food?.let { if (drink != null) it.copy(counts_in_hydration = true) else it }, linked)
+        val food = capture?.food?.let { if (drink != null) it.copy(counts_in_hydration = true) else it }
+        CaptureOffer(route, linked?.let { food?.asUpdateOf(it.food) } ?: food, linked)
     }
 
     /** MF-18: an explicit save from the gap editor, deduplicated as PK-09. */
