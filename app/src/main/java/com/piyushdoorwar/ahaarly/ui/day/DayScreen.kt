@@ -471,6 +471,8 @@ fun DayScreen(
             val latestMessage = messages.lastOrNull()
             // CS-01: follow intent survives growth of a streaming reply or a late proposal card.
             var followLatest by rememberSaveable(chat.id) { mutableStateOf(true) }
+            // DH-44, DH-45: the saved drink turn lands at the end, so follow it.
+            LaunchedEffect(addingWater) { if (addingWater) followLatest = true }
             var seenSendId by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
             val sendId = pendingSend?.id ?: messages.lastOrNull { it.role == "user" }?.id
             val hasTail = messages.isNotEmpty() || pendingSend != null || showStatus
@@ -877,7 +879,7 @@ fun DayScreen(
                 barcodeFlowActive = barcodeOpen || barcodeMatch != null || labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
                 onSelectFood = { choosingFood = true },
-                onAddWater = { followLatest = true; addingWater = true },
+                onAddWater = { addingWater = true },
                 focusRequester = composerFocus, canStopReply = action.canStopReply,
                 creditBalance = creditBalance,
                 onViewCredits = openAiSetup,
