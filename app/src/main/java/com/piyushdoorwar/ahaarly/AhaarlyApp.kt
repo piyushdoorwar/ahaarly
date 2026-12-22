@@ -155,7 +155,7 @@ class AppContainer internal constructor(
                 authClient.discoverCatalog(CatalogDiscoveryRequest(query, emptyList()), it).products } },
             catalogRow = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it) } })
     }
-    internal val packaged by lazy { PackagedSaveRepository(database, settings, versionName) }
+    internal val packaged by lazy { PackagedSaveRepository(database, settings.values, versionName) }
     val sync by lazy {
         EntrySyncRepository(database.dayDao(), writeHealth ?: health, settings, drinks, packaged::approve,
             telemetry::startNutritionWriteAudit)

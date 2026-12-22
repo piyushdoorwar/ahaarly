@@ -6,11 +6,14 @@ import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogShareDecision
 import com.piyushdoorwar.ahaarly.core.barcode.catalogShareDecision
 import com.piyushdoorwar.ahaarly.core.barcode.LabelBarcodeMatch
-import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
+import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
 import com.piyushdoorwar.ahaarly.core.barcode.match
+import com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges
+import com.piyushdoorwar.ahaarly.core.barcode.WEB_READER
 import com.piyushdoorwar.ahaarly.core.barcode.afterReview
 import com.piyushdoorwar.ahaarly.core.barcode.withDetails
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
@@ -35,7 +38,7 @@ internal fun ChatActionRow.packagedSave(): PackagedSave? =
 
 /** PK-07..09: all changes in approve run inside DrinkRepository.approveWithFood's transaction. */
 internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
-    private val settings: SettingsStore? = null, private val appVersion: String? = null) {
+    private val settings: Flow<Settings>? = null, private val appVersion: String? = null) {
     private val dao = database.dayDao()
     private val foods = MyFoodRepository(database)
 
@@ -69,6 +72,18 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
             if (linked.my_food_id != row.my_food_id) dao.updateEntries(listOf(linked))
         }
         true
+    }
+
+    /** LT-12a, SC-19: a web-found pack has no barcode until I scan or type the one on it. */
+    suspend fun attachBarcode(entryId: String, code: String): Boolean = database.withTransaction {
+        val row = dao.entry(entryId) ?: return@withTransaction false
+        if (row.status != "proposed" && !row.isLogged()) return@withTransaction false
+        val marker = dao.action(packagedSaveId(entryId)) ?: return@withTransaction false
+        val original = marker.packagedSave()?.takeIf { marker.state == "ready" && it.labelReader == WEB_READER }
+            ?: return@withTransaction false
+        val used = foods.snapshot().any { it.food.barcode == code }
+        val food = BarcodeNudges.attach(original.food, code, used) ?: return@withTransaction false
+        dao.updateActionPayload(marker.id, "ready", Json.encodeToString(original.copy(food = food))) == 1
     }
 
     /** PK-11: called within the transaction that updates the proposed food. */
@@ -112,7 +127,7 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
         check(dao.transitionAction(marker.id, "ready", state) == 1)
         // PK-17/18: persist the product-only outbox with the local save, never upload inside a Room transaction.
         if (state == "created" || state == "matched" && match.attachBarcode) {
-            val preferences = try { settings?.values?.first() }
+            val preferences = try { settings?.first() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { null }
             val owner = preferences?.account?.id
@@ -120,7 +135,10 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
             val decision = catalogShareDecision(preferences?.shareCatalogProducts == true, owner, owner)
             // LT-09: a food filled from the catalog is never sent back to it.
             if (capture.labelReader != CATALOG_READER && decision != CatalogShareDecision.BLOCKED && owner != null && code != null && appVersion != null) {
-                val draft = CatalogDraftSubmission.automaticLabel(capture.food, code,
+                // LT-12a: a cited web result goes with its page; values I changed are manual and give no draft.
+                val draft = if (capture.labelReader == WEB_READER) {
+                    CatalogDraftSubmission.fromChatWeb(capture.food, capture.pageBarcode, appVersion)
+                } else CatalogDraftSubmission.automaticLabel(capture.food, code,
                     if (capture.barcodeFromPhoto) LabelBarcodeMatch.MATCHED else LabelBarcodeMatch.NOT_SEEN,
                     appVersion, capture.labelReader, "chat")
                 if (draft != null) dao.insertAction(ChatActionRow(packagedShareId(row.id), marker.message_id,

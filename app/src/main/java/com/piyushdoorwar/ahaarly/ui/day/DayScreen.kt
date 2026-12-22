@@ -145,6 +145,7 @@ import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeNudgeLine
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeAssociationSheet
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges
+import com.piyushdoorwar.ahaarly.core.barcode.WEB_READER
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.barcode.PackagedPortion
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
@@ -402,6 +403,7 @@ fun DayScreen(
     }
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
     var barcodeNudgeEntry by remember(chat.id) { mutableStateOf<FoodEntry?>(null) }
+    var webBarcodeEntry by remember(chat.id) { mutableStateOf<Pair<String, MyFood>?>(null) }
     val equivalentOffers = remember(content.actions, savedFoods, content.chatId, chat.id) {
         if (content.chatId != chat.id) emptyList() else content.actions.mapNotNull { row ->
             val offer = row.servingEquivalentOffer() ?: return@mapNotNull null
@@ -806,6 +808,15 @@ fun DayScreen(
                                                                 }) { Text("Add details") }
                                                                 if (autoSavePackaged) TextButton(enabled = enabled, onClick = { vm.skipPackagedSave(row.id) }) { Text("Don't save") }
                                                             }
+                                                            // LT-12a, SC-19: a web result without a barcode asks for the pack's own.
+                                                            val key = BarcodeNudges.key(capture.food)
+                                                            if (marker.state == "ready" && capture.labelReader == WEB_READER &&
+                                                                capture.food.barcode == null && key != null &&
+                                                                barcodeDismissals?.contains(key) == false) {
+                                                                BarcodeNudgeLine("Scan barcode", enabled && reviewing == null && editing == null &&
+                                                                    editingDrink == null, onScan = { webBarcodeEntry = row.id to capture.food },
+                                                                    onDismiss = { vm.dismissBarcodeNudge(key) })
+                                                            }
                                                             true
                                                         } else false
                                                     },
@@ -901,6 +912,15 @@ fun DayScreen(
                 barcodeNudgeEntry = null
                 done(true)
                 openBarcodeFoodFromEntry(row, code)
+            })
+    }
+    webBarcodeEntry?.let { (entryId, food) ->
+        BarcodeAssociationSheet(food.label, onClose = { webBarcodeEntry = null },
+            onConfirm = { code, done ->
+                vm.attachWebBarcode(entryId, code) { attached ->
+                    done(attached)
+                    if (attached) webBarcodeEntry = null
+                }
             })
     }
     if (barcodeOpen) BarcodeLookup(

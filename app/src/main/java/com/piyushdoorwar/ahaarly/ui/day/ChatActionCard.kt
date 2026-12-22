@@ -1,5 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
@@ -272,6 +276,26 @@ internal fun DeleteLogDialog(
 }
 
 /** LT-12, LT-16: the exact query and its cost, before anything runs. TalkBack reads the full query. */
+/** LT-16: follows the default network, so Search turns on again when the phone is back online. */
+@Composable
+private fun rememberOnline(): Boolean {
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
+    var online by remember(manager) {
+        mutableStateOf(manager?.getNetworkCapabilities(manager.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true)
+    }
+    DisposableEffect(manager) {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { online = true }
+            override fun onLost(network: Network) { online = false }
+        }
+        manager?.registerDefaultNetworkCallback(callback)
+        onDispose { manager?.unregisterNetworkCallback(callback) }
+    }
+    return online
+}
+
 @Composable
 private fun WebSearchPrompt(row: ChatActionRow, open: Boolean, busy: Boolean, onSearch: () -> Unit, onDecline: () -> Unit) {
     val colors = LocalAhaarlyColors.current
@@ -280,9 +304,12 @@ private fun WebSearchPrompt(row: ChatActionRow, open: Boolean, busy: Boolean, on
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing.s)) {
         androidx.compose.material3.Text(WebSearch.cardText(card.query), color = colors.ink,
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
-        if (open) androidx.compose.foundation.layout.Row(horizontalArrangement =
+        val online = rememberOnline()
+        if (open && !online) androidx.compose.material3.Text("You are offline", color = colors.muted,
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        if (open) androidx.compose.foundation.layout.FlowRow(horizontalArrangement =
             androidx.compose.foundation.layout.Arrangement.spacedBy(com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing.s)) {
-            com.piyushdoorwar.ahaarly.ui.components.PrimaryButton(onClick = onSearch, enabled = !busy) {
+            com.piyushdoorwar.ahaarly.ui.components.PrimaryButton(onClick = onSearch, enabled = !busy && online) {
                 androidx.compose.material3.Text("Search")
             }
             androidx.compose.material3.TextButton(onClick = onDecline, enabled = !busy) { androidx.compose.material3.Text("Not now") }

@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.data.db
 
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
+import com.piyushdoorwar.ahaarly.core.lookup.WebFood
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.core.barcode.PhotoProductLookup
 import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
@@ -1075,6 +1076,13 @@ class DayChatRepository internal constructor(
             }?.let { row ->
                 if (items.size != 1) row else row.copy(ingredients = IngredientText.join(row.ingredients, photoIngredients) ?: row.ingredients)
             }
+            // LT-12a, PK-19: a food read from the cited page is saved, and shared, from the page's own values.
+            if (entry != null && entry.basis == "web" && item.replacesEntryId == null) {
+                webResult(history, item.sourceUrl)?.let { (card, found) ->
+                    val scanned = scannedBarcode(history, card).takeIf { items.size == 1 }
+                    PackagedSave.fromWeb(found, scanned)?.let { packaged += packagedSaveAction(entry.id, assistantId, it) }
+                }
+            }
             val label = item.label
             // LT-09, PK-19: the same Save to My Foods choice as a scan.
             if (entry != null && catalogFood != null && item.replacesEntryId == null) {
@@ -1125,6 +1133,25 @@ class DayChatRepository internal constructor(
         }
         if (replacing) replacementProblem(superseded, items.size, drinks.size)?.let(errors::add)
         return TurnOutcome(assistantId, resolved.mapNotNull { it.first }, drinks, action, errors, superseded, issues, packaged)
+    }
+
+    /** LT-12a: the latest card in this chat whose result cited [url]. */
+    private suspend fun webResult(history: List<ChatMessage>, url: String?): Pair<ChatMessage, WebFood>? {
+        for (message in history.asReversed().filter { it.role == "assistant" }) {
+            val found = dao.actionsForMessage(message.id).firstOrNull { it.type == WebSearch.ACTION }
+                ?.let { runCatching { Json.decodeFromString<WebSearchCard>(it.payload).result }.getOrNull() }
+                ?.let(WebSearch::found)
+            if (found != null && found.sourceUrl == url) return message to found
+        }
+        return null
+    }
+
+    /** LT-12a: the barcode decoded from a photo in the message that led to the search [card], if any. */
+    private fun scannedBarcode(history: List<ChatMessage>, card: ChatMessage): String? {
+        val asked = history.subList(0, history.indexOf(card)).lastOrNull { it.isSentByMe() } ?: return null
+        return Json.decodeFromString<JsonArray>(asked.api_content).firstNotNullOfOrNull {
+            (it as? JsonObject)?.field("text")?.let(PhotoProductLookup::barcode)
+        }
     }
 
     private suspend fun latestOpenProposal(history: List<ChatMessage>): String? = history.asReversed().firstOrNull { message ->
@@ -1301,7 +1328,8 @@ class DayChatRepository internal constructor(
                 else -> basis
             },
             ingredients = IngredientText.join(saved?.ingredients, label?.ingredients)
-                ?: "".takeIf { label != null || saved?.isPackaged == true },
+                // LT-19: a web result has no ingredient text, so it reads as not checked.
+                ?: "".takeIf { label != null || saved?.isPackaged == true || basis == "web" },
         ) to null
     }
 }

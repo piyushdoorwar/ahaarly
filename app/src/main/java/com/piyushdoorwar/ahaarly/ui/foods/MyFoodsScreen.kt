@@ -185,7 +185,9 @@ fun MyFoodsScreen(
         onShareCatalog = if (vm.canReviewSavedCatalog(selected.food)) ({ vm.shareReviewedSavedFood(selected) }) else null,
         screenActive = active,
         modalActive = edit || barcodeOpen || match != null || attachBarcodeTo != null || deletion != null || storing,
-        onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
+        // LT-12a: a web-found food is shared once it has a barcode, so it can be given one here.
+        onAddBarcode = if (selected.food.barcode == null &&
+            selected.food.source in setOf(MyFoodSource.LABEL_PHOTO, MyFoodSource.WEB_SEARCH)) {
             { attachBarcodeTo = selected }
         } else null,
         showBarcodeNudge = barcodeDismissals?.let { BarcodeNudges.eligible(selected.food, false, it,

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.barcode
 
 import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
+import com.piyushdoorwar.ahaarly.core.lookup.WebFood
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
@@ -11,10 +12,23 @@ import kotlin.math.abs
 /** PK-07..09: validated label data, independent of the amount eaten. */
 @Serializable
 internal data class PackagedSave(val food: MyFood, val missing: List<String>, val barcodeFromPhoto: Boolean = false,
-    val labelReader: String = "claude_image") {
+    val labelReader: String = "claude_image",
+    /** LT-12a: the barcode the cited page showed, when it showed a valid one. */
+    val pageBarcode: String? = null) {
     val complete: Boolean get() = missing.isEmpty() && food.issues().isEmpty()
 
     companion object {
+        /** LT-12a: a chat web result as a saved food, with the cited values per 100. [scanned] is the pack's own code. */
+        fun fromWeb(found: WebFood, scanned: String?): PackagedSave? {
+            val page = canonicalBarcode(found.barcode.filterNot(Char::isWhitespace))
+            val food = MyFood(name = found.name.trim(), brand = found.brand.trim().takeIf(String::isNotBlank),
+                size = found.size.trim().takeIf(String::isNotBlank), portion = 100.0, unit = found.basis,
+                nutrients = found.per100, barcode = scanned ?: page, source = MyFoodSource.WEB_SEARCH,
+                sourceUrl = found.sourceUrl)
+            return food.takeIf { it.issues().isEmpty() }
+                ?.let { PackagedSave(it, emptyList(), labelReader = WEB_READER, pageBarcode = page) }
+        }
+
         fun fromLabel(label: ProposalLabel, barcode: String?, labelReader: String = "claude_image"): PackagedSave {
             val source = if (labelReader == "claude_text") CaptureSource.CLAUDE_TEXT else CaptureSource.CLAUDE_IMAGE
             fun <T> fact(value: T?) = value?.let { Captured(it, source) }
@@ -37,6 +51,9 @@ internal data class PackagedSave(val food: MyFood, val missing: List<String>, va
         }
     }
 }
+
+/** LT-12a: marks a capture made from a cited chat search rather than a label. */
+internal const val WEB_READER = "web"
 
 internal enum class PackagedMatchKind { NEW, MATCH, DIFFERENT, AMBIGUOUS }
 internal data class PackagedMatch(val kind: PackagedMatchKind, val existing: FoodReference? = null, val attachBarcode: Boolean = false)

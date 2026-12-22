@@ -412,6 +412,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    /** LT-12a: the barcode for a web-found food that is waiting to be saved. */
+    internal fun attachWebBarcode(entryId: String, code: String, done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            done(try { container.packaged.attachBarcode(entryId, code) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { false })
+        }
+    }
+
     internal fun addBarcodeProposal(row: FoodEntry, onSaved: (FoodEntry) -> Unit) {
         val chat = _selected.value
         runAction(status = "Adding scan to chat…") {
@@ -519,7 +528,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val failure = claudeFailure(e)
                 failure.httpStatus?.let { container.reportUnauthorizedSession(it, session) }
                 if (ReplyFailure.needsCredits(failure.reason)) container.requestInsufficientCreditsPrompt()
-                if (ReplyFailure.needsCredits(failure.reason)) ReplyFailure.message(failure.reason)
+                // LT-16: hosted AI's own limits keep their wording; the card stays for another try.
+                if (ReplyFailure.isHostedLimit(failure.reason)) ReplyFailure.message(failure.reason)
                 else "Couldn't search the web. Check your connection and try again."
             } finally {
                 container.requestCreditsRefresh()

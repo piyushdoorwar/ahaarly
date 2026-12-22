@@ -275,7 +275,17 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val owner = settings.account?.id ?: return
         val version = container.versionName ?: return
         if (!settings.shareCatalogProducts) return
-        repository.snapshot().firstOrNull { it.id == id }?.let { queueSavedFoodIfEligible(it, owner, version) }
+        val ref = repository.snapshot().firstOrNull { it.id == id } ?: return
+        // LT-12a: only a chat search saves a web food without a barcode, so this one is shared as such.
+        // The page showed none. The PK-17a sweep never does this: a barcode search stays Save and share (SC-06).
+        if (ref.food.source != MyFoodSource.WEB_SEARCH) return queueSavedFoodIfEligible(ref, owner, version)
+        if (container.database.myFoodCatalog().get(ref.id) != null) return
+        val draft = CatalogDraftSubmission.fromChatWeb(ref.food, null, version) ?: return
+        if (repository.queueReviewedProduct(ref, owner, draft)) {
+            container.database.myFoodCatalog().get(ref.id)?.let {
+                com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker.enqueue(getApplication(), it)
+            }
+        }
     }
 
     init {
@@ -597,6 +607,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 savedLocally = true
                 if (result == ReviewedFoodSaveResult.COMMITTED) {
                     container.savedFoodFeedback.committed(edit = id != null)
+                    // LT-12a: a barcode typed or scanned in the editor shares a web-found food too.
+                    if (id != null && original?.barcode == null && food.barcode != null &&
+                        food.source == MyFoodSource.WEB_SEARCH) {
+                        try { shareAttachedBarcodeFood(id) }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { /* the food is saved; sharing is not retried here */ }
+                    }
                 }
                 onSaved()
                 // No recovered operation repeats catalog submission or success telemetry.

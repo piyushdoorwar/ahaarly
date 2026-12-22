@@ -34,6 +34,8 @@ internal data class CatalogDraftSubmission(
     val appVersion: String,
     val sourceUrl: String? = null,
     val capture: String? = null,
+    /** LT-12a: whether the cited page showed this barcode; chat web drafts only. */
+    val barcodeOnPage: Boolean? = null,
 ) {
     /** Compare only product facts, not historical reader/consent metadata. */
     internal fun matchesSavedFood(food: MyFood): Boolean {
@@ -42,7 +44,8 @@ internal data class CatalogDraftSubmission(
             "web_search" -> fromWeb(food, appVersion)
             else -> null
         } ?: return false
-        return current.copy(barcodeMatch = barcodeMatch, labelReader = labelReader, capture = capture) == this
+        return current.copy(barcodeMatch = barcodeMatch, labelReader = labelReader, capture = capture,
+            barcodeOnPage = barcodeOnPage) == this
     }
 
     companion object {
@@ -67,6 +70,10 @@ internal data class CatalogDraftSubmission(
             val draft = fromLabel(food, code, LabelBarcodeMatch.NOT_SEEN, version) ?: return null
             return draft.copy(labelReader = null, capture = null)
         }
+
+        /** LT-12a: a food the chat's web search found, with the barcode it has now. */
+        fun fromChatWeb(food: MyFood, pageBarcode: String?, version: String): CatalogDraftSubmission? =
+            fromWeb(food, version)?.copy(capture = "chat", barcodeOnPage = food.barcode == pageBarcode)
 
         fun fromWeb(food: MyFood, version: String): CatalogDraftSubmission? {
             val code = food.barcode ?: return null

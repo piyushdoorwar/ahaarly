@@ -10,6 +10,8 @@ import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
+import com.piyushdoorwar.ahaarly.core.lookup.WebFood
+import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.core.chat.QuickItem
 import com.piyushdoorwar.ahaarly.core.chat.QuickRead
 import com.piyushdoorwar.ahaarly.core.model.FoodItem
@@ -798,6 +800,43 @@ class RepositoryReliabilityTest {
         assertTrue(dao.foods().isEmpty())
         assertEquals("undone", dao.action(packagedSaveId(proposed.id))?.state)
         assertEquals(1, health.writes)
+    }
+
+    @Test fun `LT-12a a confirmed web food is saved and queued only while sharing is on`() = runBlocking {
+        val found = WebFood("Invented cookie", "Example", "100 g", "g",
+            mapOf("kcal" to 450.0, "protein_g" to 6.0, "carbs_g" to 60.0, "fat_g" to 20.0), "", "https://brand.test/cookie")
+        val capture = requireNotNull(PackagedSave.fromWeb(found, null))
+        val repo = PackagedSaveRepository(db, settings, "1.0.0")
+        settings.value = settings.value.copy(account = SignedInAccount("owner", "user@example.test", "Test user"))
+        val proposed = proposal()
+        dao.insertAction(packagedSaveAction(proposed.id, requireNotNull(proposed.proposal_message_id), capture))
+        // No barcode yet: the food stays in My Foods and nothing is queued, until one is added.
+        assertTrue(repo.attachBarcode(proposed.id, "08901234567890"))
+        assertFalse(repo.attachBarcode(proposed.id, "08901234567890"))
+        assertTrue(EntrySyncRepository(dao, health, settings, drinks, repo::approve)
+            .approve(listOf(proposed), emptyList(), zone, { false }))
+        assertEquals("created", dao.action(packagedSaveId(proposed.id))?.state)
+        val draft = requireNotNull(dao.action(packagedShareId(proposed.id))?.packagedShare()).draft
+        assertEquals("web_search", draft.source)
+        assertEquals("chat", draft.capture)
+        assertEquals(false, draft.barcodeOnPage)
+        assertEquals("https://brand.test/cookie", draft.sourceUrl)
+    }
+
+    @Test fun `LT-12a a web food without a barcode or with sharing off queues no draft`() = runBlocking {
+        val found = WebFood("Invented cookie", "Example", "100 g", "g",
+            mapOf("kcal" to 450.0, "protein_g" to 6.0, "carbs_g" to 60.0, "fat_g" to 20.0),
+            "8901234567894", "https://brand.test/cookie")
+        settings.value = settings.value.copy(account = SignedInAccount("owner", "user@example.test", "Test user"),
+            shareCatalogProducts = false)
+        val repo = PackagedSaveRepository(db, settings, "1.0.0")
+        val proposed = proposal()
+        dao.insertAction(packagedSaveAction(proposed.id, requireNotNull(proposed.proposal_message_id),
+            requireNotNull(PackagedSave.fromWeb(found, null))))
+        assertTrue(EntrySyncRepository(dao, health, settings, drinks, repo::approve)
+            .approve(listOf(proposed), emptyList(), zone, { false }))
+        assertEquals("created", dao.action(packagedSaveId(proposed.id))?.state)
+        assertNull(dao.action(packagedShareId(proposed.id)))
     }
 
     private fun recentDrink(): DrinkEntry {

@@ -17,6 +17,11 @@ object ReplyFailure {
 
     fun needsCredits(reason: String?) = reason == ClaudeErrorReason.INSUFFICIENT_CREDITS
 
+    /** LT-16: credits, the daily limit and a paused or blocked account, which have their own messages. */
+    fun isHostedLimit(reason: String?) = needsCredits(reason) || reason in setOf(
+        ClaudeErrorReason.DAILY_LIMIT, ClaudeErrorReason.AI_PAUSED, ClaudeErrorReason.AI_BLOCKED,
+    )
+
     /** CL-12: request problems and app failures also show the diagnosable detail line. */
     fun showsDetail(reason: String?) = reason in setOf(
         ClaudeErrorReason.GRAMMAR_TOO_LARGE, ClaudeErrorReason.PROMPT_TOO_LONG, ClaudeErrorReason.INVALID_TOOL_SCHEMA,

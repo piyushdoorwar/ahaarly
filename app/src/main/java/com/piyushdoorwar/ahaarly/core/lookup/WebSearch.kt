@@ -14,6 +14,10 @@ import kotlinx.serialization.json.jsonObject
 @Serializable
 data class WebSearchCard(val query: String, val result: String? = null)
 
+/** LT-12a: one cited result, read back from the stored card. [barcode] is as printed on the page, or empty. */
+data class WebFood(val name: String, val brand: String, val size: String, val basis: String,
+    val per100: Map<String, Double>, val barcode: String, val sourceUrl: String)
+
 /** LT-12, LT-14, LT-18: the chat's one web search. Only the query is ever sent. */
 object WebSearch {
     const val TOOL = "request_web_search"
@@ -84,6 +88,20 @@ object WebSearch {
             "per 100 ${found.basis}: ${values.entries.joinToString { "${it.key}=${it.value}" }}\n" +
             "source_url: ${found.sourceUrl}\nTo use it, set basis to web and source_url to this page."
     }.getOrDefault(NOTHING)
+
+    /** LT-12a: the cited values in a result [result] made; null for Not now, nothing found or any other text. */
+    fun found(text: String): WebFood? {
+        if (!text.startsWith(HEADER)) return null
+        val lines = text.lines()
+        fun line(prefix: String) = lines.firstOrNull { it.startsWith(prefix) }?.removePrefix(prefix)?.trim()
+        val basis = listOf("g", "ml").firstOrNull { line("per 100 $it:") != null } ?: return null
+        val per100 = line("per 100 $basis:").orEmpty().split(", ").mapNotNull { part ->
+            val (key, value) = part.split('=', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+            value.toDoubleOrNull()?.let { key to it }
+        }.toMap()
+        return WebFood(line("name:") ?: return null, line("brand:").orEmpty(), line("pack:").orEmpty(), basis, per100,
+            line("barcode on the page:").orEmpty(), line("source_url:") ?: return null)
+    }
 
     /** LT-18: the pages a web result, as stored in the chat, returned. */
     fun returnedUrls(text: String): Set<String> = if (HEADER !in text) emptySet()
