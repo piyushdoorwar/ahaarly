@@ -24,7 +24,9 @@ internal sealed record ProductData(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Capture = null,
     string? NutritionClassification = null,
     string? NutritionClassificationEvidence = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, FieldSource>? FieldSources = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, FieldSource>? FieldSources = null,
+    // Spec 15 LT-12a: whether the cited page of a chat web draft showed its barcode.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? BarcodeOnPage = null);
 
 /// <summary>AV-16: a nutrient value that came from a cited page rather than the product's
 /// main source. Written only by the admin's Apply selected; never taken from a client.</summary>
@@ -84,8 +86,11 @@ internal static class ProductRules
             product.Source == "web_search" && product.LabelReader is not null)
             errors["labelReader"] = "Choose a label reading method for a label photo.";
         if (product.Capture is not (null or "chat" or "my_foods" or "seeding") ||
-            product.Capture is not null && product.Source != "label_photo")
+            product.Capture is not null && product.Source != "label_photo" &&
+            !(product.Source == "web_search" && product.Capture == "chat"))
             errors["capture"] = "Choose a supported label capture channel.";
+        if (product.BarcodeOnPage is not null && product.Source != "web_search")
+            errors["barcodeOnPage"] = "Only a cited web page has a barcode on the page check.";
 
         var classification = Field("nutritionClassification", product.NutritionClassification, 32);
         var classificationEvidence = Field("nutritionClassificationEvidence", product.NutritionClassificationEvidence, 300);

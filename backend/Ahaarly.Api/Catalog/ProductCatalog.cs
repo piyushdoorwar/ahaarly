@@ -273,6 +273,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
             throw new CatalogConflict("Retirement drafts have no editable product fields.");
         var previous = ProductRules.Read(draft.Document);
         product = ProductFieldSources.Carry(LabelInsightsV2.PublicationEvidence(product, previous), previous, newDraft: false, applied);
+        product = ChatWebEvidence.Carry(product, previous);
         var replacement = NewDraft(new(draft.Action, product, draft.BaseVersion, reason),
             draft.Operator, draft.Channel, draft.SubmitterId);
         ResolveDraft(draft, "superseded");
@@ -373,7 +374,8 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
         var original = ProductRules.Read(draft.Document);
         var candidate = edited is null ? original
-            : ProductFieldSources.Carry(LabelInsightsV2.PublicationEvidence(edited, original), original, newDraft: false);
+            : ChatWebEvidence.Carry(ProductFieldSources.Carry(
+                LabelInsightsV2.PublicationEvidence(edited, original), original, newDraft: false), original);
         var published = await ApplyAsync(new(draft.Action, candidate,
             draft.BaseVersion, reason ?? draft.Reason), channel, cancellation, draft.Id);
         await CommitAsync(transaction, cancellation);

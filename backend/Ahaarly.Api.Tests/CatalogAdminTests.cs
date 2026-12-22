@@ -884,6 +884,42 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task LT_12a_chat_web_draft_needs_the_page_barcode_check_and_review_shows_it()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+        var web = CatalogFixtures.Product with
+        {
+            Source = "web_search", SourceUrl = "https://brand.example.com/chana", BarcodeMatch = null,
+            LabelReader = null, Capture = "chat", BarcodeOnPage = false, AppVersion = "0.28.0",
+        };
+        foreach (var invalid in new[]
+        {
+            web with { BarcodeOnPage = null },
+            web with { Capture = "my_foods" },
+            web with { SourceUrl = "http://brand.example.com/chana" },
+            CatalogFixtures.Product with { LabelReader = "ocr_rules", AppVersion = "0.28.0", BarcodeOnPage = true },
+        })
+            Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts", invalid)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts", web)).StatusCode);
+
+        var html = await admin.GetStringAsync(ReviewUrl);
+        Assert.Contains("Barcode on cited page", html);
+        Assert.Contains("not_seen", html);
+
+        // The edit form has no control for the check, so a correction keeps it.
+        var listed = await Tool(admin, "list_drafts", new { barcode = CatalogFixtures.Barcode });
+        var id = Assert.Single(listed.GetProperty("drafts").EnumerateArray()).GetProperty("id").GetString()!;
+        await Tool(admin, "update_draft", new { draft_id = id, changes = new { name = "Reviewed name" }, reason = "Corrected spelling" });
+        var revised = Assert.Single((await Tool(admin, "list_drafts", new { })).GetProperty("drafts").EnumerateArray());
+        Assert.False(revised.GetProperty("product").GetProperty("barcodeOnPage").GetBoolean());
+        Assert.Equal("chat", revised.GetProperty("product").GetProperty("capture").GetString());
+    }
+
+    [Fact]
     public async Task SC_12b_reviewed_saved_label_can_submit_without_historical_reader()
     {
         using var keys = new AccessIssuer();

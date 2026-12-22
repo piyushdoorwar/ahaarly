@@ -26,3 +26,14 @@ internal static class ProductFieldSources
         return candidate with { FieldSources = map.Count == 0 ? null : new Dictionary<string, FieldSource>(map, StringComparer.Ordinal) };
     }
 }
+
+/// <summary>Spec 15 LT-12a: the admin form has no control for the chat web check, so an edit keeps it
+/// while the draft still cites the same page for the same barcode.</summary>
+internal static class ChatWebEvidence
+{
+    internal static ProductData Carry(ProductData edited, ProductData before) =>
+        edited.BarcodeOnPage is null && before.BarcodeOnPage is not null && edited.Source == "web_search" &&
+        edited.SourceUrl == before.SourceUrl && edited.Barcode == before.Barcode
+            ? edited with { BarcodeOnPage = before.BarcodeOnPage, Capture = edited.Capture ?? before.Capture }
+            : edited;
+}

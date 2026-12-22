@@ -624,6 +624,8 @@ internal sealed class AdminForm(Dictionary<string, string> fields)
             ["source"] = product.Source ?? "",
             ["sourceUrl"] = product.SourceUrl ?? "",
             ["barcodeMatch"] = product.BarcodeMatch ?? "",
+            // LT-12a: shown in the review queue like the SC-18 mark.
+            ["barcodeOnPage"] = product.BarcodeOnPage switch { true => "seen", false => "not_seen", null => "" },
             ["labelReader"] = product.LabelReader ?? "",
             ["appVersion"] = product.AppVersion ?? "",
             ["nutritionClassification"] = product.NutritionClassification ?? "",

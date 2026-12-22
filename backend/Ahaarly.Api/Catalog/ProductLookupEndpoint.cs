@@ -211,6 +211,9 @@ internal static class ProductLookupEndpoint
                     (product.Capture is not null || product.BarcodeMatch != "not_seen"))
                     errors["labelReader"] = "Supply the label reading method.";
             }
+            // Spec 15 LT-12a: a chat web result says whether its page showed the barcode.
+            if (product.Source == "web_search" && product.Capture == "chat" && product.BarcodeOnPage is null)
+                errors["barcodeOnPage"] = "Supply whether the barcode was on the cited page.";
             if (product.AppVersion is null)
                 errors["appVersion"] = "Supply the app version.";
             if (errors.Count != 0)

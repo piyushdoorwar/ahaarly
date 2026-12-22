@@ -19,6 +19,7 @@ internal static partial class AdminViews
         ("nutritionClassification", "Nutrition classification"), ("nutritionClassificationEvidence", "Classification evidence"),
         ("ingredients", "Ingredients"), ("fssaiLicense", "FSSAI licence number"),
         ("source", "Source"), ("sourceUrl", "Source page URL"), ("barcodeMatch", "Barcode in photo"),
+        ("barcodeOnPage", "Barcode on cited page"),
         ("labelReader", "Label reading method"), ("appVersion", "App version"),
     ];
 
