@@ -314,7 +314,19 @@ DH-16/RSI-03 hydration write audit implemented using existing explicit retry rea
   2. **One summary row.** The daily average and the selected day sit side by side at the top:
      the average on the left with its coverage line ("4 of 6 days"), the selected day on the
      right with its value and, under it, the target and difference. On narrow widths or large
-     text the right block wraps under the left one. Target attainment stays as one muted line
+     text the right block wraps under the left one.
+     **Same layout on every card and phone (added 2026-12-22).** *(Observed on a phone: the
+     Calories card put "Today · So far 150 kcal" on its own row, right-aligned under a full-width
+     "Target 2,200 kcal (automatic) · 2,050 kcal remaining" line, while Protein, with a shorter
+     line, kept it beside the average. The preview never showed it because its Calories line
+     lacked "(automatic)".)* The decision depends on the card's width, not on the length of
+     its text: from 300dp of card content width (multiplied by the font scale from 1.0), the
+     selected day sits beside the average and takes the remaining width, its lines right-aligned;
+     its target line wraps inside that width rather than widening the block. Below that
+     width it wraps under the average, left-aligned, at the full width. Every weekly card uses
+     the same rule, so Calories, Protein, Fluids and Steps line up alike. The selected-day target
+     line carries "(automatic)" for an automatic calorie target, as Daily values do (CG-16), in
+     the preview as well as the app. *(test)* Target attainment stays as one muted line
      ("Target met on 3 of 4 days with a target"). Then the chart and **Daily values**.
   3. No value, day, target or state is dropped; only the order and the button style change.
   *(test: the weekly nutrition card has a header Open food log action naming the selected day

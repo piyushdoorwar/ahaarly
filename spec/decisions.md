@@ -3503,3 +3503,12 @@ the operator can overrule. "Matches the build" means the code already does it.
   preview only described "large text", and the preview's Large setting hid it. Now the row fills the
   width and scrolls only when the figures do not fit. Changes the app and the preview; matches the
   intent of the spec. Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-22: Last 7 days summary row decides by width, not text length (DH-25)
+
+- The app's Calories card wrapped the selected day under the average on a normal phone because its
+  target line ("... (automatic) · 2,050 kcal remaining") was one unbreakable line wider than the
+  space beside the average; Protein, with a shorter line, did not. Now one width rule (300dp of card
+  content, times font scale) applies to every weekly card, and the target line wraps in place. The
+  preview also shows "(automatic)" on that line so it can reproduce the case. Terms impact: none.
+  Architecture impact (ARCH-01): none.
