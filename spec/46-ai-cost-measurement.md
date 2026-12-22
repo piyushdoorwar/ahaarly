@@ -1,6 +1,6 @@
 # 46 AI cost measurement and pack margin
 
-Status: Approved 2026-12-22, harness not built, not run (CM-01..CM-16); not in v0.27.0 unless
+Status: Approved 2026-12-22, harness built 2026-12-22, not run (CM-01..CM-16); not in v0.27.0 unless
 the operator says so. It must run and pass **before the Play credit products are created**
 (operator checklist B3). This answers TC-Q1 and gives TK-Q1 its evidence.
 
