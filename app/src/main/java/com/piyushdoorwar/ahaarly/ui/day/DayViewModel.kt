@@ -35,6 +35,8 @@ import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
 import com.piyushdoorwar.ahaarly.data.db.PlanMealLink
 import com.piyushdoorwar.ahaarly.data.db.PlanMealState
 import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
+import com.piyushdoorwar.ahaarly.data.db.RequestedSave
+import com.piyushdoorwar.ahaarly.core.barcode.SaveFromChat
 import com.piyushdoorwar.ahaarly.data.db.packagedShare
 import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
 import com.piyushdoorwar.ahaarly.data.catalog.catalogDraftExpired
@@ -72,6 +74,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -87,6 +90,12 @@ import kotlinx.serialization.json.Json
 private data class ChoiceAnswer(val text: String, val values: List<String>)
 
 @OptIn(ExperimentalCoroutinesApi::class)
+/** MF-18: the open gap editor, or the Update saved food comparison when [existing] is set. */
+internal data class CaptureSave(val entryId: String, val actionId: String?, val food: MyFood,
+    val existing: FoodReference? = null, val busy: Boolean = false, val error: String? = null)
+
+private const val REVIEW_MATCHES = "Several saved foods match; review them in My Foods"
+
 class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
@@ -1112,6 +1121,98 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         healthHelper.readOrphanForRecovery(attempt, ::canRead)
 
     suspend fun entry(id: String) = dao.entry(id)
+
+    private val _captureSave = MutableStateFlow<CaptureSave?>(null)
+    internal val captureSave: StateFlow<CaptureSave?> = _captureSave
+    private var openingCapture = false
+
+    /**
+     * MF-12/MF-18: Save to My Foods for one item. A label the chat already read opens the gap
+     * editor from the stored capture; anything else goes to [assistant], the My Foods session.
+     */
+    internal fun saveToMyFoods(entryId: String, actionId: String?, assistant: () -> Unit) {
+        if (openingCapture || _captureSave.value != null) return
+        openingCapture = true
+        viewModelScope.launch {
+            try {
+                val offer = container.packaged.offer(entryId)
+                when (offer.route) {
+                    SaveFromChat.ASSISTANT -> assistant()
+                    SaveFromChat.GAP_EDITOR -> _captureSave.value = CaptureSave(entryId, actionId, requireNotNull(offer.food))
+                    SaveFromChat.UPDATE_SAVED -> _captureSave.value =
+                        CaptureSave(entryId, actionId, requireNotNull(offer.food), offer.existing)
+                    SaveFromChat.ALREADY_SAVED -> {
+                        container.packaged.finishRequest(actionId)
+                        notice("Already in My Foods")
+                    }
+                    SaveFromChat.REVIEW_MATCHES -> notice(REVIEW_MATCHES)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                notice("Couldn't open this food in My Foods. Try again.")
+            } finally {
+                openingCapture = false
+            }
+        }
+    }
+
+    internal fun closeCaptureSave() {
+        if (_captureSave.value?.busy != true) _captureSave.value = null
+    }
+
+    internal fun saveCapture(food: MyFood) {
+        val open = _captureSave.value?.takeUnless { it.busy } ?: return
+        _captureSave.value = open.copy(busy = true, error = null)
+        viewModelScope.launch {
+            try {
+                val existing = open.existing
+                if (existing != null) {
+                    val result = container.telemetry.observeSavedFoodEdit { targetedEdits.card(existing, food) }
+                    if (result == com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT) {
+                        _captureSave.value = open.copy(error = "The saved food changed or the edit is invalid. Close and try again.")
+                        return@launch
+                    }
+                    if (result == com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED)
+                        container.savedFoodFeedback.committed(edit = true)
+                    container.packaged.finishRequest(open.actionId)
+                    _captureSave.value = null
+                    notice("Saved to My Foods")
+                    return@launch
+                }
+                when (container.packaged.saveRequested(open.entryId, food, open.actionId)) {
+                    RequestedSave.CREATED -> {
+                        container.savedFoodFeedback.committed()
+                        _captureSave.value = null
+                        notice("Saved to My Foods")
+                        flushPackagedShares()
+                    }
+                    RequestedSave.MATCHED -> {
+                        _captureSave.value = null
+                        notice("Already in My Foods")
+                        flushPackagedShares()
+                    }
+                    RequestedSave.DIFFERENT -> {
+                        // PK-09: go on to the Update saved food comparison.
+                        val offer = container.packaged.offer(open.entryId)
+                        _captureSave.value = offer.existing?.let {
+                            CaptureSave(open.entryId, open.actionId, requireNotNull(offer.food), it)
+                        }
+                    }
+                    RequestedSave.AMBIGUOUS -> _captureSave.value = open.copy(error = REVIEW_MATCHES)
+                    RequestedSave.REJECTED -> _captureSave.value = open.copy(
+                        error = "Complete the brand, pack size and nutrition before saving, or reopen the item.")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _captureSave.value = open.copy(error = "Couldn't save on this device. Try again.")
+            }
+        }
+    }
+
+    private fun notice(text: String) =
+        android.widget.Toast.makeText(getApplication(), text, android.widget.Toast.LENGTH_SHORT).show()
 
     suspend fun offerAction(row: ChatActionRow) = dao.transitionAction(row.id, "ready", "offered") == 1
 

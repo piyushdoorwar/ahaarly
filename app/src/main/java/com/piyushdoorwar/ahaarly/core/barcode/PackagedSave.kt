@@ -17,6 +17,9 @@ internal data class PackagedSave(val food: MyFood, val missing: List<String>, va
     val pageBarcode: String? = null) {
     val complete: Boolean get() = missing.isEmpty() && food.issues().isEmpty()
 
+    /** PK-06: a label object or the label rules read it, not a catalog row or a cited page. */
+    val labelRead: Boolean get() = labelReader != WEB_READER && labelReader != CATALOG_READER
+
     companion object {
         /** LT-12a: a chat web result as a saved food, with the cited values per 100. [scanned] is the pack's own code. */
         fun fromWeb(found: WebFood, scanned: String?): PackagedSave? {
@@ -54,6 +57,24 @@ internal data class PackagedSave(val food: MyFood, val missing: List<String>, va
 
 /** LT-12a: marks a capture made from a cited chat search rather than a label. */
 internal const val WEB_READER = "web"
+
+/** LT-09: marks a capture filled from a catalog row. */
+internal const val CATALOG_READER = "catalog"
+
+/** MF-12/MF-18: what Save to My Foods does for an item from chat or the Food log. */
+internal enum class SaveFromChat { ASSISTANT, GAP_EDITOR, ALREADY_SAVED, UPDATE_SAVED, REVIEW_MATCHES }
+
+/**
+ * MF-18: label facts the chat already read open the PK-10 gap editor, with no Claude call.
+ * [linked] is the saved food the entry already points to, so no second food is made (PK-09).
+ */
+internal fun saveFromChatRoute(capture: PackagedSave?, state: String?, linked: Boolean,
+    library: List<FoodReference>): SaveFromChat = when {
+    capture == null || !capture.labelRead -> SaveFromChat.ASSISTANT
+    linked -> if (state == "different") SaveFromChat.UPDATE_SAVED else SaveFromChat.ALREADY_SAVED
+    capture.complete && capture.match(library).kind == PackagedMatchKind.AMBIGUOUS -> SaveFromChat.REVIEW_MATCHES
+    else -> SaveFromChat.GAP_EDITOR
+}
 
 internal enum class PackagedMatchKind { NEW, MATCH, DIFFERENT, AMBIGUOUS }
 internal data class PackagedMatch(val kind: PackagedMatchKind, val existing: FoodReference? = null, val attachBarcode: Boolean = false)

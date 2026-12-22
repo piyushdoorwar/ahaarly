@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -277,9 +278,22 @@ class MainActivity : ComponentActivity() {
                 val pendingFood by foods.pending.collectAsStateWithLifecycle()
                 var resumeFoodDraft by rememberSaveable { mutableStateOf(false) }
                 val openEntryFood: (String, String?) -> Unit = { entryId, actionId ->
-                    if (pendingFood != null || foods.session.value.turns.isNotEmpty()) resumeFoodDraft = true
-                    else foods.startFromEntry(entryId, actionId, { nav.navigate("food_editor_chat") },
-                        { day.showError("Couldn't open this food in My Foods. Try again.") })
+                    day.saveToMyFoods(entryId, actionId) {
+                        if (pendingFood != null || foods.session.value.turns.isNotEmpty()) resumeFoodDraft = true
+                        else foods.startFromEntry(entryId, actionId, { nav.navigate("food_editor_chat") },
+                            { day.showError("Couldn't open this food in My Foods. Try again.") })
+                    }
+                }
+                val captureSave by day.captureSave.collectAsStateWithLifecycle()
+                captureSave?.let { open ->
+                    // MF-12/MF-18: the PK-10 gap editor, or PK-09's comparison with the saved food.
+                    key(open.entryId, open.existing?.id) {
+                        com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor(open.food,
+                            title = if (open.existing == null) "Save to My Foods" else "Update saved food",
+                            saved = open.existing?.food, captureDetails = open.existing == null,
+                            busy = open.busy, saveError = open.error, showSaveErrorOnOpen = true,
+                            onDismiss = day::closeCaptureSave, onSave = day::saveCapture)
+                    }
                 }
                 if (resumeFoodDraft) AlertDialog(
                     onDismissRequest = { resumeFoodDraft = false }, title = { Text("You have an unfinished food draft") },

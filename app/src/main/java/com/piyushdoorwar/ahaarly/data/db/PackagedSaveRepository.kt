@@ -14,6 +14,10 @@ import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
 import com.piyushdoorwar.ahaarly.core.barcode.match
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges
 import com.piyushdoorwar.ahaarly.core.barcode.WEB_READER
+import com.piyushdoorwar.ahaarly.core.barcode.CATALOG_READER
+import com.piyushdoorwar.ahaarly.core.barcode.SaveFromChat
+import com.piyushdoorwar.ahaarly.core.barcode.saveFromChatRoute
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.barcode.afterReview
 import com.piyushdoorwar.ahaarly.core.barcode.withDetails
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
@@ -29,12 +33,16 @@ internal data class PendingPackagedShare(val owner: String, val draft: CatalogDr
 internal fun ChatActionRow.packagedShare(): PendingPackagedShare? =
     if (type == PACKAGED_SHARE) runCatching { Json.decodeFromString<PendingPackagedShare>(payload) }.getOrNull() else null
 internal fun packagedSaveId(entryId: String) = "packaged:$entryId"
-internal const val CATALOG_READER = "catalog"
 
 internal fun packagedSaveAction(entryId: String, messageId: String, capture: PackagedSave) =
     ChatActionRow(packagedSaveId(entryId), messageId, PACKAGED_SAVE, Json.encodeToString(capture))
 internal fun ChatActionRow.packagedSave(): PackagedSave? =
     if (type == PACKAGED_SAVE) runCatching { Json.decodeFromString<PackagedSave>(payload) }.getOrNull() else null
+
+/** MF-18: the route for one item, with the capture's prefill and the saved food it links to. */
+internal data class CaptureOffer(val route: SaveFromChat, val food: MyFood? = null, val existing: FoodReference? = null)
+
+internal enum class RequestedSave { CREATED, MATCHED, DIFFERENT, AMBIGUOUS, REJECTED }
 
 /** PK-07..09: all changes in approve run inside DrinkRepository.approveWithFood's transaction. */
 internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
@@ -47,23 +55,10 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
     }
 
     suspend fun details(entryId: String, food: MyFood): Boolean = database.withTransaction {
-        val row = dao.entry(entryId) ?: return@withTransaction false
-        if (row.status != "proposed" && !row.isLogged()) return@withTransaction false
-        if (row.status == "proposed" && row.proposal_message_id?.let { dao.message(it)?.proposal_resolution } != null)
-            return@withTransaction false
+        val row = openEntry(entryId) ?: return@withTransaction false
         val marker = dao.action(packagedSaveId(entryId)) ?: return@withTransaction false
         if (marker.state != "ready") return@withTransaction false
-        val original = marker.packagedSave() ?: return@withTransaction false
-        if (original.food.barcode != null && food.barcode != original.food.barcode) return@withTransaction false
-        // A changed weight/volume reference also changes the implied label nutrition.
-        val revised = if (food.equivalent_amount != original.food.equivalent_amount ||
-            food.equivalent_unit != original.food.equivalent_unit) food.copy(source = MyFoodSource.MANUAL, sourceUrl = null)
-            else food
-        val updated = original.withDetails(revised).let { capture ->
-            if (revised.source == MyFoodSource.MANUAL) capture.copy(food = capture.food.copy(source = MyFoodSource.MANUAL, sourceUrl = null))
-            else capture
-        }
-        if (!updated.complete) return@withTransaction false
+        val updated = revised(marker.packagedSave() ?: return@withTransaction false, food) ?: return@withTransaction false
         if (dao.updateActionPayload(marker.id, "ready", Json.encodeToString(updated)) != 1) return@withTransaction false
         // PK-10: a receipt can complete the library save after the food has been logged.
         // Reuse the same deduplication, never re-log the entry or touch Health Connect.
@@ -72,6 +67,68 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
             if (linked.my_food_id != row.my_food_id) dao.updateEntries(listOf(linked))
         }
         true
+    }
+
+    /** MF-18: reads only what the chat stored; no photo and no Claude call. */
+    suspend fun offer(entryId: String): CaptureOffer = database.withTransaction {
+        val row = openEntry(entryId) ?: return@withTransaction CaptureOffer(SaveFromChat.ASSISTANT)
+        val marker = dao.action(packagedSaveId(entryId))
+        val capture = marker?.packagedSave()
+        val library = foods.snapshot()
+        val linked = library.firstOrNull { it.id == row.my_food_id }
+        val route = saveFromChatRoute(capture, marker?.state, linked != null, library)
+        // MF-19: a logged entry with a linked drink arrives with Counts in hydration On.
+        val drink = database.drinkDao().linked(entryId)?.takeUnless { it.status == "pending_delete" }
+        CaptureOffer(route, capture?.food?.let { if (drink != null) it.copy(counts_in_hydration = true) else it }, linked)
+    }
+
+    /** MF-18: an explicit save from the gap editor, deduplicated as PK-09. */
+    suspend fun saveRequested(entryId: String, food: MyFood, actionId: String? = null): RequestedSave =
+        database.withTransaction {
+            val row = openEntry(entryId) ?: return@withTransaction RequestedSave.REJECTED
+            val marker = dao.action(packagedSaveId(entryId)) ?: return@withTransaction RequestedSave.REJECTED
+            val library = foods.snapshot()
+            if (library.any { it.id == row.my_food_id }) return@withTransaction RequestedSave.REJECTED
+            val updated = revised(marker.packagedSave() ?: return@withTransaction RequestedSave.REJECTED, food)
+                ?: return@withTransaction RequestedSave.REJECTED
+            if (updated.match(library).kind == PackagedMatchKind.AMBIGUOUS) return@withTransaction RequestedSave.AMBIGUOUS
+            // "Don't save", Undo or a since-deleted food do not outlive a new request to save.
+            if (marker.state != "ready") check(dao.transitionAction(marker.id, marker.state, "ready") == 1)
+            check(dao.updateActionPayload(marker.id, "ready", Json.encodeToString(updated)) == 1)
+            dao.updateEntries(listOf(approve(row)))
+            when (dao.action(marker.id)?.state) {
+                "created" -> RequestedSave.CREATED.also { finishRequest(actionId) }
+                "matched" -> RequestedSave.MATCHED.also { finishRequest(actionId) }
+                // PK-09: the saved food stays as it is until I review the comparison.
+                else -> RequestedSave.DIFFERENT
+            }
+        }
+
+    /** SK-19: the chat card that asked for the save reads "Saved to My Foods" once it is. */
+    suspend fun finishRequest(actionId: String?) {
+        val action = actionId?.let { dao.action(it) } ?: return
+        if (action.state in setOf("ready", "offered")) dao.transitionAction(action.id, action.state, "confirmed")
+    }
+
+    private suspend fun openEntry(entryId: String): FoodEntry? {
+        val row = dao.entry(entryId) ?: return null
+        if (row.status != "proposed" && !row.isLogged()) return null
+        if (row.status == "proposed" && row.proposal_message_id?.let { dao.message(it)?.proposal_resolution } != null)
+            return null
+        return row
+    }
+
+    /** PK-10/11: the capture with the editor's values, or null while it cannot be saved. */
+    private fun revised(original: PackagedSave, food: MyFood): PackagedSave? {
+        if (original.food.barcode != null && food.barcode != original.food.barcode) return null
+        // A changed weight/volume reference also changes the implied label nutrition.
+        val changed = if (food.equivalent_amount != original.food.equivalent_amount ||
+            food.equivalent_unit != original.food.equivalent_unit) food.copy(source = MyFoodSource.MANUAL, sourceUrl = null)
+            else food
+        return original.withDetails(changed).let { capture ->
+            if (changed.source == MyFoodSource.MANUAL) capture.copy(food = capture.food.copy(source = MyFoodSource.MANUAL, sourceUrl = null))
+            else capture
+        }.takeIf { it.complete }
     }
 
     /** LT-12a, SC-19: a web-found pack has no barcode until I scan or type the one on it. */

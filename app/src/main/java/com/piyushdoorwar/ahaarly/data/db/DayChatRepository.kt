@@ -5,6 +5,7 @@ import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
 import com.piyushdoorwar.ahaarly.core.lookup.WebFood
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.core.barcode.PhotoProductLookup
+import com.piyushdoorwar.ahaarly.core.barcode.CATALOG_READER
 import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import androidx.room.withTransaction
