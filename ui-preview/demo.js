@@ -284,8 +284,12 @@ const PreviewDemo = (() => {
   // OC-08: a drink linked to an earlier turn's food is its own "Added to hydration" row, never a blank turn.
   // DH-46..48: a drink saved in the Add drink sheet is a local chat turn; the sheet was the review.
   const clockLabel = time => String(time || "").padStart(5, "0");
-  // The chosen time, or null when it is now; an earlier day always has a chosen time.
-  const drinkChosenTime = (typed, drinkDate, today, now) => typed && (drinkDate !== today || clockLabel(typed) !== now) ? clockLabel(typed) : null;
+  // The chosen time, or null when it is now (the minute the sheet opened or the minute of saving); an
+  // earlier day always has a chosen time.
+  const drinkChosenTime = (typed, drinkDate, today, now, opened = now) =>
+    typed && (drinkDate !== today || ![now, opened].includes(clockLabel(typed))) ? clockLabel(typed) : null;
+  // DH-10: a new drink's time starts as now on today; an earlier day asks for it.
+  const newDrinkTime = (date, today, now) => date === today ? now : "";
   const drinkTurnText = (drink, chosenTime) => number(drink.amount) + " mL " + drink.name + (chosenTime ? " at " + chosenTime : "");
   function drinkTurnMessages(drink, chosenTime, date, time) {
     return [
@@ -963,7 +967,7 @@ const PreviewDemo = (() => {
   };
   return { celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, drinkTurnText, drinkTurnMessages };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

@@ -16,6 +16,7 @@ test("DH-46 my message is the volume and drink, with a time only when it is not 
   assert.equal(V.drinkChosenTime("15:07", V.today, V.today, "15:07"), null);
   assert.equal(V.drinkChosenTime("14:00", V.today, V.today, "15:07"), "14:00");
   assert.equal(V.drinkChosenTime("15:07", V.addDate(V.today, -1), V.today, "15:07"), "15:07");
+  assert.equal(V.drinkChosenTime("15:06", V.today, V.today, "15:07", "15:06"), null);
 });
 
 test("DH-46 the reply has no text and only the Added to hydration card", () => {

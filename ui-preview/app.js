@@ -1339,6 +1339,7 @@ const creditsCacheKey = storageKey + "-credits-display";
 // LK-66/67: per open chat, the highest message index already shown.
 const turnsSeen = new Map();
 function draw() {
+  if (waterTapPending && readyForWaterTap()) queueMicrotask(openPendingWaterTap);
   const cache = V.rememberedCredits(readStorage(creditsCacheKey), state.signed ? "demo-account" : null, V.creditsFixture(ui.mode));
   ui.creditsSummary = B.withLocal(cache?.summary ?? null, ui.billingLocal);
   try {
@@ -1632,6 +1633,7 @@ function open(id, data = {}, replace = false) {
       draw();
     }, 350);
   }
+  if (id === "editDrink" && !data?.proposal && !data?.id) ui.modal.data = { ...data, now: clockNow() };
   if (id === "editDrink" && data?.proposal) {
     const proposal = proposalAt(day(), data.message);
     const original = proposal?.drinks[data.index];
@@ -2169,10 +2171,21 @@ function review(foods, drinks = [], saveFood) {
 // DH-46: the + menu writes into the open chat; other entry points into the drink's default day chat.
 function addDrinkTurn(drink, chosenTime, inOpenChat) {
   const chat = inOpenChat ? day() : state.chats.find(c => c.date === drink.date) || newChat(drink.date);
-  chat.messages.push(...V.drinkTurnMessages(drink, chosenTime, V.today, new Date().toTimeString().slice(0, 5)));
+  chat.messages.push(...V.drinkTurnMessages(drink, chosenTime, V.today, clockNow()));
 }
-// DH-45: the water reminder tap lands in today's chat with the sheet over it.
+function clockNow() { return new Date().toTimeString().slice(0, 5); }
+// DH-45: the water reminder tap lands in today's chat with the sheet over it, once I am signed in and
+// set up. A tap made before that waits.
+let waterTapPending = false;
+const readyForWaterTap = () => state.signed && !ui.termsGate && !state.previewRequiredTermsVersion
+  && ui.page !== "signIn" && ui.page !== "onboarding" && (!state.onboarding || state.onboarding.finished);
 function waterReminderTap() {
+  waterTapPending = true;
+  openPendingWaterTap();
+}
+function openPendingWaterTap() {
+  if (!waterTapPending || !readyForWaterTap()) return;
+  waterTapPending = false;
   if (ui.modal) close(true);
   state.dayChat = (state.chats.find(c => c.date === V.today) || newChat(V.today)).id;
   switchTab("day", {}, true);
@@ -3306,11 +3319,14 @@ function dispatch(action) {
       if (data.proposal) return;
       const rows = state.drinks;
       const previous = rows.find(f => f.id === data.id);
-      const form = { name: "Water", amount: V.glassSize(state.settings), time: "14:30", date: data.date || state.date, ...previous, ...draft };
+      const newDate = draft.date ?? data.date ?? state.date;
+      const form = { name: "Water", amount: V.glassSize(state.settings), time: V.newDrinkTime(newDate, V.today, data.now), date: data.date || state.date, ...previous, ...draft };
       // LK-27: Save is disabled with its reason shown; this check only guards a stale press.
       const checked = V.drinkEditorValidation(form, draft, state.bottleCapacity);
       if (checked.reason) break;
       const drink = { ...form, ...checked.drink };
+      // DH-47: the drink and its turn are stored together or not at all.
+      const stored = structuredClone({ drinks: state.drinks, chats: state.chats, bottleCapacity: state.bottleCapacity, nextId: state.nextId });
       if (checked.capacity != null) state.bottleCapacity = checked.capacity;
       drink.synced = state.settings.syncDrinks && ui.mode !== "offline";
       if (state.settings.syncDrinks && !drink.synced) drink.syncError = "Couldn't sync to Health Connect";
@@ -3318,8 +3334,15 @@ function dispatch(action) {
       for (const key of ["type", "amountMode", "bottle", "bottleSize"]) delete drink[key];
       upsert(state.drinks, drink);
       // LK-27 and DH-47: a new drink adds one turn; an edit adds no message (DH-48).
-      if (!previous) addDrinkTurn(drink, V.drinkChosenTime(draft.time, drink.date, V.today, new Date().toTimeString().slice(0, 5)), Boolean(data.chat));
-      persist();
+      if (!previous) addDrinkTurn(drink, V.drinkChosenTime(draft.time, drink.date, V.today, clockNow(), data.now), Boolean(data.chat));
+      try {
+        if (ui.mode === "drink-save-failure") throw new Error("fixture");
+        localStorage.setItem(storageKey, JSON.stringify(state));
+      } catch {
+        Object.assign(state, stored);
+        ui.modal.error = "Couldn't update the drink log. Try again.";
+        break;
+      }
       close(); notify("Drink saved"); break;
     }
     case "deleteDrink": state.drinks = state.drinks.filter(drink => drink.id !== a); close(); notify("Drink removed"); break;

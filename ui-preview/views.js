@@ -2195,7 +2195,8 @@ const Ahaarly = (() => {
           ]);
         }
         const glass=D.glassSize(s.settings),glassLabel=glass+" mL";
-        const f = { name: "Water", amount: glass, date: data.date || s.date, time: "14:30", ...source, ...draft };
+        const newDate = draft.date ?? data.date ?? s.date;
+        const f = { name: "Water", amount: glass, date: data.date || s.date, time: D.newDrinkTime(newDate, D.today, data.now), ...source, ...draft };
         const type = draft.type || (["Water", "Coffee or tea"].includes(f.name) ? f.name : "Other nonalcoholic drink");
         const amount = draft.amountMode || (Number(f.amount) === glass ? glassLabel : "Custom amount");
         return modal(source ? "Edit drink" : "Add drink", [
@@ -2206,6 +2207,7 @@ const Ahaarly = (() => {
             row("", ["Full bottle", "Half bottle"].map(label => chip(label, ["form", "bottleSize", label], (draft.bottleSize || "Full bottle") === label)))],
           amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount), field("Food day (YYYY-MM-DD)", "date", f.date, "date"),
           field("Time (HH:mm)", "time", f.time, "time"), s.settings.syncDrinks && t("Saves to Ahaarly and syncs to Health Connect.", "bodyMedium", "muted"),
+          selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
           node("drinkProposalFooter", {...drinkEditorFooter(f, draft, s.bottleCapacity), label:"Save", action:["saveDrink"]})
         ]);
       }
