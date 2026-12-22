@@ -288,8 +288,8 @@ one had a border.)*
 - OC-02 **One row per outcome, one shape for every row.** A row has:
   - a 20dp leading icon in `accent`: the meal's icon (IC-04) for logged food, `water_drop`
     for a drink, `bookmark` for My Foods, `edit` for an edit, `delete` for a removal;
-  - a title in `titleSmall` `ink` saying what happened ("Logged to Snack", "Logged a
-    drink", "Saved to My Foods", "Updated Lunch", "Removed from Lunch"), with the kcal at
+  - a title in `titleSmall` `ink` saying what happened ("Logged to Snack", "Added to
+    hydration", "Saved to My Foods", "Updated Lunch", "Removed from Lunch"), with the kcal at
     the trailing edge in `labelLarge` `ink` for food (tabular figures, ND-01);
   - under it, in `bodyMedium` `body`, one line per item: name and amount ("Protein Chaach,
     Fresh Pudina Masala Buttermilk · 250 mL"), up to two lines each, with the item's kcal
