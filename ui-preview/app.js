@@ -1936,8 +1936,9 @@ function reply(chat, message) {
       result.supersedes.proposal.resolution = "superseded";
       delete result.supersedes;
     }
-    if (result.proposal?.foods?.length && !result.steps) result.steps = result.proposal.foods.map(food =>
-      food.source === "my_food" ? "Checked your saved foods" : "Read your food log");
+    // LT-07, LT-21: a food from memory makes no lookup, so it shows none.
+    if (result.proposal?.foods?.length && !result.steps) result.steps = result.proposal.foods
+      .filter(food => food.source === "my_food").map(() => "Checked your saved foods");
     finishReply(chat.messages, message, result);
     addUsage("Chat", hasPhotos);
     if (result.opened) result.opened.page === "scanner" ? open("scanner", { origin: "day" })

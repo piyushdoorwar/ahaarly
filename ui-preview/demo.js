@@ -1026,7 +1026,7 @@ const PreviewDemo = (() => {
       if (!validDrink(ml)) return { text: "What was the amount you drank? Enter a volume up to 100,000 mL." };
       drinks.push({ name: /coffee/.test(input) ? "Coffee" : /\btea\b/.test(input) ? "Tea" : "Water", amount: ml, date, time });
     }
-    const foods = ["roti", "dal", "curd"].flatMap((name, i) => {
+    let foods = ["roti", "dal", "curd"].flatMap((name, i) => {
       if (!new RegExp("\\b" + name).test(input)) return [];
       const saved = state.foods.find(food => input.includes(food.name.toLowerCase()) && food.name.toLowerCase().includes(name));
       const f = saved || [roti, dal, curd][i];
@@ -1035,14 +1035,22 @@ const PreviewDemo = (() => {
       return isPositive(quantity) ? [{ ...scaleFood(f, quantity, f.unit), id: undefined, date, time, meal,
         source: saved ? "my_food" : "claude", basis: saved ? "my_food" : "knowledge", low: !saved && name === "curd" }] : [];
     });
-    if (/\boats\b/.test(input)) {
+    // LT-07: a saved food named in the message wins, at the amount said or its saved serving.
+    for (const saved of matchingName) {
+      if (foods.some(food => food.name === saved.name)) continue;
+      const count = input.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*" + saved.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+      const quantity = count && !/^(g|ml|kg|l)$/i.test(saved.unit) ? Number(count[1]) : saved.amount;
+      foods.push({ ...scaleFood(saved, quantity, saved.unit), id: undefined, myFoodId: saved.id, date, time, meal,
+        source: "my_food", basis: "my_food" });
+    }
+    if (/\boats\b/.test(input) && !matchingName.some(food => /\boats\b/i.test(food.name))) {
       const quantity = Number(input.match(/(\d+(?:\.\d+)?)\s*g\b/)?.[1]) || 40;
-      foods.push({ ...scaleFood(product, quantity, "g"), date, time, meal });
+      foods.push({ ...scaleFood(product, quantity, "g"), date, time, meal, basis: "knowledge" });
     }
     if (!foods.length && !drinks.length) {
       if (!photos.length && !/\b(?:ate|had|log|meal)\b/.test(input)) return { text: "Tell me what you ate and roughly how much, or attach a meal photo." };
       const name = photos.length && !text ? "Meal from photo" : text.replace(/^(i (ate|had)|log)\s+/i, "").slice(0, 64);
-      foods.push({ ...dal, name: name || "Meal from photo", meal, date, time, low: true });
+      foods.push({ ...dal, name: name || "Meal from photo", meal, date, time, low: true, basis: "knowledge" });
     }
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
