@@ -230,6 +230,10 @@ interface DayDao {
     suspend fun pendingPackagedShares(): List<ChatActionRow>
     @Query("UPDATE chat_action SET state = 'not_shared' WHERE type = 'packaged_share' AND state IN ('consent', 'ready', 'queued')")
     suspend fun cancelPackagedShares()
+    /** LT-16: a new message of mine closes a search card that is still waiting, as Not now. */
+    @Query("""UPDATE chat_action SET state = 'dismissed' WHERE type = 'web_search' AND state = 'ready'
+        AND message_id IN (SELECT id FROM message WHERE chat_id = :chat)""")
+    suspend fun dismissWaitingSearch(chat: String)
     @Query("SELECT * FROM chat_action WHERE message_id = :message") suspend fun actionsForMessage(message: String): List<ChatActionRow>
     @Query("SELECT * FROM chat_action WHERE id = :id") suspend fun action(id: String): ChatActionRow?
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAction(row: ChatActionRow)

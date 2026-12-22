@@ -839,6 +839,18 @@ class RepositoryReliabilityTest {
         assertNull(dao.action(packagedShareId(proposed.id)))
     }
 
+    @Test fun `LT-16 a new message of mine closes a waiting search card for good`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val first = chat.startTurn("day:$date", date, "Invented puffs", emptyList(), now)
+        dao.insertAction(ChatActionRow("web_search:$first", first, "web_search", """{"query":"Invented puffs"}"""))
+        val second = chat.startTurn("day:$date", date, "never mind", emptyList(), now.plusMinutes(1))
+        assertEquals("dismissed", dao.action("web_search:$first")?.state)
+        chat.discardUnanswered("day:$date", second)
+        assertEquals("dismissed", dao.action("web_search:$first")?.state)
+    }
+
     private fun recentDrink(): DrinkEntry {
         val instant = Instant.now().minusSeconds(60)
         return DrinkEntry("00000000-0000-4000-8000-000000000009",

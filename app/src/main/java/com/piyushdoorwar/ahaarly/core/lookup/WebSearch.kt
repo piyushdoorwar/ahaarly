@@ -40,14 +40,17 @@ object WebSearch {
     """.trimIndent() + "\n" + NutrientCatalog.all.joinToString(", ") { it.key + " (" + it.unit.symbol + ")" }
 
     private val EMAIL = Regex("""\S+@\S+\.\S+""")
-    private val PHONE = Regex("""(?:\+?\d[\s-]?){10,}""")
+    // Ten or more digits, however they are spaced, dashed, dotted or bracketed.
+    private val PHONE = Regex("""(?:\+?\d[\s().-]{0,2}){10,}""")
+    /** LT-14: every character that ends a line, not only the ASCII pair. */
+    private const val LINE_BREAKS = "\n\r\u000B\u000C\u0085\u2028\u2029"
     private val URL = Regex("""(?i)\b(?:https?://|www\.)|\b[a-z0-9-]+\.(?:com|in|org|net|io)\b""")
 
     /** LT-14: why a query may not be searched, for Claude; null when it may. */
     fun problem(query: String): String? = when {
         query.isBlank() -> "request_web_search.query: missing"
         query.length > MAX_QUERY -> "request_web_search.query: at most $MAX_QUERY characters"
-        query.any { it == '\n' || it == '\r' } -> "request_web_search.query: one line only"
+        query.any { it in LINE_BREAKS } -> "request_web_search.query: one line only"
         EMAIL.containsMatchIn(query) -> "request_web_search.query: remove the email address"
         URL.containsMatchIn(query) -> "request_web_search.query: remove the web address"
         PHONE.containsMatchIn(query) -> "request_web_search.query: remove the phone number"

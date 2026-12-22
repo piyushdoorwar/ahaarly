@@ -199,7 +199,7 @@ class DayChatRepository internal constructor(
                 })
             })) else JsonArray(emptyList())
             dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
-            dao.insert(ChatMessage(userId, day.toString(), "user", text,
+            insertMine(ChatMessage(userId, day.toString(), "user", text,
                 image_paths = localLabelPaths.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) },
                 api_content = userBlocks.toString(), created_at = at, chat_id = chat))
             dao.insert(ChatMessage(assistant, day.toString(), "assistant", reply,
@@ -237,7 +237,7 @@ class DayChatRepository internal constructor(
             put("input", DrinkTurn.input(drink.label, drink.plainWater, drink.volumeMl, drink.date))
         }))
         dao.insertConversation(Conversation(chatId, chatDay?.toString(), at, at, "New chat"))
-        dao.insert(ChatMessage(RecordIds.new(), day.toString(), "user", text,
+        insertMine(ChatMessage(RecordIds.new(), day.toString(), "user", text,
             api_content = userBlocks.toString(), created_at = at, chat_id = chatId))
         dao.insert(ChatMessage(assistant, day.toString(), "assistant", null,
             api_content = assistantBlocks.toString(), created_at = at + 1, chat_id = chatId))
@@ -376,7 +376,7 @@ class DayChatRepository internal constructor(
         val userBlocks = JsonArray(resultsFor(previous) + resolvedProposalContext(history, previous?.id) +
             RequestPlan.userText(day, now, request))
         dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
-        dao.insert(ChatMessage(RecordIds.new(), day.toString(), "user", request,
+        insertMine(ChatMessage(RecordIds.new(), day.toString(), "user", request,
             api_content = userBlocks.toString(), created_at = at, chat_id = chat))
         dao.insert(ChatMessage(assistant, day.toString(), "assistant", label,
             api_content = copyProposalBlocks(assistant, label, copied).toString(), created_at = at + 1, chat_id = chat))
@@ -385,6 +385,12 @@ class DayChatRepository internal constructor(
         dao.titleConversation(chat, sourceFoods.firstOrNull()?.name ?: standalone.first().label)
         dao.touchConversation(chat, at + 1)
         true
+    }
+
+    /** LT-16: every message of mine goes in through here, so a waiting search card stops waiting. */
+    private suspend fun insertMine(message: ChatMessage) {
+        dao.dismissWaitingSearch(message.chat_id)
+        dao.insert(message)
     }
 
     internal suspend fun startTurn(
@@ -426,7 +432,7 @@ class DayChatRepository internal constructor(
                 val labelContext = if (labelReads.size == staged.size) DayLabelRouting.blocks(labelReads) else emptyList()
                 val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + planState +
                     RequestPlan.userText(day, now, text) + labelContext)
-                dao.insert(
+                insertMine(
                     ChatMessage(
                         id = id,
                         date = day.toString(),
