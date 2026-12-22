@@ -184,7 +184,8 @@
       "permission",
       "clearUsage",
       "usageOptions",
-      "calorieGoal"
+      "calorieGoal",
+      "proteinGoal"
     ],
     "Backup (BK, DS)": [
       "driveAuth",

@@ -18,6 +18,7 @@ const connections = document.querySelector("#preview-connections");
 const buildControl = document.querySelector("#preview-build");
 const calorieFixture = document.querySelector("#preview-calorie-goal");
 const bodyControlSelect = document.querySelector("#preview-body");
+const proteinFixtureSelect = document.querySelector("#preview-protein");
 const resetButton = document.querySelector("#preview-reset");
 const reviewControls = ["size", "text"];
 
@@ -30,6 +31,10 @@ let state = readStorage(storageKey) || V.seed();
 if (state.profile && !Object.hasOwn(state.profile, "calorieMode")) {
   state.profile = { goal: "", weightKg: "", weightSaved: "", heightCm: "", heightSaved: "", ...state.profile,
     calorieMode: V.CalorieGoal.calorieMode(state.profile) };
+}
+// PT-13 / PT-21: demo data saved before spec 44 gets the mode from its protein target and no strength answer.
+if (state.profile && !Object.hasOwn(state.profile, "proteinMode")) {
+  state.profile = { ...state.profile, strength: "", proteinMode: PreviewProteinGoal.mode(state.profile) };
 }
 recoverPreviewTurns(state.chats);
 if (state.signed) {
@@ -2913,6 +2918,7 @@ function dispatch(action) {
       ui.build = "play";
       calorieFixture.value = "";
       if (bodyControlSelect) bodyControlSelect.value = "";
+      if (proteinFixtureSelect) proteinFixtureSelect.value = "";
       break;
     case "newChat": selectChat(newChat()); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
@@ -3547,6 +3553,18 @@ function dispatch(action) {
     case "bodyFixture": state.bodyFixture = a; if (bodyControlSelect) bodyControlSelect.value = a; persist(); break;
     case "profileOpen": if (ui.page === "profile" && !ui.busy && ["personal","targets","food"].includes(a)) ui.data = { ...ui.data, section: a }; break;
     case "profileGlass": if (ui.page === "profile" && !ui.busy) ui.fields.glassMl = a; break;
+    case "profileStrength": if (ui.page === "profile" && !ui.busy) ui.fields.strength = (ui.fields.strength ?? state.profile.strength) === a ? "" : a; break;
+    case "profileProteinMode": {
+      if (ui.page !== "profile" || ui.busy || !["automatic","fixed"].includes(a)) break;
+      const draft = {...state.profile, ...ui.fields};
+      // PT-13: Fixed keeps the last Fixed number, else takes today's automatic target, else stays empty.
+      if (a === "fixed" && PreviewProteinGoal.mode(draft) === "automatic" && !String(draft.protein ?? "").trim()) {
+        const auto = V.automaticProtein(state, ui, draft);
+        if (auto.ok) ui.fields.protein = String(auto.grams);
+      }
+      ui.fields.proteinMode = a;
+      break;
+    }
     case "profileCalorieMode": {
       if (ui.page !== "profile" || ui.busy || !["automatic","fixed"].includes(a)) break;
       const draft = {...state.profile, ...ui.fields};
@@ -3568,6 +3586,7 @@ function dispatch(action) {
         changed[key] = String(changed[key]).trim() ? Number(changed[key]) : null;
       // CG-11: in Automatic mode the hidden calories field keeps the last Fixed number.
       if (V.CalorieGoal.calorieMode({...state.profile, ...ui.fields}) === "automatic") delete changed.calories;
+      if (PreviewProteinGoal.mode({...state.profile, ...ui.fields}) === "automatic") delete changed.protein;
       // CG-02 / CG-16a: a saved weight or height is dated, so the newer of it and Health Connect wins.
       for (const [key, saved] of [["weightKg","weightSaved"],["heightCm","heightSaved"]]) if (changed[key] !== undefined) {
         // CG-24: a shown reading is not a typed value.
@@ -3854,6 +3873,19 @@ if (calorieFixture) {
   calorieFixture.addEventListener("change", () => {
     const fixture = V.CalorieGoal.fixture(calorieFixture.value, V.today);
     state.calorieFixture = fixture ? fixture.id : "";
+    if (fixture) {
+      state.profile = { ...state.profile, ...fixture.profile };
+      if (ui.page === "profile") for (const key of Object.keys(fixture.profile)) delete ui.fields[key];
+    }
+    persist();
+    draw();
+  });
+}
+if (proteinFixtureSelect) {
+  proteinFixtureSelect.value = state.proteinFixture || "";
+  proteinFixtureSelect.addEventListener("change", () => {
+    const fixture = PreviewProteinGoal.fixture(proteinFixtureSelect.value, V.today);
+    state.proteinFixture = fixture ? fixture.id : "";
     if (fixture) {
       state.profile = { ...state.profile, ...fixture.profile };
       if (ui.page === "profile") for (const key of Object.keys(fixture.profile)) delete ui.fields[key];

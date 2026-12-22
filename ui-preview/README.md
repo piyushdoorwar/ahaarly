@@ -241,3 +241,11 @@ reading** (72.4 kg and 172 cm with their source lines), **Newer typed value over
 the older reading named under it; empty the field to see what Save will use), **No Health Connect permission**
 (**Read from Health Connect** appears while the calorie goal is Automatic) and **Read failed**. **Read from Health
 Connect** and **Try again** stand for the system request and the retry.
+
+## Automatic protein target (spec 44, PT-01..PT-22)
+
+Use **Protein target** in the toolbar: **P1**, **P2**, **P6**, **P12** (the spec's worked examples) and **Missing
+height**. Each sets the demo Profile to invented details with protein on **Automatic**. Profile > Personal
+information has **Strength training**; Daily targets has its own **Automatic** or **Fixed** above protein; the
+Dashboard shows **Auto** after the protein line, and Last 7 days marks the target "(automatic)". The preview keeps
+no target history, as for calories. `node --test ui-preview/protein-goal.test.js` checks P1 to P16.

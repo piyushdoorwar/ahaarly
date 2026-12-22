@@ -16,6 +16,7 @@
   <script src="navigation-review.js" defer></script>
   <script src="onboarding.js" defer></script>
   <script src="calorie-goal.js" defer></script>
+  <script src="protein-goal.js" defer></script>
   <script src="billing.js" defer></script>
   <script src="views.js" defer></script>
   <script src="app.js" defer></script>
@@ -119,6 +120,16 @@
             <option value="e4">E4: activity credit capped</option>
             <option value="e5">E5: too few days of activity</option>
             <option value="m1">M1: sex not set</option>
+          </select>
+        </label>
+        <label>Protein target
+          <select id="preview-protein" aria-label="Protein target">
+            <option value="">Demo data</option>
+            <option value="p1">P1: gain, strength 2+ days</option>
+            <option value="p2">P2: weight capped</option>
+            <option value="p6">P6: too few days of activity</option>
+            <option value="p12">P12: age 70</option>
+            <option value="height">Missing height</option>
           </select>
         </label>
         <label>Weight and height

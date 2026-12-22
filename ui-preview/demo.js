@@ -122,7 +122,7 @@ const PreviewDemo = (() => {
     ],
     profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "",
       // 41 CG-11/CG-12/CG-16a: the demo already has a calorie target, so it starts on Fixed; weight and height are optional.
-      goal: "", calorieMode: "fixed", weightKg: "", weightSaved: "", heightCm: "", heightSaved: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "", mealSlots: ["breakfast", "lunch", "snack", "dinner"] },
+      goal: "", strength: "", proteinMode: "fixed", calorieMode: "fixed", weightKg: "", weightSaved: "", heightCm: "", heightSaved: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "", mealSlots: ["breakfast", "lunch", "snack", "dinner"] },
     settings: { key: false, retention: "30 days", quickGlassMl:250, savePackagedFoods:true, mealPlanSuggestion:true, updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, shareSteps: false, activeCalories: false },
     drive: false, driveFiles: [], calls: [
       { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6", creditsMicro: 360000 },
