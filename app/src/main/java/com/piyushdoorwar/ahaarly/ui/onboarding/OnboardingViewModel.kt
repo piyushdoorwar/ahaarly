@@ -95,6 +95,8 @@ class OnboardingViewModel(app: Application) : AndroidViewModel(app) {
     fun finish() = update { it.finish() }
     fun markBackup(result: BackupResult) = update { it.copy(backup = result) }
     fun markCreditsRedeemed() = update { if (it.creditsRedeemed) it else it.copy(creditsRedeemed = true) }
+    /** BL-11: a purchase grant or a redeemed voucher ticks the step; the later one sets the status line. */
+    fun markCreditsAdded(byPurchase: Boolean) = update { it.creditsAdded(byPurchase) }
 
     /** ON-06: Allow all asks every row that is still new, one system dialog after another. */
     fun allowAll() {

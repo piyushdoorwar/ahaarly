@@ -23,6 +23,8 @@ fun myFoodCatalogMigration(context: Context) = assetMigration(context, 9, 10)
 
 fun usageCreditsMigration(context: Context) = assetMigration(context, 10, 11)
 
+fun ingredientsMigration(context: Context) = assetMigration(context, 11, 12)
+
 fun syncOutboxMigration(context: Context) = object : Migration(8, 9) {
     override fun migrate(db: SupportSQLiteDatabase) {
         assetMigration(context, 8, 9).migrate(db)

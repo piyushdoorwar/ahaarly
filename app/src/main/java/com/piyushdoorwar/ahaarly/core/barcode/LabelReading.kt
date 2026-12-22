@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.core.barcode
 
+import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
@@ -18,7 +19,6 @@ internal object LabelRules {
     private val row = Regex("""^\s*(?:\((kcal|kj|g|mg|mcg)\)\s*)?[:\-]?\s*([0-9]+(?:\.[0-9]+)?)\s*(kcal|kj|g|mg|mcg)?\s*$""", RegexOption.IGNORE_CASE)
     private val numeric = Regex("""\d""")
     private val licence = Regex("""\bfssai\b[^\n\d]*([0-9]{14})(?!\d)""", RegexOption.IGNORE_CASE)
-    private val ingredients = Regex("""^ingredients\s*[:\-]\s*(.+)$""", RegexOption.IGNORE_CASE)
     // Added sugar has no separate NutrientCatalog key; it must never be used as total sugar.
     private val names = listOf(
         "energy from fat" to "energy_from_fat", "saturated fat" to "saturated_fat",
@@ -108,7 +108,7 @@ internal object LabelRules {
         val servingSize = lines.mapNotNull { serving.matchEntire(it)?.groupValues?.get(1)?.let(::parsePackMeasure) }.distinct().singleOrNull()
         val capture = ProductCapture(basis = fact(dimension), per100 = found.mapValues { Captured(it.value, CaptureSource.OCR_RULES) },
             packSize = fact(size), servingSize = fact(servingSize),
-            ingredients = fact(lines.mapNotNull { ingredients.matchEntire(it)?.groupValues?.get(1) }.singleOrNull()),
+            ingredients = fact(IngredientText.fromTranscript(text)),
             fssai = fact(licence.findAll(text).map { it.groupValues[1] }.distinct().singleOrNull()))
         return LabelReading(true, capture, "Read from label")
     }
@@ -125,7 +125,8 @@ internal fun ProductCapture.prefillFood(existing: MyFood): MyFood? {
         parsePackMeasure(existing.size)?.let { it == parsePackMeasure(packSize.value) } != true) return null
     val factor = (ref.equivalent?.amount ?: ref.amount) / 100.0
     val source = if (old.isNotEmpty() && (existing.source != MyFoodSource.LABEL_PHOTO || old.keys.any { it !in printed })) MyFoodSource.MANUAL else MyFoodSource.LABEL_PHOTO
-    return existing.copy(size = existing.size ?: packSize?.value, portion = ref.amount, unit = ref.unit,
+    return existing.copy(ingredients = existing.ingredients ?: ingredients?.value,
+        size = existing.size ?: packSize?.value, portion = ref.amount, unit = ref.unit,
         equivalent_amount = ref.equivalent?.amount, equivalent_unit = ref.equivalent?.basis?.unit,
         nutrients = (printed + old).mapValues { it.value * factor }, source = source, sourceUrl = null)
 }

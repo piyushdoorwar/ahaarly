@@ -14,9 +14,12 @@ import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryPage
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryRequest
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
+import com.piyushdoorwar.ahaarly.core.billing.PurchaseOutcome
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionRequest
+import com.piyushdoorwar.ahaarly.core.integrity.IntegrityAction
+import com.piyushdoorwar.ahaarly.core.integrity.IntegrityGate
 import com.piyushdoorwar.ahaarly.core.update.AppVersion
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import java.io.ByteArrayOutputStream
@@ -113,20 +116,76 @@ class BackendAuthClient internal constructor(
         acceptedTermsVersion: String?,
         requestId: String? = null,
         voucherId: String? = null,
+        integrity: IntegrityGate = IntegrityGate.None,
     ): VoucherRedemptionReceipt = withContext(Dispatchers.IO) {
+        // PI-12: with integrity On every redemption carries a UUID Idempotency-Key; a retry passes its own again.
+        val key = requestId?.takeIf { it.isNotBlank() }
+            ?: if (integrity.enabled) java.util.UUID.randomUUID().toString() else null
+        // PI-13 1: the token request starts as soon as the key exists.
+        val attempt = integrity.begin(IntegrityAction.VOUCHER_REDEEM, key)
         // HA-48: a waiting voucher is redeemed by its id; the code stays out of the body then.
         val body = Json.encodeToString(VoucherRedemptionRequest(
             code = code.takeIf { voucherId == null },
             acceptedTermsVersion = acceptedTermsVersion,
             voucherId = voucherId,
         ))
+        // PI-13, PI-14: waits at most voucherWaitMs; nothing is added while integrity is Off.
+        val integrityHeaders = attempt.headers()
         VoucherRedemptionReceipt.decode(request(
             method = "POST",
             path = "/api/credits/vouchers/redeem",
             bearerToken = sessionToken,
             jsonBody = body,
-            idempotencyKey = requestId,
+            idempotencyKey = key,
+            extraHeaders = integrityHeaders,
         ))
+    }
+
+    /** BL-14: records acceptance of the current Terms before a purchase, with the existing endpoint. */
+    suspend fun acceptCreditsTerms(sessionToken: String, acceptedTermsVersion: String) = withContext(Dispatchers.IO) {
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("acceptedTermsVersion", kotlinx.serialization.json.JsonPrimitive(acceptedTermsVersion))
+        }.toString()
+        request(method = "POST", path = "/api/credits/terms", bearerToken = sessionToken, jsonBody = body)
+        Unit
+    }
+
+    /**
+     * BL-17: sends one Google Play purchase, with the BL-61 integrity headers and a 30-second
+     * timeout, and maps the answer with [PurchaseOutcome.fromResponse]. Never throws for an HTTP or
+     * network failure. The token is never logged (BL-24).
+     */
+    suspend fun sendPlayPurchase(
+        sessionToken: String,
+        productId: String,
+        purchaseToken: String,
+        integrity: IntegrityGate = IntegrityGate.None,
+    ): PurchaseOutcome = withContext(Dispatchers.IO) {
+        // BL-61: the token request starts first, bound to the purchase token; it waits at most purchaseWaitMs.
+        val attempt = integrity.beginPurchase(purchaseToken)
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("productId", kotlinx.serialization.json.JsonPrimitive(productId))
+            put("purchaseToken", kotlinx.serialization.json.JsonPrimitive(purchaseToken))
+        }.toString()
+        try {
+            val integrityHeaders = attempt.headers()
+            val answer = request(
+                method = "POST",
+                path = PLAY_PURCHASES_PATH,
+                bearerToken = sessionToken,
+                jsonBody = body,
+                extraHeaders = integrityHeaders,
+                connectTimeoutMs = PLAY_PURCHASE_CONNECT_TIMEOUT_MS,
+                readTimeoutMs = PLAY_PURCHASE_READ_TIMEOUT_MS,
+            )
+            PurchaseOutcome.fromResponse(200, answer)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AuthHttpException) {
+            PurchaseOutcome.fromResponse(e.statusCode, null, e.retryAfterSeconds?.toString())
+        } catch (_: Exception) {
+            PurchaseOutcome.fromResponse(null, null)
+        }
     }
 
     suspend fun updateProfile(sessionToken: String, update: UpdateProfilePayload): RemoteUserSummary =
@@ -195,6 +254,9 @@ class BackendAuthClient internal constructor(
         jsonBody: String?,
         seeding: Boolean = false,
         idempotencyKey: String? = null,
+        extraHeaders: Map<String, String> = emptyMap(),
+        connectTimeoutMs: Int = 15_000,
+        readTimeoutMs: Int = 20_000,
     ): String {
         if (path != LOGOUT_PATH && path != DELETION_PATH && versionGate.currentRequirement() != null) {
             throw AuthHttpException(UPDATE_REQUIRED, "update_required")
@@ -206,13 +268,15 @@ class BackendAuthClient internal constructor(
         val conn = openConnection(URL(fullUrl)).apply {
             requestMethod = method
             instanceFollowRedirects = false
-            connectTimeout = 15_000
-            readTimeout = 20_000
+            connectTimeout = connectTimeoutMs
+            readTimeout = readTimeoutMs
             setRequestProperty("User-Agent", "Ahaarly/${version ?: "unknown"}")
             if (version != null) setRequestProperty("X-Ahaarly-Version", version)
             setRequestProperty("Accept", "application/json")
             if (seeding) setRequestProperty("X-Ahaarly-Catalog-Seeding", "1")
             if (!idempotencyKey.isNullOrBlank()) setRequestProperty("Idempotency-Key", idempotencyKey)
+            // PI-14: per-request integrity headers; never logged (PI-15).
+            extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
             if (bearerToken != null) {
                 setRequestProperty("Authorization", "Bearer $bearerToken")
             }
@@ -278,6 +342,10 @@ class BackendAuthClient internal constructor(
         const val UPDATE_REQUIRED = 426
         private const val LOGOUT_PATH = "/api/v1/auth/logout"
         private const val DELETION_PATH = "/api/v1/me/deletion-request"
+        private const val PLAY_PURCHASES_PATH = "/api/credits/play/purchases"
+        // BL-17: a 30-second timeout for the whole send, split between connecting and reading.
+        private const val PLAY_PURCHASE_CONNECT_TIMEOUT_MS = 10_000
+        private const val PLAY_PURCHASE_READ_TIMEOUT_MS = 20_000
         private const val MAX_RESPONSE_BYTES = 64 * 1024
     }
 }

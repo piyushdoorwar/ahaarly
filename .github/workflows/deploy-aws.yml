@@ -27,6 +27,12 @@ on:
         required: false
       AHAARLY_HOSTED_AI_VOUCHER_PEPPER:
         required: false
+      AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON:
+        required: false
+      AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON:
+        required: false
+      AHAARLY_PLAY_BILLING_SECRET:
+        required: false
 
 jobs:
   deploy:
@@ -81,6 +87,11 @@ jobs:
           AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY: ${{ inputs.stage == 'api' && secrets.AHAARLY_ADMIN_AI_KEY_ENCRYPTION_KEY || '' }}
           AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY: ${{ inputs.stage == 'api' && secrets.AHAARLY_HOSTED_AI_KEY_ENCRYPTION_KEY || '' }}
           AHAARLY_HOSTED_AI_VOUCHER_PEPPER: ${{ inputs.stage == 'api' && secrets.AHAARLY_HOSTED_AI_VOUCHER_PEPPER || '' }}
+          AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON: ${{ inputs.stage == 'api' && secrets.AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON || '' }}
+          AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER: ${{ inputs.stage == 'api' && vars.AHAARLY_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER || '' }}
+          AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON: ${{ inputs.stage == 'api' && secrets.AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON || '' }}
+          AHAARLY_PLAY_BILLING_SECRET: ${{ inputs.stage == 'api' && secrets.AHAARLY_PLAY_BILLING_SECRET || '' }}
+          AHAARLY_PLAY_BILLING_RTDN_PUSH_EMAIL: ${{ inputs.stage == 'api' && vars.AHAARLY_PLAY_BILLING_RTDN_PUSH_EMAIL || '' }}
           AHAARLY_ACCESS_ISSUER: ${{ inputs.stage == 'api' && vars.AHAARLY_ACCESS_ISSUER || '' }}
           AHAARLY_ACCESS_AUDIENCE: ${{ inputs.stage == 'api' && vars.AHAARLY_ACCESS_AUDIENCE || '' }}
         run: bash .github/scripts/deploy_aws.sh

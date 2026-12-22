@@ -64,7 +64,9 @@ redeemed" message. Revisit with a second origin.
 - SEC-11 Biometric app lock (optional, later).
 - SEC-12 A deeper pass: dependency vulnerabilities (Gradle and NuGet), Cloudflare and tunnel
   settings, the Drive backup and restore flow, and a review of the hosted AI proxy against
-  abuse. Raise it before Play production (spec 23).
+  abuse. Raise it before Play production (spec 23). Play Integrity checks on hosted AI and
+  voucher redemption, log-only, are specified in [42](42-play-integrity.md) (PL-Q22); any
+  enforcement waits for PI-Q1.
 
 ## Terms and architecture impact
 

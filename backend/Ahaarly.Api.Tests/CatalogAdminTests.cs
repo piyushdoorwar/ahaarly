@@ -1142,8 +1142,9 @@ public sealed class CatalogAdminTests
                 "catalog.admin_ai_checks", "catalog.admin_ai_keys", "catalog.audit_entries", "catalog.demand_counters",
                 "catalog.draft_quotas", "catalog.drafts", "catalog.hosted_ai_keys", "catalog.products", "catalog.revisions",
                 "credits.accounts_credit", "credits.admin_adjustments", "credits.ai_requests", "credits.barcode_lookup_counts",
-                "credits.daily_pause_counts",
-                "credits.ledger_entries", "credits.lots", "credits.play_purchases", "credits.rate_card_models",
+                "credits.daily_pause_counts", "credits.integrity_checks", "credits.integrity_settings_versions",
+                "credits.ledger_entries", "credits.lots", "credits.play_account_refs", "credits.play_billing_settings_versions",
+                "credits.play_events", "credits.play_pack_versions", "credits.play_packs", "credits.play_purchases", "credits.rate_card_models",
                 "credits.rate_card_versions", "credits.settings_versions", "credits.voucher_redemptions", "credits.vouchers",
                 "identity.account_deletions", "identity.ai_reply_reports", "identity.sessions", "identity.users"], tables);
             Assert.All(design.Model.GetEntityTypes().Where(entity => entity.ClrType != typeof(AccountDeletion) && entity.ClrType != typeof(CatalogDemandCounter)), entity =>

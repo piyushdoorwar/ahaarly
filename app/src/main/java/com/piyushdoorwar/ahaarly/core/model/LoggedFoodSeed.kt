@@ -10,6 +10,8 @@ data class LoggedFoodSeed(
     val actionId: String? = null,
     /** MF-18: what the chat read from the item's photos, as text; the photos are not sent again. */
     val photoRecord: List<String> = emptyList(),
+    /** MF-19: the logged entry had a linked drink, so the saved food arrives with Counts in hydration On. */
+    val linkedDrink: Boolean = false,
 ) {
     /** MF-18: a label object or label OCR text in the record is label evidence, as a label photo was. */
     val hasLabelRecord: Boolean

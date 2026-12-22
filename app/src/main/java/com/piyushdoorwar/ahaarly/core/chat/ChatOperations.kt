@@ -71,7 +71,7 @@ object ChatPayload {
                 "label_photo" -> MyFoodSource.LABEL_PHOTO
                 "manual" -> MyFoodSource.MANUAL
                 else -> MyFoodSource.AI_ESTIMATE
-            })
+            }, counts_in_hydration = raw.counts_as_fluid)
     }
 
     /** SK-16: every missing essential, named by field. Zero is valid; null is not. */
@@ -109,6 +109,8 @@ object ChatPayload {
         val values: List<Value>,
         val kcal: Double? = null, val protein_g: Double? = null, val carbs_g: Double? = null, val fat_g: Double? = null,
         val packaged: Boolean? = null,
+        /** SK-65: Claude's DH-34 classification; null when it cannot tell. */
+        val counts_as_fluid: Boolean? = null,
     ) {
         /** The four required values; one given only in `values` still counts. */
         fun core(): List<Pair<String, Double?>> = listOf("kcal" to kcal, "protein_g" to protein_g, "carbs_g" to carbs_g, "fat_g" to fat_g)

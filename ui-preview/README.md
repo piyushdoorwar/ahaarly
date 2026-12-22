@@ -54,6 +54,14 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   message, **Health Connect unavailable** for that row, or **Offline** for failures. Reload
   mid-way to check it resumes at the same step. Settings > Permissions and Run setup again
   (ON-14) are not in the preview yet.
+- Switch **Connections** to **Billing: working** to see **Buy credits** on Credits (spec 43). Open it,
+  tap a pack and use the simulated Google Play sheet: **Pay** adds the credits, **Pay later** leaves the
+  payment pending, **Close** cancels. The other **Billing:** fixtures show a pending payment on Credits,
+  Google Play unable to take payments, selling switched off (no Buy credits anywhere), Ahaarly offline
+  after payment (switch to **Billing: working** and choose **Check now**, or tap the same pack again to
+  finish the earlier purchase), a purchase on another account, credits owed after a refund (also opens the
+  **Not enough credits** sheet from chat), and the Terms gate. Set **Build** to **Site** to check that the
+  site build offers no purchase. Simulated purchases last until you reload or reset.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and
@@ -199,3 +207,45 @@ PR-16..19 / ST-25 preview: open Profile for the overview (Personal information, 
 NV-14 / UC-14/16/18 preview: open Food log, then Profile, then press Escape (the preview's system back): you return to Food log, then Chat, then nothing. Each tab keeps its scroll position while another is open. Selected chips show a check mark (the Today / Last 7 days switch does not). The preview models no page-to-page motion (NB-01 and NB-13 are checked on a device).
 
 DH-25 preview: Dashboard, Last 7 days. Calories and Protein open the food log from a header icon, and the daily average sits beside the selected day with its target and difference. No production change.
+
+## Automatic calorie goal (spec 41, CG-11..CG-16a, CG-22)
+
+Use the **Calorie goal** control in the toolbar. **Demo data** keeps the demo Profile as it is (it starts on
+**Fixed** at 2,000 kcal, CG-12). Each fixture sets the demo Profile to invented details on **Automatic** and supplies
+its own Health Connect weight and activity days: **E1** (lose weight, 400 active kcal a day, 1,940 kcal), **E3**
+(raised to the 1,200 kcal minimum, 1,210 kcal), **E4** (gain weight, half the activity average, capped at 500, 3,050 kcal), **E5** (2 of 7 days, no
+credit, 1,840 kcal) and **M1** (sex not set). The numbers come from `calorie-goal.js`, the same calculation as the
+spec's worked examples; run `node --test ui-preview/calorie-goal.test.js`.
+
+- Dashboard, Today: the calories line reads "of 1,940 kcal · … left" followed by **Auto**, which opens
+  **How today's goal is set** with the breakdown, the estimate wording and **Change in Daily targets**. With M1 the
+  card shows **Add your details** instead of **Set target**.
+- Profile > Daily targets: **Automatic** or **Fixed** above the calories value. Automatic shows "Today: N kcal", the
+  breakdown and the estimate wording, or one row per missing item that opens Personal information. Switching to
+  Fixed keeps the last Fixed number, or fills in today's automatic goal when there is none.
+- Profile > Personal information: optional **Weight (kg)** and **Height (cm)** after Sex. A saved value is dated today,
+  so it wins over an older Health Connect reading (E1's weight comes from Health Connect three days ago).
+- Last 7 days > Calories > **Daily values** marks each target "(automatic)".
+- **Health Connect unavailable** or **Offline** in Connections gives the goal from Profile values only, with no
+  activity credit; E1 then asks for a weight.
+
+Where the preview differs: it keeps no target history, so every day of Last 7 days shows today's automatic goal; it
+works the goal out live rather than once per food day (CG-09); choosing Automatic asks for no Health Connect
+permissions and there is no **Connect** row (CG-17); the Goal field is added to Personal information beside the
+preview's existing Activity level; sex **Other** counts as not set.
+
+## Weight and height from Health Connect (spec 41, CG-23..CG-28)
+
+Profile > Personal information. Use **Weight and height** in the toolbar for invented fixtures: **Health Connect
+reading** (72.4 kg and 172 cm with their source lines), **Newer typed value over a reading** (75 kg entered today,
+the older reading named under it; empty the field to see what Save will use), **No Health Connect permission**
+(**Read from Health Connect** appears while the calorie goal is Automatic) and **Read failed**. **Read from Health
+Connect** and **Try again** stand for the system request and the retry.
+
+## Automatic protein target (spec 44, PT-01..PT-22)
+
+Use **Protein target** in the toolbar: **P1**, **P2**, **P6**, **P12** (the spec's worked examples) and **Missing
+height**. Each sets the demo Profile to invented details with protein on **Automatic**. Profile > Personal
+information has **Strength training**; Daily targets has its own **Automatic** or **Fixed** above protein; the
+Dashboard shows **Auto** after the protein line, and Last 7 days marks the target "(automatic)". The preview keeps
+no target history, as for calories. `node --test ui-preview/protein-goal.test.js` checks P1 to P16.

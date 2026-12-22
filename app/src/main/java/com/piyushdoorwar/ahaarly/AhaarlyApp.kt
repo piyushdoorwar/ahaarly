@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
+import com.piyushdoorwar.ahaarly.core.integrity.IntegrityConfig
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper
@@ -30,6 +31,7 @@ import com.piyushdoorwar.ahaarly.data.db.promptVersionMigration
 import com.piyushdoorwar.ahaarly.data.db.replyFailureMigration
 import com.piyushdoorwar.ahaarly.data.db.syncOutboxCallback
 import com.piyushdoorwar.ahaarly.data.db.syncOutboxMigration
+import com.piyushdoorwar.ahaarly.data.db.ingredientsMigration
 import com.piyushdoorwar.ahaarly.data.db.usageCreditsMigration
 import com.piyushdoorwar.ahaarly.data.db.usageRouteMigration
 import com.piyushdoorwar.ahaarly.data.drive.DriveBackup
@@ -50,6 +52,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 open class AhaarlyApp : Application() {
@@ -101,7 +105,7 @@ class AppContainer internal constructor(
                 conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
                 usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app),
                 promptVersionMigration(app), syncOutboxMigration(app), myFoodCatalogMigration(app),
-                usageCreditsMigration(app),
+                usageCreditsMigration(app), ingredientsMigration(app),
             ).addCallback(syncOutboxCallback(app)).build()
     }
     val photos by lazy { PhotoStore(app) }
@@ -118,8 +122,26 @@ class AppContainer internal constructor(
     internal val syncSettings by lazy { SyncSettingsTracker(database, settings) }
     internal val syncSource by lazy { RoomSyncSource(database, syncSettings, photos, app.cacheDir) }
     val telemetry by lazy { AppTelemetry(app, settings) }
-    val claude by lazy { claudeService ?: ClaudeService(app) }
+    /** PI-01, PI-10: Play Integrity in the Play build; the site build's class is a no-op. Memory only (PI-15). */
+    internal val integrity by lazy { com.piyushdoorwar.ahaarly.data.integrity.AppIntegrity(app, background) }
+    val claude by lazy { claudeService ?: ClaudeService(app, integrity.gate) }
+    /** BL-01, BL-10: Google Play Billing in the Play build; the site build's class is a no-op. */
+    internal val billing by lazy { com.piyushdoorwar.ahaarly.data.billing.AppBilling(app, background) }
+    /** BL-16, BL-19: the purchase outbox, sends and sync. Null in the site build, which sells nothing. */
+    internal val playPurchases: com.piyushdoorwar.ahaarly.core.billing.PlayPurchaseSync? by lazy {
+        if (!billing.supported) null
+        else com.piyushdoorwar.ahaarly.core.billing.PlayPurchaseSync(
+            source = billing,
+            outbox = com.piyushdoorwar.ahaarly.data.billing.PurchaseOutboxFile(app),
+            sender = { productId, token -> sendPlayPurchase(productId, token) },
+            // BL-19: a grant refreshes the summary, which moves the ring (LK-80).
+            onGranted = ::requestCreditsRefresh,
+        )
+    }
+    private val startupPurchaseSync = java.util.concurrent.atomic.AtomicBoolean(false)
     val health by lazy { HealthConnectGateway(app, telemetry) }
+    /** Spec 41: the automatic daily calorie goal, worked out on the phone. */
+    internal val calorieGoal by lazy { com.piyushdoorwar.ahaarly.data.goal.CalorieGoalService(settings, health) }
     internal val backup by lazy { BackupRepository(app, database, settings, photos) }
     internal val drive by lazy { DriveBackup(app, backup, settings, syncSource, versionName.orEmpty(), telemetry) }
     internal val driveScheduler by lazy { DriveSyncScheduler(app, drive, database, settings) }
@@ -143,7 +165,19 @@ class AppContainer internal constructor(
             // DH-30, DH-32: the local water reminder check; it decides itself whether to post.
             runCatching { com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.schedule(app) }
             background.launch { syncSettings.observe() }
+            // PI-06, PI-10: the remembered credits summary drives warm-up, at start and after each refresh.
+            background.launch {
+                settings.values
+                    .map { IntegrityConfig.fromIntegrity(it.cachedCredits?.integrity) }
+                    .distinctUntilChanged()
+                    .collect { integrity.configure(it) }
+            }
             background.launch { driveScheduler.observe() }
+            // BL-16: purchases Google Play returns while the app runs go to the outbox, then to the server.
+            background.launch {
+                val sync = playPurchases ?: return@launch
+                billing.updates.collect { update -> if (update.purchases.isNotEmpty()) sync.received(update.purchases) }
+            }
             background.launch {
                 database.myFoodCatalog().observe().collect { rows ->
                     for (row in rows.filter { it.state == "pending" }) {
@@ -157,6 +191,26 @@ class AppContainer internal constructor(
                 }
             }
         }
+    }
+
+    /** BL-17: one purchase send with the saved session; a 401 takes the usual session-expired path (GA-03). */
+    private suspend fun sendPlayPurchase(productId: String, purchaseToken: String): com.piyushdoorwar.ahaarly.core.billing.PurchaseOutcome {
+        val session = sessions.useSaved()?.takeIf { it.isNotBlank() }
+            ?: return com.piyushdoorwar.ahaarly.core.billing.PurchaseOutcome.SignInNeeded
+        val outcome = authClient.sendPlayPurchase(session, productId, purchaseToken, integrity.gate)
+        if (outcome == com.piyushdoorwar.ahaarly.core.billing.PurchaseOutcome.SignInNeeded) reportUnauthorizedSession(401, session)
+        return outcome
+    }
+
+    /** BL-19: a purchase sync in the background; it skips itself while another one runs. */
+    internal fun syncPlayPurchases() {
+        val sync = playPurchases ?: return
+        background.launch { sync.sync() }
+    }
+
+    /** BL-19: the one sync at start, after the first credits summary answer or failure of a signed-in account. */
+    internal fun syncPlayPurchasesAtStart() {
+        if (startupPurchaseSync.compareAndSet(false, true)) syncPlayPurchases()
     }
 
     internal fun reportLocalCatalogMatch() {

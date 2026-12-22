@@ -127,6 +127,8 @@ import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.isCopiedReply
 import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.db.summary
@@ -251,7 +253,7 @@ fun DayScreen(
         if (message.isLabelFallback()) return@filter false
         message.id in choices || message.text != null || message.image_paths != null || message.awaiting_reply ||
             entries.any { it.proposal_message_id == message.id } || drinksByMessage[message.id].orEmpty().any {
-                it.status == DRINK_PROPOSED || it.isLoggedDrink()
+                it.status == DRINK_PROPOSED || it.isLoggedDrink() || it.status == DRINK_DELETING
             } || content.actions.any { it.message_id == message.id }
     }
     val entrances = remember(chat.id) { TurnEntrances(System.currentTimeMillis()) }
@@ -318,6 +320,42 @@ fun DayScreen(
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var editingCardFood by remember(chat.id) { mutableStateOf<com.piyushdoorwar.ahaarly.core.model.FoodReference?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
+    // DH-36, DH-39: the Count in hydration switch; a Not set saved food starts Off and Remember starts checked.
+    var rememberOff by remember(chat.id) { mutableStateOf(emptySet<String>()) }
+    val fluidCandidates = remember(entries, savedFoods) {
+        entries.filter { it.status == "proposed" && it.edit_snapshot == null }.mapNotNull { row ->
+            val food = savedFoods.firstOrNull { it.id == row.my_food_id }?.food ?: return@mapNotNull null
+            if (food.counts_in_hydration != null) null
+            else food.volumeMl(row.quantity, row.unit)?.takeIf(::validDrinkMl)?.let { row.id to it }
+        }.toMap()
+    }
+    var offFluids by remember(chat.id) { mutableStateOf(emptyMap<String, Double>()) }
+    var addingAmount by remember(chat.id) { mutableStateOf<FoodEntry?>(null) }
+    // DH-35a: the on-device fluid test; a food switched Off in this review (offFluids) never shows the note.
+    val noAmount = remember(entries, savedFoods, content.drinks, offFluids) {
+        entries.filter { it.status == "proposed" && it.edit_snapshot == null }.filter { row ->
+            val saved = savedFoods.firstOrNull { it.id == row.my_food_id }?.food
+            com.piyushdoorwar.ahaarly.core.chat.FluidNote.applies(row.name, row.quantity, row.unit, saved,
+                hasDrinkRow = content.drinks.any { it.foodEntryId == row.id && it.status == DRINK_PROPOSED },
+                switchedOff = row.id in offFluids)
+        }.map { it.id }.toSet()
+    }
+    val fluidControls = FluidControls(fluidCandidates, offFluids, fluidCandidates.keys - rememberOff,
+        noAmount = noAmount, onAddAmount = { addingAmount = it },
+        onSet = { food, drink, on ->
+            if (drink != null && !on) {
+                offFluids = offFluids + (food.id to drink.volumeMl)
+                vm.removeDrink(drink, {}, {})
+            } else if (drink == null && on) (fluidCandidates[food.id] ?: offFluids[food.id])?.let {
+                offFluids = offFluids - food.id
+                vm.addFluid(food, it)
+            }
+        }, onRemember = { id, on -> rememberOff = if (on) rememberOff - id else rememberOff + id })
+    fun rememberChosenFluids(rows: List<FoodEntry>, drinks: List<DrinkEntry>) {
+        val ids = rows.filter { row -> row.id in fluidCandidates && row.id !in rememberOff && drinks.any { it.foodEntryId == row.id } }
+            .mapNotNull { it.my_food_id }
+        if (ids.isNotEmpty()) vm.rememberFluid(ids)
+    }
     val autoSavePackaged by vm.savePackagedFoods.collectAsStateWithLifecycle(initialValue = true)
     val catalogSharePolicy by vm.catalogSharePolicy.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(chat.id, catalogSharePolicy, content.actions.map { it.id to it.state }) {
@@ -534,7 +572,10 @@ fun DayScreen(
                             }
                         }
                         val savedCardSummary = receiptDetails.values.firstNotNullOfOrNull { it?.savedFood?.let(::savedFoodCardText) }
-                        val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
+                        val knownStatuses = setOf("proposed", "confirmed", "sync_failed", "synced", EDIT_APPLIED, "pending_delete", "discarded", "removed")
+                        val outcomes = loggedOutcomes(saved, edits,
+                            drinksByMessage[message.id].orEmpty().filter { it.isLoggedDrink() || it.status == DRINK_DELETING }, receiptDrinks,
+                            other = byMessage[message.id].orEmpty().filter { it.status !in knownStatuses }.map { it.name })
                         val asked = choices[message.id]
                         val reported = messageActions.any { it.type == REPORT_MARKER }
                         var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
@@ -616,7 +657,7 @@ fun DayScreen(
                             }).distinctBy(FoodEntry::id)
                             val packagedOutcomes = packagedReceiptRows(currentRows, messageActions)
                             val renderedReceipts: @Composable () -> Unit = {
-                                TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, action.busy, vm::retryTurnSync,
+                                TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, { id -> entries.firstOrNull { it.id == id } }, action.busy, vm::retryTurnSync,
                                     requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second,
                                     photo = mealPhoto) { receiptIndex ->
                                     if (receiptIndex >= receipts.size) {
@@ -700,7 +741,8 @@ fun DayScreen(
                                 }
                             }
                             val presentation = ReceiptPresentation(proposal, proposedDrinks,
-                                saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty(), receipts.isNotEmpty() || packagedOutcomes.isNotEmpty())
+                                saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty() ||
+                                    outcomes.drinks.isNotEmpty() || outcomes.other.isNotEmpty(), receipts.isNotEmpty() || packagedOutcomes.isNotEmpty())
                             if (presentation.hasContent) {
                                 ReceiptTransition(presentation) { presentation, active ->
                                     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -718,6 +760,7 @@ fun DayScreen(
                                                         vm.discard(message.id)
                                                     },
                                                     drinks = presentation.drinks, onEditDrink = { openDrinkEditor(it) },
+                                                    fluid = fluidControls,
                                                     resolution = resolution(message),
                                                     onSaveFood = { openFoodFromEntry(it.id, null) },
                                                     copiedLocally = message.isCopiedReply(),
@@ -893,7 +936,9 @@ fun DayScreen(
             if (activeBarcodeReview?.needsWebConfirmation == true && activeBarcodeReview.saveFood != null) {
                 webContributionReview = true
             } else {
+                val rowsNow = reviewRows; val drinksNow = reviewDrinks
                 vm.approve(reviewRows, reviewDrinks, reviewLinked, saveFood = activeBarcodeReview?.saveFood) {
+                    rememberChosenFluids(rowsNow, drinksNow)
                     reviewing = null
                     if (messageId != null) {
                         barcodeReviews.remove(messageId)
@@ -905,6 +950,7 @@ fun DayScreen(
         enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null && selectedEquivalent == null &&
             (reviewOriginals.isEmpty() || targets != null && linked != null),
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { openDrinkEditor(it) },
+        fluid = fluidControls,
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
         saving = action.savingLocally, saveError = action.error,
         blockedReason = when {
@@ -938,6 +984,13 @@ fun DayScreen(
             onDismiss = { editingEquivalent = null }, onSave = { food ->
                 vm.saveEquivalent(ref, food, offer.measure) { editingEquivalent = null }
             })
+    }
+    addingAmount?.let { food ->
+        // DH-35a: the existing drink editor with the volume empty and the item linked (DH-10 validation).
+        val blank = remember(food.id) { DrinkEntry(com.piyushdoorwar.ahaarly.core.model.RecordIds.new(), food.date, food.eaten_at,
+            food.eaten_at_offset, food.name, false, 1.0, food.id, food.proposal_message_id, DRINK_PROPOSED) }
+        DrinkProposalEditor(blank, onDismiss = { addingAmount = null }, emptyVolume = true, canSubmit = !action.busy,
+            onSave = { updated -> vm.addFluid(food, updated.volumeMl); addingAmount = null }, onRemove = {})
     }
     editingDrink?.let { row ->
         DrinkProposalEditor(row, onDismiss = { if (!editFeedback.busy) editingDrink = null },

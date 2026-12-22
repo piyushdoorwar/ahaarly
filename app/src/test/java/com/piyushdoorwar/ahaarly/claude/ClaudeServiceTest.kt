@@ -293,6 +293,56 @@ class ClaudeServiceTest {
         }
     }
 
+    @Test fun `PI-12 PI-13 each hosted AI request binds its own request id and carries the integrity headers`() = runBlocking {
+        val begun = LinkedBlockingQueue<Pair<com.piyushdoorwar.ahaarly.core.integrity.IntegrityAction, String?>>()
+        val gate = object : com.piyushdoorwar.ahaarly.core.integrity.IntegrityGate {
+            override val enabled = true
+            override fun begin(
+                action: com.piyushdoorwar.ahaarly.core.integrity.IntegrityAction, requestId: String?,
+            ): com.piyushdoorwar.ahaarly.core.integrity.IntegrityAttempt {
+                begun.add(action to requestId)
+                return object : com.piyushdoorwar.ahaarly.core.integrity.IntegrityAttempt {
+                    override suspend fun headers() = mapOf("Ahaarly-Integrity-Token" to "fixture-token-${requestId}",
+                        "Ahaarly-Integrity-Ms" to "12")
+                }
+            }
+        }
+        val seen = LinkedBlockingQueue<List<String>>()
+        withServer("/v1/messages", contentType = "text/event-stream", response = { _, _ -> streamFixture() },
+            onRequest = { exchange ->
+                seen.add(listOf("Ahaarly-Request-Id", "Ahaarly-Integrity-Token", "Ahaarly-Integrity-Ms", "Ahaarly-Integrity-Error")
+                    .map { exchange.requestHeaders.getFirst(it).orEmpty() })
+            }, integrity = gate) { service ->
+            val turns = listOf(JsonObjectMessage("""{"role":"user","content":"Invented meal"}"""))
+            service.withTurnClient("fixture", reuse = true) {
+                // PI-13: headers are per request, even on a reused client.
+                repeat(2) { service.reply("fixture", ModelRouting.chat(newPhotos = false), turns) }
+            }
+            service.title("fixture", ModelRouting.title(), "User: an invented oat bowl")
+            repeat(3) {
+                val (action, id) = requireNotNull(begun.poll(5, TimeUnit.SECONDS))
+                val headers = requireNotNull(seen.poll(5, TimeUnit.SECONDS))
+                assertEquals(com.piyushdoorwar.ahaarly.core.integrity.IntegrityAction.AI_REQUEST, action)
+                assertEquals("the hashed id is the sent id", id, headers[0])
+                java.util.UUID.fromString(headers[0])
+                assertEquals("fixture-token-$id", headers[1])
+                assertEquals("12", headers[2])
+                assertEquals("", headers[3])
+            }
+        }
+    }
+
+    @Test fun `PI-01 without integrity no Ahaarly-Integrity header is sent`() = runBlocking {
+        val names = LinkedBlockingQueue<Set<String>>()
+        withServer("/v1/messages", contentType = "text/event-stream", response = { _, _ -> streamFixture() },
+            onRequest = { exchange -> names.add(exchange.requestHeaders.keys.map { it.lowercase() }.toSet()) }) { service ->
+            service.reply("fixture", ModelRouting.chat(newPhotos = false),
+                listOf(JsonObjectMessage("""{"role":"user","content":"Invented meal"}""")))
+            val sent = requireNotNull(names.poll(5, TimeUnit.SECONDS))
+            assertTrue(sent.none { it.startsWith("ahaarly-integrity-") })
+        }
+    }
+
     private suspend fun withServer(
         path: String,
         contentType: String = "application/json",
@@ -301,6 +351,8 @@ class ClaudeServiceTest {
         onConnect: () -> Unit = {},
         onClose: () -> Unit = {},
         onRequest: (HttpExchange) -> Unit = {},
+        integrity: com.piyushdoorwar.ahaarly.core.integrity.IntegrityGate =
+            com.piyushdoorwar.ahaarly.core.integrity.IntegrityGate.None,
         check: suspend (ClaudeService) -> Unit,
     ) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -326,6 +378,7 @@ class ClaudeServiceTest {
                     client.close()
                     onClose()
                 },
+                integrity = integrity,
             )
             check(service)
         } finally {

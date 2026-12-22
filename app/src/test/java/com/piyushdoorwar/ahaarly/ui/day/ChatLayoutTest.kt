@@ -31,8 +31,9 @@ class ChatLayoutTest {
     @Test fun `TS-05 protein carbs and fat are equal-width columns, green blue and orange`() {
         val totals = source("ProposalUi.kt").substringAfter("fun DayTotals(").substringBefore("fun ProposalCard(")
         assertTrue(totals.contains("listOf(colors.series3, colors.series1, colors.series2)"))
-        assertTrue(totals.contains("Modifier.width(IntrinsicSize.Max)"))
-        assertTrue(totals.contains("MacroColumns(Modifier.weight(1f))"))
+        val macros = totals.substringAfter("listOf(\"Protein\", \"Carbs\", \"Fat\")").substringBefore("Text(")
+        assertTrue(macros.contains("Modifier.weight(1f)"))
+        assertTrue(totals.contains("row.maxIntrinsicWidth("))
     }
 
     @Test fun `LK-10 status lines are only as tall as their text and sit 8dp above the reply`() {

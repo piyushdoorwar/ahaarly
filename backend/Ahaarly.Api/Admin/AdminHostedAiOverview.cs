@@ -91,6 +91,10 @@ internal static class AdminHostedAiOverviewEndpoints
         {
             ActiveUsers = activeCounts.GetValueOrDefault(pair.Key),
         }).OrderByDescending(day => day.Day).ToArray();
-        return AdminViews.HostedAiOverview(result, pauses);
+        // PI-32: integrity checks per IST day over the same window.
+        var integrity = await AdminPlayIntegrityEndpoints.DailyAsync(db, since, ct);
+        // BL-57: Play purchases per IST day over the same window.
+        var billing = await AdminPlayBillingEndpoints.DailyAsync(db, since, ct);
+        return AdminViews.HostedAiOverview(result, pauses, integrity, billing);
     }
 }

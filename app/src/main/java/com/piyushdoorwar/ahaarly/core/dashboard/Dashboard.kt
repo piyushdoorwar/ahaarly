@@ -49,6 +49,10 @@ data class DailyTargets(
     val protein: Int? = null,
     val fluids: Int? = null,
     val steps: Int? = null,
+    /** DH-09a, CG-16: the calorie target for this date was the automatic goal. */
+    val caloriesAutomatic: Boolean = false,
+    /** PT-18: the protein target for this date was the automatic one (its low end). */
+    val proteinAutomatic: Boolean = false,
 )
 
 @Serializable
@@ -79,7 +83,7 @@ fun sumNutrients(rows: List<Map<String, Double>>): Map<String, ReportedNutrient>
 
 fun dashboardDates(today: LocalDate): List<LocalDate> = (6L downTo 0L).map(today::minusDays)
 
-data class MetricDay(val date: LocalDate, val actual: Double?, val target: Int?)
+data class MetricDay(val date: LocalDate, val actual: Double?, val target: Int?, val targetAutomatic: Boolean = false)
 
 data class WeeklyInsight(val average: Double?, val dataDays: Int, val targetDays: Int, val reachedDays: Int)
 

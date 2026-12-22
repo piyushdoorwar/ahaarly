@@ -86,6 +86,7 @@ Invariants *(test)*:
 | kcal, protein_g, carbs_g, fat_g, fiber_g | REAL | Per serving |
 | nutrients | TEXT | **(new)** Extra nutrients per serving, same JSON map as food_entry |
 | aliases | TEXT? | **(new)** Comma-separated alternative names for matching |
+| ingredients | TEXT? | Printed ingredients and allergen statements, up to 5,000 characters ([45](45-allergen-warnings.md) AW-13; not built) |
 | times_used | INTEGER | |
 | last_used_at | INTEGER? | **(new)** |
 | created_at, updated_at | INTEGER | |

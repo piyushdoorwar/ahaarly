@@ -102,6 +102,8 @@ class MainActivity : ComponentActivity() {
     private val updates: UpdateViewModel by viewModels()
     private val day: DayViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
+    /** BL-12: the Buy credits page (Play build only). */
+    private val buyCredits: com.piyushdoorwar.ahaarly.ui.settings.BuyCreditsViewModel by viewModels()
     private val foods: MyFoodsViewModel by viewModels()
     private val dashboard: DashboardViewModel by viewModels()
     private val mealPlan: com.piyushdoorwar.ahaarly.ui.plan.MealPlanViewModel by viewModels()
@@ -157,6 +159,19 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 (application as AhaarlyApp).container.telemetry.runForegroundUploads()
+            }
+        }
+        lifecycleScope.launch {
+            // CG-09: today's automatic calorie goal is worked out the first time the app is in the foreground
+            // in a food day (and checked each minute so 04:00 is noticed); Health Connect is read only here (HC-17).
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                backup.startup.first { it == BackupStartup.READY }
+                val goals = (application as AhaarlyApp).container.calorieGoal
+                while (true) {
+                    try { goals.ensureToday() } catch (error: kotlinx.coroutines.CancellationException) { throw error }
+                    catch (_: Exception) { /* Tried again on the next pass. */ }
+                    delay(60_000L)
+                }
             }
         }
         lifecycleScope.launch {
@@ -233,15 +248,29 @@ class MainActivity : ComponentActivity() {
                         showInsufficientCredits = true
                     }
                 }
+                val sheetCredits by settings.credits.collectAsStateWithLifecycle()
+                // BL-11, HA-71: Buy credits beside Redeem voucher, Play build only, while packs are offered.
+                val sheetOffersPacks = settings.billingSupported &&
+                    com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig.fromPlayBilling(sheetCredits.summary?.playBilling) is
+                        com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig.Available
                 if (showInsufficientCredits) AlertDialog(
                     onDismissRequest = { showInsufficientCredits = false },
                     title = { Text("Not enough credits") },
-                    text = { Text("Your message and photos are saved. Redeem a voucher in Credits, then retry the message.") },
+                    text = {
+                        Text(if (sheetOffersPacks) "Your message and photos are saved. Buy credits or redeem a voucher, then retry the message."
+                            else "Your message and photos are saved. Redeem a voucher in Credits, then retry the message.")
+                    },
                     confirmButton = {
-                        TextButton(onClick = {
-                            showInsufficientCredits = false
-                            nav.navigate("credits")
-                        }) { Text("Redeem voucher") }
+                        Row {
+                            if (sheetOffersPacks) TextButton(onClick = {
+                                showInsufficientCredits = false
+                                nav.navigate("buy_credits")
+                            }) { Text("Buy credits") }
+                            TextButton(onClick = {
+                                showInsufficientCredits = false
+                                nav.navigate("credits")
+                            }) { Text("Redeem voucher") }
+                        }
                     },
                     dismissButton = { TextButton(onClick = { showInsufficientCredits = false }) { Text("Later") } },
                 )
@@ -282,7 +311,7 @@ class MainActivity : ComponentActivity() {
                 if (!onboardingProgress.finished) {
                     OnboardingScreen(
                         progress = onboardingProgress, account = signedIn.account, vm = onboarding,
-                        settings = settings, backup = backup,
+                        settings = settings, backup = backup, buyCredits = buyCredits,
                         onSignOut = auth::signOut, onFinished = { auth.syncLocalProfile() },
                         onRestored = {
                             day.resetAfterRestore()
@@ -290,6 +319,7 @@ class MainActivity : ComponentActivity() {
                             foods.end()
                         },
                         onOpenTerms = { safeOpenUrl("https://ahaarly.com/terms/") },
+                        onOpenUrl = { safeOpenUrl(it) },
                     )
                     return@AhaarlyTheme
                 }
@@ -357,7 +387,8 @@ class MainActivity : ComponentActivity() {
 
                 val selectTab: (AppTab) -> Unit = { tab ->
                     // NV-06: leaving Profile by a tab asks first when it has unsaved edits.
-                    if ((currentRoute == "profile" && tab != AppTab.PROFILE) || currentRoute == "dashboard_targets") profileLeave = { goToTab(tab) }
+                    if ((currentRoute == "profile" && tab != AppTab.PROFILE) || currentRoute == "dashboard_targets" ||
+                        currentRoute == "profile_targets") profileLeave = { goToTab(tab) }
                     else goToTab(tab)
                 }
                 // DH-31: a reminder tap opens Add drink on the Dashboard, Water preselected.
@@ -576,7 +607,8 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable("health_connect") { entry ->
-                        HealthConnectScreen(settings, { nav.popFrom(entry) }, { safeStartActivity(it) })
+                        HealthConnectScreen(settings, { nav.popFrom(entry) }, { safeStartActivity(it) },
+                            openDailyTargets = { nav.navigate("profile_targets") { launchSingleTop = true } })
                     }
                     composable("credits") { entry ->
                         CreditsScreen(
@@ -592,6 +624,18 @@ class MainActivity : ComponentActivity() {
                                 settings.selectWaitingVoucher(waiting)
                                 nav.navigate("voucher_redemption")
                             },
+                            onBuyCredits = { nav.navigate("buy_credits") },
+                        )
+                    }
+                    composable("buy_credits") { entry ->
+                        com.piyushdoorwar.ahaarly.ui.settings.BuyCreditsScreen(
+                            settings, buyCredits,
+                            onBack = { nav.popFrom(entry) },
+                            onOpenTerms = { safeOpenUrl(it) },
+                            onRedeemVoucher = {
+                                settings.clearVoucherRedemption()
+                                nav.navigate("voucher_redemption")
+                            },
                         )
                     }
                     composable("voucher_redemption") { entry ->
@@ -604,6 +648,19 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
+                    // CG-17: Daily targets opened from Settings > Health Connect, inside the Profile tab.
+                    composable("profile_targets") { entry ->
+                        val currentAuth by auth.state.collectAsStateWithLifecycle()
+                        val currentAccount = currentAuth as? AuthGateState.SignedIn
+                        if (currentAccount != null) ProfileScreen(settings, currentAccount.account.email, onBack = { nav.popFrom(entry) },
+                            openSettings = {}, fixedSection = "targets",
+                            leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
+                            updateNotice = updateRequired?.let { requirement ->
+                                { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
+                            },
+                            onSaved = { auth.syncLocalProfile() },
+                        )
+                    }
                     composable("dashboard_targets") { entry ->
                         val currentAuth by auth.state.collectAsStateWithLifecycle()
                         val currentAccount = currentAuth as? AuthGateState.SignedIn
@@ -747,7 +804,7 @@ internal fun tabFor(route: String?): AppTab? = when (route) {
 
 /** NV-15: Profile's nested connection pages expose the tab bar when reached from Profile. */
 internal fun visibleTabFor(route: String?, profileOnStack: Boolean): AppTab? =
-    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "health_connect", "usage")) AppTab.PROFILE else null
+    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "health_connect", "usage", "profile_targets")) AppTab.PROFILE else null
 
 /** Only a tab's canonical page is a saved navigation root, never a nested page. */
 internal fun isRememberedTabRoute(route: String?): Boolean =

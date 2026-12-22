@@ -77,7 +77,7 @@ fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) = Hea
 @Composable
 fun HeaderIcon(
     @DrawableRes icon: Int, label: String, modifier: Modifier, tint: Color? = null, enabled: Boolean = true,
-    alignEnd: Boolean = false, endGlyphInset: Dp = 0.dp, onClick: () -> Unit,
+    alignEnd: Boolean = false, endGlyphInset: Dp = 0.dp, glyphSize: Dp = 23.dp, onClick: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     val bandTint = LocalHeaderIconColor.current
@@ -93,9 +93,9 @@ fun HeaderIcon(
             disabledContentColor = bandTint?.copy(alpha = .48f) ?: colors.muted,
         ),
     ) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(23.dp).then(if (alignEnd) Modifier.layout { measurable, constraints ->
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(glyphSize).then(if (alignEnd) Modifier.layout { measurable, constraints ->
                 val glyph = measurable.measure(constraints)
-                val shift = ((48.dp - 23.dp) / 2 + endGlyphInset).roundToPx()
+                val shift = ((48.dp - glyphSize) / 2 + endGlyphInset).roundToPx()
                 layout(glyph.width, glyph.height) { glyph.placeRelative(shift, 0) }
             } else Modifier))
     }
@@ -105,14 +105,14 @@ fun HeaderIcon(
 @Composable
 internal fun TooltipIconButton(
     @DrawableRes icon: Int, label: String, tint: Color = LocalHeaderIconColor.current ?: LocalAhaarlyColors.current.accent,
-    enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit,
+    enabled: Boolean = true, modifier: Modifier = Modifier, glyphSize: Dp = 23.dp, onClick: () -> Unit,
 ) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
-        HeaderIcon(icon, label, modifier, tint = tint, enabled = enabled, onClick = onClick)
+        HeaderIcon(icon, label, modifier, tint = tint, enabled = enabled, glyphSize = glyphSize, onClick = onClick)
     }
 }
 

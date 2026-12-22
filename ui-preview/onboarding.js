@@ -90,7 +90,8 @@ const PreviewOnboarding = (() => {
     const c = onb.credits;
     if (c.state === "loading") return { state: "loading", text: "Checking your credits…" };
     if (c.state === "unavailable") return { state: "unavailable", text: "Couldn't load credits. You can check later in Settings." };
-    if (c.state === "loaded") return { state: "loaded", text: c.redeemed ? "Voucher redeemed. Credits added." : "You have no credits yet." };
+    // BL-11: a pack bought from this step ticks it like a redeem.
+    if (c.state === "loaded") return { state: "loaded", text: c.purchased ? "Credits added." : c.redeemed ? "Voucher redeemed. Credits added." : "You have no credits yet." };
     return { state: "new", text: "" };
   }
   // ON-07 summary lines for the Done step.

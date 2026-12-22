@@ -17,6 +17,13 @@ WORKFLOW = ROOT / ".github/workflows/release.yml"
 # Provided by GitHub Actions itself; never created by hand.
 BUILT_IN = {"GITHUB_TOKEN"}
 PLAY_SECRET = "AHAARLY_PLAY_SERVICE_ACCOUNT_JSON"
+# RL-07a: read by release.yml but optional. When absent the deploy writes nothing and the API
+# reports Play Integrity (spec 42 PI-05, PI-26) or Play Billing (spec 43 BL-05, BL-46) as not_configured.
+OPTIONAL = {
+    "AHAARLY_PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON",
+    "AHAARLY_PLAY_BILLING_SERVICE_ACCOUNT_JSON",
+    "AHAARLY_PLAY_BILLING_SECRET",
+}
 PLAY_EVIDENCE = ROOT / "spec/drive-sync-acceptance.json"
 _REFERENCE = re.compile(r"\bsecrets\.([A-Za-z_][A-Za-z0-9_]*)")
 
@@ -24,6 +31,11 @@ _REFERENCE = re.compile(r"\bsecrets\.([A-Za-z_][A-Za-z0-9_]*)")
 def required(workflow_text: str) -> set[str]:
     """Secret names a workflow reads, without the built-in ones."""
     return {name for name in _REFERENCE.findall(workflow_text) if name not in BUILT_IN}
+
+
+def required_for_release(workflow_text: str) -> set[str]:
+    """Secret names that must exist before a tag: everything the workflow reads but the optional ones."""
+    return required(workflow_text) - OPTIONAL
 
 
 def caller_secrets(workflow_text: str) -> set[str]:
@@ -69,7 +81,7 @@ def play_enabled(evidence) -> bool:
 
 def main() -> int:
     text = WORKFLOW.read_text()
-    needed = required(text)
+    needed = required_for_release(text)
     try:
         evidence = json.loads(PLAY_EVIDENCE.read_text())
     except (OSError, ValueError):
@@ -85,7 +97,8 @@ def main() -> int:
         present.discard(PLAY_SECRET)
     gaps = missing(needed, present)
     repository = existing()
-    misplaced = sorted(name for name in caller_secrets(text) & needed if name not in repository)
+    # An optional secret that is set must also be set at repository level, or it would reach the server empty.
+    misplaced = sorted(name for name in caller_secrets(text) & (needed | (OPTIONAL & present)) if name not in repository)
     if misplaced and not gaps:
         print("Set these at repository level (a job that calls a reusable workflow cannot read environment",
               "secrets, so they would reach the server empty):", ", ".join(misplaced))
@@ -95,6 +108,9 @@ def main() -> int:
         print("Create them first (README, Releases; scripts/create_*_keystore.sh).")
         return 1
     print(f"All {len(needed)} secrets release.yml reads are set.")
+    unset_optional = sorted(OPTIONAL & required(text) - present)
+    if unset_optional:
+        print("Optional, not set (the API reports not_configured):", ", ".join(unset_optional))
     return 0
 
 

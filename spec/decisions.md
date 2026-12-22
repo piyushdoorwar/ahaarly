@@ -2,6 +2,83 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-22 AI cost is measured before the Play credit products exist (spec 46)
+
+- **A pass is required before operator step B3.** Why: no measurement shows what an action
+  costs now, and product ids carry their credit count and cannot be reused.
+- **Margin and value are separate.** At 100 credits per dollar the margin per credit follows
+  from price, fee, tax and exchange rate; tokens decide how many meals a pack buys. So the
+  gate checks margin, that charges equal provider cost, and reports what a pack buys.
+- Defaults the operator can overrule: 30% margin floor, charge within 100% to 110% of cost,
+  3% forex markup, the worse tax case until the CA answers, USD 3 spend cap.
+- Alternative: rely on the 30-day averages of HA-24. Rejected: they need real sales traffic
+  first, which is too late.
+- Terms, Data safety, Health Connect, architecture: none.
+
+## 2026-12-22 Food search in chat checked for build (LT-15..LT-21)
+
+- **No approved behaviour changed.** Gaps filled: server deploy order and proxy limits, the
+  search card's states, food chat only, barcodes and links must come from a tool result,
+  and how rows feed allergen warnings. Stale `HA-175` reference and own-API-key wording fixed.
+- **Contradictions are questions, not edits:** the search route already in use (FS-Q1), no
+  limit on discovery (FS-Q2), `basis` without a label or typed value (FS-Q3), the credit
+  wording (FS-Q4), two sharing rules for web results (FS-Q5).
+- Terms impact: as LT-13. Architecture (ARCH-01): as SC-30, at build.
+
+## 2026-12-22 Allergen warnings from word lists (spec 45), not built, not in v0.27.0
+
+- **Warn from fixed lists on the phone; never say safe; never block.** The operator approved
+  the three surfaces, the wording style, the "not checked" and "none found" cautions, name
+  matching for dishes and the Terms note. A new file, because it spans barcode, review, My
+  Foods, label reading and Terms.
+- **Product owner defaults:** dishes with no match get one footer line per review table, not a
+  line per row (noise); only the text is stored, never a verdict; Contains beats May contain
+  beats Name; brand is not matched; oils of allergens warn; dishes are not in the lists;
+  no warning on the chat proposal card; no extra confirmation.
+- **Name matching covers packaged foods too**, because FSSAI needs no statement when the
+  product is itself the allergen (a pack of milk or paneer).
+- **One ingredients string, no new tool field.** Claude is asked to include the Contains and
+  May contain statements in it, which keeps the grammar budget (CL-05c).
+- Alternative: ask Claude whether a food has the allergen. Rejected by the operator: not
+  repeatable, not testable, and it would read as assurance.
+- Terms impact: material, lawyer review (AW-24). Privacy: one sentence. Data safety, Health
+  Connect: none. Architecture (ARCH-01): none.
+
+## 2026-12-22 Automatic daily protein target, not built, not in v0.27.0 (spec 44)
+
+- **Protein gets its own Automatic or Fixed choice.** The operator fixed the grams per kg
+  table, the range with the low end as the target, one strength training question, the 300
+  kcal line for active, 1.2 from age 65, the BMI 25 weight cap, rounding to 5 g, no sex
+  multiplier, goal unset as maintain, adults only, and Fixed staying for existing users.
+- **A new file (44), not more of spec 41.** It has its own mode, inputs, question and
+  disclaimer; spec 41 is built and shipping. Shared rules (weight and height source, activity
+  value, once a day, permissions) are cited from 41, not copied.
+- **Product owner defaults:** unanswered strength counts as none; sex not required, height
+  required (for the cap); actual weight for the steps conversion, capped weight only for
+  grams; fewer than 3 activity days means not active; single number outside the strength
+  column; range in Daily targets and the sheet, not on the Dashboard card; no cap against
+  calories and no floor; no smoothing around 300 kcal; strength answer, range and breakdown
+  never sent to Claude; onboarding unchanged; Terms change treated as material at build.
+- Alternative: detect strength work from Health Connect exercise sessions (they have strength
+  training and weightlifting types) instead of asking. Not taken: it needs a new exercise
+  read permission and many people log none (PT-Q6).
+- Terms impact: none now and none for v0.27.0; at build, sections 5, 6, 18, 19 and the
+  Privacy Policy (spec 44). Data safety: no new type. Health Connect declaration: add the use.
+  Architecture (ARCH-01): none.
+
+## 2026-12-22 Weight and Height show the Health Connect reading (CG-23..CG-28), not built
+
+- **The fields show the reading in force with its source and date; only a changed number is
+  stored.** Why: blank fields looked like a question the app could already answer; storing a
+  shown reading would freeze it, back it up and make it look newer than the next one.
+- **The page reads for display even when both targets are Fixed, but never asks for
+  permission then** (CG-27). Alternative: no reads in Fixed (rejected: blank fields again).
+- **No history permission.** Readings from more than 30 days before the first grant stay
+  invisible and are typed once. Alternative: request the history permission (removed for the
+  Play launch, PL-Q7; HC-Q1).
+- Terms impact: none; one Privacy Policy line at build. Data safety: no change. Architecture:
+  none.
+
 ## 2026-12-20 One centred header for Chat, Meal plan and Profile (NV-16)
 
 - **The three tab screens share one header: 48dp slots left and right, title centred, one
@@ -2997,3 +3074,527 @@ mark on selected chips (UC-16), empty-state copy (UC-18) and a readable prose wi
   no faster than the unlimited SC-14. Chosen by Piyush, taking the proposed defaults. A
   deeper pass (dependencies, Cloudflare, Drive flow, proxy abuse) is scheduled before Play
   production (SEC-12). Terms impact: none. Architecture: none.
+
+## 2026-12-21 Automatic daily calorie goal (spec 41)
+
+- **The calorie target can be worked out on the phone each food day (Automatic), with the
+  typed number kept as Fixed.** Fixed by the operator: Mifflin-St Jeor resting energy × 1.2,
+  minus 10% to lose or plus 10% to gain, plus 25% of a rolling 7-day average of active calories
+  (steps converted by body weight when there are no active calories), capped at about 250 kcal,
+  all on the phone, labelled an estimate in the app and the Terms. Why: users should not have to
+  look up a number, and comparable apps that add 100% of tracker calories during the day draw
+  complaints about a climbing goal, double counting and over-generous wearable figures
+  (MyFitnessPal, Lifesum; MyNetDiary adds 50% for that reason; MacroFactor adds none).
+- **Product owner defaults, each the operator's to overrule:** floor 1,200 kcal female and
+  1,500 kcal male (Harvard Health), applied after the goal adjustment and before the activity
+  credit, so activity still shows at the floor; rounding to the nearest 10 kcal, halves up, per
+  line so the breakdown adds up; steps converted at weight ÷ 3,000 kcal per step (100 steps a
+  minute is about 3 METs, CADENCE-Adults; only the energy above rest counts); one activity
+  source per day, active calories first, never both, and a zero total counts as no data; the 7
+  completed food days before today, at least 3 with data, mean over the days with data; the
+  goal is set once per food day and changes that day only on a saved edit or a recovered read,
+  so it holds still and the cached Claude prompt stays stable; weight and height from the newer
+  of Health Connect and new optional Profile fields (30 to 250 kg, 120 to 230 cm), because many
+  users in India have no weight in Health Connect; no goal without birth year, sex, weight and
+  height (no guessed sex), goal unset counts as maintain, adults 18 to 100 only; new installs
+  and installs with no calorie target start on Automatic, installs with a target stay Fixed,
+  never switched silently; Claude gets the automatic number only when the Health Connect kinds
+  it used are shared with Claude (HX-01), and never weight, height or the breakdown; nothing new
+  goes to Ahaarly's server (the profile sync keeps the last Fixed number); no new permission and
+  no new Data safety type, but the Health Connect declaration text names the new use (operator
+  checklist item 21); the Terms change is treated as material (CG-Q1). Terms impact: Terms
+  sections 5, 6, 18 and 19 and the Privacy Policy's Health Connect section. Architecture: none
+  (inside the existing app, existing read types and stores).
+
+## 2026-12-21 CG-18 Claude line uses plain digits
+
+The tester found that the automatic Claude line reads "1940 kcal" while acceptance item 8
+showed "1,940". The spec now says plain digits, matching the existing Fixed line
+("Daily calorie target: N kcal"), because a prompt that changes with the phone's number
+format would rebuild the cached prompt and differ between users for no gain. Screens keep
+grouped numbers (CG-13, CG-14, CG-16).
+
+## 2026-12-21 Activity credit by goal (CG-07)
+
+- **The activity credit's share and cap now depend on the Profile goal.** Lose keeps 25% of
+  the 7-day average, capped at 250 kcal; maintain, gain and an unset goal (which counts as
+  maintain, CG-01) use 50%, capped at 500 kcal. Decided by the operator on 2026-12-21, after
+  spec 41 was first approved and built with 25% and 250 kcal for every goal. Why: wearables
+  overstate burn (15% to 48% in the study MacroFactor cites), and over-crediting stalls weight
+  loss, so lose stays conservative; for maintain and gain the risk is the other way, since at
+  25% an active person is credited a few hundred kcal a day less than they burn, which works
+  against a gain goal. 50% is MyNetDiary's default, already in the spec's research.
+- **Spec changes:** CG-07 formula `min(cap, round10(share × average))` with the share and cap
+  taken from the goal in force for the food day; the cap is reached from an average of 980
+  (lose) or 990 (maintain and gain) because round10 rounds halves up; saving a different goal
+  changes the share and cap at once (CG-09). Worked examples E2 (1,560 to 1,600) and E4 (2,800
+  to 3,050, capped at 500) recomputed; new E10 (maintain, capped at 500, 2,540), E11 (gain, 300
+  below the cap, 1,960) and E12 (goal not set, 2,240); lose rows E1, E3, E5, E6, E8, E9
+  unchanged. CG-14 sub-line reads "A quarter of your ..." for lose and "Half of your ..." for
+  maintain, gain and unset, with "Capped at 250 kcal" or "Capped at 500 kcal". CG-Q2's answer
+  updated. Terms impact: none; section 6 already says only part of recent activity is counted,
+  which stays true. Architecture: none.
+
+## 2026-12-21 Calorie goal Terms change is material; Terms version moves to 2026-12-21 (CG-Q1, TM-04)
+
+- Decision: the operator read and approved the Terms (sections 5, 6, 18, 19) and Privacy
+  Policy wording for the automatic calorie goal and chose the default for CG-Q1: the change
+  is material, because it adds a health-related output. The visible Terms version date and
+  the review date (TM-05) are 2026-12-21, and `VoucherService.DefaultTermsVersion` becomes
+  `2026-12-21` so the HA-70b test and the voucher and credit-purchase acceptance check agree
+  with the published page (same fix as the 2026-12-19 entry).
+- Not built yet: the wider re-acceptance prompt for existing users (GA-05d, GA-05e); existing
+  accounts are asked at their next voucher redemption. Terms impact: as above.
+
+## 2026-12-21 Drinks count in hydration by default; a drink linked to an earlier food gets a chat row; View drinks card (DH-34..43, OC-08..09, MF-19, SK-65..66, IR-15)
+
+- Observed on the device: "250 ml Zero Sparkling Yuzu Orange" resolved from My Foods as a 0 kcal food
+  without hydration; "This should count in hydration as well" produced an accepted DH-13 link review and a
+  blank chat turn. Cause of the blank turn: the outcome card showed a linked drink only under a food saved or
+  edited in the same turn (OC-03). Decision: OC-08 gives such a drink its own "Added to hydration" row and OC-09
+  makes "no saved turn renders blank" a rule with a test. OC-03 also says the "counted as fluid" line comes only
+  from a stored linked drink, never from the portion unit.
+- Automatic counting: a per-food tri-state attribute (On, Off, Not set) rather than a name list in the app,
+  because the local router has no model and a keyword list would count soup or miss "chaas". Claude classifies at
+  save (SK-65), the user can switch it in My Foods, and every proposal shows a per-entry switch (DH-36) so
+  CF-11 is kept and a wrong default costs one tap. Alternatives rejected: always asking (a follow-up is the
+  complaint), a global drink-word list (wrong for soup and kadhi), and counting any food measured in mL (soup, curd).
+- Comparable apps: Cronometer keeps a drinking-water goal and a Total Water figure from food and drinks; Garmin
+  users ask for drinks to count automatically. Ahaarly's DH-11 (nonalcoholic drinks count, food moisture does not)
+  is kept.
+- Defaults chosen, all overrulable: classification examples (DH-34); decide, do not ask, for ambiguous items
+  (DH-37); no drink row without a usable volume, with one sentence from Claude (DH-35); legacy foods stay Not set
+  and no silent back-fill or AI pass (DH-39); alcohol never gets an automatic drink row and the validator rejects
+  one (SK-66); Remember for this food defaults checked only after the user turns the switch On.
+- View drinks card: volume made the prominent figure, time to the trailing edge, source and sync state demoted,
+  link shrunk to a chip, synced state reduced to a glyph, cards 8dp apart; about 96dp per synced unlinked card.
+  Link chip is a plain label (owner, 2026-12-21, DH-Q3). DH-Q1: no asking for ambiguous drinks unless the confusion is very
+  large; the user can say "add it to fluids". DH-Q2 and DH-Q4: no extra prompts or passes, keep interaction minimal.
+- Terms impact: none for any of these (same estimate clauses; one boolean added to the saved-food context already
+  sent). Architecture impact (ARCH-01): none (one Room column with migration, one schema field).
+
+## 2026-12-21 The app writes the not-counted note (DH-35, DH-35a, SK-66)
+
+- Live tests against the real API showed the fast model proposes a fluid with no volume correctly (food, no drink
+  row, no invented volume) but does not reliably write the sentence DH-35 asked of it; sometimes it sends the
+  proposal with no text. The owner decided the app writes the note, and that interaction stays minimal: no question
+  and no `ask_choice` for such a food.
+- Chosen: a deterministic on-device test (not alcohol or soup keywords, and either a saved food On whose portion gave
+  no volume, or a unit of mL, L, glass, cup, can or bottle) shows "Not counted in hydration: no amount given" with an
+  Add amount path to the drink editor. Rejected: a new `propose_food_entries` field (needs a schema change, a
+  prompt-version bump and a live re-check for a line the app can derive), and a second AI call. Cost of a miss is one
+  missing line; the review switch and My Foods remain the controls.
+- Terms impact: none (app text, no new data or AI output). Architecture impact (ARCH-01): none.
+
+## 2026-12-21 Play Integrity, log-only, on hosted AI and voucher redemption (spec 42, PL-Q22)
+
+- **Fixed by the operator:** build Play Integrity before go-live, start log-only with nothing
+  blocked, run it in parallel with the closed test; the product owner makes the other
+  defaults. Why (PL-Q22): hosted AI and vouchers cost money per use, and a script or modified
+  app with a real session is the main abuse risk.
+- **Standard requests, not classic (PI-02).** Google: standard requests are for "frequent,
+  on-demand checks" with a few hundred milliseconds of latency after a warm-up; classic
+  requests are for occasional checks of the highest-value actions, cost more and take
+  seconds (overview, classic pages). Every hosted AI HTTP request and every voucher
+  redemption is frequent enough for standard. Alternative: classic for vouchers (rejected:
+  seconds of wait for a log-only signal, a second code path, and nonce bookkeeping).
+- **Binding (PI-12).** `requestHash` = SHA-256 hex of `ahaarly-integrity-v1|action|request
+  id`, using the ids the server already has (`Ahaarly-Request-Id`, `Idempotency-Key`). Google:
+  at most 500 characters, hash rather than put data in plain text, recompute on the server
+  and compare (standard page). The hash leaves out the account id and the voucher code: the
+  request id is already unique per account (HA-11 check 3), and Google sees the hash.
+  Known limit: a genuine device could mint tokens for request ids a script then uses (a
+  token farm); Google's replay mitigation and recent device activity help, and log-only does
+  not depend on it.
+- **Inline header with a short wait, decode off the request path (PI-13, PI-20, PI-22).**
+  The app waits at most 800 ms (AI) or 2,000 ms (voucher) for the token and then sends an
+  error code instead; the server only queues the header and a worker decodes later. Why: the
+  operator required no noticeable delay and no failed action; inline headers are also the
+  path an enforcing mode would use later, so the log measures the real thing (including the
+  app's wait, `Ahaarly-Integrity-Ms`, to tune the budget). Alternative: send the token in a
+  separate call after the action (zero wait, but double the requests and not the path
+  enforcement would use). Waits are admin settings returned in the credits summary, so the
+  operator can tune them without an app release.
+- **The server switch drives the app (PI-05, PI-06).** The app asks for tokens only when the
+  credits summary carries `integrity`, which it does only when the mode is `log` and both the
+  service account key and the Cloud project number are set. Why: nothing waits on the
+  operator's console steps, a missing step costs no quota or latency, and it starts working
+  when he adds them. The Cloud project number comes from the server, not the build, so no
+  app release is needed to link a project.
+- **Decode budgets (PI-23): 100 per account and 8,000 for the service per IST day.** Google's
+  defaults are 10,000 decryptions and 10,000 token requests (classic plus standard
+  preparations) per day per Cloud project, and 5 preparations a minute per app instance
+  (setup, classic pages). 8,000 leaves headroom for tests and spikes. 100 per account covers
+  a normal day's calls; a heavy account can reach about 200 Haiku calls at the 25-credit
+  per-user cap (HA-23 worked example, about 0.11 credits a call), and checks after its first
+  100 are recorded as skipped, which is enough for a log and stops one account using the
+  service budget. Prepares are capped at 10 per
+  install per day with Google's 5/10/20 s background retry schedule (error-codes page).
+- **Never decode twice, never retry a decode (PI-22).** Google: repeated decryption returns
+  empty device recognition and `UNEVALUATED` app and licensing verdicts (standard page). A
+  `401`/`403`/`429` pauses decoding for 15 minutes so a credential or quota problem does not
+  burn the budget.
+- **Outcomes (PI-23a).** Request checks first (package, hash, a 120 s / -60 s timestamp
+  window; Google states no maximum age and leaves the window to the developer, verdicts
+  page), then `UNEVALUATED` (replay-like), app recognition, device labels, licensing.
+  `device_basic_only` is kept separate from `device_failed` so the log can tell custom ROMs
+  and unlocked bootloaders (which Google's text puts under `MEETS_BASIC_INTEGRITY`, "locked or
+  unlocked") from devices with signs of attack. Google: on Android 13+
+  `MEETS_DEVICE_INTEGRITY` needs "hardware-backed proof that the device bootloader is locked
+  and the loaded Android OS is a certified device manufacturer image" (verdicts page). No
+  official source quantifies false fails on Indian budget phones; the log-only stance stands
+  and enforcement is PI-Q1.
+- **Optional verdicts:** turn on `MEETS_BASIC_INTEGRITY`, `MEETS_STRONG_INTEGRITY` and recent
+  device activity; leave device recall, app access risk and Play Protect off (PI-Q2). Why:
+  the labels and activity level answer the abuse question; environment details make Google
+  collect app activity and widen Data safety. The server ignores unknown fields because
+  Play Console response changes "take effect immediately" (setup page).
+- **Storage (PI-24, PI-25).** Only the verdict summary, never the token, hash, certificate
+  digests or device recall; 90 days; deleted with the account. Play Integrity API Terms:
+  "You may not use the Play Integrity API to fingerprint or track individual users or
+  devices" (terms page), so records are per account and never joined across accounts.
+- **Terms not material (PI-50).** Nothing is blocked, limited or charged; clauses 9 and 10 gain
+  a short disclosure, and the version stays. Enforcement later is material. Alternative:
+  treat it as material now (rejected: re-acceptance for a change with no effect on the user's
+  rights would add friction before the closed test for no protection).
+- **Privacy and Data safety (PI-51).** Google lists what the API collects (request hash,
+  app metadata, licence status, a key attestation certificate and device attestation token)
+  and says data "is not transferred to any third parties" and is deleted after a fixed
+  retention period, and that the developer is "solely responsible" for the form (terms
+  page). Play: data sent off the phone by an SDK must be declared; fraud prevention is its
+  own purpose (Data safety help). So "Device or other IDs" gains Fraud prevention, security,
+  and compliance and becomes not optional.
+- **Library:** `com.google.android.play:integrity`, latest listed 1.7.0 (2026-12-16) on the
+  release notes page, read 2026-12-21. Not verified as stable on Google Maven:
+  `dl.google.com` and `developers.google.com` are blocked from this machine, so the developer
+  confirms before pinning (Versions policy). The REST reference and any IAM role for the
+  decoding service account were also not readable; the developer page names only a service
+  account in the linked project and the `playintegrity` scope.
+- Sources: https://developer.android.com/google/play/integrity/standard,
+  https://developer.android.com/google/play/integrity/classic,
+  https://developer.android.com/google/play/integrity/overview,
+  https://developer.android.com/google/play/integrity/verdicts,
+  https://developer.android.com/google/play/integrity/error-codes,
+  https://developer.android.com/google/play/integrity/setup,
+  https://developer.android.com/google/play/integrity/terms,
+  https://developer.android.com/google/play/integrity/reference/com/google/android/play/core/release-notes,
+  https://googleapis.github.io/google-api-python-client/docs/dyn/playintegrity_v1.v1.html,
+  https://support.google.com/googleplay/android-developer/answer/10787469 (all read 2026-12-21).
+- Terms impact: clauses 9 and 10, not material (PI-50). Architecture impact (ARCH-01): new
+  flows to Google Play services and the Play Integrity API, a new secret, worker and table;
+  platform diagram and README (PI-53).
+
+## 2026-12-21 Google Play Billing credit packs (spec 43, PL-Q23, HA-Q3, HA-Q4, PI-40)
+
+- **Fixed by the operator (PL-Q23):** build Play Billing before go-live, early enough to test
+  and stabilise it on a Play track (M10b); billing protection goes on with it; store listing
+  device checks stay off. The product owner makes the other defaults.
+- **Own spec (43) with BL ids; HA-50..HA-58 stay as the summary.** Why: phase 2 needs about 60
+  testable requirements (app, server, notifications, admin, Terms); spec 24 is already long and
+  mostly built. Alternative: extend spec 24 (rejected: mixes built phase 1 with unbuilt phase 2).
+- **Library 9.2.1, consumables, pending purchases enabled, auto reconnection (BL-01, BL-10).**
+  Release notes list 9.2.1 (2026-12-08) as newest; the deprecation page accepts version 8
+  until 31 Aug 2027 and 9 until 31 Aug 2028; "Your app must enable and support pending
+  transactions for one-time products" (integrate page). Google Maven was not readable, so the
+  developer confirms 9.2.1 there before pinning.
+- **Selling switch `off` / `testers` / `on`, default `off` (BL-05, BL-05a).** Why: nothing may
+  wait on the operator's console steps, and closed testers are real users who could pay real
+  money; `testers` limits offers to license testers' emails during M10b, `on` opens sales at
+  M10c. A paid purchase is finished in every state. Alternative: a build flag (rejected: needs
+  a release to start or stop selling).
+- **Server-derived HMAC account reference as `obfuscatedAccountId` (BL-08).** Google: limited
+  to 64 characters, no PII in cleartext ("results in purchases being blocked"), use "a one-way
+  hash" (BillingFlowParams.Builder reference). HKDF of one billing secret, then HMAC-SHA-256 of
+  the account id, base64url, 43 characters, stored per account. Why stored: notifications carry
+  only a token, so the server must find the account from the reference that Google returns in
+  `obfuscatedExternalAccountId`; this also grants a purchase to the account it was made for
+  when another account on the same phone sends it. Alternative: the app computes a plain
+  SHA-256 of the account id (rejected: anyone with an account id could link it; and an app-side
+  value cannot be changed without a release).
+- **Verify, grant once, then consume; keyed on the token (BL-31..BL-35).** Google: verify on a
+  backend before granting; grant only when `PURCHASED`; acknowledge within three days or the
+  purchase is refunded; for consumables with a backend use `purchases.products.consume`, which
+  "also acknowledges"; "purchaseToken is globally unique ... primary key"; "Don't use orderId to
+  check for duplicate purchases ... not all purchases generate an orderId" (integrate,
+  lifecycle and security pages). So the unique key is the token hash, the order id becomes
+  nullable and not unique, and consume runs only after the grant commits. The server uses
+  `purchases.productsv2.getproductpurchasev2`, the method the one-time lifecycle page names.
+- **The server keeps the token encrypted only while it must call Google (BL-38).** Why: the
+  retry job and pending checks need the token; HA-58 wanted only a hash. The ciphertext is
+  deleted at consume or any final state.
+- **Rejected purchases are left for Google's automatic refund (BL-34, BL-Q3).** Google advises
+  an explicit refund rather than relying on the 3-day window. Not chosen now: rejections need a
+  deleted account or an unknown product, and refunds need a broader Play Console permission
+  for the server's key. The operator can refund sooner by hand.
+- **Notifications by Pub/Sub push with OIDC, plus a daily voided poll (BL-40..BL-44).** Google:
+  push "is generally easier to implement"; grant `google-play-developer-notifications@system.gserviceaccount.com`
+  Pub/Sub Publisher; choose "Subscriptions, voided purchases, and all one-time products";
+  notifications "tell you only that the purchase state changed", so the server calls the API;
+  check `messageId` for duplicates (getting-ready, RTDN reference). Pub/Sub: the push carries a
+  Google-signed JWT; check `email`, `aud` and `email_verified`; the Go sample accepts only
+  `accounts.google.com` and `https://accounts.google.com` as issuer; 102, 200, 201, 202 and 204
+  acknowledge (Pub/Sub push and authentication pages). Voided Purchases API: only the past 30
+  days, 6,000 queries a day, `type=0` for one-time products; voidedSource 0 user, 1 developer,
+  2 Google; voidedReason 0 to 8 including 7 chargeback and 8 unacknowledged purchase.
+- **Clawback: unused credits first, spent credits become debt, expired credits never do
+  (BL-45).** HA-56 said spent credits become debt; the formula excludes credits that expired
+  unused because the user got nothing from them. Debt already blocks new AI requests (HA-33);
+  the Credits page now says how much is owed (BL-22).
+- **Expiring credits allowed (HA-Q3, BL-70).** The Payments policy requires Play billing for
+  virtual items and that developers "clearly and accurately inform users about the terms and
+  pricing" and that "In-app pricing must match the pricing displayed in the user-facing Play
+  billing interface"; neither it nor the product-types page addresses expiry. So validity is
+  shown before purchase, on the receipt, in the Play product description and in the Terms,
+  and the app shows only Google Play's formatted price.
+- **Retention 8 years after the financial year (HA-Q4, BL-53).** A product-owner default chosen
+  to be longer than any period the CA is expected to name; not a statement of the legal
+  period, which the CA confirms with HA-Q1.
+- **Prices (HA-Q1).** Keep the HA-51 prices as defaults. Service fees page: India falls under
+  "All other markets", 15% on the first USD 1M a year for enrolled developers; the operator
+  enrolled. Prices live in Play Console only. The CA's GST view is still needed before M10c.
+- **Play Integrity on purchases (PI-40, BL-60, BL-61).** Bound to the purchase token, not a
+  UUID: it ties Google's answer to the purchase being claimed, and the server has the token in
+  the body. Wait 2,000 ms, the same as vouchers, because purchases are rare and the user is
+  already waiting. Log-only.
+- **Terms change is material (BL-71).** TM-04 lists a paid feature as a Terms change; this one
+  adds Google Play as the payment processor, expiry without refund, and a negative balance
+  after a refund that blocks hosted AI. Moving the version means every buyer accepted this text
+  before paying (BL-14). Alternative: not material, because clauses 2, 9 and 15 already mention
+  purchases (rejected: the owed balance and expiry without refund are new obligations, and the
+  operator carries personal liability).
+- **Billing protections (BL-74, BL-Q1).** The Protected with Play help page lists four groups
+  but no items under Play Billing protection, so the four items were not read; the operator
+  reads them in Play Console and anything the build lacks becomes a spec change.
+- Could not read or confirm: Google Maven (9.2.1 availability), the exact Play Console
+  permission names for the billing service account beyond "View financial data", whether
+  `consume` is idempotent (BL-35 treats "already consumed" as success), the size of a purchase
+  token (BL-Q2).
+- Sources (read 2026-12-21): https://developer.android.com/google/play/billing/release-notes,
+  https://developer.android.com/google/play/billing/deprecation-faq,
+  https://developer.android.com/google/play/billing/integrate,
+  https://developer.android.com/reference/com/android/billingclient/api/BillingFlowParams.Builder,
+  https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.OneTimePurchaseOfferDetails,
+  https://developer.android.com/google/play/billing/errors,
+  https://developer.android.com/google/play/billing/lifecycle/one-time,
+  https://developer.android.com/google/play/billing/getting-ready,
+  https://developer.android.com/google/play/billing/rtdn-reference,
+  https://developer.android.com/google/play/billing/security,
+  https://developer.android.com/google/play/billing/test,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products/consume,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/orders,
+  https://developers.google.com/android-publisher/voided-purchases,
+  https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.voidedpurchases,
+  https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions,
+  https://docs.cloud.google.com/pubsub/docs/push,
+  https://support.google.com/googleplay/android-developer/answer/9858738,
+  https://support.google.com/googleplay/android-developer/answer/16431770,
+  https://support.google.com/googleplay/android-developer/answer/112622,
+  https://support.google.com/googleplay/android-developer/answer/13857328.
+- Terms impact: material; clauses 9, 10, 15 and 19 (BL-71). Privacy and Data safety: BL-72,
+  BL-73. Architecture impact (ARCH-01): new flows to Google Play billing, the Play Developer
+  API and from Pub/Sub, new secrets, tables and background jobs; platform diagram, SVG, README
+  and spec 01 (BL-80).
+
+## 2026-12-21 Play Integrity build clarifications (spec 42)
+
+Gaps and contradictions found by the developers and a spec-only tester while building spec 42,
+resolved by the product owner. Each is a **Default** the operator can overrule.
+
+- **Project number (PI-05, PI-07).** One rule for both sides: a JSON string of 1 to 18
+  digits, no sign, first digit not zero. Why: the app holds it as a signed 64-bit integer
+  (19 digits at most, and not every 19-digit string fits), real numbers are 12 digits, and
+  one rule removes the 19-versus-20 mismatch. A JSON number is `Off`, so a server or proxy
+  that turns the string into a float cannot silently change the digits. Changes the built
+  code: the server accepted 1 to 20 digits and the app 1 to 19.
+- **Transient prepare retries (PI-11 rule 3).** Retries after the 1st, 2nd and 3rd
+  consecutive transient failure wait 5, 10 and 20 s; after the 4th the app waits until a
+  restart or configuration change. These waits replace the 60 s gap. Matches the build and
+  Google's 5/10/20 s retry schedule (error-codes page); the old "stop after three" wording
+  contradicted the three listed waits.
+- **Configuration change and when prepares run (PI-10).** A new project number, or `Off`
+  then `On`, clears failure state and the last-attempt time and keeps the IST day count (the
+  daily cap still protects Google's quota); a waits-only change keeps the provider. Only
+  transient retries use timers; the 6-hour refresh and the re-prepare after a dropped
+  provider happen at the next action. Why: no background work when the user is idle, and the
+  next action is when a token is needed. Matches the build.
+- **UUID form (PI-12).** Only the hyphenated 36-character form, any case. Braces, no
+  hyphens, `urn:uuid:` or spaces are not UUIDs (app `null`, server `no_request_id`). Applies
+  to `ai_request` and `voucher_redeem`; purchases bind to the purchase token (BL-61).
+  Matches the build.
+- **Error code for an unusable id or a refused token header (PI-13): `UNKNOWN`.** Neither
+  happens with the app's own UUIDs and a valid Play token, so a new code would be noise. A
+  prepare that fails during the action's wait reports its own Play code. Matches the build.
+- **Privacy page exemption (PI-15).** The in-app privacy page carries the PI-51 section; it
+  is the one screen that mentions integrity. PI-15 contradicted PI-51.
+- **Malformed reasons and `Ms` (PI-21).** Reason codes `both_headers`, `repeated_header`,
+  `empty_value`, `token_too_large`, `token_characters`, `error_code`; `Ms` valid only as plain
+  digits 0 to 60,000, once. Matches the build.
+- **Verdict field types (PI-23a).** Google's REST JSON encodes int64 fields as strings
+  (protobuf JSON mapping), so string or number is accepted; a wrong type counts as missing.
+  Device labels: at most 8 stored, each `[A-Z0-9_]{1,64}`. Matches the build.
+- **Decode failures and in-memory state (PI-22).** A 2xx without `tokenPayloadExternal` is
+  `decode_failed` with that status; timeout, network or access-token failure is status 0.
+  Up to 1 decode over budget is accepted from the two concurrent decodes, which is cheaper
+  than a lock for a log-only signal. Pause, last success and last error live in memory and
+  reset on restart. Matches the build.
+- **Admin settings (PI-05).** Editor ranges: waits 100 to 3,000 ms (the same as the app's
+  clamp), per-account decodes 0 to 10,000, service decodes 0 to 1,000,000. Own versioned
+  table `credits.integrity_settings_versions`, audited like HA-35. The request path reads a
+  cached mode refreshed at least every minute and at once on save; before the first load it
+  assumes `log` and the worker drops items when the loaded mode is `off`. Why: no database
+  call on the request path (PI-20), and no capture is stored against an `off` setting.
+  Replaces "within 5 minutes" with "within a minute". Matches the build.
+- **Admin time zone (PI-30..PI-32): IST, labelled.** Budgets and day counts are IST days, so
+  showing record times in IST keeps a record in the same day as its count; the label avoids
+  confusion with the UTC used elsewhere in admin. Alternative: UTC everywhere (rejected: a
+  record at 19:00 UTC would show on a different day from the budget day it counted in).
+- **Purchase wait (PI-07, PI-40).** `purchaseWaitMs` is parsed by PI-07 (BL-60) and is a
+  spec 43 setting (BL-05), not one of the five integrity settings.
+- Terms impact: none (no change to what is collected, kept or shown to users; PI-50 stands).
+  Architecture impact (ARCH-01): none beyond PI-53 (the settings table is inside the existing
+  `credits` schema and the in-memory cache is inside the API).
+
+## 2026-12-21 Play Billing build clarifications (spec 43)
+
+Gaps and contradictions found by the three developers (server, app, UI preview) and a
+spec-only tester while building spec 43, resolved by the product owner. Each is a **Default**
+the operator can overrule. "Matches the build" means the code already does it.
+
+- **Partial refunds are not applied (BL-42, BL-44, BL-45).** Packs are sold one at a time
+  (multi-quantity off, checklist B3), so a quantity-based partial refund should not happen; a
+  notification reporting one is recorded as `partial_refund`, takes nothing and is listed in
+  admin's warning, and the voided poll does not ask for them. Why: applying a part-refund
+  needs quantities the product setup never creates, and the operator can act by hand on a
+  case that should not exist. Alternative: apply `PlayClawback` with the voided quantity
+  (kept as a tested function for later). Matches the build.
+- **A second consume counts as success (BL-35).** A `2xx`, or a `4xx` whose message contains
+  "already consumed". Google does not document the answer, so BL-Q4 checks it on the internal
+  track. Matches the build.
+- **Missing quantity is 1; an empty account reference is absent (BL-32).** Google omits
+  defaults in JSON; an empty reference cannot belong to an account, and treating it as absent
+  lets a promo code grant to the sender. The quantity matches the build; the developer
+  confirms the empty-reference rule.
+- **Abandoned rows drop the token ciphertext (BL-38). Changes the build.** BL-38 keeps the
+  encrypted token only while the server needs it to call Google; an abandoned row is never
+  called again unless the app or a notification sends the token, and both carry it.
+  Alternative: keep it (the build), rejected because it would sit for 8 years for nothing.
+- **No billing secret: notifications answer 503 (BL-42).** The token cannot be stored
+  encrypted without the secret, so Pub/Sub keeps the message and delivers it later. Matches
+  the build.
+- **Retry schedule (BL-43).** Delays are between attempts; `attempts` counts the first inline
+  call; windows run from the grant (consume), first seen (verify, pending) and the consume
+  (price); a due time exactly at the window's end is used and a later one stops. Why: it
+  reads the original list as written and gives the same number of calls to Google either way.
+  Matches the build.
+- **Retention purge (BL-53).** By first-seen time in IST, rows before 1 April of (current
+  financial year's start year minus 8); it deletes the purchase rows and their lots' ledger
+  entries and keeps the lot rows and debt entries so balances still add up. Matches the build.
+- **Admin totals (BL-56, BL-57).** Last payment is the newest grant time of non-test
+  purchases; total paid is the gross of non-test order totals, voided ones included because
+  each shows its void. Matches the build.
+- **Editor limits (BL-05).** 200 tester emails, 50 pack rows, purchase wait 100 to 3,000 ms.
+  Matches the build.
+- **The retry job's consume takes no lock (BL-35).** Consume is repeatable and the job picks
+  only unconsumed granted rows, so a race costs one extra call and no credits. Matches the
+  build.
+- **No stored submitter (BL-33).** Notifications and the retry job decide without one, so a
+  reference-less purchase they verify becomes `unclaimed` until the app sends it. Only promo
+  codes lack the reference and none are issued. Alternative: store the submitting account
+  (rejected for now: a column and a rule for a case that does not exist yet). Matches the
+  build.
+- **Push email must be a user-managed service account (BL-46).** The deploy fails on a set but
+  malformed value (as for the secret), never on a missing one. Matches the build.
+- **Audience may be a list (BL-40).** It must contain the configured audience exactly, as
+  OpenID Connect allows several audiences. The developer confirms the code does "contains".
+- **Inactive packs still grant their listed values (BL-06).** The active flag only decides
+  what is offered. The developer confirms the lookup.
+- **Terms and Privacy integrity text covers purchases (BL-71, BL-72).** BL-61 checks
+  purchases, so clause 9's integrity paragraph and the privacy section say so. Not material
+  by itself; it ships in the 22 December 2026 version, whose "What changed" line already names
+  section 9. Changes the built text. The version is 22 December, not the commit date, because
+  2026-12-21 already shipped in v0.26.0 and a new version must differ from every released one.
+- **"What changed" line (BL-71).** Under the version line in the Terms page header; the in-app
+  reader shows it once GA-05d is built. Matches the build.
+- **App copy adopted as built (BL-17, BL-18, BL-20, BL-22).** `RetryShortly` uses `Failed`'s
+  text (the user's next step is the same: try again); `RetryLater` on a pending purchase shows
+  the pending text; singulars "1 credit added." and "1 credit owed."; "Loading credits…" (the
+  app's existing line); any failed price query other than `PlayUnavailable` shows "Couldn't
+  load prices from Google Play." with **Try again**; statuses outside the BL-17 table and a
+  malformed `granted` are `RetryLater`, a `rejected` without reason is `Rejected("unknown")`;
+  credits must be plain JSON integers; a repeated Play product keeps the first; a null
+  response name is `Failed`.
+- **Terms acceptance before buying (BL-14).** `POST /api/credits/terms` existed on the server
+  without a spec; now specified (200 for the current version, also repeated; 409
+  `terms_required` otherwise; 400 for a missing field). One failure sentence for the app and
+  the preview: "Couldn't record your acceptance of the Terms. Check your connection and try
+  again." (the app's; it names what failed). On 409: "The Terms changed. Review and accept the
+  current version before buying." and the box clears. Changes the preview's sentence.
+- **14-day outbox drop (BL-19).** A dropped entry that Google Play still lists comes back at
+  the next sync with a new first-seen time: a purchase Google still holds is never given up,
+  and the 14 days only bounds entries Google no longer lists. Matches the build.
+- **Check now (BL-17)** sends at once, ignoring the sync waits; one tap is one send. Matches
+  the build. **Start sync (BL-19)** runs once per process after the first summary of a
+  signed-in account. Matches the build.
+- **Finishing an earlier purchase does not relaunch Google Play (BL-18, BL-20). Changes the
+  build.** After `ITEM_ALREADY_OWNED` the earlier purchase is finished and its outcome (for a
+  grant, its receipt) shows in the row; the user taps again to buy another. Why: the user
+  tapped because they wanted those credits; reopening the payment sheet at once hides that the
+  earlier credits just arrived and invites a second purchase they may not want. Alternative:
+  relaunch once (the original wording and the build).
+- **Outcomes for purchases the page did not start (BL-18)** show in that product's row.
+  Matches the build.
+- **Setup step (BL-11, ON-08).** **Buy credits** is a secondary button between **Redeem
+  voucher** and **Skip**; after a purchase the line reads "Credits added." Changes the app
+  (it showed "Voucher redeemed. Credits added."); the preview already does this.
+- **402 sheet (BL-11, HA-71).** When packs are offered: "Your message and photos are saved. Buy
+  credits or redeem a voucher, then retry the message." **Redeem voucher** keeps its style and
+  **Buy credits** is secondary. Changes the text in the app and the preview.
+- **Credits page order (BL-11)**: balance, Buy credits, Payment pending, vouchers waiting,
+  Redeem voucher; purchase lots are labelled "Credit pack". Matches the preview; the app
+  confirms.
+- **Large text (BL-23).** The price moves under the title from font scale 1.5. Matches the
+  build.
+- Terms impact: the clause 9 and privacy integrity sentences above, inside the already
+  material 22 December 2026 version; no new version. Architecture impact (ARCH-01): none
+  beyond BL-80, whose text in 01 is now written.
+
+## 2026-12-22: Daily targets shows the goal first, the working behind an info button (CG-13..CG-15)
+
+- Daily targets, Automatic, was a long run of text (number, four breakdown lines with sub-lines,
+  the "From" line and a paragraph of disclaimer) above the targets. Now a summary card shows the
+  goal and one line; **How it is worked out** opens the breakdown, "From:" line and the full
+  CG-15 wording. Collapsed on every visit (not remembered). The Dashboard sheet is unchanged.
+- The full CG-15 disclaimer is hidden while the working is closed, with the short note "An
+  estimate, not medical advice." always visible beside it. Why: the operator approved the
+  lighter screen; the full wording stays one tap away and on the Dashboard sheet.
+  Alternative: keep the full paragraph visible (the previous behaviour).
+- Terms impact: none; the disclaimer text is unchanged and still reachable in the same screen.
+  Architecture impact (ARCH-01): none.
+
+## 2026-12-22: the totals strip fills the width and scrolls only on overflow (TS-05, NV-09)
+
+- The app switched to a left-packed scrolling row at any font scale above 1.0, so on a phone with
+  slightly enlarged text the calories, protein, carbs and fat bunched at the left. The spec and
+  preview only described "large text", and the preview's Large setting hid it. Now the row fills the
+  width and scrolls only when the figures do not fit. Changes the app and the preview; matches the
+  intent of the spec. Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-22: Last 7 days summary row decides by width, not text length (DH-25)
+
+- The app's Calories card wrapped the selected day under the average on a normal phone because its
+  target line ("... (automatic) · 2,050 kcal remaining") was one unbreakable line wider than the
+  space beside the average; Protein, with a shorter line, did not. Now one width rule (300dp of card
+  content, times font scale) applies to every weekly card, and the target line wraps in place. The
+  preview also shows "(automatic)" on that line so it can reproduce the case. Terms impact: none.
+  Architecture impact (ARCH-01): none.
+
+## 2026-12-22: Dependabot skips .NET major versions
+
+- Dependabot opened .NET 11 updates for the backend's `dotnet/sdk` and `dotnet/aspnet` images. Alone
+  they break the build: `global.json` pins SDK 10 and the projects target `net10.0`, so a .NET major
+  has to move the SDK, target frameworks, packages, CI and the production runtime together. Piyush
+  chose to close those pull requests and have Dependabot skip .NET majors until such an upgrade is
+  planned. Minor and patch updates still arrive. Terms impact: none. Architecture impact (ARCH-01):
+  none; no service, store, data flow or deployment path changes.

@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.barcode
 
+import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
+
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.isHttpsFoodSource
@@ -42,6 +44,7 @@ internal data class BarcodeProduct(
         val servingSize: String? = null,
         val nutritionClassification: String? = null,
         val nutritionClassificationEvidence: String? = null,
+        val ingredients: String? = null,
     )
 
     /** LI-25a: calculate only against the current approved catalog response; never infer or persist classification. */
@@ -83,6 +86,7 @@ internal data class BarcodeProduct(
             name = product.name, brand = product.brand, size = product.quantity,
             portion = unit?.let { 100.0 }, unit = unit, nutrients = nutrients, barcode = barcode,
             source = provenance, sourceUrl = sourceUrl.takeIf { provenance == MyFoodSource.WEB_SEARCH },
+            ingredients = IngredientText.join(product.ingredients),
         )
     }
 

@@ -34,6 +34,8 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 @Composable
 internal fun HealthConnectScreen(
     vm: SettingsViewModel, onBack: () -> Unit, openIntent: (Intent) -> Unit,
+    /** CG-17: opens Profile > Daily targets. */
+    openDailyTargets: () -> Unit = {},
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val preferences by vm.preferenceWrites.collectAsStateWithLifecycle()
@@ -145,6 +147,10 @@ internal fun HealthConnectScreen(
                         TextButton(onClick = { requestSource(source) }) { Text(reconnectLabel) }
                     }
                 }
+                // CG-17, PT-22: local reads for the automatic targets, On while either is Automatic.
+                SettingsRow("Automatic targets: weight, height, steps and active calories, read on this phone",
+                    onClick = openDailyTargets,
+                    detail = if (settings?.aboutMe?.automaticTargets == true) "On · Daily targets" else "Off · Daily targets")
             }
         }
         item {
