@@ -176,6 +176,7 @@ object TelemetryScrubber {
         "with_dictation",
         "photo_and_dictation",
         "search_my_foods",
+        "search_catalog",
         "get_food_log",
         "get_health_data",
         "food",

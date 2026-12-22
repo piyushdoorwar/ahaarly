@@ -48,6 +48,9 @@ import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
 import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
+import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryHit
+import com.piyushdoorwar.ahaarly.core.lookup.CatalogChat
 import com.piyushdoorwar.ahaarly.core.allergen.isPackaged
 import com.piyushdoorwar.ahaarly.core.proposal.activeLabelProblems
 import com.piyushdoorwar.ahaarly.core.proposal.labelProblems
@@ -79,19 +82,22 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-class DayChatRepository(
+class DayChatRepository internal constructor(
     private val db: AhaarlyDatabase,
     private val photos: PhotoStore,
     private val claude: ClaudeService,
     health: HealthConnectGateway,
     private val telemetry: AppTelemetry? = null,
     private val lookupCatalogProduct: suspend (String) -> MyFood? = { null },
+    catalogSearch: suspend (String) -> List<CatalogDiscoveryHit>? = { null },
+    /** LT-09: the full approved row by barcode (SC-14); null when it cannot be read. */
+    private val catalogRow: suspend (String) -> BarcodeProduct? = { null },
 ) {
     private val dao = db.dayDao()
     private val foods = MyFoodRepository(db)
     private val replayHelper = DayChatReplay(db, dao, photos, ::editTargetCurrent)
     private val actions = ChatActions(dao)
-    private val lookups = ChatLookups(dao, health)
+    private val lookups = ChatLookups(dao, health, catalogSearch)
     private val planning = MealPlanningContext(dao, health)
 
     /** QE-03/05: local-only help, or an atomic user turn and reviewable proposal. */
@@ -780,6 +786,9 @@ class DayChatRepository(
                 product, withheld.isNotEmpty() || waiting.apiImagePaths().any { photos.file(it).isFile },
                 if (withheld.isNotEmpty() && !releasedLabel) "claude_text" else "claude_image",
                 reads.values.mapNotNull { it?.reading?.capture },
+                // LT-18: only barcodes this conversation was given may be filled from the catalog.
+                (plan + extra).flatMapTo(mutableSetOf()) { CatalogChat.returnedBarcodes(it.toString()) } +
+                    listOfNotNull(product?.barcode?.value),
                 IngredientText.join(*reads.values.map { it?.text?.let(IngredientText::fromTranscript) }.toTypedArray()))
             val planCall = calls.singleOrNull()?.takeIf { it.isTool(MealPlanning.PLAN_TOOL) }
             if (planCall != null) {
@@ -928,6 +937,7 @@ class DayChatRepository(
         library: List<FoodReference>, settings: Settings, onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
         photoProduct: PhotoProductLookup?, hasLabelPhoto: Boolean, labelReader: String,
         activeCaptures: List<com.piyushdoorwar.ahaarly.core.barcode.ProductCapture>,
+        catalogBarcodes: Set<String>,
         photoIngredients: String? = null,
     ): TurnOutcome {
         val blocks = reply.blocks.map { it.jsonObject }
@@ -977,13 +987,45 @@ class DayChatRepository(
                 val problem = savedFoodSelectionProblem(item.name, item.myFoodId, library, savedFoodEvidence)
                 if (problem != null) return@mapIndexed null to "items[$index].my_food_id: $problem"
             }
-            val resolvedEntry = if (item.replacesEntryId == null) item.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
-                else resolveEdit(item, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
+            // LT-09: a catalog item takes the approved row's numbers; whatever Claude wrote is ignored.
+            var row: BarcodeProduct? = null
+            var filled = item
+            if (item.basis == "catalog" && item.myFoodId == null) {
+                val code = item.catalogBarcode?.takeIf { it in catalogBarcodes }
+                    ?: return@mapIndexed null to "items[$index].catalog_barcode: use a barcode that search_catalog returned"
+                row = try { catalogRow(code) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                val found = row ?: return@mapIndexed null to
+                    "items[$index].catalog_barcode: the catalog row could not be read; try once more or use another source"
+                val values = CatalogChat.scale(found, item.quantity, item.unit) ?: return@mapIndexed null to
+                    "items[$index].unit: give the amount in grams or millilitres for this catalog product"
+                filled = item.copy(
+                    name = found.product.name ?: item.name, brand = found.product.brand ?: item.brand,
+                    size = found.product.quantity ?: item.size,
+                    kcal = values["kcal"], protein = values["protein_g"], carbs = values["carbs_g"], fat = values["fat_g"],
+                    fibre = values["fiber_g"],
+                    extras = values.filterKeys { NutrientCatalog[it]?.core == false },
+                )
+            }
+            val resolvedEntry = if (item.replacesEntryId == null) filled.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
+                else resolveEdit(filled, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
             // AW-05: the photo's own text counts only for the one product it can be assigned to.
-            val entry = resolvedEntry.first?.let { row ->
+            val catalogFood = row
+            val entry = resolvedEntry.first?.let {
+                if (catalogFood == null) it else it.copy(basis = "catalog", catalog_version = catalogFood.version,
+                    // LT-19, AW-13: the catalog's ingredients stay with the pending row.
+                    ingredients = IngredientText.join(catalogFood.product.ingredients) ?: "")
+            }?.let { row ->
                 if (items.size != 1) row else row.copy(ingredients = IngredientText.join(row.ingredients, photoIngredients) ?: row.ingredients)
             }
             val label = item.label
+            // LT-09, PK-19: the same Save to My Foods choice as a scan.
+            if (entry != null && catalogFood != null && item.replacesEntryId == null) {
+                val saved = catalogFood.asFood()
+                if (saved.issues().isEmpty())
+                    packaged += packagedSaveAction(entry.id, assistantId, PackagedSave(saved, emptyList(), labelReader = CATALOG_READER))
+            }
             if (entry != null && label != null) {
                 // PK-06: compare with the actual resolved entry (including saved-food scaling).
                 // A scanned pack in a multi-item meal is fixed only for the matching item.
@@ -1196,6 +1238,12 @@ class DayChatRepository(
             source = if (saved != null) "my_food" else "claude", my_food_id = ref?.id,
             proposal_message_id = messageId, created_at = now.toInstant().toEpochMilli(),
             updated_at = now.toInstant().toEpochMilli(), product_size = saved?.size ?: size,
+            // LT-10: a saved food is My Foods and a pack reading is the label, whatever Claude said.
+            basis = when {
+                saved != null -> "my_food"
+                label != null -> "label"
+                else -> basis
+            },
             ingredients = IngredientText.join(saved?.ingredients, label?.ingredients)
                 ?: "".takeIf { label != null || saved?.isPackaged == true },
         ) to null

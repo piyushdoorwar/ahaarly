@@ -35,6 +35,8 @@ class PromptVersionTest {
         "2026-12-21.3" to "c24da48f7cb4b7ff37344e92c9bc614ef3ba5bebe9fe8e18ec8a0c4221db04fe",
         // AW-05, AW-21: never call a food safe or free of an allergen; printed statements in label ingredients.
         "2026-12-22.1" to "003786ef1a03e4348aa01e6662666e59ef838caacb8a4ce5648ca9d74b9f318a",
+        // LT-07..LT-10: search_catalog, the food source order and basis on proposed items.
+        "2026-12-22.2" to "56d025f05c4445f3d15687f71582a0c256270755d2a3ec578bbb65902fb873b5",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {

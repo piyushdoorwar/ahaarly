@@ -93,6 +93,9 @@ data class FoodEntry(
     val edit_snapshot: String? = null,
     /** AW-13: a pending row's ingredient text, until it is saved or discarded. Logged entries have none. */
     val ingredients: String? = null,
+    /** LT-10: where the values came from, for the review badge; with the catalog row's version. */
+    val basis: String? = null,
+    val catalog_version: Int? = null,
 )
 
 @Entity(tableName = "usage_log", indices = [Index("uid", unique = true)])
@@ -305,7 +308,7 @@ data class LogPhoto(val proposal_id: String, val image_paths: String?)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
     StoredFood::class, ChatActionRow::class, PendingBackupRestore::class,
-    SyncChange::class, SyncClock::class, SyncSetting::class, MyFoodCatalogReceipt::class], version = 12)
+    SyncChange::class, SyncClock::class, SyncSetting::class, MyFoodCatalogReceipt::class], version = 13)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao

@@ -26,6 +26,8 @@ internal data class PendingPackagedShare(val owner: String, val draft: CatalogDr
 internal fun ChatActionRow.packagedShare(): PendingPackagedShare? =
     if (type == PACKAGED_SHARE) runCatching { Json.decodeFromString<PendingPackagedShare>(payload) }.getOrNull() else null
 internal fun packagedSaveId(entryId: String) = "packaged:$entryId"
+internal const val CATALOG_READER = "catalog"
+
 internal fun packagedSaveAction(entryId: String, messageId: String, capture: PackagedSave) =
     ChatActionRow(packagedSaveId(entryId), messageId, PACKAGED_SAVE, Json.encodeToString(capture))
 internal fun ChatActionRow.packagedSave(): PackagedSave? =
@@ -116,7 +118,8 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
             val owner = preferences?.account?.id
             val code = capture.food.barcode
             val decision = catalogShareDecision(preferences?.shareCatalogProducts == true, owner, owner)
-            if (decision != CatalogShareDecision.BLOCKED && owner != null && code != null && appVersion != null) {
+            // LT-09: a food filled from the catalog is never sent back to it.
+            if (capture.labelReader != CATALOG_READER && decision != CatalogShareDecision.BLOCKED && owner != null && code != null && appVersion != null) {
                 val draft = CatalogDraftSubmission.automaticLabel(capture.food, code,
                     if (capture.barcodeFromPhoto) LabelBarcodeMatch.MATCHED else LabelBarcodeMatch.NOT_SEEN,
                     appVersion, capture.labelReader, "chat")

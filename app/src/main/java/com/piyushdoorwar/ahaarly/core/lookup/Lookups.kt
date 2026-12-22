@@ -9,10 +9,11 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Spec 15: read-only lookups the app runs for Claude within one turn. */
 object Lookups {
     const val SEARCH_MY_FOODS = "search_my_foods"
+    const val SEARCH_CATALOG = "search_catalog"
     const val FOOD_LOG = "get_food_log"
     const val HEALTH_DATA = "get_health_data"
     const val WEEK_DIGEST = "get_week_digest"
-    val names = setOf(SEARCH_MY_FOODS, FOOD_LOG, HEALTH_DATA, WEEK_DIGEST)
+    val names = setOf(SEARCH_MY_FOODS, SEARCH_CATALOG, FOOD_LOG, HEALTH_DATA, WEEK_DIGEST)
 
     const val MAX_PER_MESSAGE = 4
     const val RESULT_LIMIT = 4000

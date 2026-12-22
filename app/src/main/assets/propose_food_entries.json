@@ -38,9 +38,25 @@
             "food_date",
             "brand",
             "product_size",
-            "replaces_entry_id"
+            "replaces_entry_id",
+            "basis",
+            "catalog_barcode",
+            "source_url"
           ],
           "properties": {
+            "basis": {
+              "type": "string",
+              "enum": ["my_food", "catalog", "knowledge", "label", "user"],
+              "description": "Where the values come from: my_food (a saved food), catalog (a search_catalog result or a known catalog product), label (read from a label or pack photo), user (numbers the user typed or said) or knowledge (your own estimate)."
+            },
+            "catalog_barcode": {
+              "type": "string",
+              "description": "The catalog product's barcode when basis is catalog, else empty."
+            },
+            "source_url": {
+              "type": "string",
+              "description": "Always empty."
+            },
             "replaces_entry_id": {
               "type": [
                 "string",

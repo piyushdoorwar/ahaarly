@@ -34,6 +34,9 @@ data class EstimatedFood(
     val myFoodId: String?,
     val replacesEntryId: String? = null,
     val label: ProposalLabel? = null,
+    /** LT-10: where the values came from; null on turns stored before it. */
+    val basis: String? = null,
+    val catalogBarcode: String? = null,
 )
 
 object ProposalParser {
@@ -47,7 +50,8 @@ object ProposalParser {
         require(it.unit.isNotBlank()) { "$at.unit: missing" }
         require(it.quantity.isFinite() && it.quantity > 0) { "$at.quantity: must be above 0" }
         require(it.confidence in setOf("low", "medium", "high")) { "$at.confidence: must be low, medium or high" }
-        require(it.my_food_id != null || listOf(it.kcal, it.protein_g, it.carbs_g, it.fat_g).none { n -> n == null }) {
+        // LT-09: a catalog item's numbers are the catalog's, filled by the app.
+        require(it.my_food_id != null || it.basis == "catalog" || listOf(it.kcal, it.protein_g, it.carbs_g, it.fat_g).none { n -> n == null }) {
             "$at: kcal, protein_g, carbs_g and fat_g are required unless my_food_id is set"
         }
         fun nutrientAmount(value: Double, scale: Int) = if (it.replaces_entry_id == null) rounded(value, scale) else checked(value)
@@ -67,7 +71,8 @@ object ProposalParser {
             it.food_date?.let {
                 try { LocalDate.parse(it) } catch (e: DateTimeParseException) { throw IllegalArgumentException("$at.food_date: use YYYY-MM-DD", e) }
             }, it.brand?.trim()?.takeIf(String::isNotBlank), it.product_size?.trim()?.takeIf(String::isNotBlank), it.my_food_id,
-            it.replaces_entry_id, it.label,
+            it.replaces_entry_id, it.label, it.basis?.takeIf(String::isNotBlank),
+            it.catalog_barcode?.trim()?.takeIf(String::isNotBlank),
         )
     }
 
@@ -132,5 +137,8 @@ object ProposalParser {
         val my_food_id: String? = null,
         val replaces_entry_id: String? = null,
         val label: ProposalLabel? = null,
+        val basis: String? = null,
+        val catalog_barcode: String? = null,
+        val source_url: String? = null,
     )
 }

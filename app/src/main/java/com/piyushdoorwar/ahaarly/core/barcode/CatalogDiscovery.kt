@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.core.barcode
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.piyushdoorwar.ahaarly.core.insight.LabelInsightsV2
@@ -11,6 +12,11 @@ internal data class CatalogDiscoveryRequest(val query: String, val labelIds: Lis
 internal data class CatalogDiscoveryHit(
     val barcode: String, val name: String, val brand: String? = null, val quantity: String? = null,
     val basis: String? = null, val version: Int, val labelIds: List<String>, val incomplete: Boolean,
+    /** SC-28: per-100 values; absent when the row has none. */
+    val kcal: Double? = null,
+    @SerialName("protein_g") val proteinG: Double? = null,
+    @SerialName("carbs_g") val carbsG: Double? = null,
+    @SerialName("fat_g") val fatG: Double? = null,
 )
 
 @Serializable

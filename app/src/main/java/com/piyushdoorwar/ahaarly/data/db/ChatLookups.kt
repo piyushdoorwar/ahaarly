@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryHit
+import com.piyushdoorwar.ahaarly.core.lookup.CatalogChat
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
@@ -15,12 +17,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 
 /** LT-01, LT-02, HX-02: runs Claude's read-only lookups on the device and returns plain text. */
-class ChatLookups(private val dao: DayDao, private val health: HealthConnectGateway) {
+internal class ChatLookups(
+    private val dao: DayDao, private val health: HealthConnectGateway,
+    /** LT-08: the catalog's first page for a query; null when it cannot be reached. */
+    private val catalogSearch: suspend (String) -> List<CatalogDiscoveryHit>? = { null },
+) {
 
     suspend fun run(
         name: String, input: JsonObject, library: List<FoodReference>, settings: Settings, today: LocalDate, zone: ZoneId, onFailure: () -> Unit = {},
     ): String = Lookups.trim(when (name) {
         Lookups.SEARCH_MY_FOODS -> searchFoods(library, Lookups.text(input, "query"))
+        Lookups.SEARCH_CATALOG -> searchCatalog(Lookups.text(input, "query"), onFailure)
         Lookups.FOOD_LOG -> foodLog(input, today)
         Lookups.HEALTH_DATA -> healthData(input, settings, today, zone, onFailure)
         else -> "Unknown lookup."
@@ -28,9 +35,27 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
 
     fun status(name: String): String = when (name) {
         Lookups.SEARCH_MY_FOODS -> "Checking your saved foods…"
+        Lookups.SEARCH_CATALOG -> "Checking the Ahaarly catalog…"
         Lookups.FOOD_LOG -> "Reading your food log…"
         Lookups.WEEK_DIGEST -> "Reading your weekly nutrition…"
         else -> "Reading your activity…"
+    }
+
+    /** LT-08, LT-20: a failure is silent to me and reaches Claude as "catalog unavailable". */
+    private suspend fun searchCatalog(raw: String?, onFailure: () -> Unit): String {
+        val query = CatalogChat.query(raw) ?: return "Give a product name or brand of at least 3 letters and at most 80 characters."
+        val hits = try {
+            catalogSearch(query)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (hits == null) {
+            onFailure()
+            return CatalogChat.UNAVAILABLE
+        }
+        return CatalogChat.result(hits, query)
     }
 
     private fun searchFoods(library: List<FoodReference>, query: String?): String {

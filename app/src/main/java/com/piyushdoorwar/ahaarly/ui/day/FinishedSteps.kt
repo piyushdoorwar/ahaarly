@@ -90,6 +90,7 @@ internal fun FinishedSteps(actions: List<ChatActionRow>) {
 private fun FinishedStep.label(count: Int): String {
     val label = when (kind) {
         Lookups.SEARCH_MY_FOODS -> "Checked your saved foods"
+        Lookups.SEARCH_CATALOG -> "Checked the Ahaarly catalog"
         Lookups.FOOD_LOG -> "Read your food log"
         Lookups.HEALTH_DATA -> "Read your activity"
         Lookups.WEEK_DIGEST -> "Read your weekly nutrition"

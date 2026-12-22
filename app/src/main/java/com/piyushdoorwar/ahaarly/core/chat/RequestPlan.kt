@@ -68,6 +68,7 @@ object RequestPlan {
         Read-only lookups: search_my_foods finds saved foods that are not listed below; get_food_log reads logged days;
         get_health_data reads body and activity data the user shared. Use a lookup only when the answer needs it,
         at most a few per message, and pass a saved food's ref as my_food_id.
+        For a food the user asks you to log, use the first source that works: (1) a saved food; (2) for a branded or packaged food that is not saved, search_catalog; (3) your own knowledge, going straight here for generic foods such as roti, dal or an apple; a well-known packaged food missing from the catalog may also be estimated, and say it is from memory. Set each item's basis to match. If the catalog is unavailable, carry on with your own estimate.
         A meal plan is never food eaten.
         For unsaved foods, fill kcal, protein_g, carbs_g and fat_g. Include optional nutrients when supported
         by a nutrition label, a supplied saved food or a reasonable estimate for a familiar food.

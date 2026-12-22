@@ -1,0 +1,13 @@
+{
+  "name": "search_catalog",
+  "description": "Search Ahaarly's catalog of packaged and branded foods by name or brand. Use it for a branded or packaged food that is not a saved food, never for generic foods such as roti, dal or fruit. Returns up to 10 products with barcode, pack size and per-100 values. To use one, set basis to catalog and catalog_barcode to its barcode; the app fills the exact nutrient values. If several variants or pack sizes match, ask which one.",
+  "strict": false,
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["query"],
+    "properties": {
+      "query": {"type": "string", "description": "Product name and brand, at least 3 letters and at most 80 characters."}
+    }
+  }
+}

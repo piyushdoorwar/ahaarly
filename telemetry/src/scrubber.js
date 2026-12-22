@@ -53,6 +53,7 @@ export const ALLOWED_FEATURE_DETAILS = new Set([
   "with_dictation",
   "photo_and_dictation",
   "search_my_foods",
+  "search_catalog",
   "get_food_log",
   "get_health_data",
   "food",

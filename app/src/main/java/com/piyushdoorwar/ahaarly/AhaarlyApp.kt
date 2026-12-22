@@ -31,6 +31,8 @@ import com.piyushdoorwar.ahaarly.data.db.promptVersionMigration
 import com.piyushdoorwar.ahaarly.data.db.replyFailureMigration
 import com.piyushdoorwar.ahaarly.data.db.syncOutboxCallback
 import com.piyushdoorwar.ahaarly.data.db.syncOutboxMigration
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryRequest
+import com.piyushdoorwar.ahaarly.data.db.foodBasisMigration
 import com.piyushdoorwar.ahaarly.data.db.ingredientsMigration
 import com.piyushdoorwar.ahaarly.data.db.usageCreditsMigration
 import com.piyushdoorwar.ahaarly.data.db.usageRouteMigration
@@ -105,7 +107,7 @@ class AppContainer internal constructor(
                 conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
                 usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app),
                 promptVersionMigration(app), syncOutboxMigration(app), myFoodCatalogMigration(app),
-                usageCreditsMigration(app), ingredientsMigration(app),
+                usageCreditsMigration(app), ingredientsMigration(app), foodBasisMigration(app),
             ).addCallback(syncOutboxCallback(app)).build()
     }
     val photos by lazy { PhotoStore(app) }
@@ -148,7 +150,10 @@ class AppContainer internal constructor(
     val drinks by lazy { DrinkRepository(database, writeHealth ?: health, settings, telemetry::startNutritionWriteAudit) }
     val chat by lazy {
         DayChatRepository(database, photos, claude, health, telemetry,
-            lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } })
+            lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } },
+            catalogSearch = { query -> sessions.useSaved()?.let {
+                authClient.discoverCatalog(CatalogDiscoveryRequest(query, emptyList()), it).products } },
+            catalogRow = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it) } })
     }
     internal val packaged by lazy { PackagedSaveRepository(database, settings, versionName) }
     val sync by lazy {
