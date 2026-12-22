@@ -44,10 +44,11 @@ Status: Approved (existing behavior built; CF-11 repeated date/time removed from
 - ~~CF-08~~ Replaced by the suggestion rule in [13 My Foods](13-my-foods.md).
 - CF-09 A confirmed entry can be edited or deleted later from the "Logged today" list
   (HC-09, HC-10).
-- CF-10 The day chat's + menu offers **Enter manually** and **Select food**, with no Claude
-  call (MP-70; before 2026-12-18 these were the Food log's **Log manually** and **Log saved
-  food**). Finishing either adds a chat turn whose proposal card is the review (MP-73).
-  **Enter manually** opens the food editor on the selected food day with blank nutrition
+- CF-10 The day chat's + menu offers **Select food**, with no Claude
+  call (MP-70; **Enter manually** left the menu on 2026-12-22; before 2026-12-18 these were the Food log's **Log manually** and **Log saved
+  food**). Finishing it adds a chat turn whose proposal card is the review (MP-73).
+  The food editor, still reached through **Enter manually** after a failed barcode or catalog
+  lookup (specs 20, 27), opens on the selected food day with blank nutrition
   fields and the default time for that day (DC-13). Enter a name, positive quantity, unit,
   calories, protein, carbohydrate and fat. A supplied zero is valid and unknown optional
   nutrients stay blank. **Add to chat** posts the turn and its proposal card (CF-11). Cancel or dismiss before approving

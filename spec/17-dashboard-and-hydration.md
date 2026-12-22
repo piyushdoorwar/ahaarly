@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved 2026-12-21, not built; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-44..50 drinks recorded in chat approved 2026-12-22, not built; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved 2026-12-21, not built; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -386,8 +386,9 @@ service, no account data leaves the phone. Meal reminders stay out of scope (MP-
   function over a fake clock, drinks and settings, with a case per condition)*
 - DH-31 **The notification.** One channel, **Water reminders**, default importance, no
   sound override. Title "Time for some water", body "Log a drink when you have had one."
-  It carries no amount, total, name or food. Tapping it opens the app on **Add drink** with
-  Water preselected (DH-10); it never logs anything itself and has no action buttons in v1
+  It carries no amount, total, name or food. Tapping it opens today's food chat with the
+  **Add drink** sheet over it, Water preselected (DH-10, DH-45; before 2026-12-22 it opened
+  on the Dashboard); it never logs anything itself and has no action buttons in v1
   (CF-11: nothing is written without the review). It is cleared when a drink is saved.
   *(test: no figures in the text)*
 - DH-32 **Delivery is best effort.** The check runs from WorkManager and does not use exact
@@ -587,3 +588,51 @@ extends DH-14 and changes layout only. Every value and state shown today stays.
 - DH-40..43 **Terms impact: none** (layout only; the same data is read, stored and sent).
   **Architecture impact (ARCH-01): none.**
 
+
+## DH-44..50 Drinks are recorded in chat (Approved 2026-12-22, not built)
+
+*(Requested by the operator: Ahaarly is chat first and the chat should hold the whole
+history, but a drink added from **Add drink** or a water reminder goes to the Dashboard and
+leaves no trace in chat.)*
+
+- DH-44 **Add water in the + menu.** The food chat's + menu has **Add water** (`water_drop`,
+  MP-70). It opens the existing **Add drink** sheet (DH-10) over the chat, with Water
+  preselected and the other beverages still selectable. The date starts as the open chat's
+  food day; on an earlier day the sheet asks for the time (DH-10). It stays available at the
+  photo limit (DC-09). *(test)*
+- DH-45 **A reminder tap lands in chat.** Tapping the water reminder (DH-31) opens today's
+  default food chat with the same sheet over it, once I am signed in and set up. Closing the
+  sheet leaves me in that chat and records nothing. *(test)*
+- DH-46 **Every drink saved in the sheet is a chat turn.** This covers the + menu, a reminder
+  tap, the Dashboard's **Add drink** and the **View drinks** plus. The sheet, which shows the
+  drink, volume and food date/time before **Save**, is the review: **Save** writes the drink
+  at once, with no second confirmation, as it does today (DH-16 for Health Connect). The turn
+  is:
+  - my message: volume and drink, for example "250 mL Water", with " at 14:00" added when I
+    chose a time other than now;
+  - Ahaarly's reply: no text, only the OC-08 **Added to hydration** card with the OC-04
+    status. When the drink's food day is not the chat's day, the item line adds the date
+    ("250 mL · Tue 15 Dec").
+
+  The turn goes into the open chat for the + menu, and otherwise into the default chat of the
+  drink's food day, which is created if it does not exist. From the Dashboard or **View
+  drinks** I stay on that screen. *(test: each of the four entry points stores one drink, one
+  user message and one card)*
+- DH-47 **Local and safe.** No Claude request, credits, usage row or network is needed, and
+  nothing is reported (LG-05). The drink and its turn are saved in one local transaction: if
+  it fails, neither is stored, the sheet stays open with its input and shows the error, and
+  pressing **Save** again never creates two. The composer draft and staged photos are left as
+  they were. Later typed messages in that chat carry the turn as history, as with other local
+  turns (MP-73). *(test)*
+- DH-48 **The card follows the drink.** Editing or deleting the drink in **View drinks** adds
+  no new message; the card shows the drink as it now is, **Updated drink** or **Removed from
+  hydration** (OC-08). An edit that moves the drink to another day does not move the turn.
+  Deleting a chat does not delete the drink. The link between turn and drink survives an app
+  restart, backup and restore, and Drive sync (additive). *(test)*
+- DH-49 **No back-fill.** Drinks saved before this change, restored drinks and drinks read
+  from other Health Connect apps get no chat turn. Drinks already logged through chat
+  (typed, quick entry, proposals) are unchanged and never recorded twice.
+- DH-50 **Terms and architecture impact.** Terms and Privacy Policy: no change; chat messages
+  sent with later AI requests are already disclosed, and they may now include a drink's name,
+  volume and time. Architecture impact (ARCH-01): none; no new service, store, data flow or
+  trust boundary.

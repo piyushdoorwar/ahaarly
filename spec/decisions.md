@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-22 Drinks are recorded in chat; Add water replaces Enter manually (DH-44..50)
+
+- **Every drink saved in the Add drink sheet also becomes a chat turn.** Why: the app is
+  chat first and the operator wants the whole history there. The reminder tap opens today's
+  chat instead of the Dashboard.
+- **The sheet is the review.** The operator chose saving at once over a proposal card with
+  Confirm: the sheet already shows drink, volume and time.
+- **Dashboard and View drinks stay put** and record the same turn (operator choice over
+  jumping to chat).
+- **The + menu reuses the full drink sheet**, not a water-only pop-up.
+- **Enter manually leaves the + menu.** A food can still be typed to the chat, or added in
+  My Foods and picked with Select food; barcode and catalog fallbacks keep Enter manually.
+- Defaults the operator can overrule: the reply is the card with no text line; later edits
+  and deletes update the card without a new message; no back-fill of older drinks.
+- Terms and Privacy, architecture: no change.
+
 ## 2026-12-22 AI cost is measured before the Play credit products exist (spec 46)
 
 - **A pass is required before operator step B3.** Why: no measurement shows what an action

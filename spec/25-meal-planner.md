@@ -285,28 +285,30 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
 
 - MP-70 **Select food replaces the planning shortcut in the + menu (approved 2026-12-17,
   amended 2026-12-18).** The day chat's + menu holds **Take photo**, **Choose photos**,
-  **Scan barcode**, **Select food** (`bookmark`, IC-04) and **Enter manually** (`edit`).
+  **Scan barcode**, **Select food** (`bookmark`, IC-04) and **Add water** (`water_drop`,
+  DH-44). **Enter manually** was removed on 2026-12-22 (not built yet).
   **Plan today's meals** and **Plan the rest of today** are removed from it, because
   planning lives in the Meal plan tab (MP-60, MP-67), and no planning chip sits above the
   composer.
   **Select food** opens the saved-food picker from My Foods (search there is local), then
-  the amount dialog with its LK-27 checks. **Enter manually** opens the food editor with
-  blank nutrition and the chat's food day (CF-10). Finishing either one adds a turn to the
-  chat, as if I had typed it, instead of opening the review table on its own (MP-73).
-  Neither makes a Claude request, spends credits or sends a digest; nothing is written to
-  Health Connect until I confirm the proposal card (CF-11). An empty My Foods shows the
+  the amount dialog with its LK-27 checks. Finishing it adds a turn to the chat, as if I
+  had typed it, instead of opening the review table on its own (MP-73). **Add water** is
+  DH-44..47; its sheet is the review, so it has no proposal card. Neither makes a Claude
+  request, spends credits or sends a digest. A chosen food is not written to Health Connect
+  until I confirm its proposal card (CF-11). An empty My Foods shows the
   picker's normal empty state (spec 13). Opening the menu costs nothing, and the camera,
   photos and barcode actions keep their capacity and focus behaviour and 48dp targets.
-  *(tests: the menu lists the five actions and no planning action; Select food and Enter
-  manually make no Claude request and record no usage row; the proposal card still gates
-  the write)*
+  *(tests: the menu lists the five actions, no planning action and no Enter manually;
+  Select food makes no Claude request and records no usage row; the proposal card still
+  gates its write)*
 - MP-73 **A chosen food is a chat turn (approved 2026-12-18).** Logging from the + menu
   reads in the chat like any other meal: my message, then Ahaarly's reply with a proposal
   card, saved in the chat's history and its backups like a barcode turn (BC-09). My message
   is the amount, unit and name, for example "1 bowl Homemade dal". The reply is local text
   with no AI, and it is always one quiet line with the done glyph, drawn exactly like
   "Checked your saved foods" (30 LK-10: `labelMedium`, `muted`, IC-05 done glyph, no sentence
-  under it): "From My Foods" for Select food, "Entered by you" for Enter manually, "From
+  under it): "From My Foods" for Select food, "Entered by you" for a food typed into the editor (old
+  + menu turns, CF-10), "From
   your meal plan" for Add to today's log (MP-65) and "Read from label" for a label turn
   (28), so every local way of logging reads the same as a food Claude found. The old
   sentences ending "Review before saving." are gone; the review is still the proposal card
@@ -333,8 +335,8 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   chat (MP-60, MP-64). Visual only: what is sent, the two-sentence answer rule (MP-62) and
   credits are unchanged. *(tests: the planner composer shows the field, Dictate and Send and no
   attach action; the ui-preview matches the app, LK-25)*
-- MP-72 **Terms and architecture impact.** None new: Select food and Enter manually use
-  foods already saved on the device or typed by me, with no AI request, and MP-71 is a
+- MP-72 **Terms and architecture impact.** None new: Select food uses
+  foods already saved on the device, with no AI request, and MP-71 is a
   visual change. Terms impact of MP-73: none; the Terms already cover food I log myself. No service, store, dependency,
   data flow or trust boundary changes, so no diagram change (ARCH-01).
 
