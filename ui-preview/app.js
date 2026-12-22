@@ -19,6 +19,7 @@ const buildControl = document.querySelector("#preview-build");
 const calorieFixture = document.querySelector("#preview-calorie-goal");
 const bodyControlSelect = document.querySelector("#preview-body");
 const proteinFixtureSelect = document.querySelector("#preview-protein");
+const allergenFixtureSelect = document.querySelector("#preview-allergen");
 const resetButton = document.querySelector("#preview-reset");
 const reviewControls = ["size", "text"];
 
@@ -959,6 +960,14 @@ function block(d) {
       return footer;
     }
     case "field": return fieldControl(d);
+    case "allergenLine": {
+      // AW-17: an icon and words, never colour alone.
+      const line = add(el("p", "t bodyMedium allergen-line " + (d.warning ? "warning" : "muted")),
+        [labelIcon(d.warning ? "status-failed" : "info"), el("span", "", d.text)]);
+      line.setAttribute("aria-label", d.spoken);
+      line.setAttribute("role", d.live ? "status" : "note");
+      return line;
+    }
     case "calorieLine": {
       // CG-14: one focusable item per breakdown line; the label speaks the sign as minus or plus.
       const line = add(el("div", "calorie-line"), [
@@ -2919,6 +2928,7 @@ function dispatch(action) {
       calorieFixture.value = "";
       if (bodyControlSelect) bodyControlSelect.value = "";
       if (proteinFixtureSelect) proteinFixtureSelect.value = "";
+      if (allergenFixtureSelect) allergenFixtureSelect.value = "";
       break;
     case "newChat": selectChat(newChat()); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
@@ -3890,6 +3900,19 @@ if (proteinFixtureSelect) {
       state.profile = { ...state.profile, ...fixture.profile };
       if (ui.page === "profile") for (const key of Object.keys(fixture.profile)) delete ui.fields[key];
     }
+    persist();
+    draw();
+  });
+}
+// AW-23: a fixture sets the demo allergies and adds its invented food to My Foods, where it can be opened.
+if (allergenFixtureSelect) {
+  allergenFixtureSelect.addEventListener("change", () => {
+    const fixture = PreviewAllergen.fixture(allergenFixtureSelect.value);
+    state.foods = state.foods.filter(food => food.id !== 900);
+    if (fixture) {
+      state.profile = { ...state.profile, allergies: fixture.allergies };
+      state.foods.unshift({ id: 900, amount: 100, unit: "g", kcal: 100, p: 1, c: 20, f: 1, ...fixture.food });
+    } else state.profile = { ...state.profile, allergies: [] };
     persist();
     draw();
   });

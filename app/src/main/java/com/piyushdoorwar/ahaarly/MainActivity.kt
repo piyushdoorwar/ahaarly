@@ -419,6 +419,9 @@ class MainActivity : ComponentActivity() {
                 )
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides (BuildConfig.LABEL_INSIGHTS_AVAILABLE && preferences?.showLabelInsights == true),
+                    // AW-18: every allergen line follows the saved preferences at once.
+                    com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences provides
+                        (preferences?.aboutMe?.foodPreferences ?: com.piyushdoorwar.ahaarly.core.model.FoodPreferences()),
                 ) {
                 Column(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background)) {
                 // The bar pads itself for the navigation bar and keyboard, so the screens above it do not.

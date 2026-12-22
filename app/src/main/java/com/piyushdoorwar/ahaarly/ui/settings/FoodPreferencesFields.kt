@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -39,7 +40,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
     var avoided by rememberSaveable { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
         if (showTitle) Text("Food preferences", style = MaterialTheme.typography.titleMedium)
-        Text("Optional. Allergies and dietary restrictions are for meal planning, not a guarantee that food is safe. Check ingredients yourself.",
+        Text(AllergenCheck.PREFERENCES_TEXT,
             color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         // MP-61: at least one meal stays selected; these become the Meal plan tab's slot tabs.
         PreferenceChips("Meals I plan", PreferenceCatalog.mealSlots, value.mealSlots, enabled) {
@@ -50,7 +51,8 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
         }
         if ("other" in value.allergies) OutlinedTextField(value.otherAllergy,
             { onChange(value.copy(otherAllergy = it.take(80))) }, Modifier.fillMaxWidth(),
-            enabled = enabled, label = { Text("Other allergy") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
+            enabled = enabled, label = { Text("Other allergy") }, singleLine = true, colors = ahaarlyOutlinedFieldColors(),
+            supportingText = { Text(AllergenCheck.OTHER_HELPER) })
         Text("Diet", style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             val options = PreferenceCatalog.diets + listOfNotNull(value.diet?.takeUnless { it in PreferenceCatalog.diets }?.let { it to it })

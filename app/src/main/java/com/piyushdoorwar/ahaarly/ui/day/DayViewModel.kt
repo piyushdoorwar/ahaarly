@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.allergen.isPackaged
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import android.app.Application
 import android.net.Uri
@@ -1192,7 +1193,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             kcal = values.getValue("kcal"), protein_g = values.getValue("protein_g"),
             carbs_g = values.getValue("carbs_g"), fat_g = values.getValue("fat_g"),
             fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
-            source = if (savedId != null) "my_food" else "barcode", my_food_id = savedId, ingredients = food.ingredients,
+            source = if (savedId != null) "my_food" else "barcode", my_food_id = savedId,
+            ingredients = food.ingredients ?: "".takeIf { food.isPackaged },
         )
     }
 

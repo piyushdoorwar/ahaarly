@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.core.allergen
 
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.PreferenceCatalog
 import java.text.Normalizer
 
@@ -13,6 +15,21 @@ data class AllergenFood(
     val ingredients: List<String> = emptyList(),
     /** AW-04: barcode, catalog, label read, web search, or both a brand and a pack size. */
     val packaged: Boolean = false,
+)
+
+/** AW-04: a saved, catalog or captured product is packaged when it has a barcode, a label or web source, or brand and size. */
+val MyFood.isPackaged: Boolean get() = barcode != null || source == MyFoodSource.LABEL_PHOTO ||
+    source == MyFoodSource.WEB_SEARCH || (!brand.isNullOrBlank() && !size.isNullOrBlank())
+
+fun MyFood.asAllergenFood() = AllergenFood(name.orEmpty(), ingredients = listOfNotNull(ingredients), packaged = isPackaged)
+
+/**
+ * A pending review row as one listed item. A packaged row with no ingredient text carries "" (set when it is
+ * made), so it reads as "not checked" rather than as a dish.
+ */
+fun allergenFood(name: String, brand: String?, size: String?, source: String, ingredients: String?) = AllergenFood(
+    name, ingredients = listOfNotNull(ingredients),
+    packaged = ingredients != null || source == "barcode" || (!brand.isNullOrBlank() && !size.isNullOrBlank()),
 )
 
 /** AW-17: a match line carries the warning icon; a note the info icon. */

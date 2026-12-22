@@ -1,5 +1,12 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
+import com.piyushdoorwar.ahaarly.core.allergen.AllergenFood
+import com.piyushdoorwar.ahaarly.core.allergen.allergenFood
+import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
+import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
+import com.piyushdoorwar.ahaarly.ui.components.AllergenSummary
+import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -356,6 +363,14 @@ fun ReviewSheet(
         (drinks + revisedDrinks).firstOrNull { !validDrinkMl(it.volumeMl) }?.let {
             "Check the drink volume for ${it.label}."
         })
+    // AW-12, AW-18: worked out on every showing from the stored text and the allergies now set.
+    val preferences = LocalFoodPreferences.current
+    val standaloneDrinks = drinks.filter { drink -> !drink.plainWater && rows.none { it.id == drink.foodEntryId } }
+    val allergens = remember(rows, standaloneDrinks, preferences) {
+        rows.map { it.name to AllergenCheck.check(preferences,
+            allergenFood(it.name, it.brand, it.product_size, it.source, it.ingredients)) } +
+            standaloneDrinks.map { it.label to AllergenCheck.check(preferences, AllergenFood(it.label)) }
+    }
     val totals = remember(records) {
         NutrientCatalog.all.associateWith { nutrient -> records.mapNotNull { it.nutrients[nutrient.key] }.takeIf { it.isNotEmpty() }?.sum() }
     }
@@ -369,6 +384,7 @@ fun ReviewSheet(
                 else -> "Review and save"
             }
             Text(title, style = MaterialTheme.typography.titleLarge)
+            AllergenSummary(allergens.count { it.second.warns })
             if (readWithoutAi) {
                 Text("Read without AI", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 rows.mapNotNull { it.note }.distinct().forEach { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
@@ -449,6 +465,15 @@ fun ReviewSheet(
                             else TextButton(enabled = !saving, onClick = { onEditDrink(row) }) { Text(summary) }
                         }
                         if (!validDrinkMl(row.volumeMl)) Text("Drink volume is outside the supported range", color = colors.danger)
+                    }
+                }
+                if (allergens.any { it.second.lines.isNotEmpty() || it.second.dishUnmatched }) item(key = "allergens") {
+                    Column(Modifier.padding(vertical = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                        allergens.filter { it.second.lines.isNotEmpty() }.forEach { (name, report) ->
+                            if (allergens.size > 1) Text(name, color = colors.body, style = MaterialTheme.typography.labelLarge)
+                            AllergenLines(report, name)
+                        }
+                        if (allergens.any { it.second.dishUnmatched }) AllergenDishNote()
                     }
                 }
                 items(rows) { row ->

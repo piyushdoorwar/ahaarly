@@ -565,3 +565,6 @@ button.onb-row {cursor:pointer;}
 /* CG-23: the source lines under Weight and Height wrap at any text size. */
 :root #app .body-lines {display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere;}
 :root #app .body-lines[hidden] {display:none;}
+
+/* AW-17: an allergen line wraps beside its icon at any text size. */
+:root #app .allergen-line {display:flex;gap:8px;align-items:flex-start;margin:0;overflow-wrap:anywhere;}

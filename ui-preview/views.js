@@ -12,6 +12,7 @@ const Ahaarly = (() => {
     number, portion, macros, sum, packagedAmount } = D;
 
   // View descriptions are rendered as interactive HTML.
+  const AL = typeof module === "object" ? require("./allergen.js") : PreviewAllergen;
   const node = (type, props = {}, children = []) => ({ type, ...props, children: children.flat(Infinity).filter(Boolean) });
   const t = (text, style = "bodyMedium", tone = "") => node("text", { text: String(text), style, tone });
   const col = (...children) => node("col", {}, children);
@@ -295,12 +296,24 @@ const Ahaarly = (() => {
       food: [p.diet && catalog.diet[p.diet], allergies && allergies + (allergies === 1 ? " allergy" : " allergies")].filter(Boolean).join(" · ") || "Not set"
     };
   };
+  // AW-12, AW-18: worked out on every draw from the food's text and the allergies now saved.
+  const allergenReport = (s, food, packaged) => AL.check(s.profile.allergies, s.profile.otherAllergy,
+    { name: food.name, ingredients: food.ingredients, packaged: packaged ?? AL.isPackaged(food) });
+  const allergenLines = (report, name) => report.lines.map(l => node("allergenLine", { text: l.text, warning: l.warning,
+    spoken: (l.warning ? "Allergy warning, " : "Allergy note, ") + (name || "this food") + ": " + l.text }));
+  const allergenNotes = (report, name) => [allergenLines(report, name), report.dishUnmatched && t(AL.DISH_NOTE, "label", "muted")];
+  function reviewAllergens(s, foods) {
+    const reports = foods.map(f => [f.name, allergenReport(s, f)]);
+    return { summary: AL.summary(reports.filter(([, r]) => r.warns).length),
+      lines: [reports.filter(([, r]) => r.lines.length).map(([name, r]) => [reports.length > 1 && t(name, "titleSmall"), allergenLines(r, name)]),
+        reports.some(([, r]) => r.dishUnmatched) && t(AL.DISH_NOTE, "label", "muted")] };
+  }
   function preferenceGroup(p,key,label,busy) {
     const selected=key==="diet"?[p.diet]:key==="mealSlots"?D.planSlots(p):p[key]||[];
     return col(t(label,"titleSmall"),row("preference-chips",Object.entries(D.preferenceCatalog[key]).map(([id,name])=>
       chip(name,busy?null:["profileChoice",key,id],selected.includes(id)))),
       selected.filter(id=>id&&!Object.hasOwn(D.preferenceCatalog[key],id)).map(id=>t("Previously saved: "+id,"label","muted")),
-      key==="allergies"&&selected.includes("other")&&field("Other allergy","otherAllergy",p.otherAllergy),
+      key==="allergies"&&selected.includes("other")&&[field("Other allergy","otherAllergy",p.otherAllergy),t(AL.HELPER,"label","muted")],
       key==="cuisines"&&selected.includes("other")&&field("Other cuisine","otherCuisine",p.otherCuisine));
   }
   const nutrientFields = (f, extra = false) => (extra ? extraNutrients : coreNutrients)
@@ -1773,7 +1786,7 @@ const Ahaarly = (() => {
             {...field("Glass size", "glassMl", p.glassMl, "decimal"), suffix:"mL"},
             ...waterReminderRows(sx, ui)]],
           food: ["Food preferences", [
-            t("Optional. Allergies and dietary restrictions are for meal planning, not a guarantee that food is safe. Check ingredients yourself.","bodyMedium","muted"),
+            t(AL.PREFERENCES_TEXT,"bodyMedium","muted"),
             preferenceGroup(p,"mealSlots","Meals I plan",ui.busy),
             preferenceGroup(p,"allergies","Allergies",ui.busy),preferenceGroup(p,"diet","Diet",ui.busy),
             preferenceGroup(p,"addOns","Diet restrictions",ui.busy),preferenceGroup(p,"focus","Focus",ui.busy),
@@ -2073,7 +2086,9 @@ const Ahaarly = (() => {
         const editing = foods.some(f => f.before);
         const pending = Boolean(selectedModal.pending);
         const reason = pending ? "Saving to Ahaarly. Health Connect sync follows if enabled." : D.reviewSaveReason(review, s.foodLog, Boolean(ui.busy), chat);
+        const allergens = reviewAllergens(s, foods);
         return modal(editing ? "Review changes" : foods.length ? (drinks.length || !s.settings.nutrition ? "Review and save" : "Save to Health Connect") : "Review drinks", [
+          allergens.summary && node("allergenLine", { text: allergens.summary, warning: true, spoken: allergens.summary, live: true }),
           review?.planLink && t("Planned " + review.planLink.slot + " · " + dateLabel(review.planLink.date) + " · Preview only. Nothing is logged until Save.", "bodyMedium", "muted"),
           editing && foods.map(f => f.before ? t(f.name + " · Was: " + previousDetails(f) + " → " + portion(f) + " · " + number(f.kcal) + " kcal", "label") : t("Add " + f.name, "label")),
           foods.length > 0 && t("Tap an item to edit it. Scroll across to see all nutrients.", "bodyMedium", "muted"),
@@ -2081,6 +2096,7 @@ const Ahaarly = (() => {
           review && data.source === "chat" && foods.map((f, i) => fluidLine(review, i, data.message, pending, s)),
           drinks.filter(d => !(d.foodIndex != null && foods[d.foodIndex])).length > 0 && section(s.settings.syncDrinks ? "Drinks · Sync to Health Connect" : "Drinks · Save to Ahaarly",
             drinks.map((d, index) => d.foodIndex != null && foods[d.foodIndex] ? null : link(d.name, number(d.amount) + " mL", pending ? null : open("editDrink", { proposal: true, index, message: data.message }), "", "drink"))),
+          allergens.lines,
           review?.saveFood && foodChanges(s.foods, review.saveFood),
           data.source === "chat" && !pending && equivalentButtons(s, chat.messages[data.message]?.equivalentOffers, false),
           selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
@@ -2280,7 +2296,7 @@ const Ahaarly = (() => {
         const reason = D.packagedReviewReason(f, draft.amount ?? packagedAmount(f),
           draft.date ?? data.date ?? chat.date ?? today, draft.time ?? "");
         return modal("Log packaged food", [
-          node("foodHeading", { label: f.name }), f.brand && t(f.brand,"bodyMedium","muted"), insightAccess(s.settings,f,captureOrigin(f,{saved:data.saved})), source && t(source, "label", "muted"), t("Nutrition per " + portion(f)), t(macros(f), "label", "muted"),
+          node("foodHeading", { label: f.name }), f.brand && t(f.brand,"bodyMedium","muted"), allergenLines(allergenReport(s, f, true), f.name), insightAccess(s.settings,f,captureOrigin(f,{saved:data.saved})), source && t(source, "label", "muted"), t("Nutrition per " + portion(f)), t(macros(f), "label", "muted"),
           editAmount("Amount eaten (" + f.unit + ")", draft.amount ?? packagedAmount(f)),
           field("Food date (YYYY-MM-DD)", "date", draft.date ?? data.date ?? chat.date ?? today, "date"),
           field("Time (HH:mm), optional", "time", draft.time ?? "", "time"),
@@ -2321,6 +2337,7 @@ const Ahaarly = (() => {
           data.draft && ui.sourceFood && (logPortionComparison(ui.sourceFood, f) || node("logPortionComparison")),
           data.origin !== "day" && button("Scan barcode", open("scanner", { origin: "foods", savedId: data.id || f.id, recheck: Boolean(data.id || f.id) }), "text"),
           data.barcode && button("Estimate from label photo with AI", ["barcodeFallback", true], "text"),
+          allergenNotes(allergenReport(s, f), f.name),
           field("Food name", "name", f.name), field("Brand", "brand", f.brand), field("Product size", "size", f.size),
           field("Aliases, separated by commas", "aliases", f.aliases), row("split", editAmount("Portion", f.amount), field("Unit", "unit", f.unit)),
           row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
@@ -2329,6 +2346,7 @@ const Ahaarly = (() => {
             /^(ml|l)$/i.test(f.unit || "") || (Number(f.equivalent) > 0 && /^ml$/i.test(f.equivalentUnit || "")) ? "" : "Needs a portion in mL or L, or a volume equivalent"),
           // SK-27: a serving or piece without a weight or volume cannot convert g or mL amounts later.
           !/^(g|kg|ml|l)$/i.test(f.unit || "") && !(Number(f.equivalent) > 0) && t("Add a weight or volume so other amounts can be logged.", "label", "muted"),
+          field("Ingredients", "ingredients", f.ingredients || "", "textarea"),
           section("Nutrition per reference portion", nutrientFields(f), draft.more && nutrientFields(f, true)),
           button(draft.more ? "Show fewer fields" : "More nutrients", ["formToggle", "more"], "text"),
           selectedModal.error && node("status",{text:selectedModal.error,state:"failed",live:true}), save

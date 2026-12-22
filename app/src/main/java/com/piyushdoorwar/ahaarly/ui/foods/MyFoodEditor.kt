@@ -1,5 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
+import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
+import com.piyushdoorwar.ahaarly.core.allergen.asAllergenFood
+import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
+import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
+import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.modalEscape
@@ -77,6 +83,7 @@ fun MyFoodEditor(
     var equivalent by remember(initial) { mutableStateOf(initial.equivalent_amount?.let(::displayAmount).orEmpty()) }
     var equivalentUnit by remember(initial) { mutableStateOf(initial.equivalent_unit.orEmpty()) }
     var more by remember(initial) { mutableStateOf(false) }
+    var ingredients by remember(initial) { mutableStateOf(initial.ingredients.orEmpty()) }
     // MF-19: Not set shows as Off and stays Not set until the user touches the switch.
     var countsFluid by remember(initial) { mutableStateOf(initial.counts_in_hydration) }
     val values = remember(initial) { mutableStateMapOf<String, String>().apply {
@@ -95,7 +102,10 @@ fun MyFoodEditor(
                 (unchanged ?: raw.number())?.let { key to it }
             }.toMap(),
         )
-        (if (reviewingCapture) edited else edited.afterManualEdit(initial)).copy(counts_in_hydration = countsFluid)
+        // AW-13: editing ingredients does not change the food's capture source (SC-16).
+        (if (reviewingCapture) edited else edited.afterManualEdit(initial)).copy(counts_in_hydration = countsFluid,
+            ingredients = if (ingredients == initial.ingredients.orEmpty()) initial.ingredients
+                else ingredients.trim().takeIf(String::isNotEmpty))
     }
     val invalid = if (requestedEquivalent != null) emptyMap() else values.filter { (key, raw) ->
         raw.isNotBlank() && (!Numbers.validNutrientInput(raw, NutrientCatalog[key]?.unit?.symbol) ||
@@ -166,6 +176,9 @@ fun MyFoodEditor(
                         Text("Scan barcode (optional)")
                     }
                     FoodChangeSummary(saved, food)
+                    val allergens = AllergenCheck.check(LocalFoodPreferences.current, food.asAllergenFood())
+                    AllergenLines(allergens, food.name.orEmpty())
+                    if (allergens.dishUnmatched) AllergenDishNote()
                     if (food.needsEquivalent) Text("Add a weight or volume so other amounts can be logged.", color = colors.muted)
                     if (onBarcode != null) TextButton(enabled = !busy, onClick = onBarcode) { Text("Scan barcode") }
                     if (onEstimate != null) TextButton(enabled = !busy, onClick = onEstimate) { Text("Estimate from label photo with AI") }
@@ -201,6 +214,9 @@ fun MyFoodEditor(
                             }
                             androidx.compose.material3.Switch(checked = on, onCheckedChange = null, enabled = !busy)
                         }
+                        OutlinedTextField(ingredients, { ingredients = it.take(IngredientText.MAX) }, Modifier.fillMaxWidth(),
+                            colors = ahaarlyOutlinedFieldColors(), label = { Text("Ingredients") },
+                            placeholder = { Text("As printed on the pack, optional") }, minLines = 2, maxLines = 6, enabled = !busy)
                         if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
                         Text("Nutrition per reference portion", style = MaterialTheme.typography.titleSmall)
                         fields.filterNot { it in missingNutrients }.forEach { nutrientField(it) }

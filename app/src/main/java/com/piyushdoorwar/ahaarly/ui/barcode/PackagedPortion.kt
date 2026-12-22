@@ -1,5 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.barcode
 
+import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
+import com.piyushdoorwar.ahaarly.core.allergen.asAllergenFood
+import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
+import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
@@ -136,6 +140,8 @@ internal fun PackagedPortion(
                 product.catalogNote()?.let { Text(it) }
                 if (food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                     WebSourceLink(food.sourceUrl)
+                AllergenLines(AllergenCheck.check(LocalFoodPreferences.current, food.asAllergenFood().copy(packaged = true)),
+                    food.name.orEmpty())
                 if (food.serving.isNotEmpty()) Text("Nutrition per ${food.serving}")
                 Text(NutrientCatalog.required.mapNotNull { nutrient ->
                     food.nutrients[nutrient.key]?.let { "${nutrient.label} ${displayAmount(it, nutrient.unit.symbol)} ${nutrient.unit.symbol}" }

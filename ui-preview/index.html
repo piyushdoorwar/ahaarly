@@ -17,6 +17,7 @@
   <script src="onboarding.js" defer></script>
   <script src="calorie-goal.js" defer></script>
   <script src="protein-goal.js" defer></script>
+  <script src="allergen.js" defer></script>
   <script src="billing.js" defer></script>
   <script src="views.js" defer></script>
   <script src="app.js" defer></script>
@@ -130,6 +131,18 @@
             <option value="p6">P6: too few days of activity</option>
             <option value="p12">P12: age 70</option>
             <option value="height">Missing height</option>
+          </select>
+        </label>
+        <label>Allergen warnings
+          <select id="preview-allergen" aria-label="Allergen warnings">
+            <option value="">Demo data</option>
+            <option value="v1">V1: contains milk</option>
+            <option value="v5">V5: may contain milk</option>
+            <option value="v10">V10: contains nuts</option>
+            <option value="v13">V13: list not fully checked</option>
+            <option value="v18">V18: dish, name only</option>
+            <option value="v20">V20: name match, no ingredients</option>
+            <option value="unchecked">Packaged, not checked</option>
           </select>
         </label>
         <label>Weight and height

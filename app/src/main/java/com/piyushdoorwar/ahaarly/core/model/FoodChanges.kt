@@ -24,6 +24,7 @@ internal fun compareFood(saved: MyFood, proposed: MyFood): FoodChanges {
         FoodChange("Serving equivalent", serving(saved.equivalent_amount, saved.equivalent_unit),
             serving(proposed.equivalent_amount, proposed.equivalent_unit)),
         FoodChange("Barcode", saved.barcode, proposed.barcode),
+        FoodChange("Ingredients", saved.ingredients, proposed.ingredients),
     ).filter { it.saved != it.proposed }
     return FoodChanges(details + nutrition, originalServing != newServing && nutrition.isEmpty())
 }
