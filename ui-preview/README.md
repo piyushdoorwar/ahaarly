@@ -249,3 +249,10 @@ height**. Each sets the demo Profile to invented details with protein on **Autom
 information has **Strength training**; Daily targets has its own **Automatic** or **Fixed** above protein; the
 Dashboard shows **Auto** after the protein line, and Last 7 days marks the target "(automatic)". The preview keeps
 no target history, as for calories. `node --test ui-preview/protein-goal.test.js` checks P1 to P16.
+
+## Allergen warnings (spec 45, AW-01..AW-24)
+
+Use **Allergen warnings** in the toolbar: it selects the allergy and adds an invented food to My Foods (V1, V5, V10,
+V13, V18, V20 and a packaged food that is not checked). Open it in My Foods, or log it and open the review. The
+warnings show on the barcode portion sheet, the review sheet and the food editor. `node --test
+ui-preview/allergen.test.js` runs the spec's vectors. `allergen.js` holds a copy of the word table.
