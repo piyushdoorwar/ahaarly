@@ -348,7 +348,7 @@ below are the summary; where they differ, spec 43 governs.
 
 - HA-50 **Play build only.** Billing exists only in the `play` flavor (UP-09, BL-01). The `site`
   build shows the balance, lots and Redeem voucher, with no purchase option.
-- HA-51 **Packs.** Consumable in-app products:
+- HA-51 **Packs** (checked by the [46](46-ai-cost-measurement.md) measurement before the products are created). Consumable in-app products:
 
   | Product id | Price (INR, tax included) | Credits | Validity |
   |---|---|---|---|

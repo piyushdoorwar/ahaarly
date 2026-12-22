@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-22 AI cost is measured before the Play credit products exist (spec 46)
+
+- **A pass is required before operator step B3.** Why: no measurement shows what an action
+  costs now, and product ids carry their credit count and cannot be reused.
+- **Margin and value are separate.** At 100 credits per dollar the margin per credit follows
+  from price, fee, tax and exchange rate; tokens decide how many meals a pack buys. So the
+  gate checks margin, that charges equal provider cost, and reports what a pack buys.
+- Defaults the operator can overrule: 30% margin floor, charge within 100% to 110% of cost,
+  3% forex markup, the worse tax case until the CA answers, USD 3 spend cap.
+- Alternative: rely on the 30-day averages of HA-24. Rejected: they need real sales traffic
+  first, which is too late.
+- Terms, Data safety, Health Connect, architecture: none.
+
 ## 2026-12-22 Food search in chat checked for build (LT-15..LT-21)
 
 - **No approved behaviour changed.** Gaps filled: server deploy order and proxy limits, the

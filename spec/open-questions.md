@@ -11,6 +11,8 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | FS-Q3 | LT-10's `basis` is `my_food`, `catalog`, `knowledge` or `web`. Which is a food read from a label photo, or one whose numbers the user typed in chat? | Add `label` (badge "Read from label") and `user` ("Your numbers"). Needed before building LT-10 | 15 LT-10, 31 PK-06 |
 | FS-Q4 | LT-12's card says "about 1 credit". A search costs 1 credit plus its tokens. Keep the words? | Keep until the spec 46 measurement; if the measured action averages above 1.5 credits, say the measured figure | 15 LT-12, 46 |
 | FS-Q5 | SC-06 shares a web result only after an explicit **Save and share**; LT-12a shares a chat web result automatically while the sharing switch is on. Intended difference? | Yes: LT-12a is the later decision and covers chat only; My Foods barcode search unchanged | 27 SC-06, 15 LT-12a |
+| CM-Q1 | GST and reverse charge on Anthropic's invoice, and whether Play's fee is on the tax-inclusive price (for the CA, with HA-Q1) | The worse case (46 CM-11) | 46, 24 HA-Q1 |
+| CM-Q2 | Is a 30% margin floor right? The 500 pack passes by under 2 points once GST-registered | Keep 30% | 46 CM-12, 24 HA-51 |
 | AW-Q1 | Should dish words that nearly always mean wheat (roti, chapati, naan, paratha, bread) or milk (kheer, raita) warn by name? Today a gluten user logging "2 rotis" gets only the footer line. | No: the operator said never guess from a dish; bajra and jowar rotis exist. Revisit if users ask | 45 AW-10 |
 | AW-Q2 | Who checks the Hindi and Indian words of the allergen lists, and which other scripts matter (Tamil, Telugu, Bengali labels read nothing today)? | The operator reads the table once before the build; English and Devanagari only in v1 | 45 AW-06, AW-10 |
 | AW-Q3 | Should the meal planner's shorter allergen words (MP-21a) be replaced by the spec 45 lists? | Yes, in its own planner change after spec 45 is built | 25 MP-21a, 45 |
@@ -30,7 +32,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | PK-Q6 | Should foods whose nutrition was typed or estimated (with a barcode) also go to the catalog as drafts? The server accepts only `label_photo` and `web_search` sources, so this needs a new source value (for example `typed`) on the server first, then the app. | Yes, as source `typed`, flagged in review; server change first, then the app (31 PK-17b) | 27 SC-07, 31 PK-17b |
 | PK-Q7 | Should products without a barcode but with name, brand, pack size and label nutrition be shared? Catalog drafts are keyed by barcode, so this needs a no-barcode draft type and a way for lookups to find it. | Not yet; barcode lookups are the only way the catalog is read today | 27, 31 PK-17b |
 | SZ-Q1 | Also drop `armeabi-v7a` from the site release APK (about 10 MB)? | Answered 2026-12-17: keep it for now | 12 UP-10 |
-| TK-Q1 | Which token reductions in [06](06-claude.md) CL-20 should be built first (history window, on-demand meal planning, shorter prompt)? Each needs the matched cost and quality test before production. | CL-20a first (no behaviour change), then CL-09b settled-text condensation | 06 CL-20 |
+| TK-Q1 | Which token reductions in [06](06-claude.md) CL-20 should be built first (history window, on-demand meal planning, shorter prompt)? Each needs the matched cost and quality test before production. CL-20a, d and e are dealt with in spec 06; the open ones are CL-20b and CL-20c. | Run the [46](46-ai-cost-measurement.md) measurement first; then CL-20b, then CL-20c, only if CM-14 or CM-15 calls for it | 06 CL-20, 46 |
 | RSI-Q1 | Enable the learning sandbox worker on a non-production host, and with what monthly budget cap (the worker calls no provider yet)? | Not yet; see operator-checklist item 19 and the findings of 2026-12-17 | 33 |
 | LI-Q7 | Evaluate WHO South-East Asia 2026 full tables and future FSSAI notified warnings; dedicated edible-oil/fat trans-fat warning. | Deferred; LI-2026-2 retains UK warnings, contextual single-ingredient handling and excludes oils/fats from ordinary trans-fat warning. WHO download unavailable. | 34 LI-24..25 |
 | LI-Q8 | What evidence fields and category rules support neutral facts and later RDA-dependent claims? | Keep neutral/micronutrient rules disabled; verified primary conditions documented in LI-24, evidence mapping and nutrient-specific RDA pending. | 34 LI-23..25 |
@@ -67,18 +69,13 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 A one-line question ("what is the time?") used about 17,000 tokens. Settings > Usage
 for 7 days (116 calls) showed cache write 1,152,416 (66%), cache read 526,084 (30%),
-input 9,236 (1%), output 49,572 (3%). A chat call averages about 20,000 tokens
-(1,633,298 over 80 calls). A cache write costs more than plain input (about 1.25x) and a
-read much less (about 0.1x), so caching saves only about 11% over no caching. The cause is
-likely the cache lifetime (about 5 minutes) against meals logged hours apart, plus model
-switches (MR-07). Most cold messages rewrite the whole prefix: tools, system prompt,
-profile, My Foods and up to 12 exchanges (CL-01, 14 Request context). Users pay with their
-own key, so this matters. Check current pricing and cache options before designing.
-Each item becomes a spec edit before any code.
+input 9,236 (1%), output 49,572 (3%), about 20,000 tokens a chat call. These figures are
+from 2026-12-09, before hosted AI, model routing and the CL-20 changes. Users now spend
+Ahaarly credits (spec 24), and [46](46-ai-cost-measurement.md) measures the present cost
+(it answers TC-Q1). Each change to requests still becomes a spec edit before any code.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| TC-Q1 | How large is each part of a chat request (tools, static system prompt, profile, My Foods, replayed history), and which parts are fixed overhead on every call? | Measure with token counting on invented data; record the split per block before changing anything | 06 CL-01, 21 |
 | TC-Q2 | Should the default history be smaller, with older context fetched on demand? "Same drink as yesterday" can use `get_food_log`, and "what is the time?" needs none. | Send fewer recent exchanges plus a short summary of older ones; Claude uses `get_food_log` and possibly a new chat-history search tool for older references | 14 Request context, 15 LT-01, 08 |
 | TC-Q3 | Where should cache breakpoints go, and is caching worth paying for on a cold message? Is the longer cache lifetime worth its higher write price? | Cache only the stable prefix; avoid writing the volatile tail when no quick follow-up is likely; keep the default lifetime unless data says otherwise | 06 CL-01, MR-07 |
 | TC-Q4 | Can the fixed prefix shrink (tool schemas, system prompt, skills) without hurting answers? | Trim after TC-Q1 measures it; keep tool definitions byte-stable between calls | 06, 15, 22 |
@@ -106,6 +103,7 @@ HA-Q4 were answered as defaults on 2026-12-21 ([43](43-play-billing.md) BL-70, B
 
 | ID | Answer | Landed in |
 |---|---|---|
+| TC-Q1 | Measured by the spec 46 harness: block sizes by token counting and cost by real runs on invented data. | [46](46-ai-cost-measurement.md) CM-05..CM-07 |
 | MP-Q3 | Yes: warn from fixed word lists on the barcode result, the review table and the saved food; never say a food is safe; never block saving. | [45](45-allergen-warnings.md) |
 
 ## Answered (2026-12-21)
