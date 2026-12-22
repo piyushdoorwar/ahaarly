@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Spec 39 ON-01..ON-14 for steps 2 to 6 (step 1 lives in the sign-in gate, see AuthViewModel). Progress is kept in
@@ -42,11 +44,15 @@ class OnboardingViewModel(app: Application) : AndroidViewModel(app) {
     val asking = _asking.asStateFlow()
     private var queue: List<OnboardingPermission> = emptyList()
     private var advanceWhenDone = false
+    /** Health Connect grants held before the request on screen, so a later grant turns on only what it adds. */
+    private var healthBefore: Set<String>? = null
+    private val writes = Mutex()
 
     fun healthAvailable(): Boolean = gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
     fun healthPermissions(): Set<String> = gateway.onboardingPermissions()
     fun healthNeedsUpdate(): Boolean = gateway.availability() == HealthConnectGateway.Availability.NEEDS_UPDATE
     fun healthContract() = gateway.permissionContract()
+    fun healthSettingsIntent() = gateway.manageDataIntent()
 
     /** ON-13: an install with no progress yet starts after Terms; what is already granted or connected starts done. */
     fun ensureStarted(accountId: String) {
@@ -58,35 +64,52 @@ class OnboardingViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun facts(accountId: String): SatisfiedFacts {
         val granted = mutableSetOf<OnboardingPermission>()
+        val revoked = mutableSetOf<OnboardingPermission>()
         val context = getApplication<Application>()
-        fun has(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        if (has(Manifest.permission.CAMERA)) granted += OnboardingPermission.CAMERA
-        if (has(Manifest.permission.RECORD_AUDIO)) granted += OnboardingPermission.MICROPHONE
-        val health = try { gateway.grantedPermissions() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptySet() }
-        if (health.containsAll(gateway.onboardingPermissions())) granted += OnboardingPermission.HEALTH_CONNECT
+        fun check(row: OnboardingPermission, permission: String) {
+            if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) granted += row
+            else revoked += row
+        }
+        check(OnboardingPermission.CAMERA, Manifest.permission.CAMERA)
+        check(OnboardingPermission.MICROPHONE, Manifest.permission.RECORD_AUDIO)
+        if (healthAvailable()) {
+            val health = try { gateway.grantedPermissions() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            if (health != null) {
+                val wanted = gateway.onboardingPermissions()
+                if (health.containsAll(wanted)) granted += OnboardingPermission.HEALTH_CONNECT
+                else if (wanted.none { it in health }) revoked += OnboardingPermission.HEALTH_CONNECT
+            }
+        }
         val drive = try { container.drive.status.first().owner == accountId } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
-        return SatisfiedFacts(granted, drive)
+        return SatisfiedFacts(granted, drive, revoked)
     }
 
-    /** ON-06: read what the system already allows when the Permissions step opens, so a granted row shows Allowed. */
+    /**
+     * ON-06, ON-11: read what the system allows now, on opening the rows and on coming back to the app, so a row
+     * never says more or less than the system does.
+     */
     fun refreshGranted(accountId: String) {
         viewModelScope.launch {
             val facts = facts(accountId)
-            update { current ->
-                var next = current
-                for (permission in facts.granted) if (next.result(permission) == PermissionResult.NOT_ASKED) {
-                    next = next.withResult(permission, PermissionResult.ALLOWED)
-                }
-                next
-            }
+            update { it.withSystemState(facts) }
+        }
+    }
+
+    /** ON-14: replay steps 2 to 6. The unfinished progress makes the app show the setup again. */
+    fun runAgain(accountId: String) {
+        viewModelScope.launch {
+            val facts = facts(accountId)
+            update { it.runAgain(facts) }
         }
     }
 
     fun update(change: (OnboardingProgress) -> OnboardingProgress) {
         viewModelScope.launch {
-            val current = container.settings.values.first().onboarding ?: return@launch
-            val next = change(current)
-            if (next != current) container.settings.saveOnboarding(next)
+            writes.withLock {
+                val current = container.settings.values.first().onboarding ?: return@withLock
+                val next = change(current)
+                if (next != current) container.settings.saveOnboarding(next)
+            }
         }
     }
 
@@ -94,6 +117,7 @@ class OnboardingViewModel(app: Application) : AndroidViewModel(app) {
     fun back() = update { it.goBack() }
     fun finish() = update { it.finish() }
     fun markBackup(result: BackupResult) = update { it.copy(backup = result) }
+    fun markCreditsAvailable() = update { if (it.creditsAvailable) it else it.copy(creditsAvailable = true) }
     fun markCreditsRedeemed() = update { if (it.creditsRedeemed) it else it.copy(creditsRedeemed = true) }
     /** BL-11: a purchase grant or a redeemed voucher ticks the step; the later one sets the status line. */
     fun markCreditsAdded(byPurchase: Boolean) = update { it.creditsAdded(byPurchase) }
@@ -122,26 +146,39 @@ class OnboardingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** ON-06, ON-11: record the answer locally and ask the next one. */
-    fun onResult(permission: OnboardingPermission, granted: Boolean) {
-        update { it.withResult(permission, if (granted) PermissionResult.ALLOWED else PermissionResult.DENIED) }
+    fun onResult(
+        permission: OnboardingPermission, granted: Boolean,
+        rationaleBefore: Boolean = false, rationaleAfter: Boolean = false,
+    ) {
+        update { it.answered(permission, granted, rationaleBefore, rationaleAfter) }
         askNext()
     }
 
+    suspend fun rememberHealthGrants() {
+        healthBefore = try { gateway.grantedPermissions() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+    }
+
     /**
-     * ON-06: one Health Connect request covers every type, so everything that depends on it turns on: nutrition and
-     * hydration dashboard reads, drink saving, and sharing health summaries with Claude (operator 2026-12-18).
-     * Each switch can be turned off in Settings > Health Connect.
+     * ON-06: in the setup one Health Connect request covers every type, so everything that depends on it turns on:
+     * nutrition and hydration dashboard reads, drink saving, and sharing health summaries with Claude (operator
+     * 2026-12-18). Each switch can be turned off in Settings > Health Connect.
+     *
+     * ON-14: [turnOn] is false on Settings > Permissions, where a tap grants the permission and nothing else. A
+     * replayed setup turns on only what this request newly allowed, so a switch turned off earlier stays off.
      */
-    fun onHealthResult(granted: Set<String>) {
+    fun onHealthResult(granted: Set<String>, turnOn: Boolean) {
         viewModelScope.launch {
             val allowed = granted.any { it in gateway.onboardingPermissions() }
-            if (allowed) {
+            if (allowed && turnOn) {
+                // Unknown earlier grants (the process was rebuilt) turn nothing on in a replay.
+                val added = if (progress.value?.rerun != true) granted
+                    else healthBefore?.let { granted - it }.orEmpty()
                 for (source in DashboardSource.entries) {
-                    if (gateway.dashboardPermission(source) in granted) container.settings.setDashboardSource(source, true)
+                    if (gateway.dashboardPermission(source) in added) container.settings.setDashboardSource(source, true)
                 }
-                if (gateway.hydrationWritePermission in granted) container.settings.setHydrationSync(true)
+                if (gateway.hydrationWritePermission in added) container.settings.setHydrationSync(true)
                 for (kind in HealthKind.entries) {
-                    if (gateway.permission(kind) in granted) container.settings.setShared(kind, true)
+                    if (gateway.permission(kind) in added) container.settings.setShared(kind, true)
                 }
             }
             onResult(OnboardingPermission.HEALTH_CONNECT, allowed)

@@ -93,7 +93,7 @@ internal fun SettingsScreen(
     deletionRequest: DeletionRequestFeedback, onOpenDeletion: () -> Unit,
     onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
     onBack: () -> Unit,
-    onCredits: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
+    onCredits: () -> Unit, onHealthConnect: () -> Unit, onPermissions: () -> Unit, onBackup: () -> Unit,
     onPrivacy: () -> Unit, onTerms: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -118,6 +118,7 @@ internal fun SettingsScreen(
                         icon = AppIcons.dashboard,
                     )
                     AppNavigationRow("Health Connect", onHealthConnect, "What Ahaarly reads and writes", icon = AppIcons.link)
+                    AppNavigationRow("Permissions", onPermissions, "Health Connect, camera and microphone", icon = AppIcons.privacy)
                     AppNavigationRow("Backup", onBackup, "Google Drive and backup files", icon = AppIcons.backup)
                     AppNavigationRow("Usage", onUsage, "Claude requests and token use", icon = AppIcons.dashboard)
                 }

@@ -34,7 +34,7 @@ enum class PermissionStatus(val label: String) {
 @Serializable
 enum class BackupResult { NOT_ASKED, ON, RESTORED }
 
-data class PermissionRow(val permission: OnboardingPermission, val status: PermissionStatus) {
+data class PermissionRow(val permission: OnboardingPermission, val status: PermissionStatus, val blocked: Boolean = false) {
     val label: String get() = status.label
 }
 
@@ -44,6 +44,8 @@ data class PermissionAction(val label: String, val queue: List<OnboardingPermiss
 data class SatisfiedFacts(
     val granted: Set<OnboardingPermission> = emptySet(),
     val driveConnected: Boolean = false,
+    /** ON-11: permissions the system says hold nothing at all. An unreadable one is in neither set. */
+    val revoked: Set<OnboardingPermission> = emptySet(),
 )
 
 data class DoneLine(val label: String, val on: Boolean, val text: String)
@@ -81,6 +83,12 @@ data class OnboardingProgress(
     /** BL-11: the credits that ticked the step came from a Google Play purchase (the later of the two decides). */
     val creditsPurchased: Boolean = false,
     val finished: Boolean = false,
+    /** ON-11: Android will not show these dialogs again. A hint only; a system grant overrides it. */
+    val blocked: Set<OnboardingPermission> = emptySet(),
+    /** ON-14: the account already holds credits, so the setup does not say there are none. */
+    val creditsAvailable: Boolean = false,
+    /** ON-14: this is a replay from Settings > Permissions. */
+    val rerun: Boolean = false,
 ) {
     /** BL-11, ON-08: credits were added by a purchase grant ([byPurchase]) or a voucher; the later one decides. */
     fun creditsAdded(byPurchase: Boolean): OnboardingProgress = copy(creditsRedeemed = true, creditsPurchased = byPurchase)
@@ -129,7 +137,7 @@ data class OnboardingProgress(
                 PermissionResult.DENIED -> PermissionStatus.DENIED
             }
         }
-        PermissionRow(it, status)
+        PermissionRow(it, status, status == PermissionStatus.DENIED && it in blocked)
     }
 
     /** ON-06: what Allow all asks, in order. Allowed, skipped and unavailable rows are not asked again. */
@@ -151,6 +159,41 @@ data class OnboardingProgress(
         return next
     }
 
+    /** ON-11, ON-14: what the system says now wins over the local record. */
+    fun withSystemState(facts: SatisfiedFacts): OnboardingProgress {
+        var next = preSatisfy(facts.copy(driveConnected = false)).copy(blocked = blocked - facts.granted)
+        for (permission in facts.revoked) if (next.result(permission) == PermissionResult.ALLOWED) {
+            next = next.withResult(permission, PermissionResult.NOT_ASKED)
+        }
+        return next
+    }
+
+    /**
+     * ON-11: the answer to one request. Android stops asking after a second refusal: a refusal that follows one
+     * (on record, or a rationale Android offered before asking) and leaves no rationale is permanent.
+     */
+    fun answered(
+        permission: OnboardingPermission, granted: Boolean,
+        rationaleBefore: Boolean = false, rationaleAfter: Boolean = false,
+    ): OnboardingProgress {
+        val permanent = !granted && !rationaleAfter &&
+            (rationaleBefore || result(permission) == PermissionResult.DENIED)
+        return withResult(permission, if (granted) PermissionResult.ALLOWED else PermissionResult.DENIED)
+            .copy(blocked = if (permanent) blocked + permission else blocked - permission)
+    }
+
+    /**
+     * ON-14: Run setup again replays steps 2 to 6 from what is true now. Terms is not repeated. Only progress
+     * changes here; no permission, switch, backup or credit is touched.
+     */
+    fun runAgain(facts: SatisfiedFacts): OnboardingProgress = withSystemState(facts).copy(
+        step = OnboardingStep.WELCOME,
+        marks = mapOf(OnboardingStep.TERMS to StepMark.DONE),
+        backup = if (facts.driveConnected) BackupResult.ON else BackupResult.NOT_ASKED,
+        creditsRedeemed = false, creditsPurchased = false, creditsAvailable = false,
+        finished = false, rerun = true,
+    )
+
     /** ON-13: the first step an already signed-in install still has to see. Terms is already accepted. */
     fun startingAfterTerms(): OnboardingProgress =
         copy(step = OnboardingStep.WELCOME, marks = marks + (OnboardingStep.TERMS to StepMark.DONE))
@@ -163,7 +206,11 @@ data class OnboardingProgress(
             DoneLine("Permissions", allowed > 0,
                 if (allowed > 0) "$allowed of ${rows.size} allowed" else "Skipped. Asked when first used."),
             DoneLine("Google Drive backup", backupOn, if (backupOn) "On" else "Off. Turn on in Settings > Backup."),
-            DoneLine("Credits", creditsRedeemed, if (creditsRedeemed) "Voucher redeemed" else "None yet. Add in Settings > Credits."),
+            DoneLine("Credits", creditsRedeemed || creditsAvailable, when {
+                creditsRedeemed -> "Voucher redeemed"
+                creditsAvailable -> "You have credits."
+                else -> "None yet. Add in Settings > Credits."
+            }),
         )
     }
 

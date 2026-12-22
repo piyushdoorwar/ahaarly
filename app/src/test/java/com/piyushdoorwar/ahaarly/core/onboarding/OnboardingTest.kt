@@ -123,4 +123,51 @@ class OnboardingTest {
         assertFalse(copy.contains("diagnostic", ignoreCase = true))
         assertEquals(6, states.size)
     }
+
+    @Test
+    fun `ON-14 the system state wins over the local record`() {
+        val p = OnboardingProgress()
+            .withResult(OnboardingPermission.CAMERA, PermissionResult.ALLOWED)
+            .answered(OnboardingPermission.MICROPHONE, granted = false)
+            .withSystemState(SatisfiedFacts(granted = setOf(OnboardingPermission.MICROPHONE),
+                revoked = setOf(OnboardingPermission.CAMERA)))
+        assertEquals(PermissionResult.NOT_ASKED, p.result(OnboardingPermission.CAMERA))
+        assertEquals(PermissionResult.ALLOWED, p.result(OnboardingPermission.MICROPHONE))
+    }
+
+    @Test
+    fun `ON-14 a row Android will not ask again is blocked until the system grants it`() {
+        fun blocked(p: OnboardingProgress) = p.permissionRows(true).first { it.permission == OnboardingPermission.CAMERA }.blocked
+        val once = OnboardingProgress().answered(OnboardingPermission.CAMERA, granted = false, rationaleAfter = true)
+        assertFalse(blocked(once))
+        val twice = once.answered(OnboardingPermission.CAMERA, granted = false, rationaleBefore = true)
+        assertTrue(blocked(twice))
+        assertFalse(blocked(twice.withSystemState(SatisfiedFacts(granted = setOf(OnboardingPermission.CAMERA)))))
+        // A first dismissal is not permanent.
+        assertFalse(blocked(OnboardingProgress().answered(OnboardingPermission.CAMERA, granted = false)))
+    }
+
+    @Test
+    fun `ON-14 Run setup again replays steps 2 to 6 with current states and never Terms`() {
+        val done = OnboardingProgress(step = OnboardingStep.DONE, backup = BackupResult.RESTORED, creditsRedeemed = true)
+            .withResult(OnboardingPermission.CAMERA, PermissionResult.ALLOWED).finish()
+        val again = done.runAgain(SatisfiedFacts(revoked = setOf(OnboardingPermission.CAMERA)))
+        assertEquals(OnboardingStep.WELCOME, again.step)
+        assertFalse(again.finished)
+        assertTrue(again.rerun)
+        assertEquals(StepState.DONE, again.stepStates().first().second)
+        assertEquals(List(4) { StepState.PENDING }, again.stepStates().drop(2).map { it.second })
+        assertFalse(again.canGoBack())
+        assertEquals(BackupResult.NOT_ASKED, again.backup)
+        assertEquals(PermissionResult.NOT_ASKED, again.result(OnboardingPermission.CAMERA))
+        assertFalse(again.creditsRedeemed)
+        assertEquals(BackupResult.ON, done.runAgain(SatisfiedFacts(driveConnected = true)).backup)
+    }
+
+    @Test
+    fun `ON-14 Done does not say none yet to an account with credits`() {
+        val line = OnboardingProgress(creditsAvailable = true).doneSummary(true).last()
+        assertTrue(line.on)
+        assertEquals("You have credits.", line.text)
+    }
 }

@@ -1,6 +1,6 @@
 # 39 Onboarding: one guided setup from Terms to Chat
 
-Status: Approved 2026-12-18 (browser preview built for ON-01..13, ON-16; Android built for ON-01..13 and ON-16 with local Terms acceptance (ON-04 phase 1): JVM tests, debug build and lint pass; device and TalkBack acceptance pending; ON-14 Settings > Permissions not built in the preview or Android; server Terms record GA-05d not built). Build order:
+Status: Approved 2026-12-18 (browser preview built for ON-01..13, ON-16; Android built for ON-01..13 and ON-16 with local Terms acceptance (ON-04 phase 1): JVM tests, debug build and lint pass; device and TalkBack acceptance pending; ON-14 Settings > Permissions page and Run setup again built in the preview and Android 2026-12-22: JVM tests, debug build, lint and preview tests pass, phone and TalkBack check pending; server Terms record GA-05d not built). Build order:
 spec (this commit), then the `ui-preview` prototype, then Android.
 
 A new user used to meet the Terms sheet, a credits page that could say "not available"

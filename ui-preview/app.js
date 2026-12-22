@@ -1720,6 +1720,7 @@ function go(page, data = {}) {
   if (page === "foodLog") state.date = ui.data.date || V.today;
   if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
   if (page === "buyCredits") loadBillingPage();
+  if (page === "permissions") readPermissions();
 }
 function back(force = false) {
   if (ui.page === "onboarding") { onbBack(); return; }
@@ -2630,6 +2631,9 @@ const TERMS_SAMPLE=[
   ["7. Changes and contact","We may update these Terms. The current version is always available on the website and in the app. Questions can be sent to the address on the website."]
 ];
 function setOnb(next){state.onboarding=ui.onboarding=next;persist();}
+// ON-14: the preview's system state is the Health Connect switch and the simulated Drive connection.
+const systemFacts=()=>({granted:state.settings.nutrition?["health"]:[],revoked:state.settings.nutrition?[]:["health"],driveConnected:!!state.drive});
+function readPermissions(){setOnb(O.systemState(state.onboarding||{...O.start(),step:6,finished:true},systemFacts()));}
 function startOnboarding(step=1,facts={}){
   let onb=O.start();
   if(step>1)onb={...onb,step,marks:{terms:"done"}};
@@ -2648,11 +2652,14 @@ function grantWaitingVoucher(voucher){
 function enterStep(){
   clearTimeout(ui.onbTimer);
   const onb=ui.onboarding;if(!onb||O.stepKey(onb)!=="credits"||onb.credits.state!=="new")return;
+  // ON-14: a replayed setup says so when the account already holds credits.
+  const balance=Object.hasOwn(ui,"creditsSummary")?ui.creditsSummary:V.creditsFixture(ui.mode);
+  const available=!!onb.rerun&&(balance?.balanceMicro||0)>=1e6;
   setOnb({...onb,credits:{...onb.credits,state:"loading"}});
   const slow=["credits-unknown","offline","onboarding-credits-slow"].includes(ui.mode);
   ui.onbTimer=setTimeout(()=>{
     const cur=ui.onboarding;if(!cur||O.stepKey(cur)!=="credits"||cur.credits.state!=="loading")return;
-    setOnb({...cur,credits:{...cur.credits,state:slow?"unavailable":"loaded"}});draw();
+    setOnb({...cur,credits:{...cur.credits,state:slow?"unavailable":"loaded",available:!slow&&available}});draw();
   },slow?2600:1200);
 }
 function onbAdvance(mark){setOnb(O.advance(ui.onboarding,mark));ui.error="";enterStep();}
@@ -2700,9 +2707,15 @@ function onbAction(id,a,b){
     case "onbPermission":
       // ON-06: the one Health Connect request covers every type, so the Settings switches that depend on it turn on
       // (nutrition write, reads, hydration write, and sharing with Claude); the row says so and Settings can turn any off.
-      if(a==="health"&&b)for(const key of O.HEALTH_SWITCHES)state.settings[key]=true;
-      setOnb({...onb,perms:{...onb.perms,[a]:b?"allowed":"denied"}});onbQueueNext(); return true;
+      // ON-14: on Settings > Permissions (the setup is finished) a tap only grants; no sharing or read switch turns on.
+      if(a==="health"&&b)for(const key of onb.finished?["nutrition"]:O.HEALTH_SWITCHES)state.settings[key]=true;
+      setOnb(O.answer(onb,a,b));onbQueueNext(); return true;
     case "onbPermissionsDone": onbAdvance(O.permissionSummary(onb,ui.mode!=="health-unavailable").anyAllowed?"done":"skipped"); return true;
+    case "onbSystemSettings": notify("Opens the system settings for this permission in the app."); return true;
+    case "onbRunAgain": {
+      ui.onbReaderScroll=0;ui.page="onboarding";ui.history=[];ui.data={};
+      setOnb(O.runAgain(onb,systemFacts()));enterStep(); return true;
+    }
     case "onbGetHealth": notify("Opens the Health Connect page in Google Play."); return true;
     case "onbSkip": onbAdvance("skipped"); return true;
     case "onbDrive":

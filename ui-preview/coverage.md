@@ -25,6 +25,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | redeemVoucher | HA-41, HA-70a/b | Browser journey + Terms-gate tests |
 | buyCredits | BL-11..BL-23, BL-25 (43) | Billing Connections fixtures + billing.test.js |
 | health | HC, LK-31 | Browser journey |
+| permissions | ON-14 | onboarding.test.js; phone check pending |
 | healthPermissions | HC-18 | Simulated device page, manual |
 | profile | PR, MP-01..04, CG-11..13, CG-16a | Browser journey + calorie-goal.test.js |
 | backup | BK, DS | Browser journey + unit recovery |

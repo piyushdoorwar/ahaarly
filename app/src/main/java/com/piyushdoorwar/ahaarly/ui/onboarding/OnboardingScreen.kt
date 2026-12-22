@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.onboarding
 
-import android.Manifest
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,11 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.core.onboarding.BackupResult
-import com.piyushdoorwar.ahaarly.core.onboarding.OnboardingPermission
 import com.piyushdoorwar.ahaarly.core.onboarding.OnboardingProgress
 import com.piyushdoorwar.ahaarly.core.onboarding.OnboardingStep
-import com.piyushdoorwar.ahaarly.core.onboarding.PermissionRow
-import com.piyushdoorwar.ahaarly.core.onboarding.PermissionStatus
 import com.piyushdoorwar.ahaarly.core.onboarding.StepMark
 import com.piyushdoorwar.ahaarly.core.onboarding.TermsGate
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
@@ -254,7 +250,7 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun InfoRow(icon: Int, title: String, detail: String, label: String, onClick: (() -> Unit)?) {
+internal fun InfoRow(icon: Int, title: String, detail: String, label: String, onClick: (() -> Unit)?) {
     val colors = LocalAhaarlyColors.current
     val shape = RoundedCornerShape(16.dp)
     val base = Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -282,22 +278,6 @@ private fun PermissionsStep(progress: OnboardingProgress, account: SignedInAccou
     topAction: (@Composable () -> Unit)?) {
     val healthAvailable = remember { vm.healthAvailable() }
     val asking by vm.asking.collectAsStateWithLifecycle()
-    val health = rememberLauncherForActivityResult(vm.healthContract()) { vm.onHealthResult(it) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        vm.onResult(OnboardingPermission.CAMERA, it)
-    }
-    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        vm.onResult(OnboardingPermission.MICROPHONE, it)
-    }
-    LaunchedEffect(Unit) { vm.refreshGranted(account.id) }
-    LaunchedEffect(asking) {
-        when (asking) {
-            OnboardingPermission.HEALTH_CONNECT -> health.launch(vm.healthPermissions())
-            OnboardingPermission.CAMERA -> camera.launch(Manifest.permission.CAMERA)
-            OnboardingPermission.MICROPHONE -> microphone.launch(Manifest.permission.RECORD_AUDIO)
-            null -> Unit
-        }
-    }
     val action = progress.permissionAction(healthAvailable)
     val busy = asking != null
     OnboardingFrame(progress.stepStates(), progress.announcement(), topAction = topAction,
@@ -309,22 +289,12 @@ private fun PermissionsStep(progress: OnboardingProgress, account: SignedInAccou
             if (action.queue.isNotEmpty()) Skip("Skip for now", enabled = !busy) { vm.advance(StepMark.SKIPPED) }
         }) {
         Heading("Allow what Ahaarly needs")
-        progress.permissionRows(healthAvailable).forEach { row -> PermissionRowView(row, busy) { vm.ask(row.permission) } }
-        if (!healthAvailable) {
-            StatusLine("Health Connect isn't available on this phone. Logging still works without it.")
+        // ON-16: the rows scroll on a small screen or large font.
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+            PermissionRows(progress, account.id, vm, turnOnHealthFeatures = true)
         }
     }
-}
-
-@Composable
-private fun PermissionRowView(row: PermissionRow, busy: Boolean, onAsk: () -> Unit) {
-    val icon = when (row.permission) {
-        OnboardingPermission.HEALTH_CONNECT -> AppIcons.foodLog
-        OnboardingPermission.CAMERA -> AppIcons.camera
-        OnboardingPermission.MICROPHONE -> AppIcons.voice
-    }
-    val canAsk = !busy && (row.status == PermissionStatus.NOT_ASKED || row.status == PermissionStatus.DENIED)
-    InfoRow(icon, row.permission.title, row.permission.reason, row.label, if (canAsk) onAsk else null)
 }
 
 @Composable
@@ -416,6 +386,10 @@ private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, s
         gaveUp = true
     }
     val loaded = credits.summary != null
+    // ON-14: an account that already has credits is not told at Done that there are none.
+    LaunchedEffect(credits.summary?.balanceCredits) {
+        if ((credits.summary?.balanceCredits ?: 0) > 0) vm.markCreditsAvailable()
+    }
     val waiting = credits.summary?.waitingVouchers?.firstOrNull()?.takeIf { !progress.creditsRedeemed }
     val added = progress.creditsAddedLine
     val text = when {

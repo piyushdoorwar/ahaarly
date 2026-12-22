@@ -23,6 +23,7 @@ const PreviewOnboarding = (() => {
       step: 1, marks: {}, finished: false,
       terms: { read: false, checked: false, pending: false, error: "" },
       perms: { health: "new", camera: "new", mic: "new" },
+      blocked: [], rerun: false,
       backup: { state: "new", error: "" },
       credits: { state: "new", redeemed: false, error: "" }
     };
@@ -55,7 +56,7 @@ const PreviewOnboarding = (() => {
   function permissionRows(onb, healthAvailable) {
     return PERMISSIONS.map(p => {
       const status = p.key === "health" && !healthAvailable ? "unavailable" : onb.perms[p.key];
-      return { ...p, status, label: PERMISSION_LABEL[status] };
+      return { ...p, status, label: PERMISSION_LABEL[status], blocked: status === "denied" && !!onb.blocked?.includes(p.key) };
     });
   }
   const permissionQueue = (onb, healthAvailable) => permissionRows(onb, healthAvailable).filter(r => r.status === "new").map(r => r.key);
@@ -81,6 +82,27 @@ const PreviewOnboarding = (() => {
     const marks = { ...onb.marks, [key]: mark };
     return { ...onb, marks, step: Math.min(onb.step + 1, STEPS.length) };
   }
+  // ON-11: a second refusal is the one Android will not ask about again.
+  function answer(onb, key, allowed) {
+    const rest = (onb.blocked || []).filter(k => k !== key);
+    const blocked = !allowed && onb.perms[key] === "denied" ? [...rest, key] : rest;
+    return { ...onb, perms: { ...onb.perms, [key]: allowed ? "allowed" : "denied" }, blocked };
+  }
+  // ON-14: what the system says wins over the record. The preview's one system-held grant is Health Connect.
+  function systemState(onb, facts) {
+    const next = { ...onb, perms: { ...onb.perms }, blocked: [...(onb.blocked || [])] };
+    for (const key of Object.keys(next.perms)) {
+      if (facts.granted?.includes(key)) { next.perms[key] = "allowed"; next.blocked = next.blocked.filter(k => k !== key); }
+      else if (facts.revoked?.includes(key) && next.perms[key] === "allowed") next.perms[key] = "new";
+    }
+    return next;
+  }
+  // ON-14: replay steps 2..6 from current state; Terms is not repeated and nothing outside the progress changes.
+  function runAgain(onb, facts) {
+    const now = systemState(onb, facts);
+    return { ...start(), step: 2, marks: { terms: "done" }, perms: now.perms, blocked: now.blocked, rerun: true,
+      backup: { state: facts.driveConnected ? "on" : "new", error: "" } };
+  }
   // ON-10: Back never leaves step 2 (Terms is already accepted); step 1 asks first.
   const canGoBack = onb => onb.step >= 3 && onb.step <= STEPS.length;
   function goBack(onb) { return canGoBack(onb) ? { ...onb, step: onb.step - 1 } : onb; }
@@ -91,7 +113,7 @@ const PreviewOnboarding = (() => {
     if (c.state === "loading") return { state: "loading", text: "Checking your credits…" };
     if (c.state === "unavailable") return { state: "unavailable", text: "Couldn't load credits. You can check later in Settings." };
     // BL-11: a pack bought from this step ticks it like a redeem.
-    if (c.state === "loaded") return { state: "loaded", text: c.purchased ? "Credits added." : c.redeemed ? "Voucher redeemed. Credits added." : "You have no credits yet." };
+    if (c.state === "loaded") return { state: "loaded", text: c.purchased ? "Credits added." : c.redeemed ? "Voucher redeemed. Credits added." : c.available ? "You have credits." : "You have no credits yet." };
     return { state: "new", text: "" };
   }
   // ON-07 summary lines for the Done step.
@@ -101,11 +123,12 @@ const PreviewOnboarding = (() => {
     return [
       { label: "Permissions", on: p.anyAllowed, text: p.anyAllowed ? p.allowed + " of " + p.total + " allowed" : "Skipped. Asked when first used." },
       { label: "Google Drive backup", on: backup, text: backup ? "On" : "Off. Turn on in Settings > Backup." },
-      { label: "Credits", on: onb.credits.redeemed, text: onb.credits.redeemed ? "Voucher redeemed" : "None yet. Add in Settings > Credits." }
+      { label: "Credits", on: !!(onb.credits.redeemed || onb.credits.available), text: onb.credits.redeemed ? "Voucher redeemed"
+        : onb.credits.available ? "You have credits." : "None yet. Add in Settings > Credits." }
     ];
   }
   return { STEPS, PERMISSIONS, HEALTH_SWITCHES, CREDITS_WAIT_MS, start, stepKey, stepStates, announcement, termsFeedback, permissionRows,
-    permissionQueue, permissionSummary, permissionAction, preSatisfy, advance, canGoBack, goBack, finish,
+    permissionQueue, permissionSummary, permissionAction, preSatisfy, answer, systemState, runAgain, advance, canGoBack, goBack, finish,
     creditsView, doneSummary };
 })();
 if (typeof module === "object") module.exports = PreviewOnboarding;

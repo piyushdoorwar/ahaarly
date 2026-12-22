@@ -1223,6 +1223,15 @@ const Ahaarly = (() => {
     ["Diagnostics and usage", "The Android app sends anonymous feature usage counts and crash reports by default. You can turn this off in Settings."]
   ];
 
+  // ON-06 / ON-14: the three permission rows, shared by the setup and Settings > Permissions.
+  function permissionRowNodes(onb, healthOk, busy) {
+    return [O.permissionRows(onb, healthOk).map(r => [
+      node("onbRow", { icon: r.icon, title: r.title, reason: r.reason, status: r.status, label: r.label,
+        action: busy || r.blocked || r.status === "allowed" || r.status === "unavailable" ? null : ["onbAsk", r.key] }),
+      r.blocked && button("Open system settings", ["onbSystemSettings", r.key], "text")]),
+      !healthOk && statusLine("Health Connect isn't available on this phone. Logging still works without it.", "waiting"),
+      !healthOk && button("Get Health Connect", ["onbGetHealth"], "text")].flat(2).filter(Boolean);
+  }
   // 39 ON-01..ON-16: the six-step setup. Actions sit in the footer so they stay on screen.
   function onboardingPage(s, ui) {
     const onb = ui.onboarding, busy = !!ui.busy, healthOk = ui.mode !== "health-unavailable", key = O.stepKey(onb);
@@ -1250,12 +1259,8 @@ const Ahaarly = (() => {
         footer = [go("Continue", ["onbNext"])];
         break;
       case "permissions": {
-        const rows = O.permissionRows(onb, healthOk), action = O.permissionAction(onb, healthOk);
-        body = [t("Allow what Ahaarly needs", "large"),
-          rows.map(r => node("onbRow", { icon: r.icon, title: r.title, reason: r.reason, status: r.status, label: r.label,
-            action: busy || r.status === "allowed" || r.status === "unavailable" ? null : ["onbAsk", r.key] })),
-          !healthOk && statusLine("Health Connect isn't available on this phone. Logging still works without it.", "waiting"),
-          !healthOk && button("Get Health Connect", ["onbGetHealth"], "text")];
+        const action = O.permissionAction(onb, healthOk);
+        body = [t("Allow what Ahaarly needs", "large"), permissionRowNodes(onb, healthOk, busy)];
         footer = [go(action.label, action.queue.length ? ["onbAllowAll"] : ["onbPermissionsDone"]),
           action.queue.length ? go("Skip for now", ["onbSkip"], "text") : null];
         break;
@@ -1583,6 +1588,7 @@ const Ahaarly = (() => {
         section("Connections", node("structured", { className: "settings-navigation" }, [
           link("Credits", waitingVouchers(visibleCredits(ui)).length ? waitingCount(waitingVouchers(visibleCredits(ui)).length) : "Credits", go("credits"), "", "dashboard"),
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
+          link("Permissions", "Health Connect, camera and microphone", go("permissions"), "", "privacy"),
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
           link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
         ])),
@@ -1713,6 +1719,11 @@ const Ahaarly = (() => {
           disclosure("Manage AI health access",ui,"healthAI",[...healthShareKinds.map(key => healthSwitch(key, sx, ui)),
             healthShareKinds.some(key => sx[key]) && t("Turning a kind off stops new lookups for Claude. Use Health Connect to remove the read permission.","bodySmall","muted")]))
       ], {...opts,className:"settings-subpage"});
+      case "permissions": return screen("Permissions", [
+        ...permissionRowNodes(ui.onboarding || O.start(), ui.mode !== "health-unavailable", !!ui.busy),
+        node("structured", { className: "settings-navigation" }, [link("Google Drive backup", s.drive ? "On" : "Off", go("backup"), "", "backup")]),
+        button("Run setup again", ui.busy ? null : ["onbRunAgain"], "secondary", true)
+      ], { ...opts, className: "settings-subpage" });
       case "healthPermissions": return screen("Health Connect permissions",
         Object.entries(healthLabels).map(([key, label]) => toggle(label, !!sx[key], ["managePermission", key])), opts);
       case "mealPlan": {

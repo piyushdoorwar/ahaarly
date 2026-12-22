@@ -64,7 +64,7 @@ const PreviewNavigation = (() => {
       date:root.date,returnScroll:root.returnScroll};
   }
   function profileConnectionPage(ui) {
-    return ["credits","backup","health","usage"].includes(ui.page) &&
+    return ["credits","backup","health","permissions","usage"].includes(ui.page) &&
       (ui.history||[]).some(entry=>entry.page==="profile");
   }
   // NB-01 as revised by LK-74: one 200ms fade through, the incoming page scaling from 0.98.
@@ -72,7 +72,7 @@ const PreviewNavigation = (() => {
     return reducedMotion ? null : {exit:70,enter:130,scale:.98};
   }
   // LK-76: Profile, Settings and the pages they open, by depth.
-  const AXIS_DEPTH={"profile:overview":0,settings:1,credits:2,backup:2,health:2,usage:2,privacy:2,healthPermissions:3};
+  const AXIS_DEPTH={"profile:overview":0,settings:1,credits:2,backup:2,health:2,permissions:2,usage:2,privacy:2,healthPermissions:3};
   const axisDepth=screen=>screen in AXIS_DEPTH?AXIS_DEPTH[screen]:screen.startsWith("profile:")?1:null;
   // LK-75: rows that grow into the page they open.
   const GROWS={foods:["foodDetail"],dashboard:["nutrition","drinks"]};

@@ -76,6 +76,11 @@
       "Browser journey"
     ],
     [
+      "permissions",
+      "ON-14 (39)",
+      "onboarding.test.js; phone check pending"
+    ],
+    [
       "healthPermissions",
       "HC-18",
       "Simulated device page, manual"

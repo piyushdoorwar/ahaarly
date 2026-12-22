@@ -624,6 +624,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { nav.popFrom(entry) },
                             onCredits = { nav.navigate("credits") },
                             onHealthConnect = { nav.navigate("health_connect") },
+                            onPermissions = { nav.navigate("permissions") },
                             onBackup = { nav.navigate("backup") },
                             onPrivacy = { safeStartActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
                             onTerms = { safeOpenUrl("https://ahaarly.com/terms/") },
@@ -634,6 +635,19 @@ class MainActivity : ComponentActivity() {
                     composable("health_connect") { entry ->
                         HealthConnectScreen(settings, { nav.popFrom(entry) }, { safeStartActivity(it) },
                             openDailyTargets = { nav.navigate("profile_targets") { launchSingleTop = true } })
+                    }
+                    // ON-14: the three permission rows, the Drive row and Run setup again.
+                    composable("permissions") { entry ->
+                        com.piyushdoorwar.ahaarly.ui.settings.PermissionsScreen(onboarding, backup, signedIn.account.id,
+                            onBack = { nav.popFrom(entry) },
+                            onBackup = { nav.navigate("backup") },
+                            onRunSetupAgain = {
+                                // The setup ends in Chat (ON-01), so leave Settings before it starts.
+                                goToTab(AppTab.CHAT)
+                                backup.hideDriveBackups()
+                                onboarding.runAgain(signedIn.account.id)
+                            },
+                        )
                     }
                     composable("credits") { entry ->
                         CreditsScreen(
@@ -829,7 +843,7 @@ internal fun tabFor(route: String?): AppTab? = when (route) {
 
 /** NV-15: Profile's nested connection pages expose the tab bar when reached from Profile. */
 internal fun visibleTabFor(route: String?, profileOnStack: Boolean): AppTab? =
-    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "health_connect", "usage", "profile_targets")) AppTab.PROFILE else null
+    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "health_connect", "permissions", "usage", "profile_targets")) AppTab.PROFILE else null
 
 /** Only a tab's canonical page is a saved navigation root, never a nested page. */
 internal fun isRememberedTabRoute(route: String?): Boolean =
