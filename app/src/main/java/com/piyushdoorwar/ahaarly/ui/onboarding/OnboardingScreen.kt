@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -199,7 +201,17 @@ fun OnboardingScreen(
     BackHandler(enabled = progress.canGoBack()) { vm.back() }
     val signOutAction: (@Composable () -> Unit)? =
         if (progress.step in OnboardingStep.WELCOME..OnboardingStep.CREDITS) {
-            { TextButton(onClick = onSignOut) { Text("Sign out") } }
+            {
+                // ON-10: Sign out stays reachable from the overflow on steps 2 to 5.
+                var more by remember { mutableStateOf(false) }
+                Box {
+                    com.piyushdoorwar.ahaarly.ui.components.HeaderIcon(AppIcons.more, "More") { more = true }
+                    DropdownMenu(expanded = more, onDismissRequest = { more = false },
+                        containerColor = LocalAhaarlyColors.current.surfaceRaised) {
+                        DropdownMenuItem(text = { Text("Sign out") }, onClick = { more = false; onSignOut() })
+                    }
+                }
+            }
         } else null
     // LK-76: setup steps move on the shared X axis, forward to the right.
     com.piyushdoorwar.ahaarly.ui.components.AxisContent(progress.step,
@@ -348,7 +360,10 @@ private fun BackupStep(progress: OnboardingProgress, account: SignedInAccount, v
                 on -> Primary("Continue") { vm.advance(StepMark.DONE) }
                 else -> {
                     Primary(if (state.busy) "Connecting…" else if (state.failed) "Retry" else "Back up to Google Drive",
-                        enabled = !state.busy && backup.driveAvailable) { backup.connectDrive(account) }
+                        enabled = !state.busy && backup.driveAvailable) {
+                        // ON-07: already connected means only the backup check failed, so Retry repeats that.
+                        if (connected) backup.listDriveBackups(account) else backup.connectDrive(account)
+                    }
                     Skip("Not now", enabled = !state.busy) { vm.advance(StepMark.SKIPPED) }
                 }
             }

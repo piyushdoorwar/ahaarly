@@ -45,7 +45,7 @@ if (state.signed) {
 }
 function initialUi() {
   return {
-    page: state.onboarding && !state.onboarding.finished ? "onboarding" : state.signed && !state.previewRequiredTermsVersion ? "day" : "signIn",
+    page: state.onboarding && !state.onboarding.finished && (state.signed || state.onboarding.step === 1) ? "onboarding" : state.signed && !state.previewRequiredTermsVersion ? "day" : "signIn",
     onboarding: state.onboarding || null,
     data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
@@ -2651,7 +2651,7 @@ function grantWaitingVoucher(voucher){
 }
 function enterStep(){
   clearTimeout(ui.onbTimer);
-  const onb=ui.onboarding;if(!onb||O.stepKey(onb)!=="credits"||onb.credits.state!=="new")return;
+  const onb=ui.onboarding;if(!onb||O.stepKey(onb)!=="credits"||!["new","loading"].includes(onb.credits.state))return;
   // ON-14: a replayed setup says so when the account already holds credits.
   const balance=Object.hasOwn(ui,"creditsSummary")?ui.creditsSummary:V.creditsFixture(ui.mode);
   const available=!!onb.rerun&&(balance?.balanceMicro||0)>=1e6;
@@ -2725,6 +2725,8 @@ function onbAction(id,a,b){
       simulate("onbDrive",(online,mode)=>{
         const cur=ui.onboarding;
         if(!online){setOnb({...cur,backup:{state:"new",error:"Couldn't connect to Google Drive. Check your connection and retry."}});return;}
+        // ON-07: consent connects Drive for the whole app, so Settings shows the same thing.
+        state.drive=true;state.drivePaused=false;state.driveError=null;
         setOnb({...cur,backup:{state:mode==="onboarding-backup-found"?"found":"on",error:""}});
       });
       return true;
@@ -2753,7 +2755,10 @@ function finishPreviewSignIn() {
   delete state.deletionCheckFixtureAccepted;
   state.signed=true;
   selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today));
-  if(!state.onboarding?.finished){
+  if(state.onboarding&&!state.onboarding.finished&&state.onboarding.step>1){
+    // ON-02: signing in again after signing out of the setup resumes the same step.
+    ui.page="onboarding";ui.history=[];ui.onboarding=state.onboarding;enterStep();
+  } else if(!state.onboarding?.finished){
     // ON-13: an install that is already signed in sees the setup once, starting after Terms.
     startOnboarding(2,{granted:state.settings?.nutrition?["health"]:[],driveConnected:!!state.drive,creditsAvailable:false});
   }

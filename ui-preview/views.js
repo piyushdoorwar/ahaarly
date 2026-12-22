@@ -1301,7 +1301,10 @@ const Ahaarly = (() => {
           O.doneSummary(onb, healthOk).map(r => node("onbRow", { icon: r.on ? "check" : "info", title: r.label, reason: r.text, status: r.on ? "allowed" : "denied", label: r.on ? "On" : "Off", action: null }))];
         footer = [go("Start logging", ["onbFinish"])];
     }
-    return { title: "", children: [stepper, ...body].flat(Infinity).filter(Boolean), footer: footer.filter(Boolean), className: "onboarding" };
+    // ON-10: Sign out stays reachable from the overflow on steps 2 to 5.
+    const header = onb.step >= 2 && onb.step <= 5
+      ? row("nowrap onb-header", stepper, icon("more", "More", busy ? null : open("onbMore"), true)) : stepper;
+    return { title: "", children: [header, ...body].flat(Infinity).filter(Boolean), footer: footer.filter(Boolean), className: "onboarding" };
   }
   function draftSignIn(s,ui,receipt=false) {
     const busy=!!ui.busy;
@@ -1979,6 +1982,7 @@ const Ahaarly = (() => {
       case "driveConsent": return modal("Allow Ahaarly to use Google Drive?", [t("Google sheet (preview)", "label", "muted"),
         t("Ahaarly keeps its backup in a private app folder. It cannot see your other Drive files."),
         row("end", button("Cancel", ["onbDrive", false], "text"), button("Allow", ["onbDrive", true]))], "alert", { noOutside: true });
+      case "onbMore": return modal("More", [sheetAction("Sign out", ["signOut"], "", { danger: true })], "sheet");
       case "leaveSetup": return modal("Leave setup?", [t("You'll be signed out. Nothing is saved until you agree to the Terms."),
         row("end", button("Stay", ["close"], "text"), button("Leave", ["onbLeaveConfirm"], "danger"))]);
       case "redeemOnb": return data.voucher ? modal("Redeem voucher", [

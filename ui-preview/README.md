@@ -59,8 +59,9 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   backup, Credits with a voucher, and Done. Switch **Connections** to **Onboarding: Drive backup
   exists** to see Restore or Start fresh, **Onboarding: credits sync slow** for the calm credits
   message, **Health Connect unavailable** for that row, or **Offline** for failures. Reload
-  mid-way to check it resumes at the same step. Settings > Permissions and Run setup again
-  (ON-14) are not in the preview yet.
+  mid-way to check it resumes at the same step. After setup, **Settings > Permissions** shows the
+  three rows and Google Drive backup, and **Run setup again** replays steps 2 to 6 (ON-14); refuse
+  Camera twice to see **Open system settings**. **More** on steps 2 to 5 holds **Sign out**.
 - Switch **Connections** to **Billing: working** to see **Buy credits** on Credits (spec 43). Open it,
   tap a pack and use the simulated Google Play sheet: **Pay** adds the credits, **Pay later** leaves the
   payment pending, **Close** cancels. The other **Billing:** fixtures show a pending payment on Credits,
