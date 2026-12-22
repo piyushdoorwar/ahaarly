@@ -151,7 +151,8 @@ const withFixture = id => {
   return s;
 };
 const dashboard = (s, ui = {}) => V.page(s, { page: "dashboard", period: "Today", data: {}, mode: "working", fields: {}, ...ui });
-const targets = (s, fields = {}) => V.page(s, { page: "profile", fields, data: { section: "targets" }, mode: "working" });
+const targets = (s, fields = {}, open = false) => V.page(s, { page: "profile", fields, data: { section: "targets" }, mode: "working",
+  settingsDetails: open ? { calorieHow: true } : {} });
 
 for (const [id, expected] of [["e1", 1940], ["e3", 1210], ["e4", 3050], ["e5", 1840]]) {
   test(`CG-22 fixture ${id.toUpperCase()} shows ${expected} kcal on Daily targets, the Dashboard and the sheet`, () => {
@@ -159,8 +160,10 @@ for (const [id, expected] of [["e1", 1940], ["e3", 1210], ["e4", 3050], ["e5", 1
     assert.equal(V.automaticGoal(s, { mode: "working" }).goal, expected);
     assert.equal(C.fixture(id, V.today).goal, expected);
     const page = texts(targets(s));
-    assert.ok(page.includes("Today: " + V.number(expected) + " kcal"), page.join(" | "));
-    assert.ok(page.includes(C.ESTIMATE));
+    assert.ok(page.includes(V.number(expected) + " kcal"), page.join(" | "));
+    assert.ok(page.includes("Today's goal"));
+    assert.ok(page.includes(C.ESTIMATE) === false, "CG-13 the full wording waits behind the button");
+    assert.ok(texts(targets(s, {}, true)).includes(C.ESTIMATE));
     const dash = nodes({ children: dashboard(s).children });
     const auto = dash.find(n => n.label === "Auto");
     assert.ok(auto, "Auto button");
@@ -178,9 +181,9 @@ for (const [id, expected] of [["e1", 1940], ["e3", 1210], ["e4", 3050], ["e5", 1
 }
 
 test("CG-22 fixture E3 shows the floor line and E4 the cap, E5 too few days", () => {
-  assert.ok(texts(targets(withFixture("e3"))).includes("Raised to the 1,200 kcal minimum"));
-  assert.ok(texts(targets(withFixture("e4"))).includes("Capped at 500 kcal"));
-  assert.ok(texts(targets(withFixture("e5"))).includes("Not enough activity data in the last 7 days (2 of 7 days)"));
+  assert.ok(texts(targets(withFixture("e3"), {}, true)).includes("Raised to the 1,200 kcal minimum"));
+  assert.ok(texts(targets(withFixture("e4"), {}, true)).includes("Capped at 500 kcal"));
+  assert.ok(texts(targets(withFixture("e5"), {}, true)).includes("Not enough activity data in the last 7 days (2 of 7 days)"));
 });
 
 test("CG-22 CG-10 fixture M1 shows Add your sex on Daily targets and Add your details on the Dashboard", () => {
@@ -189,7 +192,7 @@ test("CG-22 CG-10 fixture M1 shows Add your sex on Daily targets and Add your de
   const page = targets(s);
   const row = nodes({ children: page.children }).find(n => n.label === "Add your sex");
   assert.deepEqual(row.action, ["profileOpen", "personal"]);
-  assert.ok(!texts(page).some(text => /^Today: /.test(text)));
+  assert.ok(!texts(page).some(text => /^Today: |^Today's goal$/.test(text)));
   const dash = nodes({ children: dashboard(s).children });
   const details = dash.find(n => n.label === "Add your details");
   assert.deepEqual(details.action, ["go", "profile", { section: "targets", dashboard: true }]);
@@ -208,7 +211,7 @@ test("CG-11 CG-13 the mode control; Fixed keeps the calories field, Automatic fo
   const draft = { calorieMode: "automatic", year: String(year(30)), sex: "Male", goal: "Lose weight", weightKg: "75.0", heightCm: "175" };
   const auto = targets({ ...s, calorieFixture: "" }, draft);
   assert.ok(!nodes({ children: auto.children }).some(n => n.label === "Calories per day"));
-  assert.ok(texts(auto).some(text => /^Today: [\d,]+ kcal$/.test(text)));
+  assert.ok(texts(auto).includes("Today's goal") && texts(auto).some(text => /^[\d,]+ kcal$/.test(text)));
   assert.equal(V.dirtyPage(s, { page: "profile", data: { section: "targets" }, fields: { calorieMode: "automatic" } }), true);
 });
 

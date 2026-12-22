@@ -18,10 +18,11 @@ import java.time.ZoneId
 
 /**
  * CG-14, CG-15: the breakdown of an automatic calorie goal, the same on Daily targets and the Dashboard sheet.
+ * Daily targets shows the estimate wording itself (CG-13), so it passes showEstimate = false.
  * Each line is one focusable item with its signs read as words; the estimate wording follows as its own item.
  */
 @Composable
-internal fun CalorieGoalBreakdown(goal: AutomaticGoal, modifier: Modifier = Modifier) {
+internal fun CalorieGoalBreakdown(goal: AutomaticGoal, modifier: Modifier = Modifier, showEstimate: Boolean = true) {
     val colors = LocalAhaarlyColors.current
     val lines = remember(goal) { CalorieGoal.breakdown(goal, ZoneId.systemDefault()) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -36,6 +37,6 @@ internal fun CalorieGoalBreakdown(goal: AutomaticGoal, modifier: Modifier = Modi
                 }
             }
         }
-        Text(CalorieGoal.ESTIMATE_TEXT, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        if (showEstimate) Text(CalorieGoal.ESTIMATE_TEXT, color = colors.muted, style = MaterialTheme.typography.bodySmall)
     }
 }

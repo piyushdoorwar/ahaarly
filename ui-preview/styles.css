@@ -787,3 +787,10 @@ button.proposal-edit { min-height: 48px; }
 .drink-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; }
 .drink-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; line-height: 16px; }
 .drink-chip .icon { width: 14px; height: 14px; }
+
+/* Daily targets, Automatic: the number first, the working behind an info button. */
+.calorie-summary { display: flex; flex-direction: column; gap: 8px; }
+.calorie-hero { display: flex; flex-direction: column; gap: 2px; padding: 16px; border-radius: 16px; background: var(--primaryTint); }
+.calorie-hero .headline { color: var(--accent); font-variant-numeric: tabular-nums; }
+.calorie-how > button { justify-content: flex-start; padding-inline: 4px; }
+.calorie-how .calorie-line:first-of-type { border-top: 1px solid var(--border); }

@@ -331,7 +331,8 @@ const nodes = n => n ? [n, ...(n.children || []).flatMap(nodes), ...(n.footer ||
 const strings = tree => nodes(tree).flatMap(n => Object.entries(n).filter(([k, v]) => typeof v === "string" && !["type", "id", "icon", "className", "style", "tone", "variant", "key", "input", "kind", "name", "mode", "fillKey", "unit"].includes(k)).map(([, v]) => v));
 const withFixture = id => { const s = V.seed(); const f = G.fixture(id, s.date); Object.assign(s.profile, f.profile); s.calorieFixture = id; return s; };
 const dashboard = (s, ui = {}) => V.page(s, { page: "dashboard", data: {}, fields: {}, ...ui });
-const targets = (s, fields = {}) => V.page(s, { page: "profile", data: { section: "targets" }, fields });
+const targets = (s, fields = {}, open = false) => V.page(s, { page: "profile", data: { section: "targets" }, fields,
+  settingsDetails: open ? { calorieHow: true } : {} });
 
 test("CG-16 Dashboard E1: target line, Auto button and its TalkBack label", () => {
   const d = dashboard(withFixture("e1"));
@@ -382,24 +383,32 @@ test("CG-10 CG-22 M1: Dashboard shows Add your details and Daily targets lists A
   assert.ok(!nodes(d).some(n => n.label === "Auto"));
   const rows = nodes(targets(s)).filter(n => /^Add your /.test(n.label || "")).map(n => n.label);
   assert.deepEqual(rows, ["Add your sex"]);
-  assert.ok(!strings(targets(s)).some(t => /^Today: /.test(t)));
+  assert.ok(!strings(targets(s)).includes("Today's goal"));
 });
 
-test("CG-11 CG-13 Daily targets in Automatic: mode control, Today line, breakdown and estimate, no Calories field", () => {
+test("CG-11 CG-13 Daily targets in Automatic: mode control, summary card, collapsed working, no Calories field", () => {
   const t = targets(withFixture("e1"));
   const mode = nodes(t).find(n => n.type === "segmented" && n.label === "Calorie goal");
   assert.ok(mode);
   assert.deepEqual(mode.items.map(i => [i.label, i.active]), [["Automatic", true], ["Fixed", false]]);
   const s = strings(t);
-  assert.ok(s.includes("Today: 1,940 kcal"));
-  assert.ok(s.includes(G.ESTIMATE));
+  assert.ok(s.includes("Today's goal") && s.includes("1,940 kcal"));
+  assert.ok(s.includes("Worked out from your profile and recent activity"));
+  assert.ok(s.includes("An estimate, not medical advice."));
+  const how = nodes(t).find(n => n.label === "How it is worked out");
+  assert.ok(how && how.expanded === false && how.name === "info");
+  assert.deepEqual(how.action, ["toggleSettingsDetail", "calorieHow"]);
+  assert.ok(!s.includes(G.ESTIMATE) && !s.some(x => x.includes("2,040 kcal")), "collapsed on open");
+  const open = strings(targets(withFixture("e1"), {}, true));
+  assert.ok(open.includes(G.ESTIMATE) && open.some(x => x.startsWith("From: ")));
+  assert.ok(!open.includes("An estimate, not medical advice."), "the short note hides while open");
   assert.ok(!nodes(t).some(n => n.label === "Calories per day"));
 });
 
 test("CG-13 the Today number follows unsaved draft edits", () => {
   const s = withFixture("e1");
   // 80 kg typed today: 2,098.5 -> 2,100, -210, +100 activity = 1,990.
-  assert.ok(strings(targets(s, { weightKg: "80.0", weightSaved: s.date })).includes("Today: 1,990 kcal"));
+  assert.ok(strings(targets(s, { weightKg: "80.0", weightSaved: s.date })).includes("1,990 kcal"));
 });
 
 test("CG-11 CG-12 the demo account with a calorie target is on Fixed with no Auto", () => {
@@ -410,7 +419,7 @@ test("CG-11 CG-12 the demo account with a calorie target is on Fixed with no Aut
   assert.ok(!nodes(d).some(n => n.label === "Auto"));
   const t = targets(s);
   assert.ok(nodes(t).some(n => n.label === "Calories per day"));
-  assert.ok(!strings(t).some(x => /^Today: /.test(x)));
+  assert.ok(!strings(t).includes("Today's goal"));
 });
 
 test("CG-16 Last 7 days Daily values marks automatic targets", () => {

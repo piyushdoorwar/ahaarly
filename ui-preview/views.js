@@ -178,10 +178,24 @@ const Ahaarly = (() => {
     const result = automaticGoal(s, ui, p);
     const toPersonal = ui.busy ? null : ["profileOpen", "personal"];
     return [t("Calorie goal", "titleSmall"), control, node("structured", { className: "col calorie-auto" }, [
-      result.ok ? [t("Today: " + number(result.goal) + " kcal", "title"), calorieLines(result)] : [
+      result.ok ? calorieSummary(result, ui) : [
         result.ageIssue && (result.ageIssue.startsWith("Check") ? link(result.ageIssue, "", toPersonal) : t(result.ageIssue, "bodyMedium")),
         result.rows.map(row => link(row.label, "", toPersonal, "", "add"))],
-      t(CG.ESTIMATE, "label", "muted")])];
+      result.ok ? !ui.settingsDetails?.calorieHow && t("An estimate, not medical advice.", "label", "muted") : t(CG.ESTIMATE, "label", "muted")])];
+  }
+  // Daily targets only: the number first, the working behind one info button (the Dashboard sheet keeps the full list).
+  function calorieSummary(result, ui) {
+    const open = !!ui.settingsDetails?.calorieHow;
+    const rows = result.lines.map(l => node("calorieLine", { label: l.label, amount: l.text, sub: l.sub, spoken: l.spoken }));
+    return node("structured", { className: "calorie-summary" }, [
+      node("structured", { className: "calorie-hero" }, [
+        t("Today's goal", "label", "muted"),
+        t(number(result.goal) + " kcal", "headline"),
+        t("Worked out from your profile and recent activity", "bodyMedium", "muted")]),
+      node("structured", { className: "settings-disclosure calorie-how" }, [
+        { ...button("How it is worked out", ["toggleSettingsDetail", "calorieHow"], "text", true, "info"), expanded: open },
+        open && [rows, t(result.from, "label", "muted"), result.stale && t(result.stale, "label", "warning"),
+          t(CG.ESTIMATE, "label", "muted")]])]);
   }
   // PR-16: one-line summaries on the Profile overview, from the shared draft.
   const profileSummaries = (p, auto) => {

@@ -136,6 +136,16 @@ object CalorieGoal {
         "dietary advice. If you are pregnant or breastfeeding, have a medical condition, or are on a supervised " +
         "diet, use a Fixed goal agreed with your doctor or dietitian."
 
+    /** CG-13: the Daily targets summary card's label, supporting line, button and short note. */
+    const val SUMMARY_LABEL = "Today's goal"
+    const val SUMMARY_SUPPORT = "Worked out from your profile and recent activity"
+    const val HOW_LABEL = "How it is worked out"
+    const val SHORT_NOTE = "An estimate, not medical advice."
+
+    /** CG-13: the summary card's number, "1,940 kcal". */
+    fun summaryNumber(goal: AutomaticGoal, locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): String =
+        "${kcal(goal.calories, locale)} kcal"
+
     /** CG-03: nearest 10 kcal, halves up (2,035 is 2,040; 2,034.9 is 2,030). */
     fun round10(value: BigDecimal): Int =
         value.divide(BigDecimal.TEN).setScale(0, RoundingMode.HALF_UP).multiply(BigDecimal.TEN).intValueExact()

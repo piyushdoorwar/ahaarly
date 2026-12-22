@@ -559,3 +559,5 @@ button.onb-row {cursor:pointer;}
 .pack-row-button .pack-price {margin-left:auto;font-size:16px;line-height:24px;font-weight:600;white-space:nowrap;}
 :root[data-preview-text="large"] #app .pack-row-button .pack-price {flex-basis:100%;margin-left:0;}
 .pack-notice {gap:12px;}
+:root #app .calorie-how > button {display:flex;align-items:center;justify-content:flex-start;text-align:left;padding-inline:4px;}
+:root #app .calorie-how > button .disclosure-chevron {margin-inline-start:auto;}
