@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (MF-19 counts-in-hydration attribute approved 2026-12-21, not built; previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
+Status: Approved (MF-19 counts-in-hydration attribute approved 2026-12-21, not built; MF-18 built 2026-12-22 except its token measurement; previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -177,7 +177,8 @@ as **Add food**.
   photo, Claude may use the label values instead. It must say which values changed and
   why. The editor marks those nutrients **Differs from your log** with the scaled value
   beside them. Saving the food does not change the logged entry.
-- MF-18 **Reuse what the chat already read (Approved 2026-12-19, not built yet).** The
+- MF-18 **Reuse what the chat already read (Approved 2026-12-19; built 2026-12-22 except the
+  token measurement).** The
   operator's direction on 2026-12-19: a photo is processed once (CL-09c), so saving a chat
   item to My Foods uses what the chat already captured from the photo (Claude's reply,
   the `label` object, app OCR text, the decoded barcode, which is kept) and does not
@@ -186,8 +187,7 @@ as **Add food**.
   app context sent with it (barcode header, label OCR text, catalog facts), Claude's reply
   to that turn, and the proposal's `label` object for this item. A label object or label
   OCR text in the record counts as label evidence for MF-15 and MF-15a, as an attached
-  label photo did. Without photos the session runs on the fast tier (MR-03). The rest of
-  MF-18 (the gap editor with no Claude call) stays to build. *(test: the seed carries the
+  label photo did. Without photos the session runs on the fast tier (MR-03). *(test: the seed carries the
   record and the label evidence, and no photo)*
   Operator observation: when I photograph a product in chat, the chat already holds a
   lot (the OCR text or Claude's reading, the `label` object of PK-06, per-100 values,
@@ -204,6 +204,13 @@ as **Add food**.
   action to confirm whether it still opens an AI session for a chat-read label (this
   spec text, MF-12, says it does for non-label-read items; the code was not traced on
   2026-12-17). Terms impact: none. *(test)*
+  **Built 2026-12-22.** Traced first: the receipt's save already opened the PK-10 editor, but
+  the Food log row and a chat request (`save_food`) still opened the AI session for a label
+  item. Both now open the gap editor from the stored capture, with no Claude call (every
+  field can be typed there). Items with no `label` object, and catalog or cited-web items
+  outside their receipt, still take the MF-12 session. Unit tests and the preview cover it;
+  device acceptance is pending. **Not built:** tokens per save in Usage detail, because
+  UL-09 (spec 10) says Usage never shows tokens.
 - MF-15a **Independent label reference.** When a legible package nutrition label supplies
   the required nutrients for a known weight or volume, it is sufficient to draft the
   saved food even when the earlier eaten portion cannot be converted (for example
