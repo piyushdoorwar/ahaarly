@@ -55,6 +55,7 @@ internal static partial class HostedAiProxyEndpoints
         "my_food_label_text",
         "my_food_label_image",
         "barcode_web_search",
+        "chat_web_search",
         "title",
         "day_summary",
         "profile",
@@ -72,6 +73,8 @@ internal static partial class HostedAiProxyEndpoints
         "get_week_digest",
         "draft_my_food",
         "request_label_photo",
+        "search_catalog",
+        "request_web_search",
     };
 
     internal static readonly IReadOnlySet<string> AllowedWebSearchToolTypes = new HashSet<string>(StringComparer.Ordinal)
@@ -664,9 +667,15 @@ internal static partial class HostedAiProxyEndpoints
                     {
                         if (toolName != "web_search" ||
                             !AllowedWebSearchToolTypes.Contains(toolType!) ||
-                            purpose != "barcode_web_search")
+                            purpose is not ("barcode_web_search" or "chat_web_search"))
                         {
                             return (null, "disallowed_server_tool");
+                        }
+                        // LT-15: a chat web search states its limit, and it is one use.
+                        if (purpose == "chat_web_search" && !(tool.TryGetProperty("max_uses", out var uses) &&
+                            uses.ValueKind == JsonValueKind.Number && uses.TryGetInt32(out var limit) && limit == 1))
+                        {
+                            return (null, "invalid_search_limit");
                         }
                     }
                     else

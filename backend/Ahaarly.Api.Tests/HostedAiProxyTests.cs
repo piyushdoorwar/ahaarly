@@ -311,6 +311,15 @@ public sealed class HostedAiProxyTests
         using (var rSearchChat = await client.SendAsync(BuildProxyPost(bearer, webSearchOnChat, Guid.NewGuid(), purpose: "chat")))
             Assert.Equal(HttpStatusCode.BadRequest, rSearchChat.StatusCode);
 
+        // LT-15: chat web search allows exactly one search use.
+        foreach (var limit in new[] { "", ",\"max_uses\":0", ",\"max_uses\":2", ",\"max_uses\":\"1\"" })
+        {
+            var search = ValidChatJson(extraJson: "\"tools\":[{\"type\":\"web_search_20250305\",\"name\":\"web_search\"" + limit + "}]");
+            using var refused = await client.SendAsync(BuildProxyPost(bearer, search, Guid.NewGuid(), purpose: "chat_web_search"));
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("invalid_search_limit", await refused.Content.ReadAsStringAsync());
+        }
+
         var nonGlobalRegion = ValidChatJson(extraJson: "\"inference_geo\":\"us\"");
         using (var rRegion = await client.SendAsync(BuildProxyPost(bearer, nonGlobalRegion, Guid.NewGuid())))
             Assert.Equal(HttpStatusCode.BadRequest, rRegion.StatusCode);
