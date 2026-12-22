@@ -66,7 +66,7 @@
             Ahaarly keeps your food log on your phone and asks for a verified Google account
             to sign in. This policy covers the app and its download site.
           </p>
-          <p class="updated">Last updated 20 December 2026</p>
+          <p class="updated">Last updated 22 December 2026</p>
         </div>
       </section>
 
@@ -190,6 +190,34 @@
           </section>
 
           <section class="prose-card">
+            <h2>App integrity checks (Google Play version)</h2>
+            <p>When the app installed from Google Play sends an AI request, redeems a voucher or sends a
+            credit purchase to Ahaarly, it asks Google Play on your phone to confirm that it is the genuine Ahaarly app from Google Play on a
+            genuine Android device. To answer, Google Play collects information about the app and your
+            device, under Google's own terms. The app sends the encrypted answer to Ahaarly's server, which
+            asks Google to read it and keeps only the result (for example whether the app was recognised,
+            whether the device passed Google's checks, the action and the time) with your account for 90
+            days, to detect misuse of AI credits, vouchers and purchases. Ahaarly does not keep the encrypted answer,
+            does not use it to track you, and does not currently block or limit anything because of it.
+            These records are deleted with your account. The version of Ahaarly from this website does not
+            use this check.</p>
+          </section>
+
+          <section class="prose-card">
+            <h2>Credit purchases (Google Play version)</h2>
+            <p>When you buy credits in the app installed from Google Play, Google Play handles the payment
+            and Ahaarly never sees your card, UPI or bank details. The app gives Google Play a random-looking
+            reference for your Ahaarly account (not your email) so the purchase can be matched to your
+            account. Ahaarly's server asks Google Play to confirm each purchase and stores: the pack, the
+            credits added, the order number, the amount and currency paid, your billing country, the times
+            of the purchase, any refund or reversal and its reason given by Google, and a one-way hash of the
+            purchase token. The operator can see these with your account. We use them to add and remove
+            credits, to handle refunds and to keep accounts and tax records. When you delete your account,
+            the link between these records and you is removed, and the records are kept without it for 8
+            years after the end of the financial year of the purchase, then deleted.</p>
+          </section>
+
+          <section class="prose-card">
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-heart" /></svg>Health Connect</h2>
             <p>Food entries you confirm are written to Health Connect on your phone, as nutrition
             records. Apps you allow in Health Connect can read them. With nutrition read permission,
@@ -203,6 +231,19 @@
             Health Connect, nothing is shared. You can turn each kind off separately under Settings at any time. Ahaarly reads a kind only when Claude asks for it during a chat, and sends
             Claude per-day summaries (such as steps per day), not raw readings. The summary becomes
             part of that chat's history; Ahaarly keeps no other copy.</p>
+            <p>With the automatic calorie goal on (Profile &gt; Daily targets), Ahaarly reads your weight, height,
+            steps and active calories from Health Connect on your phone to work out the goal. These readings, the
+            optional weight and height in your profile, and the breakdown of the goal are not sent to Ahaarly. Only the
+            resulting daily number reaches Claude, in your profile context, and only when every kind it used is
+            shared with Claude. With a Fixed goal these reads do not happen for the goal.</p>
+            <p>The automatic protein target (Profile &gt; Daily targets) uses the same weight, height, steps and active
+            calories readings on your phone, with your answer about strength training. That answer stays on your phone
+            and in your backups; it is not sent to Ahaarly or Claude. Only the resulting daily protein number reaches
+            Claude, in your profile context, and only when every kind it used is shared with Claude. These reads happen
+            while the calorie goal or the protein target is automatic.</p>
+            <p>When you have allowed it, Profile &gt; Personal information also reads your weight and height from
+            Health Connect and shows them on your phone, including when your targets are Fixed. A reading shown there
+            is not saved to your profile, backed up or sent anywhere.</p>
             <p>Older data may be unavailable. Manage in Health Connect opens the system controls
             for reviewing and revoking permissions.</p>
           </section>

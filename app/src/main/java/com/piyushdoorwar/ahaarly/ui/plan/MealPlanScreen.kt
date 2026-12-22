@@ -116,8 +116,9 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 if (hasPlan) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                     listOf(
-                        PlanGlance.meter("Calories", plan.kcal(chosen), about?.calorieTarget, "kcal"),
-                        PlanGlance.meter("Protein", plan.protein(chosen), about?.proteinTarget, "g"),
+                        PlanGlance.meter("Calories", plan.kcal(chosen), // CG-19
+                            settings?.calorieTargetOn(com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(java.time.Instant.now(), java.time.ZoneId.systemDefault())), "kcal"),
+                        PlanGlance.meter("Protein", plan.protein(chosen), settings?.proteinTargetOn(com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(java.time.Instant.now(), java.time.ZoneId.systemDefault())), "g"),
                     ).forEach { PlanMeter(it, Modifier.weight(1f)) }
                 } else Text("Nothing planned yet.", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                 Text(if (hasPlan) PlanGlance.dayMacros(plan, chosen) else "Estimates, not medical advice.",

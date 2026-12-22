@@ -41,7 +41,7 @@ internal object NavMotion {
     /** LK-76: Profile, Settings and the pages they open, by depth. */
     private val axisDepth = mapOf(
         "profile" to 0, "settings" to 1,
-        "credits" to 2, "backup" to 2, "health_connect" to 2, "usage" to 2, "voucher_redemption" to 3,
+        "credits" to 2, "backup" to 2, "health_connect" to 2, "usage" to 2, "voucher_redemption" to 3, "buy_credits" to 3, "profile_targets" to 3,
     )
 
     fun isTabRoot(route: String?): Boolean = route in tabRoots

@@ -27,7 +27,21 @@ internal fun <T> SkillValidation<T>.requireValid(): T = when (this) {
     is SkillValidation.Invalid -> throw SkillRejected(errors)
 }
 
-internal data class DrinkLink(val id: String, val hasDrink: Boolean = false, val edited: Boolean = false)
+internal data class DrinkLink(val id: String, val hasDrink: Boolean = false, val edited: Boolean = false, val name: String? = null)
+
+/** SK-66, DH-11: a small local list; a food named like this never gets an automatic drink row. */
+internal object AlcoholWords {
+    private val words = setOf("alcohol", "alcoholic", "beer", "beers", "wine", "wines", "rum", "vodka", "whisky", "whiskey",
+        "brandy", "liqueur", "sake", "gin", "tequila", "sherry", "cider", "champagne", "prosecco", "cocktail", "cocktails",
+        "mojito", "margarita", "scotch", "bourbon", "lager", "ale", "stout", "mead", "toddy", "feni", "arrack", "cognac")
+    private val freeMarkers = listOf("non alcoholic", "nonalcoholic", "alcohol free", "alcoholfree", "zero alcohol", "0 0")
+
+    fun named(text: String?): Boolean {
+        val folded = " ${folded(text.orEmpty())} "
+        if (freeMarkers.any { " $it " in folded }) return false
+        return folded.trim().split(' ').any { it in words }
+    }
+}
 internal data class ValidatedDrink(val volume: Double, val link: DrinkLink?)
 
 /** SK-13: no I/O; the repository supplies current logged/proposed link facts. */
@@ -66,6 +80,8 @@ internal fun validateDrink(drink: DrinkProposal, index: Int, bottleMl: Double?,
         }
         else -> null
     }
+    if (link != null && AlcoholWords.named(link.name))
+        issue("alcohol_drink", "", "alcohol does not count in hydration (DH-11)")
     if (link?.edited == true) issue("edited_food_link", "", "the edited entry keeps its linked drink; do not add a second one")
     if (link?.hasDrink == true) issue("duplicate_drink_link", "", "food already has a linked drink; do not propose it again")
     return if (errors.isEmpty()) SkillValidation.Valid(ValidatedDrink(requireNotNull(volume), link))
@@ -105,6 +121,8 @@ internal fun validateSavedUpdate(old: MyFood, draft: MyFood, userText: String,
         return removalWord.containsMatchIn(text) && " $label " in " $text " && " $label " in " ${folded(explanation)} "
     }
     return SkillValidation.Valid(draft.copy(
+        // MF-19: the user's saved choice stays; Claude's classification only fills a Not set food.
+        counts_in_hydration = old.counts_in_hydration ?: draft.counts_in_hydration,
         brand = draft.brand ?: old.brand.takeUnless { explicitlyCleared("brand") },
         size = draft.size ?: old.size.takeUnless { explicitlyCleared("size") },
         aliases = draft.aliases.ifEmpty { if (explicitlyCleared("aliases")) emptyList() else old.aliases },

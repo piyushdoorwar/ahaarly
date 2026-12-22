@@ -26,7 +26,9 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   `identity` schema with UUIDv7 IDs and row metadata (PB-13..PB-15):
   - `identity.users`: `Id`, unique `GoogleSub`, `Email`, `DisplayName`, `PictureUrl`,
     `ProfileJson` (optional basic profile preferences: birth year, sex, goal,
-    daily calorie/protein/fluid/step targets, and diet notes up to 500 characters),
+    daily calorie/protein/fluid/step targets, and diet notes up to 500 characters; the
+    calorie target is the last Fixed value only, never the automatic goal, its mode, or the
+    Profile weight and height, which stay on the phone, 41 CG-20),
     `SeenNoticesJson` (string keys recording onboarding or prompts already shown to
     the user), `SignInCount`, `CreatedAt`, `LastSeenAt`, and `DisabledAt`.
   - `identity.sessions`: `Id`, `UserId`, unique `TokenHash` (SHA-256 hex digest of a
@@ -282,7 +284,9 @@ Status: Built (GA-L1..GA-L8), in the app, the backend and the `/delete-account` 
   After deletion, retain only the reference, request/review/deletion dates and SHA-256
   Google subject hash for 90 days (GA-L7); purge expired records daily and on sign-in.
   Automated review and deletion can follow later. Deleting an account also removes its
-  ID from any pending catalog drafts (SC-10).
+  ID from any pending catalog drafts (SC-10) and deletes its Play Integrity records
+  ([42](42-play-integrity.md) PI-25) and its Play Billing account reference; its purchase
+  records are kept without the account link ([43](43-play-billing.md) BL-52, BL-53).
 - GA-L4 **Web deletion page (PL-Q4).** `https://ahaarly.com/delete-account`
   lets someone request deletion without the app, for Play's data deletion URL. The page
   uses the site's design and explains what is deleted (the Ahaarly account, its

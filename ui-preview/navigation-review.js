@@ -31,6 +31,8 @@ const PreviewNavigation = (() => {
     if(glass!==undefined&&Number(glass)!==Number(state.settings?.quickGlassMl??250))return true;
     return Object.entries(ui.fields||{}).some(([key,value])=>{
       if(!Object.hasOwn(state.profile,key))return false;
+      // CG-24: a weight or height counts only when Save would change the stored value.
+      if(typeof ui.bodyDirty?.[key]==="boolean")return ui.bodyDirty[key];
       const old=state.profile[key];
       if(Array.isArray(value)||Array.isArray(old))return JSON.stringify(value??[])!==JSON.stringify(old??[]);
       return String(value??"")!==String(old??"");

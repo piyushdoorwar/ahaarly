@@ -10,6 +10,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 data class EstimatedFood(
     val name: String,
@@ -37,7 +40,7 @@ object ProposalParser {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** CL-06: values stay in their catalog units and HC bounds are checked during review. */
-    fun parse(input: String): List<EstimatedFood> = json.decodeFromString<Payload>(input).items.mapIndexed { index, it ->
+    fun parse(input: String): List<EstimatedFood> = payload(input).items.mapIndexed { index, it ->
         // SK-11: each failure names the field so Claude can correct the call (SK-02).
         val at = "items[$index]"
         require(it.name.isNotBlank()) { "$at.name: missing" }
@@ -68,9 +71,25 @@ object ProposalParser {
         )
     }
 
-    fun drinks(input: String): List<DrinkProposal> = json.decodeFromString<Payload>(input).drinks
+    fun drinks(input: String): List<DrinkProposal> = payload(input).drinks
 
-    fun replacesOpenProposal(input: String): Boolean = json.decodeFromString<Payload>(input).replaces_open_proposal
+    fun replacesOpenProposal(input: String): Boolean = payload(input).replaces_open_proposal
+
+    /**
+     * SK-12: the model sometimes sends `items` or `drinks` as a JSON-encoded string of an array. A string that
+     * parses to an array is used as that array; anything else is left alone so decoding fails with the usual
+     * error and Claude is asked to correct the call (SK-02, SK-13), never silently dropped.
+     */
+    private fun payload(input: String): Payload {
+        val root = runCatching { json.parseToJsonElement(input) }.getOrNull() as? JsonObject
+            ?: return json.decodeFromString<Payload>(input)
+        val fixed = JsonObject(root.mapValues { (key, value) ->
+            if ((key == "items" || key == "drinks") && value is JsonPrimitive && value.isString)
+                runCatching { json.parseToJsonElement(value.content) }.getOrNull()?.takeIf { it is JsonArray } ?: value
+            else value
+        })
+        return json.decodeFromJsonElement(Payload.serializer(), fixed)
+    }
 
     private fun checked(value: Double): Double {
         require(value.isFinite() && value >= 0) { "numbers must be finite and not negative" }

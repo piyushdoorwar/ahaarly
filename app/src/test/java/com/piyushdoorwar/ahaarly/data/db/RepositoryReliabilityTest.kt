@@ -321,6 +321,33 @@ class RepositoryReliabilityTest {
         assertTrue(db.drinkDao().loggedIds().isEmpty())
     }
 
+    private suspend fun localFluidTurn(flag: Boolean?, unit: String, amount: Double): List<DrinkEntry> {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val food = MyFood("Invented fizzy water", portion = if (unit == "ml") 100.0 else 40.0, unit = unit,
+            nutrients = mapOf("kcal" to 0.0, "protein_g" to 0.0, "carbs_g" to 0.0, "fat_g" to 0.0), counts_in_hydration = flag)
+        val values = mapOf("kcal" to 0.0, "protein_g" to 0.0, "carbs_g" to 0.0, "fat_g" to 0.0)
+        val read = QuickRead(listOf(QuickItem.Food("Invented fizzy water", amount, unit, MealType.fromKey("lunch"), values,
+            com.piyushdoorwar.ahaarly.core.model.FoodReference("saved-food-1", food))), true)
+        chat.saveLocalTurn("chat", date, "250 ml invented fizzy water", read, settings.value, date.atTime(15, 0).atZone(zone))
+        return db.drinkDao().all()
+    }
+
+    @Test fun `IR-15 DH-38 an On saved food with an mL portion adds one linked drink to the review`() = runBlocking {
+        val drink = localFluidTurn(true, "ml", 250.0).single()
+        val food = dao.entries(date.toString()).single()
+        assertEquals(250.0, drink.volumeMl, 0.0)
+        assertEquals(food.id, drink.foodEntryId)
+        assertEquals(DRINK_PROPOSED, drink.status)
+        assertEquals(food.proposal_message_id, drink.proposalMessageId)
+    }
+
+    @Test fun `IR-15 DH-38 DH-39 Off and Not set foods and a weight-only On food add no drink`() = runBlocking {
+        assertTrue(localFluidTurn(false, "ml", 250.0).isEmpty())
+        assertTrue(localFluidTurn(null, "ml", 250.0).isEmpty())
+        assertTrue(localFluidTurn(true, "g", 40.0).isEmpty())
+    }
+
     @Test fun `MP-65 MP-66 concurrent fixed plan review creates exactly one linked proposal and rolls back failure`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))

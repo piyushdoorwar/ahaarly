@@ -172,6 +172,9 @@ class SkillContractTest {
         }
         assertTrue("packaged" in required)
         assertEquals(listOf("boolean"), types(fields.getValue("packaged")))
+        // SK-65: a required nullable boolean classifies the food as a fluid.
+        assertTrue("counts_as_fluid" in required)
+        assertEquals(listOf("boolean", "null"), types(fields.getValue("counts_as_fluid")))
         mapOf("name" to "string", "portion" to "number", "unit" to "string").forEach { (field, type) ->
             assertTrue(field in required)
             assertEquals(listOf(type), types(fields.getValue(field)))

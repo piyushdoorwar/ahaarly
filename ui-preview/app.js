@@ -3,6 +3,7 @@
 const V = Ahaarly;
 const N = PreviewNavigation;
 const O = PreviewOnboarding;
+const B = PreviewBilling;
 const Motion = PreviewMotion;
 // Kept from the folder's old name so demo data saved in the browser survives the rename.
 const storageKey = "ahaarly-figma-preview-v1";
@@ -13,6 +14,11 @@ const profileKeys = new Set(Object.keys(V.seed().profile));
 const { samplePhoto, scaleFood, canonicalBarcode, value, amount, isPositive, validDrink, loggedTime, validDate, responseTo } = V;
 const theme = document.querySelector("#preview-theme");
 const connections = document.querySelector("#preview-connections");
+// BL-01 / BL-25: which build the preview stands in for; the site build offers no purchase.
+const buildControl = document.querySelector("#preview-build");
+const calorieFixture = document.querySelector("#preview-calorie-goal");
+const bodyControlSelect = document.querySelector("#preview-body");
+const proteinFixtureSelect = document.querySelector("#preview-protein");
 const resetButton = document.querySelector("#preview-reset");
 const reviewControls = ["size", "text"];
 
@@ -21,6 +27,15 @@ function readStorage(key) {
 }
 
 let state = readStorage(storageKey) || V.seed();
+// CG-12 / CG-21: demo data saved before spec 41 gets the mode from its calorie target and empty weight and height.
+if (state.profile && !Object.hasOwn(state.profile, "calorieMode")) {
+  state.profile = { goal: "", weightKg: "", weightSaved: "", heightCm: "", heightSaved: "", ...state.profile,
+    calorieMode: V.CalorieGoal.calorieMode(state.profile) };
+}
+// PT-13 / PT-21: demo data saved before spec 44 gets the mode from its protein target and no strength answer.
+if (state.profile && !Object.hasOwn(state.profile, "proteinMode")) {
+  state.profile = { ...state.profile, strength: "", proteinMode: PreviewProteinGoal.mode(state.profile) };
+}
 recoverPreviewTurns(state.chats);
 if (state.signed) {
   state.dayChat = (state.chats.find(chat => chat.date === V.today) || newChat(V.today)).id;
@@ -35,6 +50,9 @@ function initialUi() {
     chatDrafts: {}, remainingPhotos: [], referenceText: "", dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
     termsGate:state.signed&&state.previewRequiredTermsVersion?V.termsGate(state,"updated"):null,
     recoveryFixture: Boolean(state.deletionReceipt), draftDesign: true,
+    build: buildControl?.value === "site" ? "site" : "play",
+    // BL-25: results of simulated purchases in this browser session, laid over the fixture summary.
+    billingLocal: { grants: [], pending: [], owned: [], termsAccepted: false },
   };
 }
 let ui = initialUi();
@@ -294,6 +312,36 @@ function act(classes, label, action, children = [label]) {
   else button.disabled = true;
   return button;
 }
+// CG-23..CG-25: the source lines under Weight and Height, select-all on a shown reading, and its return on blur.
+function bodyFieldBehaviour(label, input, d) {
+  const help = el("span", "body-lines t label muted");
+  help.setAttribute("aria-live", "polite");
+  let showsReading = d.showsReading;
+  const show = view => {
+    help.replaceChildren(...view.lines.map(line => el("span", "body-line", line)));
+    help.hidden = !view.lines.length;
+    input.setAttribute("aria-label", view.spoken);
+    showsReading = view.showsReading;
+  };
+  show(d);
+  queueMicrotask(() => label.append(help));
+  input.addEventListener("focus", () => { if (showsReading) setTimeout(() => input.select()); });
+  input.addEventListener("input", () => {
+    ui.fields[d.body] = input.value;
+    ui.bodyDirty = { ...ui.bodyDirty, [d.body]: V.bodySave(state, ui, d.body) !== undefined };
+    show(V.bodyFieldView(state, ui, d.body));
+    refreshProfileSave();
+  });
+  input.addEventListener("blur", () => {
+    if (!V.bodyFieldView(state, ui, d.body).restoresOnBlur) return;
+    delete ui.fields[d.body];
+    if (ui.bodyDirty) delete ui.bodyDirty[d.body];
+    const view = V.bodyFieldView(state, ui, d.body);
+    input.value = view.text;
+    show(view);
+  });
+}
+
 function fieldControl(d) {
   const label = el("label", d.outlined ? "field outlined-field" : "field");
   if (d.picker) {
@@ -318,6 +366,7 @@ function fieldControl(d) {
     }
   }
   if (d.input !== "file") input.value = d.value ?? "";
+  if (d.body) bodyFieldBehaviour(label, input, d);
   if (d.disabled || ui.busy?.operation==="profileSave") input.disabled = true;
   if (d.invalid) input.setAttribute("aria-invalid", "true");
   if (d.readOnly) input.readOnly = true;
@@ -535,6 +584,7 @@ function block(d) {
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
     case "structured": {
       const node = add(el("div", d.className), children());
+      if (d.ariaLabel) { node.setAttribute("role", "group"); node.setAttribute("aria-label", d.ariaLabel); }
       if (d.localLabelFooter) {
         node.dataset.localLabelFooter = "";
         if (d.localLabelReason) {
@@ -605,6 +655,29 @@ function block(d) {
         d.name && add(el("span", "row-glyph"), [labelIcon(d.name)]), el("h2", "t title", d.title), d.action && block(d.action)
       ]), children()
     ]);
+    case "drinkCard": {
+      // DH-40..43: row 1 name and time, row 2 volume, source and actions, an optional foot.
+      const card = el("section", "drink-card");
+      const title = add(el("div", "drink-card-title"), [labelIcon("drink"), el("h2", "t title", d.title),
+        d.synced && labelIcon("status-done"), el("span", "t label muted drink-time", d.time)]);
+      title.setAttribute("role", "group");
+      title.setAttribute("aria-label", d.description);
+      for (const part of title.children) if (part.nodeName !== "svg") part.removeAttribute("aria-label");
+      const actions = d.external ? null : add(el("div", "drink-card-actions"), [block(d.edit), block(d.remove)]);
+      const volume = add(el("div", "drink-card-volume", ""), [el("span", "t title drink-amount", d.amount + " mL"),
+        d.source && el("span", "t label muted", d.source)]);
+      volume.setAttribute("aria-hidden", "true");
+      const chips = (d.chips || []).map(label => {
+        const chip = el("span", "drink-chip t label muted"); chip.setAttribute("aria-hidden", "true");
+        if (label === "Food log") chip.append(labelIcon("link"));
+        chip.append(el("span", "", label)); return chip;
+      });
+      const status = d.status && add(el("p", "t label status " + (d.status.state === "failed" ? "warning" : "muted")),
+        [labelIcon("status-" + d.status.state), el("span", "", d.status.text)]);
+      if (status) status.setAttribute("aria-hidden", "true");
+      const foot = (chips.length || status || d.retryAction) && add(el("div", "drink-card-foot"), [...chips, status, d.retryAction && block(d.retryAction)]);
+      return add(card, [title, add(el("div", "drink-card-body"), [volume, actions]), foot]);
+    }
     case "infoNote": { const glyph=labelIcon("info");glyph.setAttribute("aria-hidden","true");return add(el("div","settings-info-note"),[glyph,el("p","t label muted",d.text)]); }
     case "officialLink": { const a=el("a","official-link",d.label);a.href=d.url;a.target="_blank";a.rel="noopener noreferrer";return a; }
     case "text": { const text = el("p", "t " + d.style + " " + d.tone, d.text); if (d.hidden) text.hidden = true; return text; }
@@ -738,9 +811,9 @@ function block(d) {
       return nav;
     }
     case "segmented": {
-      const group = el("div", "segmented");
+      const group = el("div", "segmented" + (d.className ? " " + d.className : ""));
       group.setAttribute("role", "group");
-      group.setAttribute("aria-label", "Food");
+      group.setAttribute("aria-label", d.label || "Food");
       for (const item of d.items) {
         const option = act("", item.label, item.action, [item.label]);
         option.setAttribute("aria-pressed", String(!!item.active));
@@ -827,6 +900,22 @@ function block(d) {
     }
     case "history": return chatHistoryItem(d);
     case "profileLink": return act("link-row", "Open Profile", d.action, [block({ type: "avatar", name: d.name, photo: d.photo }), el("span", "profile-name", d.label)]);
+    case "packRow": {
+      // BL-12 / BL-23: the whole pack row is one button; its outcome shows in the row (BL-18), announced politely.
+      const button = act("pack-row-button", d.label, d.action, [
+        add(el("span", "copy"), [el("strong", "", d.title), el("small", "", d.validity)]),
+        d.busy ? labelIcon("status-running") : el("span", "pack-price", d.price)
+      ]);
+      button.setAttribute("aria-label", d.label);
+      button.dataset.packRow = d.productId;
+      if (d.disabledReason && !d.action) button.setAttribute("aria-description", d.disabledReason);
+      if (d.busy) button.setAttribute("aria-busy", "true");
+      const status = d.status && add(el("div", "col pack-row-status"), [
+        d.status.text && block({ type: "status", text: d.status.text, state: d.status.state, live: true, children: [] }),
+        d.status.action && act("button secondary block", d.status.actionLabel, d.status.action)
+      ]);
+      return add(el("div", "pack-row"), [button, status]);
+    }
     case "link": {
       const button = act("link-row" + (d.sheet ? " sheet-action" : "") + (d.danger ? " danger" : ""), d.label, d.action, [
         d.name && labelIcon(d.name),
@@ -870,6 +959,16 @@ function block(d) {
       return footer;
     }
     case "field": return fieldControl(d);
+    case "calorieLine": {
+      // CG-14: one focusable item per breakdown line; the label speaks the sign as minus or plus.
+      const line = add(el("div", "calorie-line"), [
+        add(el("div", "calorie-line-main"), [el("span", "t bodyMedium", d.label), el("strong", "t bodyMedium calorie-line-amount", d.amount)]),
+        (d.sub || []).map(text => el("p", "t label muted", text))]);
+      line.tabIndex = 0;
+      line.setAttribute("role", "group");
+      line.setAttribute("aria-label", d.spoken);
+      return line;
+    }
     case "filter": { const list = add(el("div", "col"), children()); list.dataset.filter = d.key; return list; }
     case "mark": return add(el("span", "mark" + (d.filled ? " mark-filled" : "")), [labelIcon("bowl")]);
     case "avatar": {
@@ -1231,7 +1330,7 @@ const creditsCacheKey = storageKey + "-credits-display";
 const turnsSeen = new Map();
 function draw() {
   const cache = V.rememberedCredits(readStorage(creditsCacheKey), state.signed ? "demo-account" : null, V.creditsFixture(ui.mode));
-  ui.creditsSummary = cache?.summary ?? null;
+  ui.creditsSummary = B.withLocal(cache?.summary ?? null, ui.billingLocal);
   try {
     if (cache) localStorage.setItem(creditsCacheKey, JSON.stringify(cache));
     else localStorage.removeItem(creditsCacheKey);
@@ -1599,6 +1698,7 @@ function go(page, data = {}) {
   if (page === "foods") ui.query = "";
   if (page === "foodLog") state.date = ui.data.date || V.today;
   if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
+  if (page === "buyCredits") loadBillingPage();
 }
 function back(force = false) {
   if (ui.page === "onboarding") { onbBack(); return; }
@@ -1947,11 +2047,13 @@ function saveReview(source, index, shareWeb = false) {
   const previous = structuredClone(state);
   const writesNutrition = state.settings.nutrition && !ui.busy;
   const saved = { foods: [], drinks: [], edits: [] };
-  for (const food of pending.foods) {
+  const foodIds = [];
+  for (const [foodIndex, food] of pending.foods.entries()) {
     const { before, ...values } = food;
     const item = { ...values, version: (values.version || 0) + 1, synced: false, syncError: "Health Connect permission not granted" };
     if (pending.planLink) item.fixturePlanLink = {...pending.planLink};
     upsert(state.foodLog, item);
+    foodIds[foodIndex] = item.id;
     if (before) {
       saved.edits.push({ id: item.id, name: item.name, kcal: item.kcal, previousKcal: before.kcal });
       const drink = state.drinks.find(row => row.foodEntryId === item.id);
@@ -1960,7 +2062,14 @@ function saveReview(source, index, shareWeb = false) {
     } else saved.foods.push(item.id);
   }
   for (const drink of pending.drinks) {
-    const item = { ...drink, synced: false };
+    const { foodIndex, remember, ...rest } = drink;
+    const item = { ...rest, synced: false };
+    // DH-36, DH-39: the drink links to its food; Remember for this food sets the saved food On.
+    if (foodIndex != null && foodIds[foodIndex]) {
+      item.foodEntryId = foodIds[foodIndex];
+      const savedFood = state.foods.find(f => f.id === pending.foods[foodIndex].myFoodId);
+      if (savedFood && savedFood.countsInHydration == null && remember !== false) savedFood.countsInHydration = true;
+    }
     if (state.settings.syncDrinks) item.syncError = "Health Connect sync pending";
     else delete item.syncError;
     upsert(state.drinks, item);
@@ -2524,7 +2633,8 @@ function onbAction(id,a,b){
       simulate("onbRedeem",online=>{const cur=ui.onboarding;
         if(!online){notify("Couldn't redeem. Check your connection and retry.");return;}
         if(waiting)grantWaitingVoucher(waiting);
-        setOnb({...cur,credits:{...cur.credits,state:"loaded",redeemed:true}});});
+        // BL-11: the later of a purchase and a voucher decides the line, so a voucher clears purchased.
+        setOnb({...cur,credits:{...cur.credits,state:"loaded",redeemed:true,purchased:false}});});
       return true;
     }
     case "onbDone": onbAdvance(a); return true;
@@ -2564,10 +2674,112 @@ function startTermsFixture() {
   };
   setTimeout(submit,350);
 }
+// BL-12 / BL-18 / BL-25: Buy credits refreshes the summary when it opens, then asks the fixture Google
+// Play for its prices. Nothing is paid or sent: Google Play and the Ahaarly server are Connections fixtures.
+const billingDelay = () => ui.mode === "slow-response" ? 2000 : 550;
+const billingPack = id => B.config(ui.creditsSummary).packs?.find(p => p.productId === id) || B.PACKS.find(p => p.productId === id);
+function loadBillingPage() {
+  const owner = ui.data;
+  clearTimeout(owner.priceTimer);
+  Object.assign(owner, { phase: "loading", offers: [], removed: [], tapped: null, rowState: null, rowExtra: null, locked: false });
+  setTimeout(() => {
+    if (ui.data !== owner || owner.phase !== "loading") return;
+    // Offline, or credits that never load: the summary refresh fails and no rows show.
+    if (!V.creditsFixture(ui.mode)) { clearTimeout(owner.priceTimer); owner.phase = "summaryFailed"; draw(); return; }
+    if (!B.offered(ui.creditsSummary, ui.build)) { clearTimeout(owner.priceTimer); owner.phase = "ready"; draw(); return; }
+    setTimeout(() => {
+      if (ui.data !== owner || owner.phase !== "loading") return;
+      clearTimeout(owner.priceTimer);
+      owner.offers = B.PLAY_OFFERS.map(o => ({ ...o })); owner.phase = "ready"; draw();
+    }, billingDelay());
+  }, billingDelay());
+  // BL-18: after 10 seconds without prices the page says so and offers Try again.
+  owner.priceTimer = setTimeout(() => { if (ui.data === owner && owner.phase === "loading") { owner.phase = "pricesTimeout"; draw(); } }, 10000);
+}
+function billingBuy(productId) {
+  const owner = ui.data;
+  if (ui.page !== "buyCredits" || owner.locked) return;
+  const model = B.pageModel(ui.creditsSummary, ui.build, owner);
+  const row = model.rows.find(r => r.productId === productId);
+  if (!row || !row.enabled) return;
+  Object.assign(owner, { tapped: productId, rowState: null, rowExtra: null, locked: true });
+  if (!model.needsTerms) { billingLaunch(owner, row); return; }
+  // BL-14: record the Terms acceptance first; Google Play's sheet opens only after it succeeds.
+  owner.rowState = "accepting"; draw();
+  setTimeout(() => {
+    if (ui.data !== owner) return;
+    if (ui.mode === "offline") { owner.locked = false; owner.rowState = "termsFailed"; draw(); return; }
+    ui.billingLocal.termsAccepted = true;
+    billingLaunch(owner, row);
+    draw();
+    if (ui.modal) focusOverlay();
+  }, billingDelay());
+}
+function billingLaunch(owner, row) {
+  const outcome = B.forLaunch(B.launchCode(ui.mode, ui.billingLocal.owned.map(p => p.productId), row.productId));
+  if (outcome === "Ok") {
+    owner.rowState = "sheet";
+    open("playSheet", { productId: row.productId, title: row.title, validity: row.validityLine, price: row.formattedPrice });
+    return;
+  }
+  if (outcome === "RecoverOwned") {
+    // BL-18, BL-20: finish the earlier purchase and show its outcome in the row (for a grant, its receipt).
+    // Google Play's sheet is not opened again by itself: the user taps the row again to buy another pack.
+    const earlier = ui.billingLocal.owned.find(p => p.productId === row.productId);
+    if (!earlier) { owner.locked = false; owner.rowState = "Failed"; return; }
+    owner.rowState = "finishing";
+    billingSend(owner, earlier);
+    return;
+  }
+  if (outcome === "ProductUnavailable") { owner.removed = [...(owner.removed || []), row.productId]; owner.locked = false; owner.rowState = null; return; }
+  owner.locked = false; owner.rowState = outcome;
+}
+function billingSheet(choice) {
+  const owner = ui.data, sheet = ui.modal?.id === "playSheet" ? ui.modal.data : null;
+  close(true);
+  if (ui.page !== "buyCredits" || !sheet) return;
+  // BL-18: closing Google Play's sheet shows nothing and unlocks the rows; focus returns to the tapped row.
+  if (choice === "close") { owner.locked = false; owner.rowState = null; return; }
+  const purchase = { productId: sheet.productId, state: choice === "later" ? "PENDING" : "PURCHASED", since: new Date().toISOString() };
+  // BL-16: a paid purchase stays in the outbox (and owned on Google Play) until the server gives a final answer.
+  if (purchase.state === "PURCHASED") ui.billingLocal.owned.push(purchase);
+  owner.rowState = "confirming";
+  billingSend(owner, purchase);
+}
+function billingCheckNow(productId) {
+  const owner = ui.data;
+  if (ui.page !== "buyCredits" || owner.locked) return;
+  const purchase = ui.billingLocal.owned.find(p => p.productId === productId);
+  if (!purchase) return;
+  Object.assign(owner, { tapped: productId, locked: true, rowState: "confirming", rowExtra: null });
+  billingSend(owner, purchase);
+}
+function billingSend(owner, purchase) {
+  draw();
+  setTimeout(() => {
+    const answer = B.serverAnswer(ui.mode, purchase.state, billingPack(purchase.productId));
+    const outcome = B.purchaseOutcome(answer.status, answer.body);
+    if (!outcome.keep) ui.billingLocal.owned = ui.billingLocal.owned.filter(p => p !== purchase);
+    if (outcome.kind === "Granted") ui.billingLocal.grants.push({ micro: outcome.credits * 1e6, expiresAt: outcome.expiresAt });
+    // BL-21: the server lists a pending payment until Google Play confirms it.
+    if (purchase.state === "PENDING" && !purchase.listed) { purchase.listed = true; ui.billingLocal.pending.push({ productId: purchase.productId, since: purchase.since }); }
+    if (ui.data !== owner) { draw(); return; }
+    owner.locked = false;
+    // A pending payment that Ahaarly could not reach is still pending on Google Play.
+    owner.rowState = purchase.state === "PENDING" && outcome.kind === "RetryLater" ? "Pending" : outcome.kind;
+    owner.rowExtra = outcome;
+    // ON-08: a grant from setup ticks the Credits step like a redeem.
+    if (outcome.kind === "Granted" && owner.fromOnboarding && ui.onboarding && O.stepKey(ui.onboarding) === "credits")
+      setOnb({ ...ui.onboarding, credits: { ...ui.onboarding.credits, state: "loaded", redeemed: true, purchased: true } });
+    draw();
+  }, billingDelay());
+}
 function dispatch(action) {
   const [id, a, b, replace] = action;
   // LK-71: the viewer shrinks back into its thumbnail before it closes; nothing redraws meanwhile.
   if (id === "close" && ui.modal?.id === "photo" && shrinkPhoto()) return;
+  // BL-25: Escape on the simulated Google Play sheet is its Close.
+  if (id === "close" && ui.modal?.id === "playSheet") { billingSheet("close"); draw(); return; }
   // LK-72: choosing a saved food highlights its row and the sheet leaves before the next step.
   if (id === "open" && a === "serving" && ui.modal?.id === "pickFood" && leaveSheet(action, true)) return;
   // LK-77: a sheet closes faster than it opened (200ms, accelerate).
@@ -2579,6 +2791,8 @@ function dispatch(action) {
   const draft = m.draft;
   const previousModal = ui.modal?.id;
   if(ui.page==="redeemVoucher"&&ui.data?.voucherBusy&&["back","close","go"].includes(id))return;
+  // BL-15 / LK-26: one purchase at a time; rows and Back stay locked until the result shows.
+  if(ui.page==="buyCredits"&&ui.data?.locked&&["back","go","tab","open"].includes(id))return;
   if(ui.busy?.operation==="profileSave"){if(id==="back"||id==="close")notify(V.busyReason(ui));return;}
   if(ui.termsGate?.pending){if(id==="back"||id==="close")notify("Wait for agreement to finish.");return;}
   if(ui.termsGate&&!["togglePreviewTerms","acceptPreviewTerms","declinePreviewTerms","open","close","back","signOut","demoAccountDeletion"].includes(id))return;
@@ -2589,9 +2803,18 @@ function dispatch(action) {
   switch (id) {
     case "go": go(a, b); break;
     case "noCreditsRedeem": close(true); go("credits"); break;
+    case "noCreditsBuy": close(true); go("buyCredits"); break;
+    case "billingBuy": billingBuy(a); break;
+    case "billingSheet": billingSheet(a); break;
+    case "billingCheckNow": billingCheckNow(a); break;
+    case "billingRetryRow": if(ui.page==="buyCredits"&&!ui.data.locked){ui.data.rowState=null;billingBuy(a);} break;
+    case "billingReload": if(ui.page==="buyCredits"&&!ui.data.locked)loadBillingPage(); break;
+    case "billingRedeem": go("redeemVoucher",{termsAccepted:false,currentTermsVersion:"2026-12-16"}); break;
     case "tab": switchTab(a, b); break;
     case "toggleVoucherTerms":
       if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy){ui.data.voucherTermsChecked=!!a;draw();}
+      // BL-14: the same Terms panel gates the pack rows on Buy credits.
+      if(ui.page==="buyCredits"&&!ui.data?.locked){ui.data.termsChecked=!!a;draw();}
       break;
     case "redeemWaiting": {
       // HA-48: Redeem on a waiting voucher opens the subpage for it; with the Terms accepted the tap is the redemption.
@@ -2691,6 +2914,11 @@ function dispatch(action) {
       state = V.seed();
       ui = initialUi();
       connections.value = "working";
+      if (buildControl) buildControl.value = "play";
+      ui.build = "play";
+      calorieFixture.value = "";
+      if (bodyControlSelect) bodyControlSelect.value = "";
+      if (proteinFixtureSelect) proteinFixtureSelect.value = "";
       break;
     case "newChat": selectChat(newChat()); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
@@ -2725,6 +2953,25 @@ function dispatch(action) {
     case "formToggle":
       draft[a] = !(draft[a] ?? (a === "scale" || (a==="add"&&m.id==="packaged"&&V.packagedSaveDefault(state.settings))));
       break;
+    case "setFluidAttr": draft.countsInHydration = a; break;
+    case "addFluidAmount": {
+      const target = a == null ? day().proposal : day().messages[a]?.proposal;
+      if (!target) break;
+      const added = V.addProposalAmount(target, b, draft.amount ?? "");
+      if (added.reason) break;
+      target.drinks = added.proposal.drinks;
+      close(); break;
+    }
+    case "setFluid": case "rememberFluid": {
+      // DH-36, DH-39: the switch changes only this proposal's drink row; Remember is applied when the review saves.
+      const target = a == null ? day().proposal : day().messages[a]?.proposal;
+      if (!target) break;
+      const foodIndex = b, saved = state.foods.find(food => food.id === target.foods[foodIndex]?.myFoodId);
+      if (id === "rememberFluid") { const drink = target.drinks.find(d => d.foodIndex === foodIndex); if (drink) drink.remember = replace; break; }
+      const next = V.setProposalFluid(target, foodIndex, replace, saved);
+      target.drinks = next.drinks;
+      break;
+    }
     case "drinkAmount": draft.amountMode = a; if (a === V.glassSize(state.settings)+" mL") draft.amount = V.glassSize(state.settings); break;
     case "period": ui.period = a; ui.weekDate = V.today; break;
     case "weekDate": ui.weekDate = a; break;
@@ -3303,8 +3550,32 @@ function dispatch(action) {
       if(V.profileSignOutDialog(state,ui)==="discardChanges")open("discardChanges",{profileSignOut:true});
       else if(V.profileSignOutDialog(state,ui)==="signOut")open("signOut");
       break;
+    case "bodyFixture": state.bodyFixture = a; if (bodyControlSelect) bodyControlSelect.value = a; persist(); break;
     case "profileOpen": if (ui.page === "profile" && !ui.busy && ["personal","targets","food"].includes(a)) ui.data = { ...ui.data, section: a }; break;
     case "profileGlass": if (ui.page === "profile" && !ui.busy) ui.fields.glassMl = a; break;
+    case "profileStrength": if (ui.page === "profile" && !ui.busy) ui.fields.strength = (ui.fields.strength ?? state.profile.strength) === a ? "" : a; break;
+    case "profileProteinMode": {
+      if (ui.page !== "profile" || ui.busy || !["automatic","fixed"].includes(a)) break;
+      const draft = {...state.profile, ...ui.fields};
+      // PT-13: Fixed keeps the last Fixed number, else takes today's automatic target, else stays empty.
+      if (a === "fixed" && PreviewProteinGoal.mode(draft) === "automatic" && !String(draft.protein ?? "").trim()) {
+        const auto = V.automaticProtein(state, ui, draft);
+        if (auto.ok) ui.fields.protein = String(auto.grams);
+      }
+      ui.fields.proteinMode = a;
+      break;
+    }
+    case "profileCalorieMode": {
+      if (ui.page !== "profile" || ui.busy || !["automatic","fixed"].includes(a)) break;
+      const draft = {...state.profile, ...ui.fields};
+      // CG-12: Fixed keeps the last Fixed number, else takes today's automatic goal, else stays empty.
+      if (a === "fixed" && V.CalorieGoal.calorieMode(draft) === "automatic" && !String(draft.calories ?? "").trim()) {
+        const auto = V.automaticGoal(state, ui, draft);
+        if (auto.ok) ui.fields.calories = String(auto.goal);
+      }
+      ui.fields.calorieMode = a;
+      break;
+    }
     case "saveProfile": {
       if (ui.busy || !V.dirtyPage(state,ui)) break;
       const reason = V.profileBlockReason({...state.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields,"notes")});
@@ -3313,6 +3584,18 @@ function dispatch(action) {
       const glass = ui.fields.glassMl === undefined ? null : V.amount(ui.fields.glassMl);
       for (const key of ["year","calories","protein","fluids","steps"]) if (changed[key] !== undefined)
         changed[key] = String(changed[key]).trim() ? Number(changed[key]) : null;
+      // CG-11: in Automatic mode the hidden calories field keeps the last Fixed number.
+      if (V.CalorieGoal.calorieMode({...state.profile, ...ui.fields}) === "automatic") delete changed.calories;
+      if (PreviewProteinGoal.mode({...state.profile, ...ui.fields}) === "automatic") delete changed.protein;
+      // CG-02 / CG-16a: a saved weight or height is dated, so the newer of it and Health Connect wins.
+      for (const [key, saved] of [["weightKg","weightSaved"],["heightCm","heightSaved"]]) if (changed[key] !== undefined) {
+        // CG-24: a shown reading is not a typed value.
+        const raw = V.bodySave(state, ui, key);
+        if (raw === undefined) { delete changed[key]; continue; }
+        changed[key] = raw;
+        if (key === "weightKg" && raw) changed[key] = Number(raw).toFixed(1);
+        changed[saved] = raw ? V.today : "";
+      }
       delete ui.profileSaveError;
       simulate("profileSave", (online,mode) => {
         const next={...state,profile:{...state.profile,...changed}};
@@ -3568,6 +3851,10 @@ for (const name of reviewControls) {
     try { localStorage.setItem(key, JSON.stringify(control.value)); } catch { /* Review works for this visit. */ }
   });
 }
+buildControl?.addEventListener("change", () => {
+  ui.build = buildControl.value === "site" ? "site" : "play";
+  draw();
+});
 connections.addEventListener("change", () => {
   ui.mode = connections.value;
   if(ui.draftDesign&&ui.mode==="terms-updated"&&state.signed&&!ui.termsGate&&state.previewTermsVersion!==V.updatedVersion&&!ui.busy){
@@ -3579,6 +3866,49 @@ connections.addEventListener("change", () => {
   if (ui.page === "dashboard") checkDashboardHealth();
   draw();
 });
+// CG-22: a calorie-goal fixture sets the demo Profile to its invented details, on Automatic, and supplies its
+// Health Connect weight and activity days. Demo data keeps the Profile as it is.
+if (calorieFixture) {
+  calorieFixture.value = state.calorieFixture || "";
+  calorieFixture.addEventListener("change", () => {
+    const fixture = V.CalorieGoal.fixture(calorieFixture.value, V.today);
+    state.calorieFixture = fixture ? fixture.id : "";
+    if (fixture) {
+      state.profile = { ...state.profile, ...fixture.profile };
+      if (ui.page === "profile") for (const key of Object.keys(fixture.profile)) delete ui.fields[key];
+    }
+    persist();
+    draw();
+  });
+}
+if (proteinFixtureSelect) {
+  proteinFixtureSelect.value = state.proteinFixture || "";
+  proteinFixtureSelect.addEventListener("change", () => {
+    const fixture = PreviewProteinGoal.fixture(proteinFixtureSelect.value, V.today);
+    state.proteinFixture = fixture ? fixture.id : "";
+    if (fixture) {
+      state.profile = { ...state.profile, ...fixture.profile };
+      if (ui.page === "profile") for (const key of Object.keys(fixture.profile)) delete ui.fields[key];
+    }
+    persist();
+    draw();
+  });
+}
+if (bodyControlSelect) {
+  bodyControlSelect.value = state.bodyFixture || "";
+  bodyControlSelect.addEventListener("change", () => {
+    state.bodyFixture = bodyControlSelect.value;
+    // The typed fixture is a newer entry over the older Health Connect reading.
+    if (state.bodyFixture === "typed") {
+      state.profile = { ...state.profile, weightKg: "75.0", weightSaved: V.today };
+      state.bodyFixture = "reading";
+    }
+    ui.bodyDirty = {};
+    if (ui.page === "profile") { delete ui.fields.weightKg; delete ui.fields.heightCm; }
+    persist();
+    draw();
+  });
+}
 resetButton.addEventListener("click", () => dispatch(["open", "resetDemo"]));
 
 // DC-07a: a font that arrives after the first draw re-wraps the text and changes the page height. A chat that

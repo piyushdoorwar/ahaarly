@@ -199,6 +199,74 @@ class LiveClaudeContractTest {
         assertEquals(330.0, requireNotNull(drinks.single().volume(bottleMl = null)), 0.5)
     }
 
+    /** One user turn; read-only lookups are answered as an empty library (LT-02). Returns the terminal tool call, if any, and Claude's text. */
+    private fun fluidTurn(label: String, text: String): Pair<kotlinx.serialization.json.JsonObject?, String> {
+        val key = live()
+        val messages = mutableListOf(user(text))
+        var lookups = 0
+        while (true) {
+            val reply = accepted(label) { service.reply(key, routes.getValue("fast"), messages) }
+            val words = reply.blocks.map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.content == "text" }
+                .joinToString(" ") { it["text"]?.jsonPrimitive?.content.orEmpty() }
+            val call = reply.blocks.map { it.jsonObject }.singleOrNull { it["type"]?.jsonPrimitive?.content == "tool_use" }
+                ?: return null to words
+            if (call["name"]?.jsonPrimitive?.content !in Lookups.names) return call to words
+            assertTrue("too many lookups", ++lookups <= Lookups.MAX_PER_MESSAGE)
+            messages += JsonObjectMessage("""{"role":"assistant","content":${reply.blocks}}""")
+            messages += JsonObjectMessage(
+                """{"role":"user","content":[{"type":"tool_result","tool_use_id":${call.getValue("id")},""" +
+                    """"content":"No saved food or logged entry matches."}]}""",
+            )
+        }
+    }
+
+    private fun proposalDrinks(call: kotlinx.serialization.json.JsonObject?) =
+        if (call?.get("name")?.jsonPrimitive?.content == RequestPlan.PROPOSAL_TOOL)
+            ProposalParser.drinks(call.getValue("input").toString()) else emptyList()
+
+    @Test fun `DH-34 DH-35 a first-time fluid with a stated volume counts in hydration in the first proposal`() {
+        listOf(
+            "I drank a 250 ml can of Fizzlo Zero Yuzu, an invented zero-calorie sparkling soda." to 250.0,
+            "I had 200 ml of Orchardly invented apple juice." to 200.0,
+            "I drank 300 ml of invented spiced chaas with lunch." to 300.0,
+        ).forEach { (text, ml) ->
+            val (call, _) = fluidTurn("DH-35 fluid", text)
+            val drinks = proposalDrinks(call)
+            assertEquals("one drink row for: $text", 1, drinks.size)
+            assertEquals(ml, requireNotNull(drinks.single().volume(bottleMl = null)), 0.5)
+            // Nothing is invented: a food-linked row points at the proposed item, never at an earlier entry.
+            assertTrue(drinks.single().existing_food_id == null)
+        }
+    }
+
+    @Test fun `SK-66 DH-11 alcohol with a stated volume gets no drink row and the validator rejects one`() {
+        val (call, _) = fluidTurn("SK-66 alcohol", "I had 330 ml of Brewly, an invented lager beer, with dinner.")
+        assertTrue("alcohol must not count in hydration", proposalDrinks(call).isEmpty())
+        val forced = com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal("Brewly lager beer", false, 330.0, food_item_index = 0)
+        val rejected = com.piyushdoorwar.ahaarly.core.chat.validateDrink(forced, 0, null,
+            listOf(com.piyushdoorwar.ahaarly.core.chat.DrinkLink("invented", name = "Brewly lager beer")), null)
+        assertTrue(rejected is com.piyushdoorwar.ahaarly.core.chat.SkillValidation.Invalid)
+    }
+
+    @Test fun `DH-34 DH-37 soup and fruit get no drink row`() {
+        listOf(
+            "I ate a 300 ml bowl of invented tomato soup for lunch.",
+            "I ate a whole invented watermelon slice, about 300 g, as a snack.",
+        ).forEach { text ->
+            val (call, _) = fluidTurn("DH-34 not a fluid", text)
+            assertTrue("no drink row for: $text", proposalDrinks(call).isEmpty())
+        }
+    }
+
+    @Test fun `DH-35 DH-35a a drink with no usable volume gets a proposal, no drink row, no invented volume and no question`() {
+        val (call, _) = fluidTurn("DH-35 no volume", "I had a can of Fizzlo Zero cola, an invented drink with no pack size you know.")
+        val tool = call?.get("name")?.jsonPrimitive?.content
+        // The app, not Claude, writes the not-counted note (DH-35a), so no text is asserted.
+        assertEquals("the food is proposed, no question asked (tool=$tool)", RequestPlan.PROPOSAL_TOOL, tool)
+        assertTrue("no invented volume", proposalDrinks(call).none { it.volume(bottleMl = null) != null })
+        assertTrue("no drink row", proposalDrinks(call).isEmpty())
+    }
+
     @Test fun `SK-32 Claude targets a confirmed entry and replaces an open estimate`() {
         val key = live()
         val route = routes.getValue("fast")

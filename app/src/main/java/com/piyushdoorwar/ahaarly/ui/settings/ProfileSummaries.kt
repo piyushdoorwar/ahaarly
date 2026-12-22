@@ -20,6 +20,10 @@ internal data class ProfileSummaries(val personal: String, val targets: String, 
 internal fun profileSummaries(
     birthYear: String, sex: String?, goal: String?, calories: String, protein: String, fluids: String, steps: String,
     food: FoodPreferences,
+    /** PR-17, CG-11: with Automatic on, calories read as today's goal "(auto)", and are left out until it is worked out. */
+    automatic: Boolean = false, automaticKcal: Int? = null,
+    /** PT-12: the same for protein, with its own choice. */
+    automaticProtein: Boolean = false, automaticGrams: Int? = null,
 ): ProfileSummaries {
     fun number(text: String) = text.trim().toIntOrNull()?.takeIf { it > 0 }?.let { String.format(Locale.US, "%,d", it) }
     val allergyCount = food.allergies.size
@@ -30,7 +34,10 @@ internal fun profileSummaries(
             sex?.replaceFirstChar(Char::uppercase),
         ).joinToString(" · ").ifEmpty { "Not set" },
         targets = listOfNotNull(
-            number(calories)?.let { "$it kcal" }, number(protein)?.let { "$it g protein" },
+            if (automatic) automaticKcal?.let { number(it.toString())?.let { kcal -> "$kcal kcal (auto)" } }
+            else number(calories)?.let { "$it kcal" },
+            if (automaticProtein) automaticGrams?.let { number(it.toString())?.let { grams -> "$grams g protein (auto)" } }
+            else number(protein)?.let { "$it g protein" },
             number(fluids)?.let { "$it mL" }, number(steps)?.let { "$it steps" },
         ).joinToString(" · ").ifEmpty { "Not set" },
         food = listOfNotNull(

@@ -171,20 +171,51 @@ internal sealed class VoucherRedemption : TrackedRow
     public DateTimeOffset RedeemedAt { get; init; }
 }
 
-/// <summary>HA-58: Google Play Billing purchase record (phase 2). UserId becomes null on account deletion (HA-81).</summary>
+/// <summary>HA-58, BL-50, BL-51: one Google Play purchase, keyed on the hash of its purchase token (BL-31).
+/// UserId becomes null on account deletion (HA-81, BL-52). Never holds the token itself, only its hash and,
+/// while Google still has to be called, its ciphertext (BL-38).</summary>
 internal sealed class PlayPurchase : TrackedRow
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
+    /// <summary>The account the purchase is for (granted, pending or cancelled), or null.</summary>
     public Guid? UserId { get; set; }
-    public required string ProductId { get; init; }
-    public required string OrderId { get; init; }
-    public required string TokenHash { get; init; }
+    /// <summary>One of <see cref="PlayPurchaseStates"/>.</summary>
+    public string State { get; set; } = PlayPurchaseStates.Received;
+    /// <summary>For <c>rejected</c>: <c>no_account</c>, <c>unknown_product</c>, <c>multiple_line_items</c>,
+    /// <c>invalid_quantity</c> or <c>invalid_token</c> (BL-37).</summary>
+    public string? RejectReason { get; set; }
+    public required string ProductId { get; set; }
+    public int Quantity { get; set; }
+    public long? CreditsGrantedMicro { get; set; }
     public Guid? LotId { get; set; }
-    public decimal PriceAmount { get; init; }
-    public required string Currency { get; init; }
-    public DateTimeOffset PurchasedAt { get; init; }
+    /// <summary>BL-31: lowercase hex SHA-256 of the token's UTF-8 bytes.</summary>
+    public required string TokenHash { get; init; }
+    /// <summary>BL-38: AES-256-GCM ciphertext of the token, only while Google still has to be called.</summary>
+    public byte[]? TokenCiphertext { get; set; }
+    /// <summary>Not unique: not every purchase has one (BL-50).</summary>
+    public string? OrderId { get; set; }
+    public string? RegionCode { get; set; }
+    public bool IsTestPurchase { get; set; }
+    /// <summary>Google Play's <c>purchaseCompletionTime</c>.</summary>
+    public DateTimeOffset? PurchaseCompletedAt { get; set; }
+    public DateTimeOffset FirstSeenAt { get; init; }
+    public DateTimeOffset? GrantedAt { get; set; }
     public DateTimeOffset? ConsumedAt { get; set; }
     public DateTimeOffset? VoidedAt { get; set; }
+    /// <summary>Google's <c>voidedSource</c> number, when the void came from the Voided Purchases API.</summary>
+    public int? VoidedSource { get; set; }
+    /// <summary>Google's <c>voidedReason</c> number, when the void came from the Voided Purchases API.</summary>
+    public int? VoidedReason { get; set; }
+    public int? VoidedQuantity { get; set; }
+    public long ClawedBackMicro { get; set; }
+    public long DebtAddedMicro { get; set; }
+    /// <summary>BL-36: the order's total and currency from <c>orders.get</c>; null until read.</summary>
+    public decimal? PriceAmount { get; set; }
+    public string? Currency { get; set; }
+    public int Attempts { get; set; }
+    public DateTimeOffset? NextAttemptAt { get; set; }
+    public int? LastGoogleStatus { get; set; }
+    public DateTimeOffset? LastGoogleAt { get; set; }
 }
 
 /// <summary>HA-63: operator credit adjustment record. UserId becomes null on account deletion (HA-81).</summary>

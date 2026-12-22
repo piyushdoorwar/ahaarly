@@ -1106,7 +1106,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         com.piyushdoorwar.ahaarly.core.chat.SkillIssue("label_photo_unavailable", RequestPlan.LABEL_PHOTO_TOOL,
                             "no unused withheld photo remains; ask the user for the missing detail")
                     ))
-                    ChatPayload.editorReply(calls, allowIncompleteCapture = before.captureMode || withhold)?.let { candidate ->
+                    ChatPayload.editorReply(calls, allowIncompleteCapture = before.captureMode || withhold)?.let { drafted ->
+                        // MF-19: a food saved from an entry that had a linked drink arrives On.
+                        val candidate = if (before.loggedSeed?.linkedDrink == true) drafted.copy(counts_in_hydration = true) else drafted
                         // RSI-06: protect prior label facts on every packaged follow-up, not only
                         // the OCR-withheld path. Apply before validation so omitted fields are restored.
                         val protectCapture = before.captureMode && before.hasProposal &&

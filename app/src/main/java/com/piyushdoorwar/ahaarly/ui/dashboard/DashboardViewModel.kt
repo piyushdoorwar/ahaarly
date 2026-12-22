@@ -91,6 +91,16 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, DashboardHealth())
     private val _action = MutableStateFlow(DrinkAction())
     val action = _action.asStateFlow()
+    /** CG-09a: the food day whose automatic goal attempt finished, and whether its read failed. */
+    val goalAttempted = container.calorieGoal.attempted
+    val goalReadings = container.calorieGoal.readings
+
+    /** CG-09a: retry a failed read for the automatic goal; a successful read works the goal out again. */
+    fun retryCalorieGoal() {
+        viewModelScope.launch {
+            try { container.calorieGoal.recomputeAfterEdit() } catch (error: CancellationException) { throw error } catch (_: Exception) { }
+        }
+    }
 
 
     fun meals(first: LocalDate, last: LocalDate) =
@@ -250,6 +260,10 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         delay(refreshProgressRemainingMillis(SystemClock.elapsedRealtime() - startedAt))
         show(rows)
     }
+    /** DH-41: which linked Food log entries still exist, for the card's chip. */
+    suspend fun existingFoodIds(ids: Collection<String>): Set<String> =
+        ids.filterTo(mutableSetOf()) { container.database.dayDao().entry(it) != null }
+
     fun syncExisting(entries: List<DrinkEntry>) = act { container.drinks.reviewedExisting(entries) }
     fun clearError() { if (!_action.value.busy) _action.value = DrinkAction() }
 

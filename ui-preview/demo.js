@@ -120,14 +120,16 @@ const PreviewDemo = (() => {
       { id: 23, name: "Water", amount: 900, date: addDate(today, -3), time: "14:45", synced: true },
       { id: 24, name: "Water", amount: 500, date: addDate(today, -5), time: "12:15", synced: true }
     ],
-    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "", mealSlots: ["breakfast", "lunch", "snack", "dinner"] },
+    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "",
+      // 41 CG-11/CG-12/CG-16a: the demo already has a calorie target, so it starts on Fixed; weight and height are optional.
+      goal: "", strength: "", proteinMode: "fixed", calorieMode: "fixed", weightKg: "", weightSaved: "", heightCm: "", heightSaved: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "", mealSlots: ["breakfast", "lunch", "snack", "dinner"] },
     settings: { key: false, retention: "30 days", quickGlassMl:250, savePackagedFoods:true, mealPlanSuggestion:true, updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, shareSteps: false, activeCalories: false },
     drive: false, driveFiles: [], calls: [
       { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6", creditsMicro: 360000 },
       { id: 15, feature: "Barcode lookups", input: 410, output: 60, write: 0, read: 0, date: addDate(today, -1), time: "19:05", model: "Claude Sonnet 4.6", creditsMicro: 120000 },
       { id: 16, feature: "Chat titles", input: 140, output: 12, write: 0, read: 0, date: addDate(today, -1), time: "19:06", model: "Claude Sonnet 4.6", creditsMicro: 20000 },
       { id: 14, feature: "My Foods", input: 570, output: 120, write: 0, read: 0, date: addDate(today, -2), time: "11:32", model: "Claude Sonnet 4.6", creditsMicro: null }
-    ], installed: false, update: "current", askedNutrition: false
+    ], installed: false, update: "current", askedNutrition: false, calorieFixture: ""
   });
 
   const samplePhoto = "assets/demo-meal.webp";
@@ -248,6 +250,76 @@ const PreviewDemo = (() => {
     return units[unit?.toLowerCase()];
   }
 
+  // DH-36, DH-38, DH-39, IR-15: a saved food that counts in hydration adds one linked drink with a volume portion.
+  function fluidDrinkFor(saved, food, foodIndex = 0) {
+    if (!saved || saved.countsInHydration !== true || !food) return null;
+    const measure = savedMeasure(food.unit);
+    if (measure?.[0] !== "volume" || !(Number(food.amount) > 0)) return null;
+    const amount = Number(food.amount) * measure[1];
+    return amount > 0 && amount <= 100000 ? { name: food.name, amount, date: food.date, time: food.time, foodIndex } : null;
+  }
+  // DH-39: a Not set food with a volume portion starts Off and offers the switch; Remember appears once it is On.
+  function fluidCandidate(saved, food) {
+    if (!saved || saved.countsInHydration != null || !food) return null;
+    const measure = savedMeasure(food.unit);
+    return measure?.[0] === "volume" && Number(food.amount) > 0 ? Number(food.amount) * measure[1] : null;
+  }
+  // DH-36: the switch changes only the proposal's drink row, never the food.
+  function setProposalFluid(proposal, foodIndex, on, saved) {
+    const current = (proposal.drinks || []).find(d => d.foodIndex === foodIndex);
+    const stash = { ...(proposal.removedFluids || {}) };
+    const drinks = (proposal.drinks || []).filter(d => d.foodIndex !== foodIndex);
+    const food = proposal.foods[foodIndex];
+    if (!on) {
+      if (current) stash[foodIndex] = current;
+      return { ...proposal, drinks, removedFluids: stash };
+    }
+    if (current) return proposal;
+    // DH-36: Off is reversible; the removed row (or the saved food's own volume) comes back.
+    const amount = fluidCandidate(saved, food);
+    const back = stash[foodIndex] || (amount ? { name: food.name, amount, date: food.date, time: food.time, foodIndex } : null);
+    delete stash[foodIndex];
+    return { ...proposal, drinks: back ? [...drinks, back] : drinks, removedFluids: stash };
+  }
+  // OC-08: a drink linked to an earlier turn's food is its own "Added to hydration" row, never a blank turn.
+  function hydrationOutcome(drink, foodLog, today, opts = {}) {
+    const food = drink.foodEntryId == null ? null : foodLog.find(entry => entry.id === drink.foodEntryId);
+    const when = food && (food.date === drink.date ? food.time : food.date);
+    const kind = /^(edited|updated)$/.test(opts.kind) ? "updated" : opts.kind === "removed" ? "removed" : "added";
+    const title = { added: "Added to hydration", updated: "Updated drink", removed: "Removed from hydration" }[kind];
+    const verb = { added: "Added to hydration", updated: "Updated drink", removed: "Removed from hydration" }[kind];
+    return { title, item: kind === "removed" && food ? drink.name + " · " + number(drink.amount) + " mL" : drink.name + " · " + number(drink.amount) + " mL",
+      linked: kind === "removed" ? (food ? "The Food log entry stays" : null) : food ? "Linked to Food log: " + [food.name, food.meal, when].filter(Boolean).join(", ") : null,
+      description: verb + ", " + drink.name + ", " + number(drink.amount) + " millilitres" + (food ? ", linked to Food log entry " + food.name : "") };
+  }
+
+  function fluidProposal(saved, food) {
+    const drink = fluidDrinkFor(saved, food);
+    return { foods: [food], drinks: drink ? [drink] : [] };
+  }
+
+  // DH-35a: the app's own fluid test (no AI). Same small keyword lists as the native FluidNote.
+  const nonFluidWords = new Set(["alcohol", "alcoholic", "beer", "beers", "wine", "wines", "rum", "vodka", "whisky", "whiskey", "brandy",
+    "liqueur", "sake", "gin", "tequila", "sherry", "cider", "champagne", "prosecco", "cocktail", "cocktails", "mojito", "margarita",
+    "scotch", "bourbon", "lager", "ale", "stout", "mead", "toddy", "feni", "arrack", "cognac", "soup", "soups", "broth", "dal", "daal",
+    "dhal", "kadhi", "curd", "yogurt", "yoghurt", "dahi", "ice", "cream", "kulfi", "sorbet", "sambar", "rasam", "stew", "porridge"]);
+  const fluidUnits = new Set(["ml", "l", "glass", "glasses", "cup", "cups", "can", "cans", "bottle", "bottles"]);
+  const NOT_COUNTED_NOTE = "Not counted in hydration: no amount given";
+  function fluidNoteApplies(food, saved, hasDrinkRow, switchedOff) {
+    if (!food || hasDrinkRow || switchedOff) return false;
+    const words = String(food.name || "").toLowerCase().split(/[^a-z0-9]+/);
+    if (words.some(word => nonFluidWords.has(word))) return false;
+    if (saved && saved.countsInHydration === false) return false;
+    const savedOnNoVolume = saved && saved.countsInHydration === true && !fluidDrinkFor(saved, food);
+    return Boolean(savedOnNoVolume || fluidUnits.has(String(food.unit || "").toLowerCase()));
+  }
+  // DH-35a: Add amount validates as DH-10 and adds the linked drink row to the proposal.
+  function addProposalAmount(proposal, foodIndex, input) {
+    const food = proposal.foods[foodIndex];
+    if (!food || !validDrink(input)) return { reason: "Enter an amount greater than 0 and at most 100,000 mL.", proposal };
+    const drink = { name: food.name, amount: amount(input), date: food.date, time: food.time, foodIndex };
+    return { reason: "", proposal: { ...proposal, drinks: [...(proposal.drinks || []).filter(d => d.foodIndex !== foodIndex), drink] } };
+  }
   function needsSavedEquivalent(food, unit) {
     const requested = savedMeasure(unit)?.[0];
     return Boolean(requested && savedMeasure(food.unit)?.[0] !== requested &&
@@ -808,7 +880,7 @@ const PreviewDemo = (() => {
       if (!selectedFood) return { choice: { question: "Which saved " + matchingName[0].name.toLowerCase() + " did you have?", multi: false,
         savedFoodRequest: text, options: matchingName.map(food => ({ label: [food.name, food.brand, food.size, portion(food)].filter(Boolean).join(" · "), value: String(food.id) })) } };
       if (!weighed) return { savedFoodId: selectedFood.id,
-        proposal: { foods: [{ ...selectedFood, id: undefined, myFoodId:selectedFood.id, date, time, meal, source: "my_food" }], drinks: [] } };
+        proposal: fluidProposal(selectedFood, { ...selectedFood, id: undefined, myFoodId:selectedFood.id, date, time, meal, source: "my_food" }) };
     }
     const reference = weighed && (selectedFood || matchingName[0]);
     if (reference) {
@@ -823,7 +895,7 @@ const PreviewDemo = (() => {
       const ratio = Number(weighed[1]) * savedMeasure(unit)[1] / (referenceUnits * savedMeasure(referenceUnit)[1]);
       const food = scaleFood(reference, reference.amount * ratio, unit);
       return { savedFoodId: selectedFood?.id,
-        proposal: { foods: [{ ...food, id: undefined, myFoodId:reference.id, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
+        proposal: fluidProposal(reference, { ...food, id: undefined, myFoodId:reference.id, amount: Number(weighed[1]), date, time, meal, source: "my_food" }) };
     }
     const drinks = [];
     const mentionsDrink = /\b(water|drink|drank|coffee|tea|bottle)\b|mL\b/i.test(input);
@@ -873,7 +945,7 @@ const PreviewDemo = (() => {
   };
   return { celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Ahaarly.Api.Credits;
 
 internal sealed record RedeemVoucherRequest(string? Code, string? AcceptedTermsVersion = null, string? RequestId = null, Guid? VoucherId = null);
-internal sealed record AcceptTermsRequest(string? AcceptedTermsVersion);
 
 /// <summary>X-9: replays successful voucher redemption receipts on lost-response retries with the same Idempotency-Key.</summary>
 internal sealed class VoucherRedeemIdempotencyCache(TimeProvider time)
@@ -84,6 +83,8 @@ internal static class CreditsEndpoints
         group.MapGet("", GetSummaryAsync);
         group.MapPost("/vouchers/redeem", RedeemVoucherAsync);
         group.MapPost("/terms", AcceptTermsAsync);
+        // BL-30: Google Play purchases (play build).
+        group.MapPost("/play/purchases", PlayBillingEndpoints.SubmitPurchaseAsync);
     }
 
     /// <summary>HA-15, HA-24, HA-28, HA-82, UL-07: returns balance, unexpired lots, today's cap usage,
@@ -95,6 +96,10 @@ internal static class CreditsEndpoints
         ApproximateActionCostsCache approximateCache,
         HostedAiKeyStore keyStore,
         VoucherService vouchers,
+        PlayIntegritySettingsCache integritySettings,
+        PlayIntegrityServiceConfig integrityConfig,
+        PlayBillingSettingsCache billingSettings,
+        PlayBillingServiceConfig billingConfig,
         CancellationToken cancellation)
     {
         http.Response.Headers.CacheControl = "no-store";
@@ -160,6 +165,10 @@ internal static class CreditsEndpoints
 
         var currentTerms = vouchers.CurrentTermsVersion;
         var termsAccepted = string.Equals(account?.AcceptedTermsVersion, currentTerms, StringComparison.Ordinal);
+        // BL-07: what to sell (or null), the account's pending purchases, and the purchase token wait (BL-60).
+        var billing = await billingSettings.GetAsync(db, cancellation);
+        var playBilling = await PlayBillingEndpoints.SummaryAsync(db, billing, billingConfig, user, aiBlocked, cancellation);
+        var pendingPurchases = await PlayBillingEndpoints.PendingPurchasesAsync(db, user.Id, cancellation);
         var hostedAiAvailable = settings.HostedAiOn &&
             !string.IsNullOrEmpty(activeKey) &&
             !aiBlocked &&
@@ -205,6 +214,32 @@ internal static class CreditsEndpoints
                 codeLast4 = v.CodeLast4,
             }).ToArray(),
             recentRequests,
+            integrity = await IntegritySummaryAsync(db, integritySettings, integrityConfig,
+                billing.Settings.PurchaseWaitMs, cancellation),
+            playBilling,
+            pendingPurchases,
+        });
+    }
+
+    private static readonly JsonElement JsonNull = JsonDocument.Parse("null").RootElement.Clone();
+
+    /// <summary>PI-06, BL-60: <c>{cloudProjectNumber, aiWaitMs, voucherWaitMs, purchaseWaitMs}</c> while the effective
+    /// state is <c>logging</c>, otherwise an explicit JSON <c>null</c> (a null property would be omitted).</summary>
+    internal static async Task<JsonElement> IntegritySummaryAsync(
+        CatalogDb db, PlayIntegritySettingsCache settings, PlayIntegrityServiceConfig config, int purchaseWaitMs,
+        CancellationToken cancellation)
+    {
+        var active = await settings.GetAsync(db, cancellation);
+        var status = config.Status;
+        if (PlayIntegrityServiceConfig.Effective(active.Mode, status.Configured) != PlayIntegrityEffectiveState.Logging ||
+            status.CloudProjectNumber is not { } project)
+            return JsonNull;
+        return JsonSerializer.SerializeToElement(new
+        {
+            cloudProjectNumber = project,
+            aiWaitMs = active.AiWaitMs,
+            voucherWaitMs = active.VoucherWaitMs,
+            purchaseWaitMs,
         });
     }
 
@@ -213,9 +248,37 @@ internal static class CreditsEndpoints
         CatalogDb db,
         VoucherService vouchers,
         VoucherRedeemIdempotencyCache redeemIdempotency,
+        PlayIntegrityCollector integrity,
         CancellationToken cancellation)
     {
         http.Response.Headers.CacheControl = "no-store";
+        // PI-20: read the integrity headers after the session check of HA-41 and before any other check.
+        // The item is queued once the request id is known (Idempotency-Key, else the body's requestId),
+        // and on every early return, without waiting and without changing the answer.
+        var user = SessionAuthFilter.Require(http).User;
+        var headerKey = http.Request.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
+        var pendingIntegrity = integrity.Begin(http.Request.Headers, user.Id, IntegrityAction.VoucherRedeem);
+        try
+        {
+            return await RedeemVoucherCoreAsync(http, db, vouchers, redeemIdempotency, user, headerKey,
+                pendingIntegrity, cancellation);
+        }
+        finally
+        {
+            pendingIntegrity?.Submit(string.IsNullOrWhiteSpace(headerKey) ? null : headerKey);
+        }
+    }
+
+    private static async Task<IResult> RedeemVoucherCoreAsync(
+        HttpContext http,
+        CatalogDb db,
+        VoucherService vouchers,
+        VoucherRedeemIdempotencyCache redeemIdempotency,
+        UserAccount user,
+        string? headerKey,
+        PendingIntegrityCapture? pendingIntegrity,
+        CancellationToken cancellation)
+    {
         if (!http.Request.HasJsonContentType())
             return Results.Json(new { error = "unsupported_media_type" }, statusCode: StatusCodes.Status415UnsupportedMediaType);
 
@@ -235,10 +298,10 @@ internal static class CreditsEndpoints
             return Results.BadRequest(new { error = "invalid_request", message = VoucherService.GenericRedeemErrorMessage });
         }
 
-        var user = SessionAuthFilter.Require(http).User;
-        var idempotencyKey = http.Request.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
+        var idempotencyKey = headerKey;
         if (string.IsNullOrWhiteSpace(idempotencyKey))
             idempotencyKey = body?.RequestId?.Trim();
+        pendingIntegrity?.Submit(idempotencyKey);
         // HA-48: the receipt replays for the same code, or for the same waiting voucher id.
         var replayKey = body?.VoucherId is { } waitingId ? $"voucher:{waitingId:D}" : body?.Code;
         if (redeemIdempotency.TryGet(user.Id, idempotencyKey, replayKey) is { } cachedReceipt)
@@ -299,28 +362,38 @@ internal static class CreditsEndpoints
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
             bodyLimit.MaxRequestBodySize = 2048;
 
-        AcceptTermsRequest? body;
+        // BL-14: the field must be present and a string, else 400 invalid_request.
+        string? accepted;
         try
         {
-            body = await JsonSerializer.DeserializeAsync<AcceptTermsRequest>(
-                http.Request.Body,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
-                cancellation);
+            using var document = await JsonDocument.ParseAsync(http.Request.Body, cancellationToken: cancellation);
+            accepted = document.RootElement.ValueKind == JsonValueKind.Object &&
+                       document.RootElement.TryGetProperty("acceptedTermsVersion", out var field) &&
+                       field.ValueKind == JsonValueKind.String
+                ? field.GetString()
+                : null;
         }
         catch (JsonException)
         {
-            return Results.BadRequest(new { error = "invalid_terms_version" });
+            accepted = null;
         }
+        if (accepted is null)
+            return Results.BadRequest(new { error = "invalid_request" });
 
+        // BL-14: any version other than the current one is 409 terms_required with the current version.
         var current = vouchers.CurrentTermsVersion;
-        if (!string.Equals(body?.AcceptedTermsVersion?.Trim(), current, StringComparison.Ordinal))
-            return Results.BadRequest(new { error = "invalid_terms_version", currentTermsVersion = current });
+        if (!string.Equals(accepted, current, StringComparison.Ordinal))
+            return Results.Conflict(new { error = "terms_required", currentTermsVersion = current });
 
         var user = SessionAuthFilter.Require(http).User;
         await ledger.RunWithAccountLockAsync(db, user.Id, (account, now) =>
         {
-            account.AcceptedTermsVersion = current;
-            account.AcceptedTermsAt = now;
+            // Sending the same version again answers 200 and changes nothing (the first acceptance time stays).
+            if (!string.Equals(account.AcceptedTermsVersion, current, StringComparison.Ordinal))
+            {
+                account.AcceptedTermsVersion = current;
+                account.AcceptedTermsAt = now;
+            }
             return Task.FromResult(true);
         }, cancellation);
 
