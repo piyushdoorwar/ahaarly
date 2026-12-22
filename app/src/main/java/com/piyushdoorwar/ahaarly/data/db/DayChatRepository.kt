@@ -48,6 +48,7 @@ import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
 import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
+import com.piyushdoorwar.ahaarly.core.allergen.isPackaged
 import com.piyushdoorwar.ahaarly.core.proposal.activeLabelProblems
 import com.piyushdoorwar.ahaarly.core.proposal.labelProblems
 import com.piyushdoorwar.ahaarly.core.proposal.labelAssociationIssue
@@ -131,7 +132,8 @@ class DayChatRepository(
                     "Not supplied: " + missing.joinToString { NutrientCatalog[it]?.label ?: it } + ". Stored as zero.",
                 source = if (food.saved == null) "manual" else "my_food", my_food_id = food.saved?.id,
                 proposal_message_id = assistant, created_at = at, updated_at = at,
-                product_size = food.saved?.food?.size, ingredients = food.saved?.food?.ingredients)
+                product_size = food.saved?.food?.size,
+                ingredients = food.saved?.food?.let { it.ingredients ?: "".takeIf { _ -> it.isPackaged } })
         }
         val waterDrinks = if (read.complete) read.items.filterIsInstance<QuickItem.Water>().map {
             val consumedAt = it.loggedAt(foodDay, now)
@@ -979,7 +981,7 @@ class DayChatRepository(
                 else resolveEdit(item, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
             // AW-05: the photo's own text counts only for the one product it can be assigned to.
             val entry = resolvedEntry.first?.let { row ->
-                if (items.size != 1) row else row.copy(ingredients = IngredientText.join(row.ingredients, photoIngredients))
+                if (items.size != 1) row else row.copy(ingredients = IngredientText.join(row.ingredients, photoIngredients) ?: row.ingredients)
             }
             val label = item.label
             if (entry != null && label != null) {
@@ -1194,7 +1196,8 @@ class DayChatRepository(
             source = if (saved != null) "my_food" else "claude", my_food_id = ref?.id,
             proposal_message_id = messageId, created_at = now.toInstant().toEpochMilli(),
             updated_at = now.toInstant().toEpochMilli(), product_size = saved?.size ?: size,
-            ingredients = IngredientText.join(saved?.ingredients, label?.ingredients),
+            ingredients = IngredientText.join(saved?.ingredients, label?.ingredients)
+                ?: "".takeIf { label != null || saved?.isPackaged == true },
         ) to null
     }
 }

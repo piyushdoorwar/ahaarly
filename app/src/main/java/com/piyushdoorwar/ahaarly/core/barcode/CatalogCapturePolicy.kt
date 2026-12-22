@@ -57,7 +57,9 @@ internal object CatalogCapturePolicy {
             barcode = old.barcode ?: candidate.barcode,
             aliases = (old.aliases + candidate.aliases).distinct(), nutrients = values,
             source = if (old.nutrients.isEmpty()) candidate.source else old.source,
-            sourceUrl = if (old.nutrients.isEmpty()) candidate.sourceUrl else old.sourceUrl)
+            sourceUrl = if (old.nutrients.isEmpty()) candidate.sourceUrl else old.sourceUrl,
+            // AW-19: a gap is filled; a saved list is kept.
+            ingredients = old.ingredients ?: candidate.ingredients)
     }
 
     /** RSI-06: reject ambiguous photo identity before either local rules or Claude can merge packs. */
