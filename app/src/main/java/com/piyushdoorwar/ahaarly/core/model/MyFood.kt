@@ -30,6 +30,10 @@ data class MyFood(
     val barcode: String? = null,
     val source: MyFoodSource = MyFoodSource.UNKNOWN,
     val sourceUrl: String? = null,
+    /** MF-19: Counts in hydration. On, Off, or Not set (null); never changes nutrients. */
+    val counts_in_hydration: Boolean? = null,
+    /** AW-13: the printed ingredients and allergen statements, up to 5,000 characters. Text only, never a verdict. */
+    val ingredients: String? = null,
 ) {
     fun issues(): List<String> = buildList {
         if (name.isNullOrBlank()) add("Name")
@@ -76,6 +80,28 @@ data class MyFood(
 
     fun supportsEquivalent(requested: ServingMeasure): Boolean = measure(unit).group == requested.group ||
         (equivalent_amount.positive() && measure(equivalent_unit).group == requested.group)
+
+    /**
+     * DH-38: the volume in mL of [amount] [reportedUnit] of this food, or null when it has no volume portion
+     * (a weight-only food adds no drink row and no guess).
+     */
+    fun volumeMl(amount: Double, reportedUnit: String): Double? {
+        if (!amount.positive() || reportedUnit.isBlank()) return null
+        val intake = measure(reportedUnit)
+        if (intake.group == "volume") return (amount * intake.factor).takeIf { it.isFinite() && it > 0 }
+        val reference = when {
+            measure(unit).group == "volume" && portion.positive() -> requireNotNull(portion) * measure(unit).factor
+            equivalent_amount.positive() && measure(equivalent_unit).group == "volume" ->
+                requireNotNull(equivalent_amount) * measure(equivalent_unit).factor
+            else -> return null
+        }
+        val ratio = portionRatio(amount, reportedUnit) ?: return null
+        return (ratio * reference).takeIf { it.isFinite() && it > 0 }
+    }
+
+    /** DH-38: a volume portion exists (reference in mL or L, or a volume equivalent). */
+    val hasVolumePortion: Boolean get() = (measure(unit).group == "volume" && portion.positive()) ||
+        (equivalent_amount.positive() && measure(equivalent_unit).group == "volume")
 
     fun scale(amount: Double, reportedUnit: String): Map<String, Double>? {
         val ratio = portionRatio(amount, reportedUnit) ?: return null
@@ -170,7 +196,8 @@ object MyFoodMatcher {
     fun contextLine(ref: FoodReference): String {
         val food = ref.food
         val equivalent = if (food.equivalent_amount != null) " = ${food.equivalent_amount} ${food.equivalent_unit}" else ""
-        return listOf(ref(ref.id), food.label, food.claudeServing + equivalent, food.aliases.joinToString(", "))
+        val fluid = when (food.counts_in_hydration) { true -> "counts in hydration"; false -> "not counted in hydration"; null -> "" }
+        return listOf(ref(ref.id), food.label, food.claudeServing + equivalent, food.aliases.joinToString(", "), fluid)
             .filter(String::isNotBlank).joinToString(" | ")
     }
 

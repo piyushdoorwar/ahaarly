@@ -6,8 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -61,7 +62,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -124,52 +124,51 @@ fun DayTotals(rows: List<FoodEntry>, modifier: Modifier = Modifier) {
     val shares = summary.macroShares
     Column(modifier.fillMaxWidth().background(colors.background)) {
         Column(Modifier.padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-            // NV-09, TS-03: four top-aligned columns, label above value; large text scrolls sideways.
-            val scrolls = LocalDensity.current.fontScale > 1f
+            // NV-09, TS-03, TS-05: four top-aligned columns that always span the width; the row scrolls
+            // sideways only when the figures do not fit, whatever the text scale.
             val valueStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
-            Row(if (scrolls) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (scrolls) AhaarlySpacing.l else AhaarlySpacing.s),
-                verticalAlignment = Alignment.Top) {
-                val kcal = Numbers.text(summary.kcal, "kcal")
-                // LK-68: after a save the figures count up from the old totals to the new ones.
-                val shownKcal = Numbers.text(countUp(summary.kcal), "kcal")
-                Column(
-                    (if (scrolls) Modifier else Modifier.weight(1.4f)).clearAndSetSemantics {
-                        contentDescription = "Calories $kcal kcal"
-                    },
-                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
-                ) {
-                    Text("Calories", color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-                    // LK-55: the calorie figure leads the strip in titleMedium. TS-05: no target here.
-                    Text(shownKcal, color = colors.ink, maxLines = 1, softWrap = false,
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
-                }
-                // TS-05: protein, carbs and fat are always equal-width columns. When the row scrolls they
-                // share the width of the widest, so the gaps between them stay even.
-                @Composable
-                fun RowScope.MacroColumns(columnModifier: Modifier) {
-                    listOf("Protein", "Carbs", "Fat").forEachIndexed { index, label ->
-                        val value = Numbers.withUnit(amounts[index], "g")
-                        val shownValue = Numbers.withUnit(countUp(amounts[index]), "g")
-                        Column(
-                            columnModifier.clearAndSetSemantics {
-                                contentDescription = "$label ${value.removeSuffix(" g")} grams"
-                            },
-                            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(8.dp).background(series[index], CircleShape))
-                                Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val viewport = constraints.maxWidth
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    Layout(content = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.Top) {
+                            val kcal = Numbers.text(summary.kcal, "kcal")
+                            // LK-68: after a save the figures count up from the old totals to the new ones.
+                            val shownKcal = Numbers.text(countUp(summary.kcal), "kcal")
+                            Column(
+                                Modifier.weight(1.4f).clearAndSetSemantics { contentDescription = "Calories $kcal kcal" },
+                                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
+                            ) {
+                                Text("Calories", color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                                // LK-55: the calorie figure leads the strip in titleMedium. TS-05: no target here.
+                                Text(shownKcal, color = colors.ink, maxLines = 1, softWrap = false,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                             }
-                            Text(shownValue, color = colors.ink, maxLines = 1, softWrap = false, style = valueStyle)
+                            // TS-05: protein, carbs and fat are always equal-width columns.
+                            listOf("Protein", "Carbs", "Fat").forEachIndexed { index, label ->
+                                val value = Numbers.withUnit(amounts[index], "g")
+                                val shownValue = Numbers.withUnit(countUp(amounts[index]), "g")
+                                Column(
+                                    Modifier.weight(1f).clearAndSetSemantics {
+                                        contentDescription = "$label ${value.removeSuffix(" g")} grams"
+                                    },
+                                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(8.dp).background(series[index], CircleShape))
+                                        Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                                    }
+                                    Text(shownValue, color = colors.ink, maxLines = 1, softWrap = false, style = valueStyle)
+                                }
+                            }
                         }
+                    }) { measurables, incoming ->
+                        // Fit: exactly the viewport. Overflow: the natural width, so the scroll row moves.
+                        val row = measurables.single()
+                        val width = maxOf(viewport, row.maxIntrinsicWidth(incoming.maxHeight.coerceAtMost(10_000)))
+                        val placeable = row.measure(Constraints.fixedWidth(width))
+                        layout(width, placeable.height) { placeable.place(0, 0) }
                     }
-                }
-                if (scrolls) {
-                    Row(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
-                        verticalAlignment = Alignment.Top) { MacroColumns(Modifier.weight(1f)) }
-                } else {
-                    MacroColumns(Modifier.weight(1f))
                 }
             }
             // LK-68: the macro bar segments grow to their new widths with the figures.
@@ -202,6 +201,7 @@ fun ProposalCard(
     foodDay: LocalDate? = null,
     photo: java.io.File? = null,
     entering: Boolean = false,
+    fluid: FluidControls? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     // LK-68: a new card grows open from the status line, and its first five rows fade in 30ms apart.
@@ -276,6 +276,8 @@ fun ProposalCard(
                     }
                     row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                 }
+                if (fluid != null && resolution == null) FluidLine(row, drinks.firstOrNull { it.foodEntryId == row.id }, enabled, fluid,
+                    onEditDrink, Modifier.padding(horizontal = AhaarlySpacing.m))
                 val hasPackagedLine = if (resolution == null) packagedLine?.invoke(row, enabled) == true else false
                 if (resolution == null && !hasPackagedLine) barcodeNudge?.invoke(row, enabled)
                 if (onSaveFood != null && resolution == null && !hasPackagedLine && row.source != "my_food") {
@@ -288,7 +290,9 @@ fun ProposalCard(
                 }
                 HorizontalDivider(color = colors.border)
             }
-            drinks.forEachIndexed { index, row ->
+            val shownUnderFood = if (fluid == null || resolution != null) emptySet()
+                else drinks.mapNotNull { it.foodEntryId }.filter { id -> rows.any { it.id == id } }.toSet()
+            drinks.filter { it.foodEntryId !in shownUnderFood }.forEachIndexed { index, row ->
                 // Drink-only review is an icon-led list; mixed food/drink review retains table rules.
                 if (rows.isEmpty()) BetweenRowsDivider(index, startInset = AhaarlySpacing.m + listRowTextInset(20.dp, AhaarlySpacing.s))
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = "Edit ${row.label}") {
@@ -338,6 +342,7 @@ fun ReviewSheet(
     saving: Boolean = false,
     saveError: String? = null,
     blockedReason: String? = null,
+    fluid: FluidControls? = null,
 ) {
     var attemptedSave by remember { mutableStateOf(false) }
     val colors = LocalAhaarlyColors.current
@@ -427,10 +432,16 @@ fun ReviewSheet(
                         }
                     }
                 }
-                if (drinks.isNotEmpty() || revisedDrinks.isNotEmpty()) item {
+                if (fluid != null && editOriginals.isEmpty()) items(rows.filter { row ->
+                    row.id in fluid.candidates || row.id in fluid.restorable || row.id in fluid.noAmount || drinks.any { it.foodEntryId == row.id } }, key = { "fluid:" + it.id }) { row ->
+                    Text(row.name, color = colors.body, style = MaterialTheme.typography.labelLarge)
+                    FluidLine(row, drinks.firstOrNull { it.foodEntryId == row.id }, !saving, fluid, onEditDrink)
+                }
+                val standalone = if (fluid != null && editOriginals.isEmpty()) drinks.filter { d -> rows.none { it.id == d.foodEntryId } } else drinks
+                if (standalone.isNotEmpty() || revisedDrinks.isNotEmpty()) item {
                     Text(if (hydrationSync) "Drinks · Sync to Health Connect" else "Drinks · Save to Ahaarly",
                         style = MaterialTheme.typography.titleSmall)
-                    (drinks + revisedDrinks).forEach { row ->
+                    (standalone + revisedDrinks).forEach { row ->
                         val summary = "${row.label} · ${d(row.volumeMl, "mL")} mL"
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                             Icon(painterResource(AppIcons.drink), null, Modifier.size(18.dp), tint = colors.muted)
@@ -675,3 +686,76 @@ internal fun foodEntryEditReason(
 }
 
 private fun String.nonNegative() = trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+
+
+/**
+ * DH-36, DH-39: what the review needs to show and change one food's Count in hydration switch.
+ * [candidates] maps a proposed food to the mL a Not set saved food would add; [remembered] holds the foods
+ * whose Remember for this food box is checked (default checked once the switch is turned On).
+ */
+data class FluidControls(
+    val candidates: Map<String, Double> = emptyMap(),
+    /** DH-36: the volume of a drink row the user switched Off, so Off can be undone. */
+    val restorable: Map<String, Double> = emptyMap(),
+    val remembered: Set<String> = emptySet(),
+    /** DH-35a: foods that look like fluids but have no drink row; they show the note and Add amount. */
+    val noAmount: Set<String> = emptySet(),
+    val onAddAmount: (FoodEntry) -> Unit = {},
+    val onSet: (FoodEntry, DrinkEntry?, Boolean) -> Unit,
+    val onRemember: (String, Boolean) -> Unit,
+)
+
+internal fun fluidSwitchDescription(ml: Double, on: Boolean): String =
+    "Count in hydration, ${d(ml, "mL")} millilitres, ${if (on) "on" else "off"}"
+
+/** DH-36: one muted line under the item and a 48dp switch; Off removes only the drink row. */
+@Composable
+internal fun FluidLine(
+    food: FoodEntry, drink: DrinkEntry?, enabled: Boolean, controls: FluidControls,
+    onEditDrink: ((DrinkEntry) -> Unit)?, modifier: Modifier = Modifier,
+) {
+    val colors = LocalAhaarlyColors.current
+    val ml = drink?.volumeMl ?: controls.candidates[food.id] ?: controls.restorable[food.id]
+    if (ml == null) {
+        if (food.id in controls.noAmount) NoAmountNote(food, enabled, controls, modifier)
+        return
+    }
+    val on = drink != null
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {
+            contentDescription = fluidSwitchDescription(ml, on)
+        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            Text("Counts in hydration: ${d(ml, "mL")} mL", Modifier.weight(1f).then(
+                if (drink != null && onEditDrink != null) Modifier.clickable(enabled = enabled, role = Role.Button,
+                    onClickLabel = "Edit ${drink.label} volume") { onEditDrink(drink) } else Modifier),
+                color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
+            Switch(checked = on, enabled = enabled, onCheckedChange = { controls.onSet(food, drink, it) },
+                modifier = Modifier.clearAndSetSemantics { })
+        }
+        if (on && food.id in controls.candidates) {
+            val remember = food.id in controls.remembered
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Checkbox) {
+                controls.onRemember(food.id, !remember)
+            }, verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(checked = remember, onCheckedChange = null, enabled = enabled)
+                Text("Remember for this food", Modifier.padding(start = AhaarlySpacing.s),
+                    color = colors.muted, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+/** DH-35a: the app's own note, with a 48dp Add amount button; it never blocks Apply. */
+@Composable
+private fun NoAmountNote(food: FoodEntry, enabled: Boolean, controls: FluidControls, modifier: Modifier) {
+    val colors = LocalAhaarlyColors.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        Text(com.piyushdoorwar.ahaarly.core.chat.FLUID_NOTE, Modifier.weight(1f), color = colors.muted,
+            style = MaterialTheme.typography.labelMedium)
+        TextButton(enabled = enabled, onClick = { controls.onAddAmount(food) },
+            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Add amount to count in hydration" }) {
+            Text("Add amount")
+        }
+    }
+}

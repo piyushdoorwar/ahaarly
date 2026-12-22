@@ -23,6 +23,32 @@ Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
   (`fun ``CL-06 rejects negative macros``()`).
 - Open questions go in `spec/open-questions.md`, not in code comments.
 
+## Roles: product owner, developer, tester
+
+A feature goes through three roles, each its own session or subagent, so that no role
+checks its own work. Definitions are in [.claude/agents/](.claude/agents/).
+
+| Role | Owns | Never |
+|---|---|---|
+| **Product owner** ([product-owner](.claude/agents/product-owner.md)) | The spec. Researches comparable apps, user behaviour and UX; finds gaps and edge cases from the user's side; writes each feature as requirement IDs with acceptance criteria, defaults (each one stated so the operator can overrule it), open questions and the Terms impact. Commits `spec: ...` first. | Writes code or tests |
+| **Developer** ([developer](.claude/agents/developer.md)) | The build, from the spec alone: Android, UI preview, backend. Security checks, ARCH-01 diagrams, code-level unit tests naming the IDs. Small commits to `main`. | Changes behaviour the spec does not describe; edits the spec without the product owner |
+| **Tester** ([tester](.claude/agents/tester.md)) | Testing from the user's side, from the spec and its acceptance criteria only: black-box tests, the UI preview, edge cases. Reports failures and uncovered cases. | Reads the developer's diff, commits, or implementation bodies (public names and signatures only, to call them); fixes anything |
+
+Flow: product owner spec commit, then developer commits, then tester report. A tester
+failure goes back to the developer (code bug) or the product owner (spec gap); a fix that
+changes behaviour goes through the spec again.
+
+**Proportional.** A feature or behaviour change uses all three roles. A small change (copy,
+a colour token, a one-line fix, a dependency bump, docs) skips the product owner and tester:
+the developer updates the spec line if one is affected and commits.
+
+**Per-commit check (light, a few minutes).** Before each push: the public guard, the unit
+tests for the touched area (`./gradlew testSiteDebugUnitTest --tests '*Area*'`, or
+`node --test ui-preview/<area>.test.js`), and a look that the commit matches its spec IDs.
+CI on `main` runs the full suite after the push; a red CI on `main` is fixed before the next
+feature starts, unless it is a known failure already recorded in the report. The release
+keeps the heavy gate: RL-21 preflight, the live Claude check and the Terms review.
+
 ## Hard rules
 
 - **Architecture diagrams must stay current (ARCH-01).** Before implementing a change,

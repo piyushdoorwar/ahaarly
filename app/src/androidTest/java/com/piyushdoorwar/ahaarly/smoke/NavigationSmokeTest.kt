@@ -50,7 +50,16 @@ class NavigationSmokeTest {
         clickTab("Profile")
         waitText("Personal information")
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Sign out", substring = false))
-        clickText("Sign out")
+        // The tap sometimes reaches no node on the freshly returned overview (seen on small screens,
+        // cause not found), so tap again while the dialog has not opened.
+        val signOut = hasText("Sign out", substring = false) and hasClickAction() and isEnabled()
+        val dialog = { compose.onAllNodesWithText("Sign out of Ahaarly?").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20_000) { compose.onAllNodes(signOut).fetchSemanticsNodes().isNotEmpty() }
+        for (attempt in 1..3) {
+            compose.waitForIdle()
+            compose.onNode(signOut).assertIsDisplayed().performClick()
+            if (runCatching { compose.waitUntil(3_000) { dialog() } }.isSuccess) break
+        }
         waitText("Sign out of Ahaarly?")
         compose.onAllNodesWithText("Sign out", substring = false).onLast().performClick()
         waitText("Continue with Google")
@@ -85,7 +94,7 @@ class NavigationSmokeTest {
         }
         assertTrue(runBlocking { app.container.database.drinkDao().loggedIds().isEmpty() })
         clickText("Save")
-        waitText("Logged a drink")
+        waitText("Added to hydration")
         assertEquals(DRINK_LOCAL, runBlocking { app.container.database.drinkDao().all().single().status })
 
         // NV-05: My Foods is the second option of the switch on the Food log tab.

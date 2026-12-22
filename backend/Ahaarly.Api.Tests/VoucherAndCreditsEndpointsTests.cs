@@ -254,6 +254,51 @@ public sealed partial class VoucherAndCreditsEndpointsTests
     }
 
     [Fact]
+    public async Task BL_14_terms_acceptance_current_version_200_twice_old_version_409_missing_field_400()
+    {
+        var (origin, issuer, clock) = await CreateHarnessAsync();
+        await using var disposeOrigin = origin;
+        using var authClient = origin.Factory.CreateClient();
+        var bearer = await origin.SignInAsync(authClient, issuer, "terms-u", "terms@example.com");
+        using var client = AuthenticatedClient(origin, bearer);
+
+        // Missing field, a field that is not a string, and a body that is not an object: 400 invalid_request.
+        foreach (var body in new object[] { new { }, new { acceptedTermsVersion = 20261216 }, new { acceptedTermsVersion = (string?)null }, new[] { "2026-12-16" } })
+        {
+            using var bad = await client.PostAsJsonAsync("/api/credits/terms", body);
+            Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+            Assert.Equal("invalid_request", (await bad.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        }
+
+        // Another version: 409 terms_required with the current one; nothing is recorded.
+        using (var old = await client.PostAsJsonAsync("/api/credits/terms", new { acceptedTermsVersion = "2026-12-01" }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, old.StatusCode);
+            var json = await old.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("terms_required", json.GetProperty("error").GetString());
+            Assert.Equal("2026-12-16", json.GetProperty("currentTermsVersion").GetString());
+        }
+        Assert.False((await client.GetFromJsonAsync<JsonElement>("/api/credits")).GetProperty("termsAccepted").GetBoolean());
+
+        // The current version: 200, recorded; sent again later: 200 and the first acceptance time stays.
+        using (var first = await client.PostAsJsonAsync("/api/credits/terms", new { acceptedTermsVersion = "2026-12-16" }))
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        DateTimeOffset? acceptedAt;
+        using (var scope = origin.Factory.Services.CreateScope())
+            acceptedAt = (await scope.ServiceProvider.GetRequiredService<CatalogDb>().AccountCredits.AsNoTracking().SingleAsync()).AcceptedTermsAt;
+        Assert.NotNull(acceptedAt);
+        clock.Current = clock.Current.AddMinutes(5);
+        using (var again = await client.PostAsJsonAsync("/api/credits/terms", new { acceptedTermsVersion = "2026-12-16" }))
+            Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var account = await scope.ServiceProvider.GetRequiredService<CatalogDb>().AccountCredits.AsNoTracking().SingleAsync();
+            Assert.Equal(("2026-12-16", acceptedAt), (account.AcceptedTermsVersion, account.AcceptedTermsAt));
+        }
+        Assert.True((await client.GetFromJsonAsync<JsonElement>("/api/credits")).GetProperty("termsAccepted").GetBoolean());
+    }
+
+    [Fact]
     public async Task HA_15_HA_24_UL_07_credits_summary_returns_lots_models_30_day_averages_and_recent_charges()
     {
         var (origin, issuer, clock) = await CreateHarnessAsync();

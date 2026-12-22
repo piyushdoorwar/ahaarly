@@ -90,7 +90,7 @@ internal fun FoodEntry.loggedFoodSeed(sourceText: List<String>, actionId: String
         volume != null -> eaten.copy(equivalent_amount = volume, equivalent_unit = "mL")
         else -> eaten
     }
-    return LoggedFoodSeed(portion, sourceText, actionId)
+    return LoggedFoodSeed(portion, sourceText, actionId, linkedDrink = volume != null)
 }
 
 internal fun LoggedFoodSeed.prompt(includeSource: Boolean = true): String = buildString {

@@ -1,4 +1,7 @@
 import java.time.Month
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -154,6 +157,40 @@ androidComponents {
     }
 }
 
+// PI-01, BL-01: only the Play build links Play Integrity and the Play Billing Library. CI runs this
+// check with the unit tests.
+tasks.register("checkPlayIntegrityClasspath") {
+    group = "verification"
+    description = "PI-01, BL-01: siteRelease has no com.google.android.play:integrity or com.android.billingclient; playRelease has both."
+    val siteRoot = configurations.named("siteReleaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
+    val playRoot = configurations.named("playReleaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
+    doLast {
+        fun modules(root: ResolvedComponentResult): Set<String> {
+            val seen = mutableSetOf<ResolvedComponentResult>()
+            val found = mutableSetOf<String>()
+            val queue = ArrayDeque(listOf(root))
+            while (queue.isNotEmpty()) {
+                val component = queue.removeFirst()
+                if (!seen.add(component)) continue
+                (component.id as? ModuleComponentIdentifier)?.let { found += "${it.group}:${it.module}" }
+                component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { queue += it.selected }
+            }
+            return found
+        }
+        val site = modules(siteRoot.get())
+        val play = modules(playRoot.get())
+        val integrity = "com.google.android.play:integrity"
+        check(integrity !in site) { "PI-01: the siteRelease runtime classpath must not have $integrity" }
+        check(integrity in play) { "PI-01: the playRelease runtime classpath must have $integrity" }
+        // BL-01: no module of the billing group in the site APK (billing, billing-ktx or anything they pull in).
+        val billing = "com.android.billingclient:billing"
+        check(site.none { it.startsWith("com.android.billingclient:") }) {
+            "BL-01: the siteRelease runtime classpath must not have com.android.billingclient"
+        }
+        check(billing in play) { "BL-01: the playRelease runtime classpath must have $billing" }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -200,6 +237,10 @@ dependencies {
     "playImplementation"(libs.gms.mlkit.text.devanagari)
     // UP-13: Play in-app updates in the Play AAB only; the site APK carries none of it.
     "playImplementation"(libs.play.app.update)
+    // PI-01: Play Integrity standard requests in the Play AAB only; the site APK carries none of it.
+    "playImplementation"(libs.play.integrity)
+    // BL-01: Google Play Billing in the Play AAB only; the site APK carries none of it.
+    "playImplementation"(libs.play.billing)
     implementation(libs.google.play.auth)
     implementation(libs.work.runtime)
 

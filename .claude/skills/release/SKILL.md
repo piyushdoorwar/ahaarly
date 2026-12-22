@@ -143,6 +143,25 @@ On failure: fix it under step 3's rules, push, and run the whole preflight again
 start. A live check that skipped or ran no tests is a failure. Never tag without a passing
 preflight on the exact commit being tagged.
 
+**Exception: the live check alone (operator approval, 2026-12-21).** If steps 1 to 4 of the
+preflight passed and only the final CL-05f live Claude check failed because of an
+Anthropic or network error (a connection failure, timeout, 429, 5xx or overloaded response,
+not an assertion about Claude's output), rerun just that check instead of the whole
+preflight:
+
+```bash
+set -a; . ./.env.local; set +a
+scripts/live_claude_check.sh KEY_ENV_VAR
+```
+
+This is safe only while nothing changed. Before rerunning, confirm the tree is clean and
+`HEAD` is the same sha the earlier steps passed for and equals `origin/main`. Read the
+failure message in `app/build/test-results/testSiteDebugUnitTest/*LiveClaudeContractTest.xml`
+first and tell the operator what it was. The rerun must end with
+`CL-05f guard: live tests ran and passed.`; a run that skipped or ran no tests is still a
+failure. A failed assertion about the output, a schema or tool-definition problem, or any
+code, spec or Terms change means the whole preflight runs again from the start.
+
 ## 6. Tag and push
 
 Before tagging, check `git rev-parse HEAD` equals the sha the preflight passed for and

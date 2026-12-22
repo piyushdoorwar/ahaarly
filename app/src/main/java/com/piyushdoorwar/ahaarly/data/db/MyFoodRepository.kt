@@ -26,7 +26,8 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
         require(food.issues().isEmpty())
         val existing = food.barcode?.let { findByBarcode(it) }
         require(existing == null || existing.id == id) { "This barcode is already in My Foods." }
-        if (id != null && snapshot().firstOrNull { it.id == id }?.food != food)
+        // MF-19: the hydration attribute is not part of a shared product draft.
+        if (id != null && snapshot().firstOrNull { it.id == id }?.food?.copy(counts_in_hydration = null) != food.copy(counts_in_hydration = null))
             database.myFoodCatalog().delete(id)
         dao.saveFood(StoredFood(id ?: RecordIds.new(), Json.encodeToString(food), System.currentTimeMillis()))
     }

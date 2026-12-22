@@ -32,6 +32,11 @@ class AuthCoreTest {
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/v1/products/01234567890128"))
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits"))
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/vouchers/redeem"))
+        // BL-14, BL-17: Terms acceptance before a purchase, and the purchase send.
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/terms"))
+        assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/play/purchases"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/play/purchases/other"))
+        assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/play/rtdn"))
         assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/other"))
         assertFalse(AuthUrls.isAllowedApiUrl("https://ahaarly.com/api/credits/vouchers/redeem/other"))
         assertFalse(AuthUrls.isAllowedApiUrl("http://ahaarly.com/api/v1/auth/google"))
@@ -158,5 +163,42 @@ class AuthCoreTest {
         assertEquals(1850, outbound.profile?.calorieTarget)
         assertEquals(3000, outbound.profile?.fluidsTarget)
         assertEquals(listOf(AuthConfig.NOTICE_NUTRITION_PROMPT), outbound.seenNotices)
+    }
+
+    @Test fun `CG-20 profile sync payload has no weight, height, mode or automatic value`() {
+        val about = AboutMe(birthYear = 1996, sex = "male", goal = "lose", calorieTarget = 2100,
+            calorieMode = "automatic", weightKg = 75.4, weightSavedAt = 1_700_000_000_000, heightCm = 175.5,
+            heightSavedAt = 1_700_000_000_000)
+        val outbound = AuthPolicy.toUpdatePayload("Asha", about, fluidsTarget = 2500, stepsTarget = 8000, seenNotices = emptySet())
+        val json = kotlinx.serialization.json.Json.encodeToString(outbound)
+        listOf("weight", "height", "75.4", "175.5", "automatic", "mode", "1940").forEach {
+            assertFalse(it, json.contains(it, ignoreCase = true))
+        }
+        assertEquals(2100, outbound.profile?.calorieTarget)
+    }
+
+    @Test fun `CG-20 hydration keeps the local mode, weight and height and today's automatic goal`() {
+        val remote = RemoteUserSummary(id = "u1", email = "a@example.com", displayName = "Asha",
+            profile = RemoteProfilePayload(calorieTarget = 2000, sex = "female"))
+        val local = HydratedLocalProfile("", AboutMe(calorieMode = "automatic", weightKg = 60.0, weightSavedAt = 5, heightCm = 160.0),
+            DailyTargets(calories = 1560, caloriesAutomatic = true), nutritionPromptSeen = false)
+        val merged = AuthPolicy.mergeRemoteIntoLocal(local, remote)
+        assertEquals("automatic", merged.aboutMe.calorieMode)
+        assertEquals(60.0, merged.aboutMe.weightKg!!, 0.0)
+        assertEquals(160.0, merged.aboutMe.heightCm!!, 0.0)
+        assertEquals(2000, merged.aboutMe.calorieTarget)
+        assertEquals(DailyTargets(calories = 1560, caloriesAutomatic = true), merged.targets)
+    }
+
+    @Test fun `CG-12 hydration on a fresh install with a remote target stays Fixed with that number`() {
+        val remote = RemoteUserSummary(id = "u1", email = "a@example.com", displayName = "Asha",
+            profile = RemoteProfilePayload(calorieTarget = 2000))
+        val merged = AuthPolicy.mergeRemoteIntoLocal(HydratedLocalProfile("", AboutMe(), DailyTargets(), false), remote)
+        assertEquals("fixed", merged.aboutMe.mode)
+        assertEquals(DailyTargets(calories = 2000), merged.targets)
+        val none = AuthPolicy.mergeRemoteIntoLocal(HydratedLocalProfile("", AboutMe(), DailyTargets(), false),
+            remote.copy(profile = RemoteProfilePayload()))
+        assertEquals("automatic", none.aboutMe.mode)
+        assertNull(none.targets.calories)
     }
 }

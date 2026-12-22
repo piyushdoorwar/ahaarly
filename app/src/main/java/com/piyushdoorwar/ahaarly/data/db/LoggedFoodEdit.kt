@@ -40,7 +40,7 @@ internal fun FoodEntry.applyLoggedEdit(proposed: FoodEntry): FoodEntry = copy(
 )
 
 internal fun FoodEntry.confirmedEdit(proposed: FoodEntry, now: Long): FoodEntry = applyLoggedEdit(proposed).copy(
-    status = "confirmed", hc_version = hc_version + 1, sync_error = null, updated_at = now,
+    status = "confirmed", ingredients = null, hc_version = hc_version + 1, sync_error = null, updated_at = now,
 )
 
 internal fun validateLoggedEdit(original: FoodEntry, proposed: FoodEntry, index: Int, userText: String): List<String> {

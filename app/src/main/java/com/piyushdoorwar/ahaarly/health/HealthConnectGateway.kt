@@ -19,6 +19,7 @@ import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
+import com.piyushdoorwar.ahaarly.core.goal.Reading
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import java.time.LocalDate
 import java.time.Period
@@ -195,6 +196,48 @@ class HealthConnectGateway(
             }
         }
     }
+
+    /**
+     * CG-02, CG-17: the newest weight (kg) or height (cm) readings before [until], newest first, from any app.
+     * Foreground only (HC-17). An out-of-range newest reading is skipped by the caller for the next one.
+     */
+    suspend fun recentReadings(kind: HealthKind, until: Instant, limit: Int = 20): List<Reading> =
+        observeHc(write = false, kind = kind.key) {
+            when (kind) {
+                HealthKind.WEIGHT -> client.readRecords(ReadRecordsRequest(WeightRecord::class, TimeRangeFilter.before(until),
+                    ascendingOrder = false, pageSize = limit)).records.map { Reading(it.weight.inKilograms, it.time.toEpochMilli(), it.zoneOffset?.totalSeconds) }
+                HealthKind.HEIGHT -> client.readRecords(ReadRecordsRequest(HeightRecord::class, TimeRangeFilter.before(until),
+                    ascendingOrder = false, pageSize = limit)).records.map { Reading(it.height.inMeters * 100, it.time.toEpochMilli(), it.zoneOffset?.totalSeconds) }
+                HealthKind.STEPS, HealthKind.ACTIVE_CALORIES -> throw IllegalArgumentException("Not a body measurement")
+            }
+        }
+
+    /**
+     * CG-06: Health Connect's per-food-day aggregate (DC-03 04:00 bounds, its overlap handling across apps)
+     * of active kilocalories or steps for [days]. A day with no bucket or no value is left out. Foreground only.
+     */
+    suspend fun dailyActivity(kind: HealthKind, days: ClosedRange<LocalDate>, zone: ZoneId): Map<LocalDate, Double> =
+        observeHc(write = false, kind = kind.key) {
+            val metric = when (kind) {
+                HealthKind.STEPS -> StepsRecord.COUNT_TOTAL
+                HealthKind.ACTIVE_CALORIES -> ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
+                HealthKind.WEIGHT, HealthKind.HEIGHT -> throw IllegalArgumentException("Not an activity aggregate")
+            }
+            client.aggregateGroupByPeriod(
+                AggregateGroupByPeriodRequest(
+                    metrics = setOf(metric),
+                    timeRangeFilter = TimeRangeFilter.between(
+                        DayBoundary.startOf(days.start, zone).toLocalDateTime(),
+                        DayBoundary.endExclusive(days.endInclusive, zone).toLocalDateTime(),
+                    ),
+                    timeRangeSlicer = Period.ofDays(1),
+                ),
+            ).mapNotNull { bucket ->
+                val value = if (kind == HealthKind.STEPS) bucket.result[StepsRecord.COUNT_TOTAL]?.toDouble()
+                else bucket.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                value?.let { bucket.startTime.toLocalDate() to it }
+            }.toMap()
+        }
 
     private suspend fun <T : Record> records(type: KClass<T>, start: Instant, end: Instant): List<T> {
         val out = mutableListOf<T>()

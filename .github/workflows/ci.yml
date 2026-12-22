@@ -76,7 +76,7 @@ jobs:
         # Evidence must be from tests executed for this run, not restored test reports.
         run: |
           rm -rf app/build/test-results/testSiteDebugUnitTest app/build/test-results/testPlayDebugUnitTest
-          ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+          ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest checkPlayIntegrityClasspath
       - name: Stage isolated Android engineering fixture reports (RSI-06/08/11)
         run: |
           set -eu

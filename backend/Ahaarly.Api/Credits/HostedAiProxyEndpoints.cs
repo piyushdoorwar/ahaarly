@@ -119,10 +119,16 @@ internal static partial class HostedAiProxyEndpoints
         HostedAiProxyOptions proxyOptions,
         IServiceScopeFactory scopes,
         TelemetryReporter telemetry,
+        PlayIntegrityCollector integrity,
         CancellationToken cancellation)
     {
         http.Response.Headers.CacheControl = "no-store";
         var user = SessionAuthFilter.Require(http).User;
+
+        // PI-20: after the session and account check, before every other check. Queues without waiting,
+        // adds no database or network call, and never changes the answer. The integrity headers are not
+        // forwarded: HostedUpstreamRequest carries only the body, key, version and allowlisted betas.
+        integrity.Capture(http.Request.Headers, user.Id, IntegrityAction.AiRequest, SingleHeader(http.Request, RequestIdHeader));
 
         // HA-17 / PB-10: per-account AI rate limit in addition to general AccountRateLimit.
         using var aiLease = aiRateLimit.Acquire(user.Id);

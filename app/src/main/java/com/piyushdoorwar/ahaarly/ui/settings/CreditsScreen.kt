@@ -18,6 +18,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.core.billing.PendingPurchases
+import com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig
+import com.piyushdoorwar.ahaarly.core.billing.PlayBillingText
 import com.piyushdoorwar.ahaarly.core.credits.CreditLot
 import com.piyushdoorwar.ahaarly.core.credits.CreditsSummary
 import com.piyushdoorwar.ahaarly.core.credits.WaitingVoucher
@@ -44,9 +49,16 @@ internal fun CreditsScreen(
     onUsage: () -> Unit,
     onRedeemVoucher: () -> Unit,
     onRedeemWaiting: (WaitingVoucher) -> Unit = {},
+    onBuyCredits: () -> Unit = {},
 ) {
     val state by vm.credits.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshCredits() }
+    // BL-19: a purchase sync each time the page comes to the foreground (Play build only).
+    OnPageResumed(vm::syncPlayPurchases)
+    // BL-11: Buy credits only in the Play build and only while the latest summary offers packs.
+    val buyCredits = onBuyCredits.takeIf {
+        vm.billingSupported && PlayBillingConfig.fromPlayBilling(state.summary?.playBilling) is PlayBillingConfig.Available
+    }
     val colors = LocalAhaarlyColors.current
 
     SettingsPage("Credits", onBack, groupSpacing = AhaarlySpacing.xl, actions = {
@@ -68,7 +80,7 @@ internal fun CreditsScreen(
                     }
                     PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
                 }
-                else -> CreditsSummaryContent(state, vm::refreshCredits, onRedeemVoucher, onRedeemWaiting)
+                else -> CreditsSummaryContent(state, vm::refreshCredits, onRedeemVoucher, onRedeemWaiting, buyCredits)
             }
         }
         item { AppNavigationRow("Usage", onUsage, "AI requests and token use", icon = AppIcons.dashboard) }
@@ -81,6 +93,7 @@ private fun CreditsSummaryContent(
     onRefresh: () -> Unit,
     onRedeemVoucher: () -> Unit,
     onRedeemWaiting: (WaitingVoucher) -> Unit,
+    onBuyCredits: (() -> Unit)?,
 ) {
     val summary = checkNotNull(state.summary)
     val colors = LocalAhaarlyColors.current
@@ -88,9 +101,33 @@ private fun CreditsSummaryContent(
         SettingsStatusCard {
             Text("Available balance", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             Text("${summary.balanceCredits} credits", style = MaterialTheme.typography.headlineMedium)
+            // BL-22: an owed balance after a refund (both builds; debt also comes from HA-33).
+            PlayBillingText.owedLine(summary.debtMicro)?.let {
+                Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            }
             if (state.error != null) {
                 Text(state.error, color = colors.warning, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Retry") }
+            }
+        }
+        // BL-11: directly below the balance card, the page's primary button while packs are offered.
+        if (onBuyCredits != null) {
+            PrimaryButton(onClick = onBuyCredits, modifier = Modifier.fillMaxWidth()) { Text(PlayBillingText.PAGE_TITLE) }
+        }
+        // BL-21: payments Google Play has not confirmed yet, until the server no longer lists them.
+        val pending = PendingPurchases.fromElement(summary.pendingPurchases)
+        if (pending.isNotEmpty()) {
+            val packs = (PlayBillingConfig.fromPlayBilling(summary.playBilling) as? PlayBillingConfig.Available)?.packs.orEmpty()
+            SettingsSection(PlayBillingText.PAYMENT_PENDING_SECTION, separated = false) {
+                pending.forEachIndexed { index, purchase ->
+                    if (index > 0) BetweenRowsDivider(index)
+                    CompactInfoGroup(Modifier.fillMaxWidth()) {
+                        Text(PlayBillingText.pendingTitle(purchase.productId, packs), color = colors.ink,
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text(PlayBillingText.pendingSince(purchase.since), color = colors.muted,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
         // HA-48: vouchers assigned to this account wait below the balance, each with its own Redeem.
@@ -102,7 +139,14 @@ private fun CreditsSummaryContent(
                 }
             }
         }
-        PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
+        // BL-11: Redeem voucher is primary unless Buy credits shows, then it takes the secondary style.
+        if (onBuyCredits != null) {
+            OutlinedButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Redeem voucher")
+            }
+        } else {
+            PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
+        }
         SettingsSection("Today's use", separated = false) {
             val used = summary.today.usedMicro
             val cap = summary.today.dailyCapMicro
@@ -192,7 +236,8 @@ private fun CreditLotRow(lot: CreditLot) {
 
 private fun String.creditLotLabel(): String = when (this) {
     "voucher" -> "Voucher"
-    "play" -> "Google Play"
+    // BL-11: a lot that came from a purchase is labelled "Credit pack" (HA-70).
+    "play" -> "Credit pack"
     "admin" -> "Ahaarly grant"
     else -> replace('_', ' ').replaceFirstChar(Char::uppercase)
 }

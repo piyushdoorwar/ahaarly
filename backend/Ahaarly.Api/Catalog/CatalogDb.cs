@@ -53,6 +53,13 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
     internal DbSet<AdminAdjustment> AdminAdjustments => Set<AdminAdjustment>();
     internal DbSet<AccountLookupCount> AccountLookupCounts => Set<AccountLookupCount>();
     internal DbSet<HostedAiPauseCount> HostedAiPauseCounts => Set<HostedAiPauseCount>();
+    internal DbSet<PlayIntegrityCheck> PlayIntegrityChecks => Set<PlayIntegrityCheck>();
+    internal DbSet<PlayIntegritySettingsVersion> PlayIntegritySettingsVersions => Set<PlayIntegritySettingsVersion>();
+    internal DbSet<PlayAccountRef> PlayAccountRefs => Set<PlayAccountRef>();
+    internal DbSet<PlayBillingSettingsVersion> PlayBillingSettingsVersions => Set<PlayBillingSettingsVersion>();
+    internal DbSet<PlayPackTableVersion> PlayPackTableVersions => Set<PlayPackTableVersion>();
+    internal DbSet<PlayPack> PlayPacks => Set<PlayPack>();
+    internal DbSet<PlayEvent> PlayEvents => Set<PlayEvent>();
 
     internal string Actor => actor?.Name ?? RowActor.System;
 
@@ -335,18 +342,25 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         redemptions.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
             .OnDelete(DeleteBehavior.SetNull);
 
+        // BL-50, BL-51: one row per purchase token (its hash is unique, BL-31); the order id is neither
+        // required nor unique. The token is kept only as ciphertext while Google still has to be called (BL-38).
         var purchases = model.Entity<PlayPurchase>();
         purchases.ToTable("play_purchases", CreditsSchema);
         purchases.HasKey(row => row.Id);
         purchases.Property(row => row.Id).ValueGeneratedNever();
+        purchases.Property(row => row.State).HasMaxLength(32);
+        purchases.Property(row => row.RejectReason).HasMaxLength(32);
         purchases.Property(row => row.ProductId).HasMaxLength(64);
         purchases.Property(row => row.OrderId).HasMaxLength(128);
-        purchases.HasIndex(row => row.OrderId).IsUnique();
+        purchases.HasIndex(row => row.OrderId);
         purchases.Property(row => row.TokenHash).HasMaxLength(64);
         purchases.HasIndex(row => row.TokenHash).IsUnique();
+        purchases.Property(row => row.TokenCiphertext).HasMaxLength(8192);
+        purchases.Property(row => row.RegionCode).HasMaxLength(8);
         purchases.Property(row => row.PriceAmount).HasPrecision(12, 6);
         purchases.Property(row => row.Currency).HasMaxLength(16);
-        purchases.HasIndex(row => new { row.UserId, row.PurchasedAt });
+        purchases.HasIndex(row => new { row.UserId, row.FirstSeenAt });
+        purchases.HasIndex(row => new { row.State, row.NextAttemptAt });
         purchases.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
             .OnDelete(DeleteBehavior.SetNull);
 
@@ -370,6 +384,86 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         pauseCounts.ToTable("daily_pause_counts", CreditsSchema);
         pauseCounts.HasKey(row => new { row.Day, row.Reason });
         pauseCounts.Property(row => row.Reason).HasMaxLength(64);
+
+        // PI-24: summarised Play Integrity verdicts only; never a token or request hash. Deleted with the account (PI-25).
+        var integrityChecks = model.Entity<PlayIntegrityCheck>();
+        integrityChecks.ToTable("integrity_checks", CreditsSchema);
+        integrityChecks.HasKey(row => row.Id);
+        integrityChecks.Property(row => row.Id).ValueGeneratedNever();
+        integrityChecks.Property(row => row.Action).HasMaxLength(32);
+        integrityChecks.Property(row => row.Outcome).HasMaxLength(32);
+        integrityChecks.Property(row => row.ClientErrorCode).HasMaxLength(64);
+        integrityChecks.Property(row => row.MalformedReason).HasMaxLength(32);
+        integrityChecks.Property(row => row.AppRecognitionVerdict).HasMaxLength(64);
+        integrityChecks.Property(row => row.DeviceRecognitionLabels).HasMaxLength(512);
+        integrityChecks.Property(row => row.DeviceActivityLevel).HasMaxLength(64);
+        integrityChecks.Property(row => row.AppLicensingVerdict).HasMaxLength(64);
+        integrityChecks.Property(row => row.PurchaseTokenHash).HasMaxLength(64);
+        integrityChecks.HasIndex(row => new { row.UserId, row.ReceivedAt });
+        integrityChecks.HasIndex(row => row.ReceivedAt);
+        integrityChecks.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // PI-05: versioned Play Integrity admin settings.
+        var integritySettings = model.Entity<PlayIntegritySettingsVersion>();
+        integritySettings.ToTable("integrity_settings_versions", CreditsSchema);
+        integritySettings.HasKey(row => row.Version);
+        integritySettings.Property(row => row.Version).ValueGeneratedNever();
+        integritySettings.Property(row => row.Mode).HasMaxLength(16);
+        integritySettings.Property(row => row.Operator).HasMaxLength(320);
+        integritySettings.Property(row => row.Reason).HasMaxLength(500);
+
+        // BL-08: the stored account reference; deleted with the account (BL-52).
+        var accountRefs = model.Entity<PlayAccountRef>();
+        accountRefs.ToTable("play_account_refs", CreditsSchema);
+        accountRefs.HasKey(row => row.UserId);
+        accountRefs.Property(row => row.UserId).ValueGeneratedNever();
+        accountRefs.Property(row => row.Reference).HasMaxLength(64);
+        accountRefs.HasIndex(row => row.Reference).IsUnique();
+        accountRefs.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // BL-05, BL-60: versioned Play Billing admin settings.
+        var billingSettings = model.Entity<PlayBillingSettingsVersion>();
+        billingSettings.ToTable("play_billing_settings_versions", CreditsSchema);
+        billingSettings.HasKey(row => row.Version);
+        billingSettings.Property(row => row.Version).ValueGeneratedNever();
+        billingSettings.Property(row => row.SellMode).HasMaxLength(16);
+        billingSettings.Property(row => row.TesterEmails).HasMaxLength(64_000);
+        billingSettings.Property(row => row.Operator).HasMaxLength(320);
+        billingSettings.Property(row => row.Reason).HasMaxLength(500);
+
+        // BL-06: versioned credit pack table, its own tables.
+        var packVersions = model.Entity<PlayPackTableVersion>();
+        packVersions.ToTable("play_pack_versions", CreditsSchema);
+        packVersions.HasKey(row => row.Version);
+        packVersions.Property(row => row.Version).ValueGeneratedNever();
+        packVersions.Property(row => row.Operator).HasMaxLength(320);
+        packVersions.Property(row => row.Reason).HasMaxLength(500);
+        packVersions.HasMany(row => row.Packs).WithOne().HasForeignKey(row => row.PackTableVersion)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        var packs = model.Entity<PlayPack>();
+        packs.ToTable("play_packs", CreditsSchema);
+        packs.HasKey(row => new { row.PackTableVersion, row.ProductId });
+        packs.Property(row => row.ProductId).HasMaxLength(64);
+
+        // BL-42, BL-44: notification queue and the voided poll's records, deleted after 30 days (BL-53).
+        var events = model.Entity<PlayEvent>();
+        events.ToTable("play_events", CreditsSchema);
+        events.HasKey(row => row.Id);
+        events.Property(row => row.Id).ValueGeneratedNever();
+        events.Property(row => row.MessageId).HasMaxLength(160);
+        events.HasIndex(row => row.MessageId).IsUnique();
+        events.Property(row => row.Kind).HasMaxLength(32);
+        events.Property(row => row.ProductId).HasMaxLength(64);
+        events.Property(row => row.TokenHash).HasMaxLength(64);
+        events.Property(row => row.TokenCiphertext).HasMaxLength(8192);
+        events.Property(row => row.OrderId).HasMaxLength(128);
+        events.Property(row => row.Detail).HasMaxLength(64);
+        events.HasIndex(row => row.ReceivedAt);
+        events.HasIndex(row => new { row.Kind, row.ReceivedAt });
+        events.HasIndex(row => row.ProcessedAt);
 
         foreach (var entity in model.Model.GetEntityTypes().Where(entity => typeof(TrackedRow).IsAssignableFrom(entity.ClrType)))
         {

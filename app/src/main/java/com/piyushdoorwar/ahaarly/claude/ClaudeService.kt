@@ -25,6 +25,9 @@ import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.Route
 import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
+import com.piyushdoorwar.ahaarly.core.integrity.IntegrityAction
+import com.piyushdoorwar.ahaarly.core.integrity.IntegrityAttempt
+import com.piyushdoorwar.ahaarly.core.integrity.IntegrityGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -54,13 +57,18 @@ class ClaudeService internal constructor(
     private val loadTool: (String) -> String,
     private val connect: (String, String) -> AnthropicClient,
     private val closeStreamingClient: (AnthropicClient) -> Unit = { it.close() },
+    /** PI-03, PI-13: integrity headers go on each request, never on the shared client. */
+    private val integrity: IntegrityGate = IntegrityGate.None,
 ) {
-    constructor(context: Context) : this(
+    constructor(context: Context) : this(context, IntegrityGate.None)
+
+    constructor(context: Context, integrity: IntegrityGate) : this(
         loadTool = { name -> context.assets.open("$name.json").bufferedReader().use { it.readText() } },
         connect = { token, purpose ->
             val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
             client(token, purpose, appVersion = version)
         },
+        integrity = integrity,
     )
 
     internal constructor(
@@ -68,6 +76,21 @@ class ClaudeService internal constructor(
         connect: (String) -> AnthropicClient,
         closeStreamingClient: (AnthropicClient) -> Unit = { it.close() },
     ) : this(loadTool, { token, _ -> connect(token) }, closeStreamingClient)
+
+    /**
+     * HA-10, PI-12, PI-13: one UUID per HTTP attempt, sent as `Ahaarly-Request-Id` and bound into
+     * the integrity token's request hash. The token request starts here, before the request is built.
+     */
+    private class AiRequestId(val value: String, val integrity: IntegrityAttempt)
+
+    private fun newAiRequestId(): AiRequestId {
+        val id = java.util.UUID.randomUUID().toString()
+        return AiRequestId(id, integrity.begin(IntegrityAction.AI_REQUEST, id))
+    }
+
+    /** PI-13, PI-14: waits at most `aiWaitMs`, then adds the integrity headers (none when `Off`). */
+    private suspend fun MessageCreateParams.Builder.integrityHeaders(id: AiRequestId): MessageCreateParams.Builder =
+        apply { id.integrity.headers().forEach { (name, value) -> putAdditionalHeader(name, value) } }
 
     companion object {
         internal const val DEFAULT_PURPOSE = "chat"
@@ -146,8 +169,9 @@ class ClaudeService internal constructor(
     internal suspend fun plan(sessionToken: String, route: Route, system: String, userMessage: String,
         onComplete: suspend (ClaudeReply) -> Unit = {}): ClaudeReply = tagged(route) {
         withContext(Dispatchers.IO) {
+            val requestId = newAiRequestId()
             val params = MessageCreateParams.builder()
-                .putAdditionalHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+                .putAdditionalHeader("Ahaarly-Request-Id", requestId.value)
                 .putAdditionalHeader("Ahaarly-Purpose", DEFAULT_PURPOSE)
                 .model(route.model)
                 .maxTokens(4096)
@@ -155,6 +179,7 @@ class ClaudeService internal constructor(
                 .addUserMessage(userMessage)
                 .tools(listOf(tool("planner_meal_plan")))
                 .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
+                .integrityHeaders(requestId)
                 .build()
             val client = connect(sessionToken, DEFAULT_PURPOSE)
             try {
@@ -168,8 +193,9 @@ class ClaudeService internal constructor(
         onComplete: suspend (ClaudeReply) -> Unit = {}): MyFood? = tagged(route) {
         withContext(Dispatchers.IO) {
             val request = CitedProductSearch.request(barcode)
+            val requestId = newAiRequestId()
             val params = MessageCreateParams.builder()
-                .putAdditionalHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+                .putAdditionalHeader("Ahaarly-Request-Id", requestId.value)
                 .putAdditionalHeader("Ahaarly-Purpose", "barcode_web_search")
                 .model(route.model)
                 .maxTokens(4096)
@@ -177,6 +203,7 @@ class ClaudeService internal constructor(
                 .addUserMessage(request)
                 .tools(listOf(mapper.readValue(CitedProductSearch.tool, BetaToolUnion::class.java)))
                 .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
+                .integrityHeaders(requestId)
                 .build()
             val client = connect(sessionToken, "barcode_web_search")
             try {
@@ -204,14 +231,16 @@ class ClaudeService internal constructor(
     private suspend fun titleCall(
         sessionToken: String, route: Route, transcript: String, onComplete: suspend (ClaudeReply) -> Unit,
     ): ClaudeReply = withContext(Dispatchers.IO) {
+        val requestId = newAiRequestId()
         val params = MessageCreateParams.builder()
-            .putAdditionalHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+            .putAdditionalHeader("Ahaarly-Request-Id", requestId.value)
             .putAdditionalHeader("Ahaarly-Purpose", "title")
             .model(route.model)
             .maxTokens(1024)
             .system(ChatTitle.instructions)
             .addUserMessage(transcript)
             .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
+            .integrityHeaders(requestId)
             .build()
         val client = connect(sessionToken, "title")
         try {
@@ -264,8 +293,9 @@ class ClaudeService internal constructor(
         system: JsonArray, tools: List<BetaToolUnion>, purpose: String, onComplete: suspend (ClaudeReply) -> Unit,
     ): ClaudeReply =
         withContext(Dispatchers.IO) {
+            val requestId = newAiRequestId()
             val params = MessageCreateParams.builder()
-                .putAdditionalHeader("Ahaarly-Request-Id", java.util.UUID.randomUUID().toString())
+                .putAdditionalHeader("Ahaarly-Request-Id", requestId.value)
                 .putAdditionalHeader("Ahaarly-Purpose", purpose)
                 .model(route.model)
                 .maxTokens(16000)
@@ -280,6 +310,7 @@ class ClaudeService internal constructor(
                 .addBeta("server-side-fallback-2026-07-01")
                 .fallbacks(BetaFallbacksParam.ofDefault())
                 .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
+                .integrityHeaders(requestId)
                 .build()
             val scope = coroutineContext[TurnClient]?.takeIf { it.owner === this@ClaudeService && it.credential == sessionToken }
             val client = scope?.client ?: connect(sessionToken, purpose).also { if (scope != null) scope.client = it }

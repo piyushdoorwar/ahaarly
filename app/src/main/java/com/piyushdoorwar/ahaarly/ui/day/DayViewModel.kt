@@ -715,6 +715,20 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model)
         }
     }
+    /** DH-36: the Count in hydration switch turned On for a food whose saved attribute is Not set (DH-39). */
+    internal fun addFluid(food: FoodEntry, volumeMl: Double, onFailed: (ProposalEditFailure) -> Unit = {}) =
+        mutateProposal(ProposalEditOperation.APPLY, {}, onFailed) { container.drinks.addProposalFluid(food, volumeMl) }
+
+    /** DH-39: Remember for this food sets the saved attribute On after the review saved. */
+    internal fun rememberFluid(myFoodIds: Collection<String>) {
+        viewModelScope.launch {
+            val repo = foodRepository
+            repo.snapshot().filter { it.id in myFoodIds && it.food.counts_in_hydration == null }.forEach {
+                runCatching { repo.save(it.food.copy(counts_in_hydration = true), it.id) }
+            }
+        }
+    }
+
     internal fun removeDrink(row: DrinkEntry, onSaved: () -> Unit,
         onFailed: (ProposalEditFailure) -> Unit) = mutateProposal(ProposalEditOperation.REMOVE, onSaved, onFailed) {
         container.drinks.removeProposalDrink(row)
@@ -1178,7 +1192,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             kcal = values.getValue("kcal"), protein_g = values.getValue("protein_g"),
             carbs_g = values.getValue("carbs_g"), fat_g = values.getValue("fat_g"),
             fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
-            source = if (savedId != null) "my_food" else "barcode", my_food_id = savedId,
+            source = if (savedId != null) "my_food" else "barcode", my_food_id = savedId, ingredients = food.ingredients,
         )
     }
 

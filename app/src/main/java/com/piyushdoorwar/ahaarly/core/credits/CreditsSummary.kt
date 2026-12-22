@@ -5,6 +5,7 @@ import java.math.RoundingMode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 private val creditsJson = Json { ignoreUnknownKeys = true }
 
@@ -21,6 +22,20 @@ data class CreditsSummary(
     val recentRequests: List<RecentCreditRequest> = emptyList(),
     /** HA-48: vouchers assigned to this account's email, soonest redeem-by first. Never the code. */
     val waitingVouchers: List<WaitingVoucher> = emptyList(),
+    /**
+     * PI-06: Play Integrity configuration, `{"cloudProjectNumber","aiWaitMs","voucherWaitMs"}` or null.
+     * Kept as raw JSON so an unexpected shape never fails the summary; read with `IntegrityConfig.fromIntegrity`.
+     */
+    val integrity: JsonElement? = null,
+    /** HA-33, BL-22: credits owed after a refund or an overdraw, in micro-credits. */
+    val debtMicro: Long = 0,
+    /**
+     * BL-07: `{"accountRef","packs"}` while packs are offered to this account, else null. Kept as raw
+     * JSON and read with `PlayBillingConfig.fromPlayBilling` (BL-09).
+     */
+    val playBilling: JsonElement? = null,
+    /** BL-07, BL-21: purchases the server holds as pending; read with `PendingPurchases.fromElement`. */
+    val pendingPurchases: JsonElement? = null,
 ) {
     companion object {
         fun decode(raw: String): CreditsSummary = creditsJson.decodeFromString(raw)

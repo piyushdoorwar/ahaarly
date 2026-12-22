@@ -131,10 +131,54 @@ Re-read each Play Console form when filling it in; the questions change.
   Connect, a barcode result, the dashboard, My Foods, and the drink sheet. All from the
   local UI preview (`ui-preview/`) with invented foods and numbers (RL-11); never from a
   real device log.
+- PL-15b **Screenshot design.** Each phone screenshot is a framed marketing image at
+  1080 x 1920, not a bare app capture. Why: the screenshots decide whether a visitor
+  installs, and a bare capture does not say what the screen is for.
+  - **One short headline per screen**, five words or fewer, no paragraph and no
+    sub-copy: "Type or snap your meal" (chat estimate), "You check every figure"
+    (review), "Scan any packaged food" (barcode), "Your day at a glance" (dashboard),
+    "Favourites in one tap" (My Foods), "Log water and drinks" (drink sheet). No
+    ranking or "best" claim, no medical or weight-loss promise, no emoji, no rating
+    badge (there are no ratings yet; never invent one).
+  - **A large phone, cropped by the bottom edge**, so the app screen is readable at
+    thumbnail size. The capture is the same preview image as before, in a plain
+    rounded device outline with no real handset brand.
+  - **Dark mode throughout (operator 2026-12-21):** the app captures are taken in the
+    preview's dark theme, and the frame, the feature graphic and the wave use a deep
+    green dark palette with the dark-theme accent (`#3CC27A`). Why: the operator wants a
+    dark, premium look that stands out in the Play carousel. The app icon is unchanged:
+    Play shows it on its own tile, and it is the brand mark.
+  - **Solid colours, no stacked gradients:** one deep green behind white headline text,
+    the phone on top with a light outline so a dark screen does not melt into the
+    background. One calm shape (a soft green wave) flows across all six screenshots as
+    a single drawing cut into six slices, so they read as one set in the Play carousel.
+  - **Strongest screens first:** the order is the PL-15 order, and the first two carry
+    the product's promise (estimate, then review before saving).
+  - The **feature graphic** uses the same dark palette and treatment: the
+    wordmark and promise at the left, a larger estimate card at the right, text at least
+    32 px so it stays legible at the small size Play shows.
+  Terms impact: none; listing graphics add no feature, data flow or service. Architecture
+  impact: none.
+- PL-15c **Screenshots are polished at capture time, not in the app (operator
+  2026-12-21).** The listing must look right without waiting for an app release, and
+  must not change every time the app does. So `store-graphics-browser.cjs` applies small
+  cosmetic corrections to the preview while it captures, and the app itself is not
+  touched. Why: the screenshots are the first thing a visitor sees, and layout flaws in a
+  screen the listing depends on cost installs. Current corrections: tick marks vertically
+  centred in the drink chips; the review table narrowed to the columns that fit the sheet,
+  with wrapped headers; the chat thread scrolled to the top with step summaries,
+  timestamps, the jump button and "Save to My Foods" rows hidden, so the estimate and its
+  Review and save button are fully visible; the barcode screen without the "already in My
+  Foods" notice and the refresh button; the dashboard without the Today / Last 7 days strip
+  and with a clear gap under the header; the drink sheet without the date and time fields
+  (the preview shows the date as DD/MM/YYYY under a YYYY-MM-DD label). Each correction
+  hides or restyles only; none adds content, figures or a feature the app does not have.
+  Real app fixes for the same flaws are tracked in `spec/open-questions.md`, not here.
+  Terms impact: none. Architecture impact: none.
 - PL-15a **How the graphics are made.** `ui-preview/store-graphics-browser.cjs` renders
   all eight files in CI, in the **Play store graphics** workflow (run by hand, and on any
   change to the preview or the graphic sources). The six screenshots come from the
-  preview's 360 x 640 device in light mode at 3x, so each is 1080 x 1920, from the seeded
+  preview's 360 x 640 device in dark mode at 3x, so each is 1080 x 1920, from the seeded
   demo account only, in an Indian locale and time zone, with seeded foods that carry another
   company's brand left out (a listing shows no third-party trademarks). The icon is `ui-preview/store/play-icon.svg`: the launcher mark
   (`ic_launcher_foreground` on `ic_launcher_background`) cropped to the adaptive icon's
@@ -156,11 +200,11 @@ Re-read each Play Console form when filling it in; the questions change.
   | Data type (Play) | Collected | Shared | Why | Optional | Source |
   |---|---|---|---|---|---|
   | Name, email address, user IDs | Yes | No | Account management | No (sign-in required) | GA-02 |
-  | Health info, fitness info (nutrition, weight, height, steps, active calories) | Yes | No | App functionality: sent to Claude only in a lookup the user's question triggers | Yes | HX-02, LT-01 |
+  | Health info, fitness info (nutrition, weight, height, steps, active calories) | Yes | No | App functionality: sent to Claude only in a lookup the user's question triggers, and the daily calorie and protein targets in the profile context (automatic ones are worked out on the phone; only their numbers are sent, CG-18, 44 PT-19) | Yes | HX-02, LT-01, HX-05, 41 CG-18 |
   | Photos | Yes | No | App functionality: meal photos, and label photos Claude asks for | Yes | DC-10, LR-08 |
   | Other in-app messages (chat text) | Yes | No | App functionality: sent to Claude to estimate food | No | 06 |
   | Other user-generated content (product data, AI reply reports) | Yes | No | App functionality, fraud prevention | Yes | SC-07, RP-03 |
-  | Purchase history | Yes | No | App functionality: credit balance | Yes | HA-03 |
+  | Purchase history | Yes | No | App functionality: credit balance; Fraud prevention, security, and compliance: refunds and clawback | Yes (only people who buy) | HA-83, 43 BL-73 |
   | Crash logs, diagnostics, other app performance data | Yes | No | Analytics | Yes (Diagnostics and usage switch) | OB-05, OB-06 |
   | App interactions | Yes | No | Analytics | Yes | OB-06 |
   | Device or other IDs (random install ID) | Yes | No | Analytics | Yes | OB-05 |
@@ -192,6 +236,11 @@ Re-read each Play Console form when filling it in; the questions change.
   - Barcodes sent for catalog lookup are not linked to the user (RL-16) and need no
     entry. Product data a user shares is covered by "Other user-generated content".
 
+  Play Integrity (spec 42 PI-51, from the release that ships it): "Device or other IDs"
+  adds the purpose Fraud prevention, security, and compliance and becomes not optional,
+  because the Play build sends a device attestation token with every AI request and voucher
+  redemption. Operator checklist I7.
+
 ### Content rating and audience
 
 - PL-17 **Content rating (IARC questionnaire):** no violence, sexual content, profanity,
@@ -204,7 +253,8 @@ Re-read each Play Console form when filling it in; the questions change.
   policy does not apply. Not designed for children. No ads; not a news, government or
   financial app.
 - PL-19 **Health declarations:** the Health Connect permissions declaration (HX-04,
-  PL-Q7) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
+  PL-Q7; it names the automatic calorie goal as a use of weight, height, steps and active
+  calories, 41 CG-17, that weight and height are also shown in Profile, 41 CG-23, and the automatic protein target as a use of the same four, 44 PT-22, operator checklist items 21, 24 and 25) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
   a medical device, and gives no diagnosis or treatment.
 
 ## Before the closed test (M10)

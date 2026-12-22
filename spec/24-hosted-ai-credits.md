@@ -1,6 +1,6 @@
 # 24 Hosted AI and credits
 
-Status: Approved 2026-12-16 (phase 1 development is implemented on `main`, deployed since v0.18.0 and answering "paused" until the operator enters the hosted key in `/admin` (operator checklist R7), with live acceptance (R9) pending. Android hosted-proxy cutover with per-request `Ahaarly-Request-Id`, BYOK removal, credits summary refresh and Usage credit settlement (`HA-72`/`UL-07`, device-local `credits_micro`), UL-06 USD UI and pricing guard removal, Credits/voucher UI and `ui-preview/` parity (`LK-25`), HA-71 low-credit UX, and Terms consent are implemented. Backend ledger, proxy, vouchers, rate card and limits, HA-61..64 admin pages, and pause counters are implemented. Remaining work: CI verification, operator Terms/Privacy review, production key/vouchers, deployment, and live/device acceptance). Rewritten from the earlier Draft: bring-your-own-key HA-70b voucher Terms panel layout built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending); the preview chat now gates on usable credits, not a key (HA-71, ST-17).
+Status: Approved 2026-12-16 (phase 2 Play Billing detailed in spec 43 BL-01..BL-85, Approved 2026-12-21, built 2026-12-21, CI, operator steps B1..B13 and M10b acceptance pending; HA-Q3 and HA-Q4 answered as defaults; HA-18 Play Integrity hook to spec 42 Approved 2026-12-21, built 2026-12-21, CI and operator setup pending; phase 1 development is implemented on `main`, deployed since v0.18.0 and answering "paused" until the operator enters the hosted key in `/admin` (operator checklist R7), with live acceptance (R9) pending. Android hosted-proxy cutover with per-request `Ahaarly-Request-Id`, BYOK removal, credits summary refresh and Usage credit settlement (`HA-72`/`UL-07`, device-local `credits_micro`), UL-06 USD UI and pricing guard removal, Credits/voucher UI and `ui-preview/` parity (`LK-25`), HA-71 low-credit UX, and Terms consent are implemented. Backend ledger, proxy, vouchers, rate card and limits, HA-61..64 admin pages, and pause counters are implemented. Remaining work: CI verification, operator Terms/Privacy review, production key/vouchers, deployment, and live/device acceptance). Rewritten from the earlier Draft: bring-your-own-key HA-70b voucher Terms panel layout built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending); the preview chat now gates on usable credits, not a key (HA-71, ST-17).
 is removed, every Claude call goes through the Ahaarly API, and credits come from vouchers
 first and Google Play Billing second. See `decisions.md` 2026-12-16.
 
@@ -19,7 +19,7 @@ Those specs are updated when the code that implements them changes.
 | Phase | Scope | When |
 |---|---|---|
 | 1 | Hosted AI endpoint, credits ledger, rate card, limits, vouchers, the admin pages for key, rate card, limits, vouchers and users (HA-60..HA-64), the app's Credits page, removal of bring-your-own-key | Before the Play internal test (M8b, [00](00-product.md)) |
-| 2 | Google Play Billing credit packs (HA-50..HA-58), purchase history in the admin user view | During the closed test (M10b); on sale from the open beta (M10c) |
+| 2 | Google Play Billing credit packs (HA-50..HA-58, detailed in [43](43-play-billing.md)), purchase history in the admin user view | Built before go-live and tested on a Play track during the closed test (M10b, operator 2026-12-21, PL-Q23); on sale to everyone from the open beta (M10c) |
 
 Phase 1 alone is a complete product for the site build, testers and Play reviewers.
 
@@ -130,6 +130,12 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   *(test: no body text appears in logs for a request that fails at every stage)*
 - HA-17 **Rate limits stay.** The per-account limits of PB-10 apply to this endpoint in
   addition to HA-11.
+- HA-18 **Play Integrity, log-only ([42](42-play-integrity.md)).** In the `play` build, this
+  endpoint and voucher redemption (HA-41) also receive `Ahaarly-Integrity-*` headers; the
+  server captures them before the HA-11 checks without changing any check, charge or answer,
+  decodes them later off the request path and shows the results in admin (PI-30..PI-32).
+  `GET /api/credits` adds `integrity` (PI-06). Integrity records are deleted with the account
+  (PI-25).
 
 ## Credits, rate card and ledger
 
@@ -337,9 +343,12 @@ an operator decision that can be overruled (`decisions.md` 2026-12-19).
 
 ## Google Play Billing (phase 2)
 
-- HA-50 **Play build only.** Billing exists only in the `play` flavor (UP-09). The `site`
+Detailed in [43](43-play-billing.md) (BL-01..BL-85, Approved 2026-12-21, not built). The lines
+below are the summary; where they differ, spec 43 governs.
+
+- HA-50 **Play build only.** Billing exists only in the `play` flavor (UP-09, BL-01). The `site`
   build shows the balance, lots and Redeem voucher, with no purchase option.
-- HA-51 **Packs.** Consumable in-app products:
+- HA-51 **Packs** (checked by the [46](46-ai-cost-measurement.md) measurement before the products are created). Consumable in-app products:
 
   | Product id | Price (INR, tax included) | Credits | Validity |
   |---|---|---|---|
@@ -347,33 +356,40 @@ an operator decision that can be overruled (`decisions.md` 2026-12-19).
   | `credits_200` | 500 | 200 | 60 days |
   | `credits_500` | 1000 | 500 | 90 days |
 
-  Credits and expiry are shown on each pack before purchase. Final prices are confirmed
-  from Play's current India fees and taxes and closed-test cost data (HA-Q1).
-- HA-52 **Purchase flow.** The app starts the billing flow with
-  `obfuscatedAccountId` = an HMAC of the Ahaarly account id, then sends the purchase token
-  and product id to `POST /api/credits/play/purchases`. The server verifies the token
-  with the Google Play Developer API: product id, state purchased, matching obfuscated
-  account id, and the order id. It grants the lot once (unique purchase token and order
-  id), then consumes the purchase through the API. Only then does the app show the new
-  balance. *(test: replayed token grants once; mismatched account rejected)*
-- HA-53 **Pending payments.** A pending purchase (for example UPI awaiting approval)
-  grants nothing until Play reports it purchased.
-- HA-54 **Acknowledge in time.** A purchase not consumed within 3 days is refunded by Play.
-  A server job retries verification and consumption for unconsumed purchases, and the
-  app resends unconfirmed tokens from `queryPurchasesAsync` on start.
-- HA-55 **Real-time notifications.** Play's real-time developer notifications (Pub/Sub
-  push to an authenticated API route) update purchase state; a daily Voided Purchases
-  API poll catches missed events.
+  Credits and expiry are shown on each pack before purchase (BL-12, BL-70). The prices are the
+  defaults the operator sets in Play Console; the app shows the price Google Play returns and
+  never writes a price of its own (BL-13). Credits and validity come from the server's credit
+  pack table (BL-06), whose version 1 is this table. The CA's GST view confirms the prices
+  before sales open to everyone (HA-Q1); a price change needs no release.
+- HA-52 **Purchase flow.** The app starts the billing flow with `obfuscatedAccountId` = the
+  account reference the server derives with an HMAC of the account id and returns in the
+  credits summary (BL-07, BL-08), then sends the purchase token and product id to
+  `POST /api/credits/play/purchases`. The server verifies the token with the Google Play
+  Developer API (`purchases.productsv2`): state purchased, a product in the pack table, and the
+  account reference, which decides the account that gets the credits (BL-32, BL-33). It grants
+  the lot once, keyed on the purchase token (unique token hash; Google says the order id is not
+  always present and is not a duplicate key), then consumes the purchase through the API
+  (BL-34, BL-35). Only then does the app show the new balance. *(test: replayed token grants
+  once; a purchase made for another account is granted to that account, not the sender)*
+- HA-53 **Pending payments.** A pending purchase (for example UPI awaiting approval) grants
+  nothing until Play reports it purchased (BL-33); the Credits page lists it (BL-21).
+- HA-54 **Acknowledge in time.** A purchase not acknowledged within 3 days is refunded by Play;
+  consuming also acknowledges. A server job retries verification and consumption (BL-43), and
+  the app resends unconfirmed tokens from `queryPurchasesAsync` on start and when Credits opens
+  (BL-19).
+- HA-55 **Real-time notifications.** Play's real-time developer notifications (Pub/Sub push to
+  `/api/play/rtdn`, authenticated with a Google-signed token, BL-40..BL-42) update purchase
+  state; a daily Voided Purchases API poll catches missed events (BL-44).
 - HA-56 **Refunds and voids.** When Play reports a purchase refunded or voided, the server
-  claws back that lot's remaining credits; credits already spent become debt (HA-33).
-  Ahaarly does not refund credits itself (HA-71).
-- HA-57 **Testing.** Play license testers on the internal and closed tracks test every
-  path before the open beta: success, pending then success, pending then cancelled,
-  refund, replayed token, app killed before the server call, server down during
-  purchase. The Play Console payments profile is set up early in M10, since
-  verification can take days.
-- HA-58 **Purchase records.** Each purchase stores account, product, order id, a hash of
-  the token, price and currency as Play reports them, purchase, consume and void times.
+  claws back that lot's remaining credits; credits already spent become debt (HA-33), and
+  credits that expired unused do not (BL-45). Ahaarly does not refund credits itself (HA-80).
+- HA-57 **Testing.** Play license testers on the internal and closed tracks test every path
+  before the open beta (BL-85): success, pending then success, pending then cancelled, refund,
+  replayed token, app killed before the server call, server down during purchase, another
+  account on the same phone. The Play Console payments profile is finished early in M10,
+  since verification can take days.
+- HA-58 **Purchase records.** Each purchase stores account, product, order id, a hash of the
+  token, price and currency as Play reports them, purchase, consume and void times (BL-50).
 
 ## Admin (phase 1, purchase fields in phase 2)
 
@@ -406,7 +422,7 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   caps hit; per-user cap override and hosted AI block; manual adjustment with required
   reason (a positive grant creates a lot with chosen validity, a negative one debits).
   Phase 2 adds: purchases (count, total, last payment date, each purchase and its
-  state), refunds and voids.
+  state), refunds and voids (BL-56); the Play Billing tab is BL-55.
 - HA-64 **Service overview:** per day: credits granted by source, used, expired, clawed
   back; Anthropic cost in USD at list price against credits charged; requests, errors
   and pauses by reason; active users with AI calls.
@@ -415,7 +431,7 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
 
 - HA-70 **Settings > Credits** (also opened from the chat header's credits ring, NV-12) replaces AI setup: balance (HA-28), lots with expiry,
   today's use against the cap, approximate cost per action (HA-24), **Redeem voucher**,
-  link to Usage, and in the `play` build **Buy credits** (phase 2). The page refreshes the
+  link to Usage, and in the `play` build **Buy credits** (phase 2, BL-11, BL-12). The page refreshes the
   summary when it opens; a **Refresh credits** icon at the top right of the header refreshes
   it again (UC-01), and the balance card holds no refresh button. Refreshing causes no layout
   shift (HA-70c). First run is the Credits step of
@@ -467,7 +483,7 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   required Terms acceptance were recorded. *(test: unchecked gate, successful
   acceptance/redemption, invalid code does not claim consent, changed Terms version)*
 - HA-71 **Errors shown to the user.** `402`: a sheet "Not enough credits" with Redeem
-  voucher and (Play) Buy credits; staged photos and drafts stay (DC-17) and send after
+  voucher and (Play, when packs are offered, BL-11) Buy credits; staged photos and drafts stay (DC-17) and send after
   credits arrive. `429 daily_limit`: "Daily AI limit reached. It resets at midnight."
   `503 ai_paused`: "AI is paused right now. Logging without AI still works." `403`:
   "AI is not available for this account." The balance falls below 5 credits: a quiet
@@ -485,8 +501,9 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   exchanged, and are not refunded, except where Google Play's own refund process or the
   law requires it. A Play refund claws back credits (HA-56).
 - HA-81 **Account deletion** forfeits all credits. Purchase and ledger records needed for
-  accounting and tax are kept for the legally required period without the email or
-  Google subject; AI request records are deleted with the account (GA-L2).
+  accounting and tax are kept without the email or Google subject for 8 years after the end
+  of the financial year of the purchase (BL-53, default answering HA-Q4, a CA confirms); AI
+  request records are deleted with the account (GA-L2).
 - HA-82 **Terms impact (TM-04).** A material Terms change, re-accepted before the first
   redemption or purchase (in phase 1, while `GA-05b..GA-05f` remains Draft, `GET /api/credits`
   reports `currentTermsVersion` and whether the account has accepted it, and
@@ -504,19 +521,23 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
     12 months before the claim;
   - Anthropic is Ahaarly's service provider for hosted AI.
   Arbitration, severability and the TM-03 carve-outs stay as they are.
+  Phase 2 adds a second material change before sales start: clause 15 on purchases, expiry,
+  refunds and an owed balance, with small changes to clauses 9, 10 and 19 (BL-71).
 - HA-83 **Privacy Policy and Data safety.** Chat text, photos and health context sent for
   AI pass through Ahaarly's server to Anthropic and are not stored by Ahaarly;
   Anthropic's own retention terms apply. Ahaarly stores per-request usage records, credit
   balances, voucher redemptions, purchase history (phase 2) and per-account barcode
   lookup counts, and the operator can see an account's email and these records. Data
   safety adds purchase history and app interactions as collected and linked to the
-  account (re-read Play's definitions when filling in the form, PL-Q18).
+  account (re-read Play's definitions when filling in the form, PL-Q18). Phase 2 wording and
+  purposes: BL-72, BL-73.
 
 ## Server data (schema `credits`, PB-13)
 
 `rate_card_versions`, `rate_card_models`, `settings_versions`, `accounts_credit` (balance
 cache, debt, lock row), `lots`, `ledger_entries`, `ai_requests`, `vouchers`,
-`voucher_redemptions`, `play_purchases`, `admin_adjustments`; hosted key ciphertext in the
+`voucher_redemptions`, `play_purchases`, `play_account_refs` and `play_events` (phase 2,
+BL-08, BL-42, BL-50), `admin_adjustments`; hosted key ciphertext in the
 admin schema. EF Core migrations as PB-04. Money-like amounts are `bigint` micro-credits;
 USD prices are `numeric(12,6)`.
 
@@ -528,16 +549,19 @@ USD prices are `numeric(12,6)`.
   replaces the key in admin and the next request uses it without a deployment; the global
   cap pauses AI and quick entries still work.
 - Phase 2 (M10b): a license tester buys each pack, logs a meal, sees the balance drop;
-  a refunded test purchase claws back its credits.
+  a refunded test purchase claws back its credits. Full list: BL-85.
 
 ## Open
 
 | ID | Question |
 |---|---|
-| HA-Q1 | Final pack prices after checking Play's current India service fee and how GST applies, and closed-test cost per meal. GST findings (2026-12-16, research, not tax advice) are below; a CA confirms them before phase 2. |
-| HA-Q3 | Whether Play's policies allow expiring consumable credits as specified; confirm before phase 2. |
-| HA-Q4 | Retention period for purchase and ledger records after account deletion (HA-81). |
+| HA-Q1 | Final pack prices. Default adopted 2026-12-21: the HA-51 prices, set in Play Console (the app shows Play's price, so a change needs no release). Play's service fee for India is 15% on the first USD 1M a year for enrolled developers (Play Console Help "Service fees", read 2026-12-21; the operator enrolled, checklist item 7). Still needed before sales open to everyone (M10c), not before building or testing: the CA's GST view (findings below, not tax advice) and the closed-test cost per meal. |
 | HA-Q5 | A subscription with a monthly allowance next to packs. Later. |
+
+Answered 2026-12-21 as defaults the operator can overrule: HA-Q3 expiring consumables are
+allowed when disclosed before purchase ([43](43-play-billing.md) BL-70); HA-Q4 records are
+kept 8 years after the end of the financial year without an account link (BL-53), which the
+CA confirms with HA-Q1.
 
 ### HA-Q1 GST findings (researched 2026-12-16, not tax advice)
 
@@ -563,7 +587,8 @@ USD prices are `numeric(12,6)`.
 - **Questions for the CA before phase 2:** the Notification 65/2017 exemption below
   ₹20 lakh; reverse charge on Google's service fee and whether it forces registration
   from day one; the same for Anthropic and AWS; claiming Google's TCS and TDS; which
-  turnover figure counts toward the threshold.
+  turnover figure counts toward the threshold; and whether the 8-year record retention of BL-53 covers the
+  GST and income-tax record periods.
 
 ## Idempotent redemption and catalog drafts (built after the fact, 2026-12-17)
 

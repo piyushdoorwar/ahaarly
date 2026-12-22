@@ -16,6 +16,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.21.0" />
+    <!-- PI-26: Google's official auth library for the Play Integrity decode access token. -->
+    <PackageReference Include="Google.Apis.Auth" Version="1.80.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <!-- Keep the JWT verifier's transitive cryptography dependency above CVE-2026-128145. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
