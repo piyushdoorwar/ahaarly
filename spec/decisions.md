@@ -3482,3 +3482,16 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Terms impact: the clause 9 and privacy integrity sentences above, inside the already
   material 22 December 2026 version; no new version. Architecture impact (ARCH-01): none
   beyond BL-80, whose text in 01 is now written.
+
+## 2026-12-22: Daily targets shows the goal first, the working behind an info button (CG-13..CG-15)
+
+- Daily targets, Automatic, was a long run of text (number, four breakdown lines with sub-lines,
+  the "From" line and a paragraph of disclaimer) above the targets. Now a summary card shows the
+  goal and one line; **How it is worked out** opens the breakdown, "From:" line and the full
+  CG-15 wording. Collapsed on every visit (not remembered). The Dashboard sheet is unchanged.
+- The full CG-15 disclaimer is hidden while the working is closed, with the short note "An
+  estimate, not medical advice." always visible beside it. Why: the operator approved the
+  lighter screen; the full wording stays one tap away and on the Dashboard sheet.
+  Alternative: keep the full paragraph visible (the previous behaviour).
+- Terms impact: none; the disclaimer text is unchanged and still reachable in the same screen.
+  Architecture impact (ARCH-01): none.

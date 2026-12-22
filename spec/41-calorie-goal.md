@@ -221,17 +221,26 @@ Missing data examples *(test)*:
   leaves it empty when there is neither; the value stays editable.
   *(test)*
 - CG-13 **The Automatic section.** With Automatic selected, Daily targets shows, as plain
-  read-only text (PR-13 convention): "Today: 1,940 kcal", the breakdown (CG-14) and the estimate
-  line (CG-15). The number follows the values on screen, including unsaved edits in the draft.
-  When inputs are missing it shows, instead of a number, one row per missing item ("Add your
-  birth year", "Add your sex", "Add your weight", "Add your height"), each opening **Personal
-  information** in the same visit and draft (PR-18; from the Dashboard entry of PR-19, as a page
-  of the Dashboard tab). When a Health Connect read permission the goal uses is not granted, a
-  **Connect** row asks for the missing ones (CG-17). *(test)*
+  read-only text (PR-13 convention), a summary card and, behind one button, the working. The
+  card reads "Today's goal", the number large ("1,940 kcal") and one line, "Worked out from
+  your profile and recent activity". Under it is an info-icon button **How it is worked out**
+  (48dp, `aria-expanded`, a chevron that turns) and the short note "An estimate, not medical
+  advice." **Default:** the working is collapsed each time Daily targets opens and is not
+  remembered; opening it shows the breakdown, the "From:" line, any stale-weight line (CG-14)
+  and the full estimate wording (CG-15), and hides the short note so no sentence repeats. The
+  number follows the values on screen, including unsaved edits in the draft. When inputs are
+  missing it shows, instead of the card, one row per missing item ("Add your birth year", "Add
+  your sex", "Add your weight", "Add your height"), each opening **Personal information** in
+  the same visit and draft (PR-18; from the Dashboard entry of PR-19, as a page of the
+  Dashboard tab), with the full estimate wording below them. When a Health Connect read
+  permission the goal uses is not granted, a **Connect** row asks for the missing ones (CG-17).
+  *(test: collapsed on open; the button opens and closes the working; the full wording is
+  visible only when open or when inputs are missing)*
 
 ## Explaining the number
 
-- CG-14 **Breakdown.** The same lines on Daily targets and in the Dashboard sheet, each a whole
+- CG-14 **Breakdown.** The same lines on Daily targets (inside the collapsed working, CG-13) and
+  in the Dashboard sheet (always shown, with "Today: 1,940 kcal" above them), each a whole
   number of kcal, adding up exactly to the goal:
   1. "Everyday needs 2,040 kcal" (maintenance, CG-03)
   2. "Goal: lose weight −200 kcal", "Goal: gain weight +230 kcal" or "Goal: maintain weight 0 kcal"
@@ -252,7 +261,9 @@ Missing data examples *(test)*:
   one focusable item; large text wraps without truncating numbers. *(test: lines sum to the
   goal for E1 to E12; the sub-line says "A quarter" for E1 and "Half" for E2 and E12; E4 and
   E10 say "Capped at 500 kcal")*
-- CG-15 **Estimate wording.** Under the breakdown, and on the sheet: "An estimate from a
+- CG-15 **Estimate wording.** Under the breakdown (on Daily targets once the working is open,
+  with the short note "An estimate, not medical advice." shown while it is closed), and on the
+  sheet: "An estimate from a
   standard formula and your recent activity. It is not medical or dietary advice. If you are
   pregnant or breastfeeding, have a medical condition, or are on a supervised diet, use a Fixed
   goal agreed with your doctor or dietitian." This is a health disclaimer, exempt from the copy
