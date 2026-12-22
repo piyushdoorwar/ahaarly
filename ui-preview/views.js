@@ -155,7 +155,40 @@ const Ahaarly = (() => {
   function calorieHealth(s, ui) {
     if (["offline", "health-unavailable"].includes(ui?.mode)) return { weights: [], heights: [], days: [] };
     const f = s.calorieFixture && CG.fixture(s.calorieFixture, today);
-    return f ? f.health : { weights: [], heights: [], days: demoPastSteps.map(steps => ({ steps })) };
+    const health = f ? f.health : { weights: [], heights: [], days: demoPastSteps.map(steps => ({ steps })) };
+    if (!s.bodyFixture) return health;
+    return { ...health, ...bodyReadings(s, ui) };
+  }
+  // CG-28: invented Health Connect weight and height readings for Personal information.
+  function bodyReadings(s, ui) {
+    if (ui?.mode === "health-unavailable" || ["denied", "failed"].includes(s.bodyFixture)) return { weights: [], heights: [] };
+    if (s.bodyFixture) return { weights: [{ value: 72.4, date: addDate(today, -4) }], heights: [{ value: 172, date: addDate(today, -40) }] };
+    const f = s.calorieFixture && CG.fixture(s.calorieFixture, today);
+    return f ? { weights: f.health.weights, heights: f.health.heights } : { weights: [], heights: [] };
+  }
+  const BODY_KEYS = { weightKg: ["weight", "weightSaved"], heightCm: ["height", "heightSaved"] };
+  function bodyContext(s, ui, key) {
+    const [kind, savedKey] = BODY_KEYS[key];
+    return [kind, { value: s.profile[key], date: s.profile[savedKey] }, bodyReadings(s, ui)[kind + "s"]];
+  }
+  function bodyFieldView(s, ui, key) {
+    const [kind, saved, records] = bodyContext(s, ui, key);
+    return CG.bodyField(kind, ui.fields?.[key], saved, records, today);
+  }
+  function bodySave(s, ui, key) {
+    const [kind, saved, records] = bodyContext(s, ui, key);
+    return CG.bodySave(kind, ui.fields?.[key], saved, records);
+  }
+  function bodyControl(s, ui, key, control) {
+    const view = bodyFieldView(s, ui, key);
+    return { ...control, value: view.text, body: key, lines: view.lines, spoken: view.spoken,
+      showsReading: view.showsReading };
+  }
+  // CG-26 / CG-27: the reasons there is no reading to show.
+  function bodyNotes(s, ui, p) {
+    return [t("Used for automatic targets. A value you type stays on this phone.", "label", "muted"),
+      s.bodyFixture === "failed" && [t("Couldn't read Health Connect.", "bodyMedium", "warning"), button("Try again", ["bodyFixture", "reading"], "text")],
+      s.bodyFixture === "denied" && CG.calorieMode(p) === "automatic" && button("Read from Health Connect", ["bodyFixture", "reading"], "text")];
   }
   // CG-08 / CG-13: today's goal from the given profile values (the draft on Daily targets, saved values elsewhere).
   function automaticGoal(s, ui, p = s.profile) {
@@ -1663,8 +1696,8 @@ const Ahaarly = (() => {
             fields.name, t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"),
             node("structured",{className:"profile-pair"},[fields.year,fields.sex]),
             // CG-16a: Weight and Height follow Sex; they are not in the summary and not sent to Claude.
-            node("structured",{className:"profile-pair"},[fields.weight,fields.height]),
-            t("Used for the automatic calorie goal when Health Connect has no newer reading. Stays on this phone.", "label", "muted"),
+            node("structured",{className:"profile-pair"},[bodyControl(s, ui, "weightKg", fields.weight), bodyControl(s, ui, "heightCm", fields.height)]),
+            bodyNotes(s, ui, p),
             fields.goal, fields.activity]],
           targets: ["Daily targets", [
             calorieTargetSection(s, ui, p, fields),
@@ -2502,7 +2535,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

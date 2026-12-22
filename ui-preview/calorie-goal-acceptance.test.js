@@ -436,7 +436,7 @@ test("CG-16a Personal information has Weight and Height after Sex with the helpe
   const i = labels.indexOf("Sex");
   assert.ok(i >= 0);
   assert.deepEqual(labels.slice(i + 1, i + 3), ["Weight (kg)", "Height (cm)"]);
-  assert.ok(strings(p).includes("Used for the automatic calorie goal when Health Connect has no newer reading. Stays on this phone."));
+  assert.ok(strings(p).includes("Used for automatic targets. A value you type stays on this phone."));
   const bad = V.page(s, { page: "profile", data: { section: "personal" }, fields: { heightCm: "231" } });
   assert.ok(nodes(bad).some(n => n.reason === "Enter a height between 120 and 230 cm, with at most one decimal."));
 });

@@ -71,9 +71,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
+import com.piyushdoorwar.ahaarly.core.goal.BodyField
+import com.piyushdoorwar.ahaarly.core.goal.BodyKind
+import com.piyushdoorwar.ahaarly.core.goal.BodyTyped
 import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
+import com.piyushdoorwar.ahaarly.core.goal.Reading
 import com.piyushdoorwar.ahaarly.core.goal.GoalOutcome
 import com.piyushdoorwar.ahaarly.data.goal.goalInputs
+import com.piyushdoorwar.ahaarly.data.prefs.RETYPED_MEASURE
 import com.piyushdoorwar.ahaarly.data.prefs.withSavedDates
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
@@ -136,8 +141,9 @@ fun ProfileScreen(
     var notes by rememberSaveable { mutableStateOf(saved.notes) }
     // CG-11, CG-16a: the calorie goal mode and the optional weight and height are part of the same draft.
     var calorieMode by rememberSaveable { mutableStateOf(saved.mode) }
-    var weight by rememberSaveable { mutableStateOf(saved.weightKg?.let(::measureText).orEmpty()) }
-    var height by rememberSaveable { mutableStateOf(saved.heightCm?.let(::measureText).orEmpty()) }
+    // CG-24: null while untouched, so a shown Health Connect reading never enters the draft.
+    var weightDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var heightDraft by rememberSaveable { mutableStateOf<String?>(null) }
     // CG-13: a missing-input row opens Personal information in the same visit; Back returns to Daily targets.
     var detailReturn by rememberSaveable { mutableStateOf<String?>(null) }
     // PR-16/18: the three pages share one draft, so edits survive moving between them.
@@ -159,15 +165,23 @@ fun ProfileScreen(
     val glassParsed = glassSizeInput(glass)
     val glassIssue = glassSizeIssue(glassParsed)
     val automatic = calorieMode == CalorieGoal.AUTOMATIC
-    val weightReason = weightIssue(weight)
-    val heightReason = heightIssue(height)
+    val weightReason = weightIssue(weightDraft.orEmpty())
+    val heightReason = heightIssue(heightDraft.orEmpty())
+    val bodyReadings by vm.bodyReadings.collectAsStateWithLifecycle()
+    val savedWeight = saved.weightKg?.let { Reading(it, saved.weightSavedAt ?: 0L) }
+    val savedHeight = saved.heightCm?.let { Reading(it, saved.heightSavedAt ?: 0L) }
+    val weightReadings = bodyReadings?.weights.orEmpty()
+    val heightReadings = bodyReadings?.heights.orEmpty()
+    val weightTyped = BodyField.typedToSave(BodyKind.WEIGHT, weightDraft, savedWeight, weightReadings)
+    val heightTyped = BodyField.typedToSave(BodyKind.HEIGHT, heightDraft, savedHeight, heightReadings)
     val blockReason = profileBlockReason(birthYear, if (automatic) "" else calories, protein, fluids, steps, thisYear)
         ?: weightReason ?: heightReason ?: glassIssue
     // CG-11: in Automatic mode the hidden field keeps the last Fixed number for the profile sync (CG-20).
     val calorieTargetToSave = if (automatic) calories.trim().toIntOrNull()?.takeIf { it in 500..10000 } ?: saved.calorieTarget
         else calories.trim().toIntOrNull()
     val draftAbout = AboutMe(year, sex, goal, calorieTargetToSave, protein.trim().toIntOrNull(), notes.trim(), foodPreferences,
-        calorieMode = calorieMode, weightKg = parseMeasure(weight), heightCm = parseMeasure(height))
+        calorieMode = calorieMode, weightKg = weightTyped.value, heightCm = heightTyped.value,
+        weightSavedAt = RETYPED_MEASURE.takeIf { weightTyped.retyped }, heightSavedAt = RETYPED_MEASURE.takeIf { heightTyped.retyped })
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
     // CG-13: the Automatic section follows the values on screen, with today's Health Connect readings.
     val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
@@ -197,15 +211,14 @@ fun ProfileScreen(
         steps.trim() != dashboardTargets.steps?.toString().orEmpty() ||
         notes.trim() != saved.notes.trim() || foodPreferences != saved.foodPreferences ||
         (glassParsed ?: Double.NaN) != savedGlass ||
-        calorieMode != saved.mode || parseMeasure(weight) != saved.weightKg || parseMeasure(height) != saved.heightCm ||
-        (weight.isNotBlank() && parseMeasure(weight) == null) || (height.isNotBlank() && parseMeasure(height) == null)
+        calorieMode != saved.mode || weightTyped != BodyTyped(saved.weightKg) || heightTyped != BodyTyped(saved.heightCm) ||
+        weightReason != null || heightReason != null
     fun resetDrafts() {
         name = settings.profileName; birthYear = saved.birthYear?.toString().orEmpty(); sex = saved.sex; goal = saved.goal
         calories = saved.calorieTarget?.toString().orEmpty(); protein = saved.proteinTarget?.toString().orEmpty()
         fluids = dashboardTargets.fluids?.toString().orEmpty(); steps = dashboardTargets.steps?.toString().orEmpty()
         notes = saved.notes; foodPreferences = saved.foodPreferences; glass = glassText(savedGlass)
-        calorieMode = saved.mode; weight = saved.weightKg?.let(::measureText).orEmpty()
-        height = saved.heightCm?.let(::measureText).orEmpty(); detailReturn = null
+        calorieMode = saved.mode; weightDraft = null; heightDraft = null; detailReturn = null
     }
     var discard by rememberSaveable { mutableStateOf(false) }
     var discardForSignOut by rememberSaveable { mutableStateOf(false) }
@@ -257,6 +270,7 @@ fun ProfileScreen(
             onClick = {
                 vm.saveProfile(name, draftAbout, fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), glassParsed) {
                     detailReturn = null
+                    weightDraft = null; heightDraft = null
                     // PR-18: after Save a page returns to the overview with its edits committed;
                     // PR-19: Daily targets on the Dashboard tab returns to the Dashboard.
                     onSaved()
@@ -348,25 +362,12 @@ fun ProfileScreen(
                         }, enabled = !action.busy) { sex = it }
                     },
                 )
-                // CG-16a: optional weight and height for the automatic calorie goal; local only.
-                ProfilePair(
-                    first = {
-                        OutlinedTextField(weight, { weight = it }, Modifier.fillMaxWidth(),
-                            label = { Text("Weight (kg)") }, placeholder = { Text("Optional") }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = weightReason != null,
-                            enabled = !action.busy, colors = fieldColors,
-                            supportingText = weightReason?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } })
-                    },
-                    second = {
-                        OutlinedTextField(height, { height = it }, Modifier.fillMaxWidth(),
-                            label = { Text("Height (cm)") }, placeholder = { Text("Optional") }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = heightReason != null,
-                            enabled = !action.busy, colors = fieldColors,
-                            supportingText = heightReason?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } })
-                    },
+                // CG-16a, CG-23..CG-27: optional weight and height, shown from Health Connect when it has them.
+                BodyMeasureFields(
+                    vm = vm, readings = bodyReadings, enabled = !action.busy, automatic = automatic,
+                    weight = BodyInput(weightDraft, savedWeight, weightReason) { weightDraft = it },
+                    height = BodyInput(heightDraft, savedHeight, heightReason) { heightDraft = it },
                 )
-                Text("Used for the automatic calorie goal when Health Connect has no newer reading. Stays on this phone.",
-                    color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 SelectField("Goal", goal, listOf(null to "Optional") + AboutMe.GOALS.map { (key, label) ->
                     key to label.replaceFirstChar(Char::uppercase)
                 }, enabled = !action.busy) { goal = it }
@@ -530,7 +531,7 @@ private fun ProfileFormSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ProfilePair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+internal fun ProfilePair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= 360.dp && LocalDensity.current.fontScale <= 1.1f) {
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {

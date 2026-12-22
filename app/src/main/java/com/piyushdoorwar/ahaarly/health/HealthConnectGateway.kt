@@ -205,9 +205,9 @@ class HealthConnectGateway(
         observeHc(write = false, kind = kind.key) {
             when (kind) {
                 HealthKind.WEIGHT -> client.readRecords(ReadRecordsRequest(WeightRecord::class, TimeRangeFilter.before(until),
-                    ascendingOrder = false, pageSize = limit)).records.map { Reading(it.weight.inKilograms, it.time.toEpochMilli()) }
+                    ascendingOrder = false, pageSize = limit)).records.map { Reading(it.weight.inKilograms, it.time.toEpochMilli(), it.zoneOffset?.totalSeconds) }
                 HealthKind.HEIGHT -> client.readRecords(ReadRecordsRequest(HeightRecord::class, TimeRangeFilter.before(until),
-                    ascendingOrder = false, pageSize = limit)).records.map { Reading(it.height.inMeters * 100, it.time.toEpochMilli()) }
+                    ascendingOrder = false, pageSize = limit)).records.map { Reading(it.height.inMeters * 100, it.time.toEpochMilli(), it.zoneOffset?.totalSeconds) }
                 HealthKind.STEPS, HealthKind.ACTIVE_CALORIES -> throw IllegalArgumentException("Not a body measurement")
             }
         }

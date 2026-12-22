@@ -614,16 +614,19 @@ internal fun restoredCalorieGoalFields(about: AboutMe): AboutMe {
     )
 }
 
+/** CG-25: a saved date of this value asks for a new one: the same number was typed again over a newer reading. */
+internal const val RETYPED_MEASURE = -1L
+
 /** CG-02, CG-16a: a Profile weight or height is dated when it was saved; an unchanged value keeps its date. */
 internal fun withSavedDates(previous: AboutMe, next: AboutMe, nowEpochMs: Long): AboutMe = next.copy(
     weightSavedAt = when {
         next.weightKg == null -> null
-        next.weightKg == previous.weightKg && previous.weightSavedAt != null -> previous.weightSavedAt
+        next.weightSavedAt != RETYPED_MEASURE && next.weightKg == previous.weightKg && previous.weightSavedAt != null -> previous.weightSavedAt
         else -> nowEpochMs
     },
     heightSavedAt = when {
         next.heightCm == null -> null
-        next.heightCm == previous.heightCm && previous.heightSavedAt != null -> previous.heightSavedAt
+        next.heightSavedAt != RETYPED_MEASURE && next.heightCm == previous.heightCm && previous.heightSavedAt != null -> previous.heightSavedAt
         else -> nowEpochMs
     },
 )

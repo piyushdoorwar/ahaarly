@@ -561,3 +561,7 @@ button.onb-row {cursor:pointer;}
 .pack-notice {gap:12px;}
 :root #app .calorie-how > button {display:flex;align-items:center;justify-content:flex-start;text-align:left;padding-inline:4px;}
 :root #app .calorie-how > button .disclosure-chevron {margin-inline-start:auto;}
+
+/* CG-23: the source lines under Weight and Height wrap at any text size. */
+:root #app .body-lines {display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere;}
+:root #app .body-lines[hidden] {display:none;}

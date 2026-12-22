@@ -254,7 +254,7 @@ Re-read each Play Console form when filling it in; the questions change.
   financial app.
 - PL-19 **Health declarations:** the Health Connect permissions declaration (HX-04,
   PL-Q7; it names the automatic calorie goal as a use of weight, height, steps and active
-  calories, 41 CG-17, operator checklist item 21) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
+  calories, 41 CG-17, and that weight and height are also shown in Profile, 41 CG-23, operator checklist items 21 and 24) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
   a medical device, and gives no diagnosis or treatment.
 
 ## Before the closed test (M10)

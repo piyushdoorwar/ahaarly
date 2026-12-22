@@ -220,7 +220,7 @@ test("CG-16a Personal information has optional Weight and Height after Sex, not 
   const personal = V.page(s, { page: "profile", fields: { weightKg: "75.0", heightCm: "175" }, data: { section: "personal" }, mode: "working" });
   const labels = nodes({ children: personal.children }).map(n => n.label || n.text).filter(Boolean);
   assert.ok(labels.indexOf("Sex") < labels.indexOf("Weight (kg)") && labels.indexOf("Weight (kg)") < labels.indexOf("Height (cm)"));
-  assert.ok(labels.includes("Used for the automatic calorie goal when Health Connect has no newer reading. Stays on this phone."));
+  assert.ok(labels.includes("Used for automatic targets. A value you type stays on this phone."));
   const overview = V.page(s, { page: "profile", fields: { weightKg: "75.0", heightCm: "175" }, data: {}, mode: "working" });
   const summary = nodes({ children: overview.children }).find(n => n.label === "Personal information").detail;
   assert.doesNotMatch(summary, /75|175|kg|cm/);

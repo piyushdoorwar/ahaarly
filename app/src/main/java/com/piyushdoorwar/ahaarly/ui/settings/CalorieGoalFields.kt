@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.core.goal.BodyField
 import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
 import com.piyushdoorwar.ahaarly.core.goal.GoalOutcome
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
@@ -35,11 +36,9 @@ import com.piyushdoorwar.ahaarly.ui.components.CalorieGoalBreakdown
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
-import java.math.BigDecimal
 
 /** CG-16a: a weight or height typed with at most one decimal, with either decimal mark; null when not a number. */
-internal fun parseMeasure(text: String): Double? =
-    text.trim().replace(',', '.').takeIf { it.matches(Regex("[0-9]{1,3}(\\.[0-9])?")) }?.toDouble()
+internal fun parseMeasure(text: String): Double? = BodyField.parse(text)
 
 /** CG-16a, LK-27: the reason a Profile weight cannot be saved; blank is fine. */
 internal fun weightIssue(text: String): String? =
@@ -52,10 +51,7 @@ internal fun heightIssue(text: String): String? =
     else "Enter a height between 120 and 230 cm, with at most one decimal"
 
 /** CG-16a: a stored weight or height as field text, `75` or `75.4`. */
-internal fun measureText(value: Double): String =
-    BigDecimal.valueOf(value).setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().let {
-        if (it.scale() < 0) it.setScale(0) else it
-    }.toPlainString()
+internal fun measureText(value: Double): String = BodyField.measureText(value)
 
 /** CG-11: Automatic or Fixed, two 48dp options; the selected one is announced by TalkBack. */
 @Composable

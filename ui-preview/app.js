@@ -17,6 +17,7 @@ const connections = document.querySelector("#preview-connections");
 // BL-01 / BL-25: which build the preview stands in for; the site build offers no purchase.
 const buildControl = document.querySelector("#preview-build");
 const calorieFixture = document.querySelector("#preview-calorie-goal");
+const bodyControlSelect = document.querySelector("#preview-body");
 const resetButton = document.querySelector("#preview-reset");
 const reviewControls = ["size", "text"];
 
@@ -306,6 +307,36 @@ function act(classes, label, action, children = [label]) {
   else button.disabled = true;
   return button;
 }
+// CG-23..CG-25: the source lines under Weight and Height, select-all on a shown reading, and its return on blur.
+function bodyFieldBehaviour(label, input, d) {
+  const help = el("span", "body-lines t label muted");
+  help.setAttribute("aria-live", "polite");
+  let showsReading = d.showsReading;
+  const show = view => {
+    help.replaceChildren(...view.lines.map(line => el("span", "body-line", line)));
+    help.hidden = !view.lines.length;
+    input.setAttribute("aria-label", view.spoken);
+    showsReading = view.showsReading;
+  };
+  show(d);
+  queueMicrotask(() => label.append(help));
+  input.addEventListener("focus", () => { if (showsReading) setTimeout(() => input.select()); });
+  input.addEventListener("input", () => {
+    ui.fields[d.body] = input.value;
+    ui.bodyDirty = { ...ui.bodyDirty, [d.body]: V.bodySave(state, ui, d.body) !== undefined };
+    show(V.bodyFieldView(state, ui, d.body));
+    refreshProfileSave();
+  });
+  input.addEventListener("blur", () => {
+    if (!V.bodyFieldView(state, ui, d.body).restoresOnBlur) return;
+    delete ui.fields[d.body];
+    if (ui.bodyDirty) delete ui.bodyDirty[d.body];
+    const view = V.bodyFieldView(state, ui, d.body);
+    input.value = view.text;
+    show(view);
+  });
+}
+
 function fieldControl(d) {
   const label = el("label", d.outlined ? "field outlined-field" : "field");
   if (d.picker) {
@@ -330,6 +361,7 @@ function fieldControl(d) {
     }
   }
   if (d.input !== "file") input.value = d.value ?? "";
+  if (d.body) bodyFieldBehaviour(label, input, d);
   if (d.disabled || ui.busy?.operation==="profileSave") input.disabled = true;
   if (d.invalid) input.setAttribute("aria-invalid", "true");
   if (d.readOnly) input.readOnly = true;
@@ -2880,6 +2912,7 @@ function dispatch(action) {
       if (buildControl) buildControl.value = "play";
       ui.build = "play";
       calorieFixture.value = "";
+      if (bodyControlSelect) bodyControlSelect.value = "";
       break;
     case "newChat": selectChat(newChat()); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
@@ -3511,6 +3544,7 @@ function dispatch(action) {
       if(V.profileSignOutDialog(state,ui)==="discardChanges")open("discardChanges",{profileSignOut:true});
       else if(V.profileSignOutDialog(state,ui)==="signOut")open("signOut");
       break;
+    case "bodyFixture": state.bodyFixture = a; if (bodyControlSelect) bodyControlSelect.value = a; persist(); break;
     case "profileOpen": if (ui.page === "profile" && !ui.busy && ["personal","targets","food"].includes(a)) ui.data = { ...ui.data, section: a }; break;
     case "profileGlass": if (ui.page === "profile" && !ui.busy) ui.fields.glassMl = a; break;
     case "profileCalorieMode": {
@@ -3536,8 +3570,10 @@ function dispatch(action) {
       if (V.CalorieGoal.calorieMode({...state.profile, ...ui.fields}) === "automatic") delete changed.calories;
       // CG-02 / CG-16a: a saved weight or height is dated, so the newer of it and Health Connect wins.
       for (const [key, saved] of [["weightKg","weightSaved"],["heightCm","heightSaved"]]) if (changed[key] !== undefined) {
-        const raw = String(changed[key]).trim().replace(",", ".");
-        changed[key] = raw ? String(Number(raw)) : "";
+        // CG-24: a shown reading is not a typed value.
+        const raw = V.bodySave(state, ui, key);
+        if (raw === undefined) { delete changed[key]; continue; }
+        changed[key] = raw;
         if (key === "weightKg" && raw) changed[key] = Number(raw).toFixed(1);
         changed[saved] = raw ? V.today : "";
       }
@@ -3822,6 +3858,21 @@ if (calorieFixture) {
       state.profile = { ...state.profile, ...fixture.profile };
       if (ui.page === "profile") for (const key of Object.keys(fixture.profile)) delete ui.fields[key];
     }
+    persist();
+    draw();
+  });
+}
+if (bodyControlSelect) {
+  bodyControlSelect.value = state.bodyFixture || "";
+  bodyControlSelect.addEventListener("change", () => {
+    state.bodyFixture = bodyControlSelect.value;
+    // The typed fixture is a newer entry over the older Health Connect reading.
+    if (state.bodyFixture === "typed") {
+      state.profile = { ...state.profile, weightKg: "75.0", weightSaved: V.today };
+      state.bodyFixture = "reading";
+    }
+    ui.bodyDirty = {};
+    if (ui.page === "profile") { delete ui.fields.weightKg; delete ui.fields.heightCm; }
     persist();
     draw();
   });

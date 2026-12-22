@@ -1,7 +1,8 @@
 # 41 Automatic daily calorie goal
 
-Status: Approved. CG-23..CG-28 (Weight and Height show the Health Connect reading) approved 2026-12-22, **not
-built** and **not part of v0.27.0**. CG-01..CG-22 approved 2026-12-21. Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
+Status: Approved. CG-23..CG-28 (Weight and Height show the Health Connect reading) approved 2026-12-22, built
+2026-12-22 in the app and the preview (JVM and preview tests passed; device acceptance pending; not part of
+v0.27.0). CG-01..CG-22 approved 2026-12-21. Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
 build passed; device acceptance pending), including the activity credit by goal (CG-07, the CG-14 activity
 sub-line, worked examples E2, E4, E10..E12) changed and built 2026-12-21 in the app and the preview; Terms and Privacy wording added and approved by the operator 2026-12-21, the Terms version moved to 2026-12-21
 (CG-Q1 decided material, including the backend's voucher Terms version); CG-22 browser preview tracked separately. The operator agreed to the design on
@@ -283,9 +284,9 @@ Missing data examples *(test)*:
   "Used for the automatic calorie goal when Health Connect has no newer reading. Stays on this
   phone." The PR-16 Personal information summary does not show them. Invalid values use the
   existing field-reason pattern (LK-27). *(test)*
-  Amended 2026-12-22 by CG-23..CG-27 (approved, not built).
+  Amended 2026-12-22 by CG-23..CG-27 (built 2026-12-22).
 
-## Weight and Height show what Health Connect already has (approved 2026-12-22, not built)
+## Weight and Height show what Health Connect already has (approved and built 2026-12-22)
 
 Today the fields of CG-16a stay blank when the goal is already using a Health Connect reading,
 so the app seems to ask for something it knows. The user outcome: "If Ahaarly can read my

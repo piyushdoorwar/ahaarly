@@ -17,7 +17,7 @@ enum class MeasureSource { HEALTH_CONNECT, PROFILE }
 
 /** CG-02: one weight or height reading, dated by the record time or the Profile save. */
 @Serializable
-data class Reading(val value: Double, val atEpochMs: Long)
+data class Reading(val value: Double, val atEpochMs: Long, val offsetSeconds: Int? = null)
 
 /** CG-02: the weight or height used, to 0.1 as read, with its source and date. */
 @Serializable

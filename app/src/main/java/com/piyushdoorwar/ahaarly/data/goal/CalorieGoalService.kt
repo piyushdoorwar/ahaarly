@@ -36,6 +36,15 @@ data class GoalReadings(
     val failed: Boolean = false,
 )
 
+/** CG-23..CG-27: what Personal information reads each time it opens; kept only while it is on screen. */
+data class BodyReadings(
+    val weights: List<Reading> = emptyList(),
+    val heights: List<Reading> = emptyList(),
+    val available: Boolean = true,
+    /** A granted read failed with an error. */
+    val failed: Boolean = false,
+)
+
 /** CG-01, CG-02: the calculator's inputs from About me (saved or a draft) and today's readings. */
 fun goalInputs(about: AboutMe, readings: GoalReadings?): GoalInputs = GoalInputs(
     birthYear = about.birthYear, sex = about.sex, goal = about.goal,
@@ -102,6 +111,30 @@ class CalorieGoalService(
     suspend fun previewReadings(): GoalReadings? = lock.withLock {
         val day = today()
         _readings.value?.takeIf { it.day == day } ?: read(day)
+    }
+
+    /**
+     * CG-27: the newest weight and height for display, read whenever the permission is granted, Fixed or not.
+     * Nothing is cached, stored or recorded.
+     */
+    suspend fun bodyReadings(): BodyReadings = withContext(Dispatchers.IO) {
+        val available = try {
+            health.availability() == HealthConnectGateway.Availability.AVAILABLE
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+        if (!available) return@withContext BodyReadings(available = false)
+        val granted = try {
+            health.grantedPermissions()
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { return@withContext BodyReadings(failed = true) }
+        val now = Instant.ofEpochMilli(clock())
+        var failed = false
+        suspend fun read(kind: HealthKind): List<Reading> {
+            if (health.permission(kind) !in granted) return emptyList()
+            return try { health.recentReadings(kind, now) } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { failed = true; emptyList() }
+        }
+        val weights = read(HealthKind.WEIGHT)
+        val heights = read(HealthKind.HEIGHT)
+        BodyReadings(weights, heights, failed = failed)
     }
 
     private suspend fun compute(read: GoalReadings, day: LocalDate) {

@@ -60,6 +60,46 @@ const PreviewCalorieGoal = (() => {
     return own || health;
   }
 
+  // CG-23..CG-27: what a Weight or Height field shows. `draft` is what the user typed; undefined is untouched.
+  const BODY = { weight: { label: "Weight", unit: "kg", spoken: "kilograms", range: "30 to 250 kg" },
+    height: { label: "Height", unit: "cm", spoken: "centimetres", range: "120 to 230 cm" } };
+  const tenthText = value => String(Math.round(value * 10) / 10);
+  const bodyDate = (iso, today, long) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB",
+    { day: "numeric", month: long ? "long" : "short", ...(iso.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }), timeZone: "UTC" });
+  function bodyField(kind, draft, saved, records = [], today) {
+    const meta = BODY[kind], current = pickMeasurement(kind, records, saved), newest = pickMeasurement(kind, records, null);
+    const view = (text, lines, more = {}, heard = lines) => ({ text, lines, showsReading: false, restoresOnBlur: false, ...more,
+      spoken: [meta.label, meta.spoken, text || "empty", ...heard.map(l => l.replace(/^From /, "from ").replace(/^Entered /, "entered "))].join(", ") });
+    if (draft === undefined || (current && parse(draft) === current.value)) {
+      const text = draft !== undefined ? draft : current ? tenthText(current.value) : "";
+      if (!current) {
+        const out = !inRange(kind, parse(saved?.value)) && records.length > 0;
+        return view(text, out ? ["Health Connect's reading is outside " + meta.range + ". Enter your " + kind + "."] : []);
+      }
+      const reading = current.source === "health", source = reading ? "From Health Connect" : "Entered by you";
+      const older = !reading && newest && newest.value !== current.value
+        ? ["Health Connect has " + tenthText(newest.value) + " " + meta.unit + " from " + bodyDate(newest.date, today) + ". Your newer entry is used."] : [];
+      const line = long => current.date ? source + ", " + bodyDate(current.date, today, long) : source;
+      return view(text, [line(), ...older], { showsReading: reading && draft === undefined }, [line(true), ...older]);
+    }
+    if (!String(draft).trim()) {
+      const removing = current?.source === "profile";
+      const lines = !removing ? [] : [newest ? "Saving will use Health Connect: " + tenthText(newest.value) + " " + meta.unit + ", " + bodyDate(newest.date, today)
+        : "Saving will remove your entry"];
+      return view(draft, lines, { restoresOnBlur: !removing });
+    }
+    return view(draft, []);
+  }
+  // CG-24 / CG-25: what Save stores; undefined keeps the stored value and date, "" removes it.
+  function bodySave(kind, draft, saved, records = []) {
+    if (draft === undefined) return undefined;
+    const current = pickMeasurement(kind, records, saved);
+    if (!String(draft).trim()) return current?.source === "profile" ? "" : undefined;
+    const value = parse(draft);
+    if (!Number.isFinite(value) || (current && value === current.value)) return undefined;
+    return String(value);
+  }
+
   // CG-06: one source per completed day. Active calories above 0 win; otherwise steps above 0.
   function dayValue(day, weight) {
     const active = Number(day?.active), steps = Number(day?.steps);
@@ -177,7 +217,7 @@ const PreviewCalorieGoal = (() => {
     return f ? { id, label: f.label, goal: f.goal, profile: { ...f.profile(today), calorieMode: "automatic" }, health: f.health(today) } : null;
   }
 
-  return { calorieGoal, goalInputs, pickMeasurement, activityCredit, dayValue, round10, fieldReason, calorieMode, normaliseSex, normaliseGoal,
+  return { calorieGoal, goalInputs, pickMeasurement, bodyField, bodySave, activityCredit, dayValue, round10, fieldReason, calorieMode, normaliseSex, normaliseGoal,
     fixture, fixtureIds: Object.keys(FIXTURES), ESTIMATE, GOAL_LABELS, RANGES, CAP, signed, kcal, addDays };
 })();
 if (typeof module === "object") module.exports = PreviewCalorieGoal;

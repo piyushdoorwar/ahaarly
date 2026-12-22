@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import kotlinx.coroutines.Job
+import com.piyushdoorwar.ahaarly.data.goal.BodyReadings
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
@@ -302,6 +304,28 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             try { container.calorieGoal.previewReadings() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
     }
+
+    private val _bodyReadings = MutableStateFlow<BodyReadings?>(null)
+    /** CG-23..CG-27: null while reading, and after Personal information closes. */
+    val bodyReadings = _bodyReadings.asStateFlow()
+    private var bodyRead: Job? = null
+
+    fun loadBodyReadings() {
+        bodyRead?.cancel()
+        bodyRead = viewModelScope.launch {
+            _bodyReadings.value = try {
+                container.calorieGoal.bodyReadings()
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { BodyReadings(failed = true) }
+        }
+    }
+
+    fun clearBodyReadings() {
+        bodyRead?.cancel()
+        _bodyReadings.value = null
+    }
+
+    /** CG-26: the weight and height reads the Read from Health Connect button asks for. */
+    fun bodyPermissions(): Set<String> = setOf(HealthKind.WEIGHT, HealthKind.HEIGHT).map(gateway::permission).toSet()
 
     /** CG-17: a permission granted from the Connect row is used at once. */
     fun goalPermissionsChanged() {

@@ -233,3 +233,11 @@ Where the preview differs: it keeps no target history, so every day of Last 7 da
 works the goal out live rather than once per food day (CG-09); choosing Automatic asks for no Health Connect
 permissions and there is no **Connect** row (CG-17); the Goal field is added to Personal information beside the
 preview's existing Activity level; sex **Other** counts as not set.
+
+## Weight and height from Health Connect (spec 41, CG-23..CG-28)
+
+Profile > Personal information. Use **Weight and height** in the toolbar for invented fixtures: **Health Connect
+reading** (72.4 kg and 172 cm with their source lines), **Newer typed value over a reading** (75 kg entered today,
+the older reading named under it; empty the field to see what Save will use), **No Health Connect permission**
+(**Read from Health Connect** appears while the calorie goal is Automatic) and **Read failed**. **Read from Health
+Connect** and **Try again** stand for the system request and the retry.
