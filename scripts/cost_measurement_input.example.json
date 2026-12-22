@@ -1,0 +1,26 @@
+{
+  "checkedOn": "",
+  "officialPrices": {
+    "webSearchPer1000": 0,
+    "models": {
+      "claude-haiku-5-5": { "input": 0, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0, "output": 0 },
+      "claude-haiku-5-5-long": { "input": 0, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0, "output": 0 },
+      "claude-sonnet-5-5": { "input": 0, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0, "output": 0 }
+    }
+  },
+  "rateCard": {
+    "version": 0,
+    "creditsPerUsd": 0,
+    "webSearchPer1000": 0,
+    "models": {
+      "claude-haiku-5-5": { "input": 0, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0, "output": 0 },
+      "claude-haiku-5-5-long": { "input": 0, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0, "output": 0 },
+      "claude-sonnet-5-5": { "input": 0, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0, "output": 0 }
+    }
+  },
+  "fxInrPerUsd": 0,
+  "forexMarkup": 0.03,
+  "playFee": 0.15,
+  "gstRate": 0.18,
+  "invoiceTaxUnregistered": 0.18
+}
