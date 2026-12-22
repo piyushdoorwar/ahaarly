@@ -213,11 +213,15 @@ object AuthPolicy {
         // CG-12: an Automatic goal keeps today's worked-out number; a Fixed one takes the typed target.
         val automatic = mergedAbout.automaticCalories
         val localFixed = local.targets.calories.takeIf { !local.targets.caloriesAutomatic }
+        // PT-21: an Automatic protein target likewise keeps today's worked-out number.
+        val automaticProtein = mergedAbout.automaticProtein
         val mergedTargets = DailyTargets(
             calories = if (automatic) local.targets.calories.takeIf { local.targets.caloriesAutomatic }
                 else localFixed ?: mergedAbout.calorieTarget,
             caloriesAutomatic = automatic && local.targets.caloriesAutomatic && local.targets.calories != null,
-            protein = local.targets.protein ?: mergedAbout.proteinTarget,
+            protein = if (automaticProtein) local.targets.protein.takeIf { local.targets.proteinAutomatic }
+                else local.targets.protein.takeIf { !local.targets.proteinAutomatic } ?: mergedAbout.proteinTarget,
+            proteinAutomatic = automaticProtein && local.targets.proteinAutomatic && local.targets.protein != null,
             fluids = local.targets.fluids ?: rp?.fluidsTarget,
             steps = local.targets.steps ?: rp?.stepsTarget,
         )

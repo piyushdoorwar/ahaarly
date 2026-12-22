@@ -4,6 +4,8 @@ import com.piyushdoorwar.ahaarly.core.goal.ActivityDay
 import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
 import com.piyushdoorwar.ahaarly.core.goal.GoalInputs
 import com.piyushdoorwar.ahaarly.core.goal.GoalOutcome
+import com.piyushdoorwar.ahaarly.core.goal.ProteinGoal
+import com.piyushdoorwar.ahaarly.core.goal.ProteinOutcome
 import com.piyushdoorwar.ahaarly.core.goal.Reading
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
@@ -34,7 +36,16 @@ data class GoalReadings(
     val available: Boolean = true,
     /** CG-09a: a read failed with an error (not "no data"). */
     val failed: Boolean = false,
+    /** PT-11: the steps or active calories read failed, so the protein target treats me as not active. */
+    val activityFailed: Boolean = false,
 )
+
+/** PT-02: today's protein target from About me and the same readings as the calorie goal. */
+fun proteinOutcome(about: AboutMe, readings: GoalReadings?, day: LocalDate): ProteinOutcome {
+    val inputs = goalInputs(about, readings)
+    return ProteinGoal.compute(if (readings?.activityFailed == true) inputs.copy(activity = emptyList()) else inputs,
+        about.strength, day)
+}
 
 /** CG-23..CG-27: what Personal information reads each time it opens; kept only while it is on screen. */
 data class BodyReadings(
@@ -77,13 +88,14 @@ class CalorieGoalService(
     /** CG-09: call while the app is in the foreground; it does nothing once today's goal is worked out. */
     suspend fun ensureToday() = lock.withLock {
         val current = settings.values.first()
-        if (!current.aboutMe.automaticCalories) return@withLock
+        if (!current.aboutMe.automaticTargets) return@withLock
         val day = today()
         val cached = _readings.value?.takeIf { it.day == day }
         if (_attempted.value == day) {
             // CG-09a: retry a failed read now and then, and work the goal out again once it succeeds.
             if (cached?.failed != true || clock() - failedAt < RETRY_MS) return@withLock
-        } else if (cached == null && current.automaticGoalFor(day) != null) {
+        } else if (cached == null && (!current.aboutMe.automaticCalories || current.automaticGoalFor(day) != null) &&
+            (!current.aboutMe.automaticProtein || current.automaticProteinFor(day) != null)) {
             // Already worked out earlier this food day (for example before a restart): it holds for the day.
             _attempted.value = day
             return@withLock
@@ -93,7 +105,8 @@ class CalorieGoalService(
             failedAt = clock()
             return@withLock
         }
-        compute(read, day)
+        // After a restart, a number already recorded today holds; only the missing one is worked out.
+        compute(read, day, keepRecorded = cached == null && _attempted.value != day)
     }
 
     /**
@@ -102,7 +115,7 @@ class CalorieGoalService(
      */
     suspend fun recomputeAfterEdit() = lock.withLock {
         val current = settings.values.first()
-        if (!current.aboutMe.automaticCalories) return@withLock
+        if (!current.aboutMe.automaticTargets) return@withLock
         val day = today()
         compute(read(day), day)
     }
@@ -137,11 +150,17 @@ class CalorieGoalService(
         BodyReadings(weights, heights, failed = failed)
     }
 
-    private suspend fun compute(read: GoalReadings, day: LocalDate) {
+    private suspend fun compute(read: GoalReadings, day: LocalDate, keepRecorded: Boolean = false) {
         if (read.failed) failedAt = clock()
-        val about = settings.values.first().aboutMe
-        val outcome = CalorieGoal.compute(goalInputs(about, read), day)
-        settings.recordAutomaticGoal(day, (outcome as? GoalOutcome.Ready)?.goal)
+        val current = settings.values.first()
+        val about = current.aboutMe
+        if (about.automaticCalories && !(keepRecorded && current.automaticGoalFor(day) != null)) {
+            val outcome = CalorieGoal.compute(goalInputs(about, read), day)
+            settings.recordAutomaticGoal(day, (outcome as? GoalOutcome.Ready)?.goal)
+        }
+        if (about.automaticProtein && !(keepRecorded && current.automaticProteinFor(day) != null)) {
+            settings.recordAutomaticProtein(day, (proteinOutcome(about, read, day) as? ProteinOutcome.Ready)?.target)
+        }
         _attempted.value = day
     }
 
@@ -159,9 +178,14 @@ class CalorieGoalService(
             return@withContext GoalReadings(day, failed = true).also { _readings.value = it }
         }
         var failed = false
+        var activityFailed = false
         suspend fun <T> attempt(kind: HealthKind, block: suspend () -> T): T? {
             if (kind !in granted) return null
-            return try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true; null }
+            return try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                failed = true
+                if (kind == HealthKind.STEPS || kind == HealthKind.ACTIVE_CALORIES) activityFailed = true
+                null
+            }
         }
         val dates = CalorieGoal.activityDates(day)
         val range = dates.first()..dates.last()
@@ -172,7 +196,7 @@ class CalorieGoalService(
         GoalReadings(
             day, weights, heights,
             dates.map { ActivityDay(it, active[it], steps[it]?.toLong()) },
-            granted, available = true, failed = failed,
+            granted, available = true, failed = failed, activityFailed = activityFailed,
         ).also { _readings.value = it }
     }
 

@@ -51,6 +51,8 @@ data class DailyTargets(
     val steps: Int? = null,
     /** DH-09a, CG-16: the calorie target for this date was the automatic goal. */
     val caloriesAutomatic: Boolean = false,
+    /** PT-18: the protein target for this date was the automatic one (its low end). */
+    val proteinAutomatic: Boolean = false,
 )
 
 @Serializable

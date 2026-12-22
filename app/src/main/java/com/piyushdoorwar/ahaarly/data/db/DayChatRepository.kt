@@ -615,7 +615,7 @@ class DayChatRepository(
             library.sortedBy(FoodReference::id).joinToString("\n", transform = MyFoodMatcher::contextLine)
         } else "${library.size} saved foods, not listed here. Call search_my_foods to find one."
         // CG-18: the calorie line follows the mode and, for an automatic goal, the Claude sharing choices.
-        val profileText = settings.aboutMe.promptText(settings.claudeCalorieLine(planningToday))
+        val profileText = settings.aboutMe.promptText(settings.claudeCalorieLine(planningToday), settings.claudeProteinLine(planningToday))
         val system = RequestPlan.system(profile = profileText, myFoods = savedContext, stableFoods = true)
         // MR-03: photos in the new turn go to the deep tier; everything else to fast.
         var route = ModelRouting.chat(newPhotos = waiting.apiImagePaths().isNotEmpty())

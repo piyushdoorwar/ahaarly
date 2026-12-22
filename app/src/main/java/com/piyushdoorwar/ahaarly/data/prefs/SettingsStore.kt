@@ -87,6 +87,8 @@ data class Settings(
     val termsAcceptedAt: Long? = null,
     /** CG-09: today's worked-out automatic calorie goal and its parts; local only, never synced or sent. */
     val automaticGoal: com.piyushdoorwar.ahaarly.core.goal.AutomaticGoal? = null,
+    /** PT-11: today's worked-out automatic protein target and its parts; local only. */
+    val automaticProtein: com.piyushdoorwar.ahaarly.core.goal.AutomaticProtein? = null,
 ) {
     /** CG-09: the stored automatic goal when it was worked out for [day]. */
     fun automaticGoalFor(day: LocalDate): com.piyushdoorwar.ahaarly.core.goal.AutomaticGoal? =
@@ -96,6 +98,19 @@ data class Settings(
     fun calorieTargetOn(day: LocalDate): Int? = if (aboutMe.automaticCalories) {
         automaticGoalFor(day)?.calories ?: dashboard.targetsOn(day).takeIf { it.caloriesAutomatic }?.calories
     } else aboutMe.calorieTarget
+
+    /** PT-11: the stored automatic protein target when it was worked out for [day]. */
+    fun automaticProteinFor(day: LocalDate): com.piyushdoorwar.ahaarly.core.goal.AutomaticProtein? =
+        automaticProtein?.takeIf { aboutMe.automaticProtein && it.date == day.toString() }
+
+    /** PT-20: the protein target in effect for [day]: the automatic low end, else the Fixed number. */
+    fun proteinTargetOn(day: LocalDate): Int? = if (aboutMe.automaticProtein) {
+        automaticProteinFor(day)?.grams ?: dashboard.targetsOn(day).takeIf { it.proteinAutomatic }?.protein
+    } else aboutMe.proteinTarget
+
+    /** PT-19: the profile block's protein line for [day]. */
+    fun claudeProteinLine(day: LocalDate): String? = com.piyushdoorwar.ahaarly.core.goal.ProteinGoal.claudeLine(
+        aboutMe.proteinModeInEffect, aboutMe.proteinTarget, automaticProteinFor(day), sharedKinds)
 
     /** CG-18: the profile block's calorie line for [day]. */
     fun claudeCalorieLine(day: LocalDate): String? = com.piyushdoorwar.ahaarly.core.goal.CalorieGoal.claudeLine(
@@ -116,6 +131,7 @@ class SettingsStore(private val context: Context) {
 
     private val dashboard = stringPreferencesKey("dashboard_preferences")
     private val automaticGoal = stringPreferencesKey("automatic_calorie_goal")
+    private val automaticProtein = stringPreferencesKey("automatic_protein")
     private val dashboardSources = stringSetPreferencesKey("dashboard_sources")
     private val hydrationSync = booleanPreferencesKey("hydration_sync")
     private val localOwner = stringPreferencesKey("verified_local_owner")
@@ -236,6 +252,9 @@ class SettingsStore(private val context: Context) {
             automaticGoal = it[automaticGoal]?.let { saved ->
                 runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.goal.AutomaticGoal>(saved) }.getOrNull()
             },
+            automaticProtein = it[automaticProtein]?.let { saved ->
+                runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.goal.AutomaticProtein>(saved) }.getOrNull()
+            },
         )
     }
 
@@ -265,7 +284,7 @@ class SettingsStore(private val context: Context) {
             val about = it[aboutMe]?.let { stored -> Json.decodeFromString<AboutMe>(stored) } ?: AboutMe()
             it[dashboard] = Json.encodeToString(
                 DashboardPreferences().withTargets(today(), DailyTargets(about.calorieTarget.takeIf { !about.automaticCalories },
-                    about.proteinTarget)),
+                    about.proteinTarget.takeIf { !about.automaticProtein })),
             )
         }
     }
@@ -321,13 +340,7 @@ class SettingsStore(private val context: Context) {
     suspend fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, glassMl: Double? = null) = context.settingsStore.edit {
         require(glassMl == null || com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl(glassMl))
         val current = readDashboard(it[dashboard])
-        // CG-09, CG-11: in Automatic mode today's calorie target stays the worked-out goal until it is
-        // worked out again from the saved values; Fixed records the typed number.
-        val todayTargets = current.targetsOn(today())
-        val targets = if (about.automaticCalories) {
-            DailyTargets(todayTargets.calories.takeIf { todayTargets.caloriesAutomatic }, about.proteinTarget, fluids, steps,
-                caloriesAutomatic = todayTargets.caloriesAutomatic && todayTargets.calories != null)
-        } else DailyTargets(about.calorieTarget, about.proteinTarget, fluids, steps)
+        val targets = savedTargets(current.targetsOn(today()), about, fluids, steps)
         val updated = current.withTargets(today(), targets)
         it[dashboard] = Json.encodeToString(glassMl?.let { ml -> updated.copy(glassMl = ml) } ?: updated)
         it[profileName] = name
@@ -362,10 +375,11 @@ class SettingsStore(private val context: Context) {
             val restoredAbout = restoredCalorieGoalFields(profile.about_me)
             it[aboutMe] = Json.encodeToString(restoredAbout)
             it.remove(automaticGoal)
+            it.remove(automaticProtein)
             it[profileSyncVersion] = UUID.randomUUID().toString()
             it[dashboard] = Json.encodeToString(value.dashboard ?: DashboardPreferences().withTargets(
                 today(), DailyTargets(restoredAbout.calorieTarget.takeIf { !restoredAbout.automaticCalories },
-                    restoredAbout.proteinTarget),
+                    restoredAbout.proteinTarget.takeIf { !restoredAbout.automaticProtein }),
             ))
             if (photo == null) it.remove(profilePhoto) else it[profilePhoto] = photo
         }
@@ -391,6 +405,27 @@ class SettingsStore(private val context: Context) {
                 if (current.targets[day.toString()]?.caloriesAutomatic == true) {
                     it[dashboard] = Json.encodeToString(current.copy(targets = current.targets +
                         (day.toString() to onDay.copy(calories = null, caloriesAutomatic = false))))
+                }
+            }
+        }
+
+    /** PT-11, PT-18: as [recordAutomaticGoal], for the protein target. */
+    suspend fun recordAutomaticProtein(day: LocalDate, target: com.piyushdoorwar.ahaarly.core.goal.AutomaticProtein?) =
+        context.settingsStore.edit {
+            val about = it[aboutMe]?.let { stored -> runCatching { Json.decodeFromString<AboutMe>(stored) }.getOrNull() } ?: AboutMe()
+            if (!about.automaticProtein) return@edit
+            require(target == null || target.date == day.toString())
+            val current = readDashboard(it[dashboard])
+            val onDay = current.targetsOn(day)
+            if (target != null) {
+                it[automaticProtein] = Json.encodeToString(target)
+                it[dashboard] = Json.encodeToString(current.withTargets(day,
+                    onDay.copy(protein = target.grams, proteinAutomatic = true)))
+            } else {
+                it.remove(automaticProtein)
+                if (current.targets[day.toString()]?.proteinAutomatic == true) {
+                    it[dashboard] = Json.encodeToString(current.copy(targets = current.targets +
+                        (day.toString() to onDay.copy(protein = null, proteinAutomatic = false))))
                 }
             }
         }
@@ -602,6 +637,18 @@ class SettingsStore(private val context: Context) {
     }
 }
 
+/**
+ * CG-09, CG-11, PT-12: the targets a Profile save records for today. An Automatic number stays the worked-out one
+ * until it is worked out again from the saved values; a Fixed one records what was typed.
+ */
+internal fun savedTargets(today: DailyTargets, about: AboutMe, fluids: Int?, steps: Int?): DailyTargets {
+    val calories = if (about.automaticCalories) today.calories.takeIf { today.caloriesAutomatic } else about.calorieTarget
+    val protein = if (about.automaticProtein) today.protein.takeIf { today.proteinAutomatic } else about.proteinTarget
+    return DailyTargets(calories, protein, fluids, steps,
+        caloriesAutomatic = about.automaticCalories && today.caloriesAutomatic && today.calories != null,
+        proteinAutomatic = about.automaticProtein && today.proteinAutomatic && today.protein != null)
+}
+
 /** CG-21, CG-16a: restored About me keeps only a known mode and in-range Profile weight and height. */
 internal fun restoredCalorieGoalFields(about: AboutMe): AboutMe {
     val goal = com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
@@ -609,6 +656,8 @@ internal fun restoredCalorieGoalFields(about: AboutMe): AboutMe {
     val heightOk = goal.validHeight(about.heightCm)
     return about.copy(
         calorieMode = about.calorieMode?.takeIf { it in goal.MODES },
+        proteinMode = about.proteinMode?.takeIf { it in goal.MODES },
+        strength = about.strength?.takeIf { it in com.piyushdoorwar.ahaarly.core.goal.ProteinGoal.STRENGTH },
         weightKg = about.weightKg.takeIf { weightOk }, weightSavedAt = about.weightSavedAt.takeIf { weightOk },
         heightCm = about.heightCm.takeIf { heightOk }, heightSavedAt = about.heightSavedAt.takeIf { heightOk },
     )
