@@ -76,8 +76,9 @@ These requirements govern the saved-food context in
   the review table first (CF-11), and the same Save to My Foods choice (PK-19). *(test:
   a proposal with a wrong number for a catalog barcode shows the catalog's number)*
 - LT-10 **Every food item states its basis.** `propose_food_entries` items gain a required
-  `basis` (`my_food`, `catalog`, `knowledge`, `web`, `label` or `user`) and a nullable
-  `catalog_barcode` and `source_url` (CL-05e: the schema change needs the live check, CL-05f). The review table
+  `basis` (`my_food`, `catalog`, `knowledge`, `web`, `label` or `user`) and a `catalog_barcode`
+  and `source_url`, each an empty string when there is none (a nullable field would pass the
+  API's limit of 16 union-typed strict parameters; 14 are used) (CL-05e: the schema change needs the live check, CL-05f). The review table
   shows a badge per row: **My Foods**, **Ahaarly catalog** (with its version),
   **Estimated from memory**, **Web** (with the cited link), **Read from label** (values read from a label or
   pack photo, PK-06) or **Your numbers** (values the user typed or said). A `knowledge` packaged food
