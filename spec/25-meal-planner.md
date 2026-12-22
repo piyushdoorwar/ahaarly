@@ -286,7 +286,7 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
 - MP-70 **Select food replaces the planning shortcut in the + menu (approved 2026-12-17,
   amended 2026-12-18).** The day chat's + menu holds **Take photo**, **Choose photos**,
   **Scan barcode**, **Select food** (`bookmark`, IC-04) and **Add water** (`water_drop`,
-  DH-44). **Enter manually** was removed on 2026-12-22 (not built yet).
+  DH-44). **Enter manually** was removed on 2026-12-22 (built; device acceptance pending).
   **Plan today's meals** and **Plan the rest of today** are removed from it, because
   planning lives in the Meal plan tab (MP-60, MP-67), and no planning chip sits above the
   composer.
