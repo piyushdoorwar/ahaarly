@@ -1034,15 +1034,15 @@ const Ahaarly = (() => {
       return dashcard(m.label, "", row("nowrap dashboard-card-tools", sourceIcon(m.source),
         m.source === "otherNutrition" && icon("food-log", "Open food log for " + dateLabel(date), ["openLog", date], true),
         label && icon("next", label, go(detail), true)),
-        node("structured", { className: "week-summary" }, [
+        node("structured", { className: "week-summary" }, [node("structured", { className: "week-summary-grid" }, [
           compactGroup(note("Daily average"),
             node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
               unit: completed.length ? m.unit : "" }),
             note(completed.length ? completed.length + " of 6 days" : "No data on completed days")),
           node("structured", { className: "col week-selected" }, [compactGroup(note(dateLabel(date)),
             t(value == null ? "No data" : number(value) + " " + m.unit, "title"),
-            note(target ? "Target " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)) : "No target recorded"))])
-        ]),
+            note(target ? "Target " + number(target) + " " + m.unit + (m.key === "kcal" && automatic ? " (automatic)" : "") + (value == null ? "" : " · " + targetDifference(m, value, target)) : "No target recorded"))])
+        ])]),
         m.key !== "kcal" && completed.length > 0 && target > 0 &&
           note("Target met on " + met + " of " + completed.length + " days with a target"),
         bars(points.map((point, index) => [recentDays[index], recentDays[index].slice(-2), point, point == null ? "No data" : number(point) + " " + m.unit]), date, "weekDate"),

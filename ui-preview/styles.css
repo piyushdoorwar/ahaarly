@@ -110,8 +110,13 @@
 .empty-drawing .half { opacity: .5; }
 .dashboard-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 16px; }
 /* DH-25: weekly average and the selected day share one row and wrap on narrow widths. */
-.week-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 16px; }
-.week-summary > .week-selected { text-align: end; align-items: flex-end; }
+.week-summary { container-type: inline-size; }
+.week-summary-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 8px 16px; }
+.week-summary-grid > .week-selected { text-align: end; align-items: flex-end; min-width: 0; }
+/* DH-25: under 300px of card content (times the font scale) the selected day sits under the average, left-aligned. */
+@container (max-width: 299px) { .week-summary-grid { grid-template-columns: minmax(0, 1fr); } .week-summary-grid > .week-selected { text-align: start; align-items: flex-start; } }
+:root[data-preview-text="large"] .week-summary-grid { grid-template-columns: minmax(0, 1fr); }
+:root[data-preview-text="large"] .week-summary-grid > .week-selected { text-align: start; align-items: flex-start; }
 .dashboard-metric { gap: 4px; }
 .dashboard-amount { min-height: 40px; font-size: 32px; line-height: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dashboard-amount small { margin-inline-start: 4px; color: var(--muted); font-size: 11px; font-weight: 500; line-height: 1; }
@@ -793,3 +798,5 @@ button.proposal-edit { min-height: 48px; }
 .calorie-hero .headline { color: var(--accent); font-variant-numeric: tabular-nums; }
 .calorie-how > button { justify-content: flex-start; padding-inline: 4px; }
 .calorie-how .calorie-line:first-of-type { border-top: 1px solid var(--border); }
+/* DH-25: the selected day's target line wraps inside the space it is given. */
+.week-summary-grid > .week-selected, .week-summary-grid > .week-selected * { white-space: normal; overflow-wrap: anywhere; }

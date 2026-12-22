@@ -380,8 +380,8 @@ internal fun DashboardValueRow(label: String, value: ReportedNutrient, unit: Str
 }
 
 @Composable
-internal fun DashboardNote(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall)
+internal fun DashboardNote(text: String, modifier: Modifier = Modifier, textAlign: androidx.compose.ui.text.style.TextAlign? = null) {
+    Text(text, modifier, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall, textAlign = textAlign)
 }
 
 @Composable

@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,21 +65,33 @@ internal fun WeeklyCard(
 
     DashboardCard(metric.label, summary = true, headerActions = headerActions) {
         val average = insight.average
-        // DH-25: the average and the selected day share one row; it wraps on narrow widths or large text.
-        FlowRow(
-            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
-        ) {
-            CompactInfoGroup {
-                DashboardNote("Daily average")
-                Text(
-                    average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                )
-                DashboardNote(if (average == null) "No data on completed days"
-                    else "${insight.dataDays} of ${points.count { it.date < today }} days")
+        // DH-25: the average and the selected day share one row when the card is wide enough (300dp of content,
+        // times the font scale), whatever the text; below that the selected day sits under the average.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val sideBySide = maxWidth >= 300.dp * fontScale
+            val averageBlock: @Composable () -> Unit = {
+                CompactInfoGroup {
+                    DashboardNote("Daily average")
+                    Text(
+                        average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                    DashboardNote(if (average == null) "No data on completed days"
+                        else "${insight.dataDays} of ${points.count { it.date < today }} days")
+                }
             }
-            SelectedDay(metric, selected, today, state)
+            if (sideBySide) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
+                    averageBlock()
+                    SelectedDay(metric, selected, today, state, Modifier.weight(1f), end = true)
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                    averageBlock()
+                    SelectedDay(metric, selected, today, state, Modifier.fillMaxWidth(), end = false)
+                }
+            }
         }
         if (metric != DashboardMetric.CALORIES && insight.targetDays > 0) {
             DashboardNote("Target met on ${insight.reachedDays} of ${insight.targetDays} days with a target")
@@ -129,20 +143,22 @@ internal fun WeeklyCard(
 
 @Composable
 private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalDate,
-    state: com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus) {
+    state: com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus, modifier: Modifier = Modifier, end: Boolean = true) {
+    val align = if (end) TextAlign.End else TextAlign.Start
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
     val target = point.target
     val placeholder = com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder(metric.source, state, actual)
-    CompactInfoGroup(horizontalAlignment = Alignment.End) {
-        Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End)
+    CompactInfoGroup(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
+        Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall, textAlign = align)
         Text(
             if (placeholder) "—" else point.actualLabel(metric),
             color = if (placeholder) colors.muted else colors.ink,
-            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End,
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), textAlign = align,
         )
+        // DH-25: the target line wraps inside the space it is given.
         DashboardNote(point.targetLabel(metric) +
-            if (target != null && actual != null) " · " + metric.difference(actual, target) else "")
+            if (target != null && actual != null) " · " + metric.difference(actual, target) else "", textAlign = align)
     }
 }
 
