@@ -259,7 +259,7 @@ fun DayScreen(
     var pendingDiscard by remember(chat.id) { mutableStateOf<String?>(null) }
     val commitDiscard: (String) -> Unit = { id ->
         barcodeReviews.remove(id)
-        vm.discard(id)
+        vm.discardWhenIdle(id)
     }
     LaunchedEffect(pendingDiscard) {
         val id = pendingDiscard ?: return@LaunchedEffect

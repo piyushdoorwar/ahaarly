@@ -762,6 +762,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (hadProposal && origin?.ai_model != null) container.telemetry.recordReview("discarded", origin.prompt_version, origin.ai_model, proposalId = messageId)
     }
 
+    /** LK-101: a committed discard is not dropped while other work runs; it follows that work. */
+    fun discardWhenIdle(messageId: String) {
+        viewModelScope.launch {
+            while (_action.value.busy) _action.first { !it.busy }
+            discard(messageId)
+        }
+    }
+
     internal fun skipPackagedSave(entryId: String) = runAction { container.packaged.skip(entryId) }
 
     internal fun undoPackagedSave(entryId: String) = runAction { container.packaged.undo(entryId) }
