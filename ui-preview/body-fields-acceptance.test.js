@@ -6,6 +6,8 @@ const { spawn } = require("node:child_process"), path = require("node:path");
 const G = require("./calorie-goal.js");
 
 const T = "2026-12-22", KEY = "ahaarly-figma-preview-v1";
+// The preview reads "today" from the browser clock, so the browser checks pin both clock and time zone to T.
+const ZONE = "Asia/Kolkata", NOW = `${T}T15:00:00+05:30`;
 const rec = (value, date) => ({ value, date });
 const hc = [rec(72.4, "2026-12-18")];
 const view = (draft, saved, records = hc, kind = "weight") => G.bodyField(kind, draft, saved, records, T);
@@ -66,7 +68,9 @@ test("CG-23..CG-28 browser preview, as a user", { skip: !chromium && "Playwright
   t.after(() => browser.close());
 
   async function open(fixture, profile = {}) {
-    const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 }, reducedMotion: "reduce" })).newPage();
+    const context = await browser.newContext({ viewport: { width: 1300, height: 1000 }, reducedMotion: "reduce", timezoneId: ZONE });
+    await context.clock.setFixedTime(new Date(NOW));
+    const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const errors = []; page.on("pageerror", e => errors.push(e.message));
     await page.goto(url);
