@@ -951,7 +951,9 @@ this round names them so each can be tested. Defaults chosen by the product owne
   barcode scan". *(test: the spoken macro text for full, partial and empty values)*
 - LK-89 **Field errors sit under the field.** Profile's calorie, protein, fluid and step
   target fields, and My Foods' nutrient fields, show their error as the field's supporting
-  text, in the UC-13 form ("Enter 0 to 900 kcal"), as birth year and glass size already do;
+  text, in the UC-13 form ("Enter 0 to 900 kcal", with the catalog's maximum and unit), as
+  birth year and glass size already do; the Profile target fields show the same sentence as
+  the reason beside Save, the first wrong field's reason winning there;
   the reason beside Save stays (UC-19). *(test: the nutrient field error text names the
   range and unit)*
 - LK-90 **The keyboard moves forward.** In Profile and its target fields, the keyboard's
@@ -1001,9 +1003,12 @@ this round names them so each can be tested. Defaults chosen by the product owne
   action reads **Save and share**, not OK. Volume is written "mL" everywhere in the app.
   Opening the label camera is **Photograph the label** wherever it appears.
   *(test: no "ml" unit label remains in app UI strings)*
-- LK-98 **I can keep typing while a reply runs.** While a reply streams or a lookup runs,
+- LK-98 **I can keep typing while a reply runs.** While a reply runs (streaming, lookups and
+  corrections, the SR-01 states in which Stop shows), once my message is saved in the chat,
   the composer's text field stays enabled and keeps focus and the keyboard, so I can write
-  my next message. Send stays Stop (SR-01) and Send stays blocked with its LK-27 reason
+  my next message. Before my message is saved, and during other work (saving a review,
+  reading a label), the field stays locked as before, so the sent text is never mixed with
+  new typing. Send stays Stop (SR-01) and Send stays blocked with its LK-27 reason
   until the reply ends; attachments and dictation stay off while it runs. *(device check;
   test: the composer state allows editing while busy)*
 
