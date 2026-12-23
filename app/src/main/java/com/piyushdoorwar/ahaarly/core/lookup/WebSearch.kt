@@ -40,20 +40,25 @@ object WebSearch {
     """.trimIndent() + "\n" + NutrientCatalog.all.joinToString(", ") { it.key + " (" + it.unit.symbol + ")" }
 
     private val EMAIL = Regex("""\S+@\S+\.\S+""")
-    // Ten or more digits, however they are spaced, dashed, dotted or bracketed.
-    private val PHONE = Regex("""(?:\+?\d[\s().-]{0,2}){10,}""")
-    /** LT-14: every character that ends a line, not only the ASCII pair. */
-    private const val LINE_BREAKS = "\n\r\u000B\u000C\u0085\u2028\u2029"
+    /** Ten or more digits, however they are grouped: spaces of any kind, dashes, dots, slashes or brackets. */
+    private val PHONE = Regex("""(?:\d[\s\p{Zs}\p{Pd}().\[\]/+]{0,3}){10,}""")
+    /** LT-14: every character that can start a new line or hide one. */
+    private val LINE_BREAKS = Regex("""[\p{Cc}\u2028\u2029\u0085]""")
+
+    /** Digits of any script as 0 to 9, so a number cannot pass by being written in another one. */
+    private fun asciiDigits(text: String): String = text.map { c ->
+        Character.digit(c, 10).takeIf { it >= 0 }?.digitToChar() ?: c
+    }.joinToString("")
     private val URL = Regex("""(?i)\b(?:https?://|www\.)|\b[a-z0-9-]+\.(?:com|in|org|net|io)\b""")
 
     /** LT-14: why a query may not be searched, for Claude; null when it may. */
     fun problem(query: String): String? = when {
         query.isBlank() -> "request_web_search.query: missing"
         query.length > MAX_QUERY -> "request_web_search.query: at most $MAX_QUERY characters"
-        query.any { it in LINE_BREAKS } -> "request_web_search.query: one line only"
+        LINE_BREAKS.containsMatchIn(query) -> "request_web_search.query: one line only"
         EMAIL.containsMatchIn(query) -> "request_web_search.query: remove the email address"
         URL.containsMatchIn(query) -> "request_web_search.query: remove the web address"
-        PHONE.containsMatchIn(query) -> "request_web_search.query: remove the phone number"
+        PHONE.containsMatchIn(asciiDigits(query)) -> "request_web_search.query: remove the phone number"
         else -> null
     }
 
@@ -85,7 +90,8 @@ object WebSearch {
         if (cited.none { quote -> quote.any(Char::isDigit) }) return NOTHING
         val values = found.nutrients.filter { (key, value) -> NutrientCatalog[key]?.let { value in 0.0..it.max } == true }
         if (NutrientCatalog.required.any { it.key !in values }) return NOTHING
-        fun clean(text: String) = text.replace('\n', ' ').take(120)
+        // A page's text stays on its own line: it cannot add a line that reads as another field.
+        fun clean(text: String) = text.replace('\\', ' ').replace(LINE_BREAKS, " ").take(120)
         "$HEADER\nname: ${clean(found.name)}\nbrand: ${clean(found.brand)}\npack: ${clean(found.size)}\n" +
             (if (found.barcode.isNotBlank()) "barcode on the page: ${clean(found.barcode)}\n" else "") +
             "per 100 ${found.basis}: ${values.entries.joinToString { "${it.key}=${it.value}" }}\n" +
