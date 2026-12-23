@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-23 Lawyer review of Terms and Privacy moves to before open testing
+
+- **The operator decided that a lawyer reviews the whole Terms and Privacy Policy before
+  open testing (M10c)**, not before each release and no longer only before production (M11).
+  This includes the allergen paragraph, so AW-24 no longer holds back v0.27.0; the operator
+  still approves the wording (TM-05).
+- Why: the wording will keep changing until then, no lawyer is available for each change,
+  and closed testers are people the operator knows, so the operator judged the risk low and
+  accepted it.
+- Alternatives considered: review before v0.27.0 (AW-24 as written); keep it at M11.
+
 ## 2026-12-23 v0.27.0 ships everything on main
 
 - **The operator decided that v0.27.0 includes all that is built on `main`**, including

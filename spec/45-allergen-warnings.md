@@ -1,7 +1,7 @@
 # 45 Allergen warnings
 
 Status: Built 2026-12-22 (AW-01..AW-23) in the app and the preview (JVM and preview tests passed; live prompt
-check, device acceptance, lawyer review and Terms approval pending, checklist item 26). The operator approved
+check, device acceptance and Terms approval pending; lawyer review before open testing, checklist item 26). The operator approved
 the design on 2026-12-22; every default marked **Default** below is his to overrule. This
 answers MP-Q3.
 
@@ -256,8 +256,8 @@ Read on 2026-12-22.
   review table, saved food page and editor, with the Food preferences allergies it already
   has, invented fixtures covering V1, V5, V10, V13, V18, V20 and "not checked", using the
   same words and rules. *(test)*
-- AW-24 **Terms impact (TM-04): material. Lawyer review is required before release**
-  (PL-28). `site/terms/` section 5 today says not to use Ahaarly to manage an allergy without
+- AW-24 **Terms impact (TM-04): material. Lawyer review is required before open testing**
+  (M10c, PL-28, decisions 2026-12-23). `site/terms/` section 5 today says not to use Ahaarly to manage an allergy without
   professional advice; that stays and a new allergen paragraph is added there: the warning
   compares words from a list with text read from a pack, a catalog or the food's name; it can
   miss an ingredient, a statement, a language, a recipe change, a wrong or incomplete catalog

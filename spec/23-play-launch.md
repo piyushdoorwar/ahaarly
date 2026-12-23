@@ -262,8 +262,8 @@ Re-read each Play Console form when filling it in; the questions change.
 - PL-28 **The terms page is live before the closed test.** `/terms/` (SU-02) is published
   and linked from the sign-in screen (GA-05), Settings (spec 04) and the footer of every
   site page before the first upload to the closed track. The operator writes or approves
-  the text before it is published. A lawyer's review still comes before production (M11,
-  SU-02). Why: closed testers are real users who agree to the terms at sign-in (GA-05), so
+  the text before it is published. A lawyer's review of the Terms and Privacy Policy comes before open
+  testing (M10c, SU-02). Why: closed testers are real users who agree to the terms at sign-in (GA-05), so
   the page they agree to must exist. *(test: e2e for `/terms/` and the footer link)*
 
 ## Open beta (M10c)

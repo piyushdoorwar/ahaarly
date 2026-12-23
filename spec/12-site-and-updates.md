@@ -1,6 +1,6 @@
 # 12 Site and in-app updates
 
-Status: Approved (SU-02 terms page and links implemented; TM-01..TM-05 Terms contents and release guard implemented, CI and live publication pending; lawyer review before M11; PL-28)
+Status: Approved (SU-02 terms page and links implemented; TM-01..TM-05 Terms contents and release guard implemented, CI and live publication pending; lawyer review before open testing, M10c; PL-28)
 
 Since 2026-12-19 Ahaarly is installed and updated through Google Play (UP-12..UP-14). The
 signed APK stays on GitHub Releases only; the website offers no APK (UP-14 6). The history
@@ -40,8 +40,8 @@ release, the in-app update downloads the APK from the GitHub release instead of 
     experimental, not from FSSAI, can be wrong, missing data means missing labels), and
     the law that governs the terms; full contents in TM-01..TM-05. Linked from the
     footer of every page, the sign-in screen (GA-05) and Settings. Live before the Play
-    closed test (M10, PL-28); a lawyer reviews the text before the Play production release
-    (M11).
+    closed test (M10, PL-28); a lawyer reviews the Terms and Privacy Policy before open testing
+    (M10c).
   - 404 (self-contained, works at any base path).
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
     Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,
@@ -360,7 +360,7 @@ Ahaarly is run by one person, not a company, so a gap in the Terms is a personal
 risk to the operator. The Terms are written to protect the operator as far as Indian law
 allows, while staying fair enough that a court or consumer commission will not strike them
 down: an unreasonable clause is worse than a firm, defensible one. They are a living
-document. A lawyer still reviews them before the Play production release (M11, SU-02).
+document. A lawyer still reviews them before open testing (M10c, SU-02).
 
 - TM-01 **Who the parties are.** The Terms name the operator as an individual (Piyush
   Doorwar, India), not a company, and give one published contact for legal notices and
