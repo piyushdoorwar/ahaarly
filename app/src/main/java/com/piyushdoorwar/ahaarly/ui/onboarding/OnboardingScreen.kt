@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -32,6 +31,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,6 +75,7 @@ private fun OnboardingFrame(
     announcement: String,
     actions: @Composable () -> Unit,
     topAction: (@Composable () -> Unit)? = null,
+    scroll: Boolean = true,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
@@ -83,9 +86,12 @@ private fun OnboardingFrame(
             topAction?.invoke()
         }
         Spacer(Modifier.height(AhaarlySpacing.xl))
-        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), content = content)
-        Column(Modifier.fillMaxWidth().widthIn(max = 420.dp).align(Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) { actions() }
+        // LK-86: at large text the step's content scrolls and the actions stay pinned. The Terms
+        // step keeps its own reader scroll, so it passes scroll = false.
+        Column(Modifier.weight(1f).fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), content = content)
+        Column(Modifier.fillMaxWidth().widthIn(max = 420.dp).align(Alignment.CenterHorizontally).padding(top = AhaarlySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) { actions() }
     }
 }
 
@@ -126,7 +132,7 @@ fun OnboardingTermsStep(
     val progress = remember { OnboardingProgress() }
     var leave by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = !gate.pending) { leave = true }
-    OnboardingFrame(progress.stepStates(), progress.announcement(),
+    OnboardingFrame(progress.stepStates(), progress.announcement(), scroll = false,
         actions = {
             Primary(gate.label, enabled = gate.agreeEnabled, onClick = onAgree)
             Skip("Not now", enabled = !gate.pending) { leave = true }
@@ -134,8 +140,11 @@ fun OnboardingTermsStep(
         // UC-22 / ON-17: the heading, reader, scroll hint and tick only; the Terms say the rest.
         Heading("Before you start")
         TermsReader(onReachedEnd = onRead, modifier = Modifier.weight(1f).fillMaxWidth().heightIn(min = 160.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = gate.checked, onCheckedChange = onChecked, enabled = gate.checkEnabled)
+        // LK-83: the whole row is the checkbox, read with its words.
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(gate.checked, enabled = gate.checkEnabled, role = Role.Checkbox, onValueChange = onChecked),
+            verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = gate.checked, onCheckedChange = null, enabled = gate.checkEnabled)
             Text("I am 18 or older and I agree to the Terms of Service and Privacy Policy",
                 style = MaterialTheme.typography.bodyMedium, color = colors.ink)
         }
@@ -146,7 +155,7 @@ fun OnboardingTermsStep(
         onDismissRequest = { leave = false },
         title = { Text("Leave setup?") },
         text = { Text("You'll be signed out. Nothing is saved until you agree to the Terms.") },
-        confirmButton = { TextButton({ leave = false; onDecline() }) { Text("Leave") } },
+        confirmButton = { TextButton({ leave = false; onDecline() }) { Text("Leave", color = colors.danger) } },
         dismissButton = { TextButton({ leave = false }) { Text("Stay") } },
     )
 }
@@ -262,13 +271,12 @@ fun OnboardingScreen(
 }
 
 @Composable
-internal fun InfoRow(icon: Int, title: String, detail: String, label: String, onClick: (() -> Unit)?) {
+internal fun InfoRow(icon: Int, title: String, detail: String, label: String, onClick: (() -> Unit)?, clickLabel: String? = null) {
     val colors = LocalAhaarlyColors.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.large
     val base = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-    Surface(shape = shape, color = colors.surface, border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
-        modifier = if (onClick != null) base.then(Modifier.semantics(mergeDescendants = true) { }) else base,
-        onClick = onClick ?: {}, enabled = onClick != null) {
+    val border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)
+    val body: @Composable () -> Unit = {
         Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             // LK-59: a plain ink glyph, no tile.
@@ -283,7 +291,18 @@ internal fun InfoRow(icon: Int, title: String, detail: String, label: String, on
                 color = if (label == "Allowed" || label == "On") colors.accent else colors.muted)
         }
     }
+    // LK-87: a row that only informs is one grouped item, not a disabled button; a row that
+    // acts says what it does.
+    if (onClick != null) {
+        val act: () -> Unit = onClick
+        Surface(onClick = act, shape = shape, color = colors.surface, border = border,
+            modifier = base.semantics(mergeDescendants = true) { if (clickLabel != null) this.onClick(label = clickLabel, action = { act(); true }) }) { body() }
+    } else {
+        Surface(shape = shape, color = colors.surface, border = border,
+            modifier = base.semantics(mergeDescendants = true) { }) { body() }
+    }
 }
+
 
 @Composable
 private fun PermissionsStep(progress: OnboardingProgress, account: SignedInAccount, vm: OnboardingViewModel,
@@ -416,8 +435,14 @@ private fun CreditsStep(progress: OnboardingProgress, vm: OnboardingViewModel, s
     }
     OnboardingFrame(progress.stepStates(), progress.announcement(), topAction = topAction,
         actions = {
+            val hasCredits = (credits.summary?.balanceCredits ?: 0) > 0
             if (progress.creditsRedeemed) Primary("Continue") { vm.advance(StepMark.DONE) }
-            else {
+            else if (hasCredits) {
+                // LK-93: credits already on the account; going on is done, not skipped.
+                Primary("Continue") { vm.advance(StepMark.DONE) }
+                androidx.compose.material3.OutlinedButton(onClick = { onRedeem(waiting) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Redeem voucher") }
+            } else {
                 Primary("Redeem voucher") { onRedeem(waiting) }
                 if (buyOffered && onBuy != null) {
                     androidx.compose.material3.OutlinedButton(onClick = onBuy,

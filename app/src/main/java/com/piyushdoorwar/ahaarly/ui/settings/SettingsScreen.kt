@@ -74,6 +74,7 @@ import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.SelectField
+import com.piyushdoorwar.ahaarly.ui.components.SwitchRow
 import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
@@ -137,85 +138,32 @@ internal fun SettingsScreen(
             }
             item {
                 SettingsControlCard("Packaged foods") {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Save packaged foods to My Foods", style = MaterialTheme.typography.labelLarge)
-                            Text("Save complete packaged products when you confirm a food log. When off, you can save them from the receipt.",
-                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                        }
-                        Switch(checked = value.savePackagedFoods, onCheckedChange = vm::setSavePackagedFoods,
-                            enabled = preferences.canEdit(SettingsPreference.PACKAGED_FOODS))
-                    }
+                    SwitchRow("Save packaged foods to My Foods", value.savePackagedFoods, vm::setSavePackagedFoods,
+                        description = "Save complete packaged products when you confirm a food log. When off, you can save them from the receipt.",
+                        enabled = preferences.canEdit(SettingsPreference.PACKAGED_FOODS))
                     PreferenceFeedbackRow(preferences, SettingsPreference.PACKAGED_FOODS, vm::retryPreference)
                     if (com.piyushdoorwar.ahaarly.BuildConfig.LABEL_INSIGHTS_AVAILABLE) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Show label insights", style = MaterialTheme.typography.labelLarge)
-                            Text("Show experimental nutrient labels for packaged foods. Changes only what you see.",
-                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                        }
-                        Switch(checked = value.showLabelInsights, onCheckedChange = vm::setShowLabelInsights,
-                            enabled = preferences.canEdit(SettingsPreference.LABEL_INSIGHTS))
-                    }
+                    SwitchRow("Show label insights", value.showLabelInsights, vm::setShowLabelInsights,
+                        description = "Show experimental nutrient labels for packaged foods. Changes only what you see.",
+                        enabled = preferences.canEdit(SettingsPreference.LABEL_INSIGHTS))
                     PreferenceFeedbackRow(preferences, SettingsPreference.LABEL_INSIGHTS, vm::retryPreference)
                     }
                 }
             }
             item {
                 SettingsSection("Data sharing") {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Share new products with Ahaarly", style = MaterialTheme.typography.labelLarge)
-                            Text("When you photograph or scan a packaged food Ahaarly does not know yet, its barcode, name, brand, pack size and label nutrition are sent for review. Never your photos or what you ate.",
-                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                        }
-                        Switch(checked = value.shareCatalogProducts, onCheckedChange = vm::setShareCatalogProducts,
-                            enabled = preferences.canEdit(SettingsPreference.CATALOG_SHARING))
-                    }
+                    SwitchRow("Share new products with Ahaarly", value.shareCatalogProducts, vm::setShareCatalogProducts,
+                        description = "When you photograph or scan a packaged food Ahaarly does not know yet, its barcode, name, brand, pack size and label nutrition are sent for review. Never your photos or what you ate.",
+                        enabled = preferences.canEdit(SettingsPreference.CATALOG_SHARING))
                     PreferenceFeedbackRow(preferences, SettingsPreference.CATALOG_SHARING, vm::retryPreference)
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Diagnostics and usage", style = MaterialTheme.typography.labelLarge)
-                            Text(
-                                "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.muted,
-                            )
-                        }
-                        Switch(
-                            checked = value.diagnosticsEnabled,
-                            onCheckedChange = vm::setDiagnosticsEnabled,
-                            enabled = preferences.canEdit(SettingsPreference.DIAGNOSTICS),
-                        )
-                    }
+                    SwitchRow("Diagnostics and usage", value.diagnosticsEnabled, vm::setDiagnosticsEnabled,
+                        description = "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys.",
+                        enabled = preferences.canEdit(SettingsPreference.DIAGNOSTICS))
                     PreferenceFeedbackRow(preferences, SettingsPreference.DIAGNOSTICS, vm::retryPreference)
                     // ST-27 / SEC-03: one row in Data sharing, not a new group.
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Hide app preview in recent apps", style = MaterialTheme.typography.labelLarge)
-                            Text("Shows a blank card instead of your food and health data. Screenshots still work.",
-                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                        }
-                        Switch(
-                            checked = value.hideRecentsPreview,
-                            onCheckedChange = vm::setHideRecentsPreview,
-                            enabled = preferences.canEdit(SettingsPreference.RECENTS_PREVIEW),
-                        )
-                    }
+                    SwitchRow("Hide app preview in recent apps", value.hideRecentsPreview, vm::setHideRecentsPreview,
+                        description = "Shows a blank card instead of your food and health data. Screenshots still work.",
+                        enabled = preferences.canEdit(SettingsPreference.RECENTS_PREVIEW))
                     PreferenceFeedbackRow(preferences, SettingsPreference.RECENTS_PREVIEW, vm::retryPreference)
                 }
             }

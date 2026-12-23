@@ -11,6 +11,7 @@ import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -755,20 +756,29 @@ internal fun FluidLine(
     }
     val on = drink != null
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {
-            contentDescription = fluidSwitchDescription(ml, on)
-        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        // LK-83: the row is one toggle unless its text opens the drink editor; then the switch
+        // keeps its own target and carries the full label, so neither is unlabelled.
+        val editsDrink = drink != null && onEditDrink != null
+        val toggle: (Boolean) -> Unit = { controls.onSet(food, drink, it) }
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(
+            if (editsDrink) Modifier else Modifier.toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = toggle)
+                .semantics { contentDescription = fluidSwitchDescription(ml, on) }
+        ), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Text("Counts in hydration: ${d(ml, "mL")} mL", Modifier.weight(1f).then(
-                if (drink != null && onEditDrink != null) Modifier.clickable(enabled = enabled, role = Role.Button,
-                    onClickLabel = "Edit ${drink.label} volume") { onEditDrink(drink) } else Modifier),
+                if (editsDrink) Modifier.clickable(enabled = enabled, role = Role.Button,
+                    onClickLabel = "Edit ${drink!!.label} volume") { onEditDrink!!(drink!!) } else Modifier.clearAndSetSemantics { }),
                 color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
-            Switch(checked = on, enabled = enabled, onCheckedChange = { controls.onSet(food, drink, it) },
-                modifier = Modifier.clearAndSetSemantics { })
+            if (editsDrink) {
+                Switch(checked = on, enabled = enabled, onCheckedChange = toggle,
+                    modifier = Modifier.semantics { contentDescription = fluidSwitchDescription(ml, on) })
+            } else {
+                Switch(checked = on, enabled = enabled, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { })
+            }
         }
         if (on && food.id in controls.candidates) {
             val remember = food.id in controls.remembered
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Checkbox) {
-                controls.onRemember(food.id, !remember)
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(remember, enabled = enabled, role = Role.Checkbox) {
+                controls.onRemember(food.id, it)
             }, verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.Checkbox(checked = remember, onCheckedChange = null, enabled = enabled)
                 Text("Remember for this food", Modifier.padding(start = AhaarlySpacing.s),
