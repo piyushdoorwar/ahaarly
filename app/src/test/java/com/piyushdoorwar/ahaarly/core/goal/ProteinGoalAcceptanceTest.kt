@@ -200,14 +200,18 @@ class ProteinGoalAcceptanceTest {
         assertEquals(75, unavailable.target.grams)
     }
 
-    @Test fun `PT-13 defaults and upgrade, all four combinations`() {
+    @Test fun `PT-13 defaults and upgrade, one mode for both`() {
         fun modes(a: AboutMe) = a.mode to a.proteinModeInEffect
-        assertEquals("automatic" to "automatic", modes(AboutMe()))
-        assertEquals("automatic" to "fixed", modes(AboutMe(proteinTarget = 90)))
-        assertEquals("fixed" to "automatic", modes(AboutMe(calorieTarget = 2000)))
-        assertEquals("fixed" to "fixed", modes(AboutMe(calorieTarget = 2000, proteinTarget = 90)))
-        for (c in listOf("automatic", "fixed")) for (p in listOf("automatic", "fixed"))
-            assertEquals(c to p, modes(AboutMe(calorieMode = c, proteinMode = p, calorieTarget = 2000, proteinTarget = 90)))
+        val automatic = "automatic" to "automatic"
+        val fixed = "fixed" to "fixed"
+        assertEquals(automatic, modes(AboutMe()))
+        assertEquals(fixed, modes(AboutMe(proteinTarget = 90)))
+        assertEquals(fixed, modes(AboutMe(calorieTarget = 2000)))
+        assertEquals(automatic, modes(AboutMe(calorieTarget = 2000, proteinTarget = 90,
+            calorieMode = "automatic", proteinMode = "automatic")))
+        assertEquals(fixed, modes(AboutMe(calorieMode = "fixed", proteinMode = "fixed")))
+        // Two different stored modes are not a choice: the typed number decides.
+        assertEquals(fixed, modes(AboutMe(calorieTarget = 2000, calorieMode = "fixed", proteinMode = "automatic")))
     }
 
     @Test fun `PT-13 PT-21 an older backup without mode or strength restores by the target`() {
@@ -216,7 +220,7 @@ class ProteinGoalAcceptanceTest {
         assertNull(old.strength)
         assertEquals("fixed", old.proteinModeInEffect)
         assertEquals(90, old.proteinTarget)
-        assertEquals("automatic", json.decodeFromString<AboutMe>("""{"calorieTarget":2000}""").proteinModeInEffect)
+        assertEquals("fixed", json.decodeFromString<AboutMe>("""{"calorieTarget":2000}""").proteinModeInEffect)
         val new = AboutMe(strength = two, proteinMode = "automatic", proteinTarget = 90)
         assertEquals(new, json.decodeFromString<AboutMe>(json.encodeToString(new)))
     }
@@ -243,7 +247,7 @@ class ProteinGoalAcceptanceTest {
 
     @Test fun `PT-17 PT-20 the target in effect for a day`() {
         val t = ready(inputs(goal = "gain"), two).copy(date = today.toString())
-        val auto = Settings(photoDays = 30, aboutMe = AboutMe(proteinMode = "automatic", proteinTarget = 90), automaticProtein = t,
+        val auto = Settings(photoDays = 30, aboutMe = AboutMe(calorieMode = "automatic", proteinMode = "automatic", proteinTarget = 90), automaticProtein = t,
             dashboard = DashboardPreferences().withTargets(today.minusDays(3), DailyTargets(protein = 105, proteinAutomatic = true)))
         assertEquals(120, auto.proteinTargetOn(today))
         assertEquals(105, auto.proteinTargetOn(today.minusDays(2)))

@@ -180,7 +180,7 @@ class AuthCoreTest {
     @Test fun `CG-20 hydration keeps the local mode, weight and height and today's automatic goal`() {
         val remote = RemoteUserSummary(id = "u1", email = "a@example.com", displayName = "Asha",
             profile = RemoteProfilePayload(calorieTarget = 2000, sex = "female"))
-        val local = HydratedLocalProfile("", AboutMe(calorieMode = "automatic", weightKg = 60.0, weightSavedAt = 5, heightCm = 160.0),
+        val local = HydratedLocalProfile("", AboutMe(calorieMode = "automatic", proteinMode = "automatic", weightKg = 60.0, weightSavedAt = 5, heightCm = 160.0),
             DailyTargets(calories = 1560, caloriesAutomatic = true), nutritionPromptSeen = false)
         val merged = AuthPolicy.mergeRemoteIntoLocal(local, remote)
         assertEquals("automatic", merged.aboutMe.calorieMode)

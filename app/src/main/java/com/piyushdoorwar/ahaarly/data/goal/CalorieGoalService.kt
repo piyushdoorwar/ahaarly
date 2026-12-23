@@ -87,6 +87,7 @@ class CalorieGoalService(
 
     /** CG-09: call while the app is in the foreground; it does nothing once today's goal is worked out. */
     suspend fun ensureToday() = lock.withLock {
+        adoptAutomatic()
         val current = settings.values.first()
         if (!current.aboutMe.automaticTargets) return@withLock
         val day = today()
@@ -114,10 +115,22 @@ class CalorieGoalService(
      * today's goal out again at once, with a fresh foreground read.
      */
     suspend fun recomputeAfterEdit() = lock.withLock {
+        adoptAutomatic()
         val current = settings.values.first()
         if (!current.aboutMe.automaticTargets) return@withLock
         val day = today()
         compute(read(day), day)
+    }
+
+    /** CG-12: an unchosen user on Fixed moves to Automatic once both targets can be worked out. */
+    private suspend fun adoptAutomatic() {
+        val about = settings.values.first().aboutMe
+        if (CalorieGoal.modeChosen(about.calorieMode, about.proteinMode) || about.automaticTargets) return
+        val day = today()
+        val read = _readings.value?.takeIf { it.day == day } ?: read(day)
+        if (read.failed) return
+        if (CalorieGoal.compute(goalInputs(about, read), day) is GoalOutcome.Ready &&
+            proteinOutcome(about, read, day) is ProteinOutcome.Ready) settings.adoptAutomaticMode()
     }
 
     /** CG-13: readings for the Daily targets preview; reads only when none were read this food day. */

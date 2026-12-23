@@ -21,16 +21,16 @@ data class AboutMe(
     val weightSavedAt: Long? = null,
     val heightCm: Double? = null,
     val heightSavedAt: Long? = null,
-    /** PT-12, PT-13: "automatic" or "fixed" for protein, independent of calories; null is resolved by [proteinModeInEffect]. */
+    /** PT-12, PT-13: saved with the same value as [calorieMode]. */
     val proteinMode: String? = null,
     /** PT-01: the strength training answer; null is unanswered. Never sent anywhere. */
     val strength: String? = null,
 ) {
     /** CG-12: the calorie goal mode in effect. [calorieTarget] is always the last Fixed number. */
-    val mode: String get() = CalorieGoal.resolvedMode(calorieMode, calorieTarget)
+    val mode: String get() = CalorieGoal.sharedMode(calorieMode, proteinMode, calorieTarget, proteinTarget)
     val automaticCalories: Boolean get() = mode == CalorieGoal.AUTOMATIC
     /** PT-13: [proteinTarget] is always the last Fixed number. */
-    val proteinModeInEffect: String get() = ProteinGoal.resolvedMode(proteinMode, proteinTarget)
+    val proteinModeInEffect: String get() = mode
     val automaticProtein: Boolean get() = proteinModeInEffect == CalorieGoal.AUTOMATIC
     /** Either number is worked out on the phone, so the Health Connect reads are needed (CG-17, PT-22). */
     val automaticTargets: Boolean get() = automaticCalories || automaticProtein

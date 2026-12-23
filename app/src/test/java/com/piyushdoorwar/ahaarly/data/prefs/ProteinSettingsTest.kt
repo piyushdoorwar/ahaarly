@@ -9,23 +9,20 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ProteinSettingsTest {
-    @Test fun `PT-12 the two choices are independent`() {
+    @Test fun `PT-12 one choice covers calories and protein`() {
         val today = DailyTargets(2000, 110, caloriesAutomatic = true, proteinAutomatic = true)
-        val automaticBoth = AboutMe(calorieMode = "automatic", proteinMode = "automatic", calorieTarget = 1800, proteinTarget = 90)
-        assertEquals(today, savedTargets(today, automaticBoth, null, null))
-        assertEquals(DailyTargets(1800, 110, proteinAutomatic = true),
-            savedTargets(today, automaticBoth.copy(calorieMode = "fixed"), null, null))
-        assertEquals(DailyTargets(2000, 90, caloriesAutomatic = true),
-            savedTargets(today, automaticBoth.copy(proteinMode = "fixed"), null, null))
+        val automatic = AboutMe(calorieMode = "automatic", proteinMode = "automatic", calorieTarget = 1800, proteinTarget = 90)
+        assertEquals(today, savedTargets(today, automatic, null, null))
         assertEquals(DailyTargets(1800, 90),
-            savedTargets(today, automaticBoth.copy(calorieMode = "fixed", proteinMode = "fixed"), null, null))
+            savedTargets(today, automatic.copy(calorieMode = "fixed", proteinMode = "fixed"), null, null))
     }
 
-    @Test fun `PT-13 upgrade keeps a typed protein target Fixed and leaves calories to its own rule`() {
-        val upgraded = AboutMe(proteinTarget = 90)
-        assertEquals(false, upgraded.automaticProtein)
-        assertEquals(true, upgraded.automaticCalories)
-        assertEquals(true, AboutMe(calorieTarget = 2000).automaticProtein)
+    @Test fun `PT-13 an unchosen profile with a typed number is Fixed for both`() {
+        for (about in listOf(AboutMe(proteinTarget = 90), AboutMe(calorieTarget = 2000))) {
+            assertEquals(false, about.automaticProtein)
+            assertEquals(false, about.automaticCalories)
+        }
+        assertEquals(true, AboutMe().automaticProtein)
     }
 
     @Test fun `PT-21 restore keeps a known mode and answer only`() {

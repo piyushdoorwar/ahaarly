@@ -389,6 +389,14 @@ class SettingsStore(private val context: Context) {
      * With no goal (CG-10) nothing is recorded for [day], and an automatic entry already recorded for it is cleared.
      * Ignored once the mode is Fixed, so a late computation never overwrites a typed target.
      */
+    /** CG-12: both automatic targets can be worked out and nothing was chosen, so Automatic is stored. */
+    suspend fun adoptAutomaticMode() = context.settingsStore.edit {
+        val about = it[aboutMe]?.let { stored -> runCatching { Json.decodeFromString<AboutMe>(stored) }.getOrNull() } ?: AboutMe()
+        if (com.piyushdoorwar.ahaarly.core.goal.CalorieGoal.modeChosen(about.calorieMode, about.proteinMode)) return@edit
+        val automatic = com.piyushdoorwar.ahaarly.core.goal.CalorieGoal.AUTOMATIC
+        it[aboutMe] = Json.encodeToString(about.copy(calorieMode = automatic, proteinMode = automatic))
+    }
+
     suspend fun recordAutomaticGoal(day: LocalDate, goal: com.piyushdoorwar.ahaarly.core.goal.AutomaticGoal?) =
         context.settingsStore.edit {
             val about = it[aboutMe]?.let { stored -> runCatching { Json.decodeFromString<AboutMe>(stored) }.getOrNull() } ?: AboutMe()

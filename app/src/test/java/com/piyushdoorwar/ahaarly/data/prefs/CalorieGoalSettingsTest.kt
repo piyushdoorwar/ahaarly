@@ -63,14 +63,14 @@ class CalorieGoalSettingsTest {
     }
 
     @Test fun `CG-19 the calorie target in effect follows the mode`() {
-        val automatic = Settings(photoDays = 30, aboutMe = AboutMe(calorieTarget = 2100, calorieMode = "automatic"),
+        val automatic = Settings(photoDays = 30, aboutMe = AboutMe(calorieTarget = 2100, calorieMode = "automatic", proteinMode = "automatic"),
             automaticGoal = goal)
         assertEquals(1840, automatic.calorieTargetOn(today))
         assertNull(automatic.automaticGoalFor(today.plusDays(1)))
         val carried = automatic.copy(automaticGoal = null, dashboard = DashboardPreferences(
             mapOf("2026-12-20" to DailyTargets(calories = 1900, caloriesAutomatic = true))))
         assertEquals(1900, carried.calorieTargetOn(today))
-        val fixed = automatic.copy(aboutMe = automatic.aboutMe.copy(calorieMode = "fixed"))
+        val fixed = automatic.copy(aboutMe = automatic.aboutMe.copy(calorieMode = "fixed", proteinMode = "fixed"))
         assertEquals(2100, fixed.calorieTargetOn(today))
         assertNull(fixed.automaticGoalFor(today))
     }

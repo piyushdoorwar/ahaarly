@@ -162,6 +162,14 @@ object CalorieGoal {
     fun resolvedMode(storedMode: String?, calorieTarget: Int?): String =
         storedMode?.takeIf { it in MODES } ?: if (calorieTarget != null) FIXED else AUTOMATIC
 
+    /** CG-12: the user has chosen when both stored modes are present and the same. */
+    fun modeChosen(calorieMode: String?, proteinMode: String?): Boolean = calorieMode in MODES && calorieMode == proteinMode
+
+    /** CG-11, CG-12: the one mode for calories and protein. Unchosen is Fixed only with a typed number. */
+    fun sharedMode(calorieMode: String?, proteinMode: String?, calorieTarget: Int?, proteinTarget: Int?): String =
+        if (modeChosen(calorieMode, proteinMode)) calorieMode!!
+        else resolvedMode(null, calorieTarget ?: proteinTarget)
+
     /** CG-12: switching to Fixed fills the last Fixed number, else today's goal, else nothing. */
     fun fixedValueOnSwitch(lastFixed: Int?, todayAutomatic: Int?): Int? = lastFixed ?: todayAutomatic
 

@@ -286,6 +286,10 @@ class CalorieGoalTest {
         assertEquals(CalorieGoal.AUTOMATIC, CalorieGoal.resolvedMode(CalorieGoal.AUTOMATIC, 2000))
         assertEquals(CalorieGoal.FIXED, CalorieGoal.resolvedMode(CalorieGoal.FIXED, null))
         assertEquals(CalorieGoal.FIXED, CalorieGoal.resolvedMode("unknown", 2000))
+        // CG-11, CG-12: one mode for both; a matching pair is a choice, anything else is not.
+        assertEquals(CalorieGoal.AUTOMATIC, CalorieGoal.sharedMode("automatic", "automatic", 2000, 90))
+        assertEquals(CalorieGoal.FIXED, CalorieGoal.sharedMode("fixed", "automatic", 2000, null))
+        assertEquals(CalorieGoal.AUTOMATIC, CalorieGoal.sharedMode("fixed", null, null, null))
     }
 
     @Test fun `CG-12 switching to Fixed fills the last Fixed number, else today's goal, else nothing`() {

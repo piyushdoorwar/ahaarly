@@ -59,7 +59,7 @@ internal fun heightIssue(text: String): String? =
 /** CG-16a: a stored weight or height as field text, `75` or `75.4`. */
 internal fun measureText(value: Double): String = BodyField.measureText(value)
 
-/** CG-11: Automatic or Fixed, two 48dp options; the selected one is announced by TalkBack. */
+/** CG-11, PT-12: Automatic or Fixed for calories and protein, two 48dp options; the selected one is announced by TalkBack. */
 @Composable
 internal fun CalorieModeControl(mode: String, enabled: Boolean, name: String? = null, onSelect: (String) -> Unit) {
     val options = listOf(CalorieGoal.AUTOMATIC to "Automatic", CalorieGoal.FIXED to "Fixed")
@@ -81,12 +81,12 @@ private const val CONNECT_DETAIL =
 
 /**
  * PT-14: today's automatic protein target for the values on screen, or one row per missing input, the strength
- * row while unanswered, and a Connect row unless the calorie section already shows it.
+ * row while unanswered. The calorie section above shows the one Connect row.
  */
 @Composable
 internal fun AutomaticProteinSection(
-    outcome: ProteinOutcome?, strengthAnswered: Boolean, enabled: Boolean, showConnect: Boolean,
-    onAddDetail: () -> Unit, onConnect: () -> Unit,
+    outcome: ProteinOutcome?, strengthAnswered: Boolean, enabled: Boolean,
+    onAddDetail: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
@@ -104,8 +104,6 @@ internal fun AutomaticProteinSection(
             }
         }
         if (!strengthAnswered) AppNavigationRow(ProteinGoal.ADD_STRENGTH_ROW, onAddDetail, icon = AppIcons.person, enabled = enabled)
-        if (showConnect) AppNavigationRow("Connect Health Connect", onConnect, detail = CONNECT_DETAIL,
-            icon = AppIcons.link, enabled = enabled)
     }
 }
 

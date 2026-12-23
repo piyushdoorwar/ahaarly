@@ -82,9 +82,6 @@ object ProteinGoal {
 
     fun activityDecides(strength: String?): Boolean = strength != STRENGTH_ONE && strength != STRENGTH_TWO_PLUS
 
-    /** PT-12, PT-13: a stored mode wins; otherwise Fixed when a protein target is set, else Automatic. */
-    fun resolvedMode(storedMode: String?, proteinTarget: Int?): String = CalorieGoal.resolvedMode(storedMode, proteinTarget)
-
     /** PT-08: the nearest 5 g, halves up, on exact decimals. */
     fun round5(value: BigDecimal): Int = value.divide(FIVE).setScale(0, RoundingMode.HALF_UP).multiply(FIVE).intValueExact()
 

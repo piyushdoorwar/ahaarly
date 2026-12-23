@@ -94,7 +94,7 @@ class ProteinGoalTest {
     }
 
     @Test fun `PT-13 a set target is Fixed, none is Automatic`() {
-        assertEquals(CalorieGoal.FIXED, ProteinGoal.resolvedMode(null, 90))
-        assertEquals(CalorieGoal.AUTOMATIC, ProteinGoal.resolvedMode(null, null))
+        assertEquals(CalorieGoal.FIXED, CalorieGoal.sharedMode(null, null, null, 90))
+        assertEquals(CalorieGoal.AUTOMATIC, CalorieGoal.sharedMode(null, null, null, null))
     }
 }
