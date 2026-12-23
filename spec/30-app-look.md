@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (LK-83..98 accessibility, safety and states round approved and built 2026-12-23 in the app and preview (JVM and preview tests in CI; TalkBack, 200% font and phone acceptance pending; LK-Q1..Q4 open); LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, both implemented in the preview and native on 2026-12-19 (JVM and preview tests passed; device acceptance pending; approximations listed under LK-61 and LK-82); LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately) LK-10 status-line spacing (8dp to the reply, 24dp from the previous turn) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (LK-83..98 accessibility, safety and states round approved and built 2026-12-23 in the app and preview (JVM and preview tests in CI; TalkBack, 200% font and phone acceptance pending; LK-99..102 follow-ups approved 2026-12-23, not built); LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, both implemented in the preview and native on 2026-12-19 (JVM and preview tests passed; device acceptance pending; approximations listed under LK-61 and LK-82); LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately) LK-10 status-line spacing (8dp to the reply, 24dp from the previous turn) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -1020,3 +1020,61 @@ date and time pickers instead of typed date and time fields; a + menu in My Food
 Terms impact: none. Accessibility, layout and copy only; no new feature, data flow, AI
 output or third-party service (TM-01).
 Architecture impact: none (ARCH-01).
+
+## LK-99..LK-102 Follow-ups chosen by the operator (Approved 2026-12-23)
+
+*(The operator answered LK-Q1..LK-Q4 on 2026-12-23 with "Build them", taking the proposed
+defaults. Defaults the product owner added are marked "Default", and the operator can
+overrule any of them.)*
+
+- LK-99 **Dates and times are picked, not typed (LK-Q1).** In the food editor (Edit item and
+  Enter food manually), the drink editor (Add drink and Edit drink), the drink proposal
+  editor and the packaged portion sheet, the date and time fields are read-only fields that
+  show the value the way the phone does (a date as "Wed, 23 Dec 2026", a time in the phone's
+  12 or 24-hour setting, LK-92). Tapping the field, or pressing Enter or Space on it,
+  opens the Material date picker or time picker, with **Cancel** and **OK**.
+  - The date picker offers no day after today, the same limit as before.
+  - The time picker follows the phone's 12 or 24-hour setting.
+  - A time field that may stay empty shows "Now" (drink editor) or "Not set" (packaged
+    portion) while it is empty. Default: once a time is picked it stays until the editor
+    closes.
+  - The labels lose their format hints: "Food date", "Time", "Food day". The existing
+    validation and its reasons stay (a future time is still refused with its reason).
+  - The preview uses the browser's date and time inputs.
+  *(test: the shown date and time text; the picker limit)*
+- LK-100 **My Foods' + offers both ways to add (LK-Q2, LK-30).** The **Add food** button on
+  My Foods opens a sheet titled "Add food" with two rows: **Describe with AI**, which opens
+  the food chat as + did before, and **Enter manually**, which opens the Add food manually
+  editor. Barcode stays its own header button, so it is not repeated. Back, a tap outside
+  or Escape closes the sheet and returns focus to +.
+- LK-101 **Discard on a proposal can be undone (LK-Q3, CF-05).** **Discard** on a proposal
+  card replaces the card in place (LK-15) with one line, "Estimate discarded", and an
+  **Undo** button. The proposed rows are deleted only when that line has shown for 5 seconds
+  (Default), when I leave the chat or when the screen closes; **Undo** before then brings
+  the card back as it was. Nothing is written to Health Connect and no AI request is made
+  during the wait; the open tool call is closed when the discard is committed (CL-08).
+  Undo is a 48dp text button read as "Undo discard".
+  *(test: the pending, undone and committed states)*
+- LK-102 **Every chat has a More button, and a chat can be deleted (LK-Q4).** Each row in the
+  chat menu shows its 48dp More button at all times (this replaces spec 14's "keep actions
+  out of the resting chat list" and the hover-only button). Its menu lists **Rename** and,
+  last and in the danger colour, **Delete chat**.
+  - **Delete chat** asks "Delete <chat title>?" with "This removes its messages and photos
+    from this phone and from your next Drive backup. It can't be undone." and **Cancel** and
+    **Delete** (danger).
+  - Default: a chat that holds saved food or drinks (any food or drink row from it that is
+    not just a proposal) is not deleted; the dialog says "This chat has saved food or
+    drinks, so it stays. Delete them in the Food log first if you want the chat gone." with
+    **OK** only. Unsaved proposals in the chat are deleted with it.
+  - Deleting the open chat opens today's chat. A deleted daily chat comes back empty the
+    next time that day is opened. The chat's draft and its photos are cleared too.
+  - Delete chat is off while a reply or another action runs.
+  - Drive backup records the delete like any other (the DS-01 change-log triggers). Nothing is sent to
+    Claude or the Ahaarly server.
+  *(test: a chat with saved food is kept; a chat with only messages and proposals is
+  removed with its actions and proposals)*
+
+Terms impact: none. Deleting a chat removes the user's own data on the phone, which section
+11 already covers ("you are responsible for keeping your own backups"); no new data flow,
+AI output or third-party service. The TM-05 release review checks it.
+Architecture impact: none (ARCH-01); no new store, service or flow.

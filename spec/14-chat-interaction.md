@@ -120,9 +120,9 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   develops, the app may refine the automatic title. **Rename** lets me set the title
   myself, and a custom title takes precedence over later automatic suggestions.
 - Tapping the chat row opens the conversation. Long-press, right-click, or a keyboard
-  context-menu action opens the row's actions, including **Rename**. Provide an accessible
-  three-dot action on pointer hover or keyboard focus. Keep actions out of the resting
-  chat list. Closing the rename alert returns to the same drawer and scroll position.
+  context-menu action opens the row's actions, including **Rename**. Each row shows its
+  accessible three-dot action at all times, with **Rename** and **Delete chat**
+  ([30](30-app-look.md) LK-102, 2026-12-23; this replaced the hover-only action). Closing the rename alert returns to the same drawer and scroll position.
 - Claude writes the automatic title: a 2 to 5 word phrase about the chat (such as
   "Millet bowl lunch" or "Weekend snacks"), not a copy of my first message. The app asks
   after the first completed reply and once more after the third, using the fast model tier (MR-02)

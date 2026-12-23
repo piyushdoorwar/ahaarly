@@ -16,7 +16,8 @@ Status: Approved (existing behavior built; CF-11 repeated date/time removed from
 - CF-04 Each row has Remove. A card totals line updates live.
 - CF-04a **Reliable proposal edits and removal** (approved 2026-12-12; LK-19, CF-02/04/11, DH-12/13). From the card or review sheet, Apply and Remove show immediate local progress, lock fields and duplicate actions, and prevent dismissal during persistence. Keep the opened snapshot and entered values on failure, with an inline retryable error; if the proposal is resolved, removed or changed since opening, explain that it is stale and require reopening rather than overwriting newer data. Compare the original row and unresolved message in the same local transaction as the mutation, including linked hydration and packaged-capture updates. Close only after local commit; review stays available with updated totals (or closes when nothing remains). Do not log, call AI, or write Health Connect for an unconfirmed edit or removal. Existing manual/barcode editors keep their review-only flow. *(tests: stale/missing/resolved rows, feedback transitions, linked transaction, duplicate submission; device acceptance: both editors from both entry points)*
 - CF-05 Buttons: **Review and save** (primary) and **Discard**. Review opens the review
-  sheet (CF-11). Discard deletes the proposed rows. Both close the open `tool_use` with the
+  sheet (CF-11). Discard deletes the proposed rows after a 5-second Undo window
+  ([30](30-app-look.md) LK-101, 2026-12-23). Both close the open `tool_use` with the
   right `tool_result` on the next call (CL-08).
 - CF-11 **Review sheet: confirm before saving.** A full-height sheet titled "Save to Health
   Connect" shows one row per record with its name, meal, and every non-empty nutrient with

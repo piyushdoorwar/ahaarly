@@ -3701,3 +3701,14 @@ the operator can overrule. "Matches the build" means the code already does it.
   under it. The saved-food picker keeps "Save one in My Foods first.", because it has no +.
 - LK-92: Food log rows show clock times too, so they follow the same phone setting.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-23 LK-Q1..LK-Q4 answered: build the four follow-ups (LK-99..LK-102)
+
+- The operator answered "Build them" to the proposed defaults: pickers for date and time,
+  a + menu in My Foods, Undo for proposal Discard, and an always-visible chat More button
+  with Delete chat.
+- Product owner defaults added: Discard waits 5 seconds and commits early when the chat is
+  left; a chat with saved food or drinks is kept (deleting it would leave Food log rows
+  without their chat and could disturb Health Connect retries), and unsaved proposals go with
+  the chat. Alternative rejected for now: deleting the messages and keeping saved entries.
+- Terms impact: none (section 11 covers user-removed data). Architecture impact: none.
