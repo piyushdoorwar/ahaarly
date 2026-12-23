@@ -3631,3 +3631,17 @@ the operator can overrule. "Matches the build" means the code already does it.
   user's own numbers. Piyush approved adding `label` ("Read from label") and `user` ("Your
   numbers"). Terms impact: none; the badges describe where values came from. Architecture
   impact (ARCH-01): none.
+
+## 2026-12-23 Health Connect allowed from Settings > Permissions turns features on (ON-06, ON-14)
+
+- Observed: ON-06 turned Health Connect switches on, sharing with Claude included, for the
+  setup only; ON-14 did not say what a grant from Settings > Permissions does, and the first
+  build granted the permission and turned nothing on.
+- Decision: the operator chose that it turns features on, as ON-06 does, "so that chat can
+  plan your meal based on your health activity" (the developer's and coordinator's reading of
+  that reply). Only newly granted permissions turn their switches on, so a switch turned off
+  earlier stays off. Alternative rejected: granting only, which leaves a row saying Claude can
+  use the data while sharing stays off.
+- Terms impact: Terms section 7, the Privacy Policy and the in-app privacy page say sharing
+  turns on from Settings > Permissions as well as during setup; inside the unreleased
+  22 December 2026 version. Architecture impact (ARCH-01): none.

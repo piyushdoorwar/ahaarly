@@ -120,6 +120,8 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
   one line ("Saves what you approve, shows your activity, and lets Claude use it when you
   ask."), and every switch can be turned off in Settings > Health Connect. The dashboard shows
   no "Connect nutrition" prompt afterwards. Denying Health Connect changes nothing.
+  A grant from a row in Settings > Permissions does the same (ON-14, operator decision
+  2026-12-23).
   The same Health Connect grant serves the automatic calorie goal ([41](41-calorie-goal.md)
   CG-17); onboarding still asks for no targets (CG-12). Notification permission is not requested here; it is asked once, when the first drink is saved (DH-28), and the app posts no other notifications. *(test:
   rows reflect granted state; order of requests; Skip asks nothing)*
@@ -194,7 +196,13 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
   system settings action when blocked) and a Drive row linking to Settings > Backup.
   **Run setup again** replays steps 2..6 with current states; it does not repeat Terms and
   never changes anything the user has not tapped. This replaces the GA-12 "Permissions"
-  idea. *(test)*
+  idea.
+  A Health Connect grant from this page turns features on as ON-06 does, including sharing
+  health summaries with Claude, so that chat can plan meals from health activity (operator
+  decision 2026-12-23). On this page and in a replayed setup, only what the request newly
+  grants is turned on: a switch the user turned off while its permission stayed granted
+  stays off. A permission removed and then granted again is a new grant. A denied request
+  changes no switch. Settings > Health Connect turns each switch off. *(test)*
 
 - ON-15 **Sign-in states first.** Waitlist, deleted-account, rebind, pending deletion and
   update-required screens (GA-09, GA-L6, GA-L2) come before the setup; the setup starts
@@ -237,6 +245,12 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
   against them (TM-05). The acceptance version only moves if TM-04 says the change is
   material; the diagnostics sentence only describes existing behaviour, so a version change
   is the operator's call at release.
+- **Terms impact of the 2026-12-23 change (ON-14).** No new data and no new third party, but
+  sharing with Claude now also turns on from Settings > Permissions. Terms section 7, the
+  Privacy Policy's Health Connect section and the in-app privacy page name both places. It
+  ships inside the unreleased 22 December 2026 Terms version, whose "What changed" line names
+  section 7; no new version. The Play Health Connect and data-safety declarations must match.
+  Architecture (ARCH-01): no change; the same data flow from another screen.
 - **Architecture (ARCH-01).** No new service, store, dependency or trust boundary. The
   Terms copy is bundled in the app at build time with a CI version check. The local
   onboarding record is a DataStore addition. No diagram change is expected; confirm when
