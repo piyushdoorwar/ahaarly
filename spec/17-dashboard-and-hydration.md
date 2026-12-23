@@ -153,12 +153,12 @@ against my own targets today and how those same measures changed over the past s
   calorie target for a food day is worked out on the phone once per food day and recorded in
   this history with a marker that it was automatic (CG-09, CG-16). The DH-09 rules still
   apply: the last saved value for a day applies, a day with no entry takes the latest earlier
-  one, and past entries are never recomputed. Today's card adds an **Auto** button and a
-  breakdown sheet (CG-16); **Add your details** replaces **Set target** while inputs are
+  one, and past entries are never recomputed. Today's card shows no control for
+  it (2026-12-23, CG-16); **Add your details** replaces **Set target** while inputs are
   missing (CG-10).
 - DH-09b **Automatic protein target (spec 44, approved and built 2026-12-22).** With protein
   on Automatic, the same history keeps its target with its own automatic marker, and the
-  protein card gets its own **Auto** button and sheet (PT-11, PT-17, PT-18).
+  protein card shows no control for it either (PT-11, PT-17, PT-18).
 
 ## Logging drinks
 
