@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, both implemented in the preview and native on 2026-12-19 (JVM and preview tests passed; device acceptance pending; approximations listed under LK-61 and LK-82); LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately) LK-10 status-line spacing (8dp to the reply, 24dp from the previous turn) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (LK-83..98 accessibility, safety and states round approved 2026-12-23, not built; LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, both implemented in the preview and native on 2026-12-19 (JVM and preview tests passed; device acceptance pending; approximations listed under LK-61 and LK-82); LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately) LK-10 status-line spacing (8dp to the reply, 24dp from the previous turn) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -905,3 +905,111 @@ flat next to apps that let a list give a little and spring back.)*
   - Terms impact: none. Motion only.
   *(test: the pull, release and bump rules)*
 
+
+## LK-83..LK-98 Accessibility, safety and states round (Approved 2026-12-23)
+
+*(Source: an audit of every Android screen on 2026-12-23 against DESIGN.md, spec 37 and
+Android accessibility practice: TalkBack, 200% font size, keyboard and switch access. Most
+findings were places where an existing rule (LK-13, LK-27, UC-12..UC-19) was not yet met;
+this round names them so each can be tested. Defaults chosen by the product owner are marked
+"Default", and the operator can overrule any of them.)*
+
+- LK-83 **A switch or checkbox row is one target.** Every row that pairs a label with a
+  switch or checkbox toggles from anywhere on the row, is at least 48dp tall, and TalkBack
+  reads it as one item: its label, its description when it has one, its role and its state
+  ("Water reminders, switch, off"). The control itself is not a second focus stop. This
+  covers every Settings switch, the water reminder switch, the onboarding Terms check, the
+  proposal editor's **Counts in hydration** switch and its **Remember** check. Health
+  Connect's switches already do this and are the pattern. *(device check: TalkBack)*
+- LK-84 **Status that changes is spoken once.** A line that appears or changes without the
+  user moving focus is a polite live region, so TalkBack reads it once without moving focus:
+  the chat's working status, a failed reply's message, dictation's "Listening" and its
+  errors, the review sheet's save error and save reason, and the barcode lookup error. The
+  barcode lookup error uses the shared failed status line (warning tone and icon), not body
+  text. *(device check: TalkBack)*
+- LK-85 **Section titles are headings.** Titles that start a section are headings for
+  TalkBack's heading navigation: the shared section header (Nutrition detail, Drinks, Add
+  or Update food, the saved-food page), Profile's form sections, Settings' group titles,
+  chip group titles (Allergies, Avoided foods, Meals I plan, Strength training, Glass
+  size), the chat's date separators, the review sheet and food editor titles, the meal plan
+  card title, and Usage and Credits section titles. A saved food's page header carries the
+  food's name ("Saved food" when it has none), never an empty title. *(device check)*
+- LK-86 **Large text never hides an action.** At 200% font size on a 360 x 640dp screen:
+  each onboarding step's content scrolls while its actions stay pinned at the bottom; the
+  sign-in gate states (account deletion, rebind, waitlist) scroll; the chat's "Check
+  estimates before you save." line wraps instead of being cut; and the in-app Terms reader
+  scales its text with the system font size. *(device check)*
+- LK-87 **Information is not announced as a button.** A row that only shows information
+  (onboarding's Done summary, "Backup found", a permission that is already allowed) is a
+  plain grouped item, not a disabled button. Rows that act stay buttons and say what they
+  do ("Allow Camera"). *(device check)*
+- LK-88 **Figures are spoken in words.** Where a row shows short macro labels ("P 12 g, C 30
+  g, F 9 g, Fi 4 g"), TalkBack reads "Protein 12 grams, carbohydrate 30 grams, fat 9 grams,
+  fibre 4 grams". A nutrient with no value shows "—" and is read as "<name> not logged",
+  never as an empty value. A food's source icon is read as "From My Foods" or "From a
+  barcode scan". *(test: the spoken macro text for full, partial and empty values)*
+- LK-89 **Field errors sit under the field.** Profile's calorie, protein, fluid and step
+  target fields, and My Foods' nutrient fields, show their error as the field's supporting
+  text, in the UC-13 form ("Enter 0 to 900 kcal"), as birth year and glass size already do;
+  the reason beside Save stays (UC-19). *(test: the nutrient field error text names the
+  range and unit)*
+- LK-90 **The keyboard moves forward.** In Profile and its target fields, the keyboard's
+  action is Next and moves to the next field; the last field's action is Done. My Foods
+  search and catalog search show a Search action that runs the search; barcode entry shows
+  Search and looks the code up when it is complete. The avoided-food field adds the food on
+  Done. My Foods search has a clear button (labelled "Clear search") while it holds text.
+  *(device check)*
+- LK-91 **Lost work asks first; destructive actions look destructive.**
+  - Closing the My Foods editor (outside tap, Back or X) after any change asks **Discard
+    changes?** with **Keep editing** and **Discard** (danger). With no changes it closes at
+    once. *(test: the changed and unchanged cases)*
+  - **Discard** on My Foods' Unfinished food card asks **Discard this draft?** first, as
+    the draft page already does.
+  - **Discard** on a failed chat reply asks **Delete this message and its photos?** first.
+  - Removing an item in the meal plan's item editor shows a snackbar "Removed <item>" with
+    **Undo**, which uses the MP-77 undo level. Default: the snackbar shows for the Material
+    short duration.
+  - The confirm action is in the `danger` colour for Leave (onboarding), Disconnect (Drive),
+    Clear plan and Remove entry (chat delete), as UC-17 asks.
+- LK-92 **Dates and times read the way the phone does.** Delete and sync dialogs, the
+  proposal delete dialog and the review sheet show a food day as "EEE, d MMM" (the
+  Dashboard's format), never as "2026-12-23". Clock times on drink cards, Dashboard drink
+  sources and the Usage history follow the phone's 12 or 24-hour setting. Credits and
+  voucher times that are set on India time keep showing "IST" (HA rules). *(test: the
+  formatter for 12 and 24-hour settings and the day format)*
+- LK-93 **A step that is already done says Continue.** On onboarding's Credits step (ON-08),
+  when the synced balance is above 0, the primary action is **Continue**, which marks the
+  step done, and **Redeem voucher** becomes a secondary action. With no credits, the step is
+  unchanged. *(test: balance above 0 marks the step done, not skipped)*
+- LK-94 **Empty states teach (UC-18 met).** Usage with no AI requests shows only the UC-18
+  line and hides the empty chart and "Where credits went". The Dashboard steps card with no
+  data says "No steps recorded yet today." A My Foods search with no match says "No saved
+  food matches “<query>”. Tap + to add it." An empty drink day shows only the UC-18 drinks
+  line, not a second "0 mL" line. Choosing a saved food with none saved shows the UC-18
+  saved-food line. *(test: the strings shown)*
+- LK-95 **Selected is shown, not only tinted (UC-16 met).** A dropdown's open menu shows a
+  check mark beside the current option. The Dashboard period control's selected segment has
+  a 1.5dp `accent` border as well as its fill. *(device check)*
+- LK-96 **No dead ends.** When Health Connect is unavailable or needs an update, its
+  Settings page offers **Get Health Connect** (the Play listing, as ON-09 does in
+  onboarding). Opening the phone's notification settings from the water reminder never
+  crashes when the phone has no such screen; it shows "Couldn't open settings" instead.
+- LK-97 **One name for one thing.** The Usage row in Settings and Credits reads "AI requests
+  and credits used" (Usage shows no tokens, UL-09). The catalog-sharing confirmation's
+  action reads **Save and share**, not OK. Volume is written "mL" everywhere in the app.
+  Opening the label camera is **Photograph the label** wherever it appears.
+  *(test: no "ml" unit label remains in app UI strings)*
+- LK-98 **I can keep typing while a reply runs.** While a reply streams or a lookup runs,
+  the composer's text field stays enabled and keeps focus and the keyboard, so I can write
+  my next message. Send stays Stop (SR-01) and Send stays blocked with its LK-27 reason
+  until the reply ends; attachments and dictation stay off while it runs. *(device check;
+  test: the composer state allows editing while busy)*
+
+Not in this round, for the operator to decide (recorded in open-questions.md as LK-Q1..Q4):
+date and time pickers instead of typed date and time fields; a + menu in My Foods with
+**Enter manually** (LK-30); Undo instead of instant delete for the proposal card's
+**Discard** (CF-05); and an always-visible chat More button with a Delete chat action.
+
+Terms impact: none. Accessibility, layout and copy only; no new feature, data flow, AI
+output or third-party service (TM-01).
+Architecture impact: none (ARCH-01).

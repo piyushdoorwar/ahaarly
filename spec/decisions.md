@@ -3673,3 +3673,20 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Terms impact: Terms section 7, the Privacy Policy and the in-app privacy page say sharing
   turns on from Settings > Permissions as well as during setup; inside the unreleased
   22 December 2026 version. Architecture impact (ARCH-01): none.
+
+## 2026-12-23 Composer stays editable while a reply runs (LK-98)
+
+- Observed: the whole composer, text field included, was disabled while a reply ran, so the
+  keyboard closed on every send and a typed thought was lost until the reply ended. SR-01
+  only turns Send into Stop; LK-27 asks that typed drafts are kept.
+- Decision (product owner default): only Send, attachments and dictation wait for the reply;
+  the text field stays editable. Alternative rejected: keeping it locked, which reads as a
+  frozen screen (LK-19) on slow replies.
+- Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-23 Onboarding Credits says Continue when there are credits (LK-93)
+
+- Observed: with credits already on the account, ON-08's only way forward was **Skip**, and
+  the stepper then marked the step skipped although nothing was missing.
+- Decision (product owner default): **Continue** marks it done; **Redeem voucher** stays as a
+  secondary action. Terms impact: none. Architecture impact: none.
