@@ -423,6 +423,16 @@ All pages are behind Cloudflare Access and `Admin:AllowedEmails` like the rest o
   reason (a positive grant creates a lot with chosen validity, a negative one debits).
   Phase 2 adds: purchases (count, total, last payment date, each purchase and its
   state), refunds and voids (BL-56); the Play Billing tab is BL-55.
+- HA-63a **User detail tabs and pages (2026-12-23).** The page has four tabs under the account
+  email, each a link with `aria-current="page"`, chosen by a `tab` query value: **Overview**
+  (`overview`, the default: account facts, manual adjustment, AI access and daily cap),
+  **Credits** (`credits`: lots, ledger, vouchers redeemed, purchases, manual adjustments), **AI
+  usage** (`usage`: AI requests by day, recent AI requests, barcode lookups by day) and
+  **Integrity** (`integrity`: PI-31, unchanged). Only the selected tab's data is read. Every
+  table on Credits and AI usage shows 25 rows, newest first, with Previous and Next, so older
+  rows stay reachable; each table pages on its own. AI requests and lookups stay within the
+  last 90 days. Purchase totals (BL-56) cover every purchase, not only the page shown. After an
+  adjustment or access change the page returns to Overview. *(test)*
 - HA-64 **Service overview:** per day: credits granted by source, used, expired, clawed
   back; Anthropic cost in USD at list price against credits charged; requests, errors
   and pauses by reason; active users with AI calls.
