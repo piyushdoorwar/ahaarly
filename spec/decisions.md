@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-23 v0.27.0 ships everything on main
+
+- **The operator decided that v0.27.0 includes all that is built on `main`**, including
+  allergen warnings (spec 45), the automatic protein target (spec 44) and the Health Connect
+  weight and height readings (CG-23..CG-28). This replaces the "not in v0.27.0" notes in
+  earlier entries. Operator checklist items 24, 25 and 26 are therefore needed before the tag.
+- Alternative considered: keep those features out of v0.27.0.
+
 ## 2026-12-22 Drinks are recorded in chat; Add water replaces Enter manually (DH-44..50)
 
 - **Every drink saved in the Add drink sheet also becomes a chat turn.** Why: the app is

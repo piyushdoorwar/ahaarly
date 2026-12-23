@@ -257,7 +257,7 @@ year in Personal information."
 
 ## Terms, privacy, architecture, Play
 
-- **Terms impact (TM-04), at build time, not in v0.27.0.** `site/terms/` sections 5 and 6 must
+- **Terms impact (TM-04), at build time.** `site/terms/` sections 5 and 6 must
   cover an automatic daily protein target beside the calorie goal: worked out on the phone
   from weight, height, age, goal, a strength training answer and activity readings; an
   estimate, not medical or dietary advice; not for anyone under 18, pregnant or

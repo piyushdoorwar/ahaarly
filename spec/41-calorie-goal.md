@@ -1,8 +1,8 @@
 # 41 Automatic daily calorie goal
 
 Status: Approved. CG-23..CG-28 (Weight and Height show the Health Connect reading) approved 2026-12-22, built
-2026-12-22 in the app and the preview (JVM and preview tests passed; device acceptance pending; not part of
-v0.27.0). CG-01..CG-22 approved 2026-12-21. Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
+2026-12-22 in the app and the preview (JVM and preview tests passed; device acceptance pending;
+ships in v0.27.0). CG-01..CG-22 approved 2026-12-21. Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
 build passed; device acceptance pending), including the activity credit by goal (CG-07, the CG-14 activity
 sub-line, worked examples E2, E4, E10..E12) changed and built 2026-12-21 in the app and the preview; Terms and Privacy wording added and approved by the operator 2026-12-21, the Terms version moved to 2026-12-21
 (CG-Q1 decided material, including the backend's voucher Terms version); CG-22 browser preview tracked separately. The operator agreed to the design on
@@ -292,7 +292,7 @@ Today the fields of CG-16a stay blank when the goal is already using a Health Co
 so the app seems to ask for something it knows. The user outcome: "If Ahaarly can read my
 weight and height, I see them and need not type them; if they are wrong, I type over them."
 These requirements amend CG-16a and CG-17. They also serve the automatic protein target
-([44](44-protein-target.md)). Not part of v0.27.0.
+([44](44-protein-target.md)). Ships in v0.27.0.
 
 **Feasibility: yes, no new permission.** `READ_WEIGHT` and `READ_HEIGHT` are already declared
 and the app already reads the newest readings for CG-02 (CG-17). One platform limit applies:
