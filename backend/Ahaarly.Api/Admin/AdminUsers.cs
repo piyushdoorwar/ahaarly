@@ -99,35 +99,81 @@ internal static class AdminUserEndpoints
         return AdminViews.HostedAiUsers(rows, search, page, total, hasNext);
     }
 
-    private static async Task<IResult> Detail(Guid id, CatalogDb db, HostedAiConfigCache config,
+    private const int DetailPageSize = 25;
+
+    // HA-63a: only the selected tab is read, and each table pages on its own.
+    private static async Task<IResult> Detail(Guid id, HttpContext http, CatalogDb db, HostedAiConfigCache config,
         TimeProvider time, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
         if (user is null) return AdminViews.Problem("Account not found.", 404);
+        var tab = http.Request.Query["tab"].ToString() switch
+        {
+            "credits" => "credits",
+            "usage" => "usage",
+            "integrity" => "integrity",
+            _ => "overview",
+        };
+
+        int PageNumber(string key) =>
+            int.TryParse(http.Request.Query[key], NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+                && value is >= 1 and <= MaxPage ? value : 1;
+
+        async Task<TablePage<T>> Paged<T>(IQueryable<T> query, string key)
+        {
+            var number = PageNumber(key);
+            var rows = await query.Skip((number - 1) * DetailPageSize).Take(DetailPageSize + 1).ToArrayAsync(ct);
+            return TablePage<T>.From(rows, key, number, DetailPageSize);
+        }
+
+        if (tab == "credits")
+        {
+            var lots = await Paged(db.CreditLots.AsNoTracking().Where(row => row.UserId == id)
+                .OrderByDescending(row => row.GrantedAt).ThenBy(row => row.Id), "lots");
+            var ledger = await Paged(db.CreditLedgerEntries.AsNoTracking().Where(row => row.UserId == id)
+                .OrderByDescending(row => row.CreatedAt).ThenBy(row => row.Id), "ledger");
+            var vouchers = await Paged(db.VoucherRedemptions.AsNoTracking().Where(row => row.UserId == id)
+                .OrderByDescending(row => row.RedeemedAt).ThenBy(row => row.VoucherId), "vouchers");
+            var adjustments = await Paged(db.AdminAdjustments.AsNoTracking().Where(row => row.UserId == id)
+                .OrderByDescending(row => row.CreatedAt).ThenBy(row => row.Id), "adjustments");
+            // BL-56: purchases with their Play Integrity outcome; the totals need all of them.
+            var purchases = await AdminPlayBillingEndpoints.UserPurchasesAsync(db, id, ct);
+            return AdminViews.HostedAiUserCredits(user, lots, ledger, vouchers, adjustments, purchases,
+                PageNumber("purchases"), DetailPageSize);
+        }
+
+        if (tab == "usage")
+        {
+            var since = time.GetUtcNow() - TimeSpan.FromDays(90);
+            var recent = db.HostedAiRequests.AsNoTracking().Where(row => row.UserId == id && row.StartedAt >= since);
+            var requests = await Paged(recent.OrderByDescending(row => row.StartedAt).ThenBy(row => row.Id), "requests");
+            var totals = await recent.Select(row => new { row.StartedAt, row.Status, row.ChargedMicro }).ToArrayAsync(ct);
+            var days = totals.GroupBy(row => DateOnly.FromDateTime(row.StartedAt.UtcDateTime))
+                .OrderByDescending(group => group.Key)
+                .Select(group => new HostedAiUserDay(group.Key, group.Count(),
+                    group.Count(row => row.Status == "completed"), group.Sum(row => row.ChargedMicro)))
+                .ToArray();
+            var dayPage = PageNumber("days");
+            var lookups = await Paged(db.AccountLookupCounts.AsNoTracking()
+                .Where(row => row.UserId == id && row.Day >= DateOnly.FromDateTime(since.UtcDateTime))
+                .OrderByDescending(row => row.Day), "lookups");
+            return AdminViews.HostedAiUserUsage(user, requests,
+                TablePage<HostedAiUserDay>.From(days.Skip((dayPage - 1) * DetailPageSize).Take(DetailPageSize + 1).ToArray(),
+                    "days", dayPage, DetailPageSize),
+                lookups);
+        }
+
+        if (tab == "integrity")
+        {
+            // PI-31: integrity checks for the last 30 days.
+            var (counts, latest) = await AdminPlayIntegrityEndpoints.UserChecksAsync(db, id, time.GetUtcNow(), ct);
+            return AdminViews.HostedAiUserIntegrity(user, counts, latest);
+        }
+
         var credit = await db.AccountCredits.AsNoTracking().SingleOrDefaultAsync(row => row.UserId == id, ct);
         var (_, activeLimits) = await config.GetActiveAsync(db, ct);
-        var lots = await db.CreditLots.AsNoTracking().Where(row => row.UserId == id)
-            .OrderByDescending(row => row.GrantedAt).Take(100).ToArrayAsync(ct);
-        var ledger = await db.CreditLedgerEntries.AsNoTracking().Where(row => row.UserId == id)
-            .OrderByDescending(row => row.CreatedAt).Take(200).ToArrayAsync(ct);
-        var vouchers = await db.VoucherRedemptions.AsNoTracking().Where(row => row.UserId == id)
-            .OrderByDescending(row => row.RedeemedAt).Take(100).ToArrayAsync(ct);
-        var since = time.GetUtcNow() - TimeSpan.FromDays(90);
-        var requests = await db.HostedAiRequests.AsNoTracking()
-            .Where(row => row.UserId == id && row.StartedAt >= since)
-            .OrderByDescending(row => row.StartedAt).Take(500).ToArrayAsync(ct);
-        var lookupCounts = await db.AccountLookupCounts.AsNoTracking()
-            .Where(row => row.UserId == id && row.Day >= DateOnly.FromDateTime(since.UtcDateTime))
-            .OrderByDescending(row => row.Day).Take(100).ToArrayAsync(ct);
-        var adjustments = await db.AdminAdjustments.AsNoTracking().Where(row => row.UserId == id)
-            .OrderByDescending(row => row.CreatedAt).Take(100).ToArrayAsync(ct);
-        // PI-31: integrity checks for the last 30 days.
-        var (integrityCounts, integrityLatest) = await AdminPlayIntegrityEndpoints.UserChecksAsync(db, id, time.GetUtcNow(), ct);
-        // BL-56: purchases with their Play Integrity outcome.
-        var purchases = await AdminPlayBillingEndpoints.UserPurchasesAsync(db, id, ct);
-        return AdminViews.HostedAiUserDetail(user, credit, lots, ledger, vouchers, requests,
-            lookupCounts, adjustments, credit?.DailyCapOverrideMicro ?? activeLimits.PerUserDailyCapMicro,
-            integrityCounts, integrityLatest, purchases);
+        return AdminViews.HostedAiUserDetail(user, credit,
+            credit?.DailyCapOverrideMicro ?? activeLimits.PerUserDailyCapMicro);
     }
 
     private static async Task<IResult> Adjust(Guid id, HttpContext http, CatalogDb db, CreditsLedger ledger,

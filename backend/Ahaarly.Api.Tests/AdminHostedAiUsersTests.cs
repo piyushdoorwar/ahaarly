@@ -176,18 +176,57 @@ public sealed class AdminHostedAiUsersTests
         }
 
         using var response = await admin.GetAsync($"/admin/users/{user.Id}");
-
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("detail@example.com", html);
-        Assert.Contains("Credit lots", html);
-        Assert.Contains("Credit ledger", html);
-        Assert.Contains("Recent AI requests", html);
-        Assert.Contains("chat", html);
-        Assert.Contains("fixture access reason", html);
-        Assert.Contains("Manual credit adjustment", html);
-        Assert.Contains("AI access and daily cap", html);
-        Assert.DoesNotContain("private body", html);
+        var overview = await response.Content.ReadAsStringAsync();
+        var credits = await admin.GetStringAsync($"/admin/users/{user.Id}?tab=credits");
+        var usage = await admin.GetStringAsync($"/admin/users/{user.Id}?tab=usage");
+
+        Assert.Contains("detail@example.com", overview);
+        Assert.Contains("fixture access reason", overview);
+        Assert.Contains("Manual credit adjustment", overview);
+        Assert.Contains("AI access and daily cap", overview);
+        Assert.DoesNotContain("Credit ledger", overview);
+        Assert.Contains("Credit lots", credits);
+        Assert.Contains("Credit ledger", credits);
+        Assert.DoesNotContain("Recent AI requests", credits);
+        Assert.Contains("Recent AI requests", usage);
+        Assert.Contains("<td>chat</td>", usage);
+        Assert.DoesNotContain("private body", usage);
+    }
+
+    [Fact]
+    public async Task HA_63a_admin_user_tables_page_newest_first_and_keep_older_rows_reachable()
+    {
+        using var access = new CatalogAdminTests.AccessIssuer();
+        await using var origin = await AdminAiReviewTests.OriginAsync(access);
+        using var admin = AdminAiReviewTests.Admin(origin, access.Token());
+        var now = DateTimeOffset.UtcNow;
+        var user = new UserAccount { GoogleSub = "ha63a-user", Email = "paged@example.com", DisplayName = "Paged" };
+        await using (var scope = origin.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            db.Users.Add(user);
+            db.HostedAiRequests.AddRange(Enumerable.Range(1, 26).Select(index => new HostedAiRequest
+            {
+                UserId = user.Id,
+                ClientRequestId = Guid.NewGuid(),
+                Purpose = "chat",
+                Model = $"fixture-model-{index:D2}",
+                Status = "completed",
+                StartedAt = now.AddMinutes(-index),
+            }));
+            await db.SaveChangesAsync();
+        }
+
+        var first = await admin.GetStringAsync($"/admin/users/{user.Id}?tab=usage");
+        Assert.Contains("fixture-model-25", first);
+        Assert.DoesNotContain("fixture-model-26", first);
+        Assert.Contains("tab=usage&amp;requests=2#requests", first);
+
+        var second = await admin.GetStringAsync($"/admin/users/{user.Id}?tab=usage&requests=2");
+        Assert.Contains("fixture-model-26", second);
+        Assert.DoesNotContain("fixture-model-25", second);
+        Assert.Contains("Previous", second);
     }
 
     [Fact]

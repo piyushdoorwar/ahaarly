@@ -140,17 +140,17 @@ internal static partial class AdminViews
             """;
     }
 
-    private static string PlayPurchasesUserSection(IReadOnlyList<PlayPurchaseAdminRow> rows)
+    private static string PlayPurchasesUserSection(IReadOnlyList<PlayPurchaseAdminRow> rows, int page, int size, Guid userId)
     {
         if (rows.Count == 0)
-            return $"""<section class="panel"><h2>Purchases</h2>{Notice("No purchases.", "empty")}</section>""";
+            return $"""<section class="panel" id="purchases"><h2>Purchases</h2>{Notice("No purchases.", "empty")}</section>""";
         var real = rows.Select(row => row.Purchase).Where(p => !p.IsTestPurchase).ToArray();
         var tests = rows.Count(row => row.Purchase.IsTestPurchase);
         var totals = real.Where(p => p.PriceAmount is not null && p.Currency is not null)
             .GroupBy(p => p.Currency!, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal)
             .Select(group => Money(group.Sum(p => p.PriceAmount!.Value), group.Key)).ToArray();
         var lastPayment = real.Where(p => p.GrantedAt is not null).Select(p => p.GrantedAt).Max();
-        var lines = string.Join("", rows.Select(row =>
+        var lines = string.Join("", rows.Skip((page - 1) * size).Take(size).Select(row =>
         {
             var p = row.Purchase;
             var voided = p.VoidedAt is { } at
@@ -165,7 +165,7 @@ internal static partial class AdminViews
                 """;
         }));
         return $"""
-            <section class="panel"><h2>Purchases</h2>
+            <section class="panel" id="purchases"><h2>Purchases</h2>
             <dl class="facts">
                 <div><dt>Purchases</dt><dd>{rows.Count.ToString("N0", CultureInfo.InvariantCulture)}</dd></div>
                 <div><dt>Total paid (without test purchases)</dt><dd>{(totals.Length == 0 ? "—" : string.Join(" · ", totals))}</dd></div>
@@ -173,6 +173,7 @@ internal static partial class AdminViews
                 <div><dt>Last payment</dt><dd>{(lastPayment is { } paid ? IstTime(paid) : "—")}</dd></div>
             </dl>
             <div class="scroll"><table class="catalog-table"><thead><tr><th>Time (IST)</th><th>Product</th><th class="num">Credits</th><th>State</th><th>Test</th><th class="num">Price</th><th>Consumed (IST)</th><th>Voided (IST)</th><th class="num">Clawed back</th><th class="num">Debt added</th><th>Play Integrity</th></tr></thead><tbody>{lines}</tbody></table></div>
+            {UserTablePager(userId, "credits", "purchases", page, rows.Count > page * size)}
             </section>
             """;
     }
