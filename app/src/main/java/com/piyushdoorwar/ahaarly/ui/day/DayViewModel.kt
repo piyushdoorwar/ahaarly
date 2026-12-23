@@ -89,13 +89,13 @@ import kotlinx.serialization.json.Json
 
 private data class ChoiceAnswer(val text: String, val values: List<String>)
 
-@OptIn(ExperimentalCoroutinesApi::class)
 /** MF-18: the open gap editor, or the Update saved food comparison when [existing] is set. */
 internal data class CaptureSave(val entryId: String, val actionId: String?, val food: MyFood,
     val existing: FoodReference? = null, val busy: Boolean = false, val error: String? = null)
 
 private const val REVIEW_MATCHES = "Several saved foods match; review them in My Foods"
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
