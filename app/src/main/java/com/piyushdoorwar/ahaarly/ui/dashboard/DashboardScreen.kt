@@ -1,7 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
-import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
-import com.piyushdoorwar.ahaarly.core.goal.ProteinGoal
 import com.piyushdoorwar.ahaarly.ui.components.growsIntoPage
 
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
@@ -126,8 +124,6 @@ internal fun DashboardScreen(
         }
     }
     var pendingSource by rememberSaveable { mutableStateOf<DashboardSource?>(null) }
-    var goalSheet by rememberSaveable { mutableStateOf(false) }
-    var proteinSheet by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
         pendingSource?.let { vm.setSource(it, vm.gateway.dashboardPermission(it) in granted) }
         pendingSource = null
@@ -175,16 +171,6 @@ internal fun DashboardScreen(
                 }
             }
         }
-    }
-    // CG-16: How today's goal is set, with the breakdown and a way to Daily targets.
-    val sheetGoal = todayGoal.takeIf { goalSheet && automaticCalories }
-    if (sheetGoal != null) {
-        CalorieGoalSheet(sheetGoal, onDismiss = { goalSheet = false }, openDailyTargets = { goalSheet = false; openProfile() })
-    }
-    val sheetProtein = todayProtein.takeIf { proteinSheet && automaticProtein }
-    if (sheetProtein != null) {
-        ProteinTargetSheet(sheetProtein, onDismiss = { proteinSheet = false },
-            openDailyTargets = { proteinSheet = false; openProfile() })
     }
     // NV-08: the Dashboard tab is a destination with no Back arrow; Back only closes a detail view.
     val goBack: () -> Unit = { detail = null }
@@ -311,16 +297,14 @@ internal fun DashboardScreen(
                         item(key = "nutrition") {
                             val status = health.statuses[DashboardSource.NUTRITION] ?: SourceStatus.UNCHECKED
                             Box(Modifier.growsIntoPage("dashboard:nutrition")) { // LK-75
-                            // CG-09a, CG-10, CG-16: the Auto button, a placeholder until the first attempt, Add your details.
+                            // CG-09a, CG-10: a placeholder until the first attempt, Add your details.
                             val readFailed = goalReadings?.let { it.day == today && it.failed } == true
                             val goalState = AutoTargetState(
-                                autoLabel = todayGoal.takeIf { automaticCalories }?.let(CalorieGoal::autoButtonLabel),
                                 pending = automaticCalories && todayGoal == null && goalAttempted != today,
                                 needsDetails = automaticCalories && todayGoal == null && goalAttempted == today,
                                 readFailed = automaticCalories && readFailed,
                             )
                             val proteinState = AutoTargetState(
-                                autoLabel = todayProtein.takeIf { automaticProtein }?.let(ProteinGoal::autoButtonLabel),
                                 pending = automaticProtein && todayProtein == null && goalAttempted != today,
                                 needsDetails = automaticProtein && todayProtein == null && goalAttempted == today,
                                 readFailed = automaticProtein && readFailed,
@@ -329,8 +313,7 @@ internal fun DashboardScreen(
                             NutritionCard(days.getValue(today), metrics.getValue(DashboardMetric.CALORIES).last(),
                                 metrics.getValue(DashboardMetric.PROTEIN).last(), status, openProfile,
                                 onDetails = { openDetail(DashboardSource.NUTRITION) }, calorieTarget = goalState,
-                                onAuto = { goalSheet = true }, onRetryGoal = vm::retryCalorieGoal,
-                                proteinTarget = proteinState, onProteinAuto = { proteinSheet = true }) {
+                                onRetryGoal = vm::retryCalorieGoal, proteinTarget = proteinState) {
                                 connectionIcon(DashboardSource.NUTRITION)
                             }
                             }

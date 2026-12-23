@@ -181,7 +181,7 @@ test("CG-23..CG-28 browser preview, as a user", { skip: !chromium && "Playwright
   }
 
   await t.test("CG-26 CG-27 no permission, both Fixed: empty, no button, typing works", async () => {
-    const { page } = await open("denied", { calorieMode: "fixed" });
+    const { page } = await open("denied", { calorieMode: "fixed", proteinMode: "fixed" });
     assert.equal(await weight(page).inputValue(), "");
     assert.equal(await height(page).inputValue(), "");
     assert.equal(await readButton(page).count(), 0);
@@ -191,7 +191,7 @@ test("CG-23..CG-28 browser preview, as a user", { skip: !chromium && "Playwright
   });
 
   await t.test("CG-26 CG-27 no permission, Automatic: button reads the values", async () => {
-    const { page } = await open("denied", { calorieMode: "automatic" });
+    const { page } = await open("denied", { calorieMode: "automatic", proteinMode: "automatic" });
     assert.equal(await weight(page).inputValue(), "");
     assert.equal(await readButton(page).count(), 1);
     assert.doesNotMatch(await app(page), /Couldn't read/);
@@ -200,7 +200,7 @@ test("CG-23..CG-28 browser preview, as a user", { skip: !chromium && "Playwright
   });
 
   await t.test("CG-27 both Fixed with permission: the reading shows", async () => {
-    const { page } = await open("reading", { calorieMode: "fixed" });
+    const { page } = await open("reading", { calorieMode: "fixed", proteinMode: "fixed" });
     assert.equal(await weight(page).inputValue(), "72.4");
   });
 
@@ -214,7 +214,7 @@ test("CG-23..CG-28 browser preview, as a user", { skip: !chromium && "Playwright
   });
 
   await t.test("CG-26 Health Connect unavailable: no button, no line", async () => {
-    const { page } = await open("reading", { calorieMode: "automatic" });
+    const { page } = await open("reading", { calorieMode: "automatic", proteinMode: "automatic" });
     await page.selectOption("#preview-connections", "health-unavailable"); await page.waitForTimeout(500);
     assert.equal(await weight(page).inputValue(), "");
     assert.equal(await readButton(page).count(), 0);
@@ -236,7 +236,7 @@ const V = require("./views.js");
 const textOf = n => JSON.stringify(n);
 test("CG-25 the Automatic section uses the typed draft weight at once (CG-13)", () => {
   const s = V.seed();
-  Object.assign(s.profile, { calorieMode: "automatic", year: 1996, sex: "Male", goal: "Lose weight" });
+  Object.assign(s.profile, { calorieMode: "automatic", proteinMode: "automatic", year: 1996, sex: "Male", goal: "Lose weight" });
   s.bodyFixture = "reading";
   const targets = fields => textOf(V.page(s, { page: "profile", fields, data: { section: "targets" } }).children).match(/[\d,]+ kcal/)?.[0];
   assert.ok(targets({}), "no goal shown");

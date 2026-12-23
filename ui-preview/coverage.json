@@ -190,9 +190,7 @@
       "shareConsent",
       "permission",
       "clearUsage",
-      "usageOptions",
-      "calorieGoal",
-      "proteinGoal"
+      "usageOptions"
     ],
     "Backup (BK, DS)": [
       "driveAuth",

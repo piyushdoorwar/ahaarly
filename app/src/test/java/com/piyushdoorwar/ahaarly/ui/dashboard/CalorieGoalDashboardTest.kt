@@ -19,9 +19,8 @@ class CalorieGoalDashboardTest {
         assertEquals("No target recorded", dashboardTargetLabel(MetricDay(day, 900.0, null), DashboardMetric.CALORIES))
     }
 
-    @Test fun `CG-16 Fixed mode has no Auto button, placeholder or Add your details`() {
+    @Test fun `CG-16 Fixed mode has no placeholder or Add your details`() {
         val fixed = AutoTargetState()
-        assertEquals(null, fixed.autoLabel)
         assertFalse(fixed.pending || fixed.needsDetails || fixed.readFailed)
     }
 }

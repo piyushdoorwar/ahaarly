@@ -134,7 +134,6 @@ internal fun DashboardCard(
 /** CG-09a, CG-10, CG-16, PT-17: today's target in Automatic mode; all false or null in Fixed mode. */
 internal data class AutoTargetState(
     /** The Auto button's TalkBack label; null when there is no automatic number today. */
-    val autoLabel: String? = null,
     val pending: Boolean = false,
     val needsDetails: Boolean = false,
     val readFailed: Boolean = false,
@@ -145,8 +144,8 @@ internal data class AutoTargetState(
 internal fun NutritionCard(
     nutrients: Map<String, ReportedNutrient>, calories: MetricDay, protein: MetricDay,
     state: SourceStatus, openProfile: () -> Unit, onDetails: () -> Unit,
-    calorieTarget: AutoTargetState = AutoTargetState(), onAuto: () -> Unit = {}, onRetryGoal: () -> Unit = {},
-    proteinTarget: AutoTargetState = AutoTargetState(), onProteinAuto: () -> Unit = {},
+    calorieTarget: AutoTargetState = AutoTargetState(), onRetryGoal: () -> Unit = {},
+    proteinTarget: AutoTargetState = AutoTargetState(),
     source: @Composable () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
@@ -167,15 +166,14 @@ internal fun NutritionCard(
             if (maxWidth >= 250.dp * fontScale) {
                 Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
                     TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile, Modifier.weight(1f),
-                        autoTarget = calorieTarget, onAuto = onAuto)
+                        autoTarget = calorieTarget)
                     TodayMetric(DashboardMetric.PROTEIN, protein, state, openProfile, Modifier.weight(1f),
-                        autoTarget = proteinTarget, onAuto = onProteinAuto)
+                        autoTarget = proteinTarget)
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                    TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile, autoTarget = calorieTarget, onAuto = onAuto)
-                    TodayMetric(DashboardMetric.PROTEIN, protein, state, openProfile, autoTarget = proteinTarget,
-                        onAuto = onProteinAuto)
+                    TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile, autoTarget = calorieTarget)
+                    TodayMetric(DashboardMetric.PROTEIN, protein, state, openProfile, autoTarget = proteinTarget)
                 }
             }
         }
@@ -284,7 +282,7 @@ internal fun DashboardOutlineAction(@DrawableRes icon: Int, label: String, enabl
 private fun TodayMetric(
     metric: DashboardMetric, point: MetricDay, state: SourceStatus, openProfile: () -> Unit,
     modifier: Modifier = Modifier, emptyLabel: String = "No data",
-    autoTarget: AutoTargetState = AutoTargetState(), onAuto: () -> Unit = {},
+    autoTarget: AutoTargetState = AutoTargetState(),
 ) {
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
@@ -330,19 +328,7 @@ private fun TodayMetric(
             )
             val note = "of ${Numbers.withUnit(target.toDouble(), metric.unit)}" +
                 (actual?.let { " · " + metric.difference(it, target).replace(" remaining", " left") } ?: "")
-            val autoLabel = autoTarget.autoLabel
-            if (autoLabel != null) {
-                // CG-16: the target line is followed by Auto, which opens How today's goal is set.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                    DashboardNote(note)
-                    TextButton(onClick = onAuto, modifier = Modifier.heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.xs)) {
-                        Text("Auto", Modifier.clearAndSetSemantics {
-                            contentDescription = autoLabel
-                        })
-                    }
-                }
-            } else DashboardNote(note)
+            DashboardNote(note)
         } else if (autoTarget.pending) {
             // CG-09a: a placeholder of the same size until the first attempt finishes, never a flash of Set target.
             Box(Modifier.heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = "Working out today's ${autoTarget.name}" },
@@ -456,30 +442,4 @@ private fun rememberMeterFill(key: String, share: Float): androidx.compose.anima
         else fill.snapTo(share)
     }
     return fill
-}
-
-/** CG-16: How today's goal is set: the CG-14 breakdown, the CG-15 wording and Change in Daily targets (PR-19). */
-@Composable
-internal fun CalorieGoalSheet(goal: AutomaticGoal, onDismiss: () -> Unit, openDailyTargets: () -> Unit) {
-    com.piyushdoorwar.ahaarly.ui.components.ActionSheet(onDismiss = onDismiss, title = "How today's goal is set") {
-        Column(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.l),
-            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-            Text(com.piyushdoorwar.ahaarly.core.goal.CalorieGoal.todayText(goal), style = MaterialTheme.typography.titleMedium,
-                color = LocalAhaarlyColors.current.ink)
-            com.piyushdoorwar.ahaarly.ui.components.CalorieGoalBreakdown(goal)
-            TextButton(onClick = openDailyTargets, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change in Daily targets") }
-        }
-    }
-}
-
-/** PT-17: How today's protein target is set: the PT-15 lines, the PT-16 wording and Change in Daily targets. */
-@Composable
-internal fun ProteinTargetSheet(target: AutomaticProtein, onDismiss: () -> Unit, openDailyTargets: () -> Unit) {
-    com.piyushdoorwar.ahaarly.ui.components.ActionSheet(onDismiss = onDismiss, title = "How today's protein target is set") {
-        Column(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.l),
-            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-            com.piyushdoorwar.ahaarly.ui.components.ProteinBreakdown(target)
-            TextButton(onClick = openDailyTargets, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change in Daily targets") }
-        }
-    }
 }

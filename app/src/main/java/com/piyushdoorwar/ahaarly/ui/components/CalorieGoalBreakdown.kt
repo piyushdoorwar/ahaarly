@@ -1,15 +1,22 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.goal.AutomaticGoal
 import com.piyushdoorwar.ahaarly.core.goal.AutomaticProtein
 import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
@@ -37,19 +44,38 @@ internal fun ProteinBreakdown(target: AutomaticProtein, modifier: Modifier = Mod
     GoalLines(lines, ProteinGoal.ESTIMATE_TEXT.takeIf { showEstimate }, modifier)
 }
 
-/** One focusable item per line; a line with a number of its own is set larger. */
+/** CG-14, PT-15: rows of name and value in one bordered card, then the footnotes. One focusable item per line. */
 @Composable
 private fun GoalLines(lines: List<GoalLine>, estimate: String?, modifier: Modifier) {
     val colors = LocalAhaarlyColors.current
+    val (rows, footnotes) = lines.partition { it.value != null }
+    fun spoken(line: GoalLine) = Modifier.fillMaxWidth().clearAndSetSemantics {
+        contentDescription = (listOf(line.spoken) + line.details).joinToString(". ")
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-        lines.forEach { line ->
-            Column(Modifier.fillMaxWidth().clearAndSetSemantics {
-                contentDescription = (listOf(line.spoken) + line.details).joinToString(". ")
-            }) {
-                Text(line.text, color = if (line.kcal != null) colors.ink else colors.muted,
-                    style = if (line.kcal != null) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium)
-                line.details.forEach { detail ->
-                    Text(detail, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface,
+            border = BorderStroke(1.dp, colors.border)) {
+            Column(Modifier.padding(horizontal = AhaarlySpacing.l)) {
+                rows.forEachIndexed { index, line ->
+                    if (index > 0) HorizontalDivider(color = colors.border)
+                    Column(spoken(line).padding(vertical = AhaarlySpacing.m),
+                        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                            Text(line.label, Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.bodyMedium)
+                            Text(line.value.orEmpty(), color = colors.ink, fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                        (listOfNotNull(line.note) + line.details).forEach { detail ->
+                            Text(detail, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        footnotes.forEach { line ->
+            Column(spoken(line)) {
+                (listOf(line.text) + line.details).forEach {
+                    Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

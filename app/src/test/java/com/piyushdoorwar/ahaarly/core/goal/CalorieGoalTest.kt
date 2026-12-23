@@ -312,8 +312,7 @@ class CalorieGoalTest {
         assertNull(CalorieGoal.claudeLine(CalorieGoal.AUTOMATIC, 2000, null, HealthKind.entries.toSet()))
     }
 
-    @Test fun `CG-16 Auto button label`() {
-        assertEquals("Automatic calorie goal, 1,940 kilocalories. Show how it is worked out", CalorieGoal.autoButtonLabel(ready(e1), locale))
+    @Test fun `CG-14 today text`() {
         assertEquals("Today: 1,940 kcal", CalorieGoal.todayText(ready(e1), locale))
     }
 }

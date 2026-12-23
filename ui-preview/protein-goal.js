@@ -14,11 +14,8 @@ const PreviewProteinGoal = (() => {
   const one = value => value.toFixed(1);
   const cm = value => String(Math.round(value * 10) / 10);
 
-  // PT-13: a stored mode wins; otherwise Fixed when a protein target is set, else Automatic.
-  function mode(profile) {
-    if (profile?.proteinMode === "automatic" || profile?.proteinMode === "fixed") return profile.proteinMode;
-    return String(profile?.protein ?? "").trim() ? "fixed" : "automatic";
-  }
+  // PT-12: protein has no mode of its own.
+  const mode = profile => CG.calorieMode(profile);
 
   // PT-02..PT-09 and PT-15. `inputs` is CalorieGoal.goalInputs; sex is not read.
   function target(inputs, strength) {
@@ -46,15 +43,19 @@ const PreviewProteinGoal = (() => {
     const doing = { lose: "losing weight", gain: "gaining weight", maintain: "maintaining weight" }[goal] || "goal not set, so maintaining";
     const range = upper ? "Range " + grams + " to " + upper + " g" : "";
     const lines = [
-      { text: "Weight used " + one(used) + " kg", sub: used < weight.value
+      { text: "Weight used " + one(used) + " kg", label: "Weight used", amount: one(used) + " kg", sub: used < weight.value
         ? ["Your weight is " + one(weight.value) + " kg. For " + cm(height.value) + " cm, protein is worked out on " + one(used) + " kg."] : [] },
-      { text: one(rate) + " g for each kg: " + why + ", " + doing },
-      rate > table && { text: "At least 1.2 g for each kg from age 65" },
-      answer !== "one" && answer !== "two_plus" && { text: values.length < 3
-        ? "Not enough activity data in the last 7 days (" + values.length + " of 7 days), so counted as not active."
-        : "Recent activity: " + Math.floor(average) + " kcal a day on average. 300 or more counts as active." },
-      { text: "Today's target " + grams + " g (rounded to 5 g)" },
-      range && { text: range + ". The target is the low end; more, up to the top, is also reasonable with strength training." }
+      { text: one(rate) + " g for each kg: " + why + ", " + doing, label: "Protein for each kg", amount: one(rate) + " g",
+        note: (why + ", " + doing).replace(/^./, c => c.toUpperCase()) },
+      rate > table && { text: "At least 1.2 g for each kg from age 65", label: "Minimum from age 65", amount: "1.2 g" },
+      answer !== "one" && answer !== "two_plus" && (values.length < 3
+        ? { text: "Not enough activity data in the last 7 days (" + values.length + " of 7 days), so counted as not active.",
+          label: "Recent activity", amount: "Not active", note: "Not enough data in the last 7 days (" + values.length + " of 7 days)." }
+        : { text: "Recent activity: " + Math.floor(average) + " kcal a day on average. 300 or more counts as active.",
+          label: "Recent activity", amount: Math.floor(average) + " kcal a day", note: "300 or more counts as active." }),
+      { text: "Today's target " + grams + " g (rounded to 5 g)", label: "Today's target", amount: grams + " g", note: "Rounded to 5 g" },
+      range && { text: range + ". The target is the low end; more, up to the top, is also reasonable with strength training.",
+        label: "Range", amount: grams + " to " + upper + " g", note: "The target is the low end; more, up to the top, is also reasonable with strength training." }
     ].filter(Boolean).map(line => ({ sub: [], ...line, spoken: line.text.replace(/(\d) g\b/g, "$1 grams") }));
     const source = choice => choice.source === "health"
       ? "Health Connect, " + new Date(choice.date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "Profile";
@@ -75,7 +76,7 @@ const PreviewProteinGoal = (() => {
   function fixture(id, today) {
     const f = FIXTURES[id];
     return f ? { id, days: f.days, profile: { year: Number(today.slice(0, 4)) - f.age, goal: f.goal, strength: f.strength,
-      weightKg: f.kg, weightSaved: today, heightCm: f.cm, heightSaved: f.cm ? today : "", proteinMode: "automatic" } } : null;
+      weightKg: f.kg, weightSaved: today, heightCm: f.cm, heightSaved: f.cm ? today : "", proteinMode: "automatic", calorieMode: "automatic" } } : null;
   }
 
   return { target, mode, round5, fixture, STRENGTH, HELPER, ESTIMATE, SHORT_NOTE };

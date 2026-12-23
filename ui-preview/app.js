@@ -29,14 +29,16 @@ function readStorage(key) {
 }
 
 let state = readStorage(storageKey) || V.seed();
-// CG-12 / CG-21: demo data saved before spec 41 gets the mode from its calorie target and empty weight and height.
-if (state.profile && !Object.hasOwn(state.profile, "calorieMode")) {
-  state.profile = { goal: "", weightKg: "", weightSaved: "", heightCm: "", heightSaved: "", ...state.profile,
-    calorieMode: V.CalorieGoal.calorieMode(state.profile) };
+// CG-21 / PT-21: demo data saved before specs 41 and 44 gets empty weight, height and strength; no mode is chosen.
+if (state.profile && !Object.hasOwn(state.profile, "strength")) {
+  state.profile = { goal: "", strength: "", weightKg: "", weightSaved: "", heightCm: "", heightSaved: "", ...state.profile };
 }
-// PT-13 / PT-21: demo data saved before spec 44 gets the mode from its protein target and no strength answer.
-if (state.profile && !Object.hasOwn(state.profile, "proteinMode")) {
-  state.profile = { ...state.profile, strength: "", proteinMode: PreviewProteinGoal.mode(state.profile) };
+// CG-12: with nothing chosen, Automatic is stored as soon as both targets can be worked out.
+function adoptAutomaticMode() {
+  const p = state.profile;
+  if (!p || V.CalorieGoal.modeChosen(p) || V.CalorieGoal.calorieMode(p) === "automatic") return;
+  if (!V.automaticGoal(state, ui, p)?.ok || !V.automaticProtein(state, ui, p)?.ok) return;
+  state.profile = { ...p, calorieMode: "automatic", proteinMode: "automatic" };
 }
 recoverPreviewTurns(state.chats);
 if (state.signed) {
@@ -1348,6 +1350,7 @@ const creditsCacheKey = storageKey + "-credits-display";
 // LK-66/67: per open chat, the highest message index already shown.
 const turnsSeen = new Map();
 function draw() {
+  adoptAutomaticMode();
   if (waterTapPending && readyForWaterTap()) queueMicrotask(openPendingWaterTap);
   const cache = V.rememberedCredits(readStorage(creditsCacheKey), state.signed ? "demo-account" : null, V.creditsFixture(ui.mode));
   ui.creditsSummary = B.withLocal(cache?.summary ?? null, ui.billingLocal);
@@ -3727,26 +3730,16 @@ function dispatch(action) {
     case "profileOpen": if (ui.page === "profile" && !ui.busy && ["personal","targets","food"].includes(a)) ui.data = { ...ui.data, section: a }; break;
     case "profileGlass": if (ui.page === "profile" && !ui.busy) ui.fields.glassMl = a; break;
     case "profileStrength": if (ui.page === "profile" && !ui.busy) ui.fields.strength = (ui.fields.strength ?? state.profile.strength) === a ? "" : a; break;
-    case "profileProteinMode": {
+    case "profileTargetMode": {
       if (ui.page !== "profile" || ui.busy || !["automatic","fixed"].includes(a)) break;
       const draft = {...state.profile, ...ui.fields};
-      // PT-13: Fixed keeps the last Fixed number, else takes today's automatic target, else stays empty.
-      if (a === "fixed" && PreviewProteinGoal.mode(draft) === "automatic" && !String(draft.protein ?? "").trim()) {
-        const auto = V.automaticProtein(state, ui, draft);
-        if (auto.ok) ui.fields.protein = String(auto.grams);
-      }
-      ui.fields.proteinMode = a;
-      break;
-    }
-    case "profileCalorieMode": {
-      if (ui.page !== "profile" || ui.busy || !["automatic","fixed"].includes(a)) break;
-      const draft = {...state.profile, ...ui.fields};
-      // CG-12: Fixed keeps the last Fixed number, else takes today's automatic goal, else stays empty.
-      if (a === "fixed" && V.CalorieGoal.calorieMode(draft) === "automatic" && !String(draft.calories ?? "").trim()) {
-        const auto = V.automaticGoal(state, ui, draft);
-        if (auto.ok) ui.fields.calories = String(auto.goal);
+      // CG-12, PT-13: Fixed keeps the last Fixed number, else takes today's automatic value, else stays empty.
+      if (a === "fixed" && V.CalorieGoal.calorieMode(draft) === "automatic") {
+        if (!String(draft.calories ?? "").trim()) { const auto = V.automaticGoal(state, ui, draft); if (auto.ok) ui.fields.calories = String(auto.goal); }
+        if (!String(draft.protein ?? "").trim()) { const auto = V.automaticProtein(state, ui, draft); if (auto.ok) ui.fields.protein = String(auto.grams); }
       }
       ui.fields.calorieMode = a;
+      ui.fields.proteinMode = a;
       break;
     }
     case "saveProfile": {
@@ -3757,9 +3750,10 @@ function dispatch(action) {
       const glass = ui.fields.glassMl === undefined ? null : V.amount(ui.fields.glassMl);
       for (const key of ["year","calories","protein","fluids","steps"]) if (changed[key] !== undefined)
         changed[key] = String(changed[key]).trim() ? Number(changed[key]) : null;
-      // CG-11: in Automatic mode the hidden calories field keeps the last Fixed number.
-      if (V.CalorieGoal.calorieMode({...state.profile, ...ui.fields}) === "automatic") delete changed.calories;
-      if (PreviewProteinGoal.mode({...state.profile, ...ui.fields}) === "automatic") delete changed.protein;
+      // CG-11: in Automatic mode the hidden fields keep the last Fixed numbers. CG-12: a typed number chooses Fixed.
+      if (V.CalorieGoal.calorieMode({...state.profile, ...ui.fields}) === "automatic") { delete changed.calories; delete changed.protein; }
+      else if (["calories","protein"].some(key => changed[key] !== undefined && String(changed[key] ?? "") !== String(state.profile[key] ?? "")))
+        changed.calorieMode = changed.proteinMode = "fixed";
       // CG-02 / CG-16a: a saved weight or height is dated, so the newer of it and Health Connect wins.
       for (const [key, saved] of [["weightKg","weightSaved"],["heightCm","heightSaved"]]) if (changed[key] !== undefined) {
         // CG-24: a shown reading is not a typed value.
