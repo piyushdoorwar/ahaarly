@@ -78,5 +78,5 @@ fun macroSplit(nutrients: Map<String, Double>): List<MacroShare> {
 
 /** LK-89 / UC-13: the error shown under a nutrient field whose value is not a number in range. */
 fun nutrientRangeError(nutrient: Nutrient): String =
-    "Enter ${nutrient.label.lowercase()} from 0 to " +
+    "Enter 0 to " +
         "${com.piyushdoorwar.ahaarly.core.format.Numbers.text(nutrient.max, nutrient.unit.symbol, java.util.Locale.ROOT)} ${nutrient.unit.symbol}"

@@ -49,7 +49,7 @@ class SpokenLk88Lk92Test {
     @Test fun `LK-89 a nutrient field error names the range and the unit`() {
         NutrientCatalog.all.forEach { nutrient ->
             val text = nutrientRangeError(nutrient)
-            assertTrue(text, text.startsWith("Enter ${nutrient.label.lowercase()} from 0 to "))
+            assertTrue(text, text.startsWith("Enter 0 to "))
             assertTrue(text, text.endsWith(" ${nutrient.unit.symbol}"))
         }
     }
