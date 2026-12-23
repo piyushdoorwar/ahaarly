@@ -170,4 +170,16 @@ class OnboardingTest {
         assertTrue(line.on)
         assertEquals("You have credits.", line.text)
     }
+
+    @Test
+    fun `ON-14 a Settings or replayed grant turns on only what is new`() {
+        val asked = setOf("nutrition", "steps")
+        val settings = OnboardingProgress().finish()
+        assertEquals(asked, settings.healthGrantsToTurnOn(asked, before = emptySet()))
+        // A switch turned off while its permission stayed granted is not newly granted.
+        assertEquals(setOf("steps"), settings.healthGrantsToTurnOn(asked, before = setOf("nutrition")))
+        assertEquals(emptySet<String>(), settings.healthGrantsToTurnOn(asked, before = null))
+        assertEquals(setOf("steps"), OnboardingProgress(rerun = true).healthGrantsToTurnOn(asked, setOf("nutrition")))
+        assertEquals(asked, OnboardingProgress().healthGrantsToTurnOn(asked, setOf("nutrition")))
+    }
 }

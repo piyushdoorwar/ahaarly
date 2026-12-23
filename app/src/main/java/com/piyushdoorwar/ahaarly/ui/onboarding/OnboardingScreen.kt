@@ -304,7 +304,7 @@ private fun PermissionsStep(progress: OnboardingProgress, account: SignedInAccou
         // ON-16: the rows scroll on a small screen or large font.
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-            PermissionRows(progress, account.id, vm, turnOnHealthFeatures = true)
+            PermissionRows(progress, account.id, vm)
         }
     }
 }

@@ -29,7 +29,7 @@ internal fun PermissionsScreen(
     SettingsPage("Permissions", onBack) {
         item {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                progress?.let { PermissionRows(it, accountId, vm, turnOnHealthFeatures = false) }
+                progress?.let { PermissionRows(it, accountId, vm) }
                 AppNavigationRow("Google Drive backup", onBackup, if (drive?.owner == accountId) "On" else "Off",
                     icon = AppIcons.backup)
                 OutlinedButton(onClick = onRunSetupAgain, shape = MaterialTheme.shapes.medium,

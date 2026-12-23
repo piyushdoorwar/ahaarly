@@ -2707,8 +2707,9 @@ function onbAction(id,a,b){
     case "onbPermission":
       // ON-06: the one Health Connect request covers every type, so the Settings switches that depend on it turn on
       // (nutrition write, reads, hydration write, and sharing with Claude); the row says so and Settings can turn any off.
-      // ON-14: on Settings > Permissions (the setup is finished) a tap only grants; no sharing or read switch turns on.
-      if(a==="health"&&b)for(const key of onb.finished?["nutrition"]:O.HEALTH_SWITCHES)state.settings[key]=true;
+      // ON-14: a grant from Settings > Permissions does the same. A row only asks while Health Connect is not allowed,
+      // so this is always a new grant.
+      if(a==="health"&&b)for(const key of O.HEALTH_SWITCHES)state.settings[key]=true;
       setOnb(O.answer(onb,a,b));onbQueueNext(); return true;
     case "onbPermissionsDone": onbAdvance(O.permissionSummary(onb,ui.mode!=="health-unavailable").anyAllowed?"done":"skipped"); return true;
     case "onbSystemSettings": notify("Opens the system settings for this permission in the app."); return true;

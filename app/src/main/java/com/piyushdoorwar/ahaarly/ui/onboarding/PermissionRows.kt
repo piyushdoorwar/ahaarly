@@ -43,8 +43,6 @@ internal fun PermissionRows(
     progress: OnboardingProgress,
     accountId: String,
     vm: OnboardingViewModel,
-    /** ON-06 turns the Health Connect switches on during the setup; a Settings tap only grants (ON-14). */
-    turnOnHealthFeatures: Boolean,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -54,7 +52,7 @@ internal fun PermissionRows(
     var rationaleBefore by rememberSaveable { mutableStateOf(false) }
     fun rationale(permission: String) = activity?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, permission) } == true
 
-    val health = rememberLauncherForActivityResult(vm.healthContract()) { vm.onHealthResult(it, turnOnHealthFeatures) }
+    val health = rememberLauncherForActivityResult(vm.healthContract()) { vm.onHealthResult(it) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         vm.onResult(OnboardingPermission.CAMERA, it, rationaleBefore, rationale(Manifest.permission.CAMERA))
     }

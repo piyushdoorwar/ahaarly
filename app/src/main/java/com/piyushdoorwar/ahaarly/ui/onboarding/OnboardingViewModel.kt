@@ -163,16 +163,15 @@ class OnboardingViewModel(app: Application) : AndroidViewModel(app) {
      * nutrition and hydration dashboard reads, drink saving, and sharing health summaries with Claude (operator
      * 2026-12-18). Each switch can be turned off in Settings > Health Connect.
      *
-     * ON-14: [turnOn] is false on Settings > Permissions, where a tap grants the permission and nothing else. A
-     * replayed setup turns on only what this request newly allowed, so a switch turned off earlier stays off.
+     * ON-14: a grant from Settings > Permissions does the same. There and in a replayed setup only what this request
+     * newly allowed turns on, so a switch turned off earlier stays off.
      */
-    fun onHealthResult(granted: Set<String>, turnOn: Boolean) {
+    fun onHealthResult(granted: Set<String>) {
         viewModelScope.launch {
             val allowed = granted.any { it in gateway.onboardingPermissions() }
-            if (allowed && turnOn) {
-                // Unknown earlier grants (the process was rebuilt) turn nothing on in a replay.
-                val added = if (progress.value?.rerun != true) granted
-                    else healthBefore?.let { granted - it }.orEmpty()
+            val current = container.settings.values.first().onboarding
+            if (allowed && current != null) {
+                val added = current.healthGrantsToTurnOn(granted, healthBefore)
                 for (source in DashboardSource.entries) {
                     if (gateway.dashboardPermission(source) in added) container.settings.setDashboardSource(source, true)
                 }

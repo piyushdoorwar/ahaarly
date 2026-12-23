@@ -194,6 +194,17 @@ data class OnboardingProgress(
         finished = false, rerun = true,
     )
 
+    /**
+     * ON-06, ON-14: the Health Connect grants whose switches a request turns on. The first setup turns on all that
+     * is granted. A replayed setup and Settings > Permissions turn on only what the request added to [before], so a
+     * switch turned off earlier stays off; with [before] unknown they turn on nothing.
+     */
+    fun <T> healthGrantsToTurnOn(granted: Set<T>, before: Set<T>?): Set<T> = when {
+        !rerun && !finished -> granted
+        before == null -> emptySet()
+        else -> granted - before
+    }
+
     /** ON-13: the first step an already signed-in install still has to see. Terms is already accepted. */
     fun startingAfterTerms(): OnboardingProgress =
         copy(step = OnboardingStep.WELCOME, marks = marks + (OnboardingStep.TERMS to StepMark.DONE))
