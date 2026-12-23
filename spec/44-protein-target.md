@@ -188,7 +188,10 @@ year in Personal information."
 
 ## Explaining the number
 
-- PT-15 **Breakdown** (in the working and in the sheet), one focusable item per line:
+- PT-15 **Breakdown** (in the working and in the sheet), one focusable item per line, laid out as
+  rows with dividers: the name on the left, the value on the right ("Protein for each kg" |
+  "1.4 g"), any explanation below in small text; "From:" and the stale-weight line are a
+  footnote, not a row. TalkBack reads the sentences below (2026-12-23):
   1. "Weight used 75.0 kg". When capped: "Weight used 64.0 kg" with the sub-line "Your weight
      is 90.0 kg. For 160 cm, protein is worked out on 64.0 kg."
   2. The rate and why: "1.6 g for each kg: strength training 2 or more days, gaining weight";

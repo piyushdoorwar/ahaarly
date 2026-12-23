@@ -244,7 +244,8 @@ Missing data examples *(test)*:
 
 ## Explaining the number
 
-- CG-14 **Breakdown.** The same lines on Daily targets (inside the collapsed working, CG-13) and
+- CG-14 **Breakdown.** Laid out as rows with dividers, the name on the left and the calories on
+  the right, any explanation below in small text; "From:" is a footnote (2026-12-23). The same lines on Daily targets (inside the collapsed working, CG-13) and
   in the Dashboard sheet (always shown, with "Today: 1,940 kcal" above them), each a whole
   number of kcal, adding up exactly to the goal:
   1. "Everyday needs 2,040 kcal" (maintenance, CG-03)
