@@ -6,43 +6,9 @@ namespace Ahaarly.Api.Admin;
 
 internal static partial class AdminViews
 {
-    internal static IResult HostedAiUserDetail(
-        UserAccount user,
-        AccountCredit? credit,
-        IReadOnlyList<CreditLot> lots,
-        IReadOnlyList<CreditLedgerEntry> ledger,
-        IReadOnlyList<VoucherRedemption> vouchers,
-        IReadOnlyList<HostedAiRequest> requests,
-        IReadOnlyList<AccountLookupCount> lookups,
-        IReadOnlyList<AdminAdjustment> adjustments,
-        long effectiveDailyCapMicro,
-        IReadOnlyList<PlayIntegrityCount>? integrityCounts = null,
-        IReadOnlyList<PlayIntegrityCheck>? integrityLatest = null,
-        IReadOnlyList<PlayPurchaseAdminRow>? purchases = null)
+    internal static IResult HostedAiUserDetail(UserAccount user, AccountCredit? credit, long effectiveDailyCapMicro)
     {
         var id = user.Id;
-        var lotRows = string.Join("", lots.Select(lot => $"""
-            <tr><td>{Date(lot.GrantedAt)}</td><td>{H(lot.Source)}</td><td class="num">{CreditsUnits.FormatTwoDecimals(lot.InitialMicro)}</td>
-            <td class="num">{CreditsUnits.FormatTwoDecimals(lot.RemainingMicro)}</td><td>{Date(lot.ExpiresAt)}</td></tr>
-            """));
-        var ledgerRows = string.Join("", ledger.Select(row => $"""
-            <tr><td>{Date(row.CreatedAt)}</td><td>{H(row.Kind)}</td><td class="num">{CreditsUnits.FormatTwoDecimals(row.AmountMicro)}</td>
-            <td>{Show(row.Direction)}</td><td class="wrap">{H(row.Reason ?? row.SourceId ?? "—")}</td></tr>
-            """));
-        var voucherRows = string.Join("", vouchers.Select(row => $"""
-            <tr><td>{Date(row.RedeemedAt)}</td><td>{row.VoucherId}</td><td class="num">{CreditsUnits.FormatTwoDecimals(row.CreditsMicro)}</td><td>{row.LotId}</td></tr>
-            """));
-        var requestRows = string.Join("", requests.Select(row => $"""
-            <tr><td>{Date(row.StartedAt)}</td><td>{H(row.Purpose)}</td><td>{H(row.Model)}</td><td>{H(row.Status)}</td>
-            <td class="num">{row.InputTokens + row.CacheWrite5mTokens + row.CacheWrite1hTokens + row.CacheReadTokens:N0}</td>
-            <td class="num">{row.OutputTokens:N0}</td><td class="num">{CreditsUnits.FormatTwoDecimals(row.ChargedMicro)}</td></tr>
-            """));
-        var lookupRows = string.Join("", lookups.Select(row =>
-            $"""<tr><td>{H(row.Day.ToString("yyyy-MM-dd"))}</td><td class="num">{row.Count:N0}</td></tr>"""));
-        var adjustmentRows = string.Join("", adjustments.Select(row => $"""
-            <tr><td>{Date(row.CreatedAt)}</td><td class="num">{CreditsUnits.FormatTwoDecimals(row.SignedAmountMicro)}</td>
-            <td class="num">{row.ValidityDays?.ToString() ?? "—"}</td><td>{H(row.Operator)}</td><td class="wrap">{H(row.Reason)}</td></tr>
-            """));
         var status = user.DisabledAt is { } disabled ? Badge("bad", "block", "Suspended " + Date(disabled))
             : user.WaitlistedAt is not null ? Badge("neutral", "schedule", "Waitlisted")
             : Badge("good", "check_circle", "Active");
@@ -50,25 +16,8 @@ internal static partial class AdminViews
         var capValue = accountCredit.DailyCapOverrideMicro is { } overrideMicro
             ? CreditsUnits.FormatTwoDecimals(overrideMicro) : "";
 
-        static string Table(string heading, string headers, string rows, string empty) =>
-            $"""
-            <section class="panel"><h2>{H(heading)}</h2>
-            {(rows.Length == 0 ? Notice(empty, "empty") : $"""<div class="scroll"><table class="catalog-table"><thead><tr>{headers}</tr></thead><tbody>{rows}</tbody></table></div>""")}
-            </section>
-            """;
-
-        var requestByDay = requests.GroupBy(row => row.StartedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
-            .OrderByDescending(group => group.Key).Select(group => new
-            {
-                Day = group.Key,
-                Rows = group.OrderByDescending(row => row.StartedAt).ToArray(),
-            }).ToArray();
-        var recentDays = string.Join("", requestByDay.Select(group =>
-            $"""<tr><th scope="row">{H(group.Day)}</th><td class="num">{group.Rows.Length:N0}</td><td class="num">{group.Rows.Count(row => row.Status == "completed"):N0}</td><td class="num">{CreditsUnits.FormatTwoDecimals(group.Rows.Sum(row => row.ChargedMicro))}</td></tr>"""));
-
-        return Page("Hosted AI user", $"""
-            <div class="heading"><a class="button" href="/admin/users">Back to users</a></div>
-            <section class="panel"><h2>{H(user.Email)}</h2>
+        return HostedAiUserPage(user, "overview", $"""
+            <section class="panel"><h2>Account</h2>
             <dl class="facts">
                 <div><dt>Account ID</dt><dd><code>{id}</code></dd></div>
                 <div><dt>Status</dt><dd>{status}</dd></div>
@@ -97,16 +46,98 @@ internal static partial class AdminViews
                 <label>Reason for this change<input name="reason" maxlength="300" required></label>
                 <div class="actions" data-admin-action-bar><button class="primary">Save access and cap</button></div>
             </form></section></div>
-            <div class="two-up">{Table("Credit lots", "<th>Granted</th><th>Source</th><th class=\"num\">Initial</th><th class=\"num\">Remaining</th><th>Expires</th>", lotRows, "No credit lots.")}
-            {Table("Credit ledger", "<th>Time</th><th>Kind</th><th class=\"num\">Amount</th><th>Direction</th><th>Reason / source</th>", ledgerRows, "No ledger entries.")}</div>
-            {Table("Voucher redemptions", "<th>Redeemed</th><th>Voucher reference</th><th class=\"num\">Credits</th><th>Lot</th>", voucherRows, "No vouchers redeemed.")}
-            {PlayPurchasesUserSection(purchases ?? [])}
-            {Table("Recent AI requests", "<th>Time</th><th>Purpose</th><th>Model</th><th>Status</th><th class=\"num\">Input tokens</th><th class=\"num\">Output tokens</th><th class=\"num\">Credits</th>", requestRows, "No AI requests in the last 90 days.")}
-            {Table("Barcode lookups by day", "<th>IST day</th><th class=\"num\">Count</th>", lookupRows, "No recorded barcode lookups.")}
-            {Table("Manual adjustments", "<th>Time</th><th class=\"num\">Credits</th><th class=\"num\">Validity days</th><th>Operator</th><th>Reason</th>", adjustmentRows, "No manual adjustments.")}
-            {Table("AI requests by day", "<th>UTC day</th><th class=\"num\">Requests</th><th class=\"num\">Completed</th><th class=\"num\">Credits charged</th>", recentDays, "No AI requests in the last 90 days.")}
-            {PlayIntegrityUserSection(integrityCounts ?? [], integrityLatest ?? [])}
             """);
+    }
+
+    internal static IResult HostedAiUserCredits(
+        UserAccount user,
+        TablePage<CreditLot> lots,
+        TablePage<CreditLedgerEntry> ledger,
+        TablePage<VoucherRedemption> vouchers,
+        TablePage<AdminAdjustment> adjustments,
+        IReadOnlyList<PlayPurchaseAdminRow> purchases,
+        int purchasePage,
+        int pageSize)
+    {
+        var lotRows = string.Join("", lots.Rows.Select(lot => $"""
+            <tr><td>{Date(lot.GrantedAt)}</td><td>{H(lot.Source)}</td><td class="num">{CreditsUnits.FormatTwoDecimals(lot.InitialMicro)}</td>
+            <td class="num">{CreditsUnits.FormatTwoDecimals(lot.RemainingMicro)}</td><td>{Date(lot.ExpiresAt)}</td></tr>
+            """));
+        var ledgerRows = string.Join("", ledger.Rows.Select(row => $"""
+            <tr><td>{Date(row.CreatedAt)}</td><td>{H(row.Kind)}</td><td class="num">{CreditsUnits.FormatTwoDecimals(row.AmountMicro)}</td>
+            <td>{Show(row.Direction)}</td><td class="wrap">{H(row.Reason ?? row.SourceId ?? "—")}</td></tr>
+            """));
+        var voucherRows = string.Join("", vouchers.Rows.Select(row => $"""
+            <tr><td>{Date(row.RedeemedAt)}</td><td>{row.VoucherId}</td><td class="num">{CreditsUnits.FormatTwoDecimals(row.CreditsMicro)}</td><td>{row.LotId}</td></tr>
+            """));
+        var adjustmentRows = string.Join("", adjustments.Rows.Select(row => $"""
+            <tr><td>{Date(row.CreatedAt)}</td><td class="num">{CreditsUnits.FormatTwoDecimals(row.SignedAmountMicro)}</td>
+            <td class="num">{row.ValidityDays?.ToString() ?? "—"}</td><td>{H(row.Operator)}</td><td class="wrap">{H(row.Reason)}</td></tr>
+            """));
+        return HostedAiUserPage(user, "credits", $"""
+            {UserTable(user.Id, "credits", "Credit lots", "<th>Granted</th><th>Source</th><th class=\"num\">Initial</th><th class=\"num\">Remaining</th><th>Expires</th>", lotRows, "No credit lots.", lots)}
+            {UserTable(user.Id, "credits", "Credit ledger", "<th>Time</th><th>Kind</th><th class=\"num\">Amount</th><th>Direction</th><th>Reason / source</th>", ledgerRows, "No ledger entries.", ledger)}
+            {UserTable(user.Id, "credits", "Voucher redemptions", "<th>Redeemed</th><th>Voucher reference</th><th class=\"num\">Credits</th><th>Lot</th>", voucherRows, "No vouchers redeemed.", vouchers)}
+            {PlayPurchasesUserSection(purchases, purchasePage, pageSize, user.Id)}
+            {UserTable(user.Id, "credits", "Manual adjustments", "<th>Time</th><th class=\"num\">Credits</th><th class=\"num\">Validity days</th><th>Operator</th><th>Reason</th>", adjustmentRows, "No manual adjustments.", adjustments)}
+            """);
+    }
+
+    internal static IResult HostedAiUserUsage(
+        UserAccount user,
+        TablePage<HostedAiRequest> requests,
+        TablePage<HostedAiUserDay> days,
+        TablePage<AccountLookupCount> lookups)
+    {
+        var requestRows = string.Join("", requests.Rows.Select(row => $"""
+            <tr><td>{Date(row.StartedAt)}</td><td>{H(row.Purpose)}</td><td>{H(row.Model)}</td><td>{H(row.Status)}</td>
+            <td class="num">{row.InputTokens + row.CacheWrite5mTokens + row.CacheWrite1hTokens + row.CacheReadTokens:N0}</td>
+            <td class="num">{row.OutputTokens:N0}</td><td class="num">{CreditsUnits.FormatTwoDecimals(row.ChargedMicro)}</td></tr>
+            """));
+        var lookupRows = string.Join("", lookups.Rows.Select(row =>
+            $"""<tr><td>{H(row.Day.ToString("yyyy-MM-dd"))}</td><td class="num">{row.Count:N0}</td></tr>"""));
+        var dayRows = string.Join("", days.Rows.Select(day =>
+            $"""<tr><th scope="row">{H(day.Day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))}</th><td class="num">{day.Requests:N0}</td><td class="num">{day.Completed:N0}</td><td class="num">{CreditsUnits.FormatTwoDecimals(day.ChargedMicro)}</td></tr>"""));
+        return HostedAiUserPage(user, "usage", $"""
+            {UserTable(user.Id, "usage", "AI requests by day", "<th>UTC day</th><th class=\"num\">Requests</th><th class=\"num\">Completed</th><th class=\"num\">Credits charged</th>", dayRows, "No AI requests in the last 90 days.", days)}
+            {UserTable(user.Id, "usage", "Recent AI requests", "<th>Time</th><th>Purpose</th><th>Model</th><th>Status</th><th class=\"num\">Input tokens</th><th class=\"num\">Output tokens</th><th class=\"num\">Credits</th>", requestRows, "No AI requests in the last 90 days.", requests)}
+            {UserTable(user.Id, "usage", "Barcode lookups by day", "<th>IST day</th><th class=\"num\">Count</th>", lookupRows, "No recorded barcode lookups.", lookups)}
+            """);
+    }
+
+    internal static IResult HostedAiUserIntegrity(UserAccount user, IReadOnlyList<PlayIntegrityCount> counts,
+        IReadOnlyList<PlayIntegrityCheck> latest) =>
+        HostedAiUserPage(user, "integrity", PlayIntegrityUserSection(counts, latest));
+
+    private static IResult HostedAiUserPage(UserAccount user, string tab, string content)
+    {
+        string Tab(string key, string label) =>
+            $"""<a href="/admin/users/{user.Id:D}?tab={key}"{(tab == key ? " aria-current=\"page\"" : "")}>{label}</a>""";
+
+        return Page("Hosted AI user", $"""
+            <div class="heading"><h2>{H(user.Email)}</h2><a class="button" href="/admin/users">Back to users</a></div>
+            <nav class="tabs" aria-label="Account sections">{Tab("overview", "Overview")}{Tab("credits", "Credits")}{Tab("usage", "AI usage")}{Tab("integrity", "Integrity")}</nav>
+            {content}
+            """);
+    }
+
+    private static string UserTable<T>(Guid userId, string tab, string heading, string headers, string rows,
+        string empty, TablePage<T> page) =>
+        $"""
+        <section class="panel" id="{page.Key}"><h2>{H(heading)}</h2>
+        {(rows.Length == 0 ? Notice(empty, "empty") : $"""<div class="scroll"><table class="catalog-table"><thead><tr>{headers}</tr></thead><tbody>{rows}</tbody></table></div>""")}
+        {UserTablePager(userId, tab, page.Key, page.Number, page.HasNext)}
+        </section>
+        """;
+
+    private static string UserTablePager(Guid userId, string tab, string key, int page, bool next)
+    {
+        if (page == 1 && !next) return "";
+
+        string Link(int number, string label) =>
+            $"""<a class="button" href="{H($"/admin/users/{userId:D}?tab={tab}&{key}={number}#{key}")}">{label}</a>""";
+
+        return $"""<nav class="actions" aria-label="Pages">{(page > 1 ? Link(page - 1, "Previous") : "")}<span>Page {page}</span>{(next ? Link(page + 1, "Next") : "")}</nav>""";
     }
 
     internal static IResult HostedAiOverview(
@@ -152,5 +183,14 @@ internal sealed record HostedAiDailySummary(
     int Requests,
     int Errors,
     int ActiveUsers);
+
+/// <summary>HA-63a: one page of a user detail table; <see cref="Key"/> is its query value and anchor.</summary>
+internal sealed record TablePage<T>(IReadOnlyList<T> Rows, string Key, int Number, bool HasNext)
+{
+    internal static TablePage<T> From(T[] rows, string key, int number, int size) =>
+        new(rows.Take(size).ToArray(), key, number, rows.Length > size);
+}
+
+internal sealed record HostedAiUserDay(DateOnly Day, int Requests, int Completed, long ChargedMicro);
 
 internal sealed record HostedAiPauseDailyReason(DateOnly Day, string Reason, long Count);

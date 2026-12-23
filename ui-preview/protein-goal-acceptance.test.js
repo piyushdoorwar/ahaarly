@@ -98,13 +98,10 @@ test("PT-14 acceptance 2: no details gives Add your details and three rows, not 
   assert.equal(t.split('"Add your sex"').length - 1, 1);
 });
 
-test("PT-17 Auto button label and sheet", () => {
+test("PT-17 the Dashboard shows the target with no Auto button", () => {
   const s = fixture("p1");
-  const auto = nodes(dash(s)).find(n => n.label === "Auto" && /protein/.test(n.accessibleLabel || ""));
-  assert.equal(auto?.accessibleLabel, "Automatic protein target, 120 grams. Show how it is worked out");
-  const o = all(sheet(s));
-  for (const want of ["How today's protein target is set", "Weight used 75.0 kg", "Change in Daily targets", P.ESTIMATE])
-    assert.ok(o.includes(want), want);
+  assert.ok(!nodes(dash(s)).some(n => n.label === "Auto"));
+  assert.match(String(all(dash(s))), /of 120 g/);
   assert.ok(!all(dash(s)).includes("Range 120"), "the range is not on the Dashboard card");
 });
 
@@ -120,13 +117,13 @@ test("PT-14 PT-16 section: collapsed note, open wording, strength row", () => {
   assert.ok(t.includes("Add your strength training") && t.includes("Today's protein target"));
 });
 
-test("PT-12 four mode combinations", () => {
-  for (const calorieMode of ["automatic", "fixed"]) for (const proteinMode of ["automatic", "fixed"]) {
-    const s = state({ ...P.fixture("p1", V.seed().date).profile, calorieMode, proteinMode, calories: 2000, protein: 90 });
+test("PT-12 one mode covers both targets", () => {
+  for (const mode of ["automatic", "fixed"]) {
+    const s = state({ ...P.fixture("p1", V.seed().date).profile, calorieMode: mode, proteinMode: mode, calories: 2000, protein: 90 });
     const t = nodes(targets(s));
-    assert.equal(t.some(n => n.label === "Protein per day"), proteinMode === "fixed", `${calorieMode}/${proteinMode}`);
-    assert.equal(t.some(n => n.label === "Calories per day"), calorieMode === "fixed");
-    assert.ok(t.some(n => n.label === "Protein target: Automatic or Fixed"));
+    assert.ok(t.some(n => n.label === "Calories and protein: Automatic or Fixed"), mode);
+    assert.equal(t.some(n => n.label === "Protein per day"), mode === "fixed", mode);
+    assert.equal(t.some(n => n.label === "Calories per day"), mode === "fixed", mode);
   }
 });
 
@@ -206,14 +203,14 @@ test("PT-01 PT-12..PT-17 browser journey", { skip: !chromium && "Playwright not 
   await save();
   await nav("Dashboard");
   assert.match(await text(), /of 105 g/);
-  await button("Automatic protein target, 105 grams. Show how it is worked out").click();
+  await button("Daily targets").click();
+  await button("How the protein target is worked out").click();
   const s = await text();
-  assert.match(s, /1\.4 g for each kg: strength training 1 day, gaining weight/);
+  assert.match(s, /Protein for each kg 1\.4 g Strength training 1 day, gaining weight/);
   assert.doesNotMatch(s, /Range \d/);
-  await button("Change in Daily targets").click();
 
   // PT-13: Fixed with no earlier Fixed number starts from today's automatic target.
-  const control = app.getByRole("group", { name: "Protein target: Automatic or Fixed" }).or(app.getByRole("radiogroup", { name: "Protein target: Automatic or Fixed" }));
+  const control = app.getByRole("group", { name: "Calories and protein: Automatic or Fixed" }).or(app.getByRole("radiogroup", { name: "Calories and protein: Automatic or Fixed" }));
   assert.equal(await control.count(), 1, "mode control has its accessible name");
   const fixed = control.getByRole("button", { name: "Fixed", exact: true }).or(control.getByRole("radio", { name: "Fixed", exact: true }));
   await fixed.click();
@@ -222,11 +219,10 @@ test("PT-01 PT-12..PT-17 browser journey", { skip: !chromium && "Playwright not 
   assert.ok(filled === "90" || filled === "105", `Fixed field shows ${filled}`);
 
   // PT-13: with no Fixed number ever saved, the field starts from today's automatic target.
-  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")); d.profile.protein = ""; d.profile.proteinMode = "automatic"; localStorage.setItem("ahaarly-figma-preview-v1", JSON.stringify(d)); });
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")); d.profile.protein = ""; d.profile.proteinMode = d.profile.calorieMode = "automatic"; localStorage.setItem("ahaarly-figma-preview-v1", JSON.stringify(d)); });
   await page.reload();
   await nav("Dashboard");
-  await button("Automatic protein target, 105 grams. Show how it is worked out").click();
-  await button("Change in Daily targets").click();
+  await button("Daily targets").click();
   await fixed.click();
   assert.equal(await field.inputValue(), "105");
 

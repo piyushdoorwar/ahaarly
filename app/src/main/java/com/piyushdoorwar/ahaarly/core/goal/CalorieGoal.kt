@@ -101,7 +101,11 @@ sealed interface GoalOutcome {
 }
 
 /** CG-14: one line of the breakdown; [kcal] is null for the information line. [spoken] is for TalkBack. */
-data class GoalLine(val text: String, val kcal: Int?, val details: List<String> = emptyList(), val spoken: String = text)
+data class GoalLine(
+    val text: String, val kcal: Int?, val details: List<String> = emptyList(), val spoken: String = text,
+    /** CG-14, PT-15: the row on screen is [label] and [value] with [note] below; no [value] is a footnote. */
+    val label: String = text, val value: String? = null, val note: String? = null,
+)
 
 /**
  * Spec 41: the automatic daily calorie goal, worked out on the phone. Pure Kotlin, no Android
@@ -325,7 +329,8 @@ object CalorieGoal {
 
     /** CG-14: the breakdown lines; every line with a [GoalLine.kcal] adds up to [AutomaticGoal.calories]. */
     fun breakdown(goal: AutomaticGoal, zone: ZoneId, locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): List<GoalLine> {
-        fun line(text: String, kcal: Int?, details: List<String> = emptyList()) = GoalLine(text, kcal, details, spoken(text))
+        fun row(label: String, value: String, kcal: Int, details: List<String> = emptyList()) =
+            "$label $value".let { GoalLine(it, kcal, details, spoken(it), label, value) }
         val goalText = when (goal.goal) {
             "lose" -> "Goal: lose weight"
             "gain" -> "Goal: gain weight"
@@ -351,14 +356,14 @@ object CalorieGoal {
         val from = "From: ${goal.age} years, ${goal.sex}, ${weightText(goal.weight.value)} kg (${sourceText(goal.weight, zone)}), " +
             "${heightText(goal.height.value)} cm (${sourceText(goal.height, zone)})"
         return listOfNotNull(
-            line("Everyday needs ${kcal(goal.maintenance, locale)} kcal", goal.maintenance),
-            line("$goalText ${signed(goal.adjustment, locale)}", goal.adjustment),
-            line("Raised to the ${kcal(goal.floor, locale)} kcal minimum ${signed(goal.floorRaise, locale)}", goal.floorRaise)
+            row("Everyday needs", "${kcal(goal.maintenance, locale)} kcal", goal.maintenance),
+            row(goalText, signed(goal.adjustment, locale), goal.adjustment),
+            row("Raised to the ${kcal(goal.floor, locale)} kcal minimum", signed(goal.floorRaise, locale), goal.floorRaise)
                 .takeIf { goal.floorRaise > 0 },
-            line("Recent activity ${signed(goal.credit, locale)}", goal.credit, activityDetails),
-            line(from, null, listOfNotNull(
+            row("Recent activity", signed(goal.credit, locale), goal.credit, activityDetails),
+            GoalLine(from, null, listOfNotNull(
                 "Weighed more than a month ago. A newer weight gives a better estimate.".takeIf { weightIsStale(goal, zone) },
-            )),
+            ), spoken(from)),
         )
     }
 
@@ -375,7 +380,4 @@ object CalorieGoal {
             ?.let { "Daily calorie target: ${it.calories} kcal (automatic estimate for today)" }
         else fixedTarget?.let { "Daily calorie target: $it kcal" }
 
-    /** CG-16: the Auto button's TalkBack label. */
-    fun autoButtonLabel(goal: AutomaticGoal, locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): String =
-        "Automatic calorie goal, ${kcal(goal.calories, locale)} kilocalories. Show how it is worked out"
 }

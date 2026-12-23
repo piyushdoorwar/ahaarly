@@ -232,7 +232,7 @@ internal static class AdminPlayBillingEndpoints
         CancellationToken ct)
     {
         var purchases = (await db.PlayPurchases.AsNoTracking().Where(p => p.UserId == userId).ToListAsync(ct))
-            .OrderByDescending(p => p.FirstSeenAt).Take(200).ToArray();
+            .OrderByDescending(p => p.FirstSeenAt).ToArray();
         if (purchases.Length == 0)
             return [];
         var hashes = purchases.Select(p => p.TokenHash).ToArray();

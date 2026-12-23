@@ -655,11 +655,6 @@ class CalorieGoalAcceptanceTest {
         assertEquals("An estimate, not medical advice.", CalorieGoal.SHORT_NOTE)
     }
 
-    @Test fun `CG-16 Auto button TalkBack label`() = assertEquals(
-        "Automatic calorie goal, 1,940 kilocalories. Show how it is worked out",
-        CalorieGoal.autoButtonLabel(ready(e1), locale),
-    )
-
     // ---- CG-12 modes ----
 
     @Test fun `CG-12 new install with no target starts Automatic`() = assertEquals(CalorieGoal.AUTOMATIC, CalorieGoal.resolvedMode(null, null))

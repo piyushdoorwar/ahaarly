@@ -275,10 +275,9 @@ Missing data examples *(test)*:
   goal agreed with your doctor or dietitian." This is a health disclaimer, exempt from the copy
   diet (UC-22). *(test: the text is present on both surfaces)*
 - CG-16 **Dashboard.** On Today, with Automatic on and a goal for today, the calories target
-  line reads as now (DH-22, for example "of 1,940 kcal · 885 kcal left") followed by **Auto**, a
-  48dp text button with the TalkBack label "Automatic calorie goal, 1,940 kilocalories. Show
-  how it is worked out". It opens a bottom sheet **How today's goal is set** with the CG-14
-  breakdown, the CG-15 wording and **Change in Daily targets** (PR-19). The progress, remaining
+  line reads as now (DH-22, for example "of 1,940 kcal · 885 kcal left") and nothing after it.
+  There is no **Auto** button or breakdown sheet on the Dashboard (2026-12-23): the working is in
+  Daily targets, opened from the header (PR-19). The progress, remaining
   and over-target behaviour is unchanged. Last 7 days shows each day's recorded target as today
   (DH-03, DH-09); in **Daily values** a target that was automatic reads "1,940 kcal target
   (automatic)", so target history remembers per date whether the calorie target was automatic.
@@ -432,7 +431,7 @@ permission: empty field, button present only while a target is Automatic.
 
 - CG-22 **Preview parity.** The browser UI preview mirrors the mode control, the Automatic
   section with breakdown and estimate wording, the missing-input rows, the Personal information
-  fields, the Dashboard **Auto** button and sheet and the Daily values marker, with invented
+  fields, the Dashboard target line and the Daily values marker, with invented
   fixtures for E1, E3 (floor), E4 (cap at 500 for gain), E5 (too few days) and M1 (missing sex), and the same
   calculation so its numbers match the table. *(test: preview tests for those fixtures)*
 - **Terms impact (TM-04).** A new health-related output, so `site/terms/` changes in the same
@@ -470,7 +469,7 @@ permission: empty field, button present only while a target is Automatic.
    birth year, sex, weight and height.
 2. Enter E1's details (birth year giving age 30, male, 75.0 kg, 175 cm, Lose weight) with a fake
    Health Connect source holding 400 active kcal on each of the last 7 completed days: Today
-   shows "of 1,940 kcal" and **Auto**; the sheet lists 2,040, −200, +100 and adds up.
+   shows "of 1,940 kcal"; Daily targets lists 2,040, −200, +100 and adds up.
 3. Repeat for E2 to E12 and M1 to M7 and compare with the tables. E4 shows 3,050 with "Capped
    at 500 kcal"; E2 and E12 show "Half of your ..." on the activity sub-line.
 3a. With E1's details and activity, change the goal to **Maintain weight** and save: today's goal
@@ -481,7 +480,7 @@ permission: empty field, button present only while a target is Automatic.
 5. Save a new Profile weight of 80.0 kg today: the goal changes at once and the Last 7 days
    Daily values for today shows the new number "(automatic)"; yesterday keeps its own.
 6. Switch to Fixed with no earlier Fixed number: the field shows today's automatic goal; save
-   2,100: Dashboard shows 2,100 without **Auto**; no Health Connect reads happen for the goal.
+   2,100: Dashboard shows 2,100; no Health Connect reads happen for the goal.
 7. Upgrade a build with a 2,000 kcal target set: it stays Fixed at 2,000. Upgrade one with no
    calorie target: it becomes Automatic.
 8. With weight sharing for Claude off and weight from Health Connect, start a chat: the request's
@@ -490,7 +489,7 @@ permission: empty field, button present only while a target is Automatic.
    so the prompt does not depend on the phone's number format).
 9. Back up, reinstall, restore: mode, weight, height and per-date markers return; permissions
    are asked again only when Automatic is chosen or by onboarding.
-10. TalkBack and 200% font: the mode control, **Auto** button, each breakdown line and the
+10. TalkBack and 200% font: the mode control, each breakdown line and the
     estimate wording are read in order and nothing is cut off.
 </content>
 </invoke>

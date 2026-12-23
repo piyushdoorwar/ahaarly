@@ -209,23 +209,28 @@ const Ahaarly = (() => {
   function automaticGoal(s, ui, p = s.profile) {
     return CG.calorieGoal(CG.goalInputs(p, calorieHealth(s, ui), today));
   }
+  // CG-14, PT-15: the rows sit in one bordered card.
+  const breakdownCard = rows => node("structured", { className: "calorie-breakdown" }, rows);
   // CG-14: one focusable item per line; the spoken label says minus and plus.
   const calorieLines = result => [
-    result.lines.map(l => node("calorieLine", { label: l.label, amount: l.text, sub: l.sub, spoken: l.spoken })),
+    breakdownCard(result.lines.map(l => node("calorieLine", { label: l.label, amount: l.text, sub: l.sub, spoken: l.spoken }))),
     t(result.from, "label", "muted"),
     result.stale && t(result.stale, "label", "warning")
   ];
-  // CG-11..CG-13 / CG-15: Automatic or Fixed above the calories value. The Automatic number follows the draft.
-  function calorieTargetSection(s, ui, p, fields) {
+  // CG-11, PT-12: one Automatic or Fixed choice for calories and protein, then both targets.
+  function targetModeControl(ui, p) {
     const mode = CG.calorieMode(p);
-    const choice = mode => ui.busy ? null : ["profileCalorieMode", mode];
-    const control = node("segmented", { label: "Calorie goal", className: "calorie-mode", items: [
+    const choice = mode => ui.busy ? null : ["profileTargetMode", mode];
+    return node("segmented", { label: "Calories and protein: Automatic or Fixed", className: "calorie-mode", items: [
       { label: "Automatic", active: mode === "automatic", action: choice("automatic") },
       { label: "Fixed", active: mode === "fixed", action: choice("fixed") }] });
-    if (mode === "fixed") return [t("Calorie goal", "titleSmall"), control, fields.calories];
+  }
+  // CG-13 / CG-15: the Automatic number follows the draft.
+  function calorieTargetSection(s, ui, p, fields) {
+    if (CG.calorieMode(p) === "fixed") return [fields.calories];
     const result = automaticGoal(s, ui, withBodyDrafts(s, ui, p));
     const toPersonal = ui.busy ? null : ["profileOpen", "personal"];
-    return [t("Calorie goal", "titleSmall"), control, node("structured", { className: "col calorie-auto" }, [
+    return [t("Calorie goal", "titleSmall"), node("structured", { className: "col calorie-auto" }, [
       result.ok ? calorieSummary(result, ui) : [
         result.ageIssue && (result.ageIssue.startsWith("Check") ? link(result.ageIssue, "", toPersonal) : t(result.ageIssue, "bodyMedium")),
         result.rows.map(row => link(row.label, "", toPersonal, "", "add"))],
@@ -242,7 +247,7 @@ const Ahaarly = (() => {
         t("Worked out from your profile and recent activity", "bodyMedium", "muted")]),
       node("structured", { className: "settings-disclosure calorie-how" }, [
         { ...button("How it is worked out", ["toggleSettingsDetail", "calorieHow"], "text", true, "info"), expanded: open },
-        open && [rows, t(result.from, "label", "muted"), result.stale && t(result.stale, "label", "warning"),
+        open && [breakdownCard(rows), t(result.from, "label", "muted"), result.stale && t(result.stale, "label", "warning"),
           t(CG.ESTIMATE, "label", "muted")]])]);
   }
   // PT-02: today's protein target from the given profile values and the same readings as the calorie goal.
@@ -250,22 +255,17 @@ const Ahaarly = (() => {
     return PG.target(CG.goalInputs(p, calorieHealth(s, ui), today), p.strength);
   }
   const proteinLines = result => [
-    result.lines.map(l => node("calorieLine", { label: l.text, amount: "", sub: l.sub, spoken: [l.spoken, ...l.sub].join(". ") })),
+    breakdownCard(result.lines.map(l => node("calorieLine", { label: l.label, amount: l.amount, sub: [l.note, ...l.sub].filter(Boolean), spoken: [l.spoken, ...l.sub].join(". ") }))),
     t(result.from, "label", "muted"),
     result.stale && t(result.stale, "label", "warning")
   ];
-  // PT-12, PT-14: Automatic or Fixed above the protein value; the Automatic number follows the draft.
+  // PT-14: the Automatic number follows the draft.
   function proteinTargetSection(s, ui, p, fields) {
-    const mode = PG.mode(p);
-    const choice = mode => ui.busy ? null : ["profileProteinMode", mode];
-    const control = node("segmented", { label: "Protein target: Automatic or Fixed", className: "calorie-mode", items: [
-      { label: "Automatic", active: mode === "automatic", action: choice("automatic") },
-      { label: "Fixed", active: mode === "fixed", action: choice("fixed") }] });
-    if (mode === "fixed") return [t("Protein per day", "titleSmall"), control, fields.protein];
+    if (PG.mode(p) === "fixed") return [fields.protein];
     const result = automaticProtein(s, ui, withBodyDrafts(s, ui, p));
     const toPersonal = ui.busy ? null : ["profileOpen", "personal"];
     const open = !!ui.settingsDetails?.proteinHow;
-    return [t("Protein per day", "titleSmall"), control, node("structured", { className: "col calorie-auto" }, [
+    return [t("Protein per day", "titleSmall"), node("structured", { className: "col calorie-auto" }, [
       result.ok ? node("structured", { className: "calorie-summary" }, [
         node("structured", { className: "calorie-hero" }, [
           t("Today's protein target", "label", "muted"),
@@ -1072,9 +1072,6 @@ const Ahaarly = (() => {
     const isAuto = m => m.key === "kcal" ? automatic : m.key === "p" && proteinAutomatic;
     const targetOf = m => m.key === "kcal" && automatic ? (auto.ok ? auto.goal : 0)
       : m.key === "p" && proteinAutomatic ? (autoProtein.ok ? autoProtein.grams : 0) : Number(s.profile[m.target]) || 0;
-    const autoButton = (m, target) => m.key === "kcal"
-      ? {...button("Auto", open("calorieGoal"), "text"), accessibleLabel: "Automatic calorie goal, " + number(target) + " kilocalories. Show how it is worked out"}
-      : {...button("Auto", open("proteinGoal"), "text"), accessibleLabel: "Automatic protein target, " + number(target) + " grams. Show how it is worked out"};
     const note = (label) => t(label, "label", "muted");
     const dashcard = (title, name, action, ...children) => node("dashcard", { title, name, action }, children);
     const sourceInfo = {
@@ -1110,11 +1107,7 @@ const Ahaarly = (() => {
         // CG-09a: while the first read is pending the automatic target is a placeholder, never Set target.
         isAuto(m) && checking ? note("\u00a0")
         : target ? [{...meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]), fillKey: m.key + ":" + today},
-          isAuto(m) ? node("structured", { className: "calorie-target-line" }, [
-            note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target))),
-            // CG-16: Auto opens the breakdown sheet.
-            autoButton(m, target)])
-          : note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
+          note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
         ] : isAuto(m)
           // CG-10: missing inputs show Add your details in place of Set target, opening Daily targets (PR-19).
           ? {...button("Add your details", go("profile", { section: "targets", dashboard: true }), "text", false, "add"), accessibleLabel: "Add your details for the automatic " + (m.key === "kcal" ? "calorie goal" : "protein target")}
@@ -1822,6 +1815,7 @@ const Ahaarly = (() => {
             t(PG.HELPER, "label", "muted"),
             fields.activity]],
           targets: ["Daily targets", [
+            targetModeControl(ui, p),
             calorieTargetSection(s, ui, p, fields),
             proteinTargetSection(s, ui, p, fields),
             fields.fluids, fields.steps,
@@ -1936,25 +1930,6 @@ const Ahaarly = (() => {
     const chat = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
     const proposal = data.message == null ? chat.proposal : chat.messages[data.message]?.proposal;
     switch (id) {
-      // CG-16 / CG-14 / CG-15: the Dashboard's breakdown of today's automatic goal.
-      case "calorieGoal": {
-        const result = automaticGoal(s, ui);
-        return modal("How today's goal is set", [
-          result.ok ? [t("Today: " + number(result.goal) + " kcal", "title"), calorieLines(result)]
-            : result.rows.map(row => t(row.label, "bodyMedium")),
-          t(CG.ESTIMATE, "label", "muted"),
-          button("Change in Daily targets", go("profile", { section: "targets", dashboard: true }), "secondary", true)
-        ], "sheet");
-      }
-      // PT-17: the Dashboard's working of today's automatic protein target.
-      case "proteinGoal": {
-        const result = automaticProtein(s, ui);
-        return modal("How today's protein target is set", [
-          result.ok ? proteinLines(result) : result.rows.map(row => t(row, "bodyMedium")),
-          t(PG.ESTIMATE, "label", "muted"),
-          button("Change in Daily targets", go("profile", { section: "targets", dashboard: true }), "secondary", true)
-        ], "sheet");
-      }
       case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
       case "noCredits": {
         // BL-11 / HA-71: in the play build, while packs are offered, Buy credits sits beside Redeem voucher

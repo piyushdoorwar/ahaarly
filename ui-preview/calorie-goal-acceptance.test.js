@@ -287,8 +287,8 @@ test("CG-12 mode defaults: a calorie target means Fixed, none means Automatic, a
   assert.equal(G.calorieMode({ calories: 2000 }), "fixed");
   assert.equal(G.calorieMode({ calories: "" }), "automatic");
   assert.equal(G.calorieMode({}), "automatic");
-  assert.equal(G.calorieMode({ calorieMode: "automatic", calories: 2000 }), "automatic");
-  assert.equal(G.calorieMode({ calorieMode: "fixed", calories: "" }), "fixed");
+  assert.equal(G.calorieMode({ calorieMode: "automatic", proteinMode: "automatic", calories: 2000 }), "automatic");
+  assert.equal(G.calorieMode({ calorieMode: "fixed", proteinMode: "fixed", calories: "" }), "fixed");
 });
 
 test("CG-16a Personal information weight and height validation", () => {
@@ -334,21 +334,10 @@ const dashboard = (s, ui = {}) => V.page(s, { page: "dashboard", data: {}, field
 const targets = (s, fields = {}, open = false) => V.page(s, { page: "profile", data: { section: "targets" }, fields,
   settingsDetails: open ? { calorieHow: true } : {} });
 
-test("CG-16 Dashboard E1: target line, Auto button and its TalkBack label", () => {
+test("CG-16 Dashboard E1: the target line, with no Auto button", () => {
   const d = dashboard(withFixture("e1"));
   assert.ok(strings(d).some(t => /^of 1,940 kcal/.test(t)), strings(d).join(" | "));
-  const auto = nodes(d).find(n => n.label === "Auto");
-  assert.ok(auto);
-  assert.equal(auto.accessibleLabel, "Automatic calorie goal, 1,940 kilocalories. Show how it is worked out");
-});
-
-test("CG-16 the Auto sheet: title, breakdown, estimate wording and Change in Daily targets", () => {
-  const o = V.overlay(withFixture("e1"), { modal: { id: "calorieGoal", data: {} } });
-  const t = strings(o);
-  assert.ok(t.includes("How today's goal is set"));
-  for (const want of ["2,040 kcal", "\u2212200 kcal", "+100 kcal"]) assert.ok(t.includes(want), want);
-  assert.ok(t.includes(G.ESTIMATE));
-  assert.ok(t.includes("Change in Daily targets"));
+  assert.ok(!nodes(d).some(n => n.label === "Auto"));
 });
 
 test("CG-22 Dashboard fixtures E3, E4, E5 show the table's numbers", () => {
@@ -358,37 +347,35 @@ test("CG-22 Dashboard fixtures E3, E4, E5 show the table's numbers", () => {
   }
 });
 
-test("CG-14 CG-22 the E4 Auto sheet shows +500 kcal and Capped at 500 kcal", () => {
-  const t = strings(V.overlay(withFixture("e4"), { modal: { id: "calorieGoal", data: {} } }));
-  assert.ok(t.includes("+500 kcal"), t.join(" | "));
-  assert.ok(t.some(x => x.includes("Capped at 500 kcal")), t.join(" | "));
-  // Sub-lines may sit in an array or inside the spoken label, so look in all of the sheet's text.
-  assert.ok(JSON.stringify(V.overlay(withFixture("e4"), { modal: { id: "calorieGoal", data: {} } })).includes("Half of your 1,200 kcal"), t.join(" | "));
+test("CG-14 CG-22 E4 shows +500 kcal and Capped at 500 kcal", () => {
+  const page = targets(withFixture("e4"), {}, true);
+  const all = JSON.stringify(page);
+  for (const want of ["+500 kcal", "Capped at 500 kcal", "Half of your 1,200 kcal"]) assert.ok(all.includes(want), want);
 });
 
 test("CG-07 CG-09 manual 3a: E1 with the goal changed to Maintain shows 2,240 and Half", () => {
   const s = withFixture("e1");
   s.profile.goal = "maintain";
   assert.ok(strings(dashboard(s)).some(t => t.startsWith("of 2,240 kcal")), strings(dashboard(s)).join(" | "));
-  const sheet = strings(V.overlay(s, { modal: { id: "calorieGoal", data: {} } }));
-  assert.ok(sheet.includes("+200 kcal"));
-  assert.ok(JSON.stringify(V.overlay(s, { modal: { id: "calorieGoal", data: {} } })).includes("Half of your 400 kcal"), sheet.join(" | "));
-  assert.ok(!JSON.stringify(V.overlay(s, { modal: { id: "calorieGoal", data: {} } })).includes("A quarter of your"));
+  const all = JSON.stringify(targets(s, {}, true));
+  assert.ok(all.includes("+200 kcal"));
+  assert.ok(all.includes("Half of your 400 kcal"));
+  assert.ok(!all.includes("A quarter of your"));
 });
 
 test("CG-10 CG-22 M1: Dashboard shows Add your details and Daily targets lists Add your sex", () => {
   const s = withFixture("m1");
   const d = dashboard(s);
   assert.ok(nodes(d).some(n => n.label === "Add your details"));
-  assert.ok(!nodes(d).some(n => n.label === "Auto"));
+  assert.ok(!nodes(d).some(n => n.label === "Auto" && /calorie/i.test(n.accessibleLabel || "")));
   const rows = nodes(targets(s)).filter(n => /^Add your /.test(n.label || "")).map(n => n.label);
-  assert.deepEqual(rows, ["Add your sex"]);
+  assert.deepEqual(rows, ["Add your sex", "Add your strength training"]);
   assert.ok(!strings(targets(s)).includes("Today's goal"));
 });
 
 test("CG-11 CG-13 Daily targets in Automatic: mode control, summary card, collapsed working, no Calories field", () => {
   const t = targets(withFixture("e1"));
-  const mode = nodes(t).find(n => n.type === "segmented" && n.label === "Calorie goal");
+  const mode = nodes(t).find(n => n.type === "segmented" && n.label === "Calories and protein: Automatic or Fixed");
   assert.ok(mode);
   assert.deepEqual(mode.items.map(i => [i.label, i.active]), [["Automatic", true], ["Fixed", false]]);
   const s = strings(t);

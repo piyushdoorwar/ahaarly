@@ -1061,7 +1061,7 @@ public sealed class PlayIntegrityTests
             await db.SaveChangesAsync();
         }
 
-        var html = await admin.GetStringAsync($"/admin/users/{user.Id}");
+        var html = await admin.GetStringAsync($"/admin/users/{user.Id}?tab=integrity");
         Assert.Contains("Integrity checks", html);
         Assert.Contains("<td>ai_request</td><td>pass</td><td class=\"num\">2</td>", html);
         Assert.Contains("<td>voucher_redeem</td><td>client_error</td><td class=\"num\">1</td>", html);
@@ -1073,7 +1073,7 @@ public sealed class PlayIntegrityTests
         Assert.Contains("4242", html);
         Assert.Contains("321", html);
 
-        var emptyHtml = await admin.GetStringAsync($"/admin/users/{empty.Id}");
+        var emptyHtml = await admin.GetStringAsync($"/admin/users/{empty.Id}?tab=integrity");
         Assert.Contains("No integrity checks in the last 30 days.", emptyHtml);
     }
 

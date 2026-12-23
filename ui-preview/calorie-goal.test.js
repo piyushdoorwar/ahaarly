@@ -136,7 +136,7 @@ test("CG-16a weight and height field validation", () => {
 test("CG-12 a profile without a mode is Fixed with a calorie target, otherwise Automatic", () => {
   assert.equal(C.calorieMode({ calories: 2000 }), "fixed");
   assert.equal(C.calorieMode({ calories: "" }), "automatic");
-  assert.equal(C.calorieMode({ calories: 2000, calorieMode: "automatic" }), "automatic");
+  assert.equal(C.calorieMode({ calories: 2000, calorieMode: "automatic", proteinMode: "automatic" }), "automatic");
   assert.equal(V.seed().profile.calorieMode, "fixed");
 });
 
@@ -155,7 +155,7 @@ const targets = (s, fields = {}, open = false) => V.page(s, { page: "profile", f
   settingsDetails: open ? { calorieHow: true } : {} });
 
 for (const [id, expected] of [["e1", 1940], ["e3", 1210], ["e4", 3050], ["e5", 1840]]) {
-  test(`CG-22 fixture ${id.toUpperCase()} shows ${expected} kcal on Daily targets, the Dashboard and the sheet`, () => {
+  test(`CG-22 fixture ${id.toUpperCase()} shows ${expected} kcal on Daily targets and the Dashboard`, () => {
     const s = withFixture(id);
     assert.equal(V.automaticGoal(s, { mode: "working" }).goal, expected);
     assert.equal(C.fixture(id, V.today).goal, expected);
@@ -165,18 +165,9 @@ for (const [id, expected] of [["e1", 1940], ["e3", 1210], ["e4", 3050], ["e5", 1
     assert.ok(page.includes(C.ESTIMATE) === false, "CG-13 the full wording waits behind the button");
     assert.ok(texts(targets(s, {}, true)).includes(C.ESTIMATE));
     const dash = nodes({ children: dashboard(s).children });
-    const auto = dash.find(n => n.label === "Auto");
-    assert.ok(auto, "Auto button");
-    assert.deepEqual(auto.action, ["open", "calorieGoal", undefined, false]);
-    assert.equal(auto.accessibleLabel, "Automatic calorie goal, " + V.number(expected) + " kilocalories. Show how it is worked out");
+    assert.ok(!dash.some(n => n.label === "Auto"), "CG-16 no Auto button");
     assert.ok(dash.some(n => typeof n.text === "string" && n.text.startsWith("of " + V.number(expected) + " kcal")));
-    const sheet = V.overlay(s, { mode: "working", modal: { id: "calorieGoal", data: {} } });
-    assert.equal(sheet.title, "How today's goal is set");
-    const lines = nodes({ children: sheet.children }).filter(n => n.type === "calorieLine");
-    assert.ok(lines.length >= 3);
-    assert.ok(texts(sheet).includes(C.ESTIMATE));
-    assert.ok(nodes({ children: sheet.children }).some(n => n.label === "Change in Daily targets"
-      && JSON.stringify(n.action) === JSON.stringify(["go", "profile", { section: "targets", dashboard: true }])));
+    assert.ok(nodes({ children: targets(s, {}, true).children }).filter(n => n.type === "calorieLine").length >= 3);
   });
 }
 
@@ -197,7 +188,7 @@ test("CG-22 CG-10 fixture M1 shows Add your sex on Daily targets and Add your de
   const details = dash.find(n => n.label === "Add your details");
   assert.deepEqual(details.action, ["go", "profile", { section: "targets", dashboard: true }]);
   assert.ok(!dash.some(n => n.label === "Set target" && /calories/.test(n.accessibleLabel || "")));
-  assert.ok(!dash.some(n => n.label === "Auto"));
+  assert.ok(!dash.some(n => n.label === "Auto" && /calorie/i.test(n.accessibleLabel || "")));
 });
 
 test("CG-11 CG-13 the mode control; Fixed keeps the calories field, Automatic follows the draft", () => {
@@ -205,14 +196,14 @@ test("CG-11 CG-13 the mode control; Fixed keeps the calories field, Automatic fo
   const fixed = nodes({ children: targets(s).children });
   const control = fixed.find(n => n.type === "segmented");
   assert.deepEqual(control.items.map(i => [i.label, i.active]), [["Automatic", false], ["Fixed", true]]);
-  assert.deepEqual(control.items[0].action, ["profileCalorieMode", "automatic"]);
+  assert.deepEqual(control.items[0].action, ["profileTargetMode", "automatic"]);
   assert.ok(fixed.some(n => n.label === "Calories per day"));
   assert.ok(!fixed.some(n => n.className === "profile-pair" && n.children.some(c => c.label === "Calories per day")), "calories is full width");
-  const draft = { calorieMode: "automatic", year: String(year(30)), sex: "Male", goal: "Lose weight", weightKg: "75.0", heightCm: "175" };
+  const draft = { calorieMode: "automatic", proteinMode: "automatic", year: String(year(30)), sex: "Male", goal: "Lose weight", weightKg: "75.0", heightCm: "175" };
   const auto = targets({ ...s, calorieFixture: "" }, draft);
   assert.ok(!nodes({ children: auto.children }).some(n => n.label === "Calories per day"));
   assert.ok(texts(auto).includes("Today's goal") && texts(auto).some(text => /^[\d,]+ kcal$/.test(text)));
-  assert.equal(V.dirtyPage(s, { page: "profile", data: { section: "targets" }, fields: { calorieMode: "automatic" } }), true);
+  assert.equal(V.dirtyPage(s, { page: "profile", data: { section: "targets" }, fields: { calorieMode: "automatic", proteinMode: "automatic" } }), true);
 });
 
 test("CG-16a Personal information has optional Weight and Height after Sex, not in the summary", () => {

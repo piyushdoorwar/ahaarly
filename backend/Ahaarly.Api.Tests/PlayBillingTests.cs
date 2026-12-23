@@ -1794,7 +1794,7 @@ public sealed class PlayBillingTests
             });
             await db.SaveChangesAsync();
         }
-        var page = await admin.GetStringAsync($"/admin/users/{user.Id}");
+        var page = await admin.GetStringAsync($"/admin/users/{user.Id}?tab=credits");
         Assert.Contains("<h2>Purchases</h2>", page);
         Assert.Contains("INR 500.00", page);
         Assert.Contains("Chargeback", page);
@@ -1803,7 +1803,7 @@ public sealed class PlayBillingTests
         Assert.Contains("150.00", page);
         Assert.DoesNotContain("INR 600", page, StringComparison.Ordinal);
         Assert.DoesNotContain("bl56-hash", page, StringComparison.Ordinal);
-        Assert.Contains("No purchases.", await admin.GetStringAsync($"/admin/users/{empty.Id}"));
+        Assert.Contains("No purchases.", await admin.GetStringAsync($"/admin/users/{empty.Id}?tab=credits"));
     }
 
     // ---------- Migration ----------

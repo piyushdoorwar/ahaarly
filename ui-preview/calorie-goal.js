@@ -186,10 +186,12 @@ const PreviewCalorieGoal = (() => {
       days: health?.days || []
     };
   }
-  // CG-12: a stored profile without a mode is Fixed when it has a calorie target, otherwise Automatic.
+  // CG-12: the user has chosen when both stored modes are present and the same.
+  const modeChosen = profile => (profile?.calorieMode === "automatic" || profile?.calorieMode === "fixed") && profile.calorieMode === profile.proteinMode;
+  // CG-11: one mode for calories and protein. Unchosen is Fixed only with a typed number.
   function calorieMode(profile) {
-    if (profile?.calorieMode === "automatic" || profile?.calorieMode === "fixed") return profile.calorieMode;
-    return String(profile?.calories ?? "").trim() ? "fixed" : "automatic";
+    if (modeChosen(profile)) return profile.calorieMode;
+    return String(profile?.calories ?? "").trim() || String(profile?.protein ?? "").trim() ? "fixed" : "automatic";
   }
 
   // CG-22: invented fixtures with the spec table's numbers. Dates are relative to the food day.
@@ -214,10 +216,10 @@ const PreviewCalorieGoal = (() => {
   };
   function fixture(id, today) {
     const f = FIXTURES[id];
-    return f ? { id, label: f.label, goal: f.goal, profile: { ...f.profile(today), calorieMode: "automatic" }, health: f.health(today) } : null;
+    return f ? { id, label: f.label, goal: f.goal, profile: { ...f.profile(today), calorieMode: "automatic", proteinMode: "automatic" }, health: f.health(today) } : null;
   }
 
-  return { calorieGoal, goalInputs, pickMeasurement, bodyField, bodySave, activityCredit, dayValue, round10, fieldReason, calorieMode, normaliseSex, normaliseGoal,
+  return { calorieGoal, goalInputs, pickMeasurement, bodyField, bodySave, activityCredit, dayValue, round10, fieldReason, modeChosen, calorieMode, normaliseSex, normaliseGoal,
     fixture, fixtureIds: Object.keys(FIXTURES), ESTIMATE, GOAL_LABELS, RANGES, CAP, signed, kcal, addDays };
 })();
 if (typeof module === "object") module.exports = PreviewCalorieGoal;

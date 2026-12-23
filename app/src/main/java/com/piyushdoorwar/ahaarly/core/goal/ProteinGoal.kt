@@ -165,7 +165,8 @@ object ProteinGoal {
 
     /** PT-15: the breakdown, one item per line. */
     fun breakdown(target: AutomaticProtein, zone: ZoneId): List<GoalLine> {
-        fun line(text: String, details: List<String> = emptyList()) = GoalLine(text, null, details, spoken(text))
+        fun row(text: String, label: String, value: String, note: String? = null, details: List<String> = emptyList()) =
+            GoalLine(text, null, details, spoken(text), label, value, note)
         val capped = target.weightUsedKg < target.weight.value
         val why = when {
             target.column == ProteinColumn.STRENGTH -> "strength training 2 or more days"
@@ -181,34 +182,38 @@ object ProteinGoal {
         }
         val activity = if (!target.activityDecides) null
         else if (target.activity.daysWithData < CalorieGoal.MIN_ACTIVITY_DAYS) {
-            "Not enough activity data in the last 7 days (${target.activity.daysWithData} of " +
-                "${CalorieGoal.ACTIVITY_DAYS} days), so counted as not active."
+            val days = "${target.activity.daysWithData} of ${CalorieGoal.ACTIVITY_DAYS} days"
+            row("Not enough activity data in the last 7 days ($days), so counted as not active.",
+                "Recent activity", "Not active", "Not enough data in the last 7 days ($days).")
         } else {
             val average = BigDecimal.valueOf(target.activity.averageKcal).setScale(0, RoundingMode.DOWN).toPlainString()
-            "Recent activity: $average kcal a day on average. 300 or more counts as active."
+            row("Recent activity: $average kcal a day on average. 300 or more counts as active.",
+                "Recent activity", "$average kcal a day", "300 or more counts as active.")
         }
         val stale = Instant.ofEpochMilli(target.weight.atEpochMs).atZone(zone).toLocalDate()
             .plusDays(CalorieGoal.STALE_WEIGHT_DAYS) < LocalDate.parse(target.date)
+        fun footnote(text: String, details: List<String>) = GoalLine(text, null, details, spoken(text))
+        val rate = oneDecimal(target.gramsPerKg)
+        val used = "${oneDecimal(target.weightUsedKg)} kg"
+        val today = "${target.grams} g"
         return listOfNotNull(
-            line("Weight used ${oneDecimal(target.weightUsedKg)} kg", listOfNotNull(
+            row("Weight used $used", "Weight used", used, details = listOfNotNull(
                 ("Your weight is ${oneDecimal(target.weight.value)} kg. For ${cm(target.height.value)} cm, protein is " +
-                    "worked out on ${oneDecimal(target.weightUsedKg)} kg.").takeIf { capped })),
-            line("${oneDecimal(target.gramsPerKg)} g for each kg: $why, $doing"),
-            line("At least 1.2 g for each kg from age 65").takeIf { target.ageRaised },
-            activity?.let { line(it) },
-            line("Today's target ${target.grams} g (rounded to 5 g)"),
+                    "worked out on $used.").takeIf { capped })),
+            row("$rate g for each kg: $why, $doing", "Protein for each kg", "$rate g",
+                "$why, $doing".replaceFirstChar { it.uppercase() }),
+            row("At least 1.2 g for each kg from age 65", "Minimum from age 65", "1.2 g").takeIf { target.ageRaised },
+            activity,
+            row("Today's target $today (rounded to 5 g)", "Today's target", today, "Rounded to 5 g"),
             rangeText(target)?.let {
-                line("$it. The target is the low end; more, up to the top, is also reasonable with strength training.")
+                val note = "The target is the low end; more, up to the top, is also reasonable with strength training."
+                row("$it. $note", "Range", "${target.grams} to ${target.upperGrams} g", note)
             },
-            line("From: ${target.age} years, ${oneDecimal(target.weight.value)} kg (${source(target.weight, zone)}), " +
+            footnote("From: ${target.age} years, ${oneDecimal(target.weight.value)} kg (${source(target.weight, zone)}), " +
                 "${cm(target.height.value)} cm (${source(target.height, zone)})", listOfNotNull(
                 "Weighed more than a month ago. A newer weight gives a better estimate.".takeIf { stale })),
         )
     }
-
-    /** PT-17: the Auto button's TalkBack label. */
-    fun autoButtonLabel(target: AutomaticProtein): String =
-        "Automatic protein target, ${target.grams} grams. Show how it is worked out"
 
     /**
      * PT-19: the profile block's protein line. Fixed sends the typed number; Automatic sends today's target only

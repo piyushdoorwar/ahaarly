@@ -216,12 +216,10 @@ year in Personal information."
   a Fixed target agreed with your doctor or dietitian." A health disclaimer, exempt from
   UC-22. *(test)*
 - PT-17 **Dashboard.** With Automatic on and a target for today, the protein line reads as now
-  ("of 120 g · 45 g left"; "Target reached" from 120 g) followed by **Auto**, a 48dp text
-  button labelled "Automatic protein target, 120 grams. Show how it is worked out". It opens
-  **How today's protein target is set** with the PT-15 lines, the PT-16 wording and **Change
-  in Daily targets**. **Default:** the range is not on the Dashboard card. With inputs missing
-  the card shows **Add your details** (PR-19). Calories and protein each have their own
-  **Auto** and either can be present alone. In Last 7 days the day's target is the recorded
+  ("of 120 g · 45 g left"; "Target reached" from 120 g) with no **Auto** button and no sheet
+  (2026-12-23); the PT-15 lines and PT-16 wording are in Daily targets (PR-19). **Default:** the
+  range is not on the Dashboard card. With inputs missing the card shows **Add your details**
+  (PR-19). In Last 7 days the day's target is the recorded
   low end, "target met" (DH-04) means at or above it, and Daily values says "120 g target
   (automatic)". *(test)*
 
@@ -252,7 +250,7 @@ year in Personal information."
   Profile page). Settings > Health Connect's entry becomes "Automatic targets: weight,
   height, steps and active calories, read on this phone", On while either mode is Automatic.
   Revoked or refused permissions leave Profile values and "not active". The browser preview
-  mirrors the question, mode control, section, missing rows, **Auto** and sheet, Daily values
+  mirrors the question, mode control, section, missing rows, Daily values
   marker, with P1, P2, P6, P12 and a missing height, using the same calculation. *(test)*
 
 ## Terms, privacy, architecture, Play
@@ -291,5 +289,5 @@ year in Personal information."
    is in the request's profile block; the request never contains the strength answer.
 7. Fixed for both: no computation reads. Back up, reinstall, restore: answer, modes and
    markers return.
-8. TalkBack and 200% font: the question, both mode controls, both **Auto** buttons, every
+8. TalkBack and 200% font: the question, both mode controls, every
    breakdown line and the wording are read in order and nothing is cut off.
