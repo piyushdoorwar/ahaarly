@@ -90,7 +90,7 @@ internal fun PermissionRows(
         val canAsk = !busy && !row.blocked &&
             (row.status == PermissionStatus.NOT_ASKED || row.status == PermissionStatus.DENIED)
         val ask: (() -> Unit)? = if (canAsk) ({ vm.ask(row.permission) }) else null
-        InfoRow(icon, row.permission.title, row.permission.reason, row.label, ask)
+        InfoRow(icon, row.permission.title, row.permission.reason, row.label, ask, clickLabel = "Allow ${row.permission.title}")
         if (row.blocked) TextButton(onClick = {
             context.safeStartActivity(
                 if (row.permission == OnboardingPermission.HEALTH_CONNECT) vm.healthSettingsIntent()

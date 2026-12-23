@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -34,6 +36,8 @@ import com.piyushdoorwar.ahaarly.data.reminders.WaterReminders
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 import com.piyushdoorwar.ahaarly.ui.components.SelectField
+import com.piyushdoorwar.ahaarly.ui.components.SwitchRow
+import com.piyushdoorwar.ahaarly.ui.components.safeStartActivity
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalTime
@@ -53,6 +57,7 @@ internal fun withWaterReminderStart(current: WaterReminderSettings, start: Strin
 }
 
 internal const val WATER_REMINDER_BLOCKED = "Notifications are blocked. Allow them in the phone's settings."
+internal const val OPEN_SETTINGS_FAILED = "Couldn't open settings. Open the phone's Settings app instead."
 internal const val WATER_REMINDER_BEST_EFFORT = "Reminders can arrive late when the phone is saving battery."
 
 /**
@@ -72,31 +77,29 @@ internal fun WaterReminderSection(vm: SettingsViewModel, settings: Settings) {
         granted = WaterReminders.permissionGranted(context)
     }
     val editable = writes.canEdit(SettingsPreference.WATER_REMINDER)
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-        Column(Modifier.weight(1f)) {
-            Text("Water reminders", style = MaterialTheme.typography.labelLarge)
-            Text("A reminder to drink water when you have not logged a drink for a while.",
-                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+    var openFailed by remember { mutableStateOf(false) }
+    SwitchRow("Water reminders", value.on, onCheckedChange = { on ->
+        vm.setWaterReminder(value.copy(on = on))
+        // DH-28: turning the switch off and on is the one way the app asks again.
+        if (on && !WaterReminders.permissionGranted(context)) {
+            vm.markWaterReminderAsked()
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        Switch(checked = value.on, enabled = editable, onCheckedChange = { on ->
-            vm.setWaterReminder(value.copy(on = on))
-            // DH-28: turning the switch off and on is the one way the app asks again.
-            if (on && !WaterReminders.permissionGranted(context)) {
-                vm.markWaterReminderAsked()
-                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        })
-    }
+    }, description = "A reminder to drink water when you have not logged a drink for a while.", enabled = editable)
     PreferenceFeedbackRow(writes, SettingsPreference.WATER_REMINDER, vm::retryPreference)
     if (!value.on) return
     if (settings.waterReminderAsked && !granted) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Text(WATER_REMINDER_BLOCKED, Modifier.weight(1f), color = colors.warning, style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = {
-                context.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+                // LK-96: a phone without this screen shows a line instead of crashing.
+                openFailed = !context.safeStartActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName))
             }) { Text("Open settings") }
+        }
+        if (openFailed) {
+            Text(OPEN_SETTINGS_FAILED, color = colors.warning, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {

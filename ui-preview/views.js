@@ -1282,6 +1282,9 @@ const Ahaarly = (() => {
           waiting ? node("status", { text: "A voucher for " + waiting.credits + " credits is waiting for you.", state: "done", live: true })
             : c.text && node("status", { text: c.text, state: c.state === "loading" ? "running" : c.state === "unavailable" ? "waiting" : "done", live: true })];
         footer = onb.credits.redeemed ? [go("Continue", ["onbDone", "done"])]
+          // LK-93: credits already on the account; going on marks the step done, not skipped.
+          : c.state === "loaded" && onb.credits.available ? [go("Continue", ["onbDone", "done"]),
+            go("Redeem voucher", open("redeemOnb", waiting ? { voucher: waiting } : undefined), "secondary")]
           : [go("Redeem voucher", open("redeemOnb", waiting ? { voucher: waiting } : undefined)),
             // ON-08 / BL-11: Buy credits opens the Buy credits page and comes back to this step.
             canBuy(ui) && go(B.COPY.title, ["go", "buyCredits", { fromOnboarding: true }], "secondary"),

@@ -23,6 +23,10 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | IR-Q1 | Build Stage B (on-device embeddings) at all, and with which model (Universal Sentence Encoder, EmbeddingGemma 300M, multilingual MiniLM int8)? Decide only after Stage A and shadow counts show the lexical misses. | Not yet; Stage A and shadow mode first | 38 IR-04, IR-09 |
 | IR-Q2 | Hit, ask and margin thresholds per tier | Set from the held-out fixtures (IR-10), conservative | 38 IR-05 |
 | IR-Q3 | Model delivery per flavor: Ahaarly host or GitHub for `site`, Play on-demand asset pack for `play` | Decide with IR-Q1 | 38 IR-09 |
+| LK-Q1 | Food date and time are typed as text ("YYYY-MM-DD", "HH:mm") in the food, drink and pack editors. Replace with the Material date and time pickers? | Yes, read-only fields that open the pickers, showing the phone's date and clock format | 30 LK-92, 07, 17, 31 |
+| LK-Q2 | My Foods' + always opens the AI food chat; the manual editor is only a text button under that chat. Make + open a menu of Describe with AI, Scan barcode and Enter manually (LK-30)? | Yes | 13, 30 LK-30 |
+| LK-Q3 | The proposal card's **Discard** deletes the proposed rows at once, beside **Review and save** (CF-05). Keep, confirm, or offer Undo? | Offer Undo in a snackbar for the short duration; keep it one tap | 07 CF-05, 37 UC-17 |
+| LK-Q4 | Chat Rename is reachable on a phone only by long press, and there is no Delete chat. Show a More button on each chat row, with Rename and Delete chat? | Show More always; add Delete chat with a confirm that names the chat | 14, 16 |
 | IR-Q4 | Charge credits for local routing later? | No; local stays free (operator 2026-12-17) | 38 IR-08 |
 | UP-Q3 | The website no longer links the APK (UP-14 6), but the release publication still mirrors it to `ahaarly.com/downloads/` and the release verify step checks that copy. Stop the mirror, change the deploy script and its rollback, and remove the old files from the server? | Yes, in its own change before the next release that needs it; the GitHub asset and `latest.json` stay | 12 UP-14 |
 | IR-Q5 | History window for the personal index | 90 days | 38 IR-02 |

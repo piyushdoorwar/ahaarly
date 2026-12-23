@@ -6,7 +6,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,6 +34,8 @@ internal fun TermsReader(onReachedEnd: () -> Unit, modifier: Modifier = Modifier
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
     val reached by rememberUpdatedState(onReachedEnd)
+    // LK-86: the Terms text grows with the system font size.
+    val zoom = (androidx.compose.ui.platform.LocalDensity.current.fontScale * 100).toInt().coerceIn(85, 300)
     val html = remember(colors) {
         """<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
         body{margin:0;padding:12px 14px;color:${colors.body.css()};background:${colors.surface.css()};
@@ -46,12 +47,13 @@ internal fun TermsReader(onReachedEnd: () -> Unit, modifier: Modifier = Modifier
     }
     AndroidView(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, colors.fieldBorder, RoundedCornerShape(12.dp))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
+            .border(1.dp, colors.fieldBorder, androidx.compose.material3.MaterialTheme.shapes.medium)
             .semantics { contentDescription = "Terms of Service. Scroll to the end to continue." },
         factory = { ctx ->
             WebView(ctx).apply {
                 settings.javaScriptEnabled = false
+                settings.textZoom = zoom
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
                 setBackgroundColor(AndroidColor.TRANSPARENT)
@@ -71,6 +73,7 @@ internal fun TermsReader(onReachedEnd: () -> Unit, modifier: Modifier = Modifier
             }
         },
         update = { view ->
+            if (view.settings.textZoom != zoom) view.settings.textZoom = zoom
             if (view.tag != html) {
                 view.tag = html
                 view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
