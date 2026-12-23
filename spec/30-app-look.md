@@ -932,8 +932,9 @@ this round names them so each can be tested. Defaults chosen by the product owne
   or Update food, the saved-food page), Profile's form sections, Settings' group titles,
   chip group titles (Allergies, Avoided foods, Meals I plan, Strength training, Glass
   size), the chat's date separators, the review sheet and food editor titles, the meal plan
-  card title, and Usage and Credits section titles. A saved food's page header carries the
-  food's name ("Saved food" when it has none), never an empty title. *(device check)*
+  card title, and Usage section titles. On a saved food's page the food's name ("Saved food"
+  when it has none) is the heading; the header beside Back draws and reads no empty title.
+  *(device check)*
 - LK-86 **Large text never hides an action.** At 200% font size on a 360 x 640dp screen:
   each onboarding step's content scrolls while its actions stay pinned at the bottom; the
   sign-in gate states (account deletion, rebind, waitlist) scroll; the chat's "Check
@@ -966,27 +967,28 @@ this round names them so each can be tested. Defaults chosen by the product owne
   - **Discard** on My Foods' Unfinished food card asks **Discard this draft?** first, as
     the draft page already does.
   - **Discard** on a failed chat reply asks **Delete this message and its photos?** first.
-  - Removing an item in the meal plan's item editor shows a snackbar "Removed <item>" with
-    **Undo**, which uses the MP-77 undo level. Default: the snackbar shows for the Material
-    short duration.
+  - Removing an item in the meal plan's item editor shows "Removed <item>" with **Undo** in
+    the plan's notice line under the meal (the preview uses its short toast), and Undo uses
+    the MP-77 undo level. Default: the line stays until the next plan change.
   - The confirm action is in the `danger` colour for Leave (onboarding), Disconnect (Drive),
     Clear plan and Remove entry (chat delete), as UC-17 asks.
 - LK-92 **Dates and times read the way the phone does.** Delete and sync dialogs, the
   proposal delete dialog and the review sheet show a food day as "EEE, d MMM" (the
   Dashboard's format), never as "2026-12-23". Clock times on drink cards, Dashboard drink
-  sources and the Usage history follow the phone's 12 or 24-hour setting. Credits and
+  sources, Food log rows and the Usage history follow the phone's 12 or 24-hour setting;
+  typed time fields keep HH:mm until LK-Q1 is decided. Credits and
   voucher times that are set on India time keep showing "IST" (HA rules). *(test: the
   formatter for 12 and 24-hour settings and the day format)*
 - LK-93 **A step that is already done says Continue.** On onboarding's Credits step (ON-08),
   when the synced balance is above 0, the primary action is **Continue**, which marks the
   step done, and **Redeem voucher** becomes a secondary action. With no credits, the step is
   unchanged. *(test: balance above 0 marks the step done, not skipped)*
-- LK-94 **Empty states teach (UC-18 met).** Usage with no AI requests shows only the UC-18
-  line and hides the empty chart and "Where credits went". The Dashboard steps card with no
+- LK-94 **Empty states teach (UC-18 met).** Usage with no AI requests in the period hides
+  the empty chart and "Where credits went" and keeps UL's "No AI requests in this period."
+  with "They appear here after you chat." under it. The Dashboard steps card with no
   data says "No steps recorded yet today." A My Foods search with no match says "No saved
   food matches “<query>”. Tap + to add it." An empty drink day shows only the UC-18 drinks
-  line, not a second "0 mL" line. Choosing a saved food with none saved shows the UC-18
-  saved-food line. *(test: the strings shown)*
+  line, not a second "0 mL" line. *(test: the strings shown)*
 - LK-95 **Selected is shown, not only tinted (UC-16 met).** A dropdown's open menu shows a
   check mark beside the current option. The Dashboard period control's selected segment has
   a 1.5dp `accent` border as well as its fill. *(device check)*

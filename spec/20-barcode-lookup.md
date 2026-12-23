@@ -97,7 +97,7 @@ CF-11).
     unambiguous), meal type and date/time (defaulting to the open chat's food day,
     [spec 14](14-chat-interaction.md)), and an optional **Save to My Foods** switch (off
     when already saved). If required macros are missing from the catalog entry, let me
-    fill them in or jump to **Snap nutrition label for AI**. Confirming scales every
+    fill them in or jump to **Photograph the label** (LK-97; was "Snap nutrition label for AI"). Confirming scales every
     mapped nutrient locally by `amount / 100` and adds a local, reviewable proposal to
     the current Day Chat. The scan action does not call Claude to compose this turn and
     does not write a confirmed food-log entry or Health Connect record. **Review and save** opens the

@@ -3690,3 +3690,14 @@ the operator can overrule. "Matches the build" means the code already does it.
   the stepper then marked the step skipped although nothing was missing.
 - Decision (product owner default): **Continue** marks it done; **Redeem voucher** stays as a
   secondary action. Terms impact: none. Architecture impact: none.
+
+## 2026-12-23 LK-83..98 build clarifications (developer, product owner agreed)
+
+- LK-85: the saved-food page already shows the food's name in its body, so that name is the
+  heading and the empty header title is not drawn, instead of repeating the name beside Back.
+- LK-91: the meal plan already has a notice line under the meal with a polite live region,
+  so "Removed <item>" and Undo go there rather than a separate snackbar.
+- LK-94: UL item 6 already words an empty Usage period; the UC-18 teaching sentence is added
+  under it. The saved-food picker keeps "Save one in My Foods first.", because it has no +.
+- LK-92: Food log rows show clock times too, so they follow the same phone setting.
+- Terms impact: none. Architecture impact (ARCH-01): none.
