@@ -13,7 +13,10 @@ for (const name of ["../backend/tests/e2e/node_modules/playwright", "playwright"
 }
 
 const KEY = "ahaarly-figma-preview-v1";
-const TODAY = "2026-12-22"; // the preview's demo day
+// The preview reads "today" and "now" from the browser clock, so both are pinned: any run sees 15:00 on the
+// demo day in India, whatever the machine's date, time or TZ.
+const TODAY = "2026-12-22";
+const ZONE = "Asia/Kolkata", NOW = `${TODAY}T15:00:00+05:30`;
 
 let server, browser, url;
 test.before(async () => {
@@ -29,8 +32,9 @@ test.after(async () => { await browser?.close(); server?.kill(); });
 
 // `prepare` is a script run against the seeded state `d` before the app loads it.
 async function preview(t, prepare = "") {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 1200 }, reducedMotion: "reduce" });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 1200 }, reducedMotion: "reduce", timezoneId: ZONE });
   t.after(() => context.close());
+  await context.clock.setFixedTime(new Date(NOW));
   const page = await context.newPage();
   page.setDefaultTimeout(4000);
   const errors = [], outside = [];
