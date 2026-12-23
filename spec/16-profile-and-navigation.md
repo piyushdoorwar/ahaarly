@@ -447,8 +447,8 @@ PR-05 and the group list in PR-12; PR-11, PR-13 and PR-14 still apply to each su
   (CG-11..CG-13). Fixed is the existing field; Automatic shows today's worked-out goal, its
   breakdown and the estimate wording. Calories then takes the full width and is no longer
   paired with Protein. The PR-16 summary shows the automatic number as "1,940 kcal (auto)".
-  Approved and built 2026-12-22: Protein per day gains its own Automatic or
-  Fixed choice ([44](44-protein-target.md) PT-12..PT-14, summary "120 g protein (auto)");
+  Amended 2026-12-23: one Automatic or Fixed choice at the top of the page covers calories and
+  protein ([44](44-protein-target.md) PT-12..PT-14, summary "120 g protein (auto)");
   Personal information gains **Strength training** (PT-01); and its Weight and Height fields
   show Health Connect readings ([41](41-calorie-goal.md) CG-23..CG-27).
 - PR-18 **One draft, one Save.** All three pages share one set of unsaved edits for the visit.

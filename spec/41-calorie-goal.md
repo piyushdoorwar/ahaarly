@@ -208,19 +208,22 @@ Missing data examples *(test)*:
 
 ## Choosing Automatic or Fixed
 
-- CG-11 **The mode.** **Profile > Daily targets** (PR-17) gets a single choice above the
-  calories value: **Automatic** or **Fixed** (a two-option segmented control, each option a 48dp
-  target, the selected one announced by TalkBack). Fixed shows the existing **Calories per day**
-  field and validation. (Spec 44 adds the same choice for protein.) The mode is part of the shared Profile draft and is saved by **Save
-  changes** (PR-18). Protein, fluids and steps targets are unchanged and stay typed. Calories
-  and protein are no longer a side-by-side pair (PR-13); calories takes the full width. *(test)*
-- CG-12 **Defaults.** A new install starts on **Automatic** (onboarding asks for no targets,
-  ON-05). An existing install or a restored backup with a calorie target already set starts on
-  **Fixed** with that number unchanged; one with no calorie target starts on Automatic. The app
-  never switches an existing user's mode or changes their number by itself, and shows no prompt
-  about it; the choice is visible in Daily targets. Switching Automatic to Fixed fills the
-  field with the last Fixed number if there is one, otherwise today's automatic goal, or
-  leaves it empty when there is neither; the value stays editable.
+- CG-11 **The mode.** **Profile > Daily targets** (PR-17) has one choice at the top of the page,
+  **Automatic** or **Fixed** (a two-option segmented control, each option a 48dp target, the
+  selected one announced by TalkBack as "Calories and protein"). It covers calories and protein
+  together (PT-12). Fixed shows the existing **Calories per day** and **Protein per day** fields
+  and validation. The mode is part of the shared Profile draft and is saved by **Save changes**
+  (PR-18). Fluids and steps targets are unchanged and stay typed. Calories and protein are no
+  longer a side-by-side pair (PR-13); each takes the full width. *(test)*
+- CG-12 **Defaults.** **Automatic** is the default wherever it can work. A user has chosen when
+  the stored calorie and protein modes are both present and the same; that choice is kept.
+  Otherwise (nothing chosen, or the two differ) the app uses **Fixed** if a calorie or protein
+  number is typed and **Automatic** if neither is, and, as soon as both automatic targets can be
+  worked out (Profile details and Health Connect readings together), it switches to
+  **Automatic** by itself and stores that choice. A new install therefore starts Automatic.
+  Typed numbers are kept. No prompt. Switching Automatic to Fixed fills each field with its
+  last Fixed number if there is one, otherwise today's automatic value, or leaves it empty when
+  there is neither; the values stay editable.
   *(test)*
 - CG-13 **The Automatic section.** With Automatic selected, Daily targets shows, as plain
   read-only text (PR-13 convention), a summary card and, behind one button, the working. The

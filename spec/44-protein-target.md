@@ -15,8 +15,8 @@ and I can still use my own number."
 
 ## Fixed by the operator (2026-12-22)
 
-1. Its own **Automatic** or **Fixed** choice, independent of the calorie choice. Worked out on
-   the phone once per food day. A user with a typed protein target stays Fixed. Adults 18 and
+1. One **Automatic** or **Fixed** choice shared with calories (2026-12-23). Worked out on
+   the phone once per food day. Automatic by default once it can be worked out (PT-13). Adults 18 and
    over only. Labelled an estimate, with the advice to use Fixed for kidney disease or
    pregnancy.
 2. One optional Profile question: strength training none, 1 day, or 2 or more days a week.
@@ -168,15 +168,12 @@ year in Personal information."
 
 ## Choosing Automatic or Fixed
 
-- PT-12 **The mode.** **Daily targets** shows the same two-option control as calories (CG-11)
-  above **Protein per day**, with its own accessible name ("Protein target: Automatic or
-  Fixed"). The two choices are independent. Fixed shows the existing field and validation.
-  Saved by **Save changes**. *(test: all four combinations)*
-- PT-13 **Defaults and upgrade.** A new install starts **Automatic**. On upgrade, or on restore
-  of a backup without a protein mode, a user with a protein target set is **Fixed** with the
-  number unchanged and one without is **Automatic** (**Default**, as CG-12). No prompt.
-  Switching to Fixed fills the field with the last Fixed number, otherwise today's automatic
-  target (the low end), otherwise empty. *(test)*
+- PT-12 **The mode.** Protein has no control of its own: the one **Automatic** or **Fixed** choice
+  at the top of **Daily targets** (CG-11) covers calories and protein together. Fixed shows the
+  existing field and validation. Saved by **Save changes**. *(test: both modes)*
+- PT-13 **Defaults and upgrade.** As CG-12: one choice for both, Automatic whenever both targets
+  can be worked out and the user has not chosen. Switching to Fixed fills the field with the last
+  Fixed number, otherwise today's automatic target (the low end), otherwise empty. *(test)*
 - PT-14 **The Automatic section**, under the pattern of CG-13. Card: "Today's protein target",
   the number large ("120 g"), "Range 120 to 165 g" only when there is one, "Worked out from
   your profile and recent activity". Below it the info button **How it is worked out**

@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-23 One Automatic or Fixed choice for calories and protein
+
+- **The operator replaced the two controls with one** on Daily targets: everything automatic or
+  everything fixed, and Automatic by default when everything needed is available, including for
+  someone who had typed numbers but never chose a mode.
+- Why: cleaner; only the operator uses the app today, so no special handling of old mixed
+  settings beyond the default rule. Supersedes the independent protein choice of 2026-12-22.
+- Terms impact: none (no new data, output or flow). Architecture impact (ARCH-01): none.
+
 ## 2026-12-23 Lawyer review of Terms and Privacy moves to before open testing
 
 - **The operator decided that a lawyer reviews the whole Terms and Privacy Policy before
