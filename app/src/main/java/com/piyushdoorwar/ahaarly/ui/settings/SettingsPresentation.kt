@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -63,7 +64,7 @@ internal fun SettingsInfoNote(text: String) {
 internal fun SettingsHeadingText(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
     CompactInfoGroup(modifier) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = colors.ink)
         if (subtitle != null) Text(subtitle, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
     }
 }

@@ -145,12 +145,12 @@ private fun LabelInsightSheet(name: String, basis: String, result: InsightResult
             .padding(horizontal = AhaarlySpacing.xl, vertical = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             InsightPill("Experimental", "neutral")
             if (methodology) {
-                Text("Warnings use strict limits; positive labels and trans fat use inclusive limits. A printed serving over 100 g or 150 ml can also trigger a warning.", color = colors.body)
+                Text("Warnings use strict limits; positive labels and trans fat use inclusive limits. A printed serving over 100 g or 150 mL can also trigger a warning.", color = colors.body)
                 LabelInsights.thresholds().forEach { rule ->
                     val comparison = if (rule.inclusive) "≥" else ">"
                     Column {
                         Text(rule.label, style = MaterialTheme.typography.titleSmall)
-                        Text("Per 100 g: $comparison ${amount(rule.food)} ${rule.unit} · Per 100 ml: $comparison ${amount(rule.drink)} ${rule.unit}", color = colors.body)
+                        Text("Per 100 g: $comparison ${amount(rule.food)} ${rule.unit} · Per 100 mL: $comparison ${amount(rule.drink)} ${rule.unit}", color = colors.body)
                         if (rule.foodPortion != null && rule.drinkPortion != null)
                             Text("Large serving: > ${amount(rule.foodPortion)} ${rule.unit} (food) · > ${amount(rule.drinkPortion)} ${rule.unit} (drink)", color = colors.muted)
                     }
@@ -250,7 +250,7 @@ private fun NutritionInsightSheet(name: String, basis: String, result: InsightV2
                     val comparator = when (rule.comparison) { "gte" -> "≥"; "lte" -> "≤"; else -> ">" }
                     Column {
                         Text(rule.label, style = MaterialTheme.typography.titleSmall)
-                        Text("Per 100 g: $comparator ${amount(rule.food)} ${rule.unit} · Per 100 ml: $comparator ${amount(rule.drink)} ${rule.unit}", color = colors.body)
+                        Text("Per 100 g: $comparator ${amount(rule.food)} ${rule.unit} · Per 100 mL: $comparator ${amount(rule.drink)} ${rule.unit}", color = colors.body)
                         if (rule.foodPortion != null && rule.drinkPortion != null)
                             Text("Large serving: > ${amount(rule.foodPortion)} ${rule.unit} (food) · > ${amount(rule.drinkPortion)} ${rule.unit} (drink)", color = colors.muted)
                         rule.energyMaxPercent?.let { Text("Also ≤ ${amount(it)}% of energy", color = colors.body) }

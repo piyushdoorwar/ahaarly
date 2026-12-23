@@ -270,7 +270,9 @@ internal fun DeleteLogDialog(
             }
         },
         confirmButton = { TextButton(enabled = enabled && (removal?.canConfirm ?: true), onClick = onConfirm) {
-            Text(if (removing) "Removing…" else if (removal?.error != null && removal.canConfirm) "Retry" else "Remove entry")
+            // LK-91 / UC-17: the confirming action is in the danger colour.
+            Text(if (removing) "Removing…" else if (removal?.error != null && removal.canConfirm) "Retry" else "Remove entry",
+                color = LocalAhaarlyColors.current.danger)
         } },
         dismissButton = { TextButton(enabled = !removing, onClick = onDismiss) { Text("Cancel") } })
 }

@@ -30,6 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -196,7 +197,8 @@ fun ProfileScreen(
         calorieMode = chosenMode ?: saved.calorieMode, weightKg = weightTyped.value, heightCm = heightTyped.value,
         weightSavedAt = RETYPED_MEASURE.takeIf { weightTyped.retyped }, heightSavedAt = RETYPED_MEASURE.takeIf { heightTyped.retyped },
         proteinMode = chosenMode ?: saved.proteinMode, strength = strength)
-    val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
+    // LK-90: Next moves to the following field; the last target field says Done.
+    val numbers = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Next)
     // CG-13: the Automatic section follows the values on screen, with today's Health Connect readings.
     val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
     val goalReadings by vm.goalReadings.collectAsStateWithLifecycle()
@@ -390,7 +392,7 @@ fun ProfileScreen(
                     key to label.replaceFirstChar(Char::uppercase)
                 }, enabled = !action.busy) { goal = it }
                 // PT-01: one optional question; tapping the selected answer clears it.
-                Text("Strength training", style = MaterialTheme.typography.titleSmall)
+                Text("Strength training", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     ProteinGoal.STRENGTH.forEach { (key, label) ->
                         AhaarlyFilterChip(selected = strength == key, onClick = { strength = key.takeUnless { it == strength } },
@@ -445,18 +447,23 @@ fun ProfileScreen(
                     } else {
                         OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Calories per day") },
                             singleLine = true, keyboardOptions = numbers, isError = caloriesInvalid, enabled = !action.busy,
-                            colors = fieldColors, suffix = { Text("kcal") })
+                            colors = fieldColors, suffix = { Text("kcal") },
+                            supportingText = if (caloriesInvalid) ({ Text(CALORIES_TARGET_ERROR) }) else null)
                         OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Protein per day") },
                             singleLine = true, keyboardOptions = numbers, isError = proteinInvalid, enabled = !action.busy,
-                            colors = fieldColors, suffix = { Text("g") })
+                            colors = fieldColors, suffix = { Text("g") },
+                            supportingText = if (proteinInvalid) ({ Text(PROTEIN_TARGET_ERROR) }) else null)
                     }
                     OutlinedTextField(fluids, { fluids = it }, Modifier.fillMaxWidth(), label = { Text("Fluids per day") },
                         singleLine = true, keyboardOptions = numbers, isError = fluidsInvalid, enabled = !action.busy,
-                        colors = fieldColors, suffix = { Text("mL") })
+                        colors = fieldColors, suffix = { Text("mL") },
+                        supportingText = if (fluidsInvalid) ({ Text(FLUIDS_TARGET_ERROR) }) else null)
                     OutlinedTextField(steps, { steps = it }, Modifier.fillMaxWidth(), label = { Text("Steps per day") },
-                        singleLine = true, keyboardOptions = numbers, isError = stepsInvalid, enabled = !action.busy, colors = fieldColors)
+                        singleLine = true, keyboardOptions = numbers.copy(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                        isError = stepsInvalid, enabled = !action.busy, colors = fieldColors,
+                        supportingText = if (stepsInvalid) ({ Text(STEPS_TARGET_ERROR) }) else null)
                     // PR-17 / ST-20: glass size for quick drink entries, saved with the other targets.
-                    Text("Glass size for quick drink entries", style = MaterialTheme.typography.titleSmall)
+                    Text("Glass size for quick drink entries", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         listOf(200.0, 250.0, 300.0).forEach { size ->
                             AhaarlyFilterChip(selected = glassParsed == size, onClick = { glass = glassText(size) }, enabled = !action.busy,
@@ -564,7 +571,7 @@ internal fun ProfileDiscardDialog(onKeepEditing: () -> Unit, onDiscard: () -> Un
 @Composable
 private fun ProfileFormSection(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         content()
     }
 }

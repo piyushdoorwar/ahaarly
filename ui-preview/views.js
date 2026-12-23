@@ -1013,7 +1013,8 @@ const Ahaarly = (() => {
       m.unanswered && running !== m && col(
         t(failureCopy[m.failure] || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
         row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
-          button("Discard", busy ? null : ["discardReply", index, editor], "text"),
+          // LK-91: discarding a failed reply deletes the message and its photos, so it asks first.
+          button("Discard", busy ? null : open("discardFailedReply", { index, editor }), "text"),
           ["auth", "no_credits"].includes(m.failure) && button("Open Credits", busy ? null : go("credits"), "text"))),
       m.proposal && estimate(m.proposal, index, busy, s),
       m.choice && choiceCard(m.choice, index, busy, editor),
@@ -1143,7 +1144,8 @@ const Ahaarly = (() => {
         dashcard(dateLabel(date), "drink", row("nowrap dashboard-card-tools",
           sx.syncDrinks && icon("refresh", "Sync existing drinks", open("syncDrinks"), true),
           icon("add", "Add drink", open("editDrink", { date }), true)), !local.length && !external && note("No drinks logged. Tap + to add one."),
-          note(number(sum(local.filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly")),
+          // LK-94: an empty day shows only the UC-18 line.
+          (local.length || external) && note(number(sum(local.filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly")),
         local.map(d => drinkCard(d, s, sx)),
         external && node("drinkCard", { external: true, title: "Health Connect", amount: "250", time: "10:00", chips: ["From Health Connect"],
           description: "Health Connect, 250 millilitres, 10:00, from Health Connect" }),
@@ -1202,7 +1204,7 @@ const Ahaarly = (() => {
             : icon("refresh", "Refresh steps", !checking && sx.steps && ui.mode !== "health-unavailable" ? ["refreshSteps"] : null, true)),
           node("structured",{className:"steps-feedback-slot"},[
             ui.stepsRefreshing?node("status",{text:"Refreshing steps…",state:"running",live:true}):stepRead.detail&&node("status",{text:stepRead.detail,state:stepRead.failed?"failed":"waiting",live:true})
-          ]), stat(steps, "No step data"))
+          ]), stat(steps, "No steps recorded yet today."))
       ]
     ], { ...opts, className:"dashboard-screen" + (week ? " dashboard-week" : ""), band: "Nutrition, hydration and activity",
       // PR-19: Daily targets opens on the Dashboard tab; the Dashboard never edits a target itself.
@@ -1543,9 +1545,9 @@ const Ahaarly = (() => {
             s.foodSaveRecovery.error && t(s.foodSaveRecovery.error, "bodyMedium", "warning"),
             row("", button("Check save", open("foodSaveRecovery"), "text"), button("Discard review", open("discardFoodSaveRecovery"), "danger"))),
           s.foodSession && card(t("Unfinished food", "title"), t(s.foodSession.draft?.name || "A food you were adding with AI", "bodyMedium", "muted"),
-            row("", button("Resume", ["resumeFoodChat"], "text"), button("Discard", ["discardFoodSession"], "danger"))),
+            row("", button("Resume", ["resumeFoodChat"], "text"), button("Discard", open("discardFoodSession"), "danger"))),
           node("filter", { key: "query" }, [
-            foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }),sx)) : search ? t("No matching foods.", "bodyMedium", "muted")
+            foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }),sx)) : search ? t("No saved food matches \u201c" + (ui.query || "").trim() + "\u201d. Tap + to add it.", "bodyMedium", "muted")
               : node("emptyState", { kind: "my-foods", text: "No saved foods yet. Tap + to add one." })
           ])
         ], { back, className: "my-foods", band: "Find and manage your saved foods", actions: [
@@ -1596,7 +1598,7 @@ const Ahaarly = (() => {
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
           link("Permissions", "Health Connect, camera and microphone", go("permissions"), "", "privacy"),
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
-          link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
+          link("Usage", "AI requests and credits used", go("usage"), "", "dashboard")
         ])),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui)),
         section("Packaged foods", preferenceSwitch("savePackagedFoods",sx,ui),preferenceSwitch("showLabelInsights", sx, ui)),
@@ -1650,7 +1652,7 @@ const Ahaarly = (() => {
             t("Expires " + (lot.expiresAt ? IST_DATE.format(new Date(lot.expiresAt)) : "15 Jan 2027"), "bodyMedium", "muted")),
             t((lot.remainingMicro / 1e6).toFixed(2) + " credits", "bodyMedium", "muted")))
             : t(summary ? "No credits left. Redeem a voucher to add some." : "Refresh to load your credit lots.", "bodyMedium", "muted")),
-        link("Usage", "AI requests and token use", go("usage"), "", "dashboard")
+        link("Usage", "AI requests and credits used", go("usage"), "", "dashboard")
       ], {...opts, className:"settings-subpage", actions: [
         // UC-01 / UC-07: refresh is a header action, not a button in the balance card.
         // HA-70c: the icon keeps its slot and spins while refreshing; no text is added.
@@ -1896,14 +1898,16 @@ const Ahaarly = (() => {
             s.calls.length>0&&icon("more","Usage options",ui.busy?null:open("usageOptions"),true)]),
           t([calls.length ? requests : "", balance ? "Balance " + Math.floor(balance.balanceMicro/1e6) + " credits" : ""].filter(Boolean).join(" · "),"bodyMedium","muted"),
           uncreditedCalls>0&&t(uncreditedCalls+(uncreditedCalls===1?" request is":" requests are")+" still being counted.","label","muted")),
-          col(compactGroup(t(hourly ? "Credits per hour" : "Credits per day", "title"),
+          // LK-94: an empty period shows no empty chart or breakdown.
+          calls.length>0&&col(compactGroup(t(hourly ? "Credits per hour" : "Credits per day", "title"),
             t(shown ? shown[1] + " · " + formatCredits(shown[2]) + " credits" + (selected ? "" : " (peak)") : "No usage yet", "bodyMedium", "muted")),
             node("bars", { items: buckets, selected: selected?.[0], action: "usageBar", compact: true }),
             row("between", t(buckets[0][1], "label", "muted"), t(buckets.at(-1)[1], "label", "muted"))),
-          node("structured",{className:"usage-feature-mix"},[t("Where credits went","title"),
+          calls.length>0&&node("structured",{className:"usage-feature-mix"},[t("Where credits went","title"),
             {...meter(...features.map((part,i)=>[part.value,"series"+(i+1)]).filter(([value])=>value>0)),segmented:true,decorative:true},
             features.map((part,i)=>node("usageSwatch",{label:part.label,color:"series"+(i+1),value:formatCredits(part.value),share:(totalCreditsMicro?Math.round(part.value/totalCreditsMicro*100):0)+"%"}))]),
           !calls.length&&t("No AI requests in this period.","bodyMedium","muted"),
+          !calls.length&&t("They appear here after you chat.","label","muted"),
           calls.length>0&&disclosure("Request history",ui,"usageCalls",daysWithCalls.map(day => col(t(day === today ? "Today" : dateLabel(day), "label", "muted"),
             calls.filter(c => c.date === day).map((c, index) => col(index > 0 && node("rule"),
               row("between", t(c.time + " · " + usageFeature(c.feature)),
@@ -2308,10 +2312,10 @@ const Ahaarly = (() => {
       }
       case "labelMethodology": {
         if(s.settings.showLabelInsights===false)return null;
-        if(data.ruleset==="LI-2026-2")return modal("How these are worked out",[insightPill("Experimental","neutral"),t("Food and drink use verified classification. Missing values are not zero. Protein uses a fixed 54 g adult reference."),I.definitionV2.rules.map(r=>col(t(r.label,"titleSmall"),t("Per 100 g: "+({gt:">",gte:"≥",lte:"≤"}[r.comparison])+" "+r.food+" "+(r.id==="high_salt"?"mg sodium":r.unit)+" · Per 100 ml: "+({gt:">",gte:"≥",lte:"≤"}[r.comparison])+" "+r.drink+" "+(r.id==="high_salt"?"mg sodium":r.unit)),r.energyMaxPercent!=null&&t("Also ≤ "+r.energyMaxPercent+"% of energy"),t(r.source,"label","muted"))),t("Ruleset: LI-2026-2","label","muted"),t(insightNote,"bodyMedium","muted"),button("Terms of Service",open("terms"),"text"),button("Back to labels",["close"],"text")],"sheet");
+        if(data.ruleset==="LI-2026-2")return modal("How these are worked out",[insightPill("Experimental","neutral"),t("Food and drink use verified classification. Missing values are not zero. Protein uses a fixed 54 g adult reference."),I.definitionV2.rules.map(r=>col(t(r.label,"titleSmall"),t("Per 100 g: "+({gt:">",gte:"≥",lte:"≤"}[r.comparison])+" "+r.food+" "+(r.id==="high_salt"?"mg sodium":r.unit)+" · Per 100 mL: "+({gt:">",gte:"≥",lte:"≤"}[r.comparison])+" "+r.drink+" "+(r.id==="high_salt"?"mg sodium":r.unit)),r.energyMaxPercent!=null&&t("Also ≤ "+r.energyMaxPercent+"% of energy"),t(r.source,"label","muted"))),t("Ruleset: LI-2026-2","label","muted"),t(insightNote,"bodyMedium","muted"),button("Terms of Service",open("terms"),"text"),button("Back to labels",["close"],"text")],"sheet");
         return modal("How these are worked out",[insightPill("Experimental","neutral"),
-          t("Warnings use strict limits; positive labels and trans fat use inclusive limits. A printed serving over 100 g or 150 ml can also trigger a warning."),
-          I.definition.rules.map(r=>col(t(r.label,"titleSmall"),t("Per 100 g: "+(r.inclusive?"≥":">")+" "+r.food+" "+r.unit+" · Per 100 ml: "+(r.inclusive?"≥":">")+" "+r.drink+" "+r.unit),
+          t("Warnings use strict limits; positive labels and trans fat use inclusive limits. A printed serving over 100 g or 150 mL can also trigger a warning."),
+          I.definition.rules.map(r=>col(t(r.label,"titleSmall"),t("Per 100 g: "+(r.inclusive?"≥":">")+" "+r.food+" "+r.unit+" · Per 100 mL: "+(r.inclusive?"≥":">")+" "+r.drink+" "+r.unit),
             r.foodPortion!=null&&t("Large serving: > "+r.foodPortion+" "+r.unit+" (food) · > "+r.drinkPortion+" "+r.unit+" (drink)","bodyMedium","muted"),t(r.source,"label","muted"))),
           t("Salt is calculated from sodium. Missing figures are not inferred."),t("Ruleset: "+I.definition.ruleset,"label","muted"),t(insightNote,"bodyMedium","muted"),button("Terms of Service",open("terms"),"text"),button("Back to labels",["close"],"text")],"sheet");
       }
@@ -2378,7 +2382,7 @@ const Ahaarly = (() => {
         ],"sheet");
         if (data.equivalentFor) return modal("Edit saved food", [
           t(f.name, "title"), t("Reference portion: " + portion(f), "label", "muted"),
-          row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
+          row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("Equivalent unit (g or mL)", "equivalentUnit", f.equivalentUnit)),
           save
         ], "sheet");
         return modal(data.compare ? "Update saved food" : data.id ? "Edit saved food" : data.barcode && data.origin === "day" ? "Packaged food details" : "Save to My Foods", [
@@ -2402,7 +2406,7 @@ const Ahaarly = (() => {
           [["Food name","name"],["Brand","brand"],["Product size","size"]].filter(([, key]) => !data.capture || String(source?.[key] ?? "").trim())
             .map(([label, key]) => field(label, key, f[key])),
           field("Aliases, separated by commas", "aliases", f.aliases), row("split", editAmount("Portion", f.amount), field("Unit", "unit", f.unit)),
-          row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
+          row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("Equivalent unit (g or mL)", "equivalentUnit", f.equivalentUnit)),
           // MF-19: Not set shows as Off; the switch needs a volume portion to have any effect.
           toggle("Count in hydration when logged", f.countsInHydration === true, ["setFluidAttr", f.countsInHydration !== true],
             /^(ml|l)$/i.test(f.unit || "") || (Number(f.equivalent) > 0 && /^ml$/i.test(f.equivalentUnit || "")) ? "" : "Needs a portion in mL or L, or a volume equivalent"),
@@ -2423,7 +2427,7 @@ const Ahaarly = (() => {
           feedback.detail && node("status",{text:feedback.detail,state:feedback.pending ? "running" : "failed",live:true}),
           row("end", button("Back to review",feedback.enabled ? ["close"] : null,"text"),
             !data.seed && button("Save to My Foods only",action(feedback.localChoice),"text"),
-            feedback.canShare && button(data.seed ? "Submit draft" : "OK",action(data.seed ? "seed" : "share")))
+            feedback.canShare && button(data.seed ? "Submit draft" : "Save and share",action(data.seed ? "seed" : "share")))
         ]);
       }
       case "seedAlreadyListed": return modal("Already in the catalog", [
@@ -2461,6 +2465,11 @@ const Ahaarly = (() => {
       }
       case "clearPlan": return modal("Clear your meal plan?", [t("This empties every meal in the plan. Food you already logged stays."),
         row("end", button("Keep plan", ["close"], "text"), button("Clear plan", ["planClear"], "danger"))]);
+      case "discardFailedReply": return modal("Delete this message and its photos?", [
+        row("end", button("Keep", ["close"], "text"), button("Delete", ["discardReply", data.index, data.editor], "danger"))]);
+      // LK-91: the Unfinished food card asks before it discards.
+      case "discardFoodSession": return modal("Discard this draft?", [t("This clears the temporary conversation and its photos."),
+        row("end", button("Keep", ["close"], "text"), button("Discard", ["discardFoodSession"], "danger"))]);
       case "discardDraft": return modal("Discard this draft?", [t("This clears the temporary conversation and its photos."),
         row("end", button("Keep editing", ["close"], "text"), button("Discard", ui.busy ? null : ["leaveFoodChat"], "danger"))]);
       // Same as the app: a share kind asks for consent before the Health Connect permission.

@@ -44,14 +44,18 @@ internal fun MealType.icon(): Int = when (this) {
     MealType.UNKNOWN -> AppIcons.mealUnknown
 }
 
+internal const val FOOD_SOURCE_MY_FOODS = "From My Foods"
+internal const val FOOD_SOURCE_BARCODE = "From a barcode scan"
+
 @Composable
 internal fun FoodSourceIcon(entry: FoodEntry) {
-    val icon = when (entry.source) {
-        "my_food" -> AppIcons.savedFood
-        "barcode" -> AppIcons.packagedFood
+    val (icon, spoken) = when (entry.source) {
+        "my_food" -> AppIcons.savedFood to FOOD_SOURCE_MY_FOODS
+        "barcode" -> AppIcons.packagedFood to FOOD_SOURCE_BARCODE
         else -> return
     }
-    Icon(painterResource(icon), null, Modifier.size(16.dp), tint = LocalAhaarlyColors.current.muted)
+    // LK-88: the icon carries meaning, so it is read.
+    Icon(painterResource(icon), spoken, Modifier.size(16.dp), tint = LocalAhaarlyColors.current.muted)
 }
 
 @Composable
@@ -80,10 +84,13 @@ internal fun ActivityStatusLine(
     status: ActivityStatus,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodySmall,
+    live: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     val tint = if (status == ActivityStatus.FAILED) colors.warning else colors.muted
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+    // LK-84: a status that appears or changes on its own is read once, politely.
+    Row(if (live) modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite } else modifier,
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
         StateIcon(status, Modifier.size(16.dp)) { state ->
             val glyphTint = if (state == ActivityStatus.FAILED) colors.warning else colors.muted
             if (state == ActivityStatus.RUNNING) ActivityProgress(Modifier.size(16.dp), glyphTint)

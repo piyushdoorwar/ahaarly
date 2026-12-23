@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.piyushdoorwar.ahaarly.ui.components.AppClock.is24Hour = android.text.format.DateFormat.is24HourFormat(this)
         enableEdgeToEdge()
         // ST-27 / SEC-03: hidden until the stored preference is read, then it follows the switch.
         setRecentsScreenshotEnabled(RecentsPreview.screenshotEnabled(RecentsPreview.HIDE_BY_DEFAULT))
@@ -817,6 +818,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.piyushdoorwar.ahaarly.ui.components.AppClock.is24Hour = android.text.format.DateFormat.is24HourFormat(this)
         lifecycleScope.launch { dashboard.checkConnection() }
         auth.onResume()
         checkWaitlistWithActivity()

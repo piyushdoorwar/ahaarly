@@ -38,6 +38,9 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal data class PlanReviewTarget(val chatId: String, val messageId: String)
 
+/** LK-91: the line shown after an item is removed. */
+internal fun removedNotice(name: String): String = "Removed ${name.trim().ifEmpty { "item" }}"
+
 internal data class MealPlanUi(
     val busy: Boolean = false,
     val error: String? = null,
@@ -46,6 +49,8 @@ internal data class MealPlanUi(
     val notice: String? = null,
     val review: PlanReviewTarget? = null,
     val adding: Boolean = false,
+    /** LK-91: the notice after a removal offers Undo, which spends the MP-77 level. */
+    val undoRemoval: Boolean = false,
 )
 
 /** MP-60..66: one fixed plan edited by a small planner chat, plus Add to today's log without AI. */
@@ -80,7 +85,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun run(request: String) {
         lastRequest = request
-        _ui.update { it.copy(busy = true, error = null, updated = emptySet(), notice = null) }
+        _ui.update { it.copy(busy = true, error = null, updated = emptySet(), notice = null, undoRemoval = false) }
         var sessionToken: String? = null
         try {
             val session = container.sessions.useSaved()
@@ -143,14 +148,14 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.busy || _ui.value.adding) return
         viewModelScope.launch {
             store.update { it.cleared() }
-            _ui.update { it.copy(updated = emptySet(), error = null, notice = "Plan cleared") }
+            _ui.update { it.copy(updated = emptySet(), error = null, notice = "Plan cleared", undoRemoval = false) }
         }
     }
 
     /** MP-65: no Claude call; a message and an editable proposal are added to today's chat. */
     fun addToLog(slot: String) {
         if (_ui.value.busy || _ui.value.adding || slotStates.value[slot] != PlanMealState.AVAILABLE) return
-        _ui.update { it.copy(adding = true, notice = null, review = null) }
+        _ui.update { it.copy(adding = true, notice = null, review = null, undoRemoval = false) }
         viewModelScope.launch {
             try {
                 val meal = store.current().meal(slot) ?: return@launch
@@ -162,7 +167,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
                     notice = if (message == null) "This meal already has a review or is logged." else "Added to today's chat. Review and save."
                 ) }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { _ui.update { it.copy(notice = "Couldn't add the meal. Try again.") } }
+            catch (_: Exception) { _ui.update { it.copy(notice = "Couldn't add the meal. Try again.", undoRemoval = false) } }
             finally { _ui.update { it.copy(adding = false) } }
         }
     }
@@ -170,19 +175,22 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
     /** MP-76: portion text and amount, no Claude call and no credits. */
     fun editItem(slot: String, index: Int, portion: String, scale: Double) {
         if (_ui.value.busy || _ui.value.adding) return
-        viewModelScope.launch { store.update { it.editItem(slot, index, portion, scale) }; _ui.update { it.copy(updated = emptySet(), notice = null) } }
+        viewModelScope.launch { store.update { it.editItem(slot, index, portion, scale) }; _ui.update { it.copy(updated = emptySet(), notice = null, undoRemoval = false) } }
     }
 
-    fun removeItem(slot: String, index: Int) {
+    fun removeItem(slot: String, index: Int, name: String) {
         if (_ui.value.busy || _ui.value.adding) return
-        viewModelScope.launch { store.update { it.removeItem(slot, index) }; _ui.update { it.copy(updated = emptySet(), notice = null) } }
+        viewModelScope.launch {
+            store.update { it.removeItem(slot, index) }
+            _ui.update { it.copy(updated = emptySet(), notice = removedNotice(name), undoRemoval = true) }
+        }
     }
 
     /** MP-77: restore the plan before the last change. */
     fun undo() {
         if (_ui.value.busy || _ui.value.adding) return
-        viewModelScope.launch { store.update { it.undone() }; _ui.update { it.copy(updated = emptySet(), error = null, notice = "Last change undone") } }
+        viewModelScope.launch { store.update { it.undone() }; _ui.update { it.copy(updated = emptySet(), error = null, notice = "Last change undone", undoRemoval = false) } }
     }
 
-    fun noticeShown() = _ui.update { it.copy(notice = null, review = null) }
+    fun noticeShown() = _ui.update { it.copy(notice = null, review = null, undoRemoval = false) }
 }

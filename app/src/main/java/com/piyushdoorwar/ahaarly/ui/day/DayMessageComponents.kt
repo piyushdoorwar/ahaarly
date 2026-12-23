@@ -282,11 +282,11 @@ internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
             StatusToReply(streaming) { reply ->
                 if (reply) StreamingReply(readableMarkdown(action.replyText))
                 else ActivityStatusLine(action.status ?: "Working on your request…", ActivityStatus.RUNNING,
-                    style = MaterialTheme.typography.bodyMedium)
+                    style = MaterialTheme.typography.bodyMedium, live = true)
             }
         } else {
             action.labelHint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.body) }
-            action.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED, style = MaterialTheme.typography.bodyMedium) }
+            action.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED, style = MaterialTheme.typography.bodyMedium, live = true) }
         }
     }
 }
@@ -301,21 +301,32 @@ internal fun FailedReply(
     detail: String? = null,
     stoppedText: String? = null,
 ) {
+    var confirmDiscard by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         if (reason == ReplyFailure.STOPPED) {
             Text("Stopped", style = MaterialTheme.typography.labelMedium, color = LocalAhaarlyColors.current.muted)
             stoppedText?.takeIf(String::isNotBlank)?.let { Text(it, color = LocalAhaarlyColors.current.muted) }
         } else ActivityStatusLine(ReplyFailure.message(reason), ActivityStatus.FAILED,
-            style = MaterialTheme.typography.bodyMedium)
+            style = MaterialTheme.typography.bodyMedium, live = true)
         // CL-12: shown until the app restarts, never stored.
         detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             if (ReplyFailure.canRetry(reason)) TextButton(enabled = enabled, onClick = onRetry) { Text("Retry") }
-            TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
+            TextButton(enabled = enabled, onClick = { confirmDiscard = true }) { Text("Discard") }
             if (ReplyFailure.needsCredits(reason)) TextButton(enabled = enabled, onClick = openAiSetup) { Text("Redeem voucher") }
         }
     }
+    // LK-91: discarding a failed reply deletes my message and its photos, so it asks first.
+    if (confirmDiscard) AlertDialog(
+        onDismissRequest = { confirmDiscard = false },
+        title = { Text(DISCARD_FAILED_TITLE) },
+        confirmButton = { TextButton({ confirmDiscard = false; onDiscard() }) {
+            Text("Delete", color = LocalAhaarlyColors.current.danger) } },
+        dismissButton = { TextButton({ confirmDiscard = false }) { Text("Keep") } },
+    )
 }
+
+internal const val DISCARD_FAILED_TITLE = "Delete this message and its photos?"
 
 /** Original mixed instructions are visible but never included in a product request. */
 @Composable

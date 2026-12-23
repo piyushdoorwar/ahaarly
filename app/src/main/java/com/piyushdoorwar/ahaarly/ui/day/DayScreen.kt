@@ -83,6 +83,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.CompositionLocalProvider
 import com.piyushdoorwar.ahaarly.ui.components.LocalBackgroundMotionBlocked
 import com.piyushdoorwar.ahaarly.ui.components.motionSurfaceFocused
@@ -617,10 +620,11 @@ fun DayScreen(
                                 DayBoundary.dayOf(Instant.ofEpochMilli(it.created_at), ZoneId.systemDefault())
                             }
                             if (date != prior) Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
-                                color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                                Modifier.semantics { heading() }, color = colors.muted, style = MaterialTheme.typography.labelMedium)
                             if (reported && !expanded) {
                                 Text("You reported this reply", color = colors.muted)
-                                TextButton(onClick = { expanded = true }) { Text("Show") }
+                                TextButton(onClick = { expanded = true },
+                                    modifier = Modifier.semantics { contentDescription = "Show reported reply" }) { Text("Show") }
                                 return@Column
                             }
                             if (reported) TextButton(onClick = { expanded = false }) { Text("Hide reported reply") }
@@ -895,14 +899,15 @@ fun DayScreen(
                 focusRequester = composerFocus, canStopReply = action.canStopReply,
                 creditBalance = creditBalance,
                 onViewCredits = openAiSetup,
+                textEditable = composerTextEditable(action.busy, action.canStopReply, pendingSend != null),
             )
             if (messages.isEmpty()) Row(
                 Modifier.widthIn(max = ScreenContentWidth).padding(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.s),
                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(AppIcons.info), null, Modifier.size(12.dp), tint = colors.muted)
-                Text("Check estimates before you save.", color = colors.muted, maxLines = 1, softWrap = false,
-                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+                // LK-86: wraps at large text instead of being cut.
+                Text("Check estimates before you save.", color = colors.muted, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

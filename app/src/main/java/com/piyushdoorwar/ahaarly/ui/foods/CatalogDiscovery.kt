@@ -65,6 +65,11 @@ internal fun CatalogDiscovery(
                 Text("Search approved products. Selected nutrition labels must all match.", color = colors.muted)
                 OutlinedTextField(state.query, vm::setQuery, Modifier.fillMaxWidth(),
                     label = { Text("Product, brand or barcode") }, singleLine = true,
+                    // LK-90: the keyboard's Search runs the same search as the button.
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
+                        if (!state.busy && state.opening == null) vm.submit(CatalogDiscoveryRequest(state.query.trim(), state.selected.sorted()))
+                    }),
                     colors = ahaarlyOutlinedFieldColors(), enabled = !state.busy && state.opening == null)
                 FlowRow {
                     TextButton(onClick = vm::toggleFilters, modifier = Modifier.heightIn(min = 48.dp), enabled = !state.busy && state.opening == null) {

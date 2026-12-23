@@ -17,6 +17,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,7 +100,8 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             it.cache_creation_tokens, it.cache_read_tokens, it.id, it.credits_micro) }
     }
     val summary = remember(all, period, today, zone) { UsageSummary(all, period, today, zone) }
-    val time = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) }
+    // LK-92: request times follow the phone's 12 or 24-hour setting.
+    val time = remember { com.piyushdoorwar.ahaarly.ui.components.AppClock.format }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH) }
 
     SettingsPage("Usage", onBack, groupSpacing = AhaarlySpacing.xl) {
@@ -161,10 +163,11 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        item { CreditBars(summary.buckets, period, zone) }
-        item {
+        // LK-94: an empty period shows no empty chart or breakdown.
+        if (summary.calls.isNotEmpty()) item { CreditBars(summary.buckets, period, zone) }
+        if (summary.calls.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text("Where credits went", style = MaterialTheme.typography.titleMedium)
+                Text("Where credits went", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 val swatches = listOf(colors.series1, colors.series2, colors.series3, colors.series4)
                 val parts = summary.byFeature
                 SegmentedBar(parts.mapIndexed { index, part -> swatches[index] to part.creditsMicro.toDouble() },
@@ -176,7 +179,12 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             }
         }
         if (summary.calls.isNotEmpty()) item { SettingsDisclosure("Request history", showCalls) { showCalls = !showCalls } }
-        else item { Text("No AI requests in this period.", color = colors.muted) }
+        else item {
+            Column {
+                Text("No AI requests in this period.", color = colors.muted)
+                Text(USAGE_EMPTY_HINT, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         if (showCalls) summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
             item(key = "day-$day") {
                 Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelMedium,
@@ -237,17 +245,20 @@ internal fun UsageClearCancel(onClick: () -> Unit, enabled: Boolean) {
 }
 
 /** UL-09: one-colour columns of settled credits, recessive baseline, peak labelled, tap a column to read it. */
+internal const val USAGE_EMPTY_HINT = "They appear here after you chat."
+
 @Composable
 private fun CreditBars(buckets: List<UsageBucket>, period: UsagePeriod, zone: ZoneId) {
     val colors = LocalAhaarlyColors.current
     var selected by remember(period) { mutableStateOf<Int?>(null) }
     val peak = buckets.maxOfOrNull { it.creditsMicro } ?: 0L
     val peakIndex = buckets.indexOfFirst { it.creditsMicro == peak && peak > 0 }
-    val format = DateTimeFormatter.ofPattern(if (period == UsagePeriod.TODAY) "HH:mm" else "EEE d MMM", Locale.ENGLISH)
+    val format = if (period == UsagePeriod.TODAY) com.piyushdoorwar.ahaarly.ui.components.AppClock.format
+        else DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
     fun label(index: Int) = Instant.ofEpochMilli(buckets[index].start).atZone(zone).format(format)
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         CompactInfoGroup {
-            Text(if (period == UsagePeriod.TODAY) "Credits per hour" else "Credits per day", style = MaterialTheme.typography.titleMedium)
+            Text(if (period == UsagePeriod.TODAY) "Credits per hour" else "Credits per day", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             val shown = selected ?: peakIndex.takeIf { it >= 0 }
             Text(shown?.let { "${label(it)} · ${formatCreditAmount(buckets[it].creditsMicro)} credits${if (selected == null) " (peak)" else ""}" }
                 ?: "No usage yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)

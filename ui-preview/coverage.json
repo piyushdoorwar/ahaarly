@@ -150,6 +150,8 @@
       "chooseEntry",
       "discardChanges",
       "discardDraft",
+      "discardFoodSession",
+      "discardFailedReply",
       "planOptions",
       "planItem",
       "clearPlan",

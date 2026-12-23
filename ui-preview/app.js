@@ -3113,6 +3113,7 @@ function dispatch(action) {
     case "discardReply": {
       const messages = b ? ui.foodMessages : day().messages;
       if (messages[a]?.unanswered && !ui.busy) messages.splice(a, 1);
+      if (ui.modal?.id === "discardFailedReply") close();
       break;
     }
     case "dictate":
@@ -3583,7 +3584,7 @@ function dispatch(action) {
       Object.assign(ui, { foodMessages: saved.messages, composer: saved.composer, photos: saved.photos, remainingPhotos:saved.remainingPhotos||[], referenceText:saved.referenceText||"", sourceFood: saved.sourceFood });
       break;
     }
-    case "discardFoodSession": state.foodSession = null; break;
+    case "discardFoodSession": state.foodSession = null; close(); break;
     case "discardFoodSaveRecovery": state.foodSaveRecovery = null; close(); break;
     case "retryFoodSaveRecovery": {
       const review = state.foodSaveRecovery;
@@ -3924,11 +3925,14 @@ function dispatch(action) {
       ui.planUpdated = [];
       close(); break;
     }
-    case "planItemRemove":
+    case "planItemRemove": {
       if (ui.busy) break;
+      const removed = state.mealPlan?.slots?.[a]?.items?.[b]?.name;
       state.mealPlan = V.planRemoveItem(state.mealPlan, a, b);
       ui.planUpdated = [];
-      close(); break;
+      // LK-91: the removal names the item and offers Undo (MP-77).
+      close(); notify("Removed " + ((removed || "").trim() || "item"), 3200, { label: "Undo", action: ["planUndo"] }); break;
+    }
     case "planUndo":
       // MP-77: one level, for Claude's changes and mine.
       if (ui.busy) break;

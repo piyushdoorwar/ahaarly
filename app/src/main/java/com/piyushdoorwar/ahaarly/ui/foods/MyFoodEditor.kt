@@ -52,6 +52,13 @@ import com.piyushdoorwar.ahaarly.ui.components.DialogHeader
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
+internal const val DISCARD_CHANGES_TITLE = "Discard changes?"
+
+/** LK-91: what the editor's fields hold, compared with what they held when it opened. */
+internal fun editorSnapshot(vararg fields: Any?): List<Any?> = fields.toList()
+
+internal fun hasUnsavedEdits(baseline: List<Any?>, current: List<Any?>): Boolean = baseline != current
+
 @Composable
 fun MyFoodEditor(
     initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Unit, title: String = "Save to My Foods",
@@ -134,7 +141,9 @@ fun MyFoodEditor(
         OutlinedTextField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
             colors = ahaarlyOutlinedFieldColors(), label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals, enabled = !busy,
             isError = nutrient.key in invalid || ((catalogNote != null || captureDetails) &&
-                nutrient in NutrientCatalog.required && nutrient.key !in food.nutrients), singleLine = true)
+                nutrient in NutrientCatalog.required && nutrient.key !in food.nutrients), singleLine = true,
+            // LK-89: say what is wrong under the field itself.
+            supportingText = if (nutrient.key in invalid) ({ Text(com.piyushdoorwar.ahaarly.core.model.nutrientRangeError(nutrient)) }) else null)
     }
     val identityField: @Composable (String) -> Unit = { key ->
         when (key) {
@@ -154,7 +163,23 @@ fun MyFoodEditor(
                 singleLine = true, enabled = !busy, isError = captureDetails && unit.isBlank())
         }
     }
-    val close = { if (!busy) onDismiss() }
+    // LK-91: closing after a change asks first; with no change it closes at once.
+    val snapshot = editorSnapshot(name, brand, size, aliases, portion, unit, equivalent, equivalentUnit, ingredients,
+        countsFluid, barcode, values.toMap())
+    val baseline = remember(initial) { snapshot }
+    var confirmDiscard by remember(initial) { mutableStateOf(false) }
+    val close = {
+        if (!busy) {
+            if (hasUnsavedEdits(baseline, snapshot)) { confirmDiscard = true } else { onDismiss() }
+        }
+    }
+    if (confirmDiscard) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmDiscard = false },
+        title = { Text(DISCARD_CHANGES_TITLE) },
+        confirmButton = { androidx.compose.material3.TextButton({ confirmDiscard = false; onDismiss() }) {
+            Text("Discard", color = colors.danger) } },
+        dismissButton = { androidx.compose.material3.TextButton({ confirmDiscard = false }) { Text("Keep editing") } },
+    )
     Dialog(onDismissRequest = close) {
         barcodeFocus.RestoreWhenClosed(scanningBarcode, preferFallback = barcode != null)
         Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
@@ -200,7 +225,7 @@ fun MyFoodEditor(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         OutlinedTextField(equivalent, { equivalent = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Equivalent") }, keyboardOptions = decimals, enabled = !busy)
-                        OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("g or ml") }, singleLine = true, enabled = !busy)
+                        OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Equivalent unit (g or mL)") }, singleLine = true, enabled = !busy)
                     }
                     if (requestedEquivalent == null) {
                         val on = countsFluid == true

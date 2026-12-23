@@ -31,7 +31,7 @@ import com.piyushdoorwar.ahaarly.ui.components.safeStartActivity
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
-private const val HEALTH_CONNECT_LISTING = "https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"
+internal const val HEALTH_CONNECT_LISTING = "https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"
 
 /**
  * The three rows of ON-06, shared by the setup's Permissions step and Settings > Permissions (ON-14). The state is

@@ -16,6 +16,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.piyushdoorwar.ahaarly.ui.components.safeOpenUrl
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -97,6 +98,13 @@ internal fun HealthConnectScreen(
     SettingsPage("Health Connect", onBack, groupSpacing = AhaarlySpacing.xl) {
         if (!available) {
             item { Text("Health Connect is unavailable on this device.", color = colors.muted) }
+            // LK-96: the same way forward as onboarding (ON-09): the Play listing.
+            item {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                TextButton(onClick = {
+                    context.safeOpenUrl(com.piyushdoorwar.ahaarly.ui.onboarding.HEALTH_CONNECT_LISTING)
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Get Health Connect", color = colors.accent) }
+            }
             return@SettingsPage
         }
 

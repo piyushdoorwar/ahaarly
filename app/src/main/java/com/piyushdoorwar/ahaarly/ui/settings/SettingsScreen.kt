@@ -121,7 +121,7 @@ internal fun SettingsScreen(
                     AppNavigationRow("Health Connect", onHealthConnect, "What Ahaarly reads and writes", icon = AppIcons.link)
                     AppNavigationRow("Permissions", onPermissions, "Health Connect, camera and microphone", icon = AppIcons.privacy)
                     AppNavigationRow("Backup", onBackup, "Google Drive and backup files", icon = AppIcons.backup)
-                    AppNavigationRow("Usage", onUsage, "Claude requests and token use", icon = AppIcons.dashboard)
+                    AppNavigationRow("Usage", onUsage, "AI requests and credits used", icon = AppIcons.dashboard)
                 }
             }
         }

@@ -84,7 +84,8 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
-internal val drinkClock: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+/** LK-92: drink times follow the phone's 12 or 24-hour setting. */
+internal val drinkClock: DateTimeFormatter get() = com.piyushdoorwar.ahaarly.ui.components.AppClock.format
 internal enum class DrinkEditorIssue(val message: String) {
     BOTTLE("Enter a bottle capacity greater than 0 and at most 100,000 mL."),
     AMOUNT(DrinkProposalIssue.AMOUNT.message),
@@ -166,9 +167,13 @@ internal fun DrinkLogScreen(
                         action.checkingExisting, enabled = !action.busy) { vm.loadExistingDrinks { syncReview = it } }
                     DrinkQuickAdd(vm, date, today, zone, settings, iconOnly = true)
                 }) {
-                    if (shown.none { it.isLoggedDrink() } && external.isEmpty()) DashboardNote("No drinks logged. Tap + to add one.")
-                    val water = shown.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
-                    DashboardNote("${displayAmount(water, "mL")} mL plain water logged in Ahaarly")
+                    val noDrinks = shown.none { it.isLoggedDrink() } && external.isEmpty()
+                    if (noDrinks) DashboardNote("No drinks logged. Tap + to add one.")
+                    else {
+                        // LK-94: an empty day shows only the UC-18 line.
+                        val water = shown.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
+                        DashboardNote("${displayAmount(water, "mL")} mL plain water logged in Ahaarly")
+                    }
                     action.status?.let { ActivityStatusLine(it, ActivityStatus.RUNNING) }
                     action.error?.let { Text(it, color = colors.warning) }
                 }
@@ -192,7 +197,7 @@ internal fun DrinkLogScreen(
     editing?.let { DrinkEditor(vm, date, today, zone, settings, it) { editing = null } }
     deleting?.let { row ->
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete drink?") },
-            text = { Text("${row.label} · ${displayAmount(row.volumeMl, "mL")} mL · $date at ${row.loggedTime()}") },
+            text = { Text("${row.label} · ${displayAmount(row.volumeMl, "mL")} mL · ${date.format(dashboardDate)} at ${row.loggedTime()}") },
             confirmButton = { TextButton(onClick = { vm.deleteDrink(row); deleting = null }) { Text("Delete", color = colors.danger) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
     }
@@ -202,7 +207,7 @@ internal fun DrinkLogScreen(
                 if (rows.isEmpty()) Text("All eligible drinks are already synced.")
                 rows.forEach {
                     val operation = if (it.status == DRINK_DELETING) "Remove" else "Save"
-                    Text("$operation ${it.label} · ${displayAmount(it.volumeMl, "mL")} mL · ${it.date} ${it.loggedTime()}")
+                    Text("$operation ${it.label} · ${displayAmount(it.volumeMl, "mL")} mL · ${runCatching { LocalDate.parse(it.date).format(dashboardDate) }.getOrDefault(it.date)} ${it.loggedTime()}")
                 }
             } },
             confirmButton = { TextButton(onClick = { vm.syncExisting(rows); syncReview = null }, enabled = rows.isNotEmpty()) { Text("Sync") } },

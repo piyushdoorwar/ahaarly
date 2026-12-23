@@ -64,6 +64,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -272,6 +275,9 @@ fun ProposalCard(
                     }
                     Text("P ${d(row.protein_g, "g")} g   C ${d(row.carbs_g, "g")} g   F ${d(row.fat_g, "g")} g" +
                         (row.fiber_g?.let { "   Fi ${d(it, "g")} g" } ?: ""),
+                        // LK-88: read in words, not as letters.
+                        Modifier.semantics { contentDescription = com.piyushdoorwar.ahaarly.core.format.Spoken.macros(
+                            row.protein_g, row.carbs_g, row.fat_g, row.fiber_g) },
                         color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
                     if (readWithoutAi) row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                     if (item.nutrients.isNotEmpty()) Text("+${item.nutrients.size} more nutrients",
@@ -385,7 +391,7 @@ fun ReviewSheet(
                 records.isEmpty() && !hydrationSync -> "Review drinks"
                 else -> "Review and save"
             }
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             AllergenSummary(allergens.count { it.second.warns })
             if (readWithoutAi) {
                 Text("Read without AI", color = colors.muted, style = MaterialTheme.typography.bodySmall)
@@ -491,10 +497,12 @@ fun ReviewSheet(
                     }
                 }
             }
+            // LK-84: the save error and reason are read once when they appear.
             if (attemptedSave && !saving && saveError != null)
-                Text(saveError, color = colors.danger, style = MaterialTheme.typography.bodySmall)
+                Text(saveError, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.danger, style = MaterialTheme.typography.bodySmall)
             if (reason != null && reason != saveError)
-                Text(reason, color = if (saving) colors.muted else colors.warning, style = MaterialTheme.typography.bodySmall)
+                Text(reason, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (saving) colors.muted else colors.warning, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.padding(bottom = AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 PrimaryButton(onClick = { attemptedSave = true; onApprove() }, enabled = reason == null,
                     modifier = Modifier.semantics { reason?.let { stateDescription = it } }) { Text(if (saving) "Saving…" else "Save") }
@@ -609,7 +617,7 @@ fun FoodEditor(
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text(if (creating) "Enter food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
+                Text(if (creating) "Enter food manually" else "Edit item", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     OutlinedTextField(name, { name = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Name") }, isError = name.isBlank(), singleLine = true)

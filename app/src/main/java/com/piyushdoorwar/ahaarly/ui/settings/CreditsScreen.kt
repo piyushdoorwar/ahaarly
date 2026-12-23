@@ -83,7 +83,7 @@ internal fun CreditsScreen(
                 else -> CreditsSummaryContent(state, vm::refreshCredits, onRedeemVoucher, onRedeemWaiting, buyCredits)
             }
         }
-        item { AppNavigationRow("Usage", onUsage, "AI requests and token use", icon = AppIcons.dashboard) }
+        item { AppNavigationRow("Usage", onUsage, "AI requests and credits used", icon = AppIcons.dashboard) }
     }
 }
 

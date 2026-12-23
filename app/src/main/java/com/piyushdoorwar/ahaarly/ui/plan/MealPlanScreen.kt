@@ -171,7 +171,9 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
             if (state == PlanMealState.PENDING || ui.notice != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(ui.notice ?: "Open today's chat to review and save.", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.labelMedium, color = colors.muted)
-                if (state == PlanMealState.PENDING || ui.review != null)
+                if (ui.undoRemoval && plan.undo != null)
+                    TextButton(onClick = { vm.undo() }, enabled = !ui.busy && !ui.adding) { Text("Undo") }
+                else if (state == PlanMealState.PENDING || ui.review != null)
                     TextButton(onClick = { if (openToday(ui.review)) vm.noticeShown() }) { Text("Open chat") }
             }
         },
@@ -225,13 +227,13 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
     val editItem = editMeal?.items?.getOrNull(editIndex ?: -1)
     if (editIndex != null && editItem != null) EditItemDialog(editItem,
         onDismiss = { editing = null },
-        onRemove = { editing = null; vm.removeItem(slot, editIndex) },
+        onRemove = { editing = null; vm.removeItem(slot, editIndex, editItem.name) },
         onSave = { portion, scale -> editing = null; vm.editItem(slot, editIndex, portion, scale) })
     else if (editIndex != null) editing = null
     if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
         title = { Text("Clear your meal plan?") },
         text = { Text("This empties every meal in the plan. Food you already logged stays.") },
-        confirmButton = { TextButton(onClick = { confirmClear = false; vm.clearPlan() }) { Text("Clear plan") } },
+        confirmButton = { TextButton(onClick = { confirmClear = false; vm.clearPlan() }) { Text("Clear plan", color = colors.danger) } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Keep plan") } })
 }
 

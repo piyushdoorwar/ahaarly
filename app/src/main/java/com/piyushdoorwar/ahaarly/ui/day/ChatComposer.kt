@@ -94,6 +94,11 @@ internal fun composerControl(hasContent: Boolean, canStopReply: Boolean): Compos
     else -> ComposerControl.MIC
 }
 
+/** LK-98: typing stays possible while a reply streams, once my message is committed (so the
+ * draft has been consumed); other busy work keeps the field locked. */
+internal fun composerTextEditable(busy: Boolean, replyRunning: Boolean, sendPending: Boolean): Boolean =
+    !busy || (replyRunning && !sendPending)
+
 /** LK-27: the Send gate supplies an actionable explanation only for a visible Send control.
  * An empty draft is normal; its internal eligibility reason must not appear as helper text. */
 internal fun composerSendReason(enabled: Boolean, listening: Boolean, hasContent: Boolean): String? = when {
@@ -129,6 +134,7 @@ fun ChatComposer(
     onAddWater: (() -> Unit)? = null,
     creditBalance: Long? = null,
     onViewCredits: (() -> Unit)? = null,
+    textEditable: Boolean = enabled,
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
     val attachmentOpener = remember(draftId) { FocusRequester() }
@@ -219,7 +225,8 @@ fun ChatComposer(
                 BasicTextField(
                     value = draft.text,
                     onValueChange = vm::type,
-                    enabled = enabled,
+                    // LK-98: the field can stay editable while a reply runs; Send waits (SR-01).
+                    enabled = enabled || textEditable,
                     modifier = Modifier.weight(1f).focusRequester(focusRequester).onFocusChanged { focused = it.isFocused },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
                     cursorBrush = SolidColor(colors.accent),

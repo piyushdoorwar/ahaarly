@@ -149,7 +149,7 @@ internal fun PackagedPortion(
                 if (needsDetails) {
                     Text("Add ${food.issues().joinToString(", ")} to continue.")
                     TextButton(onClick = { editing = true }) { Text("Enter missing details") }
-                    TextButton(onClick = onCamera) { Text("Snap nutrition label for AI") }
+                    TextButton(onClick = onCamera) { Text("Photograph the label") }
                 }
                 OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount eaten (${food.unit.orEmpty()})") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

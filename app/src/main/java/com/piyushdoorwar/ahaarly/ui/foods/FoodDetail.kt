@@ -35,6 +35,8 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -159,7 +161,7 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?, recheckModifier
         Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                 FoodInitialTile(food.name.orEmpty())
-                Text(food.name ?: "Saved food", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
+                Text(food.name ?: "Saved food", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = colors.ink)
             }
             val product = listOfNotNull(food.brand, food.size).joinToString(" · ")
             if (product.isNotBlank()) Text(product, style = MaterialTheme.typography.bodyLarge, color = colors.body)

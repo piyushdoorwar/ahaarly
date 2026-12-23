@@ -18,7 +18,7 @@ test("SC-08 LK-25/26 pending confirmation locks choices and Back; failure is ret
   const modal={id:"shareCatalogProduct",data:{food:sample,seed:false}};
   const flat=n=>[n,...(n.children||[]).flatMap(flat)];
   const controls=m=>flat(V.overlay(s,{modal:m}));
-  assert.deepEqual(controls(modal).find(n=>n.label==="OK").action,["saveCatalogProduct","share"]);
+  assert.deepEqual(controls(modal).find(n=>n.label==="Save and share").action,["saveCatalogProduct","share"]);
   assert.deepEqual(controls(modal).find(n=>n.label==="Save to My Foods only").action,["saveCatalogProduct","local"]);
   assert.equal(controls(modal).find(n=>n.label==="Turn off"),undefined);
   assert.ok(!controls(modal).some(n=>/automatically sends its barcode/.test(n.text||"")));

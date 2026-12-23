@@ -43,6 +43,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.piyushdoorwar.ahaarly.ui.components.motionSurfaceFocused
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -219,8 +221,17 @@ fun MyFoodsScreen(
                 // NV-05: the same switch as on the Food log, with My Foods chosen.
                 item(key = "food-switch") { FoodTabSwitch(myFoods = true, onFoodLog = onFoodLog, onMyFoods = {}) }
                 item {
+                    // LK-90: a Search key that closes the keyboard, and a clear button while it holds text.
+                    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = AhaarlySpacing.xs),
-                        colors = ahaarlyOutlinedFieldColors(), label = { Text("Search saved foods") }, singleLine = true)
+                        colors = ahaarlyOutlinedFieldColors(), label = { Text("Search saved foods") }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }),
+                        trailingIcon = if (query.isNotEmpty()) ({
+                            androidx.compose.material3.IconButton(onClick = { query = "" }) {
+                                androidx.compose.material3.Icon(painterResource(AppIcons.close), "Clear search")
+                            }
+                        }) else null)
                     if (discoveryAvailable) TextButton(onClick = { modalFocus.capture(discoveryOpener); discoveryOpen = true },
                         modifier = Modifier.focusRequester(discoveryOpener)) { Text("Discover catalog") }
                 }
@@ -242,15 +253,23 @@ fun MyFoodsScreen(
                 // MF-Q11: an unfinished food session from an earlier visit.
                 pending?.let { saved ->
                     item {
+                        // LK-91: discarding the unfinished food asks first, as the draft page does.
+                        var confirmPendingDiscard by remember { mutableStateOf(false) }
+                        if (confirmPendingDiscard) AlertDialog(onDismissRequest = { confirmPendingDiscard = false },
+                            title = { Text("Discard this draft?") },
+                            text = { Text("This clears the temporary conversation and its photos.") },
+                            confirmButton = { TextButton(onClick = { confirmPendingDiscard = false; vm.discardPending() }) {
+                                Text("Discard", color = colors.danger) } },
+                            dismissButton = { TextButton(onClick = { confirmPendingDiscard = false }) { Text("Keep") } })
                         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
                             border = BorderStroke(1.dp, colors.border)) {
                             Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-                                Text("Unfinished food", style = MaterialTheme.typography.titleSmall)
+                                Text("Unfinished food", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                                 Text(saved.food.name?.takeIf(String::isNotBlank) ?: "A food you were adding with AI",
                                     color = colors.muted)
-                                Row {
+                                Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
                                     TextButton(onClick = { vm.resume(); resumeChat() }) { Text("Resume") }
-                                    TextButton(onClick = vm::discardPending) { Text("Discard", color = colors.danger) }
+                                    TextButton(onClick = { confirmPendingDiscard = true }) { Text("Discard", color = colors.danger) }
                                 }
                             }
                         }
@@ -259,7 +278,7 @@ fun MyFoodsScreen(
                 // LK-61: an empty list gets the drawing; a search with no results does not.
                 if (visible.isEmpty()) item {
                     if (q.isEmpty()) EmptyState(EmptyDrawing.MY_FOODS, "No saved foods yet. Tap + to add one.")
-                    else Text("No matching foods.", color = colors.muted)
+                    else Text(noFoodMatch(query), color = colors.muted)
                 }
                 items(visible, key = { it.id }) { ref ->
                     Box(listRowMotion().growsIntoPage("food:" + ref.id)) { SavedFoodRow(ref.food) { selectedId = ref.id } } // LK-69, LK-75
@@ -736,7 +755,8 @@ fun FoodEditorChatScreen(
                         submittingSeed -> "Submitting…"
                         savingConsent -> "Saving…"
                         session.seeding -> "Submit draft"
-                        else -> "OK"
+                        // LK-97: the action names what it does.
+                        else -> "Save and share"
                     })
                 } else if (result is CatalogDraftReview.Blocked && result.retake) TextButton(enabled = !consentBusy, onClick = {
                     returnToReview()
@@ -759,13 +779,17 @@ fun FoodEditorChatScreen(
         dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } })
 }
 
+/** LK-94: a search with no match says what to do next. */
+internal fun noFoodMatch(query: String): String = "No saved food matches \u201c${query.trim()}\u201d. Tap + to add it."
+
 @Composable
 internal fun SectionHeader(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.xs),
         verticalAlignment = Alignment.CenterVertically) {
         HeaderIcon(AppIcons.back, "Back", onBack)
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            // LK-85: the page title is a heading; an empty title is not drawn or read.
+            if (title.isNotEmpty()) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalAhaarlyColors.current.muted)
         }
         actions()
@@ -800,7 +824,7 @@ private fun CaptureGapCard(session: FoodSession, enabled: Boolean,
             if (gap.key == "basis") {
                 if (CaptureQuestions.canChooseBasis(session.food)) Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     TextButton(enabled = enabled, onClick = { onAnswer(gap.key, "g") }) { Text("Per 100 g") }
-                    TextButton(enabled = enabled, onClick = { onAnswer(gap.key, "ml") }) { Text("Per 100 ml") }
+                    TextButton(enabled = enabled, onClick = { onAnswer(gap.key, "ml") }) { Text("Per 100 mL") }
                 }
             } else {
                 OutlinedTextField(answer, { answer = it; invalid = false }, Modifier.fillMaxWidth(),

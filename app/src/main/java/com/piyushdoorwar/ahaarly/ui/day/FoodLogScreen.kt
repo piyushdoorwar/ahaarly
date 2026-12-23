@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -116,7 +117,8 @@ fun FoodLogScreen(
     var editing by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var review by remember(day) { mutableStateOf<Pair<FoodEntry?, FoodEntry>?>(null) }
     val removal by vm.logRemoval.collectAsStateWithLifecycle()
-    val clock = remember { DateTimeFormatter.ofPattern("HH:mm") }
+    // LK-92: shown times follow the phone's 12 or 24-hour setting.
+    val clock = remember { com.piyushdoorwar.ahaarly.ui.components.AppClock.format }
 
     LifecycleResumeEffect(day) {
         vm.showDay(day)
@@ -392,7 +394,9 @@ private fun LogEntryRow(
                         entry.status == "sync_failed" -> StatusBadge("Not in Health Connect", colors.danger)
                     }
                 }
-                Text(macros, color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
+                Text(macros, Modifier.semantics { contentDescription = com.piyushdoorwar.ahaarly.core.format.Spoken.macros(
+                    entry.protein_g, entry.carbs_g, entry.fat_g, showFiber = false) },
+                    color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
                 if (!writing) entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
             }
             // LK-22: the info target must be a sibling, never nested inside Edit.

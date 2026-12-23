@@ -143,7 +143,13 @@ internal fun BarcodeLookup(
                             state.input, vm::setInput,
                             modifier = if (!focusSearch) Modifier.focusRequester(entryFocus) else Modifier,
                             colors = ahaarlyOutlinedFieldColors(), label = { Text("Barcode number") }, singleLine = true, readOnly = recheck != null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            // LK-90: Search looks the code up once it is complete.
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
+                                if (!state.searching && !state.lookingUp && !state.missing)
+                                    code?.let { vm.lookup(it, viaScan = false, recheck = recheck, hasSeedMiss = onSeedMiss != null) }
+                            }),
                             isError = state.input.isNotBlank() && code == null,
                             // LK-27: the reason Look up is off, from the same check that enables it.
                             supportingText = if (entryIssue != null && recheck == null) {
@@ -151,7 +157,9 @@ internal fun BarcodeLookup(
                             } else null,
                         )
                     }
-                    state.error?.let { Text(it) }
+                    // LK-84: the failed status line, read once.
+                    state.error?.let { com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine(it,
+                        com.piyushdoorwar.ahaarly.ui.components.ActivityStatus.FAILED, live = true) }
                     val updateBlocked = updateRequired != null
                     if (state.missing && !updateBlocked) Text("Not in Ahaarly yet.")
                     val offered = missActions(hasCode = code != null, missing = state.missing, unavailable = state.unavailable,

@@ -15,6 +15,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -155,11 +158,13 @@ internal fun DictationStatusLine(status: DictationStatus, modifier: Modifier = M
     val colors = LocalAhaarlyColors.current
     if (!status.listening && status.error == null) return
     Column(modifier) {
+        // LK-84: listening and errors are read once without moving focus.
         if (status.listening) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (status.finishing) "Transcribing…" else "Listening…", Modifier.weight(1f), color = colors.muted)
+            Text(if (status.finishing) "Transcribing…" else "Listening…", Modifier.weight(1f)
+                .semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
             if (!status.finishing) TextButton(onClick = { status.stop() }) { Text("Stop") }
             TextButton(onClick = { status.cancel() }) { Text("Cancel") }
         }
-        status.error?.let { Text(it, color = colors.warning) }
+        status.error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning) }
     }
 }

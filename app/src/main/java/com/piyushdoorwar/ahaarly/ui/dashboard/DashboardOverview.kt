@@ -85,6 +85,8 @@ internal fun DashboardPeriodPicker(period: DashboardPeriod, select: (DashboardPe
                 Box(
                     Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)
                         .background(if (selected) colors.surface else colors.surfaceRaised)
+                        // LK-95: the selected segment has an accent border as well as its fill.
+                        .then(if (selected) Modifier.border(1.5.dp, colors.accent, shape) else Modifier)
                         .selectable(selected, role = Role.Tab, onClick = { select(option) })
                         .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.s),
                     contentAlignment = Alignment.Center,
@@ -191,9 +193,13 @@ internal fun NutritionCard(
                 maxItemsInEachRow = columns,
             ) {
                 macros.forEach { (nutrient, value) ->
+                    val label = if (nutrient.key == "carbs_g") "Carbs" else nutrient.label
                     CompactInfoGroup(Modifier.weight(1f)) {
-                        DashboardNote(if (nutrient.key == "carbs_g") "Carbs" else nutrient.label)
-                        Text(value?.let { Numbers.withUnit(it.amount, nutrient.unit.symbol) } ?: " ",
+                        DashboardNote(label)
+                        // LK-88: a missing value shows a dash and is read as not logged.
+                        Text(value?.let { Numbers.withUnit(it.amount, nutrient.unit.symbol) } ?: com.piyushdoorwar.ahaarly.core.format.Spoken.MISSING_VALUE,
+                            Modifier.then(if (value == null) Modifier.semantics {
+                                contentDescription = com.piyushdoorwar.ahaarly.core.format.Spoken.notLogged(label) } else Modifier),
                             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
                     }
                 }
@@ -231,7 +237,7 @@ internal fun ActivityCard(
     }) {
         TodayMetric(
             DashboardMetric.STEPS, point, state, openProfile,
-            emptyLabel = "No step data",
+            emptyLabel = "No steps recorded yet today.",
         )
     }
 }

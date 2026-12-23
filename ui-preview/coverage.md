@@ -35,7 +35,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 
 **Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `resetDemo`, `sysPermission`, `driveConsent`, `leaveSetup`, `redeemOnb`, `noCredits` (HA-71, ST-17/19), `playSheet` (simulated Google Play sheet, BL-25).
 
-**Chat, navigation and profile (DC, CS, NB, PR, MP)**: `menu`, `chatOptions`, `rename`, `attachments`, `pickPhoto`, `photo`, `dictation`, `messageActions`, `share`, `chooseEntry`, `discardChanges`, `discardDraft`, `profileCountry`, `profilePhotoActions`, `finishExistingFood`.
+**Chat, navigation and profile (DC, CS, NB, PR, MP)**: `menu`, `chatOptions`, `rename`, `attachments`, `pickPhoto`, `photo`, `dictation`, `messageActions`, `share`, `chooseEntry`, `discardChanges`, `discardDraft`, `discardFoodSession`, `discardFailedReply`, `profileCountry`, `profilePhotoActions`, `finishExistingFood`.
 
 **Food, label and review (CF, FL, MF, LR, PK, BC, SC, LI, RSI)**: `localLabel`, `review`, `webBarcode`, `editItem`, `pickFood`, `serving`, `logOptions`, `removeFood`, `barcode`, `labelInsights`, `labelMethodology`, `webSearchFixture`, `webProductReview`, `barcodeActions`, `scanner`, `packaged`, `foodSaveRecovery`, `discardFoodSaveRecovery`, `foodEditor`, `shareCatalogProduct`, `seedAlreadyListed`, `deleteSaved`, `removeHealthRecord`.
 

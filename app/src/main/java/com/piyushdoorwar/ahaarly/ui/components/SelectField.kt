@@ -79,6 +79,10 @@ internal fun <T> SelectField(
             options.forEach { (key, text) ->
                 DropdownMenuItem(
                     text = { Text(text) },
+                    // LK-95 / UC-16: the current option shows a check mark, not only a tint.
+                    trailingIcon = if (key == value) ({
+                        Icon(painterResource(AppIcons.check), null, Modifier.size(20.dp), tint = colors.accent)
+                    }) else null,
                     enabled = enabled,
                     modifier = Modifier.semantics { selected = key == value },
                     onClick = {

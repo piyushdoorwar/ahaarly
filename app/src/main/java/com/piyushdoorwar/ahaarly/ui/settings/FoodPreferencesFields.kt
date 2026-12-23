@@ -17,6 +17,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +55,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
             { onChange(value.copy(otherAllergy = it.take(80))) }, Modifier.fillMaxWidth(),
             enabled = enabled, label = { Text("Other allergy") }, singleLine = true, colors = ahaarlyOutlinedFieldColors(),
             supportingText = { Text(AllergenCheck.OTHER_HELPER) })
-        Text("Diet", style = MaterialTheme.typography.titleSmall)
+        Text("Diet", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             val options = PreferenceCatalog.diets + listOfNotNull(value.diet?.takeUnless { it in PreferenceCatalog.diets }?.let { it to it })
             options.forEach { (id, label) ->
@@ -76,7 +78,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
         if ("other" in value.cuisines) OutlinedTextField(value.otherCuisine,
             { onChange(value.copy(otherCuisine = it.take(80))) }, Modifier.fillMaxWidth(),
             enabled = enabled, label = { Text("Other cuisine") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
-        Text("Foods I avoid", style = MaterialTheme.typography.titleSmall)
+        Text("Foods I avoid", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         Text("Dislikes, not allergies. Tap a chip to remove it.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             value.avoidedFoods.forEach { food ->
@@ -85,8 +87,13 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            // LK-90: Done adds the food, as Add does.
             OutlinedTextField(avoided, { avoided = it.take(40) }, Modifier.weight(1f),
-                label = { Text("Add a food") }, enabled = enabled, singleLine = true, colors = ahaarlyOutlinedFieldColors())
+                label = { Text("Add a food") }, enabled = enabled, singleLine = true, colors = ahaarlyOutlinedFieldColors(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                    if (enabled && value.withAvoidedFood(avoided) != value) { onChange(value.withAvoidedFood(avoided)); avoided = "" }
+                }))
             TextButton(enabled = enabled && value.withAvoidedFood(avoided) != value, onClick = {
                 onChange(value.withAvoidedFood(avoided)); avoided = ""
             }) { Text("Add") }
@@ -101,7 +108,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
 private fun PreferenceChips(title: String, options: Map<String, String>, selected: Set<String>,
     enabled: Boolean, onChange: (Set<String>) -> Unit) {
     Column {
-        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             (options + (selected - options.keys).associateWith { it }).forEach { (id, label) ->
                 AhaarlyFilterChip(selected = id in selected, onClick = {

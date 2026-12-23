@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -43,7 +44,7 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
         border = BorderStroke(1.dp, colors.border)) {
         Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             Text("Earlier meal plan · " + (date?.format(DateTimeFormatter.ofPattern("EEE, d MMM")) ?: plan.foodDate.orEmpty()),
-                style = MaterialTheme.typography.titleMedium)
+                Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             plan.meals.forEach { meal ->
                 HorizontalDivider(color = colors.border)
                 Text(meal.slot.replaceFirstChar(Char::uppercase), color = colors.muted, style = MaterialTheme.typography.labelMedium)
