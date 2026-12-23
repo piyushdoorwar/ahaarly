@@ -501,7 +501,7 @@ const Ahaarly = (() => {
     // LK-101: a discarded estimate keeps its place for a few seconds with Undo.
     if (proposal.discardPending) return node("structured", { className: "row discarded-line", live: true }, [
       t("Estimate discarded", "bodyMedium", "muted"),
-      { ...button("Undo", ["undoDiscard", index], "text"), label: "Undo" }]);
+      { ...button("Undo", ["undoDiscard", index], "text"), accessibleLabel: "Undo discard" }]);
     const edits = proposal.foods.filter(f => f.before).length;
     const adds = proposal.foods.length - edits + proposal.drinks.length;
     const stale = proposal.foods.some(food => D.changedLogTarget(food, s.foodLog));
