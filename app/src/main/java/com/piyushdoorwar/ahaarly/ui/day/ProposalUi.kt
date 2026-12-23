@@ -625,16 +625,18 @@ fun FoodEditor(
                         OutlinedTextField(brand, { brand = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Brand") }, singleLine = true)
                         OutlinedTextField(packSize, { packSize = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Pack size") }, singleLine = true)
                     }
-                    OutlinedTextField(date, { date = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Food date (YYYY-MM-DD)") }, isError = currentDate == null)
+                    // LK-99: picked, not typed; no day after today's food day.
+                    com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food date", date, { date = it },
+                        max = com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone),
+                        enabled = !busy, isError = currentDate == null)
                     Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Quantity") }, enabled = !busy,
                             isError = currentQuantity == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                         OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
                     }
-                    if (!creating) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Scale nutrients with quantity", Modifier.weight(1f))
-                        Switch(checked = scale, onCheckedChange = { scale = it }, enabled = !busy)
-                    }
+                    // LK-83: one toggle target with its label.
+                    if (!creating) com.piyushdoorwar.ahaarly.ui.components.SwitchRow("Scale nutrients with quantity", scale,
+                        { scale = it }, enabled = !busy)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         Column(Modifier.weight(1f)) {
                             TextButton(enabled = !busy, onClick = { mealsOpen = true }) { Text(meal.label) }
@@ -646,7 +648,8 @@ fun FoodEditor(
                                 }
                             }
                         }
-                        OutlinedTextField(time, { time = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm)") }, enabled = !busy, isError = currentTime == null)
+                        com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time", time, { time = it }, Modifier.weight(1f),
+                            enabled = !busy, isError = currentTime == null)
                     }
                     val nutrients = NutrientCatalog.all.filter { it.core } + if (showExtras) ordered else emptyList()
                     nutrients.forEach { nutrient ->
@@ -808,5 +811,22 @@ private fun NoAmountNote(food: FoodEntry, enabled: Boolean, controls: FluidContr
             modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Add amount to count in hydration" }) {
             Text("Add amount")
         }
+    }
+}
+
+/** LK-101: how long a discarded proposal can be brought back. Default, the operator can change it. */
+internal const val DISCARD_UNDO_MS = 5_000L
+internal const val DISCARDED_LINE = "Estimate discarded"
+
+/** LK-101: the proposal card's place while its discard waits; Undo brings the card back. */
+@Composable
+internal fun DiscardedLine(onUndo: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {
+        liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
+    }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        Text(DISCARDED_LINE, Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)
+            .semantics { contentDescription = "Undo discard" }) { Text("Undo") }
     }
 }

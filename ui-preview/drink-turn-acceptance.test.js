@@ -97,7 +97,7 @@ run("DH-44 the + menu offers Add water, which opens Add drink over the chat with
   const u = await preview(t);
   await u.plusWater();
   assert.equal(await u.field("Amount drunk in mL").inputValue(), "250");
-  assert.equal(await u.field("Food day (YYYY-MM-DD)").inputValue(), TODAY);
+  assert.equal(await u.field("Food day").inputValue(), TODAY);
   for (const name of ["Water", "Coffee or tea", "Other nonalcoholic drink"]) assert.equal(await u.button(name).count(), 1, name);
   assert.equal(await u.button("Water").getAttribute("aria-pressed"), "true", "Water preselected");
   assert.match(await u.text(), /What did you eat\?/, "still over the chat");
@@ -111,10 +111,10 @@ run("DH-44 on an earlier day's chat the sheet starts on that day and asks for th
   const u = await preview(t);
   await u.openChat("Lunch and water");
   await u.plusWater();
-  assert.equal(await u.field("Food day (YYYY-MM-DD)").inputValue(), "2026-12-21");
-  assert.equal(await u.field("Time (HH:mm)").inputValue(), "");
+  assert.equal(await u.field("Food day").inputValue(), "2026-12-21");
+  assert.equal(await u.field("Time").inputValue(), "");
   assert.equal(await u.button("Save").isDisabled(), true);
-  await u.field("Time (HH:mm)").fill("14:00");
+  await u.field("Time").fill("14:00");
   await u.save();
   const { drink, chat } = await oneTurn(u, "250 mL Water at 14:00");
   assert.equal(drink.date, "2026-12-21");
@@ -152,7 +152,7 @@ for (const [from, open] of [["the Food log", u => u.tab("Food log")], ["the Dash
     await u.tapReminder();
     await u.button("Save").waitFor();
     assert.equal(await u.button("Water").getAttribute("aria-pressed"), "true");
-    assert.equal(await u.field("Food day (YYYY-MM-DD)").inputValue(), TODAY);
+    assert.equal(await u.field("Food day").inputValue(), TODAY);
     await u.button("Cancel").click();
     assert.equal(await u.app.getByRole("textbox", { name: "Message Ahaarly" }).count(), 1, "left in chat");
     assert.match(await u.text(), /Today · Tue, 22 Dec/);
@@ -256,14 +256,14 @@ run("DH-46 View drinks plus saves the turn and stays on View drinks", async t =>
 run("DH-46 a time other than now is added to the message; leaving now as it is adds nothing", async t => {
   const u = await preview(t);
   await u.plusWater();
-  const now = await u.field("Time (HH:mm)").inputValue();
-  await u.field("Time (HH:mm)").fill("08:00");
-  await u.field("Time (HH:mm)").fill(now);
+  const now = await u.field("Time").inputValue();
+  await u.field("Time").fill("08:00");
+  await u.field("Time").fill(now);
   await u.save();
   await oneTurn(u, "250 mL Water");
   await u.plusWater();
   // 04:00 starts the food day, so it is never later than now (00:00 would be tonight's midnight, DC-13).
-  await u.field("Time (HH:mm)").fill("04:00");
+  await u.field("Time").fill("04:00");
   await u.save();
   const s = await u.state();
   assert.ok(s.chats.find(c => c.id === s.dayChat).messages.some(m => m.text === "250 mL Water at 04:00"));
@@ -273,8 +273,8 @@ run("DH-46 a time other than now is added to the message; leaving now as it is a
 run("DH-46 + menu with another day chosen: turn stays in the open chat and the item line has the date", async t => {
   const u = await preview(t);
   await u.plusWater();
-  await u.field("Food day (YYYY-MM-DD)").fill("2026-12-15");
-  await u.field("Time (HH:mm)").fill("14:00");
+  await u.field("Food day").fill("2026-12-15");
+  await u.field("Time").fill("14:00");
   await u.save();
   const { chat, s, drink } = await oneTurn(u, "250 mL Water at 14:00");
   assert.equal(drink.date, "2026-12-15");
@@ -289,8 +289,8 @@ run("DH-46 Dashboard drink on a day with no chat creates one default chat for th
   for (const time of ["09:00", "10:00"]) {
     await u.tab("Dashboard");
     await u.button("Add drink").click();
-    await u.field("Food day (YYYY-MM-DD)").fill("2026-12-10");
-    await u.field("Time (HH:mm)").fill(time);
+    await u.field("Food day").fill("2026-12-10");
+    await u.field("Time").fill(time);
     await u.save();
   }
   const a = await u.added();
@@ -350,7 +350,7 @@ run("DH-46 DH-10 out-of-range amounts and a later time cannot be saved and leave
     assert.equal(await u.button("Save").isDisabled(), true, `amount "${amount}"`);
   }
   await u.field("Amount drunk in mL").fill("250");
-  await u.field("Time (HH:mm)").fill("23:59");
+  await u.field("Time").fill("23:59");
   assert.equal(await u.button("Save").isDisabled(), true, "later than now");
   await u.button("Cancel").click();
   const a = await u.added();
@@ -407,10 +407,10 @@ run("DH-48 editing in View drinks updates the card, adds no message, and a day m
   await u.viewDrinks();
   await u.button("Edit Water").last().click();
   // the last row is the latest time of day; assert it is the one just added
-  assert.equal(await u.field("Time (HH:mm)").inputValue(), (await u.added()).drinks[0].time);
+  assert.equal(await u.field("Time").inputValue(), (await u.added()).drinks[0].time);
   await u.field("Amount drunk in mL").fill("400");
-  await u.field("Food day (YYYY-MM-DD)").fill("2026-12-18");
-  await u.field("Time (HH:mm)").fill("11:00");
+  await u.field("Food day").fill("2026-12-18");
+  await u.field("Time").fill("11:00");
   await u.save();
   await u.tab("Chat");
   const after = await u.added();

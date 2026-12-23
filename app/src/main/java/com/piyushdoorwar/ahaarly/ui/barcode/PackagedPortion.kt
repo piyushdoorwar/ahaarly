@@ -155,8 +155,9 @@ internal fun PackagedPortion(
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = issue == PackagedReviewIssue.AMOUNT || issue == PackagedReviewIssue.NUTRITION)
                 FoodDatePicker(day, today, enabled = true) { day = it }
-                OutlinedTextField(time, { time = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm), optional") },
-                    singleLine = true, isError = issue == PackagedReviewIssue.TIME)
+                // LK-99: an optional picked time; empty reads "Not set".
+                com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time, optional", time, { time = it },
+                    isError = issue == PackagedReviewIssue.TIME, emptyText = "Not set")
                 AhaarlyFilterChip(selectMeal, { selectMeal = !selectMeal }, label = { ChipLabel("Meal · ${meal.label}") },
                     leadingIcon = { Icon(painterResource(meal.icon()), null) })
                 if (selectMeal) MealType.entries.forEach { option ->

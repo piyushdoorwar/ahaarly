@@ -1272,6 +1272,34 @@ class DayChatRepository internal constructor(
     }
 
     /** Spec 14: a title from the visible text of the chat; null when Claude gives nothing usable. */
+    /** LK-102: a chat can go when nothing from it is more than a proposal. */
+    suspend fun chatDeletable(chat: String): Boolean =
+        dao.keptFoodInChat(chat) == 0 && db.drinkDao().keptInChat(chat) == 0
+
+    /**
+     * LK-102: delete a chat, its messages, actions and unsaved proposals in one transaction,
+     * then its photos that no other message refers to. Returns false and changes nothing when
+     * saved food or drinks came from it.
+     */
+    suspend fun deleteChat(chat: String): Boolean {
+        val photoPaths = db.withTransaction {
+            if (!chatDeletable(chat)) return@withTransaction null
+            val paths = dao.chatPhotoPaths(chat).flatMap { raw ->
+                runCatching { Json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
+            }
+            dao.deleteChatProposals(chat)
+            db.drinkDao().deleteChatProposals(chat)
+            dao.deleteChatActions(chat)
+            dao.deleteChatMessages(chat)
+            dao.deleteConversation(chat)
+            paths
+        } ?: return false
+        photos.keepRetainedPhotos {
+            photoPaths.distinct().filter { dao.photoReferences(it) == 0 }.forEach { photos.file(it).delete() }
+        }
+        return true
+    }
+
     suspend fun suggestTitle(chat: String, key: String, settings: Settings): String? {
         val messages = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
             .mapNotNull { message -> message.text?.let { (message.role == "user") to it } }

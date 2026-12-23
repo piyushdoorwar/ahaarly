@@ -370,11 +370,8 @@
 .drawer .is-current .chat-more:hover { background: color-mix(in srgb, var(--onBand) 12%, transparent); }
 .drawer .is-current button:focus-visible { outline-color: var(--onBand); outline-offset: -2px; }
 .history-link { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
-.chat-more { opacity: 0; }
-.chat-history-item:focus-within .chat-more { opacity: 1; }
-@media (hover: hover) {
-  .chat-history-item:hover .chat-more { opacity: 1; }
-}
+/* LK-102: the More button shows at all times. */
+.chat-more { opacity: 1; }
 .overlay.context { background: transparent; padding: 0; }
 .context .dialog {
   position: absolute;

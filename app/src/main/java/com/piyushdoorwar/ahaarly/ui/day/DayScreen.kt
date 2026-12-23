@@ -171,6 +171,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -254,6 +255,22 @@ fun DayScreen(
     val scope = rememberCoroutineScope()
     val drafts by vm.drafts.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
+    // LK-101: a discarded proposal waits DISCARD_UNDO_MS with Undo before its rows go.
+    var pendingDiscard by remember(chat.id) { mutableStateOf<String?>(null) }
+    val commitDiscard: (String) -> Unit = { id ->
+        barcodeReviews.remove(id)
+        vm.discard(id)
+    }
+    LaunchedEffect(pendingDiscard) {
+        val id = pendingDiscard ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(DISCARD_UNDO_MS)
+        snapshotFlow { action.busy }.first { !it }
+        commitDiscard(id)
+        pendingDiscard = null
+    }
+    androidx.compose.runtime.DisposableEffect(chat.id) {
+        onDispose { pendingDiscard?.let(commitDiscard) }
+    }
     val colors = LocalAhaarlyColors.current
     val entries = content.entries.takeIf { content.chatId == chat.id }.orEmpty()
     val drinksByMessage = remember(content) {
@@ -774,15 +791,17 @@ fun DayScreen(
                                         val proposalSummary = presentation.foods.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
                                         if (presentation.hasProposal) {
                                             MessageWithActions(message.created_at, proposalSummary.takeIf { active }, showTime = false, onReport = reportAction.takeIf { active }) {
-                                                ProposalCard(
+                                                if (pendingDiscard == message.id) DiscardedLine(onUndo = { pendingDiscard = null })
+                                                else ProposalCard(
                                                     rows = presentation.foods, enabled = active && !action.busy && resolution(message) == null &&
                                                         (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
                                                     onEdit = { openFoodEditor(it) },
                                                     onReview = { reviewing = message.id },
                                                     readWithoutAi = message.isQuickReply() || message.isLocalProposalReply(),
                                                     onDiscard = {
-                                                        barcodeReviews.remove(message.id)
-                                                        vm.discard(message.id)
+                                                        // LK-101: one pending discard at a time; an earlier one commits now.
+                                                        pendingDiscard?.takeIf { it != message.id }?.let(commitDiscard)
+                                                        pendingDiscard = message.id
                                                     },
                                                     drinks = presentation.drinks, onEditDrink = { openDrinkEditor(it) },
                                                     fluid = fluidControls,

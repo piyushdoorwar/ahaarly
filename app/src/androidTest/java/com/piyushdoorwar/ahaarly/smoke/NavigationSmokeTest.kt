@@ -102,9 +102,10 @@ class NavigationSmokeTest {
         waitText("Meals and totals for the day")
         clickText("My Foods")
         waitText("Find and manage your saved foods")
+        // LK-100: + opens the Add food sheet; Enter manually opens the editor.
         clickIcon("Add food")
-        clickText("Enter food details manually")
-        waitText("Save to My Foods")
+        clickText("Enter manually")
+        waitText("Add food manually")
         fun field(label: String, text: String) {
             compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(text)
         }

@@ -88,6 +88,15 @@ interface DrinkDao {
     @Query("DELETE FROM drink_entry WHERE proposalMessageId = :message AND status = 'proposed'")
     suspend fun discard(message: String)
 
+    /** LK-102: drink rows from this chat that are more than a proposal keep the chat. */
+    @Query("""SELECT COUNT(*) FROM drink_entry WHERE status != 'proposed'
+        AND proposalMessageId IN (SELECT id FROM message WHERE chat_id = :chat)""")
+    suspend fun keptInChat(chat: String): Int
+
+    @Query("""DELETE FROM drink_entry WHERE status = 'proposed'
+        AND proposalMessageId IN (SELECT id FROM message WHERE chat_id = :chat)""")
+    suspend fun deleteChatProposals(chat: String)
+
     @Query("DELETE FROM drink_entry")
     suspend fun clear()
 }

@@ -298,6 +298,30 @@ interface DayDao {
     @Query("DELETE FROM food_entry WHERE proposal_message_id = :messageId AND status = 'proposed'")
     suspend fun discardProposal(messageId: String)
 
+    /** LK-102: food rows from this chat that are more than a proposal keep the chat. */
+    @Query("""SELECT COUNT(*) FROM food_entry WHERE status != 'proposed'
+        AND proposal_message_id IN (SELECT id FROM message WHERE chat_id = :chat)""")
+    suspend fun keptFoodInChat(chat: String): Int
+
+    @Query("SELECT image_paths FROM message WHERE chat_id = :chat AND image_paths IS NOT NULL")
+    suspend fun chatPhotoPaths(chat: String): List<String>
+
+    @Query("SELECT COUNT(*) FROM message WHERE image_paths LIKE '%' || :path || '%'")
+    suspend fun photoReferences(path: String): Int
+
+    @Query("""DELETE FROM food_entry WHERE status = 'proposed'
+        AND proposal_message_id IN (SELECT id FROM message WHERE chat_id = :chat)""")
+    suspend fun deleteChatProposals(chat: String)
+
+    @Query("DELETE FROM chat_action WHERE message_id IN (SELECT id FROM message WHERE chat_id = :chat)")
+    suspend fun deleteChatActions(chat: String)
+
+    @Query("DELETE FROM message WHERE chat_id = :chat")
+    suspend fun deleteChatMessages(chat: String)
+
+    @Query("DELETE FROM conversation WHERE id = :chat")
+    suspend fun deleteConversation(chat: String)
+
     @Query("SELECT * FROM usage_log ORDER BY created_at DESC, id DESC")
     fun observeUsage(): Flow<List<UsageRow>>
 

@@ -293,11 +293,12 @@ private fun DrinkEditor(
                     OutlinedTextField(amount, { amount = it }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") },
                         keyboardOptions = decimal, enabled = !action.busy, isError = amount.isNotBlank() && issue == DrinkEditorIssue.AMOUNT)
                 }
-                if (original != null) OutlinedTextField(drinkDate, { drinkDate = it }, singleLine = true,
-                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Food day (YYYY-MM-DD)") }, enabled = !action.busy, isError = parsedDate == null || parsedDate > today)
-                OutlinedTextField(time, { time = it }, singleLine = true,
-                    colors = ahaarlyOutlinedFieldColors(), label = { Text(if (date == today) "Time (HH:mm, defaults to now)" else "Time (HH:mm)") },
-                    enabled = !action.busy, isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)))
+                // LK-99: the day and time are picked; an empty time means now.
+                if (original != null) com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food day", drinkDate, { drinkDate = it },
+                    max = today, enabled = !action.busy, isError = parsedDate == null || parsedDate > today)
+                com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time", time, { time = it },
+                    enabled = !action.busy, isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)),
+                    emptyText = if (date == today) "Now" else "Not set")
                 if (valid) Text("$displayName · ${displayAmount(requireNotNull(volume), "mL")} mL · $parsedDate at " +
                     requireNotNull(consumed).toLocalTime().format(drinkClock))
                 if (original?.foodEntryId != null && valid &&

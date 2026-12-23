@@ -144,6 +144,10 @@ fun MyFoodsScreen(
     var attachBarcodeTo by remember { mutableStateOf<FoodReference?>(null) }
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
     var barcodeActions by rememberSaveable { mutableStateOf(false) }
+    // LK-100: + offers Describe with AI and Enter manually.
+    var addActions by rememberSaveable { mutableStateOf(false) }
+    val bandAdd = remember { FocusRequester() }
+    val pinnedAdd = remember { FocusRequester() }
     val bandBarcode = remember { FocusRequester() }
     val pinnedBarcode = remember { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
@@ -209,8 +213,10 @@ fun MyFoodsScreen(
                 modalFocus.capture(barcodeOpener, if (band) pinnedBarcode else bandBarcode)
                 if (canSeed) barcodeActions = true else barcodeOpen = true
             }
-            HeaderIcon(AppIcons.add, "Add food") {
-                openChat(null, null, false, false)
+            val addOpener = if (band) bandAdd else pinnedAdd
+            HeaderIcon(AppIcons.add, "Add food", Modifier.focusRequester(addOpener)) {
+                modalFocus.capture(addOpener, if (band) pinnedAdd else bandAdd)
+                addActions = true
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -350,6 +356,16 @@ fun MyFoodsScreen(
             } },
         )
     }
+    if (addActions) ActionSheet(onDismiss = { addActions = false }, title = "Add food") {
+        ActionSheetRow("Describe with AI", detail = "Tell the chat about the food or send a photo", icon = AppIcons.chat) {
+            addActions = false
+            openChat(null, null, false, false)
+        }
+        ActionSheetRow("Enter manually", detail = "Type the name and nutrition yourself", icon = AppIcons.edit) {
+            addActions = false
+            addManually = true
+        }
+    }
     if (barcodeActions) ActionSheet(onDismiss = { barcodeActions = false }, title = "Barcode") {
         ActionSheetRow("Look up barcode", icon = AppIcons.packagedFood) {
             barcodeActions = false
@@ -400,7 +416,7 @@ fun MyFoodsScreen(
         val saved = foods.firstOrNull { it.food.barcode == result.food.barcode }
         match = result.copy(savedId = saved?.id)
     })
-    modalFocus.RestoreWhenClosed(discoveryOpen || barcodeActions || barcodeOpen || match != null || webReview != null || addManually || storing)
+    modalFocus.RestoreWhenClosed(discoveryOpen || addActions || barcodeActions || barcodeOpen || match != null || webReview != null || addManually || storing)
     match?.let { result ->
         if (webReview == null) MyFoodEditor(result.food, busy = editorBusy, saveError = editorAttempt.error,
             onDismiss = { match = null }, onSave = { food ->

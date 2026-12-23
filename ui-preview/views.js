@@ -112,6 +112,8 @@ const Ahaarly = (() => {
   ];
   const recentDays = Array.from({ length: 7 }, (_, i) => addDate(today, i - 6));
   const byDate = (rows, date) => rows.filter(x => x.date === date);
+  // LK-102: a chat holding saved food or drinks stays.
+  const chatDeletable = chat => !(chat?.messages || []).some(m => m.saved?.foods?.length || m.saved?.drinks?.length);
   const logOrigin = (s, id) => s.chats.flatMap(chat => chat.messages.flatMap((message, index) =>
     message.saved?.foods?.includes(id) ? [{ chat: chat.id, index }] : [])).at(0);
   const initials = name => (name || "").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
@@ -496,6 +498,10 @@ const Ahaarly = (() => {
         action: busy ? null : ["rememberFluid", messageIndex, i, drink.remember === false] })]);
   }
   function estimate(proposal, index, busy, s) {
+    // LK-101: a discarded estimate keeps its place for a few seconds with Undo.
+    if (proposal.discardPending) return node("structured", { className: "row discarded-line", live: true }, [
+      t("Estimate discarded", "bodyMedium", "muted"),
+      { ...button("Undo", ["undoDiscard", index], "text"), label: "Undo" }]);
     const edits = proposal.foods.filter(f => f.before).length;
     const adds = proposal.foods.length - edits + proposal.drinks.length;
     const stale = proposal.foods.some(food => D.changedLogTarget(food, s.foodLog));
@@ -525,7 +531,7 @@ const Ahaarly = (() => {
       readonly ? t("Replaced by the proposal below", "label", "muted") : [
         stale && t("This entry changed since Claude proposed this", "label", "warning"),
         row("", button(edits ? "Review changes" : "Review and save", busy || stale ? null : open("review", { source: "chat", message: index })),
-          button("Discard", busy || stale ? null : ["discardProposal", index], "text"))
+          button("Discard", busy || stale ? null : ["pendingDiscard", index], "text"))
       ]
     ]);
   }
@@ -1545,7 +1551,7 @@ const Ahaarly = (() => {
           ])
         ], { back, className: "my-foods", band: "Find and manage your saved foods", actions: [
           icon("packaged-food", "Barcode", s.canSeedCatalog === false ? open("scanner", { origin: "foods" }) : open("barcodeActions")),
-          icon("add", "Add food", ["draftFood"])
+          icon("add", "Add food", open("addFoodOptions"))
         ] });
       }
       case "foodDetail": {
@@ -2013,8 +2019,25 @@ const Ahaarly = (() => {
       case "chatOptions": {
         const selected = s.chats.find(c => c.id === data.id);
         return modal("Options for " + (selected?.title || "chat"), [
-          button("Rename", ["renameFromMenu", data.id], "text")
+          button("Rename", ["renameFromMenu", data.id], "text"),
+          button("Delete chat", ui.busy ? null : open("deleteChat", { id: data.id }, true), "danger")
         ], "context", { position: data.position });
+      }
+      // LK-100: + offers both ways to add; Barcode keeps its own header button.
+      case "addFoodOptions": return modal("Add food", [
+        sheetAction("Describe with AI", ["draftFood"], "chat"),
+        sheetAction("Enter manually", open("foodEditor", { manual: true }, true), "edit")
+      ], "sheet");
+      case "deleteChat": {
+        const target = s.chats.find(c => c.id === data.id);
+        if (!target) return null;
+        return chatDeletable(target)
+          ? modal("Delete " + target.title + "?", [
+            t("This removes its messages and photos from this phone and from your next Drive backup. It can't be undone."),
+            row("end", button("Cancel", ["close"], "text"), button("Delete", ui.busy ? null : ["deleteChat", target.id], "danger"))])
+          : modal("Keep " + target.title, [
+            t("This chat has saved food or drinks, so it stays. Delete them in the Food log first if you want the chat gone."),
+            row("end", button("OK", ["close"], "text"))]);
       }
       case "rename": return modal("Rename chat", [
         node("field", { label: "Title", key: "name", value: draft.name ?? s.chats.find(c => c.id === data.id)?.title,
@@ -2138,9 +2161,9 @@ const Ahaarly = (() => {
           const scaled = D.scaleFood(source, D.amount(f.amount), f.unit);
           for (const [key] of nutrients) if (!(key in draft)) f[key] = scaled[key];
         }
-        return modal("Edit item", [field("Name", "name", f.name), field("Food date (YYYY-MM-DD)", "date", f.date, "date"),
+        return modal("Edit item", [field("Name", "name", f.name), field("Food date", "date", f.date, "date"),
           row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)), toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
-          row("split", field("Meal", "meal", f.meal, "select", meals), field("Time (HH:mm)", "time", f.time, "time")),
+          row("split", field("Meal", "meal", f.meal, "select", meals), field("Time", "time", f.time, "time")),
           nutrientFields(f), draft.more && nutrientFields(f, true),
           button(draft.more ? "Hide extra nutrients" : "More nutrients", ["formToggle", "more"], "text"),
           data.proposal && button("Remove item", ["removeProposalItem", data.index], "danger"),
@@ -2205,7 +2228,7 @@ const Ahaarly = (() => {
           return modal("Edit " + (original?.name || "drink"), [
             input("Amount drunk in mL", "amount", "decimal"),
             original?.foodEntryId ? t("The drink uses the linked food entry’s date and time.", "bodyMedium", "muted") : [
-              input("Food day (YYYY-MM-DD)", "date", "date"), input("Time (HH:mm)", "time", "time")
+              input("Food day", "date", "date"), input("Time", "time", "time")
             ],
             button(busy && selectedModal.pending === "remove" ? "Removing drink…" : "Remove drink",
               !busy && current ? ["applyDrinkProposal", "remove"] : null, "text"),
@@ -2225,8 +2248,8 @@ const Ahaarly = (() => {
           row("", [glassLabel, "My bottle", "Custom amount"].map(label => chip(label, ["drinkAmount", label], amount === label))),
           amount === "My bottle" && [field("Bottle capacity in mL", "bottle", draft.bottle ?? s.bottleCapacity ?? "", "decimal"),
             row("", ["Full bottle", "Half bottle"].map(label => chip(label, ["form", "bottleSize", label], (draft.bottleSize || "Full bottle") === label)))],
-          amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount), field("Food day (YYYY-MM-DD)", "date", f.date, "date"),
-          field("Time (HH:mm)", "time", f.time, "time"), s.settings.syncDrinks && t("Saves to Ahaarly and syncs to Health Connect.", "bodyMedium", "muted"),
+          amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount), field("Food day", "date", f.date, "date"),
+          field("Time", "time", f.time, "time"), s.settings.syncDrinks && t("Saves to Ahaarly and syncs to Health Connect.", "bodyMedium", "muted"),
           selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
           node("drinkProposalFooter", {...drinkEditorFooter(f, draft, s.bottleCapacity), label:"Save", action:["saveDrink"]})
         ]);
@@ -2329,8 +2352,8 @@ const Ahaarly = (() => {
         return modal("Log packaged food", [
           node("foodHeading", { label: f.name }), f.brand && t(f.brand,"bodyMedium","muted"), allergenLines(allergenReport(s, f, true), f.name), insightAccess(s.settings,f,captureOrigin(f,{saved:data.saved})), source && t(source, "label", "muted"), t("Nutrition per " + portion(f)), t(macros(f), "label", "muted"),
           editAmount("Amount eaten (" + f.unit + ")", draft.amount ?? packagedAmount(f)),
-          field("Food date (YYYY-MM-DD)", "date", draft.date ?? data.date ?? chat.date ?? today, "date"),
-          field("Time (HH:mm), optional", "time", draft.time ?? "", "time"),
+          field("Food date", "date", draft.date ?? data.date ?? chat.date ?? today, "date"),
+          field("Time, optional", "time", draft.time ?? "", "time"),
           field("Meal", "meal", draft.meal ?? "Other", "select", meals),
           !data.saved && toggle("Save to My Foods", draft.add??D.packagedSaveDefault(s.settings), ["formToggle", "add"]),
           node("packagedReviewFooter", { reason })
@@ -2360,7 +2383,7 @@ const Ahaarly = (() => {
           row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("Equivalent unit (g or mL)", "equivalentUnit", f.equivalentUnit)),
           save
         ], "sheet");
-        return modal(data.compare ? "Update saved food" : data.id ? "Edit saved food" : data.barcode && data.origin === "day" ? "Packaged food details" : "Save to My Foods", [
+        return modal(data.manual ? "Add food manually" : data.compare ? "Update saved food" : data.id ? "Edit saved food" : data.barcode && data.origin === "day" ? "Packaged food details" : "Save to My Foods", [
           f.code && t("Barcode " + f.code, "label", "muted"),
           source?.webResult && t("Web result · Verify source: " + source.sourceUrl, "label", "muted"),
           data.catalog && t("Ahaarly catalog · Version 1", "label", "muted"),
@@ -2673,7 +2696,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

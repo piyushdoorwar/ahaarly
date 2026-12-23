@@ -233,7 +233,7 @@ async function screens(browser) {
     await app.getByRole("button", { name: "Add drink", exact: true }).first().click();
     await app.getByRole("dialog", { name: "Add drink" }).waitFor();
     await layoutDashboard();
-    await hideText(["Food day (", "Time (HH:mm)"]);
+    await hideText(["Food day", "Time"]);
     await shot("phone-6-drink");
   });
   await step("5 My Foods", async () => {

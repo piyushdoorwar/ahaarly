@@ -347,6 +347,33 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    /** LK-102: whether Delete chat may remove this chat (no saved food or drinks from it). */
+    fun chatDeletable(id: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            onResult(runCatching { container.chat.chatDeletable(id) }.getOrDefault(false))
+        }
+    }
+
+    /** LK-102: delete a chat; reports null when done or a reason. The open chat moves to today. */
+    fun deleteChat(id: String, onComplete: (String?) -> Unit) {
+        if (_action.value.busy) { onComplete(CHAT_DELETE_BUSY); return }
+        viewModelScope.launch {
+            val error = try {
+                if (container.chat.deleteChat(id)) null else CHAT_HAS_SAVED_ITEMS
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                CHAT_DELETE_FAILED
+            }
+            if (error == null) {
+                _drafts.value[id]?.allPhotos?.forEach(File::delete)
+                if (id in _drafts.value) setDrafts(_drafts.value - id)
+                if (_selected.value.id == id) openToday()
+            }
+            onComplete(error)
+        }
+    }
+
     fun rename(id: String, name: String, onComplete: (String?) -> Unit) {
         viewModelScope.launch {
             onComplete(persistChatTitle(name) { title -> dao.rename(id, title) })

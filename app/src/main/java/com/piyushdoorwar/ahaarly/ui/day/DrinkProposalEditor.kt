@@ -83,9 +83,12 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
                 OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") }, enabled = !busy, singleLine = true,
                     isError = validation.issue == DrinkProposalIssue.AMOUNT, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 if (row.foodEntryId == null) {
-                    OutlinedTextField(date, { date = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Food day (YYYY-MM-DD)") }, enabled = !busy, singleLine = true,
-                        isError = validation.issue == DrinkProposalIssue.DATE)
-                    OutlinedTextField(time, { time = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm)") }, enabled = !busy, singleLine = true, isError = validation.issue == DrinkProposalIssue.TIME || validation.issue == DrinkProposalIssue.FUTURE)
+                    // LK-99: picked, not typed.
+                    com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food day", date, { date = it },
+                        max = com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault()),
+                        enabled = !busy, isError = validation.issue == DrinkProposalIssue.DATE)
+                    com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time", time, { time = it }, enabled = !busy,
+                        isError = validation.issue == DrinkProposalIssue.TIME || validation.issue == DrinkProposalIssue.FUTURE)
                 } else Text("The drink uses the linked food entry's date and time.")
                 if (!emptyVolume) TextButton(enabled = !busy && canSubmit,
                     modifier = Modifier.semantics { if (removeReason != null) stateDescription = removeReason },

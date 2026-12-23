@@ -106,9 +106,12 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
     // A new drawer session always starts with a non-editable search activation control.
     var searchSession by remember(drawerOpen) { mutableStateOf(DrawerSearchSession(drawerOpen)) }
     var renaming by remember { mutableStateOf<Conversation?>(null) }
+    // LK-102: the chat being deleted, and whether it may go (null while checking).
+    var deleting by remember { mutableStateOf<Conversation?>(null) }
+    var deletable by remember { mutableStateOf<Boolean?>(null) }
     val renameFocus = rememberModalFocusOwner()
     val drawerFallback = remember { FocusRequester() }
-    renameFocus.RestoreWhenClosed(renaming != null || !drawerOpen)
+    renameFocus.RestoreWhenClosed(renaming != null || deleting != null || !drawerOpen)
     val colors = LocalAhaarlyColors.current
     val search = query.trim()
     // APP-34: debounce message search so Room's full-scan query does not run on every keystroke.
@@ -228,7 +231,8 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                         }
                     }
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        if (hovered || focused || options) IconButton(onClick = { options = true }, enabled = !action.busy) {
+                        // LK-102: the More button shows at all times, not only on hover or focus.
+                        IconButton(onClick = { options = true }, enabled = !action.busy) {
                             Icon(painterResource(AppIcons.more), "Options for ${chat.title}", Modifier.size(20.dp), tint = iconColor)
                         }
                         DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = colors.surfaceRaised) {
@@ -236,6 +240,13 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                                 renameFocus.capture(rowFocus, drawerFallback)
                                 options = false
                                 renaming = chat
+                            })
+                            DropdownMenuItem(text = { Text("Delete chat", color = colors.danger) }, enabled = !action.busy, onClick = {
+                                renameFocus.capture(rowFocus, drawerFallback)
+                                options = false
+                                deletable = null
+                                deleting = chat
+                                vm.chatDeletable(chat.id) { deletable = it }
                             })
                         }
                     }
@@ -283,7 +294,44 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
             onDismiss = { renaming = null },
         )
     }
+    deleting?.let { chat ->
+        var busy by remember(chat.id) { mutableStateOf(false) }
+        var error by remember(chat.id) { mutableStateOf<String?>(null) }
+        val dismiss = { if (!busy) { deleting = null } }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(if (deletable == false) "Keep ${chat.title}" else "Delete ${chat.title}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                    Text(when (deletable) {
+                        null -> "Checking this chat…"
+                        false -> CHAT_HAS_SAVED_ITEMS
+                        true -> CHAT_DELETE_BODY
+                    })
+                    error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning) }
+                }
+            },
+            confirmButton = {
+                if (deletable == true) TextButton(enabled = !busy && !action.busy, onClick = {
+                    busy = true
+                    vm.deleteChat(chat.id) { failure ->
+                        busy = false
+                        if (failure == null) deleting = null else error = failure
+                    }
+                }) { Text(if (busy) "Deleting…" else "Delete", color = colors.danger) }
+                else if (deletable == false) TextButton(onClick = dismiss) { Text("OK") }
+            },
+            dismissButton = { if (deletable != false) TextButton(enabled = !busy, onClick = dismiss) { Text("Cancel") } },
+        )
+    }
 }
+
+internal const val CHAT_DELETE_BODY =
+    "This removes its messages and photos from this phone and from your next Drive backup. It can't be undone."
+internal const val CHAT_HAS_SAVED_ITEMS =
+    "This chat has saved food or drinks, so it stays. Delete them in the Food log first if you want the chat gone."
+internal const val CHAT_DELETE_BUSY = "Wait for the current action to finish."
+internal const val CHAT_DELETE_FAILED = "Couldn't delete this chat. Try again."
 
 /** LK-21/MN-03: enter keyboard focus on Cancel without opening the IME.
  * Native modal isolation remains authoritative; Escape, Back and Cancel share the saving guard. */

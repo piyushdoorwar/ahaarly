@@ -152,6 +152,8 @@
       "discardDraft",
       "discardFoodSession",
       "discardFailedReply",
+      "deleteChat",
+      "addFoodOptions",
       "planOptions",
       "planItem",
       "clearPlan",

@@ -2963,6 +2963,18 @@ function dispatch(action) {
       ui.chatActionId = a.id;
       open("chatOptions", a);
       break;
+    case "deleteChat": {
+      // LK-102: only a chat with no saved food or drinks goes; the open chat moves to today's.
+      const target = state.chats.find(c => c.id === a);
+      if (ui.busy || !target || !V.chatDeletable(target)) break;
+      state.chats = state.chats.filter(c => c.id !== a);
+      if (state.dayChat === a) {
+        const today = state.chats.find(c => c.date === V.today) || newChat(V.today);
+        state.dayChat = today.id;
+        state.date = V.today;
+      }
+      close(); notify("Chat deleted"); break;
+    }
     case "renameFromMenu":
       open("rename", { id: a }, true);
       break;
@@ -3270,6 +3282,25 @@ function dispatch(action) {
       const opened = day().messages[a]?.opened;
       if (opened) opened.page === "scanner" ? open("scanner", { origin: "day" })
         : go(opened.page, opened.page === "foodLog" ? { date: day().date || V.today } : {});
+      break;
+    }
+    case "pendingDiscard": {
+      // LK-101: the rows go after DISCARD_UNDO_MS unless Undo is chosen first.
+      const chat = day();
+      const proposal = a == null ? chat.proposal : chat.messages[a]?.proposal;
+      if (!proposal) break;
+      proposal.discardPending = true;
+      setTimeout(() => {
+        if (!proposal.discardPending) return;
+        if (a == null) { if (chat.proposal === proposal) delete chat.proposal; }
+        else if (chat.messages[a]?.proposal === proposal) delete chat.messages[a].proposal;
+        draw();
+      }, 5000);
+      break;
+    }
+    case "undoDiscard": {
+      const proposal = a == null ? day().proposal : day().messages[a]?.proposal;
+      if (proposal) delete proposal.discardPending;
       break;
     }
     case "discardProposal":

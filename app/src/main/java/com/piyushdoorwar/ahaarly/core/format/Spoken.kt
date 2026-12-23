@@ -33,6 +33,9 @@ object Spoken {
 
     fun day(date: LocalDate): String = date.format(dayFormat)
 
+    /** LK-99: a picked date field shows the year as well, "Wed, 23 Dec 2026". */
+    fun fieldDay(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault()))
+
     /** LK-92: a clock time in the phone's 12 or 24-hour setting. */
     fun clockPattern(is24Hour: Boolean): String = if (is24Hour) "HH:mm" else "h:mm a"
 
