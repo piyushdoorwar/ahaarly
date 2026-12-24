@@ -305,7 +305,7 @@ internal fun InfoRow(icon: Int, title: String, detail: String, label: String, on
 
 
 @Composable
-private fun PermissionsStep(progress: OnboardingProgress, account: SignedInAccount, vm: OnboardingViewModel,
+internal fun PermissionsStep(progress: OnboardingProgress, account: SignedInAccount, vm: OnboardingViewModel,
     topAction: (@Composable () -> Unit)?) {
     val healthAvailable = remember { vm.healthAvailable() }
     val asking by vm.asking.collectAsStateWithLifecycle()
@@ -320,11 +320,8 @@ private fun PermissionsStep(progress: OnboardingProgress, account: SignedInAccou
             if (action.queue.isNotEmpty()) Skip("Skip for now", enabled = !busy) { vm.advance(StepMark.SKIPPED) }
         }) {
         Heading("Allow what Ahaarly needs")
-        // ON-16: the rows scroll on a small screen or large font.
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-            PermissionRows(progress, account.id, vm)
-        }
+        // ON-16, LK-86: the frame scrolls the rows; a second scroll here would crash.
+        PermissionRows(progress, account.id, vm)
     }
 }
 
