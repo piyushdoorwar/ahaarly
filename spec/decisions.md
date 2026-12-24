@@ -29,7 +29,7 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - Alternatives: keep the block and approve in bulk in `/admin`; a separate reviewer
   identity for MCP.
 - Terms impact: section 13 says review and publication may be done by AI tools without a
-  person checking each entry (wording needs the operator's approval, TM-05). Architecture
+  person checking each entry (wording approved by the operator 2026-12-24, TM-05). Architecture
   impact (ARCH-01): none; no new service, store or flow, and the same authenticated MCP
   endpoint.
 

@@ -1,7 +1,8 @@
 # 44 Automatic daily protein target
 
 Status: Built 2026-12-22 (PT-01..PT-22) in the app and the preview (JVM and preview tests passed; device
-acceptance pending). Terms and Privacy wording written, awaiting the operator's approval (checklist item 25).
+acceptance pending). Terms and Privacy wording approved by the operator 2026-12-23 (checklist item 25). One
+shared Automatic or Fixed choice (PT-12, PT-13) and row breakdowns (PT-15) built 2026-12-23.
 The operator approved the design on 2026-12-22; every default marked **Default** below is his
 to overrule.
 

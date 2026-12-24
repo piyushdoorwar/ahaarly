@@ -2,7 +2,8 @@
 
 Status: Approved. CG-23..CG-28 (Weight and Height show the Health Connect reading) approved 2026-12-22, built
 2026-12-22 in the app and the preview (JVM and preview tests passed; device acceptance pending;
-ships in v0.27.0). CG-01..CG-22 approved 2026-12-21. Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
+shipped in v0.27.0). One shared Automatic or Fixed choice (CG-11, CG-12), row breakdown (CG-14) and no
+Dashboard Auto button (CG-16) built 2026-12-23. CG-01..CG-22 approved 2026-12-21. Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
 build passed; device acceptance pending), including the activity credit by goal (CG-07, the CG-14 activity
 sub-line, worked examples E2, E4, E10..E12) changed and built 2026-12-21 in the app and the preview; Terms and Privacy wording added and approved by the operator 2026-12-21, the Terms version moved to 2026-12-21
 (CG-Q1 decided material, including the backend's voucher Terms version); CG-22 browser preview tracked separately. The operator agreed to the design on
