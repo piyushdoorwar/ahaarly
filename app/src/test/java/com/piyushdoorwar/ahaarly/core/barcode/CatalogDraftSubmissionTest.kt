@@ -84,4 +84,16 @@ class CatalogDraftSubmissionTest {
         assertNull(draft(complete, reader = "other"))
         assertNull(draft(complete, channel = "other"))
     }
+
+    @Test fun `SC-09 sugar-free names allow low energy and macros cannot outweigh the food`() {
+        fun draft(name: String, kcal: Double, carbs: Double, protein: Double = 0.3) = CatalogDraftSubmission.fromLabel(
+            food.copy(name = name, portion = 100.0,
+                nutrients = mapOf("kcal" to kcal, "protein_g" to protein, "carbs_g" to carbs, "fat_g" to 0.6)),
+            code, LabelBarcodeMatch.MATCHED, "0.3.0")
+        assertTrue(draft("Test mints sugar free", 241.0, 97.0) != null)
+        assertTrue(draft("Test Sugarfree mints", 241.0, 97.0) != null)
+        assertNull(draft("Test mints", 241.0, 97.0))
+        assertNull(draft("Test mints sugar free", 700.0, 97.0))
+        assertNull(draft("Test mints sugar free", 400.0, 104.5, protein = 2.5))
+    }
 }

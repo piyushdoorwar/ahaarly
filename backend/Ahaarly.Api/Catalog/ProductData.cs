@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Ahaarly.Api.Catalog;
 
@@ -62,6 +63,13 @@ internal static class ProductRules
     internal static ProductData Read(string document) => JsonSerializer.Deserialize<ProductData>(document, Json)!;
     internal static string Encode<T>(T value) => JsonSerializer.Serialize(value, Json);
 
+    private static readonly Regex SugarFreeName =
+        new(@"\bsugar[\s-]*free\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex SugarAlcohol = new(
+        @"\b(sorbitol|mannitol|isomalt|maltitol|lactitol|xylitol|erythritol|INS\s*(420|421|953|965|966|967|968))\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     internal static ProductData Validate(ProductData product, Dictionary<string, string> errors)
     {
         var barcode = new ProductLookupRequest(product.Barcode?.Trim() ?? "").CanonicalBarcode();
@@ -117,8 +125,14 @@ internal static class ProductRules
             values.ContainsKey(nutrient.Key) && !errors.ContainsKey(nutrient.Key)))
         {
             var estimated = 4 * values["protein_g"] + 4 * values["carbs_g"] + 9 * values["fat_g"];
-            if (Math.Abs(values["kcal"] - estimated) > Math.Max(25, estimated * 0.25m))
+            // SC-09: sugar alcohols count as carbohydrate but carry little or no energy.
+            var sugarFree = SugarFreeName.IsMatch(product.Name ?? "") || SugarAlcohol.IsMatch(product.Ingredients ?? "");
+            var floor = sugarFree ? 4 * values["protein_g"] + 9 * values["fat_g"] : estimated;
+            if (values["kcal"] < floor - Math.Max(25, floor * 0.25m) ||
+                values["kcal"] > estimated + Math.Max(25, estimated * 0.25m))
                 errors["kcal"] = "Check the energy and macronutrients. All amounts must use the same per-100 basis.";
+            if (product.Basis == "g" && values["protein_g"] + values["carbs_g"] + values["fat_g"] > 105)
+                errors["carbs_g"] = "Protein, carbohydrate and fat cannot add up to more than 105 g per 100 g.";
         }
 
         return product with

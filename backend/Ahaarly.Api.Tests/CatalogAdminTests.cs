@@ -493,6 +493,25 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("Test mints sugar free", null, 241, 97, true)]
+    [InlineData("Test mints", "Sweetener (Sorbitol), flavouring", 241, 97, true)]
+    [InlineData("Test mints", "Sweetener (INS 965)", 241, 97, true)]
+    [InlineData("Test mints", "Sugar, flavouring", 241, 97, false)]
+    [InlineData("Test mints sugar free", null, 700, 97, false)]
+    [InlineData("Test mints sugar free", null, 400, 106, false)]
+    public void SC_09_sugar_free_energy_floor_and_macro_weight(string name, string? ingredients, int kcal, int carbs,
+        bool accepted)
+    {
+        var errors = new Dictionary<string, string>();
+        ProductRules.Validate(CatalogFixtures.Product with
+        {
+            Name = name, Ingredients = ingredients,
+            Nutrients = new() { ["kcal"] = kcal, ["protein_g"] = 0.3m, ["carbs_g"] = carbs, ["fat_g"] = 0.6m },
+        }, errors);
+        Assert.Equal(accepted, errors.Count == 0);
+    }
+
     [Fact]
     public async Task SC_26_mcp_identity_can_approve_its_own_draft()
     {

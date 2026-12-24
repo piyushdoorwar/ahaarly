@@ -49,6 +49,8 @@ internal data class CatalogDraftSubmission(
     }
 
     companion object {
+        private val sugarFreeName = Regex("\\bsugar[\\s-]*free\\b", RegexOption.IGNORE_CASE)
+
         /**
          * PK-17/17a/17b: label-derived product facts qualify once they meet what the catalog itself
          * requires (fromLabel); brand and pack size are sent when known. Seeding (SC-17) still needs
@@ -99,7 +101,13 @@ internal data class CatalogDraftSubmission(
             if (NutrientCatalog.required.any { it.key !in values } ||
                 values.any { (key, amount) -> NutrientCatalog[key]?.let { amount in 0.0..it.max } != true }) return null
             val energy = 4 * values.getValue("protein_g") + 4 * values.getValue("carbs_g") + 9 * values.getValue("fat_g")
-            if (kotlin.math.abs(values.getValue("kcal") - energy) > maxOf(25.0, energy * .25)) return null
+            // SC-09: sugar alcohols count as carbohydrate but carry little or no energy.
+            val floor = if (sugarFreeName.containsMatchIn(name))
+                4 * values.getValue("protein_g") + 9 * values.getValue("fat_g") else energy
+            val kcal = values.getValue("kcal")
+            if (kcal < floor - maxOf(25.0, floor * .25) || kcal > energy + maxOf(25.0, energy * .25)) return null
+            if (basis == "g" && values.getValue("protein_g") + values.getValue("carbs_g") +
+                values.getValue("fat_g") > 105) return null
             // Round after conversion so the same per-100 values stay stable on retries.
             val nutrients = values.mapValues { (_, amount) -> kotlin.math.round(amount * 1_000_000) / 1_000_000 }
             return CatalogDraftSubmission(barcode, name, food.brand?.trim()?.takeIf { it.length in 1..120 },
