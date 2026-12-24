@@ -330,10 +330,10 @@ products in bulk costs no Ahaarly AI tokens.
   - `update_draft(draft_id, changes, reason)` and `delete_draft(draft_id, reason)`:
     revise any pending draft for review and withdraw the operator's own MCP drafts.
     `add_product` creates a new draft.
-  - `approve_draft(draft_id, reason?)`: publish the exact pending revision the operator
-    reviewed. For a correction, call `update_draft` first, then review and approve its
-    returned ID. Android and MCP submissions only create drafts. Direct publication is
-    available in the admin browser.
+  - `approve_draft(draft_id, reason?)`: publish the exact pending revision, whether it
+    came from the app, from another operator or from this MCP identity (SC-26). For a
+    correction, call `update_draft` first, then approve its returned ID. Android and MCP
+    submissions only create drafts; publication is always a separate approval call.
   Errors come back as the SC-09 field reasons, written for the AI to correct and retry.
   The tools take product fields only; no photo is uploaded to Ahaarly.
 - SC-26 **Draft submission and approval are separate.** Android submits at
@@ -342,9 +342,11 @@ products in bulk costs no Ahaarly AI tokens.
   `approve_draft` tool through `/admin/mcp`. The site and MCP use the same atomic
   approval and audit rules. **MCP product writes land as operator drafts.** `add_product` and `update_product` create
   drafts marked `via_mcp` in the review queue (SC-12), shown with a diff against the
-  current version, and the operator approves them one by one or in bulk (SC-17). Why: an
-  AI reading a label can misread a digit, and one look before going live is cheaper than
-  serving a wrong value to every user. `retire_product` also waits for approval. Reads
+  current version. An allowlisted operator approves them in the review screen, one by one or
+  in bulk (SC-17), or through `approve_draft`, including a draft the same MCP identity
+  proposed (changed 2026-12-24; see `decisions.md`). A proposal is still a draft first, so
+  an assistant can leave its own corrections for a later review; the server does not
+  enforce that second look. Every approval is in the audit log. *(test)* `retire_product` also waits for approval. Reads
   are immediate. Every tool call is in the audit log with `via_mcp`. Approval requires
   that the current version still matches the version the proposal was based on. A bulk
   approval is atomic. *(test)*

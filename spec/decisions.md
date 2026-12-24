@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-24 The catalog MCP may approve any pending draft (SC-25, SC-26)
+
+- **The operator decided that `approve_draft` publishes any pending draft**, including one
+  the same MCP identity proposed. This removes the self-approval block added on 2026-12-17
+  (`self_approval_blocked`).
+- Why: about 300 proposed drafts were waiting, each needing approval by hand in `/admin`.
+  The operator wants assistants to review and approve them, ideally a different session
+  from the one that edited a draft. The server cannot tell sessions apart, so that second
+  look is a working practice, not a control.
+- Risk accepted: an AI can publish a value it read wrongly with no person checking it.
+  The audit log and versioned rows stay, so a bad value can be corrected or retired.
+- Alternatives: keep the block and approve in bulk in `/admin`; a separate reviewer
+  identity for MCP.
+- Terms impact: section 13 says review and publication may be done by AI tools without a
+  person checking each entry (wording needs the operator's approval, TM-05). Architecture
+  impact (ARCH-01): none; no new service, store or flow, and the same authenticated MCP
+  endpoint.
+
 ## 2026-12-23 One Automatic or Fixed choice for calories and protein
 
 - **The operator replaced the two controls with one** on Daily targets: everything automatic or
