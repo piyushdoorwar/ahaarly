@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-24 The catalog accepts sugar-free labels and rejects impossible weights (SC-09)
+
+- **For a sugar-free product the energy check has a lower floor**, and per 100 g the three
+  macronutrients may not add up to more than 105 g.
+- Why: a sorbitol mint printing 241 kcal and 97 g carbohydrate was rejected, while a
+  misread 400 kcal with 102.75 g of macronutrients passed. 105 g, not 100, leaves room for
+  label rounding.
+- Alternatives: a polyol nutrient field (rejected: labels often omit the amount and it
+  would change `NutrientCatalog`); a lower floor for every product (rejected: it would let
+  misread energy through for ordinary foods).
+- Not covered: the on-device label rules (LR-04) still hand such a label to Claude.
+- Terms impact: none. Architecture impact (ARCH-01): none.
+
 ## 2026-12-24 The catalog MCP may approve any pending draft (SC-25, SC-26)
 
 - **The operator decided that `approve_draft` publishes any pending draft**, including one

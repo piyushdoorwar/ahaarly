@@ -137,7 +137,15 @@ businesses only.
   nothing is sent. *(test)*
 - SC-09 The server validates each draft before storing it: the GTIN check digit (PB-01),
   nutrient keys and ranges per 100 units matching the app's `NutrientCatalog` limits,
-  and energy within the greater of 25 kcal or 25% of the 4/4/9 kcal estimate. Energy,
+  and energy within the greater of 25 kcal or 25% of the 4/4/9 kcal estimate. Sugar
+  alcohols count as carbohydrate but carry less energy, so for a sugar-free product the
+  lowest accepted energy leaves carbohydrate out of the estimate (4 x protein + 9 x fat,
+  less the same tolerance); the highest is unchanged. A product is sugar-free here when its
+  name says "sugar free" (also "sugarfree" or "sugar-free"), or its ingredients name a sugar
+  alcohol: sorbitol, mannitol, isomalt, maltitol, lactitol, xylitol, erythritol, or INS
+  420, 421, 953, 965, 966, 967 or 968. For a per-100 g product, protein, carbohydrate and
+  fat together may not exceed 105 g. The app applies the same two rules before it sends a
+  draft; it has no ingredients to send, so there only the name counts. Energy,
   protein, carbohydrate and fat are required. For web sources a public `https` URL is
   required. Invalid drafts return `400`. The default limit is 20 drafts per UTC day
   (`429` above it), configurable on the server. The quota stores an aggregate per
