@@ -245,8 +245,7 @@ Missing data examples *(test)*:
 ## Explaining the number
 
 - CG-14 **Breakdown.** Laid out as rows with dividers, the name on the left and the calories on
-  the right, any explanation below in small text; "From:" is a footnote (2026-12-23). The same lines on Daily targets (inside the collapsed working, CG-13) and
-  in the Dashboard sheet (always shown, with "Today: 1,940 kcal" above them), each a whole
+  the right, any explanation below in small text; "From:" is a footnote (2026-12-23). The lines on Daily targets (inside the collapsed working, CG-13), each a whole
   number of kcal, adding up exactly to the goal:
   1. "Everyday needs 2,040 kcal" (maintenance, CG-03)
   2. "Goal: lose weight −200 kcal", "Goal: gain weight +230 kcal" or "Goal: maintain weight 0 kcal"
@@ -268,12 +267,11 @@ Missing data examples *(test)*:
   goal for E1 to E12; the sub-line says "A quarter" for E1 and "Half" for E2 and E12; E4 and
   E10 say "Capped at 500 kcal")*
 - CG-15 **Estimate wording.** Under the breakdown (on Daily targets once the working is open,
-  with the short note "An estimate, not medical advice." shown while it is closed), and on the
-  sheet: "An estimate from a
+  with the short note "An estimate, not medical advice." shown while it is closed): "An estimate from a
   standard formula and your recent activity. It is not medical or dietary advice. If you are
   pregnant or breastfeeding, have a medical condition, or are on a supervised diet, use a Fixed
   goal agreed with your doctor or dietitian." This is a health disclaimer, exempt from the copy
-  diet (UC-22). *(test: the text is present on both surfaces)*
+  diet (UC-22). *(test: the text is present)*
 - CG-16 **Dashboard.** On Today, with Automatic on and a goal for today, the calories target
   line reads as now (DH-22, for example "of 1,940 kcal · 885 kcal left") and nothing after it.
   There is no **Auto** button or breakdown sheet on the Dashboard (2026-12-23): the working is in
@@ -481,8 +479,10 @@ permission: empty field, button present only while a target is Automatic.
    Daily values for today shows the new number "(automatic)"; yesterday keeps its own.
 6. Switch to Fixed with no earlier Fixed number: the field shows today's automatic goal; save
    2,100: Dashboard shows 2,100; no Health Connect reads happen for the goal.
-7. Upgrade a build with a 2,000 kcal target set: it stays Fixed at 2,000. Upgrade one with no
-   calorie target: it becomes Automatic.
+7. Upgrade a build with a 2,000 kcal target typed and no mode chosen: it is Fixed at 2,000 until
+   both automatic targets can be worked out, then Automatic, with 2,000 kept for Fixed (CG-12).
+   With Fixed stored for both calories and protein it stays Fixed. Upgrade one with no typed
+   target: it is Automatic.
 8. With weight sharing for Claude off and weight from Health Connect, start a chat: the request's
    profile block has no calorie target line. Turn weight sharing on: the line reads "Daily
    calorie target: 1940 kcal (automatic estimate for today)" (plain digits, as the Fixed line,

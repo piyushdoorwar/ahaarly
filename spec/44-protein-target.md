@@ -188,7 +188,7 @@ year in Personal information."
 
 ## Explaining the number
 
-- PT-15 **Breakdown** (in the working and in the sheet), one focusable item per line, laid out as
+- PT-15 **Breakdown** (in the working), one focusable item per line, laid out as
   rows with dividers: the name on the left, the value on the right ("Protein for each kg" |
   "1.4 g"), any explanation below in small text; "From:" and the stale-weight line are a
   footnote, not a row. TalkBack reads the sentences below (2026-12-23):
@@ -210,7 +210,7 @@ year in Personal information."
   Wording never mentions BMI, overweight or an ideal weight. TalkBack reads "g" as "grams"
   and large text wraps without cutting numbers. *(test: P1, P2, P12, P8 and P6 show the right
   lines)*
-- PT-16 **Estimate wording**, on both surfaces: "An estimate from your weight, height, age,
+- PT-16 **Estimate wording**, under the breakdown: "An estimate from your weight, height, age,
   goal and training. It is not medical or dietary advice. If you have kidney disease, are
   pregnant or breastfeeding, have another medical condition or are on a supervised diet, use
   a Fixed target agreed with your doctor or dietitian." A health disclaimer, exempt from
@@ -280,14 +280,14 @@ year in Personal information."
 1. P1 to P16 and the missing data cases give the numbers and ranges in the table.
 2. Fresh install with no details: the protein card says **Add your details**; Daily targets
    lists birth year, weight and height, not sex.
-3. Upgrade with a 90 g protein target and no calorie target: protein stays Fixed at 90,
-   calories is Automatic. The reverse case gives the reverse.
+3. Upgrade with a 90 g protein target typed and no mode chosen: calories and protein are both
+   Fixed until both can be worked out, then both Automatic, with 90 kept for Fixed (PT-13).
 4. P1: change strength to 1 day and save: the target changes at once from 120 to 105
    (1.4 x 75, gain, middle) and the range disappears; yesterday keeps its own target.
 5. Add activity for today: today's target does not change.
 6. With weight sharing for Claude off and weight from Health Connect, no protein target line
    is in the request's profile block; the request never contains the strength answer.
-7. Fixed for both: no computation reads. Back up, reinstall, restore: answer, modes and
+7. Fixed chosen: no computation reads. Back up, reinstall, restore: answer, modes and
    markers return.
-8. TalkBack and 200% font: the question, both mode controls, every
+8. TalkBack and 200% font: the question, the mode control, every
    breakdown line and the wording are read in order and nothing is cut off.
