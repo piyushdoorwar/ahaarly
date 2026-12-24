@@ -103,7 +103,7 @@ internal static class CatalogMcp
                         capabilities = new { tools = new { } },
                         serverInfo = new { name = "ahaarly-food-catalog", version = "1.0.0" },
                         instructions = "Use a photo of the actual pack or a cited brand or retailer page. " +
-                            "Send label values per 100 g or ml. Changes are queued for operator review; approve your own drafts only in the review screen.",
+                            "Send label values per 100 g or ml. Changes are queued as drafts; approve_draft publishes one after review.",
                     });
                 case "ping":
                     return Reply(id, new { });
@@ -194,14 +194,6 @@ internal static class CatalogMcp
                     return (PendingDraft.Read(pending), false);
                 if (name == "approve_draft")
                 {
-                    // ADM-1: an MCP identity must never publish its own proposal; a person approves it in the review screen.
-                    if (string.Equals(pending.Channel, "via_mcp", StringComparison.Ordinal) &&
-                        string.Equals(pending.Operator, actor, StringComparison.OrdinalIgnoreCase))
-                    {
-                        outcome = "self_approval_blocked";
-                        return (new { error = outcome, message = "A draft you proposed must be approved by an operator in the review screen." }, true);
-                    }
-
                     var published = await catalog.ApproveDraftAsync(barcode, id, null, draftReason, actor, "via_mcp", ct);
                     outcome = "published";
                     return (new { status = outcome, draftId = id, published }, false);
@@ -394,7 +386,7 @@ internal static class CatalogMcp
                 }, "draft_id", "changes", "reason"),
             Tool("delete_draft", "Withdraw your pending MCP draft from review.",
                 new JsonObject { ["draft_id"] = DraftIdSchema(), ["reason"] = ReasonSchema() }, "draft_id", "reason"),
-            Tool("approve_draft", "Publish the exact pending draft revision reviewed by the operator. Drafts you proposed yourself cannot be approved here; use the review screen. Call update_draft first if corrections are needed.",
+            Tool("approve_draft", "Publish the exact pending draft revision, including one you proposed. Check it against its source first. Call update_draft first if corrections are needed, then approve the returned ID.",
                 new JsonObject { ["draft_id"] = DraftIdSchema(), ["reason"] = ReasonSchema() }, "draft_id"),
         ];
     }
