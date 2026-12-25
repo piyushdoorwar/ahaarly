@@ -4,10 +4,11 @@ Status: Approved (existing behavior built; DC-09 photo-remove overlay implemente
 
 ## Date
 
-- DC-01 Below the Ahaarly wordmark, the top bar shows the selected date ("Today",
-  "Yesterday", or `Sat, 5 Dec`), with previous/next arrows and a tap to open a Material
-  date picker. The date and arrows sit directly on the screen background. Default is today.
-  A standalone, labeled gear opens Settings, which has an **AI setup** row (ST-11).
+- DC-01 The chat header shows the open chat's day under the Ahaarly wordmark ("Today",
+  "Yesterday", or `Sat, 5 Dec`); its layout is NV-03 and NV-16. Default is today.
+  *(Changed 2026-12-25 to match the app: the previous/next arrows, the date picker and the
+  Settings gear left the chat header with the bottom tabs, 2026-12-17. Another day opens
+  from the chat menu, MN-02 and MN-05.)*
 - DC-02 Future dates cannot be selected.
 - DC-03 A day runs from 04:00 to 04:00 local time in the phone's current zone. Between
   00:00 and 03:59, "Today" is still the previous calendar date: the app opens on it, and

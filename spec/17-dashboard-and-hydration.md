@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved 2026-12-21, not built; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -406,7 +406,7 @@ service, no account data leaves the phone. Meal reminders stay out of scope (MP-
   job and notification channel only, no new service, store, data flow or trust boundary;
   the phone box of the platform diagram names the job when it is built.
 
-## DH-34..39 Drinks count in hydration by default (Approved 2026-12-21, not built)
+## DH-34..39 Drinks count in hydration by default (Approved and built 2026-12-21; device acceptance pending)
 
 *(Observed: "250 ml Zero Sparkling Yuzu Orange" resolved from My Foods as a 0 kcal food
 and did not count in hydration; the user had to type "This should count in hydration as
@@ -513,7 +513,7 @@ do not. These requirements make that happen in the first proposal. Sources:
   added; one Room column on the saved-food table (migration with a Not set default, spec 02
   note in MF-19) and one schema field (SK-65).
 
-## DH-40..43 View drinks card layout (Approved 2026-12-21, not built)
+## DH-40..43 View drinks card layout (Approved and built 2026-12-21; device acceptance pending)
 
 *(Observed on the device: each drink card spent a full title row, a body line, a
 "Synced to Health Connect" line and, for linked drinks, a full-size "Linked to Food log"

@@ -77,8 +77,8 @@ unchanged.
             },
             "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
             "my_food_id": {"type": ["string", "null"], "description": "Id of a matching item from My foods, or null"},
-            // 2026-12-20, not built (spec 15 LT-10): also required: "basis" (enum my_food | catalog |
-            // knowledge | web), nullable "catalog_barcode" and "source_url". Re-run the live check (CL-05f).
+            // Built 2026-12-22 (spec 15 LT-10): also required: "basis", "catalog_barcode" and
+            // "source_url"; the last two are empty strings, not null, when there is none.
             "eaten_at_local": {"type": ["string", "null"], "description": "HH:mm if the user said when, else null"},
             "note": {"type": ["string", "null"], "description": "Key assumption, max 12 words"}
           }
@@ -423,7 +423,8 @@ CL-09b evaluation follow-up: fixture-only settled text condensation requires an 
 
 ## Hosted request headers and streaming (built after the fact, 2026-12-17)
 
-- CL-20 Every hosted AI call sends `User-Agent: Ahaarly/<version>` and `X-Ahaarly-Version`,
+- CL-21 *(Numbered CL-20 until 2026-12-25, when the token-cost draft kept that number.)*
+  Every hosted AI call sends `User-Agent: Ahaarly/<version>` and `X-Ahaarly-Version`,
   and non-interactive calls (titles, barcode
   web search, summaries) collect a streamed response so a slow reply is not cut by a
   non-streaming timeout. The proxy answers `504` when the upstream times out. Builds before

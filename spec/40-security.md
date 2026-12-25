@@ -1,6 +1,6 @@
 # 40 Security decisions and gaps
 
-Status: Approved 2026-12-20. SEC-01, SEC-03 and SEC-04 built on 2026-12-20; SEC-02 is LT-14, not built. The operator asked for a
+Status: Approved 2026-12-20. SEC-01, SEC-03 and SEC-04 built on 2026-12-20; SEC-02 (LT-14) built on 2026-12-22. The operator asked for a
 review of code against the specs for security gaps that were never decided. The review read the
 Android manifest, the backend's auth, limits and URL handling, and the AI paths. It was targeted,
 not a full audit: dependency vulnerabilities, the Cloudflare and tunnel configuration and the

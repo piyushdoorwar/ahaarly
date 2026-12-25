@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (MF-19 counts-in-hydration attribute approved 2026-12-21, not built; MF-18 built 2026-12-22 except its token measurement; previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
+Status: Approved (MF-19 counts-in-hydration attribute approved and built 2026-12-21 in the app and preview, device acceptance pending; MF-18 built 2026-12-22 except its token measurement; previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -239,7 +239,7 @@ as **Add food**.
   equivalent. Normal validation and confirmation still apply. Do not change the
   original food log, Health Connect or catalog contribution rules. *(test)*
 
-- MF-19 **Counts in hydration (Approved 2026-12-21, not built).** Each saved food has a
+- MF-19 **Counts in hydration (Approved and built 2026-12-21).** Each saved food has a
   tri-state attribute **Counts in hydration**: On, Off, Not set (stored as a nullable
   boolean; Not set is null). The food editor shows it as a switch row, "Count in
   hydration when logged", under the portion fields, with the note "Needs a portion in mL

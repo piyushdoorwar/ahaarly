@@ -323,7 +323,9 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   Settings statuses. Device: with an older build from Play and a newer one on the internal
   track, open the app, see Update Ahaarly, update, and keep existing data.)*
 
-- UP-10 **The site APK carries phone CPU libraries only.** Measured 2026-12-17 on the
+- UP-15 **The site APK carries phone CPU libraries only.** *(Numbered UP-10 until 2026-12-25;
+  UP-10 is the minimum supported version. `app/build.gradle.kts` still cites the old number.)*
+  Measured 2026-12-17 on the
   v0.19.2 sources: the universal site release APK is 77.99 MB, of which the ML Kit OCR and
   barcode native libraries are 61.5 MB across four ABIs (x86 17.75, x86_64 17.61,
   arm64-v8a 16.07, armeabi-v7a 10.07) and the dex is 12.5 MB. The site **release** variant

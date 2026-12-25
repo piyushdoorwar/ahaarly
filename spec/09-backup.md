@@ -97,9 +97,9 @@ Status: Approved (BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore b
 
 ## Google Drive backup
 
-[Spec 32](32-drive-sync.md) (Approved, not built) replaces BK-11, BK-12 and BK-13 with
-incremental, continuous sync, and changes BK-15's restore list. Until it is built, the
-requirements below describe the app.
+[Spec 32](32-drive-sync.md) phase 1 is built and replaces BK-11, BK-12 and BK-13 with
+incremental, continuous sync, and changes BK-15's restore list. Those three stay below for
+history; spec 32 governs where they differ.
 
 The device stays the working copy: chat, review, and Health Connect sync read and write
 local storage, offline included. Drive holds automatic copies of the backup file so a

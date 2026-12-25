@@ -109,7 +109,7 @@ Play Integrity checks purchases log-only, bound to the purchase token (BL-61). T
 diagram, its SVG and the README Mermaid show billing as not configured until the operator
 steps are done; the learning diagram is unaffected.
 
-Play Integrity ([spec 42](42-play-integrity.md), approved, not built): the `play` build asks
+Play Integrity ([spec 42](42-play-integrity.md), built, waiting on operator setup): the `play` build asks
 Google Play services on the phone for a standard integrity token and sends it in a header
 with hosted AI requests and voucher redemptions; the API queues it in process and a
 background worker decodes it with Google's Play Integrity API using a service account key

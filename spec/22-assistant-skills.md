@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (SK-65..66 fluid classification and in-proposal drink approved 2026-12-21, not built; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
+Status: Approved (SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -254,7 +254,7 @@ the app from its own data, not retyped by Claude, so a reply cannot misquote the
   yields `show_food` and a reply without the protein figure; with two oats foods it yields
   `ask_choice` first.
 
-- SK-65 **Fluid classification (Approved 2026-12-21, not built).** Contract change to
+- SK-65 **Fluid classification (Approved and built 2026-12-21).** Contract change to
   `draft_my_food`: add a required, nullable boolean `counts_as_fluid` (hand-written JSON
   schema; never generated from classes). `true` for a DH-34 fluid, `false` for any other
   food including alcohol, `null` only when Claude cannot tell. `propose_food_entries`
