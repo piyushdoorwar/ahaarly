@@ -1,6 +1,6 @@
 # 41 Automatic daily calorie goal
 
-Status: Approved. CG-23..CG-28 (Weight and Height show the Health Connect reading) approved 2026-12-22, built
+Status: Approved. CG-29 (a line of care for a very low Fixed goal) approved 2026-12-25, not built. CG-23..CG-28 (Weight and Height show the Health Connect reading) approved 2026-12-22, built
 2026-12-22 in the app and the preview (JVM and preview tests passed; device acceptance pending;
 shipped in v0.27.0). One shared Automatic or Fixed choice (CG-11, CG-12), row breakdown (CG-14) and no
 Dashboard Auto button (CG-16) built 2026-12-23. CG-01..CG-22 approved 2026-12-21. Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
@@ -267,6 +267,14 @@ Missing data examples *(test)*:
   one focusable item; large text wraps without truncating numbers. *(test: lines sum to the
   goal for E1 to E12; the sub-line says "A quarter" for E1 and "Half" for E2 and E12; E4 and
   E10 say "Capped at 500 kcal")*
+- CG-29 **A very low Fixed goal gets a word of care** (approved 2026-12-25, not built). A Fixed
+  goal may be anything from 500 kcal, and nothing is said when it is below what the Automatic
+  goal would ever give. When it is below the CG-05 floor for the profile's sex (1,200 kcal when
+  sex is not set), one line under the field reads "This is low for most adults. Check with a
+  doctor or dietitian before eating this little." in `muted` with the info glyph. It never
+  blocks Save, shows on Daily targets only, and is not sent to Claude. The Dashboard and
+  Claude never praise a day for being under the goal. *(test: at, below and above each floor;
+  Save stays on)* Terms and architecture impact: none.
 - CG-15 **Estimate wording.** Under the breakdown (on Daily targets once the working is open,
   with the short note "An estimate, not medical advice." shown while it is closed): "An estimate from a
   standard formula and your recent activity. It is not medical or dietary advice. If you are
