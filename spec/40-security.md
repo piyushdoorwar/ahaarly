@@ -1,6 +1,7 @@
 # 40 Security decisions and gaps
 
-Status: Approved 2026-12-20. SEC-01, SEC-03 and SEC-04 built on 2026-12-20; SEC-02 (LT-14) built on 2026-12-22. The operator asked for a
+Status: Approved 2026-12-20. SEC-14..SEC-21 added 2026-12-25: SEC-14, SEC-17 (photo rules) and SEC-19 describe what is
+built, the rest is not built; SEC-13 app lock is Draft (SEC-Q1). SEC-01, SEC-03 and SEC-04 built on 2026-12-20; SEC-02 (LT-14) built on 2026-12-22. The operator asked for a
 review of code against the specs for security gaps that were never decided. The review read the
 Android manifest, the backend's auth, limits and URL handling, and the AI paths. It was targeted,
 not a full audit: dependency vulnerabilities, the Cloudflare and tunnel configuration and the
@@ -42,10 +43,11 @@ redeemed" message. Revisit with a second origin.
   data to its holder either way. Revisit if the app ever stores something Android's lock does
   not protect.
 - SEC-07 **A lost phone cannot be signed out remotely.** Sessions last 90 days with a sliding
-  refresh (`SessionAuthFilter`); the server revokes only on sign-out or account deletion. A later
-  **Sign out of all devices** action in Profile is the planned answer; not needed for the
-  Play release. Until then the Google account password change and the Account deletion request
-  (spec 19) are the recovery routes.
+  refresh (`SessionAuthFilter`); the server revokes only on sign-out or account deletion.
+  *(2026-12-25: the planned answer is now specified as **Sign out on all phones**,
+  [19](19-google-auth.md) GA-13; not needed for the Play release.)* Until it is built, the
+  Account deletion request (spec 19) is the only way to end another phone's session; changing
+  the Google password does not end an Ahaarly session.
 
 ## Already in place (verified in code on 2026-12-20, for reference)
 
@@ -57,18 +59,98 @@ redeemed" message. Revisit with a second origin.
   WebView has JavaScript and file access off; the app has no logging calls; the photo
   FileProvider is not exported; cleartext traffic is off by default; source URLs must be HTTPS
   with no credentials and are rendered escaped with `rel="noopener noreferrer"`; Dependabot
-  covers Gradle and Actions; release signing is pinned (RL-04, RV-Q4).
+  covers Gradle, GitHub Actions, npm, NuGet and Docker (checked 2026-12-25); release signing
+  is pinned (RL-04, RV-Q4).
 
 ## Not covered, to schedule
 
-- SEC-11 Biometric app lock (optional, later).
+- SEC-11 Biometric app lock: written out as SEC-13 (Draft); whether to build it is SEC-Q1.
 - SEC-12 A deeper pass: dependency vulnerabilities (Gradle and NuGet), Cloudflare and tunnel
   settings, the Drive backup and restore flow, and a review of the hosted AI proxy against
-  abuse. Raise it before Play production (spec 23). Play Integrity checks on hosted AI and
+  abuse. Raise it before Play production (spec 23). *(2026-12-25: its scope and date are SEC-21.)* Play Integrity checks on hosted AI and
   voucher redemption, log-only, are specified in [42](42-play-integrity.md) (PL-Q22); any
   enforcement waits for PI-Q1.
 
+## Second round (SEC-13..SEC-21, 2026-12-25)
+
+*(Source: the gap review, [47](47-gap-review.md): the Android code, manifest, backup reader and
+chat renderer read against this spec and Android's security guidance. Defaults are marked
+**Default**.)*
+
+- SEC-13 **App lock (Draft; SEC-Q1).** Settings > Data sharing gets **Lock Ahaarly**, Off by
+  default. On, the app asks for the phone's fingerprint, face or screen lock (Android's own
+  prompt) at a cold start and after 1 minute in the background (**Default**; the choices are
+  Immediately, 1 minute and 5 minutes).
+  - Until it is unlocked, a plain screen with the logo and **Unlock** covers everything; no food,
+    chat or figure is drawn, read by TalkBack or shown in recent apps.
+  - A reminder tap, an app icon shortcut (NV-18) or something shared in (DC-19) waits, and goes
+    on after the unlock. A reply that is running goes on.
+  - A phone with no screen lock shows "Set a screen lock on your phone first." and the switch
+    stays Off. If the screen lock is removed later, the app opens and the switch turns Off with
+    one message saying why, so nobody is locked out of their own log.
+  - Turning it off needs an unlock. The setting is not in backups. It guards the screen; it does
+    not encrypt anything more (SEC-06).
+- SEC-14 **Links in Claude's replies are inert until I agree** (built; written down now). Only
+  `https://` links with a host are tappable; any other link shows as plain text. Tapping one
+  asks first and names the site. The app never loads an image, preview or page named in a reply,
+  so a planted link cannot send anything by being shown. New in this round (not built): a host
+  written with look-alike letters is shown in its `xn--` form, and an address carrying a user
+  name or password is plain text. *(test: http, javascript, intent and data links; an image in
+  Markdown makes no request; look-alike and user-name hosts)*
+- SEC-15 **Copied health data is marked sensitive** (not built). Every copy the app makes of a
+  message, log, total or voucher code sets Android's sensitive flag, so the system's clipboard
+  preview hides it ([Android guidance](https://developer.android.com/privacy-and-security/risks/secure-clipboard-handling)).
+  The flag hides the preview only; other rules of the clipboard are Android's. Product barcodes
+  and the deletion reference are not flagged. The app never reads the clipboard by itself
+  (UC-03). The voucher field turns off suggestions, autocorrect and keyboard learning. *(test:
+  the flag per kind of copy)*
+- SEC-16 **Screens that cannot be undone ignore covered taps** (not built). Terms acceptance,
+  Buy credits, Redeem, account deletion, **Erase data on this phone** (ST-29), Drive restore and
+  deleting Drive backups drop a tap that arrives while another app's window covers them, and say
+  "Another app is covering this screen. Close it and try again."
+  ([Android guidance on tapjacking](https://developer.android.com/privacy-and-security/risks/tapjacking)).
+  No new permission. TalkBack, Switch Access and other declared accessibility tools keep
+  working. *(test: a covered tap does nothing on each screen; device check with TalkBack)*
+- SEC-17 **What comes in is limited before it is used.** A backup file, a Drive backup and a
+  shared item (DC-19) are read as untrusted.
+  - Built: a photo in a backup is at most 8 MB, its name must be `<date>/<name>.jpg` or the
+    profile photo, repeated fields and photos are refused, and nothing is written outside a
+    staging folder before I confirm.
+  - Not built (**Defaults**): at most 20,000 photos and 200,000 rows of any kind; one row at most
+    2 MB; free space checked first (QR-02 in [47](47-gap-review.md)); a shared image at most
+    50 MB and 100 megapixels before it is scaled down (DC-11). Past a limit the whole import is
+    refused with "This file is too large to be an Ahaarly backup." and nothing changes.
+  *(test: a name with `..`, a repeated photo, an oversized photo, too many rows, a huge image)*
+- SEC-18 **The ways into the app are a closed list** (not built as a test). They are: the
+  launcher, the Health Connect rationale and usage screens (HC-02), the water reminder's tap
+  (DH-45), app icon shortcuts (NV-18) and sharing in (DC-19). None of them can send a message,
+  log, edit, delete, redeem, buy, restore or change a setting: each opens a screen or stages
+  something I then act on. Unknown actions, extras and links are ignored without a crash. A new
+  exported component needs a line here first. *(test: the merged manifest of both flavors
+  exports exactly this list; each way in with missing, wrong and extra data)*
+- SEC-19 **TLS yes, pinning no** (decided 2026-12-25). All traffic is HTTPS with Android's default
+  trust, which ignores certificates a user or employer installs. The app does not pin a
+  certificate or key: Cloudflare renews the site's certificate on its own schedule, and a stale
+  pin would lock every user out until they updated. The session token is what protects an
+  account, and it is revocable (GA-13). *(test: no cleartext and no user-installed trust in the
+  merged network configuration)*
+- SEC-20 **Known holes fail the build** (not built). CI checks the Gradle, NuGet and npm
+  dependencies of a push against a public advisory list and fails on a known high or critical
+  vulnerability in something that ships. An exception is one line with a reason and an end date
+  of at most 30 days (**Default**). The tool is chosen from its official documentation when this
+  is built. *(test: a fixture with a known vulnerable version fails; an expired exception
+  fails)*
+- SEC-21 **The deeper pass has a date and a list.** SEC-12's pass is done before the open beta
+  (M10c), not only before production, because that is when strangers arrive. It covers: the
+  SEC-20 result for every dependency; Cloudflare, Tunnel and Access settings against
+  [18](18-packaged-food-backend.md); Drive connect, backup, restore and disconnect with a second
+  account; the hosted AI proxy (replayed, oversized, malformed and parallel requests, another
+  user's request ID); voucher and purchase abuse; the release APK opened for secrets and
+  debug code; and each SEC line here. The result, with what was not covered, goes to
+  `spec/decisions.md`. It is an item on the operator checklist.
+
 ## Terms and architecture impact
 
-Terms: none (no new data is collected). Architecture (ARCH-01): a rate limiter on an existing
+Terms: none for SEC-01..SEC-19 (no new data is collected; the app lock uses Android's prompt and
+Ahaarly never sees a fingerprint or face). Architecture (ARCH-01): a rate limiter on an existing
 endpoint, a preference and a window flag; no new service, store or data flow.

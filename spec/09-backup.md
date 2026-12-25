@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Approved (BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore blocker feedback implemented; CI/device/browser acceptance pending)
+Status: Approved (BK-29 spreadsheet export and BK-30 export before restore approved 2026-12-25, not built; BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore blocker feedback implemented; CI/device/browser acceptance pending)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.
@@ -196,6 +196,30 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   kept. Ahaarly adds no encryption to backups." The notes that mention AI credentials are
   deleted (UC-09). The manual JSON export row says only what the file holds: "Chats, saved
   foods, entries and profile in one JSON file." *(test)*
+
+- BK-29 **The food log as a spreadsheet** (approved 2026-12-25, not built). The backup file is for
+  Ahaarly; a person or their dietitian cannot read it. **Export or import** gains **Food log as a
+  spreadsheet**: choose Last 30 days, This year or Everything, then a place in the system picker.
+  It writes one UTF-8 CSV file, `ahaarly-food-log-2026-11-26-to-2026-12-25.csv`, one row per
+  logged food or drink, oldest first:
+  - food day, time, meal, kind (food or drink), name, brand, amount, unit, volume in mL, then
+    every nutrient of `NutrientCatalog` with its unit in the heading, then source and note;
+  - an unknown nutrient is an empty cell, never 0; dates are `YYYY-MM-DD`, times 24-hour, decimals
+    a point, at full stored precision; a food with a linked drink is one row with the volume;
+  - proposals, removed entries, chats, photos, health readings, and other apps' records are
+    left out. A text cell that starts with `=`, `+`, `-`, `@` or a tab gets a leading apostrophe,
+    so a food name can never run as a formula.
+  It works offline, cannot be imported back (the sheet says so) and changes nothing. *(test:
+  columns match the catalog; unknown against zero; the formula rule; commas, quotes and line
+  breaks in names; the three ranges on the 04:00 day)*
+- BK-30 **A way back before replacing** (approved 2026-12-25, not built). The question before a file or
+  Drive restore replaces local data (BK-05, BK-23) gains **Export current data first**, which
+  writes the ordinary backup file (BK-01) and returns to the question with its counts kept. It is
+  shown when the phone has any logged entry, chat or saved food, and is not the default button.
+  *(Why: a restore is the one act that can remove months of logging in a tap.)* *(test: export, then the same question; a
+  failed or cancelled export replaces nothing)*
+- BK-29..BK-30 Terms impact: none; section 11 already leaves the care of exported files to the user.
+  Architecture impact (ARCH-01): none; the same local file export as BK-01.
 
 ## Drive acceptance
 

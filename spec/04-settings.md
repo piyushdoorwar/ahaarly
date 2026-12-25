@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28) ST-25a: Sign out relocation implemented in Android and preview; ST-13 shared fade implemented, CI/device acceptance pending.
+Status: Approved (ST-28 photos on this phone and ST-29 erase data approved 2026-12-25, not built; ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28) ST-25a: Sign out relocation implemented in Android and preview; ST-13 shared fade implemented, CI/device acceptance pending.
 
 ## Hosted AI replaces the API key (spec 24, Approved 2026-12-16; phase 1 not deployed, HA-15 summary page partial)
 
@@ -129,6 +129,13 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   and at most 100,000 mL." under the field, read as Save's state, from the same check that
   enables it. A comma decimal is accepted as in the other amount fields. The browser preview now includes the same control and validation as a fixture.
 
+- ST-28 **Photos on this phone** (approved 2026-12-25, not built). Under **Keep photos** (ST-10), one
+  row shows what chat photos take, "120 photos, 48 MB", worked out when Settings opens. It opens
+  a sheet with **Delete photos older than 7 days** and **Delete all photos** (danger). Each asks
+  once with the number of photos and "can't be undone", then behaves as DC-18 for each photo.
+  The profile photo and a draft's staged photos are not counted or deleted. *(test: count and
+  size; each choice; messages and entries unchanged)*
+
 - ST-25 **Settings order and Legal at the bottom** (approved 2026-12-17). The landing page
   reads top to bottom: **Connections** (Credits, Health
   Connect, Backup, Usage), the preference groups (**Photos**, **Meal planning**, **Packaged
@@ -189,6 +196,30 @@ Policy, and Terms of Service (PL-Q5). About shows the version and links to the s
 ## Account management
 
 - GA-L1: keep Request account deletion at the bottom, after About, in a separate Account management card with a short explanation and danger-coloured action. Keep confirmation and backend behavior unchanged.
+
+- ST-29 **Erase data on this phone** (approved 2026-12-25, not built). For a phone that is being
+  sold, shared or handed back. Until now the only way was Android's "Clear storage", which the
+  app never mentioned. Account management, top to bottom: **Sign out on all phones** (GA-13),
+  **Erase data on this phone**, **Request account deletion** (GA-L1).
+  - It opens a page, not a dialog. The page says what goes, with counts ("214 foods, 63 drinks, 48
+    chats, 31 saved foods, 120 photos, your profile and settings"), and what stays: "Your
+    Ahaarly account and credits, records in Health Connect, and backups in Google Drive."
+  - Above the action it shows the last backup (BK-14) with **Back up now**, or **Export a file**
+    when Drive is off, and, when it applies, "3 entries are not in Health Connect and will be
+    lost."
+  - **Erase data** (danger) is on only after the box "I understand this can't be undone" is
+    ticked, and off with its reason while a reply, save, backup or purchase is running.
+  - It stops reminders and background work, signs this phone out, disconnects Drive without
+    deleting backups, and removes the database, settings, photos, drafts, queued diagnostics,
+    install ID and keys. The app then opens as a new install: sign-in, then setup (ON-01). If it
+    is interrupted, it finishes at the next start before anything is shown.
+  - A different Google account may then use the phone (GA-08). The "sign in with the original
+    account" message gains the line "To use another account, sign in with the original one and
+    erase this phone's data in Settings."
+  *(test: nothing of the old library is left in app storage; Drive files, Health Connect records
+  and the account are untouched; an interruption part-way finishes; each blocked state)*
+  Terms impact: none; section 11 already leaves local copies and backups to the user, and the
+  privacy page may name it as a choice at TM-05. Architecture impact (ARCH-01): none.
 
 ## Interaction polish integration (planned)
 

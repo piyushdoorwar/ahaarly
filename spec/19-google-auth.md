@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (GA-12 first-run setup replaced by spec 39, 2026-12-18; GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b..GA-05f sign-in screen and post-sign-in Terms acceptance revised 2026-12-13, Draft, not built; CI/device acceptance and publication pending, PL-28)
+Status: Approved (GA-13 sign out on all phones approved 2026-12-25, not built; GA-12 first-run setup replaced by spec 39, 2026-12-18; GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b..GA-05f sign-in screen and post-sign-in Terms acceptance revised 2026-12-13, Draft, not built; CI/device acceptance and publication pending, PL-28)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
@@ -202,6 +202,24 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   backup for this installation. Show a message asking the user to sign in with the
   original account. Reinstalling or clearing app storage starts with a new local
   library. An explicitly selected manual backup can be restored as before. *(test)*
+
+- GA-13 **Sign out on all phones** (SEC-07; approved 2026-12-25, not built). Settings > Account
+  management has **Sign out on all phones** above the erase and deletion actions, with the line
+  "Use this if you lost a phone." It asks once: "Every phone signed in to <email> is signed out,
+  including this one. A phone that is offline is signed out when it next goes online. Food logs
+  stay on each phone." with **Cancel** and **Sign out everywhere**.
+  - `POST /api/v1/auth/logout-all` revokes every session of the account in one transaction,
+    rate-limited like the other account actions (PB-10). Unlike **Sign out** (GA-06) it needs a
+    connection: a failure keeps this phone signed in and offers Retry, so it never claims what
+    did not happen.
+  - Another phone's next request gets `401` and returns to sign-in without deleting anything
+    (GA-06). Its data stays on it behind the sign-in screen.
+  - Signing in again on any phone starts a new session as usual. Account deletion already does
+    this (GA-L2).
+  *(test: two sessions, both refused afterwards; another account untouched; offline and server
+  error keep the session; the rate limit)*
+  Terms impact: none; name it on the privacy page beside sign-out at TM-05. Architecture impact
+  (ARCH-01): one more endpoint on the existing auth service, no new flow.
 
 ## Account cap and waitlist
 
