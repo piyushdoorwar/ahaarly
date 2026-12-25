@@ -1,6 +1,6 @@
 # 37 UI conventions
 
-Status: Approved 2026-12-17 (UC-01..08 implemented on `main` for the Android app, the UI
+Status: Approved 2026-12-17 (UC-23..33 one behaviour everywhere approved 2026-12-25, not built; UC-01..08 implemented on `main` for the Android app, the UI
 preview and `/admin`; CI pending; device and live browser acceptance pending)
 
 Short, shared rules for every screen in the Android app ([30](30-app-look.md),
@@ -189,3 +189,130 @@ Android app, the UI preview, the site and `/admin` wherever the thing exists.
   "hosted ai" (UC-09); the attachment-sheet note appears only with zero credits)*
   Terms impact: none (copy only; every disclosure the Terms or Play listing relies on is
   kept). Architecture impact: none.
+
+## One behaviour everywhere (UC-23..UC-33, approved 2026-12-25, not built)
+
+*(Source: the gap review of 2026-12-25, [47](47-gap-review.md), which read every screen's code.
+It found three kinds of passing message (Android toasts in nine places, a snackbar on the
+Dashboard only, and a separate saved-food notice), long forms inside small centred dialogs, a
+floating menu in the chat list where every other item uses a sheet, and no rule for what a
+screen shows while it loads or when the phone is offline. Where research is cited it is from
+Nielsen Norman Group and Material. Defaults are marked **Default**.)*
+
+- UC-23 **One message bar.** Every passing message (saved, deleted, copied, refreshed, "Barcode
+  already matches.") uses one shared bar. No screen uses an Android toast.
+  - Place: bottom, 8dp above the tab bar, composer or pinned action, inside the page margin,
+    `surface` with the LK-58 shadow, 12dp radius, `bodyMedium` text, at most two lines and one
+    text action (Undo, View or Retry).
+  - One at a time: a new message replaces the old one, and an Undo it replaces is then final.
+  - Time: 4 seconds, or 5 with an action (**Default**), longer when the phone's accessibility
+    setting for time to take action asks for it. It pauses while TalkBack focus is on it.
+  - Changing screen keeps it, except that an FL-19 or LK-101 wait ends when its screen closes.
+    A sheet or dialog that is open shows the message inside itself.
+  - It is only for things that worked or need no answer. A failure that needs a fix stays
+    beside its control (UC-13), and nothing important is said only here.
+  *(test: no `Toast` in the app sources; replace, timing and accessibility timeout rules)*
+- UC-24 **Ask, undo, or neither: one rule.** Undo is better than a question, and a question is
+  only for what cannot be taken back or touches something outside the app.
+
+  | What I do | Question first | Afterwards |
+  |---|---|---|
+  | Remove a logged food, meal or drink | Yes, it says what leaves Health Connect | Undo, 5 s (FL-19, DH-51) |
+  | Delete a saved food | Yes (MF-16) | Undo, 5 s (MF-22) |
+  | Discard an estimate; remove a plan item or a barcode link | No | Undo (LK-101, LK-91, MF-23) |
+  | Leave typed work unsaved | Yes: Keep editing or Discard (NB-05) | Nothing |
+  | Delete a chat or a photo; clear the plan or the usage log | Yes, with "can't be undone" | Nothing |
+  | Restore, delete Drive backups, erase this phone, delete the account | Yes, naming what goes, with "can't be undone" | Nothing |
+
+  A new action finds its row here before it is built. *(test: the table is checked by one test
+  per row in the area that owns it)*
+- UC-25 **The container follows the job.**
+  - A **dialog** asks one question, with at most one text field and two actions.
+  - A **bottom sheet** holds the actions for an item, a list to pick from, or a form of up to
+    four fields. Its primary action is pinned and stays above the keyboard.
+  - A **full-height sheet or page** holds anything longer, or anything that scrolls at the
+    default text size.
+  To move out of centred dialogs: Add and Edit drink, the drink proposal editor, the packaged
+  portion, the label review, the plan item editor, the amount of a chosen food and the Country
+  list become sheets; the food editor becomes a full-height sheet. The chat list's Rename and
+  Delete menu becomes the shared action sheet (DESIGN.md). Fields, checks and focus rules
+  (LK-21, LK-27) stay as they are. *(test: no dialog in `ui/` holds more than one text field;
+  no floating menu except a form dropdown)*
+- UC-26 **Loading keeps the shape of the page.**
+  - Up to 400 ms: show nothing new (LK-19 still answers the tap).
+  - After 400 ms with nothing to show: placeholder blocks in `surfaceRaised`, the size and place
+    of the real rows (three rows for a list), still, with no shimmer. TalkBack hears "Loading
+    <page>" once.
+  - With older content: keep it and spin the header's refresh icon (UC-01). Never blank a page
+    that had content.
+  - After 10 seconds: the text "Still loading. Check your connection." with **Retry**, or
+    **Cancel** where the work can be cancelled. A known amount shows a percentage (BK-24a).
+  - A single button's work shows in the button (LK-26), never as a full-screen spinner.
+  ([NN/G on skeleton screens](https://www.nngroup.com/articles/skeleton-screens/) and
+  [progress indicators](https://www.nngroup.com/articles/progress-indicators/): none under a
+  second, placeholders for a whole page, a percentage past ten.) *(test: the four time
+  windows; content is never replaced by a placeholder)*
+- UC-27 **Every screen has its five states written down**: loading, empty, content, error and
+  offline. Local means the phone already has the data, so there is no loading or offline state.
+
+  | Screen | Loading | Empty | Error | Offline |
+  |---|---|---|---|---|
+  | Chat | Local | Starters (EC-01) | Under the message (FR-04) | UC-28 line above the composer |
+  | Chat menu | Local | "No chats yet. Your days appear here." | - | Local |
+  | Food log | Local | UC-18 text and drawing | Status on the row (FL-08) | Local |
+  | My Foods | Local | UC-18 text and drawing; search LK-94 | Status on the food | Local |
+  | Catalog search | UC-26 rows | "No products match. Try the brand name, or scan the barcode." | "Couldn't search the catalog. Try again." with Retry | "No connection. Saved foods still work." |
+  | Barcode result | Progress in the sheet | BC-06 miss actions | BC-06 | BC-06, with typed entry kept |
+  | Dashboard | DH-07a placeholders | Zeros, and "—" for steps (DH-18) | Header icon (DH-17) | Local |
+  | View drinks | Local | UC-18 text | Status on the drink (DH-42) | Local |
+  | Meal plan | Local | "Nothing planned yet." (MP-74) | Under the planner message | UC-28 line above the planner composer |
+  | Credits | Remembered summary (NV-12a), else UC-26 rows | "0 credits" with Redeem voucher | "Couldn't load credits. Check your connection and retry." | Remembered summary with "Last updated 14:05" |
+  | Usage | Local | LK-94 | - | Local; unsettled requests stay "Counting" |
+  | Backup | Local status | "Not backed up yet" with Connect or Back up now | Beside the account (BK-24a) | "12 changes waiting to back up" (DS-10) |
+
+  A new screen adds its row before it is built. *(test: the preview has a fixture for each cell
+  that is not Local or -, LK-25)*
+- UC-28 **Offline is said once, calmly.** When the phone has had no working connection for 2
+  seconds, one line sits above the composer in `labelMedium` `muted` with the info glyph: "No
+  connection. Plain entries, saved foods and drinks still work." It leaves by itself when the
+  connection returns. Sending a message that needs AI while offline fails at once with the
+  `network` reason (FR-04) instead of waiting for a timeout; a plain entry (QE-01) works as
+  always. **Nothing is queued to send later** (**Default**): a reply costs credits and needs my
+  review, so I press Retry. *(test: shown after 2 s and not before; an AI message offline fails
+  without a request; a plain entry works; nothing sends on reconnect)*
+- UC-29 **The same words for the same act.**
+  - **Remove** takes something out of the log, a plan or a list. **Delete** destroys something I
+    made or saved (saved food, drink, chat, photo, backup, account). **Discard** drops what was
+    never saved. **Clear** empties a whole list. **Cancel** closes without a change; **Close**
+    closes something that had no change to make.
+  - **Retry** is always the button. Sentences may end "Try again."
+  - A failure reads "Couldn't <do the thing>. <What to do next>." with no "failed", "error",
+    "invalid", exclamation mark or code.
+  - A finished act is the past tense of its button: "Removed", "Deleted", "Saved".
+  - Buttons name the act (**Delete chat**, **Save and share**). **OK** closes information and the
+    date and time pickers only; **Yes**, **No** and **Submit** are not used.
+  *(test: a string scan of the app and the preview for "Yes", "No", "Submit", "failed." and
+  "Something went wrong" as button or status text)*
+- UC-30 **Dialogs are built alike.** The title is the question ("Delete drink?"). The body is one
+  or two sentences on what happens, most important first. Cancel is on the left and the act on
+  the right, both text buttons; a destructive act is in `danger` and keyboard focus starts on
+  Cancel (LK-21). While it works, the act's button shows progress and both stay in place.
+  Outside tap and Back mean Cancel, except while it works. *(test: the shared dialog component
+  is the only one used)*
+- UC-31 **One number field.** Every amount, nutrient, target, volume and body measure uses one
+  shared field: decimal keypad, unit shown at the end, the value selected on focus so typing
+  replaces it, and the same reader. The reader accepts a decimal point or comma and the digits
+  of Indian scripts, and refuses a value with both separators, more than one separator, a sign
+  or letters, with the UC-13 text for its range. Spaces around the number are ignored.
+  *(test: "0,5", "0.5", "०.५", "1,234.5", "-2", "1.2.3"; every numeric field in `ui/` uses it)*
+- UC-32 **Same thing, same place on every list.** A list row reads, from the start: picture or
+  tile, name (two lines, then ellipsis), detail line, and at the end the figure, then the
+  three-dot button. Item actions open the shared action sheet titled with the item. Long-press
+  opens the same sheet. No action exists only behind a swipe or a long-press. *(test: Food log,
+  My Foods, View drinks, chat list and request history rows use the shared row order)*
+- UC-33 **The rules are checked by the build, not by memory.** The tests above run in CI with the
+  existing scans (UC-09, LK-36, LK-55, LK-57). A screen that must break a rule says so in the
+  spec that owns it.
+- UC-23..UC-33 Terms impact: none; copy, layout and interaction only. Architecture impact
+  (ARCH-01): none. Build order: preview first (LK-25), then the shared message bar, number
+  field and dialog, then screen by screen.

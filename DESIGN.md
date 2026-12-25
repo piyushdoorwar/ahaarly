@@ -133,6 +133,15 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   Frequent secondary actions are icons (pencil for edit, trash for delete, refresh for
   reload) with labels for accessibility. Destructive actions use `danger` and ask for
   confirmation.
+- **Message bar** (UC-23): one shared bar for passing messages, 8dp above the tab bar, composer
+  or pinned action: `surface`, 12dp radius, the floating shadow, `bodyMedium`, one text action
+  at most, one message at a time. No Android toasts.
+- **Placeholder** (UC-26): still `surfaceRaised` blocks in the size and place of the real rows,
+  shown only after 400ms with nothing else to show. No shimmer.
+- **Container** (UC-25): a dialog asks one question; a bottom sheet holds actions, a pick list or
+  a form of up to four fields; anything longer is a full-height sheet or a page.
+- **Navigation rail** (NV-17): in windows 600dp or wider it replaces the bottom bar, with the
+  same five destinations and labels.
 - **Alerts**: use a centered Material alert that wraps its content with a quiet scrim,
   24dp corners, a title, and text actions at the bottom. Cancel and outside dismissal
   return without applying the action.
@@ -153,9 +162,10 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   (text button).
 - **Confidence tag**: low only, "check this" in `warning` text on 6dp outlined tag.
 - **Sync state**: small text + icon in `muted`; failed state in `warning` with Retry.
-- **Top bar**: three-dot chat menu on the left, Ahaarly wordmark centred, My Foods icon on
-  the right (PR-01). Date text and day navigation arrows sit directly on the background in the row
-  below. A quiet divider separates the header from the conversation.
+- **Top bar**: one 64dp header for Chat, Meal plan and Profile (NV-16): a 48dp slot on each
+  side and the title centred. Chat has Menu on the left, the Ahaarly wordmark with the day
+  under it, and the credits ring on the right (NV-03, NV-12). A quiet divider separates the
+  header from the conversation.
 - **Day totals**: four aligned figures above a 4dp macro energy bar. Calories lead in
   `titleMedium` with "kcal" in `labelSmall` `muted`; protein, carbs and fat use
   `labelLarge` (LK-55). Protein, carbs and fat use the chart series colours on their dots
@@ -247,8 +257,10 @@ remains readable while its spinner is still. Material owns modal scrims; LK-53 o
 Item action menus contain at most five actions, with destructive actions last; sync
 recovery controls sit beside their status, not in the food-entry menu.
 
-From Settings, AI setup, and Health Connect, the predictive back gesture slides the current page left
-at full size and reveals the previous page in place.
+Page changes use one fade through, for the arrow and the back gesture alike (spec 16 NB-01);
+nothing slides except days, setup steps and Settings subpages (LK-76). The full list of
+motions, with the token each uses, is spec 30 LK-110; a motion that is not in it is added
+there first.
 
 ## Logo
 

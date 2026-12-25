@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (LK-83..98 accessibility, safety and states round approved and built 2026-12-23 in the app and preview (JVM and preview tests in CI; TalkBack, 200% font and phone acceptance pending; LK-99..102 follow-ups approved and built 2026-12-23, phone acceptance pending); LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, both implemented in the preview and native on 2026-12-19 (JVM and preview tests passed; device acceptance pending; approximations listed under LK-61 and LK-82); LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately) LK-10 status-line spacing (8dp to the reply, 24dp from the previous turn) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (LK-103..110 motion for the states not yet covered approved 2026-12-25, not built; LK-83..98 accessibility, safety and states round approved and built 2026-12-23 in the app and preview (JVM and preview tests in CI; TalkBack, 200% font and phone acceptance pending; LK-99..102 follow-ups approved and built 2026-12-23, phone acceptance pending); LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, both implemented in the preview and native on 2026-12-19 (JVM and preview tests passed; device acceptance pending; approximations listed under LK-61 and LK-82); LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately) LK-10 status-line spacing (8dp to the reply, 24dp from the previous turn) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -1078,3 +1078,61 @@ Terms impact: none. Deleting a chat removes the user's own data on the phone, wh
 11 already covers ("you are responsible for keeping your own backups"); no new data flow,
 AI output or third-party service. The TM-05 release review checks it.
 Architecture impact: none (ARCH-01); no new store, service or flow.
+
+## LK-103..LK-110 Motion for the moments not yet covered (Approved 2026-12-25, not built)
+
+*(Source: the gap review, [47](47-gap-review.md). LK-62..82 gave the app one scale and the big
+moments. Loading, messages, the keyboard, errors and charts were left out, so they still
+appear and vanish at once. These use the existing tokens in
+`AhaarlyMotion` and add none.)*
+
+- LK-103 **Content settles in, once.** When a placeholder (UC-26) or a "—" is replaced by real
+  content, the two cross-fade in place (150ms). Nothing slides, and rows are not staggered.
+  Content that was already on screen changes in place with no fade. *(test: first load fades;
+  a refresh does not)*
+- LK-104 **The message bar rises and leaves.** It enters from 16dp below with a fade (250ms,
+  decelerate) and leaves faster (200ms, accelerate). A replacement cross-fades its text in the
+  same bar (150ms). Undo closes the bar and the row grows back in place (LK-69).
+- LK-105 **The keyboard and the composer move as one.** The composer, pinned actions and message
+  bar follow the keyboard frame by frame, and the newest message stays just above the composer
+  when following (CS-01). A list I scrolled up does not move. *(device check: no jump or gap
+  while the keyboard opens, closes or is swiped away)*
+- LK-106 **Reasons and errors open in place.** A field error or a "why is this off" line expands
+  and fades in (150ms) and the content below moves with it (LK-15). A pinned button never
+  moves because a message appeared. No shake except the refused voucher (LK-80).
+- LK-107 **Every motion can be interrupted.** A second tap reverses an opening sheet, row or
+  menu from where it is, without a jump. A new value takes over a running count-up or meter from
+  its current figure. Turning the phone, leaving the app or losing focus ends a motion at its
+  final state. Nothing replays when I come back, scroll a row back into view or restore the app.
+  *(test: reversing mid-way starts from the current value; no replay after recreation)*
+- LK-108 **Charts answer a touch.** Selecting a bar moves the highlight to it (150ms) and the
+  figure cross-fades. Changing the period grows bars from their old heights to the new ones
+  (250ms). Axis labels do not animate. Figures count up only where LK-68 and LK-80 say so.
+- LK-109 **Listening looks alive.** While dictation listens, three bars beside "Listening" follow
+  the microphone level the phone reports. With system animations removed they are a still
+  microphone glyph; the word is always there. No sound is stored or sent for this.
+- LK-110 **One list of every motion.** This table is the whole set. A motion that is not here is
+  added here first. With system animations removed every row is instant and keeps its text and
+  haptic (LK-82).
+
+  | Moment | What moves | Token | Rule |
+  |---|---|---|---|
+  | Press | Scale to 0.97 | `PRESS` | LK-64 |
+  | Icon or colour change | Cross-fade | `SMALL` | LK-16 |
+  | First content after loading | Cross-fade | `SMALL` | LK-103 |
+  | Reason or error line | Height and fade | `SMALL` | LK-106 |
+  | Message bar | Rise and fade | `CARD` in, `QUICK` out | LK-104 |
+  | My message, reply chunks | Rise and fade | `QUICK`, `SMALL` | LK-66, LK-67 |
+  | Proposal card opens | Height, rows fade | `CARD` | LK-68 |
+  | Save: tick, pulse, totals | Draw, scale, count | `QUICK`, `PAGE` | LK-14, LK-68 |
+  | List row added or removed | Height and fade | `CARD`, `QUICK` | LK-69 |
+  | Sheet, dialog | Rise with scrim; fade and scale | `SHEET`, `QUICK` | LK-77 |
+  | Photo to viewer, row to page | Shared bounds | `SHEET`, `TRANSFORM` | LK-71, LK-75 |
+  | Tab change; day or step change | Fade through; sideways | `QUICK`, `CARD` | LK-74, LK-76 |
+  | Chart selection, period | Highlight; bar height | `SMALL`, `CARD` | LK-108 |
+  | Meters and rings, first view | Fill | `PAGE` | LK-81 |
+  | Backup, credits | Morph; sweep | `SHEET`, `CREDITS` | LK-79, LK-80 |
+  | End of a list | Position, spring | `spatial()` | LK-53 |
+
+  *(test: every name in the Token column exists in `AhaarlyMotion`)*
+- LK-103..LK-110 Terms impact: none; motion only. Architecture impact (ARCH-01): none.
