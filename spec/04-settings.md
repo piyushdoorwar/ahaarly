@@ -150,7 +150,9 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   shows name and email (PR-11) and the block repeated them. Settings starts at **Connections**
   (ST-25) and keeps **Request account deletion** under Account management. **Sign out** is at
   the bottom of the Profile overview (PR-21). *(tests: preview and app Settings have no identity
-  row and no Sign out; account deletion is still reachable)* Terms impact: none.
+  row and no Sign out; account deletion is still reachable)* Terms impact: none. *(2026-12-25: **Sign out on all phones**
+  (GA-13) is an account action for a lost phone and does sit in Account management; the plain
+  **Sign out** stays in Profile only.)*
 
 ## Reminders
 

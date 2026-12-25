@@ -6,6 +6,12 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| SEC-Q1 | Build the app lock (fingerprint, face or screen lock)? On 2026-12-20 you left it for later "if users ask". It is now written out as SEC-13 (Draft), Off by default. | Yes, before the open beta: it is small, off unless chosen, and expected of an app that holds health data | 40 SEC-13 |
+| NB-Q1 | Approve the back-navigation draft of 2026-12-13? NB-02..NB-06 and NB-08..NB-11 were never approved or built: arrow and gesture alike, close the top layer first, one Discard question, say why a busy page stays, focus returns to the opener. UC-24 and QR-05 rest on NB-05 and NB-07. | Yes, all of them, with NB-03 as revised (fade only) | 16 NB-02..NB-12 |
+| FL-Q1 | Removing a logged food asks first and then offers Undo. With Undo in place, is the question still wanted for a single food? | Keep it: it is the review step for a Health Connect removal (HC-12), and you asked for it (CHAT-Q6) | 26 FL-19, 37 UC-24 |
+| DH-Q5 | Add a Last 30 days view to the Dashboard? The phone already holds the data for food and drinks; steps would be limited to what Health Connect allows. | Yes, after the Play launch, as its own round | 17 DH-03 |
+| BK-Q2 | Keep an automatic local copy for a week after a restore, so a restore can be undone? BK-30 only offers an export first. | Not now: it doubles the space used and needs photos kept too; look at it again if anyone restores by mistake | 09 BK-30 |
+| QR-Q1 | Which phone is the low-end reference for the speed numbers? | The cheapest Android 14 phone you can borrow or buy; its model goes in QR-17 | 47 QR-17 |
 | FS-Q4 | LT-12's card says "about 1 credit". A search costs 1 credit plus its tokens. Keep the words? | Keep until the spec 46 measurement; if the measured action averages above 1.5 credits, say the measured figure | 15 LT-12, 46 |
 | FS-Q5 | SC-06 shares a web result only after an explicit **Save and share**; LT-12a shares a chat web result automatically while the sharing switch is on. Intended difference? | Yes: LT-12a is the later decision and covers chat only; My Foods barcode search unchanged | 27 SC-06, 15 LT-12a |
 | CM-Q1 | GST and reverse charge on Anthropic's invoice, and whether Play's fee is on the tax-inclusive price (for the CA, with HA-Q1) | The worse case (46 CM-11) | 46, 24 HA-Q1 |

@@ -2,6 +2,40 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-25 Gap round: change, undo, consistency, safety and speed (spec 47)
+
+- **The operator asked for one review of the spec before more building**, with sensible defaults
+  chosen and the gaps filled: interface, motion, security, edge cases, how features answer,
+  speed. The review read 25 or so specs against the Android code and added requirements to 17 of them
+  and a new [47](47-gap-review.md) that lists them, the change-and-remove table, QR-01..QR-17
+  and a build order. Every number marked **Default** is the operator's to change.
+- **Undo is a delay, not a second write.** Removing a logged food or drink waits 5 seconds before
+  Health Connect is told, so Undo writes nothing and "nothing reaches Health Connect without the
+  review" (CF-11) holds without an exception. Alternative: delete at once and write the record
+  again on Undo; rejected because it would be a write with no review.
+- **The question before a removal stays** although UC-24 prefers Undo to a question, because the
+  operator asked for it (CHAT-Q6) and it names what leaves Health Connect. Open as FL-Q1.
+- **Sent messages are not rewritten.** Edit and send again (FU-07) makes a new message. Alternative:
+  replace the old turn as other chat apps do; rejected because stored turns are append-only
+  (CL-09) and logged food may rest on them.
+- **Offline messages are not queued.** An automatic send would spend credits and make an estimate
+  nobody is looking at. The user presses Retry.
+- **The Food log still has no date control** (FL-02 stands). Older days are reached through the chat
+  menu (MN-05) and the totals strip (TS-06). Before this, a day more than seven days old had no
+  way to its log.
+- **No certificate pinning** (SEC-19): Cloudflare renews certificates on its own schedule and a stale
+  pin would lock users out.
+- **CL-12 corrected to match the code:** the SDK's automatic retries are off, not 2. With hosted
+  credits every attempt can be charged, so a retry is the user's choice. The code was already
+  this way with no decision on record.
+- **Large screens are a requirement, not an extra** (NV-17): the app targets API 37, where Android
+  ignores orientation and resizing limits on screens 600dp and wider with no opt-out.
+- **Housekeeping:** status lines for work built on 21 and 22 December now say built; the second
+  CL-20 is CL-21 and the second UP-10 is UP-15; DC-01 and DESIGN.md describe today's header and
+  page motion.
+- Terms impact: none material; notes for TM-05 are in spec 47. Architecture impact (ARCH-01): none
+  now; DC-19, QR-03 and QR-09 update the diagrams when built.
+
 ## 2026-12-24 The catalog accepts sugar-free labels and rejects impossible weights (SC-09)
 
 - **For a sugar-free product the energy check has a lower floor**, and per 100 g the three
