@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (MF-19 counts-in-hydration attribute approved and built 2026-12-21 in the app and preview, device acceptance pending; MF-18 built 2026-12-22 except its token measurement; previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
+Status: Approved (MF-20..23 duplicates, order, undo and barcode change approved 2026-12-25, not built; MF-19 counts-in-hydration attribute approved and built 2026-12-21 in the app and preview, device acceptance pending; MF-18 built 2026-12-22 except its token measurement; previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -255,6 +255,36 @@ as **Add food**.
   column with a migration. *(test: round trip through Room and backup; Not set after
   restoring an old backup; editing the switch leaves nutrients untouched; a weight-only
   food On adds no drink on log.)*
+
+## Keeping the library tidy (MF-20..MF-23, approved 2026-12-25, not built)
+
+*(Source: the gap review, [47](47-gap-review.md). Defaults are marked **Default**.)*
+
+- MF-20 **Saving the same food twice is noticed.** When I save a new food whose name, brand and
+  size match a saved one (My Foods search normalisation; packaged items with a barcode keep
+  PK-09), the app asks **You already have Roti** and shows both on two lines ("Saved: 1 piece,
+  120 kcal", "New: 1 roti, 110 kcal") with **Update saved food**, **Keep both** and **Cancel**.
+  Update opens the existing Changes to saved food review; Keep both saves a second food;
+  Cancel returns to the editor with its values. *(Why: two foods with one name make Claude ask
+  which one every time, SK-26.)* *(test: match and near-match, each choice, a barcode item)*
+- MF-21 **What I eat most is on top.** With 10 or more saved foods, My Foods and the saved-food
+  picker (LK-72) open with a **Recent** group: up to 5 foods logged in the last 30 days, newest
+  first. Then **All foods**, A to Z in the phone's language order. A recent food is also in the
+  A to Z list. While I search there are no groups; matches at the start of the name come
+  first, then at the start of any word, brand or alias, then the rest. Built from local
+  entries, with nothing stored or sent. (**Default**: 10, 5 and 30.) *(test: order, both
+  groups, the 10-food limit, search ranking)*
+- MF-22 **A deleted food can be brought back.** After MF-16 finishes, the message bar says
+  "Deleted Roti" with **Undo** for 5 seconds. Undo saves the same food again under the same ID
+  with every value, alias, barcode, ingredient and hydration setting, unless a food with that
+  barcode was saved meanwhile (then: "Couldn't undo. This barcode is on another food now.").
+  Past entries never change. *(test: a full round trip; the barcode conflict)*
+- MF-23 **A linked barcode can be changed or removed.** On a food's page, tapping the barcode
+  number opens a sheet: **Re-check catalog** (BC-03), **Change barcode** (scan or type; a code
+  already on another saved food is refused, as today) and **Remove barcode**, which acts at once
+  and offers **Undo**. Neither changes the nutrition values, past entries or anything already
+  shared with the catalog. *(Why: a wrong scan could be linked and never unlinked.)* *(test)*
+- MF-20..MF-23 Terms impact: none. Architecture impact (ARCH-01): none.
 
 ## Release checks
 

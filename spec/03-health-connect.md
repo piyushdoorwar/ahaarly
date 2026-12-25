@@ -1,6 +1,6 @@
 # 03 Health Connect
 
-Status: Built (HC-20/HC-20a core retry selection and regression tests implemented; CI and device acceptance pending; HC-L1 is delivered by spec 17). HC-01 note for the automatic calorie goal (spec 41) Approved and built 2026-12-21 (no new permission)
+Status: Built except HC-21..22 (settling a difference, busy Health Connect; approved 2026-12-25) (HC-20/HC-20a core retry selection and regression tests implemented; CI and device acceptance pending; HC-L1 is delivered by spec 17). HC-01 note for the automatic calorie goal (spec 41) Approved and built 2026-12-21 (no new permission)
 
 ## Permissions
 
@@ -96,6 +96,22 @@ Status: Built (HC-20/HC-20a core retry selection and regression tests implemente
   values match; a mismatch marks the entry `sync_failed` with the reason. *(test: compare)*
 - HC-17 Reads only happen in the foreground (Health Connect rule) and only for the day on
   screen in the Food log. The dashboard reads its own range under DH-07. Without read permission the app still writes; HC-13..HC-16 are skipped.
+
+- HC-21 **A difference can be settled** (approved 2026-12-25, not built). HC-15 marks an entry
+  that is missing or changed in Health Connect but the app shows the words and no action. The
+  mark becomes a 48dp row action that opens a sheet:
+  - missing: **Save it again** (writes the entry through CF-12 with a higher version) or
+    **Remove from my log** (FL-17, with nothing left to delete in Health Connect);
+  - changed: **Keep Ahaarly's values** (writes them again through CF-12) or **Use Health
+    Connect's values** (updates the entry after a before -> after review and writes nothing).
+  Closing the sheet changes nothing and the mark stays. *(test: each choice; no write for the
+  last one; a record that changes again before Save needs a new review)*
+- HC-22 **When Health Connect is busy or being updated** (approved 2026-12-25, not built). A
+  write or read that Health Connect refuses for its own request limit, or because it is
+  updating, is not a failure of the entry: the status says "Health Connect is busy. Try again
+  in a few minutes." **Retry all** (HC-20) stops at the first such answer instead of sending the
+  remaining days, says how many are left, and starts again from there. *(test: a limit answer
+  on day 2 of 5 leaves days 2 to 5 pending and makes no further call)*
 
 ## Not done
 

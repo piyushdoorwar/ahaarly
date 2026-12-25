@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
+Status: Approved (SK-67..69 drinks in lookups and corrections approved 2026-12-25, not built; SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -50,6 +50,7 @@ Asking to open the dashboard did nothing, because no action could express it.
 | SK-J Ask with options | Any question with a short list of answers: which saved food, which entry, which size | `ask_choice` |
 | SK-K Plan meals | What should I eat today or tomorrow? | `get_week_digest`, then `propose_meal_plan` (MP-10..27); `request_app_action` `add_avoided_food` for explicit consent (MP-35) |
 | SK-L Edit an entry | "actually it was 2 rotis", "make lunch dal one bowl", "that chai was yesterday" | `propose_food_entries.items[].replaces_entry_id`, `replaces_open_proposal` |
+| SK-M Correct a drink | "actually that was 500 ml", "remove that water" | `request_app_action` `edit_drink`, `delete_entry` |
 
 A skill does not need its own API tool. Several skills share a tool when that keeps the
 strict-schema budget (CL-05c) and the cached prefix small; each still has its own guide
@@ -391,6 +392,35 @@ any other write.
   result is `discarded` with `"reason": "superseded"`, reported as a status update when
   its `pending` result has already been sent (CL-08). With no unsaved card the flag is
   rejected (`replaces_open_proposal: no open proposal`). *(test)*
+
+## SK-M Correct a drink and look drinks up (approved 2026-12-25, not built)
+
+*(Observed in the code on 2026-12-25: `get_food_log` returns food only, so "how much water did I
+have yesterday?" cannot be answered from the log; `delete_entry` finds only food; and SK-L edits
+only food. A drink logged in chat could be corrected only in **View drinks**.)*
+
+- SK-67 **`get_food_log` includes drinks.** Each day of the result gains `drinks` (ID, name,
+  volume in mL, time, and the linked food's ID when there is one) and `fluids_ml`, the DH-11
+  total. Only Ahaarly's own drinks are included, never those of other apps (HC-14). The
+  4,000-character limit (LT-03) stays: when it is reached, food rows are kept and drinks fall
+  back to `fluids_ml` alone. The **show_log** card gains one line, "Fluids 1,450 mL", when the
+  day has any. A confirmed result for a drink carries its `drink_id`, as SK-51 does for food.
+  *(test: two drinks and a linked one; the limit; other apps' drinks absent)*
+- SK-68 **Correct or remove a drink from chat.** `request_app_action` (non-strict, CL-05e) gains
+  the type `edit_drink` with the drink's ID and any of `volume_ml`, `food_date` and
+  `consumed_at_local`. The app opens the drink editor over the chat with the new values filled
+  in and "Was: 250 mL, 14:00" under them; **Save** there is the review (DH-46), and closing it
+  changes nothing. `delete_entry` also accepts a drink's ID and shows the same confirmation,
+  naming the drink. For a drink linked to a food, only the volume can change this way; its time
+  follows the food (SK-L). The volume rules are SK-13's; an unknown or ambiguous target follows
+  SK-20. *(test: volume only, time only, linked drink, unknown ID, close without saving)*
+- SK-69 Guide and scenarios: "actually that was 500 ml" right after a logged drink opens
+  `edit_drink`, never a second drink; "remove that water" uses `delete_entry`; "how much did I
+  drink yesterday?" uses `get_food_log`. All three join SK-32. The schema and prompt change
+  needs a new `PROMPT_VERSION` (CL-18) and the live check (CL-05f).
+- SK-67..SK-69 Terms impact: none new; drink names, volumes and times already reach Claude as
+  chat history (DH-50) and only when the question needs them. Re-read the Privacy Policy's
+  list of what a lookup sends at TM-05. Architecture impact (ARCH-01): none.
 
 ## Controlled reflection and reusable skill lessons (planned)
 

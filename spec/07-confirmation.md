@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved (existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
+Status: Approved (CF-15..18 whole-card meal, amount chips, repeat and unlikely-number notes approved 2026-12-25, not built; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
@@ -55,6 +55,43 @@ Status: Approved (existing behavior built; CF-11 repeated date/time removed from
   nutrients stay blank. **Add to chat** posts the turn and its proposal card (CF-11). Cancel or dismiss before approving
   the review to leave the log and Health Connect untouched. Use `source = manual` for a
   from-scratch entry and `my_food` for a saved food.
+
+## Faster and safer review (CF-15..CF-18, approved 2026-12-25, not built)
+
+*(Source: the gap review, [47](47-gap-review.md). Defaults are marked **Default**.)*
+
+- CF-15 **Change the meal for the whole card.** On an unsaved proposal, the card header's meal
+  (icon and name, LK-09) is a button with a chevron, at least 48dp high, read as "Meal: Snack.
+  Change for all items". It opens a sheet with Breakfast, Lunch, Snack and Dinner; choosing
+  one sets every new row of the card in one transaction (CF-04a) and leaves edit rows (SK-54)
+  alone. Rows can still be changed one by one (CF-02). It is off while a save runs. *(Why: a
+  late lunch photo comes back as four snack rows, and each needed its own edit.)* *(test)*
+- CF-16 **Amount chips in the row editor.** Under the quantity, the editor shows the plan
+  editor's chips (MP-76): 1/2x, 3/4x, 1x, 1 1/2x and 2x. A chip sets the quantity and scales
+  every nutrient from the values the editor opened with, so tapping 2x and then 1/2x gives
+  half, not the same again. Typing a quantity clears the chip and follows CF-03. *(test: chips
+  never compound; every nutrient scales; zeros stay zero)*
+- CF-17 **A second log of the same thing is pointed out, not stopped.** When a new row has the
+  same name (My Foods search normalisation) as an entry already logged for the same food day,
+  with times within 2 hours of each other (**Default**), one line under the row says "You logged
+  this at 13:05 (1 bowl)." in `labelMedium` `muted` with the info glyph. Nothing is blocked,
+  asked or sent to Claude. Edit rows and **Log again** copies show no line. *(test: inside and
+  outside 2 hours, another day, an edit row, a copy)*
+- CF-18 **Unlikely numbers get the "check this" tag from the app.** The app adds the CF-01 tag,
+  with its reason under the row, to any row (AI, typed or saved) when:
+  - energy is above 2,500 kcal for one row (**Default**): "2,900 kcal is a lot for one item.
+    Check the amount.";
+  - energy differs from 4 x protein + 4 x carbohydrate + 9 x fat by more than 40% of the larger
+    of the two and by more than 100 kcal (**Default**): "Calories don't match protein, carbs and fat. Check the values.";
+    a row named as alcohol (the SK-66 word list) is exempt, since alcohol has energy of its own;
+  - one drink is above 3,000 mL (**Default**): "3,500 mL is a lot for one drink. Check the
+    amount."
+  The row editor and the My Foods editor show the same sentence beside the field. It never
+  blocks saving and never changes a value; HC-11 stays the only hard limit. *(Why: 5000 typed
+  for 500 passes every check today.)* *(test: each rule at, below and above its limit; alcohol;
+  a sugar-free sweet of 97 g carbohydrate and 241 kcal gets no tag)*
+- CF-15..CF-18 Terms impact: none; the existing estimate wording covers them and nothing is
+  sent. Architecture impact (ARCH-01): none.
 
 ## Interaction polish integration (planned)
 

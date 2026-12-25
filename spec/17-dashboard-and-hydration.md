@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-51..52 drink undo and number entry approved 2026-12-25, not built; DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -636,3 +636,17 @@ leaves no trace in chat.)*
   sent with later AI requests are already disclosed, and they may now include a drink's name,
   volume and time. Architecture impact (ARCH-01): none; no new service, store, data flow or
   trust boundary.
+
+## DH-51..52 Drinks can be put back and found (Approved 2026-12-25, not built)
+
+- DH-51 **A deleted drink can be brought back.** Deleting a drink keeps its question ("Delete
+  drink?"), then the message bar says "Deleted 250 mL Water" with **Undo** for 5 seconds, by the
+  FL-19 rules: the drink is `pending_delete`, nothing is sent to Health Connect during the wait,
+  and Undo restores it with the same ID, version and link. Its chat card (DH-48) shows **Removed
+  from hydration** and changes back on Undo. The water reminder (DH-30) counts the drink again
+  after Undo. *(test)*
+- DH-52 **Every number field accepts what the phone types.** The bottle and amount fields of the
+  drink sheet refuse a decimal comma ("0,5") that every other amount field accepts. They use the
+  shared number field ([37](37-ui-conventions.md) UC-31). *(test: "250,5" and "250.5" are the
+  same amount)*
+- DH-51..52 Terms impact: none. Architecture impact (ARCH-01): none.

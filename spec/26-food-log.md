@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Approved (FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; LK-27 Log saved food Review reason implemented; regression CI/device acceptance pending)
+Status: Approved (FL-19..22 undo, meal actions and entry menu approved 2026-12-25, not built; FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; LK-27 Log saved food Review reason implemented; regression CI/device acceptance pending)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
@@ -50,7 +50,8 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   phone. Tapping a row opens it (CF-02 editor via **Edit**); a three-dot button on the row,
   and long-press, open a menu with **Edit**, **Remove**, **Save to My Foods** (not for a
   `my_food` entry; starts the spec 13 MF-12 AI save), **Open in chat** (FL-11), and **Retry sync** only when the entry is
-  `sync_failed`. Retry is never offered while a write is running.
+  `sync_failed`. Retry is never offered while a write is running. *(FL-21 changes this menu:
+  **Log again** joins it and **Retry sync** moves beside the failed status.)*
 - FL-10 Progress and errors from an action show where I can see them: a status line under
   the header or a snackbar, not as the last list item below a long log.
 - FL-17 **Reliable food log removal (LK-19, HC-19).** On Remove from the Food log,
@@ -113,6 +114,63 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   not others; the amount wraps into the name; the kcal and macros run together on one
   line.)*
 
+## Change, undo and repeat (FL-19..FL-22, approved 2026-12-25, not built)
+
+*(Source: the gap review of 2026-12-25, [47](47-gap-review.md). A logged entry could be edited
+and removed one at a time, but a wrong tap on Remove could not be taken back, a whole meal
+could not be moved or logged again, and a day older than the Dashboard's seven had no way to
+its log. MyFitnessPal and Cronometer both offer copying a meal or a day and acting on several
+entries at once
+([MyFitnessPal help](https://support.myfitnesspal.com/hc/en-us/articles/360032623811),
+[Cronometer help](https://support.cronometer.com/hc/en-us/articles/360018695932-Mobile-Copy-Paste)).
+Defaults are marked **Default** and the operator can overrule each.)*
+
+- FL-19 **A removed entry can be brought back.** The confirmation (FL-17) stays, because it
+  says what leaves Health Connect. After I confirm, the entry and its linked drink leave the
+  log and the totals at once and the message bar ([37](37-ui-conventions.md) UC-23) says
+  "Removed Dal" with **Undo** for 5 seconds (**Default**, as LK-101).
+  - During those seconds the entry is `pending_delete` on the phone and nothing is sent to
+    Health Connect. **Undo** puts the entry and its drink back exactly as they were (same ID,
+    values, version and sync state) in one local transaction. Because nothing was deleted,
+    Undo writes nothing to Health Connect, so CF-11 holds.
+  - The wait ends early when I leave the Food log, the app goes to the background or I remove
+    something else. The Health Connect removal then runs as today (HC-10, FL-17); if Android
+    stops the app first, the entry stays `pending_delete` as below.
+  - **Retry sync** and **Retry all** (HC-20) skip an entry that is still waiting, and the HC-20
+    count leaves it out. If the app is killed during the wait, the entry stays
+    `pending_delete` and the HC-20 banner offers to finish the removal, as today.
+  - A removal asked for in chat (SK-20) works the same way: its **Removed from Lunch** row
+    carries **Undo** for the same 5 seconds.
+  *(test: Undo restores entry, linked drink, version and sync state and makes no Health
+  Connect call; no delete is sent before the wait ends; leaving the screen ends it; an entry
+  in its wait is not retried; a killed app leaves `pending_delete`)*
+- FL-20 **A meal can be handled as one.** Each meal heading ends with a three-dot button
+  (48dp, labelled "Lunch options") that opens an action sheet with three rows:
+  - **Log again** makes one proposal card from every entry of that meal, by the FU-04 rules
+    (new IDs, linked drinks included, "Copied from Tue 8 Dec"), in today's chat, dated now, and
+    opens it for review. No AI request, no credits.
+  - **Move meal** opens a sheet with the four meals as chips and the food day (LK-99 picker, no
+    day after today). Its review lists every entry before -> after (CF-12); **Save** updates
+    the same entries in place (HC-09). Changing only the meal keeps the clock times; changing
+    the day keeps each clock time on the new food day (DC-03). Linked drinks follow (DH-14).
+  - **Remove meal** (danger, last) asks once, naming up to five entries and then "and 3
+    more", and removes them all in one local transaction (FL-17). One message, "Removed 4
+    items from Lunch", has one **Undo** for all of them (FL-19).
+  While any entry of the meal is being written, the three rows are off with the reason "Wait
+  for Health Connect to finish." If one Health Connect write of a move fails, that entry shows
+  its failed state and the others keep theirs. *(test: log again copies every entry and drink
+  under new IDs; a move updates in place with no second record; remove and undo are all or
+  nothing on the phone; the three rows are off during a write)*
+- FL-21 **The entry menu has five actions at most** (LK-18): **Edit**, **Log again** (FL-20 for
+  one entry), **Save to My Foods**, **Open in chat** and, last and in danger, **Remove**.
+  **Retry sync** leaves the menu and sits beside the failed status on the row, as DESIGN.md
+  says for sync recovery, so the fix is where the problem shows. *(test: a failed entry shows
+  Retry beside its status and not in the menu)*
+- FL-22 **A row that differs from Health Connect says what I can do.** The "Changed in Health
+  Connect" and "Not in Health Connect" marks open the choices of HC-21.
+- FL-19..FL-22 Terms impact: none; they act on the user's own entries through the existing
+  reviews. Architecture impact (ARCH-01): none.
+
 ## From the log to the chat
 
 - FL-11 **Open in chat** opens the conversation that proposed the entry
@@ -125,9 +183,9 @@ RSI-04..06 ([spec 33](33-ai-continuous-improvement.md)): entry edits and failed 
 
 ## Acceptance
 
-- Open a past day's default chat, tap the Food log icon: the log shows that day. Back
-  returns to the same chat with the draft intact. In a manually started chat the icon
-  opens today's food day. The log has no date picker or arrows, only the fixed day
+- Open a past day's default chat and tap its totals strip (TS-06): the log shows that day.
+  Back returns to the same chat with the draft intact. A manually started chat has no strip;
+  the Food log tab opens today's food day. The log has no date picker or arrows, only the fixed day
   label. An HC-20 day button opens that day's chat, not a different log date.
 - The chat menu has no Food log item; the dashboard and `open_screen` still open the log.
 - On a small handset at the largest font size, a day with a pending removal, an Ahaarly

@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
+Status: Approved (DC-18 delete a photo and DC-19 share into Ahaarly approved 2026-12-25, not built; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
 
 ## Date
 
@@ -108,6 +108,31 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   day's date) are deleted on app start and once a day. The message keeps its text and shows
   "Photo removed after 30 days" where the thumbnail was. Entries are never affected.
   *(test: which files are due)*
+
+- DC-18 **I can delete a photo** (approved 2026-12-25, not built). The photo viewer (DC-16) gains
+  a delete button at the top right, for photos already sent. It asks **Delete this photo?**
+  "It leaves this phone now. A copy in your Drive backup goes once older restore points are
+  replaced. The message and the logged food stay." with **Cancel** and **Delete** (danger). The file is removed, the message shows "Photo
+  deleted" where the thumbnail was, and a Food log row that used it shows its lettered tile
+  (LK-60). Claude's later requests already carry only a text marker for it (CL-09c). There is no
+  Undo, since a deleted photo should be gone. Drive keeps the file only while one of the five
+  restore points needs it (DS-12, DS-13), which is what the dialog says. *(test:
+  file gone; message, entry and stored turn unchanged; a row falls back to its tile)*
+- DC-19 **Share a photo or text into Ahaarly** (approved 2026-12-25, not built). Ahaarly appears in
+  Android's share sheet for images (one or several) and plain text, so a photo taken in the
+  camera app or a dish name from another app can be logged. Sharing opens today's chat with the
+  photos staged and the text in the composer; **nothing is sent** until I tap **Send**.
+  - It adds to a draft already there. Photos past the limit of 4 (DC-09) are left out with "Only
+    4 photos fit in one message." Text is cut at the composer limit (QR-07 in
+    [47](47-gap-review.md)).
+  - Not signed in, or setup unfinished: the shared items wait until the chat opens, then are
+    staged. A failed read says "Couldn't open that photo. Try **Choose photos**."
+  - What arrives is untrusted ([40](40-security.md) SEC-18): only `content://` images are read,
+    copied at once and decoded by DC-11, which drops location data; everything else is ignored.
+  *(test: one, four and six photos; text; a draft kept; a file that is not an image; signed out)*
+  Terms impact: none; the user chooses each item and sends it as any other message.
+  Architecture impact (ARCH-01): a new way into the app from other apps, so the platform
+  diagram's phone box and trust boundary are updated when it is built.
 
 ## Default time for an entry
 
