@@ -10,6 +10,7 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | signIn | GA-05/05b..f | Current and draft browser journey |
 | onboarding | ON-01..16 (39) | Browser journey + onboarding.test.js |
 | deletionReceipt | GA-L2a/L6 | Account deletion fixtures/unit tests |
+| database-damaged (Connections fixture) | QR-03 (47) | data-recovery.test.js; phone check pending |
 | privacy | GA-L1, RL-16 | Manual review |
 | day | DC, CS, SK, CF, MP | Browser journey |
 | foodLog | FL, HC-19 | Browser journey + recovery tests |

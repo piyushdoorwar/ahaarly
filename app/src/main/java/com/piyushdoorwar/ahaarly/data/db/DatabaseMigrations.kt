@@ -5,6 +5,13 @@ import androidx.room.migration.Migration
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+internal fun RoomDatabase.Builder<AhaarlyDatabase>.withAppMigrations(context: Context) = addMigrations(
+    conversationMigration(context), backupRestoreMigration(context), drinkMigration(context),
+    usageRouteMigration(context), replyFailureMigration(context), foodEditMigration(context),
+    promptVersionMigration(context), syncOutboxMigration(context), myFoodCatalogMigration(context),
+    usageCreditsMigration(context), ingredientsMigration(context), foodBasisMigration(context),
+).addCallback(syncOutboxCallback(context))
+
 fun conversationMigration(context: Context) = assetMigration(context, 1, 2)
 
 fun backupRestoreMigration(context: Context) = assetMigration(context, 2, 3)

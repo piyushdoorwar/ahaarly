@@ -1391,7 +1391,21 @@ const Ahaarly = (() => {
       t("Preview: Google Play's full-screen update finishes at once.", "label", "muted")
     ]);
   }
+  // QR-03: the data cannot be opened. Four choices, and none of them deletes the damaged file.
+  function dataRecovery(s, ui) {
+    const go = action => ui.busy ? null : action;
+    return node("structured", { className: "update-gate" }, [
+      t("Ahaarly can't open its data on this phone.", "large"),
+      t("Nothing has been deleted.", "bodyMedium", "muted"),
+      button("Retry", go(["dataRetry"]), "primary", true),
+      s.drive && button("Restore from Google Drive", go(open("driveList")), "secondary", true),
+      button("Restore from a file", go(open("importBackup")), "secondary", true),
+      button("Save a copy", go(["dataSaveCopy"]), "secondary", true),
+      ui.dataRecovery && t(ui.dataRecovery.text, "bodyMedium", ui.dataRecovery.failed ? "warning" : "muted")
+    ]);
+  }
   function page(s, ui) {
+    if (ui.mode === "database-damaged") return dataRecovery(s, ui);
     if (s.update === "required" && !s.installed && s.signed) return requiredPlayUpdate(s, ui);
     const view = pageContent(s, ui);
     const profileChild = N.profileConnectionPage(ui);
@@ -2519,6 +2533,7 @@ const Ahaarly = (() => {
       case "restore": {
         const reason = restoreBlockReason(ui);
         const copy = ui.restore;
+        const damaged = ui.mode === "database-damaged";
         const count = (size, unit) => number(size) + " " + unit + (size === 1 ? "" : "s");
         const entries = copy.foodLog.concat(copy.drinks);
         const days = new Set(entries.map(row => row.date).concat(copy.chats.flatMap(chat => chat.messages.map(message => message.date).filter(Boolean))));
@@ -2526,16 +2541,17 @@ const Ahaarly = (() => {
           const ids = new Set(copy[key].map(entry => entry.id));
           return total + s[key].filter(entry => !ids.has(entry.id)).length;
         }, 0);
-        return modal("Replace local data?", [
+        return modal(damaged ? "Restore this backup?" : "Replace local data?", [
           t(number(entries.length) + (entries.length === 1 ? " entry" : " entries") + " across " +
             [count(days.size, "day"), count(copy.foods.length, "saved food"), count(copy.chats.length, "chat")].join(", ") + "."),
-          t("This replaces the data currently on this device with the contents of the backup."),
-          t(missing === 1 ? "1 local entry is missing from this backup and will be removed from your Ahaarly log."
+          t(damaged ? "The data that can't be opened is kept on this phone for 30 days, then deleted."
+            : "This replaces the data currently on this device with the contents of the backup."),
+          !damaged && t(missing === 1 ? "1 local entry is missing from this backup and will be removed from your Ahaarly log."
             : missing ? number(missing) + " local entries are missing from this backup and will be removed from your Ahaarly log."
               : "All current log entries are included in this backup.", "bodyMedium", missing ? "warning" : "muted"),
           t("Records already saved to Health Connect stay there."),
           reason && t(reason, "bodyMedium", "muted"),
-          row("end", cancel(), {...button("Replace and restore", reason ? null : ["restore"], "danger"), disabledReason: reason})
+          row("end", cancel(), {...button(damaged ? "Restore" : "Replace and restore", reason ? null : ["restore"], "danger"), disabledReason: reason})
         ]);
       }
       case "removeHealthRecord": {
@@ -2696,7 +2712,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

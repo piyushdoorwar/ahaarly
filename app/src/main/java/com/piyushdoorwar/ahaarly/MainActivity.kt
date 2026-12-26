@@ -92,6 +92,8 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateRequiredNotice
 import com.piyushdoorwar.ahaarly.ui.update.RequiredUpdateGate
 import kotlinx.coroutines.delay
 import com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview
+import com.piyushdoorwar.ahaarly.data.db.DatabaseState
+import com.piyushdoorwar.ahaarly.ui.settings.DatabaseRecoveryScreen
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -134,6 +136,38 @@ class MainActivity : ComponentActivity() {
         // ST-27 / SEC-03: hidden until the stored preference is read, then it follows the switch.
         setRecentsScreenshotEnabled(RecentsPreview.screenshotEnabled(RecentsPreview.HIDE_BY_DEFAULT))
         if (savedInstanceState == null) handleReminderIntent(intent)
+        // QR-03: nothing that reads the data starts until the database has opened.
+        val gate = (application as AhaarlyApp).container.databaseGate
+        if (gate.state.value == DatabaseState.Ready) start()
+        else lifecycleScope.launch {
+            launch { gate.open() }
+            gate.awaitReady()
+            start()
+        }
+        lifecycleScope.launch {
+            gate.awaitReady()
+            // Damage met while the app is in use: this process still holds the old database, so start again.
+            gate.state.first { it is DatabaseState.Unusable }
+            startActivity(Intent.makeRestartActivityTask(componentName))
+            Runtime.getRuntime().exit(0)
+        }
+        setContent {
+            AhaarlyTheme {
+                val data by gate.state.collectAsStateWithLifecycle()
+                when (data) {
+                    DatabaseState.Checking -> Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
+                    is DatabaseState.Unusable -> if (!started) DatabaseRecoveryScreen(androidx.lifecycle.viewmodel.compose.viewModel())
+                    DatabaseState.Ready -> AppContent()
+                }
+            }
+        }
+    }
+
+    private var started = false
+
+    /** The parts of start-up that read the data, once it is open (QR-03). */
+    private fun start() {
+        started = true
         // DH-28, DH-31: a newly saved drink (by hand, from chat or in View drinks) clears a posted
         // reminder, and the first one asks once for the notification permission.
         lifecycleScope.launch {
@@ -185,8 +219,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        setContent {
-            AhaarlyTheme {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) driveForeground(true)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) resumed()
+    }
+
+    @Composable
+    private fun AppContent() {
                 val backupStartup by backup.startup.collectAsStateWithLifecycle()
                 val recoveredRestore by backup.recoveredRestore.collectAsStateWithLifecycle()
                 LaunchedEffect(backupStartup, recoveredRestore) {
@@ -199,16 +237,16 @@ class MainActivity : ComponentActivity() {
                 }
                 if (backupStartup != BackupStartup.READY) {
                     BackupRecoveryScreen(backupStartup == BackupStartup.FAILED, backup::recover)
-                    return@AhaarlyTheme
+                    return
                 }
                 // UP-14: a newer version from Google Play is installed before the app is used.
-                if (RequiredUpdateGate(updates)) return@AhaarlyTheme
+                if (RequiredUpdateGate(updates)) return
                 val authState by auth.state.collectAsStateWithLifecycle()
                 val updateRequired by updates.required.collectAsStateWithLifecycle()
                 when (val gate = authState) {
                     AuthGateState.Loading -> {
                         Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
-                        return@AhaarlyTheme
+                        return
                     }
                     is AuthGateState.SignedOut -> {
                         val termsGate = gate.terms
@@ -219,7 +257,7 @@ class MainActivity : ComponentActivity() {
                                 onAgree = auth::agreeTerms, onDecline = auth::declineTerms,
                                 onOpenPrivacy = { safeStartActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
                             )
-                            return@AhaarlyTheme
+                            return
                         }
                         LaunchedEffect(gate.waitlist?.accountId) { checkWaitlistWithActivity() }
                         SignInScreen(
@@ -237,7 +275,7 @@ class MainActivity : ComponentActivity() {
                                 { UpdateRequiredNotice(updates, requirement, "Install a newer version to sign in to Ahaarly.") }
                             },
                         )
-                        return@AhaarlyTheme
+                        return
                     }
                     is AuthGateState.SignedIn -> Unit
                 }
@@ -311,7 +349,7 @@ class MainActivity : ComponentActivity() {
                 val credits = creditState.forScope(preferences?.creditsScope, preferences?.cachedCredits)
                 if (preferences?.account?.id != signedIn.account.id || preferences == null) {
                     Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
-                    return@AhaarlyTheme
+                    return
                 }
                 // Spec 39: one guided setup (Terms, Welcome, Permissions, Backup, Credits, Done) before Chat. The
                 // progress is local only (ON-01); an install with none starts after Terms (ON-13).
@@ -321,7 +359,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (onboardingProgress == null) {
                     Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
-                    return@AhaarlyTheme
+                    return
                 }
                 if (!onboardingProgress.finished) {
                     OnboardingScreen(
@@ -336,7 +374,7 @@ class MainActivity : ComponentActivity() {
                         onOpenTerms = { safeOpenUrl("https://ahaarly.com/terms/") },
                         onOpenUrl = { safeOpenUrl(it) },
                     )
-                    return@AhaarlyTheme
+                    return
                 }
                 val healthAvailable = settings.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
                 var askForNutrition by rememberSaveable { mutableStateOf(false) }
@@ -788,19 +826,19 @@ class MainActivity : ComponentActivity() {
                 activeTab?.let { AppBottomBar(it, selectTab) }
                 }
                 }
-            }
-        }
     }
 
     override fun onStart() {
         super.onStart()
-        (application as AhaarlyApp).container.driveScheduler.foreground(true)
+        if (started) driveForeground(true)
     }
 
     override fun onStop() {
-        (application as AhaarlyApp).container.driveScheduler.foreground(false)
+        if (started) driveForeground(false)
         super.onStop()
     }
+
+    private fun driveForeground(on: Boolean) = (application as AhaarlyApp).container.driveScheduler.foreground(on)
 
     private fun checkWaitlistWithActivity() {
         if (auth.shouldCheckWaitlistOnOpen()) runGoogleSignIn(authorizedOnly = true)
@@ -819,6 +857,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.piyushdoorwar.ahaarly.ui.components.AppClock.is24Hour = android.text.format.DateFormat.is24HourFormat(this)
+        if (started) resumed()
+    }
+
+    private fun resumed() {
         lifecycleScope.launch { dashboard.checkConnection() }
         auth.onResume()
         checkWaitlistWithActivity()
@@ -827,7 +869,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        day.refreshDate(active = false)
+        if (started) day.refreshDate(active = false)
         super.onPause()
     }
 }

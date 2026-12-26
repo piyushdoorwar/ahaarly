@@ -25,6 +25,7 @@ import kotlinx.serialization.json.Json
 class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val app = (applicationContext as AhaarlyApp).container
+        if (!app.databaseGate.open()) return Result.retry() // QR-03: nothing is lost; it waits for the data.
         val dao = app.database.dayDao()
         val markerId = inputData.getString("marker")
         suspend fun finish(state: String): Result {

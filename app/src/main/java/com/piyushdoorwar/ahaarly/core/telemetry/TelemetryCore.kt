@@ -164,6 +164,7 @@ object TelemetryScrubber {
             "hc_error",
             "drive_backup_error",
             "update_error",
+            "database_error",
         ),
         "crash" to setOf("uncaught_exception"),
         "process_exit" to setOf("anr_exit", "low_memory_exit"),
@@ -222,6 +223,9 @@ object TelemetryScrubber {
         "permission_denied",
         "schema_invalid",
         "hash_mismatch",
+        "db_damaged",
+        "db_upgrade_failed",
+        "db_open_failed",
         "unexpected",
     )
 

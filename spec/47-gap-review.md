@@ -1,7 +1,8 @@
 # 47 Gap review: change, undo, robustness and speed
 
 Status: Approved 2026-12-25 (requirements and defaults from the operator's review request; every
-**Default** is his to overrule). Nothing here is built. QR-01..QR-17 live in this file; the other
+**Default** is his to overrule). QR-03 is built in the app and the preview (2026-12-26, device tests on an
+emulator; phone check pending); nothing else here is built. QR-01..QR-17 live in this file; the other
 requirements of the round live in the specs that own them and are listed below.
 
 The operator asked on 2026-12-25 for one review of the spec before more building: things the app
@@ -99,7 +100,8 @@ and writing to Health Connect from any undo.
   finds damaged and starts empty
   ([SupportSQLiteOpenHelper.Callback](https://developer.android.com/reference/androidx/sqlite/db/SupportSQLiteOpenHelper.Callback)),
   and the app does not override it. A user could open Ahaarly to an empty log with no word of
-  why. To confirm on a device before building.)*
+  why. Confirmed on an Android 16 emulator on 2026-12-26: a halved, a one-page, a 50-byte and a
+  broken-header file were each deleted and an empty log opened.)*
   - On damage, or an upgrade step that fails, the app keeps the file untouched and shows a screen
     of its own: "Ahaarly can't open its data on this phone." with **Retry**, **Restore from
     Google Drive** (when it was connected), **Restore from a file** and **Save a copy** (the damaged file,

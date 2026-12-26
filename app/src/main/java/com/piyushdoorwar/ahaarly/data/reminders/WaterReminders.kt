@@ -88,6 +88,7 @@ internal object WaterReminders {
 class WaterReminderWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as AhaarlyApp).container
+        if (!container.databaseGate.open()) return Result.success() // QR-03: no reminder without the drinks.
         val settings = container.settings.values.first()
         val zone = ZoneId.systemDefault()
         val now = ZonedDateTime.now(zone)

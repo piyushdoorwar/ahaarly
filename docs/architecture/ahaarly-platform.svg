@@ -21,7 +21,7 @@
 <polyline points="260,262 260,294" fill="none" stroke="#64748B" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" marker-start="url(#arrow)" />
 <polyline points="260,386 260,400 156.5,400 156.5,414" fill="none" stroke="#64748B" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" marker-start="url(#arrow)" />
 <polyline points="389.35999999999996,386 390,400 363.5,400 363.5,414" fill="none" stroke="#64748B" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"  />
-<polyline points="156.5,506 156.5,530 260,530 260,555" fill="none" stroke="#64748B" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" marker-start="url(#arrow)" />
+<polyline points="156.5,522 156.5,530 260,530 260,555" fill="none" stroke="#64748B" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" marker-start="url(#arrow)" />
 <polyline points="456,340 500,340 500,333 544,333" fill="none" stroke="#64748B" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" marker-start="url(#arrow)" />
 <polyline points="456,223 510,223 510,437 544,437" fill="none" stroke="#64748B" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" marker-start="url(#arrow)" />
 <polyline points="456,594 544,594" fill="none" stroke="#64748B" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" marker-start="url(#arrow)" />
@@ -66,11 +66,12 @@
 <text x="122" y="328" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="start">Kotlin skills &amp; tools</text>
 <text x="76" y="353" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Barcode -&gt; local chat proposals · OCR · typed validators</text>
 <text x="76" y="369" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Review and explicit confirmation</text>
-<rect x="64" y="414" width="185" height="92" rx="10" fill="#FFFFFF" stroke="#16803D" stroke-width="1.5" /><rect x="76" y="426" width="38" height="38" rx="7" fill="#EAF7EF"/>
+<rect x="64" y="414" width="185" height="108" rx="10" fill="#FFFFFF" stroke="#16803D" stroke-width="1.5" /><rect x="76" y="426" width="38" height="38" rx="7" fill="#EAF7EF"/>
 <g transform="translate(83 433)"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#16803D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></g></svg></g>
 <text x="122" y="448" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="start">Room DB</text>
 <text x="76" y="473" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Private log / chats</text>
 <text x="76" y="489" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">My Foods / plans</text>
+<text x="76" y="505" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Damaged copy, 30 days</text>
 <rect x="271" y="414" width="185" height="108" rx="10" fill="#FFFFFF" stroke="#16803D" stroke-width="1.5" /><rect x="283" y="426" width="38" height="38" rx="7" fill="#EAF7EF"/>
 <g transform="translate(290 433)"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#16803D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v4"/></g></svg></g>
 <text x="329" y="448" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="start">Secure storage</text>

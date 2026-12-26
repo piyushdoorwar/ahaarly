@@ -404,7 +404,10 @@ internal class DriveBackup(
 
 class DriveBackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = try {
-        (applicationContext as AhaarlyApp).container.drive.backUp(automatic = true, daily = !inputData.getBoolean("incremental_trigger", false))
+        val container = (applicationContext as AhaarlyApp).container
+        // QR-03: data that cannot be opened is never backed up as an empty log.
+        if (!container.databaseGate.open()) return Result.success()
+        container.drive.backUp(automatic = true, daily = !inputData.getBoolean("incremental_trigger", false))
         Result.success()
     } catch (e: CancellationException) {
         throw e

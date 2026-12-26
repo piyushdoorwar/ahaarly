@@ -70,6 +70,8 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   finish the earlier purchase), a purchase on another account, credits owed after a refund (also opens the
   **Not enough credits** sheet from chat), and the Terms gate. Set **Build** to **Site** to check that the
   site build offers no purchase. Simulated purchases last until you reload or reset.
+- Select **Data can't be opened** to see the recovery screen (QR-03). **Restore from a file** and
+  **Use sample backup** opens the app again; the damaged file and its copy are only described here.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and

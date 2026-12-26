@@ -34,6 +34,11 @@ enum class BackupStartup { RESTORING, READY, FAILED }
 
 data class BackupCounts(val entries: Int, val days: Int, val foods: Int, val chats: Int, val missingLogEntries: Int)
 
+internal fun BackupPreview.counts(): BackupCounts {
+    val days = (data.entries.map { it.date } + data.drinks.map { it.date } + data.messages.map { it.date }).toSet().size
+    return BackupCounts(data.entries.size + data.drinks.size, days, data.foods.size, data.conversations.size, missingLogEntries)
+}
+
 data class BackupUiState(
     val busy: Boolean = false,
     val counts: BackupCounts? = null,
@@ -85,7 +90,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         _startup.value = BackupStartup.RESTORING
         recoveryJob = viewModelScope.launch {
             _startup.value = try {
-                val recovered = repository.recover()
+                // QR-03: a restore from the recovery screen replaced the data, like an interrupted one.
+                val recovered = repository.recover() || container.databaseGate.takeRestored()
                 if (recovered || retry) {
                     // A possibly committed replacement must invalidate stale UI drafts, even
                     // when recovery finds no pending marker left.
@@ -120,11 +126,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun showPreview(inspected: BackupPreview, olderDrivePoint: Boolean = false) {
         preview = inspected
-        val data = inspected.data
-        val days = (data.entries.map { it.date } + data.drinks.map { it.date } + data.messages.map { it.date }).toSet().size
-        _state.value = BackupUiState(counts = BackupCounts(data.entries.size + data.drinks.size,
-            days, data.foods.size, data.conversations.size, inspected.missingLogEntries),
-            olderDrivePoint = olderDrivePoint)
+        _state.value = BackupUiState(counts = inspected.counts(), olderDrivePoint = olderDrivePoint)
     }
 
     fun dismissDriveRestoreOffer() {

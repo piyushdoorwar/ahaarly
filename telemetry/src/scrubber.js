@@ -41,6 +41,7 @@ export const ANDROID_EVENTS_BY_CATEGORY = {
     "hc_error",
     "drive_backup_error",
     "update_error",
+    "database_error",
   ]),
   crash: new Set(["uncaught_exception"]),
   process_exit: new Set(["anr_exit", "low_memory_exit"]),
@@ -99,6 +100,9 @@ export const ALLOWED_ERROR_CODES = new Set([
   "permission_denied",
   "schema_invalid",
   "hash_mismatch",
+  "db_damaged",
+  "db_upgrade_failed",
+  "db_open_failed",
   "unexpected",
 ]);
 

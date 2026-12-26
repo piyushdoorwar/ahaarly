@@ -3922,11 +3922,15 @@ function dispatch(action) {
         ui.composer = "";
         ui.photos = [];
         selectChat(state.chats.find(chat => chat.date === V.today) || newChat(V.today));
+        if (ui.mode === "database-damaged") ui.mode = connections.value = "working";
         notify("Backup restored");
       }
       break;
     case "deleteDrive": startDriveActionFixture(m,id); return;
     case "exportBackup": exportBackup(); break;
+    // QR-03 fixtures: the real app opens the file again or writes it through the system picker.
+    case "dataRetry": ui.dataRecovery = { text: "Still can't open the data. It is unchanged on this phone.", failed: true }; break;
+    case "dataSaveCopy": ui.dataRecovery = { text: "Copy saved." }; break;
     case "planSlot": ui.planSlot = a; break;
     case "planPrompt": ui.planText = a; planSend(); return;
     case "planSend": planSend(); return;
@@ -4065,6 +4069,7 @@ connections.addEventListener("change", () => {
   }
   if(ui.mode==="health-unavailable"||!state.settings.steps){delete ui.stepRead;delete ui.stepRefreshToken;ui.stepsRefreshing=false;}
   ui.backupChecked = false;
+  ui.dataRecovery = null;
   if (ui.page === "dashboard") checkDashboardHealth();
   draw();
 });

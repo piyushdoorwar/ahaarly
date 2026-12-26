@@ -5,7 +5,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
 import com.piyushdoorwar.ahaarly.core.integrity.IntegrityConfig
@@ -18,24 +17,13 @@ import com.piyushdoorwar.ahaarly.data.backup.SyncSettingsTracker
 import com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker
 import com.piyushdoorwar.ahaarly.data.catalog.catalogDraftExpired
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
+import com.piyushdoorwar.ahaarly.data.db.DatabaseGate
+import com.piyushdoorwar.ahaarly.data.db.DatabaseRecovery
 import com.piyushdoorwar.ahaarly.data.db.DayChatRepository
 import com.piyushdoorwar.ahaarly.data.db.DrinkRepository
 import com.piyushdoorwar.ahaarly.data.db.EntrySyncRepository
 import com.piyushdoorwar.ahaarly.data.db.PackagedSaveRepository
-import com.piyushdoorwar.ahaarly.data.db.backupRestoreMigration
-import com.piyushdoorwar.ahaarly.data.db.conversationMigration
-import com.piyushdoorwar.ahaarly.data.db.drinkMigration
-import com.piyushdoorwar.ahaarly.data.db.foodEditMigration
-import com.piyushdoorwar.ahaarly.data.db.myFoodCatalogMigration
-import com.piyushdoorwar.ahaarly.data.db.promptVersionMigration
-import com.piyushdoorwar.ahaarly.data.db.replyFailureMigration
-import com.piyushdoorwar.ahaarly.data.db.syncOutboxCallback
-import com.piyushdoorwar.ahaarly.data.db.syncOutboxMigration
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryRequest
-import com.piyushdoorwar.ahaarly.data.db.foodBasisMigration
-import com.piyushdoorwar.ahaarly.data.db.ingredientsMigration
-import com.piyushdoorwar.ahaarly.data.db.usageCreditsMigration
-import com.piyushdoorwar.ahaarly.data.db.usageRouteMigration
 import com.piyushdoorwar.ahaarly.data.drive.DriveBackup
 import com.piyushdoorwar.ahaarly.data.drive.DriveSyncScheduler
 import com.piyushdoorwar.ahaarly.data.drive.RoomSyncSource
@@ -101,15 +89,12 @@ class AppContainer internal constructor(
         }
     }
 
-    val database by lazy {
-        Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
-            .addMigrations(
-                conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
-                usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app),
-                promptVersionMigration(app), syncOutboxMigration(app), myFoodCatalogMigration(app),
-                usageCreditsMigration(app), ingredientsMigration(app), foodBasisMigration(app),
-            ).addCallback(syncOutboxCallback(app)).build()
+    /** QR-03: opened before anything else uses it; damage is kept and shown, never deleted. */
+    internal val databaseGate by lazy {
+        DatabaseGate(app, report = { telemetry.recordError("database_error", "app", errorCodeOverride = it.code) })
     }
+    val database: AhaarlyDatabase get() = databaseGate.database
+    internal val databaseRecovery by lazy { DatabaseRecovery(app, databaseGate, settings, photos, versionName.orEmpty()) }
     val photos by lazy { PhotoStore(app) }
     val sessions by lazy { sessionStore ?: SessionStore(app) }
     val versionName by lazy { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() }
@@ -169,7 +154,8 @@ class AppContainer internal constructor(
         if (startBackground) {
             // DH-30, DH-32: the local water reminder check; it decides itself whether to post.
             runCatching { com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.schedule(app) }
-            background.launch { syncSettings.observe() }
+            background.launch { databaseGate.open() }
+            background.launch { databaseGate.awaitReady(); syncSettings.observe() }
             // PI-06, PI-10: the remembered credits summary drives warm-up, at start and after each refresh.
             background.launch {
                 settings.values
@@ -177,13 +163,14 @@ class AppContainer internal constructor(
                     .distinctUntilChanged()
                     .collect { integrity.configure(it) }
             }
-            background.launch { driveScheduler.observe() }
+            background.launch { databaseGate.awaitReady(); driveScheduler.observe() }
             // BL-16: purchases Google Play returns while the app runs go to the outbox, then to the server.
             background.launch {
                 val sync = playPurchases ?: return@launch
                 billing.updates.collect { update -> if (update.purchases.isNotEmpty()) sync.received(update.purchases) }
             }
             background.launch {
+                databaseGate.awaitReady()
                 database.myFoodCatalog().observe().collect { rows ->
                     for (row in rows.filter { it.state == "pending" }) {
                         try {

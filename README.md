@@ -58,7 +58,7 @@ flowchart TB
     subgraph Device["Android · local-first trust boundary"]
         UI["Compose UI · chat, My Foods, dashboard, meal planner"]
         Core["Kotlin skills · OCR / barcode, local chat proposals, tool validation and review"]
-        Data["Room · private log, chats, foods, plans / preferences, usage"]
+        Data["Room · private log, chats, foods, plans / preferences, usage · damaged database kept aside 30 days after a restore (QR-03)"]
         Keys["DataStore · Tink / Android Keystore · scoped credits display cache"]
         Sync["WorkManager · incremental Drive backup · local water reminder check (DH-30)"]
         UI <--> Core
@@ -189,6 +189,11 @@ flowchart TB
 ```
 
 </details>
+
+**Damaged data (QR-03).** The database is opened once, before anything reads it. If it is damaged or an
+upgrade step fails, the app leaves the file as it is and shows a recovery screen. A restore from Drive or a
+file is built in a second database; only when it is complete does the damaged file move to app-private
+storage that Android backup never copies, where it is deleted after 30 days.
 
 **Data and security boundaries.** Room, app-private images, permissioned Health Connect
 records and opt-in Drive backups are personal data stores, not the shared catalog. The

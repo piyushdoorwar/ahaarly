@@ -139,9 +139,10 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     before chaining to the previous handler. On next process start, the pending crash is
     moved into the upload queue and deleted from disk. *(test)*
   - **Non-fatal errors:** structured error events (`claude_error`, `backend_error`,
-    `hc_error`, `drive_backup_error`, `update_error`) carrying the HTTP status or safe
+    `hc_error`, `drive_backup_error`, `update_error`, `database_error`) carrying the HTTP status or safe
     error category (`http_401`, `http_429`, `http_503`, `timeout`, `network`,
-    `permission_denied`, `schema_invalid`, `hash_mismatch`) and exception class name.
+    `permission_denied`, `schema_invalid`, `hash_mismatch`; for QR-03 `db_damaged`,
+    `db_upgrade_failed`, `db_open_failed`) and exception class name.
   - OB-06a **Claude errors** (`claude_error`) carry the HTTP status the API returned
     (`http_400`, `http_401`, ...), the model tier of the failed request (`fast` or `deep`,
     MR-03), and one reason from a fixed list: `grammar_too_large`, `prompt_too_long`,
