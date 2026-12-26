@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.backup
 
+import com.piyushdoorwar.ahaarly.core.storage.NotEnoughSpace
+import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
+import android.provider.DocumentsContract
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_LOCAL
@@ -66,14 +69,19 @@ internal class BackupRepository(
     private val database: AhaarlyDatabase,
     private val settings: SettingsStore,
     private val photos: PhotoStore,
+    private val freeSpace: () -> Long = { context.filesDir.usableSpace },
 ) {
     private val backup = database.backupDao()
     private val day = database.dayDao()
     private val operation = Mutex()
 
-    suspend fun export(uri: Uri) = write({
-        context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
-    })
+    suspend fun export(uri: Uri) = try {
+        write({ context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException() })
+    } catch (e: Exception) {
+        // QR-02: the picker made the file; a half-written backup must not look like a good one.
+        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+        throw e
+    }
 
     suspend fun export(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -102,14 +110,43 @@ internal class BackupRepository(
                             mealPlan = plan.takeIf { it.slots.isNotEmpty() || it.chat.isNotEmpty() }), images, database.drinkDao().all())
                 }
                 val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-                outputStream().buffered().use { BackupCodec.write(it, snapshot, OffsetDateTime.now().toString(), version, digest) }
+                spaceFor(databaseSize() + images(snapshot)) {
+                    outputStream().buffered().use { BackupCodec.write(it, snapshot, OffsetDateTime.now().toString(), version, digest) }
+                }
             }
         }
     }
 
-    suspend fun inspect(uri: Uri) = inspect { context.contentResolver.openInputStream(uri) ?: throw IOException() }
+    /** QR-02: checks first, and names a disk that filled up on the way the same way. */
+    private suspend fun <T> spaceFor(expectedBytes: Long, work: suspend () -> T): T {
+        StorageSpace.require(context.filesDir, expectedBytes, freeSpace())
+        return try { work() } catch (e: Exception) {
+            if (e !is NotEnoughSpace && StorageSpace.isFull(e)) throw NotEnoughSpace(StorageSpace.needed(expectedBytes), e)
+            throw e
+        }
+    }
 
-    suspend fun inspect(file: File) = inspect(file::inputStream)
+    private fun databaseSize(): Long = database.openHelper.databaseName?.let(context::getDatabasePath)
+        ?.let { it.length() + File(it.path + "-wal").length() } ?: 0
+
+    // Photos are written as base64, a third larger than the file.
+    private fun images(snapshot: BackupSnapshot): Long = snapshot.images.values.sumOf(File::length) * 4 / 3
+
+    /** QR-02: the Drive snapshot copies the rows, and the first one every photo. */
+    suspend fun requireSnapshotSpace(withPhotos: Boolean) = withContext(Dispatchers.IO) {
+        val photoBytes = if (withPhotos) backup.messages().flatMap { it.imagePaths() }.distinct().filter(::isChatImagePath)
+            .sumOf { photos.file(it).length() } else 0
+        StorageSpace.require(context.filesDir, databaseSize() + photoBytes, freeSpace())
+    }
+
+    suspend fun inspect(uri: Uri): BackupPreview {
+        val size = runCatching { context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: 0
+        return inspect(size) { context.contentResolver.openInputStream(uri) ?: throw IOException() }
+    }
+
+    suspend fun inspect(file: File) = inspect(file.length(), file::inputStream)
+
+    private suspend fun inspect(size: Long, inputStream: () -> InputStream) = spaceFor(size) { inspect(inputStream) }
 
     private suspend fun inspect(inputStream: () -> InputStream): BackupPreview = withContext(Dispatchers.IO) {
         val staging = Files.createTempDirectory(context.cacheDir.toPath(), "import-").toFile()
@@ -144,6 +181,7 @@ internal class BackupRepository(
                 if (!preview.staging.isDirectory || preview.data.images.values.any { !it.isFile })
                     throw RestorePreviewExpired("The inspected backup is no longer available. Select it again.")
                 val data = preview.data
+                spaceFor(data.images.values.sumOf(File::length) + databaseSize()) { }
                 val newFiles = mutableListOf<File>()
                 val photoPaths = mutableMapOf<String, String>()
                 fun storeImage(original: String, target: File) {

@@ -872,7 +872,7 @@ fun DayScreen(
                     }
                     pendingSend?.let { pending -> item(key = "pending:${pending.id}") { PendingSendBubble(pending) } }
                     if (showStatus) item {
-                        ChatStatus(action, openAiSetup)
+                        ChatStatus(action, openAiSetup, vm::sendWithoutPhoto.takeIf { draft.text.isNotBlank() })
                     }
                     if (hasTail) item(key = "chat-latest-anchor") { Spacer(Modifier.height(1.dp)) }
                 }

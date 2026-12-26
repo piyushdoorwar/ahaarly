@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
+import android.provider.DocumentsContract
 import android.content.Context
 import android.net.Uri
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
@@ -73,6 +75,12 @@ internal class DatabaseRecovery(
     }
 
     suspend fun saveCopy(uri: Uri) = withContext(Dispatchers.IO) {
-        gate.files.copyTo(context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException())
+        StorageSpace.require(context.filesDir, gate.files.size())
+        try {
+            gate.files.copyTo(context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException())
+        } catch (e: Exception) {
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            throw e
+        }
     }
 }

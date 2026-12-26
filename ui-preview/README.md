@@ -72,6 +72,8 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   site build offers no purchase. Simulated purchases last until you reload or reset.
 - Select **Data can't be opened** to see the recovery screen (QR-03). **Restore from a file** and
   **Use sample backup** opens the app again; the damaged file and its copy are only described here.
+- Select **Phone is full** (QR-02), then attach a photo, save a food or drink, send a message or export a
+  backup. Each keeps what you entered; a photo offers **Send without the photo** when there is text.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and

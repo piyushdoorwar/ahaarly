@@ -274,7 +274,7 @@ internal fun MessageBubble(
 }
 
 @Composable
-internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
+internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit, onSendWithoutPhoto: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         // LK-67: the status line cross-fades into the reply, which then fades in chunk by chunk.
         val streaming = action.sending && action.replyText.isNotEmpty()
@@ -287,6 +287,7 @@ internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
         } else {
             action.labelHint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.body) }
             action.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED, style = MaterialTheme.typography.bodyMedium, live = true) }
+            if (action.photoNotStored && onSendWithoutPhoto != null) TextButton(onSendWithoutPhoto) { Text("Send without the photo") }
         }
     }
 }

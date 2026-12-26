@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.core.storage.NotEnoughSpace
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Intent
@@ -275,7 +276,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
                 _startup.value = BackupStartup.FAILED
                 throw e
             } catch (e: Exception) {
-                val reason = if (e is DriveFailure || e is InvalidBackup || e is InvalidSyncFile)
+                val reason = if (e is DriveFailure || e is InvalidBackup || e is InvalidSyncFile || e is NotEnoughSpace)
                     e.message.orEmpty() else "Couldn't restore the backup."
                 _state.value = before.retryableFailure("$reason The inspected backup is still available. Try again or cancel.")
                 return@launch
@@ -309,6 +310,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: InvalidBackup) {
                 _state.value = BackupUiState(message = e.message, failed = true, failedAt = java.time.Instant.now())
             } catch (e: InvalidSyncFile) {
+                _state.value = BackupUiState(message = e.message, failed = true, failedAt = java.time.Instant.now())
+            } catch (e: NotEnoughSpace) {
                 _state.value = BackupUiState(message = e.message, failed = true, failedAt = java.time.Instant.now())
             } catch (e: DriveFailure) {
                 _state.value = BackupUiState(message = e.message, failed = true, failedAt = java.time.Instant.now())

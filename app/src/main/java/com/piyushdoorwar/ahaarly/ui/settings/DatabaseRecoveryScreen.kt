@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.core.storage.NotEnoughSpace
 import android.app.Application
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -155,7 +156,7 @@ internal class DatabaseRecoveryViewModel(app: Application) : AndroidViewModel(ap
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val reason = e.message.takeIf { e is InvalidBackup || e is InvalidSyncFile || e is DriveFailure }
+                val reason = e.message.takeIf { e is InvalidBackup || e is InvalidSyncFile || e is DriveFailure || e is NotEnoughSpace }
                 _state.value = _state.value.copy(progress = null, message = reason ?: error, failed = true)
             }
         }

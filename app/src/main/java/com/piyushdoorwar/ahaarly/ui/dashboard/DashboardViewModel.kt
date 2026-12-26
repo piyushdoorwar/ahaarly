@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import android.app.Application
 import android.os.SystemClock
 import com.piyushdoorwar.ahaarly.ui.components.refreshProgressRemainingMillis
@@ -70,8 +71,8 @@ internal data class DrinkAction(val busy: Boolean = false, val error: String? = 
     }
 
     fun afterLocalSave() = copy(savingLocally = false, locallySaved = true)
-    fun failed() = DrinkAction(error = if (locallySaved) "Drink saved. Couldn't finish the update; check the sync status."
-        else "Couldn't update the drink log. Try again.")
+    fun failed(cause: Throwable? = null) = DrinkAction(error = if (locallySaved) "Drink saved. Couldn't finish the update; check the sync status."
+        else StorageSpace.saveFailure(cause, "Couldn't update the drink log. Try again."))
 }
 
 internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
@@ -281,8 +282,8 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                 _action.value = DrinkAction()
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
-                _action.value = _action.value.failed()
+            } catch (error: Exception) {
+                _action.value = _action.value.failed(error)
             }
         }
     }

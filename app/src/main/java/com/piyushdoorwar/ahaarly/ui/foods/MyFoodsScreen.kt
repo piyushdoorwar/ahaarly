@@ -170,7 +170,7 @@ fun MyFoodsScreen(
         if (storing || editorAttempt.saving) return
         editorAttempt = editorAttempt.begin(food)
         vm.store(food, id, { editorAttempt = FoodSaveAttempt(); onSaved() }, {
-            editorAttempt = editorAttempt.failed()
+            editorAttempt = editorAttempt.failed(it)
         }, operationId = editorAttempt.operationId, original = foods.firstOrNull { it.id == id }?.food)
     }
     val editorBusy = storing || editorAttempt.saving
@@ -441,7 +441,7 @@ fun MyFoodsScreen(
                 if (!webAttempt.saving && !storing) {
                     webAttempt = webAttempt.begin(food)
                     vm.store(food, result.savedId, { webReview = null; match = null },
-                        { webAttempt = webAttempt.failed() }, catalogDraft = draft,
+                        { webAttempt = webAttempt.failed(it) }, catalogDraft = draft,
                         operationId = webAttempt.operationId, original = foods.firstOrNull { it.id == result.savedId }?.food)
                 }
             })
@@ -533,7 +533,7 @@ fun FoodEditorChatScreen(
         vm.store(food, session.foodId, { onBack() }, {
             // The consent dialog (if present) and the reviewed input remain retryable.
             savingConsent = false
-            saveAttempt = saveAttempt.failed()
+            saveAttempt = saveAttempt.failed(it)
         }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft, turnOffSharing = turnOffSharing,
             operationId = session.id, sessionId = session.id, original = saved)
     }
@@ -669,7 +669,7 @@ fun FoodEditorChatScreen(
                 }
             }
             pendingSend?.let { pending -> item(key = "pending:${pending.id}") { PendingSendBubble(pending) } }
-            if (hasStatus) item { ChatStatus(session.action, openAiSetup) }
+            if (hasStatus) item { ChatStatus(session.action, openAiSetup, vm::sendWithoutPhoto.takeIf { session.draft.text.isNotBlank() }) }
             if (count == 0) item {
                 Text(session.loggedSeed?.let { "Using ${it.eaten.label} from your log." }
                     ?: "Share a label, food photo, or nutrition details. A barcode is optional.", color = colors.muted)

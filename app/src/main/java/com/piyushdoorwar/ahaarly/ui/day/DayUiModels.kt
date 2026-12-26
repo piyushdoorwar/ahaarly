@@ -79,6 +79,8 @@ data class ChatAction(
     val planGenerationChatId: String? = null,
     val preferenceActionId: String? = null,
     val preferenceDismissing: Boolean = false,
+    /** QR-02: the phone could not store a photo; the text can still go without it. */
+    val photoNotStored: Boolean = false,
 ) {
     val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
     internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
@@ -94,5 +96,6 @@ interface DraftActions {
     fun showError(message: String)
     fun attach(draftId: String, uris: List<Uri>, camera: Boolean = false)
     fun send()
+    fun sendWithoutPhoto()
     fun stopReply()
 }

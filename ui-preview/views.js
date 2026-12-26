@@ -1047,7 +1047,11 @@ const Ahaarly = (() => {
         chip("Save to My Foods", busy ? null : single.labelCapture ? ["saveEntryFood", single.id] : open("foodEditor", { fromLog: single.id }))
     ]);
   }
-  const chatStatus = (busy, problem) => busy ? statusLine("Working on your request…", "running")
+  // QR-02: the full-phone words, for saves, photos and backups.
+  const storageFull = { save: "Couldn't save. Your phone is full.", photo: "Couldn't save the photo. Your phone is almost full.",
+    space: "Not enough free space. Ahaarly needs about 120 MB. Free some space, then try again." };
+  const chatStatus = (busy, problem, text) => busy ? statusLine("Working on your request…", "running")
+    : problem === storageFull.photo ? col(statusLine(problem, "failed"), text && button("Send without the photo", ["sendWithoutPhoto"], "text"))
     : problem ? col(statusLine(problem, "failed"), button("Open Credits", go("credits"), "text")) : null;
 
   function dashboard(s, ui, opts) {
@@ -1474,7 +1478,7 @@ const Ahaarly = (() => {
             !hasUsableCredits(ui) && button("Redeem voucher", go("credits"), "text"),
             current.date && !ui.composer && !ui.photos?.length && node("structured", { className: "starters col" },
               ["250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal"].map(starter => button(starter, ["starter", starter], "starter", true)))),
-          chatStatus(busy, ui.error)
+          chatStatus(busy, ui.error, (ui.composer || "").trim())
         ], {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
@@ -1602,7 +1606,7 @@ const Ahaarly = (() => {
             t("Photograph the back of the pack so the nutrition table and barcode are visible.", "bodyMedium", "muted"),
           ui.draft && col(t(ui.draft.name || "New food", "large"), insightAccess(sx,ui.draft,captureOrigin(ui.draft,{saved:!!ui.data.id})), facts(ui.draft), foodChanges(s.foods, ui.draft),
             button("Review draft", busy ? null : open("foodEditor", { draft: true }), "primary", true)),
-          chatStatus(busy, ui.error)
+          chatStatus(busy, ui.error, (ui.composer || "").trim())
         ], { back, footer: [compose(ui, true, busy)] });
       }
       case "settings": return screen("Settings", [
@@ -2712,7 +2716,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, chatStatus, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

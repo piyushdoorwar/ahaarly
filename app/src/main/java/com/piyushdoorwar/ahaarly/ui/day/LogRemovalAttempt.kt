@@ -41,6 +41,6 @@ internal suspend fun executeLogRemoval(
     } catch (e: Exception) {
         if (committed) onSyncFailure("Removed from food log. Health Connect removal may be pending.")
         else if (e is StaleLogRemoval) onLocalFailure("This entry or linked drink changed. Cancel and reopen it.", true)
-        else onLocalFailure("Couldn't remove the entry on this device. Try again.", false)
+        else onLocalFailure(com.piyushdoorwar.ahaarly.core.storage.StorageSpace.saveFailure(e, "Couldn't remove the entry on this device. Try again."), false)
     }
 }

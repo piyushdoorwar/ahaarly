@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.drive
 
+import com.piyushdoorwar.ahaarly.core.storage.NotEnoughSpace
+import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Build
@@ -210,7 +212,7 @@ internal class DriveBackup(
             throw e
         } catch (e: IOException) {
             telemetry?.recordError("drive_backup_error", "backup", e)
-            save(status.first().copy(error = if (e is DriveFailure) e.message else "No connection. Try again."))
+            save(status.first().copy(error = if (e is DriveFailure || e is NotEnoughSpace) e.message else "No connection. Try again."))
             throw e
         } catch (e: Exception) {
             telemetry?.recordError("drive_backup_error", "backup", e)
@@ -252,6 +254,7 @@ internal class DriveBackup(
                 save(current.copy(deviceId = it))
             }
             val drive = files(account)
+            if (daily || !current.initialSnapshotComplete) backup.requireSnapshotSpace(withPhotos = !current.initialSnapshotComplete)
             val store = DriveSyncObjectStore(drive, device, context.cacheDir) { requireAccount(account) }
             val reader = DriveSyncReader(drive, context.cacheDir) { requireAccount(account) }
             val uploader = IncrementalUploader(syncSource, store, device, Build.MODEL, appVersion,
@@ -285,7 +288,11 @@ internal class DriveBackup(
             throw e
         } catch (e: IOException) {
             telemetry?.recordError("drive_backup_error", "backup", e)
-            save(status.first().copy(error = "No connection. Try again."))
+            save(status.first().copy(error = when {
+                e is NotEnoughSpace -> e.message
+                StorageSpace.isFull(e) -> "Not enough free space. Free some space, then try again."
+                else -> "No connection. Try again."
+            }))
             throw e
         } catch (e: InvalidSyncFile) {
             telemetry?.recordError("drive_backup_error", "backup", errorCodeOverride = "schema_invalid")
@@ -314,6 +321,7 @@ internal class DriveBackup(
     }
 
     suspend fun inspect(account: SignedInAccount, point: DriveRestorePoint) = locked {
+        StorageSpace.require(context.filesDir, point.file.bytes)
         val drive = files(account)
         if (point.kind == RestoreKind.LEGACY) {
             val local = Files.createTempFile(context.cacheDir.toPath(), "drive-import-", ".json").toFile()

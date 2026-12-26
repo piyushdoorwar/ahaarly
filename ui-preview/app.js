@@ -2020,6 +2020,7 @@ function send(answer) {
     open("noCredits");
     return;
   }
+  if (ui.mode === "storage-full") { ui.error = photos.length ? V.storageFull.photo : V.storageFull.save; return; }
   ui.error = "";
   const message = { role: "user", text, photos, date: V.today, time: new Date().toTimeString().slice(0, 5), unanswered: true };
   if (answer?.choice.correction) Object.assign(message, { correction: answer.choice.correction, targetId: Number(answer.values[0]) });
@@ -2159,12 +2160,12 @@ function saveReview(source, index, shareWeb = false) {
     });
   }
   try {
-    if (ui.mode === "review-save-failure") throw new Error("Preview storage rejection");
+    if (["review-save-failure", "storage-full"].includes(ui.mode)) throw new Error("Preview storage rejection");
     localStorage.setItem(storageKey, JSON.stringify(state));
     ui.storageWarning = false;
   } catch {
     state = previous;
-    ui.modal.error = "Couldn’t save to Ahaarly. Your review is still open. Try again.";
+    ui.modal.error = ui.mode === "storage-full" ? V.storageFull.save : "Couldn’t save to Ahaarly. Your review is still open. Try again.";
     return;
   }
   ui.review = null;
@@ -2305,6 +2306,7 @@ function snapshot() {
 }
 function prepareRestore(copy) {
   if (V.restoreBlockReason(ui)) { notify(V.restoreBlockReason(ui)); return; }
+  if (ui.mode === "storage-full") { notify(V.storageFull.space); return; }
   const records = (rows, valid) => Array.isArray(rows) && rows.every(row => row && Number.isSafeInteger(row.id) && row.id > 0 && valid(row));
   const photo = url => typeof url === "string" && (!url || url === samplePhoto || url === "assets/mark.svg" || /^data:image\/(?:webp|jpeg|png|gif);base64,/.test(url));
   const food = row => typeof row.name === "string" && typeof row.unit === "string" && isPositive(row.amount)
@@ -2356,6 +2358,7 @@ async function readFiles(key, files) {
   } catch { notify("Couldn't open the selected file."); }
 }
 function exportBackup() {
+  if (ui.mode === "storage-full") { notify(V.storageFull.space); return; }
   const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" }));
   const anchor = el("a");
   anchor.href = url;
@@ -3169,10 +3172,12 @@ function dispatch(action) {
     }
     case "setPhotos":
       ui.labelHint="";
+      if (a !== "profile" && ui.mode === "storage-full") { ui.error = V.storageFull.photo; close(true); break; }
       if (a === "profile") { ui.fields.photo = b[0]; }
       else if (V.attachmentCapacity(ui.photos.length+(ui.remainingPhotos||[]).length, false, !ui.busy).canAddPhoto)
         { ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS-(ui.remainingPhotos||[]).length); ui.landingPhotos = b; }
       close(true); break;
+    case "sendWithoutPhoto": ui.photos = []; ui.error = ""; send(); return;
     case "keepProductPhotos": {
       const editor=ui.page==="foodChat";
       if (ui.busy || !Array.isArray(a) || JSON.stringify(ui.photos)!==JSON.stringify(b) ||
@@ -3472,11 +3477,11 @@ function dispatch(action) {
       // LK-27 and DH-47: a new drink adds one turn; an edit adds no message (DH-48).
       if (!previous) addDrinkTurn(drink, V.drinkChosenTime(draft.time, drink.date, V.today, clockNow(), data.now), Boolean(data.chat));
       try {
-        if (ui.mode === "drink-save-failure") throw new Error("fixture");
+        if (["drink-save-failure", "storage-full"].includes(ui.mode)) throw new Error("fixture");
         localStorage.setItem(storageKey, JSON.stringify(state));
       } catch {
         Object.assign(state, stored);
-        ui.modal.error = "Couldn't update the drink log. Try again.";
+        ui.modal.error = ui.mode === "storage-full" ? V.storageFull.save : "Couldn't update the drink log. Try again.";
         break;
       }
       close(); notify("Drink saved"); break;

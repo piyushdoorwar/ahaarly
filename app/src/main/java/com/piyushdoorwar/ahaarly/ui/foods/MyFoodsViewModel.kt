@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.core.storage.PhotoStorageFull
+import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSave
 import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSaveState
@@ -551,7 +553,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     override fun onCleared() { job?.cancel() }
 
     internal fun store(
-        food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit, sourceAction: String? = null,
+        food: MyFood, id: String?, onSaved: () -> Unit, onError: (Exception?) -> Unit, sourceAction: String? = null,
         catalogDraft: CatalogDraftSubmission? = null,
         turnOffSharing: Boolean = false,
         operationId: String,
@@ -560,7 +562,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     ) {
         if (_session.value.seeding || id != null && original == null ||
             !_storing.compareAndSet(false, true)) {
-            onError()
+            onError(null)
             return
         }
         val current = _session.value
@@ -581,14 +583,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         previous.recordId != requested.recordId || previous.sourceAction != sourceAction ||
                         previous.sessionId != sessionId) {
                         _saveRecoveryError.value = "Check or discard the interrupted save in My Foods first."
-                        onError()
+                        onError(null)
                         return@launch
                     }
                     if (previous.food != food || previous.catalogDraft != catalogDraft ||
                         previous.turnOffSharing != turnOffSharing) {
                         if (repository.inspectReviewed(previous) != ReviewedFoodSaveState.READY) {
                             _saveRecoveryError.value = "The earlier review may already be saved. Check it before changing the food."
-                            onError()
+                            onError(null)
                             return@launch
                         }
                         previous.copy(food = food, turnOffSharing = turnOffSharing, catalogDraft = catalogDraft,
@@ -601,7 +603,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val result = completeReviewedSave(review)
                 if (result == ReviewedFoodSaveResult.CONFLICT) {
                     _saveRecoveryError.value = "The saved food or source action changed. Review the current record before trying again."
-                    onError()
+                    onError(null)
                     return@launch
                 }
                 savedLocally = true
@@ -633,12 +635,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) {
+            catch (e: Exception) {
                 if (savedLocally) {
                     android.widget.Toast.makeText(getApplication(), "Food saved locally. Reopen My Foods to check it.", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
                     _saveRecoveryError.value = "Couldn't finish checking the save. Your reviewed food is retained."
-                    onError()
+                    onError(e)
                 }
             } finally { _storing.value = false }
         }
@@ -845,6 +847,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     override fun send() = sendTurn(null)
+
+    override fun sendWithoutPhoto() {
+        if (_session.value.action.busy) return
+        update { it.copy(draft = it.draft.copy(photos = emptyList())) }
+        send()
+    }
 
     fun retryReply(id: String) = sendTurn(id)
 
@@ -1339,7 +1347,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: Exception) {
                 if (_session.value.id == id) {
                     val turnId = _session.value.action.turnId
-                    if (turnId == null) showError("Couldn't complete that request. Try again.")
+                    if (turnId == null) update { it.copy(action = ChatAction(photoNotStored = e is PhotoStorageFull,
+                        error = StorageSpace.saveFailure(e, "Couldn't complete that request. Try again."))) }
                     else failReply(turnId, ClaudeErrorReason.OTHER, claudeError(e))
                 }
             } finally {

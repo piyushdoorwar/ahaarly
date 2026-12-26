@@ -1,8 +1,8 @@
 # 47 Gap review: change, undo, robustness and speed
 
 Status: Approved 2026-12-25 (requirements and defaults from the operator's review request; every
-**Default** is his to overrule). QR-03 is built in the app and the preview (2026-12-26, device tests on an
-emulator; phone check pending); nothing else here is built. QR-01..QR-17 live in this file; the other
+**Default** is his to overrule). QR-02 and QR-03 are built in the app and the preview (2026-12-26, tests on
+an emulator and the JVM; phone check pending); nothing else here is built. QR-01..QR-17 live in this file; the other
 requirements of the round live in the specs that own them and are listed below.
 
 The operator asked on 2026-12-25 for one review of the spec before more building: things the app

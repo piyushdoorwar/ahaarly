@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.images
 
+import com.piyushdoorwar.ahaarly.core.storage.PhotoStorageFull
+import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -75,7 +77,7 @@ class PhotoStore(private val context: Context) {
             target
         } catch (e: IOException) {
             target.delete()
-            throw e
+            throw PhotoStorageFull(e)
         } finally {
             bitmap.recycle()
         }
@@ -88,7 +90,7 @@ class PhotoStore(private val context: Context) {
             paths
         } catch (e: IOException) {
             paths.forEach { file(it).delete() }
-            throw e
+            throw if (StorageSpace.isFull(e)) PhotoStorageFull(e) else e
         }
     }
 

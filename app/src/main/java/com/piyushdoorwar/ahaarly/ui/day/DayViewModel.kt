@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.storage.PhotoStorageFull
+import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.data.db.recordUsage
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
@@ -538,6 +540,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     override fun send() = send(turnId = null, choice = null)
 
+    override fun sendWithoutPhoto() {
+        if (_action.value.busy) return
+        updateDraft(_selected.value.id) { it.copy(photos = emptyList()) }
+        send()
+    }
+
     fun retryReply(id: String) = send(turnId = id, choice = null)
 
     fun discardReply(id: String) {
@@ -855,8 +863,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (_: StaleProposalEdit) {
                 onFailed(ProposalEditFailure("This proposal has changed. Cancel and reopen the current item.", stale = true))
                 return@runAction
-            } catch (_: Exception) {
-                onFailed(ProposalEditFailure(operation.failure))
+            } catch (e: Exception) {
+                onFailed(ProposalEditFailure(StorageSpace.saveFailure(e, operation.failure)))
                 return@runAction
             }
             onSaved()
@@ -1240,8 +1248,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                _captureSave.value = open.copy(error = "Couldn't save on this device. Try again.")
+            } catch (e: Exception) {
+                _captureSave.value = open.copy(error = StorageSpace.saveFailure(e, "Couldn't save on this device. Try again."))
             }
         }
     }
@@ -1429,8 +1437,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     }
                 }
                 throw e
-            } catch (_: Exception) {
-                _action.value = ChatAction(error = if (preferenceActionId == null) "Couldn't complete that action. Try again."
+            } catch (e: Exception) {
+                _action.value = ChatAction(photoNotStored = e is PhotoStorageFull, error = if (preferenceActionId == null)
+                        StorageSpace.saveFailure(e, "Couldn't complete that action. Try again.")
                     else if (preferenceDismissing) "Couldn't confirm dismissal. Check this suggestion before trying again."
                     else "Check Foods I avoid in Profile before trying again.")
             } finally {

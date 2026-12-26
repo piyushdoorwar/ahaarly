@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
@@ -13,7 +14,8 @@ internal data class FoodSaveAttempt(
 ) {
     fun begin(food: MyFood): FoodSaveAttempt = copy(submitted = food, saving = true, error = null)
 
-    fun failed(): FoodSaveAttempt = copy(saving = false, error = "Couldn't save the food. Your changes are still here; try again.")
+    fun failed(cause: Exception? = null): FoodSaveAttempt = copy(saving = false,
+        error = StorageSpace.saveFailure(cause, "Couldn't save the food. Your changes are still here; try again."))
 
     fun returnedToReview(): FoodSaveAttempt = copy(saving = false, error = null)
 }
