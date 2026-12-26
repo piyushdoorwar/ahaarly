@@ -2554,6 +2554,9 @@ const Ahaarly = (() => {
             : missing ? number(missing) + " local entries are missing from this backup and will be removed from your Ahaarly log."
               : "All current log entries are included in this backup.", "bodyMedium", missing ? "warning" : "muted"),
           t("Records already saved to Health Connect stay there."),
+          !damaged && (s.foodLog.length || s.drinks.length || s.foods.length || s.chats.some(chat => chat.messages.length))
+            && button("Export current data first", ui.busy ? null : ["exportBeforeRestore"], "text"),
+          ui.exportNote && t(ui.exportNote, "bodyMedium", "muted"),
           reason && t(reason, "bodyMedium", "muted"),
           row("end", cancel(), {...button(damaged ? "Restore" : "Replace and restore", reason ? null : ["restore"], "danger"), disabledReason: reason})
         ]);

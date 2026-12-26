@@ -2325,6 +2325,7 @@ function prepareRestore(copy) {
     return;
   }
   ui.restore = copy;
+  ui.exportNote = "";
   open("restore", {}, true);
   draw();
   focusOverlay();
@@ -3933,6 +3934,11 @@ function dispatch(action) {
       break;
     case "deleteDrive": startDriveActionFixture(m,id); return;
     case "exportBackup": exportBackup(); break;
+    // BK-30: the file is written, then the same question stays open.
+    case "exportBeforeRestore":
+      if (ui.mode === "storage-full") ui.exportNote = V.storageFull.space;
+      else { exportBackup(); ui.exportNote = "Backup exported."; }
+      break;
     // QR-03 fixtures: the real app opens the file again or writes it through the system picker.
     case "dataRetry": ui.dataRecovery = { text: "Still can't open the data. It is unchanged on this phone.", failed: true }; break;
     case "dataSaveCopy": ui.dataRecovery = { text: "Copy saved." }; break;

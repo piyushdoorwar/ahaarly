@@ -140,6 +140,7 @@ fun BackupScreen(
     val export = rememberLauncherForActivityResult(exportContract) { uri ->
         uri?.let(vm::export)
     }
+    val exportFirst = rememberLauncherForActivityResult(exportContract) { uri -> uri?.let(vm::exportBeforeRestore) }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { modalFocus.capture(fileOpener, exportOpener); vm.inspect(it) }
     }
@@ -344,6 +345,11 @@ fun BackupScreen(
                         Text(stringResource(R.string.backup_all_log_entries_included))
                     }
                     Text(stringResource(R.string.backup_health_connect_preserved))
+                    if (state.canExportFirst) TextButton({ exportFirst.launch("ahaarly-backup-${LocalDate.now()}.json") }, enabled = !state.busy) {
+                        Text("Export current data first")
+                    }
+                    state.exportNote?.let { Text(it, color = if (state.exportFailed) colors.warning else colors.muted,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         ActivityProgress()
                         Text(state.progress ?: "Restoring backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -358,7 +364,7 @@ fun BackupScreen(
                 TextButton(onClick = { if (restoreReason == null) vm.restore(onRestored) },
                     enabled = restoreReason == null,
                     modifier = Modifier.semantics { restoreReason?.let { stateDescription = it } }) {
-                    Text(if (state.busy) "Restoring…" else if (state.failed) "Review and retry" else "Replace and restore", color = colors.danger)
+                    Text(if (state.busy && !state.exportingFirst) "Restoring…" else if (state.failed) "Review and retry" else "Replace and restore", color = colors.danger)
                 }
             },
             dismissButton = { BackupDialogCancel(vm::cancelImport, enabled = !state.busy) })

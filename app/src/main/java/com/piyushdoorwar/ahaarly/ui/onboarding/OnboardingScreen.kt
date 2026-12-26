@@ -360,12 +360,19 @@ private fun BackupStep(progress: OnboardingProgress, account: SignedInAccount, v
     val on = progress.backup == BackupResult.ON || progress.backup == BackupResult.RESTORED
     val found = latest != null && !on
     val counts = state.counts
+    val exportFirst = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        it?.let(backup::exportBeforeRestore)
+    }
     OnboardingFrame(progress.stepStates(), progress.announcement(), topAction = topAction,
         actions = {
             when {
                 counts != null -> {
                     Primary("Replace with this backup", enabled = !state.busy) {
                         backup.restore { vm.markBackup(BackupResult.RESTORED); onRestored() }
+                    }
+                    // BK-30: setup can be run again on a phone that already has data.
+                    if (state.canExportFirst) Skip("Export current data first", enabled = !state.busy) {
+                        exportFirst.launch("ahaarly-backup-${java.time.LocalDate.now()}.json")
                     }
                     Skip("Cancel", enabled = !state.busy) { backup.cancelImport() }
                 }
@@ -397,6 +404,7 @@ private fun BackupStep(progress: OnboardingProgress, account: SignedInAccount, v
         }
         if (on) StatusLine(if (progress.backup == BackupResult.RESTORED) "Backup restored and turned on." else "Backup is on.")
         state.progress?.let { StatusLine(it) }
+        state.exportNote?.let { StatusLine(it, warning = state.exportFailed) }
         state.message?.takeIf { state.failed }?.let { StatusLine(it, warning = true) }
     }
 }

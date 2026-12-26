@@ -91,6 +91,8 @@ internal class BackupRepository(
 
     suspend fun hasLocalData() = backup.hasLocalData()
 
+    suspend fun hasDataToExport() = backup.hasDataToExport()
+
     private suspend fun write(outputStream: () -> OutputStream, digest: MessageDigest? = null) = withContext(Dispatchers.IO) {
         operation.withLock {
             photos.keepRetainedPhotos {

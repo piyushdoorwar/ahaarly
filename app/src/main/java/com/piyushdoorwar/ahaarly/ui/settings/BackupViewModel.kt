@@ -40,6 +40,8 @@ internal fun BackupPreview.counts(): BackupCounts {
     return BackupCounts(data.entries.size + data.drinks.size, days, data.foods.size, data.conversations.size, missingLogEntries)
 }
 
+private const val EXPORT_PROGRESS = "Exporting backup…"
+
 data class BackupUiState(
     val busy: Boolean = false,
     val counts: BackupCounts? = null,
@@ -51,8 +53,16 @@ data class BackupUiState(
     val driveBackup: Boolean = false,
     /** BK-14: when a failure happened, so a later successful backup can replace it on screen. */
     val failedAt: java.time.Instant? = null,
+    /** BK-30: this phone holds something a restore would replace. */
+    val canExportFirst: Boolean = false,
+    val exportNote: String? = null,
+    val exportFailed: Boolean = false,
 ) {
-    internal fun restoring() = copy(busy = true, message = null, failed = false, progress = "Restoring backup…")
+    val exportingFirst get() = busy && progress == EXPORT_PROGRESS
+    internal fun exportFirst() = copy(busy = true, progress = EXPORT_PROGRESS, message = null, failed = false, exportNote = null, exportFailed = false)
+    internal fun exportFirstDone(problem: String? = null) = copy(busy = false, progress = null,
+        exportNote = problem ?: "Backup exported.", exportFailed = problem != null)
+    internal fun restoring() = copy(busy = true, message = null, failed = false, progress = "Restoring backup…", exportNote = null)
     internal fun retryableFailure(reason: String) = copy(busy = false, message = reason, failed = true, progress = null)
 }
 
@@ -113,7 +123,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun export(uri: Uri) = runBackup("Exporting backup…", "Couldn't export the backup.") {
+    fun export(uri: Uri) = runBackup(EXPORT_PROGRESS, "Couldn't export the backup.") {
         repository.export(uri)
         bestEffort { container.telemetry.recordFeature("backup_completed", "backup", detail = "manual_export") }
         _state.value = BackupUiState(message = "Backup exported.")
@@ -125,9 +135,27 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         showPreview(inspected)
     }
 
-    private fun showPreview(inspected: BackupPreview, olderDrivePoint: Boolean = false) {
+    /** BK-30: writes the ordinary backup, then the same question again. It never starts the restore. */
+    fun exportBeforeRestore(uri: Uri) {
+        val before = _state.value
+        if (preview == null || before.busy || before.counts == null || _startup.value != BackupStartup.READY) return
+        _state.value = before.exportFirst()
+        viewModelScope.launch {
+            _state.value = try {
+                repository.export(uri)
+                before.exportFirstDone()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                before.exportFirstDone(if (e is NotEnoughSpace) e.message else "Couldn't export the backup. Nothing was replaced. Try again.")
+            }
+        }
+    }
+
+    private suspend fun showPreview(inspected: BackupPreview, olderDrivePoint: Boolean = false) {
         preview = inspected
-        _state.value = BackupUiState(counts = inspected.counts(), olderDrivePoint = olderDrivePoint)
+        _state.value = BackupUiState(counts = inspected.counts(), olderDrivePoint = olderDrivePoint,
+            canExportFirst = repository.hasDataToExport())
     }
 
     fun dismissDriveRestoreOffer() {

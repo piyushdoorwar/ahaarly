@@ -95,6 +95,19 @@ class StorageFullTest {
         Unit
     }
 
+    @Test fun `BK-30 an export is offered only when a restore would take something away`() = runBlocking {
+        val backup = BackupRepository(app, db, SettingsStore(app), PhotoStore(app))
+        assertFalse(backup.hasDataToExport())
+        val drink = DrinkEntry("d", "2026-12-10", 1, 0, "Invented", false, 250.0, status = DRINK_PROPOSED)
+        db.drinkDao().insert(drink)
+        assertFalse(backup.hasDataToExport())
+        db.drinkDao().update(drink.copy(status = DRINK_LOCAL))
+        assertTrue(backup.hasDataToExport())
+        db.drinkDao().clear()
+        db.dayDao().insert(ChatMessage("m", "2026-12-10", "user", "Hello", api_content = "[]", created_at = 1, chat_id = "chat"))
+        assertTrue(backup.hasDataToExport())
+    }
+
     private class NoWrites : HealthSyncGateway {
         var calls = 0
         override val writePermission = "nutrition-write"

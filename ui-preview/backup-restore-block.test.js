@@ -24,6 +24,13 @@ test("BK-05a LK-27 keeps reviewed data and disables only restore when eligibilit
   assert.ok(view.some(node => node.text === V.restoreBlockReason(ui)));
   assert.ok(view.some(node => node.text === "Records already saved to Health Connect stay there."));
 });
+test("BK-30 the question offers an export first only when there is something to lose", () => {
+  const s = V.seed(), ui = {mode:"working",restore:V.seed(),modal:{id:"restore"}};
+  const offer = data => controls(V.overlay(data,ui)).find(node => node.label === "Export current data first");
+  assert.deepEqual(offer(s).action,["exportBeforeRestore"]);
+  assert.equal(offer(s).variant,"text");
+  assert.equal(offer({...s,foodLog:[],drinks:[],foods:[],chats:s.chats.map(chat => ({...chat,messages:[]}))}),undefined);
+});
 test("BK-05a LK-27 Drive restore points show the same blocker", () => {
   const s = V.seed();
   s.driveFiles = [{id:1,label:"Example restore point",size:"1 KB"}];

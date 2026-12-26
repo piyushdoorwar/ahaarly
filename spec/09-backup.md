@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Approved (BK-29 spreadsheet export and BK-30 export before restore approved 2026-12-25, not built; BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore blocker feedback implemented; CI/device/browser acceptance pending)
+Status: Approved (BK-29 spreadsheet export approved 2026-12-25, not built; BK-30 export before restore built 2026-12-26 in the app and preview, phone check pending; BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore blocker feedback implemented; CI/device/browser acceptance pending)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.
@@ -212,7 +212,7 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   It works offline, cannot be imported back (the sheet says so) and changes nothing. *(test:
   columns match the catalog; unknown against zero; the formula rule; commas, quotes and line
   breaks in names; the three ranges on the 04:00 day)*
-- BK-30 **A way back before replacing** (approved 2026-12-25, not built). The question before a file or
+- BK-30 **A way back before replacing** (approved 2026-12-25, built 2026-12-26). The question before a file or
   Drive restore replaces local data (BK-05, BK-23) gains **Export current data first**, which
   writes the ordinary backup file (BK-01) and returns to the question with its counts kept. It is
   shown when the phone has any logged entry, chat or saved food, and is not the default button.

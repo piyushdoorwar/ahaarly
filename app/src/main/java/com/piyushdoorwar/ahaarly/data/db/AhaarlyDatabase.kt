@@ -128,6 +128,12 @@ data class PendingBackupRestore(@PrimaryKey val id: Int = 1, val data: String)
 
 @Dao
 interface BackupDao {
+    /** BK-30: what a restore would take away: a logged entry, a chat or a saved food. */
+    @Query("""SELECT EXISTS(SELECT 1 FROM message) OR EXISTS(SELECT 1 FROM my_food)
+        OR EXISTS(SELECT 1 FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed'))
+        OR EXISTS(SELECT 1 FROM drink_entry WHERE status NOT IN ('proposed', 'pending_delete'))""")
+    suspend fun hasDataToExport(): Boolean
+
     @Query("""SELECT EXISTS(SELECT 1 FROM message)
         OR EXISTS(SELECT 1 FROM food_entry) OR EXISTS(SELECT 1 FROM drink_entry)
         OR EXISTS(SELECT 1 FROM my_food) OR EXISTS(SELECT 1 FROM usage_log)""")

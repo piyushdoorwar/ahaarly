@@ -14,6 +14,18 @@ class BackupRestoreFeedbackTest {
             restoreBlockReason(canRestore = false, busy = true))
     }
 
+    @Test fun `BK-30 exporting first returns to the same question, whether it worked or not`() {
+        val question = BackupUiState(counts = BackupCounts(12, 3, 2, 1, 4), olderDrivePoint = true, canExportFirst = true)
+        val exporting = question.exportFirst()
+        assertTrue(exporting.busy && exporting.exportingFirst)
+        assertFalse(question.restoring().exportingFirst)
+        for (after in listOf(exporting.exportFirstDone(), exporting.exportFirstDone("Couldn't export."))) {
+            assertEquals(question, after.copy(exportNote = null, exportFailed = false))
+        }
+        assertEquals("Backup exported.", exporting.exportFirstDone().exportNote)
+        assertTrue(exporting.exportFirstDone("Couldn't export.").exportFailed)
+    }
+
     @Test fun BK_05a_progress_and_retry_keep_counts_and_older_point_warning() {
         val counts = BackupCounts(12, 3, 2, 1, 4)
         val inspected = BackupUiState(counts = counts, olderDrivePoint = true)
