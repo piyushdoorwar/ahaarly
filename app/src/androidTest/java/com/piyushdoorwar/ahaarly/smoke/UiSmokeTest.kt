@@ -828,6 +828,7 @@ class UiSmokeTest {
                         override fun showError(message: String) = error(message)
                         override fun attach(draftId: String, uris: List<Uri>, camera: Boolean) = error("Not used")
                         override fun stopReply() = error("Not used")
+                        override fun sendWithoutPhoto() = Unit
                         override fun send() {
                             scope.launch {
                                 val read = repository.quickRead(draft.text, preferences.value, day, now)

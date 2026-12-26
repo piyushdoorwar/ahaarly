@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import com.piyushdoorwar.ahaarly.core.telemetry.WriteAuditSummary
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetryOperation
@@ -109,6 +112,50 @@ class EntrySyncRepository internal constructor(
         if (dao.entry(row.id) == row && row.status == "confirmed") sync(listOf(row), zone, canRead = { false })
     }
 
+    /** FL-19: removed on the phone, Undo still open; retries and the HC-20 count leave these alone. */
+    private val waiting = MutableStateFlow<Set<String>>(emptySet())
+    internal val waitingForUndo = waiting.asStateFlow()
+
+    /**
+     * FL-19: the entry and its drink leave the log in one local transaction. Health Connect hears nothing until
+     * [finishRemoval], so [undoRemoval] never has to write there (CF-11). Null when it was already gone.
+     */
+    internal suspend fun removeLocally(reviewed: FoodEntry, linked: DrinkEntry?): RemovedLogEntry? = mutex.withLock {
+        val current = dao.entry(reviewed.id)
+        if (!validateLogRemovalSnapshot(reviewed, current)) return@withLock null
+        val original = requireNotNull(current)
+        val pending = original.copy(status = "pending_delete", sync_error = null)
+        // Before the row changes, so no list or retry sees it unprotected.
+        waiting.update { it + original.id }
+        try {
+            val drink = drinks.removeFoodLocally(original, linked) {
+                if (dao.entry(original.id) != original) throw StaleLogRemoval()
+                dao.updateEntries(listOf(pending))
+            }
+            RemovedLogEntry(original, pending, drink)
+        } catch (e: Throwable) {
+            waiting.update { it - original.id }
+            throw e
+        }
+    }
+
+    /** Same ID, values, version and sync state, in one local transaction. False when either row changed meanwhile. */
+    internal suspend fun undoRemoval(removed: RemovedLogEntry): Boolean = mutex.withLock {
+        try {
+            drinks.undoRemoval(removed.drink) {
+                (dao.entry(removed.original.id) == removed.pending).also { if (it) dao.updateEntries(listOf(removed.original)) }
+            }
+        } finally { waiting.update { it - removed.original.id } }
+    }
+
+    /** The wait is over: the reason Health Connect could not be told, or null. */
+    internal suspend fun finishRemoval(removed: RemovedLogEntry): String? = mutex.withLock {
+        try {
+            removed.drink?.let { drinks.finishRemoval(it) }
+            if (dao.entry(removed.pending.id) == removed.pending) sendRemoval(removed.pending) else null
+        } finally { waiting.update { it - removed.original.id } } // Last, so the row never flashes as pending.
+    }
+
     suspend fun delete(reviewed: FoodEntry, linked: DrinkEntry?, onLocalRemoved: () -> Unit = {}): String? =
         mutex.withLock { deleteReviewed(reviewed, linked, onLocalRemoved) }
 
@@ -124,6 +171,10 @@ class EntrySyncRepository internal constructor(
             if (dao.entry(current.id) != current) throw StaleLogRemoval()
             dao.updateEntries(listOf(pending))
         }
+        return sendRemoval(pending)
+    }
+
+    private suspend fun sendRemoval(pending: FoodEntry): String? {
         return try {
             if (gateway.availability() != HealthConnectGateway.Availability.AVAILABLE) {
                 val reason = "Health Connect is unavailable"
@@ -144,7 +195,7 @@ class EntrySyncRepository internal constructor(
     }
 
     suspend fun retry(day: LocalDate, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
-        val rows = dao.entries(day.toString())
+        val rows = dao.entries(day.toString()).filter { it.id !in waiting.value }
         val pending = rows.filter { NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.WRITE }
         if (pending.isNotEmpty()) sync(pending, zone, canRead, reconcileFirst = true)
         rows.filter { NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.DELETE }
@@ -272,6 +323,9 @@ class EntrySyncRepository internal constructor(
     private fun FoodEntry.failed(message: String): FoodEntry =
         copy(status = "sync_failed", sync_error = message, updated_at = System.currentTimeMillis())
 }
+
+/** FL-19: an entry removed on the phone, with what puts it back. */
+internal data class RemovedLogEntry(val original: FoodEntry, val pending: FoodEntry, val drink: RemovedDrink?)
 
 /** FL-17: never remove a changed or unconfirmed entry based on an older review. */
 internal class StaleLogRemoval : IllegalStateException()

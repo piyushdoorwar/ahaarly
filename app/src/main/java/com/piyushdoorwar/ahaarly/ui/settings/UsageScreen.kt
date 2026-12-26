@@ -219,7 +219,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         onDismissRequest = vm::cancelUsageClear, title = { Text("Clear usage log?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text("This clears the usage history on this phone. Your credits and food logs stay as they are.")
+                Text("This clears the usage history on this phone. Your credits and food logs stay as they are. It can't be undone.")
                 if (clearFeedback.busy) Text("Clearing…",
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 clearFeedback.error?.let {

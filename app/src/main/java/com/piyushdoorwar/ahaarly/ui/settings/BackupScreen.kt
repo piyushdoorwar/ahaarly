@@ -272,7 +272,7 @@ fun BackupScreen(
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(when (driveAction.action) {
                     DriveDestructiveAction.DISCONNECT -> "Automatic backups stop for ${account.email}. Backups already in Drive stay there until you delete them."
-                    DriveDestructiveAction.DELETE_BACKUPS -> "This permanently deletes Ahaarly's backup copies from Google Drive. Your local data is unchanged. If Drive stays connected, the next backup starts again from this phone."
+                    DriveDestructiveAction.DELETE_BACKUPS -> "This permanently deletes Ahaarly's backup copies from Google Drive. It can't be undone. Your local data is unchanged. If Drive stays connected, the next backup starts again from this phone."
                 })
                 if (driveAction.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     ActivityProgress()
@@ -336,7 +336,7 @@ fun BackupScreen(
                         pluralStringResource(R.plurals.backup_days, counts.days, counts.days),
                         pluralStringResource(R.plurals.backup_saved_foods, counts.foods, counts.foods),
                         pluralStringResource(R.plurals.backup_chats, counts.chats, counts.chats)))
-                    Text("This replaces the data currently on this device with the contents of the backup.")
+                    Text("This replaces the data currently on this device with the contents of the backup. It can't be undone.")
                     if (state.olderDrivePoint) Text("Later changes in Drive will stay there but this phone will not show them. Back up from this phone from now on?", color = colors.warning)
                     val missing = counts.missingLogEntries
                     if (missing > 0) {

@@ -1351,6 +1351,8 @@ const creditsCacheKey = storageKey + "-credits-display";
 const turnsSeen = new Map();
 function draw() {
   adoptAutomaticMode();
+  if (toastWait?.screen && toastWait.screen !== ui.page) endMessage(); // FL-19: leaving the screen ends the wait.
+  if (!toastNode.hidden) requestAnimationFrame(placeMessage);
   if (waterTapPending && readyForWaterTap()) queueMicrotask(openPendingWaterTap);
   const cache = V.rememberedCredits(readStorage(creditsCacheKey), state.signed ? "demo-account" : null, V.creditsFixture(ui.mode));
   ui.creditsSummary = B.withLocal(cache?.summary ?? null, ui.billingLocal);
@@ -1590,22 +1592,56 @@ function refreshFilter(key) {
   const filter = view?.children.find(node => node.type === "filter" && node.key === key);
   if (container && filter) container.replaceChildren(...filter.children.map(block));
 }
-function notify(message, duration = 3200, action = null) {
-  toastNode.hidden = false;
-  toastNode.textContent = message;
-  // LK-73: a toast may carry one text action, such as View after a save to My Foods.
+// UC-23: the one message bar. A new message replaces the old one, whose Undo is then final (onEnd runs once).
+let toastWait = null;
+function endMessage() {
+  const wait = toastWait;
+  toastWait = null;
+  clearTimeout(toastTimer);
+  toastNode.hidden = true;
+  wait?.onEnd?.();
+}
+function notify(message, _duration, action = null, wait = null) {
+  endMessage();
+  toastWait = wait;
+  toastNode.hidden = Boolean(wait?.inPlace);
+  toastNode.replaceChildren(el("span", "toast-text", message));
+  // LK-73: a message may carry one text action, such as View after a save to My Foods.
   if (action) {
     const button = el("button", "toast-action", action.label);
     button.type = "button";
-    button.addEventListener("click", () => { toastNode.hidden = true; dispatch(action.action); });
-    toastNode.append(" ", button);
+    button.addEventListener("click", () => {
+      if (!wait) { endMessage(); dispatch(action.action); return; }
+      undoRemoval();
+    });
+    toastNode.append(button);
   }
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastNode.hidden = true; }, duration);
+  placeMessage();
+  toastTimer = setTimeout(endMessage, V.messageMillis(Boolean(action)));
+}
+// 8px above the tab bar, composer or pinned action, whichever is highest.
+function placeMessage() {
+  const frame = toastNode.parentElement.getBoundingClientRect();
+  const tops = [...app.querySelectorAll(".app-footer")].map(node => node.getBoundingClientRect())
+    .filter(box => box.height && box.top > frame.top + frame.height / 2).map(box => box.top);
+  toastNode.style.bottom = (tops.length ? Math.max(8, frame.bottom - Math.min(...tops) + 8) : 16) + "px";
+}
+// FL-19, DH-51, MF-22: nothing leaves Health Connect until the wait ends, so Undo only puts the rows back.
+function waitWithUndo(text, { undo, onEnd = null, screen = null, inPlace = false }) {
+  notify(text, 0, { label: "Undo" }, { undo, onEnd, screen, inPlace });
+}
+function undoRemoval() {
+  const wait = toastWait;
+  if (!wait?.undo) return;
+  toastWait = null;
+  endMessage();
+  const problem = wait.undo();
+  persist(); draw();
+  if (problem) notify(problem);
 }
 // LK-73: a save to My Foods confirms with View, the bookmark fills and the confirm haptic plays (phone only).
 function savedToMyFoods(message = "Saved to My Foods") {
-  notify(message, 3200, ui.page === "foods" ? null : { label: "View", action: ["go", "foods"] });
+  notify(message, 0, ui.page === "foods" ? null : { label: "View", action: ["go", "foods"] });
 }
 function persist() {
   try {
@@ -2506,13 +2542,14 @@ function startRemovalFixture(modal, action, id) {
     delete modal.pending;
     if (result.error) modal.error = result.error;
     else {
+      const foodAt = action === "deleteSaved" ? state.foods.findIndex(food => food.id === id) : -1, food = state.foods[foodAt];
       state = result.next;
       if (action === "deleteSaved" && ui.page === "foodDetail" && ui.data.id === id) back(true);
       else close();
       if (action === "clearUsage") {
         ui.usageCleared = true;
         ui.usageBar = null;
-      } else notify(result.message);
+      } else waitWithUndo(result.message, { undo: () => V.undoDeletedFood(state, food, foodAt) });
     }
     draw();
     if (ui.modal) focusOverlay();
@@ -3399,13 +3436,28 @@ function dispatch(action) {
     case "deleteLog": {
       const entry = state.foodLog.find(food => food.id === a);
       if (!entry) break;
+      const linked = state.drinks.filter(drink => drink.foodEntryId === a);
+      const foodAt = state.foodLog.indexOf(entry);
       state.foodLog = state.foodLog.filter(f => f.id !== a);
       state.drinks = state.drinks.filter(drink => drink.foodEntryId !== a);
       const reason = !state.settings.nutrition ? "Health Connect permission not granted"
         : ui.mode === "offline" ? "Couldn't remove from Health Connect" : null;
-      if (reason) (state.pendingRemovals ||= []).push({ ...entry, syncError: reason });
-      else if (data.actionIndex != null) day().messages[data.actionIndex].action.done = "Removed from the food log and Health Connect";
-      close(true); notify(reason || "Food entry removed"); break;
+      const chatAction = data.actionIndex != null ? day().messages[data.actionIndex].action : null;
+      if (chatAction) Object.assign(chatAction, { done: "Removed from " + (entry.meal || "Food log"), undo: true });
+      close(true);
+      waitWithUndo("Removed " + entry.name, {
+        screen: ui.page, inPlace: Boolean(chatAction),
+        undo: () => {
+          state.foodLog.splice(foodAt, 0, entry); state.drinks.push(...linked);
+          if (chatAction) { delete chatAction.done; delete chatAction.undo; }
+        },
+        onEnd: () => {
+          if (chatAction) delete chatAction.undo;
+          if (reason) (state.pendingRemovals ||= []).push({ ...entry, syncError: reason });
+          persist(); requestAnimationFrame(draw);
+        }
+      });
+      break;
     }
     case "addBackHealthRecord": startOrphanRecovery(a,"restore"); return;
     case "removeHealthRecord": startOrphanRecovery(a,"remove",m); return;
@@ -3487,7 +3539,16 @@ function dispatch(action) {
       }
       close(); notify("Drink saved"); break;
     }
-    case "deleteDrink": state.drinks = state.drinks.filter(drink => drink.id !== a); close(); notify("Drink removed"); break;
+    case "deleteDrink": {
+      const at = state.drinks.findIndex(drink => drink.id === a), drink = state.drinks[at];
+      if (!drink) break;
+      state.drinks = state.drinks.filter(row => row.id !== a);
+      close();
+      waitWithUndo("Deleted " + V.number(drink.amount) + " mL " + drink.name,
+        { screen: ui.page, undo: () => { state.drinks.splice(at, 0, drink); } });
+      break;
+    }
+    case "undoRemoval": undoRemoval(); return;
     case "retryDrink":
     case "syncDrinks": {
       const online = ui.mode !== "offline";
@@ -3971,7 +4032,7 @@ function dispatch(action) {
       state.mealPlan = V.planRemoveItem(state.mealPlan, a, b);
       ui.planUpdated = [];
       // LK-91: the removal names the item and offers Undo (MP-77).
-      close(); notify("Removed " + ((removed || "").trim() || "item"), 3200, { label: "Undo", action: ["planUndo"] }); break;
+      close(); notify("Removed " + ((removed || "").trim() || "item"), 0, { label: "Undo", action: ["planUndo"] }); break;
     }
     case "planUndo":
       // MP-77: one level, for Claude's changes and mine.

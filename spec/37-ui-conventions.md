@@ -1,6 +1,6 @@
 # 37 UI conventions
 
-Status: Approved 2026-12-17 (UC-23..33 one behaviour everywhere approved 2026-12-25, not built; UC-01..08 implemented on `main` for the Android app, the UI
+Status: Approved 2026-12-17 (UC-23..24 message bar and ask-or-undo rule built 2026-12-26 in the app and preview, phone and TalkBack check pending; UC-25..33 approved 2026-12-25, not built; UC-01..08 implemented on `main` for the Android app, the UI
 preview and `/admin`; CI pending; device and live browser acceptance pending)
 
 Short, shared rules for every screen in the Android app ([30](30-app-look.md),
@@ -190,7 +190,7 @@ Android app, the UI preview, the site and `/admin` wherever the thing exists.
   Terms impact: none (copy only; every disclosure the Terms or Play listing relies on is
   kept). Architecture impact: none.
 
-## One behaviour everywhere (UC-23..UC-33, approved 2026-12-25, not built)
+## One behaviour everywhere (UC-23..UC-33, approved 2026-12-25; UC-23..24 built 2026-12-26)
 
 *(Source: the gap review of 2026-12-25, [47](47-gap-review.md), which read every screen's code.
 It found three kinds of passing message (Android toasts in nine places, a snackbar on the

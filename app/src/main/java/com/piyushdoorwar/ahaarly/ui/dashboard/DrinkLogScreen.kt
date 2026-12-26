@@ -155,6 +155,7 @@ internal fun DrinkLogScreen(
     }
     var editing by remember(date) { mutableStateOf<DrinkEntry?>(null) }
     var deleting by remember(date) { mutableStateOf<DrinkEntry?>(null) }
+    com.piyushdoorwar.ahaarly.ui.components.EndsWait(DRINKS_WAIT, date)
     var syncReview by remember(date) { mutableStateOf<List<DrinkEntry>?>(null) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -197,7 +198,8 @@ internal fun DrinkLogScreen(
     editing?.let { DrinkEditor(vm, date, today, zone, settings, it) { editing = null } }
     deleting?.let { row ->
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete drink?") },
-            text = { Text("${row.label} · ${displayAmount(row.volumeMl, "mL")} mL · ${date.format(dashboardDate)} at ${row.loggedTime()}") },
+            text = { Text("${row.label} · ${displayAmount(row.volumeMl, "mL")} mL · ${date.format(dashboardDate)} at ${row.loggedTime()}" +
+                if (row.mayBeSynced) "\n\nThis removes the drink from the drink log and Health Connect." else "") },
             confirmButton = { TextButton(onClick = { vm.deleteDrink(row); deleting = null }) { Text("Delete", color = colors.danger) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
     }

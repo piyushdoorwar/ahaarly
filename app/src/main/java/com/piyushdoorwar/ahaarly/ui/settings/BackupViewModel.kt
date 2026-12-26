@@ -279,6 +279,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.busy || _startup.value != BackupStartup.READY) return
         val fromDrive = previewFromDrive
         val before = _state.value
+        container.messages.endWait()
         _state.value = before.restoring()
         viewModelScope.launch {
             val scheduled = try {

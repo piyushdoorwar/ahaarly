@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.keepsMessageAbove
 import com.piyushdoorwar.ahaarly.core.credits.CreditsRing
 import com.piyushdoorwar.ahaarly.core.credits.creditsRing
 import android.content.ClipData
@@ -268,6 +269,7 @@ fun DayScreen(
         commitDiscard(id)
         pendingDiscard = null
     }
+    com.piyushdoorwar.ahaarly.ui.components.EndsWait(CHAT_WAIT, chat.id)
     androidx.compose.runtime.DisposableEffect(chat.id) {
         onDispose { pendingDiscard?.let(commitDiscard) }
     }
@@ -909,7 +911,7 @@ fun DayScreen(
             }
             ChatComposer(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
-                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
+                modifier = Modifier.keepsMessageAbove().widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 barcodeFlowActive = barcodeOpen || barcodeMatch != null || labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },

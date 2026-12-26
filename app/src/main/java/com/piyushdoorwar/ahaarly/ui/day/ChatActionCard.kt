@@ -221,6 +221,13 @@ internal fun ChatActionCard(
             else startReview(FoodReviewOperation.PREPARE) { openReview() }
         }) { Text(if (copy && row.state == COPY_FAILED) "Retry copy" else if (copy) "Copy" else "Review") }
     }
+    // FL-19 / SK-20: the row carries Undo while nothing has left Health Connect yet.
+    if (removed) com.piyushdoorwar.ahaarly.ui.components.LocalMessages.current?.let { messages ->
+        val wait by messages.current.collectAsStateWithLifecycle()
+        wait?.takeIf { it.inPlace == row.id }?.let { message ->
+            TextButton({ messages.act(message) }, Modifier.padding(start = AhaarlySpacing.xxl).heightIn(min = 48.dp)) { Text("Undo") }
+        }
+    }
     if (row.type == "open_screen") TextButton(enabled = !busy, onClick = { onOpenScreen(details) }) { Text("Open again") }
 
     fun dismiss() {

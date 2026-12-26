@@ -15,7 +15,7 @@ class FloatingShadowTest {
         assertTrue(violations.joinToString("\n"), violations.isEmpty())
         val users = root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "Elevation.kt" }
             .filter { "floatingShadow(" in it.readText() }.map { it.name }.toSet()
-        assertEquals(setOf("DayMessageComponents.kt"), users)
+        assertEquals(setOf("DayMessageComponents.kt", "MessageBar.kt"), users)
         assertEquals(.16f, AhaarlyElevation.LIGHT_ALPHA)
         assertEquals(.32f, AhaarlyElevation.DARK_ALPHA)
     }

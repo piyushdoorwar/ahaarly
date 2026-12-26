@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-26 Slice 1 of the gap round built: how the open details were settled
+
+- **QR-03 premise confirmed** on an Android 16 emulator: Room deleted each damaged file and opened an
+  empty log. The restore is built in a second database and swapped in only when complete, so the
+  damaged file is never touched before that.
+- **Save a copy writes a zip**, not the bare file: the newest rows can still be in SQLite's
+  write-ahead log beside it. Alternative: the one file; rejected because it could lack them.
+- **A removal asked for in chat shows Undo on its own row and no bar**, so there is one Undo on screen.
+- **Diagnostics gain `database_error`** with three codes (spec 21); the telemetry Worker must be
+  deployed before the app that sends them, or it drops them.
+- Terms impact: none. Architecture impact (ARCH-01): the platform diagram shows the kept copy.
+
 ## 2026-12-25 Gap round: change, undo, consistency, safety and speed (spec 47)
 
 - **The operator asked for one review of the spec before more building**, with sensible defaults

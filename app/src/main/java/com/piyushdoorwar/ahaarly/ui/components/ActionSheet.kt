@@ -61,6 +61,7 @@ internal fun ActionSheet(
                 Column(Modifier.padding(horizontal = AhaarlySpacing.l)) { DialogHeader(title, onDismiss) }
             }
             content()
+            MessageInSheet()
         }
     }
 }

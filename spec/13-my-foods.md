@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (MF-20..23 duplicates, order, undo and barcode change approved 2026-12-25, not built; MF-19 counts-in-hydration attribute approved and built 2026-12-21 in the app and preview, device acceptance pending; MF-18 built 2026-12-22 except its token measurement; previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
+Status: Approved (MF-22 undo of a deletion built 2026-12-26 in the app and preview, phone check pending; MF-20..21 and MF-23 duplicates, order and barcode change approved 2026-12-25, not built; MF-19 counts-in-hydration attribute approved and built 2026-12-21 in the app and preview, device acceptance pending; MF-18 built 2026-12-22 except its token measurement; previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI verified 2026-12-15; device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -256,7 +256,7 @@ as **Add food**.
   restoring an old backup; editing the switch leaves nutrients untouched; a weight-only
   food On adds no drink on log.)*
 
-## Keeping the library tidy (MF-20..MF-23, approved 2026-12-25, not built)
+## Keeping the library tidy (MF-20..MF-23, approved 2026-12-25; MF-22 built 2026-12-26)
 
 *(Source: the gap review, [47](47-gap-review.md). Defaults are marked **Default**.)*
 

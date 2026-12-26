@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Approved (FL-19..22 undo, meal actions and entry menu approved 2026-12-25, not built; FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; LK-27 Log saved food Review reason implemented; regression CI/device acceptance pending)
+Status: Approved (FL-19 undo built 2026-12-26 in the app and preview, phone check pending; FL-20..22 meal actions and entry menu approved 2026-12-25, not built; FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; LK-27 Log saved food Review reason implemented; regression CI/device acceptance pending)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
@@ -114,7 +114,7 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   not others; the amount wraps into the name; the kcal and macros run together on one
   line.)*
 
-## Change, undo and repeat (FL-19..FL-22, approved 2026-12-25, not built)
+## Change, undo and repeat (FL-19..FL-22, approved 2026-12-25; FL-19 built 2026-12-26)
 
 *(Source: the gap review of 2026-12-25, [47](47-gap-review.md). A logged entry could be edited
 and removed one at a time, but a wrong tap on Remove could not be taken back, a whole meal

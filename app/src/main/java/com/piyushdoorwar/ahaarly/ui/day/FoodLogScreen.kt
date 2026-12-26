@@ -124,6 +124,7 @@ fun FoodLogScreen(
         vm.showDay(day)
         onPauseOrDispose { vm.hideDay(day) }
     }
+    com.piyushdoorwar.ahaarly.ui.components.EndsWait(FOOD_LOG_WAIT, day)
     val list = rememberLazyListState()
     val dayLabel = foodLogDayLabel(day, today)
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {

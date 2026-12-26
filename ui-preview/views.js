@@ -565,10 +565,20 @@ const Ahaarly = (() => {
     const error = deleting ? "Couldn't delete the saved food. Try again." : "Couldn't clear the usage log. Try again.";
     if (mode === (deleting ? "saved-food-delete-failure" : "usage-clear-failure")) return {error};
     const next = structuredClone(state);
+    const name = deleting && state.foods.find(food=>food.id === modal.data.id)?.name;
     if (deleting) next.foods = next.foods.filter(food=>food.id !== modal.data.id);
     else next.calls = [];
     try { write(next); } catch (_) { return {error}; }
-    return {next, message:deleting ? "Saved food removed" : "Usage log cleared."};
+    return {next, message:deleting ? "Deleted " + (name || "saved food") : "Usage log cleared."};
+  }
+  // UC-23 Defaults: 4 seconds, or 5 with an action.
+  const messageMillis = action => action ? 5000 : 4000;
+  // MF-22: the same food under the same ID, unless its barcode is on another food now.
+  function undoDeletedFood(state, food, at) {
+    if (state.foods.some(other => other.id === food.id || food.code && other.code === food.code))
+      return "Couldn't undo. This barcode is on another food now.";
+    state.foods.splice(at, 0, food);
+    return "";
   }
   // BK-16a / DS-18: browser-only account-bound destructive action fixtures.
   function driveActionFeedback(state, modal, busy = false) {
@@ -907,7 +917,7 @@ const Ahaarly = (() => {
       const feedback = foodReviewFeedback(ui, s.dayChat, index);
       rows.push(receiptRow(a.type === "copy" ? "copy" : a.type === "delete" ? "delete" : "food-log", a.done || a.title,
         null, col(a.text && t(a.text), isReview && !a.done && foodReviewStatus(feedback)),
-        !a.done && a.type !== "show" && button(a.type === "copy" ? "Copy" : "Review",
+        a.undo ? button("Undo", ["undoRemoval"], "text") : !a.done && a.type !== "show" && button(a.type === "copy" ? "Copy" : "Review",
           (isReview ? feedback.enabled : !busy) ? ["chatAction", index] : null, "text")));
     }
     const all = rows.flatMap(row => row.sync);
@@ -2272,7 +2282,7 @@ const Ahaarly = (() => {
           node("drinkProposalFooter", {...drinkEditorFooter(f, draft, s.bottleCapacity), label:"Save", action:["saveDrink"]})
         ]);
       }
-      case "deleteDrink": return confirm("Delete drink?", "This removes the drink from your hydration log.", "Delete", ["deleteDrink", data.id], "danger");
+      case "deleteDrink": return confirm("Delete drink?", "This removes the drink from the drink log and Health Connect.", "Delete", ["deleteDrink", data.id], "danger");
       case "syncDrinks": return modal("Sync existing drinks", [s.drinks.filter(d => !d.synced).map(d => t("Write " + d.name + " · " + d.amount + " mL · " + d.date)),
         s.drinks.every(d => d.synced) && t("All eligible drinks are already synced."), actionFooter("Sync", s.drinks.some(d => !d.synced) ? ["syncDrinks"] : null)]);
       case "barcode": {
@@ -2479,7 +2489,7 @@ const Ahaarly = (() => {
           row("end", button("Remove item", ["planItemRemove", data.slot, data.index], "text"), button("Cancel", ["close"], "text"),
             button("Save", ["planItemSave", data.slot, data.index], "primary"))]);
       }
-      case "clearPlan": return modal("Clear your meal plan?", [t("This empties every meal in the plan. Food you already logged stays."),
+      case "clearPlan": return modal("Clear your meal plan?", [t("This empties every meal in the plan. Food you already logged stays. It can't be undone."),
         row("end", button("Keep plan", ["close"], "text"), button("Clear plan", ["planClear"], "danger"))]);
       case "discardFailedReply": return modal("Delete this message and its photos?", [
         row("end", button("Keep", ["close"], "text"), button("Delete", ["discardReply", data.index, data.editor], "danger"))]);
@@ -2549,7 +2559,7 @@ const Ahaarly = (() => {
           t(number(entries.length) + (entries.length === 1 ? " entry" : " entries") + " across " +
             [count(days.size, "day"), count(copy.foods.length, "saved food"), count(copy.chats.length, "chat")].join(", ") + "."),
           t(damaged ? "The data that can't be opened is kept on this phone for 30 days, then deleted."
-            : "This replaces the data currently on this device with the contents of the backup."),
+            : "This replaces the data currently on this device with the contents of the backup. It can't be undone."),
           !damaged && t(missing === 1 ? "1 local entry is missing from this backup and will be removed from your Ahaarly log."
             : missing ? number(missing) + " local entries are missing from this backup and will be removed from your Ahaarly log."
               : "All current log entries are included in this backup.", "bodyMedium", missing ? "warning" : "muted"),
@@ -2576,7 +2586,7 @@ const Ahaarly = (() => {
       case "clearUsage": {
         const feedback = removalFeedback(selectedModal,Boolean(ui.busy));
         return modal("Clear usage log?", [
-          t("This clears the usage history on this phone. Your credits and food logs stay as they are."),
+          t("This clears the usage history on this phone. Your credits and food logs stay as they are. It can't be undone."),
           feedback.detail && node("status",{text:feedback.detail,state:feedback.pending ? "running" : selectedModal.error ? "failed" : "waiting",live:true}),
           row("end",button("Cancel",feedback.enabled ? ["close"] : null,"text"),
             button(feedback.label,feedback.enabled ? ["clearUsage"] : null,"danger"))
@@ -2719,7 +2729,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, chatStatus, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, undoDeletedFood, number, chatStatus, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

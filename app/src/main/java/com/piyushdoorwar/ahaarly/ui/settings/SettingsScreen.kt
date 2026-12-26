@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.keepsMessageAbove
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
@@ -325,7 +326,7 @@ internal fun SettingsPage(
             if (band != null) PinnedPageBar(title, list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
         if (footer != null) Column(
-            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)
+            Modifier.keepsMessageAbove().widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)
                 .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
             verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
         ) { footer() }

@@ -25,7 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import com.piyushdoorwar.ahaarly.ui.components.SaveConfirmationRow
+import com.piyushdoorwar.ahaarly.ui.components.MessageHost
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -481,7 +481,10 @@ class MainActivity : ComponentActivity() {
                 ) {
                 Column(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background)) {
                 // The bar pads itself for the navigation bar and keyboard, so the screens above it do not.
-                Box(Modifier.weight(1f).fillMaxWidth()
+                MessageHost((application as AhaarlyApp).container.messages, onView = {
+                    // LK-73: the message bar offers View, which opens My Foods.
+                    nav.navigate("my_foods") { popUpTo("day"); launchSingleTop = true }
+                }.takeIf { currentRoute != "my_foods" }, modifier = Modifier.weight(1f).fillMaxWidth()
                     .then(if (activeTab != null) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         else Modifier)) {
                 val motion = com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled()
@@ -642,7 +645,7 @@ class MainActivity : ComponentActivity() {
                             onViewCredits = { nav.navigate("credits") },
                             onSeedSubmitted = { alreadyListed ->
                                 val message = if (alreadyListed) "Already in the catalog" else "Draft submitted for review"
-                                android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
+                                (application as AhaarlyApp).container.messages.show(message)
                                 if (nav.previousBackStackEntry?.destination?.route == "catalog_seed") nav.popFrom(entry)
                                 else nav.navigate("catalog_seed") {
                                     popUpTo("food_editor_chat") { inclusive = true }
@@ -792,30 +795,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                val saveFeedback by foods.saveFeedback.collectAsStateWithLifecycle()
-                saveFeedback?.let { event ->
-                    val fresh = event.isFresh(android.os.SystemClock.elapsedRealtime())
-                    LaunchedEffect(event) {
-                        if (fresh) delay(2_000)
-                        foods.dismissSaveFeedback(event)
-                    }
-                    if (fresh) Surface(
-                        modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp),
-                        shape = MaterialTheme.shapes.large,
-                        color = LocalAhaarlyColors.current.surface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAhaarlyColors.current.border),
-                    ) {
-                        // LK-73: the snackbar offers View, which opens My Foods.
-                        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            SaveConfirmationRow(event.text, event, Modifier.weight(1f, fill = false).padding(vertical = 12.dp))
-                            if (currentRoute != "my_foods") TextButton(onClick = {
-                                foods.dismissSaveFeedback(event)
-                                nav.navigate("my_foods") { popUpTo("day"); launchSingleTop = true }
-                            }) { Text("View") }
-                        }
-                    }
-                }
                 }
                 // NV-14: Back from a tab's own page returns to the previous tab. This is registered after
                 // the NavHost so it outranks the NavHost's own pop to Chat; a page's own handler (Profile's
@@ -835,6 +814,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         if (started) driveForeground(false)
+        // FL-19: in the background nobody can tap Undo, so the removal goes on.
+        if (!isChangingConfigurations) (application as AhaarlyApp).container.messages.endWait()
         super.onStop()
     }
 

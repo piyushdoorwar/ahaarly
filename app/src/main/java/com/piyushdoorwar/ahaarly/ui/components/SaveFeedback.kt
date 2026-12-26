@@ -26,8 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlin.math.abs
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /** LK-14: ephemeral, single-use feedback for an actual local save, never a historical receipt. */
 internal class SaveFeedbackEvent(private val createdAt: Long, val text: String = "Saved to My Foods") {
@@ -42,17 +40,11 @@ internal class SaveFeedbackEvent(private val createdAt: Long, val text: String =
     }
 }
 
-/** A single transient confirmation host across the navigation routes. */
-internal class SavedFoodFeedback(private val now: () -> Long = { SystemClock.elapsedRealtime() }) {
-    private val _event = MutableStateFlow<SaveFeedbackEvent?>(null)
-    val event = _event.asStateFlow()
-
+/** A save to My Foods, said in the one message bar (UC-23) with LK-14's tick and LK-73's View. */
+internal class SavedFoodFeedback(private val messages: Messages, private val now: () -> Long = { SystemClock.elapsedRealtime() }) {
     fun committed(edit: Boolean = false) {
-        _event.value = SaveFeedbackEvent(now(), if (edit) "Saved changes to My Foods" else "Saved to My Foods")
-    }
-
-    fun dismiss(event: SaveFeedbackEvent) {
-        _event.compareAndSet(event, null)
+        val event = SaveFeedbackEvent(now(), if (edit) "Saved changes to My Foods" else "Saved to My Foods")
+        messages.show(AppMessage(event.text, saved = event, opensMyFoods = true))
     }
 }
 

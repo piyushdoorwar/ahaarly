@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.keepsMessageAbove
 import com.piyushdoorwar.ahaarly.ui.components.growsIntoPage
 
 import com.piyushdoorwar.ahaarly.ui.components.EmptyDrawing
@@ -688,7 +689,7 @@ fun FoodEditorChatScreen(
             "${session.draft.remainingPhotos.size} photos kept for the next independent product",
             modifier = Modifier.padding(horizontal = AhaarlySpacing.l), style = MaterialTheme.typography.bodySmall)
         ChatComposer(if (pendingSend?.fromComposer == true) ChatDraft() else session.draft, !session.action.busy && !saving, vm, session.id,
-            Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
+            Modifier.keepsMessageAbove().widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
             focusRequester = composerFocus, canStopReply = session.action.canStopReply && !saving,
             creditBalance = creditBalance, onViewCredits = onViewCredits)

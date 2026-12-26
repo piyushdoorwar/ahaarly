@@ -100,7 +100,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - Elevation (LK-58): cards, rows, bands, tabs and segments have no shadow (tonal elevation 0);
   a selected segment shows with a `surface` fill. Only an element that floats over scrolling
   content has one shared shadow, 0 2dp 8dp in `scrim` at 16% (32% in dark): the
-  jump-to-latest button and the toast or snackbar. Sheets and dialogs use the scrim, not a
+  jump-to-latest button and the message bar. Sheets and dialogs use the scrim, not a
   shadow.
 - Approved spacing scale 2 (badges only), 4, 8, 12, 16, 24, 32dp. All full-screen pages target a centered 640dp maximum width and a single 16dp horizontal gutter; the preview uses the equivalent 16px. Native migration is tracked in spec/30-app-look.md.
 - One canonical app design, with no competing gutter or composer variants. Theme, device and text sizing remain independent review controls.

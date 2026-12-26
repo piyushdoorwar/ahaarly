@@ -75,6 +75,9 @@ class AppContainer internal constructor(
     /** X-4: every authoritative 401 across AI, credits, vouchers, and catalog flows routes here. */
     internal val unauthorizedSessions = MutableSharedFlow<Pair<Int, String>>(extraBufferCapacity = 4)
 
+    /** Work that must outlive its screen, such as a removal whose Undo time is over (FL-19). */
+    internal fun launch(work: suspend CoroutineScope.() -> Unit) = background.launch(block = work)
+
     internal fun requestCreditsRefresh() {
         creditsRefreshRequests.tryEmit(Unit)
     }
@@ -103,7 +106,9 @@ class AppContainer internal constructor(
         authTransport?.let { BackendAuthClient(versionName, backendVersion, AuthConfig.BASE_URL, it) }
             ?: BackendAuthClient(versionName, backendVersion)
     }
-    internal val savedFoodFeedback by lazy { SavedFoodFeedback() }
+    internal val savedFoodFeedback by lazy { SavedFoodFeedback(messages) }
+    /** UC-23: the one passing message, across every screen. */
+    internal val messages = com.piyushdoorwar.ahaarly.ui.components.Messages()
     val settings by lazy { SettingsStore(app) }
     internal val mealPlanStore by lazy { com.piyushdoorwar.ahaarly.data.prefs.FixedMealPlanStore(app) }
     internal val syncSettings by lazy { SyncSettingsTracker(database, settings) }

@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.ui.components.AppMessage
 import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import android.app.Application
 import android.os.SystemClock
@@ -62,6 +64,8 @@ internal data class DashboardHealth(
 /** DH-46: where a new drink's turn goes; a null [chat] is the default chat of the drink's food day. */
 internal data class DrinkTurnTarget(val chat: String?, val daily: LocalDate?, val chosenTime: LocalTime?)
 
+internal const val DRINKS_WAIT = "drinks"
+
 internal data class DrinkAction(val busy: Boolean = false, val error: String? = null,
     val savingLocally: Boolean = false, val locallySaved: Boolean = false, val checkingExisting: Boolean = false) {
     val status: String? get() = when {
@@ -108,7 +112,9 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         container.database.dayDao().observeRange(first.toString(), last.toString())
 
     fun drinks(first: LocalDate, last: LocalDate) =
-        container.database.drinkDao().observeRange(first.toString(), last.toString())
+        combine(container.database.drinkDao().observeRange(first.toString(), last.toString()), container.drinks.waitingForUndo) { rows, waiting ->
+            rows.filter { it.id !in waiting }
+        }
 
     fun setSource(source: DashboardSource, enabled: Boolean) {
         viewModelScope.launch { container.settings.setDashboardSource(source, enabled) }
@@ -258,11 +264,22 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         container.chat.writeDrinkTurn(target.chat, target.daily, saved, target.chosenTime, ZonedDateTime.now())
     }
 
-    fun deleteDrink(entry: DrinkEntry) = act { container.drinks.delete(entry) }
+    /** DH-51: gone from the phone at once; Health Connect is told only when the Undo time is over. */
+    fun deleteDrink(entry: DrinkEntry) = act {
+        val removed = container.drinks.removeLocally(entry) ?: return@act
+        container.messages.show(AppMessage("Deleted ${displayAmount(entry.volumeMl, "mL")} mL ${entry.label}", "Undo", DRINKS_WAIT,
+            onAction = {
+                container.launch {
+                    if (!container.drinks.undoRemoval(removed)) container.messages.show("Couldn't undo. This drink changed.")
+                }
+            },
+            onEnd = { container.launch { container.drinks.finishRemoval(removed) } }))
+    }
     fun retryDrink(id: String) = act { container.drinks.retry(id) }
     fun loadExistingDrinks(show: (List<DrinkEntry>) -> Unit) = act(checkingExisting = true) {
         val startedAt = SystemClock.elapsedRealtime()
-        val rows = container.database.drinkDao().all().filter { it.status in setOf(DRINK_LOCAL, DRINK_PENDING, DRINK_DELETING) }
+        val rows = container.database.drinkDao().all().filter { it.status in setOf(DRINK_LOCAL, DRINK_PENDING, DRINK_DELETING) &&
+            it.id !in container.drinks.waitingForUndo.value }
         delay(refreshProgressRemainingMillis(SystemClock.elapsedRealtime() - startedAt))
         show(rows)
     }

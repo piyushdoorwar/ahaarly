@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.data.db.RemovedLogEntry
+import com.piyushdoorwar.ahaarly.ui.components.AppMessage
 import com.piyushdoorwar.ahaarly.core.storage.PhotoStorageFull
 import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
@@ -248,7 +251,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val _orphans = MutableStateFlow<List<OrphanRecord>>(emptyList())
     val orphans = _orphans.asStateFlow()
     /** HC-20: every entry, on any day, that is not in Health Connect. */
-    val unsynced = dao.observeUnsynced().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // FL-19: an entry whose Undo is still open is not counted or retried.
+    val unsynced = combine(dao.observeUnsynced(), container.sync.waitingForUndo) { rows, waiting -> rows.filter { it.id !in waiting } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private var cleanupDay: LocalDate? = null
     private var cleanupSetting: Int? = null
 
@@ -276,7 +280,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun editDrinks(ids: List<String>) = container.database.drinkDao().observeLinkedForEdits(ids)
     suspend fun markChangedProposals(ids: Set<String>) = container.chat.markChangedProposals(ids)
 
-    fun log(day: LocalDate) = dao.observeEntries(day.toString())
+    fun log(day: LocalDate) = combine(dao.observeEntries(day.toString()), container.sync.waitingForUndo) { rows, waiting ->
+        rows.filter { it.id !in waiting }
+    }
     fun starterHistory(day: LocalDate) = dao.observeStarterHistory(day.minusDays(29).toString(), day.toString())
 
     internal fun fillStarter(chatId: String, text: String): Boolean {
@@ -1053,23 +1059,57 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val attempt = _logRemoval.value?.begin(id) ?: return
         _logRemoval.value = attempt
         runAction(status = "Removing on this device…") {
+            var removed: RemovedLogEntry? = null
             executeLogRemoval(
                 onCommitted = {
                     if (_logRemoval.value == attempt) _logRemoval.value = null
-                    _action.value = _action.value.copy(status = "Updating Health Connect…")
                 },
                 onLocalFailure = { message, stale ->
                     if (_logRemoval.value == attempt) _logRemoval.value = attempt.failed(message, stale)
                 },
                 onSyncFailure = ::showError,
-                remove = { committed -> container.sync.delete(attempt.entry, attempt.linked, committed) },
+                remove = { committed ->
+                    removed = container.sync.removeLocally(attempt.entry, attempt.linked)
+                    committed()
+                    null
+                },
             )
-            visibleDay?.let(::refreshOtherNutrition)
+            removed?.let { offerUndo(it, FOOD_LOG_WAIT) }
         }
     }
 
-    fun removeLogged(reviewed: FoodEntry, actionId: String? = null, linked: DrinkEntry? = null) = runAction(status = "Updating Health Connect…") {
+    /** FL-19: nothing goes to Health Connect until the message's time is over; Undo only changes the phone. */
+    private fun offerUndo(removed: RemovedLogEntry, screen: String, actionId: String? = null,
+        onUndone: suspend () -> Unit = {}, onFinished: suspend (String?) -> Unit = {}) {
+        val refresh = { viewModelScope.launch { visibleDay?.let(::refreshOtherNutrition) }; Unit }
+        container.messages.show(AppMessage("Removed ${removed.original.name}", "Undo", screen, inPlace = actionId,
+            onAction = {
+                container.launch {
+                    if (container.sync.undoRemoval(removed)) onUndone()
+                    else container.messages.show("Couldn't undo. This entry changed.")
+                    refresh()
+                }
+            },
+            onEnd = {
+                container.launch {
+                    onFinished(container.sync.finishRemoval(removed))
+                    refresh()
+                }
+            }))
+    }
+
+    /** SK-20: a removal asked for in chat. Its row says Removed and carries the Undo. */
+    fun removeLogged(reviewed: FoodEntry, actionId: String? = null, linked: DrinkEntry? = null) = runAction(status = "Removing on this device…") {
         val generation = container.telemetry.actionLearningGeneration()
+        if (actionId != null && reviewed.isLogged()) {
+            val removed = container.sync.removeLocally(reviewed, linked)
+            val row = dao.action(actionId)
+            val resolved = resolveAction(actionId, "confirmed")
+            if (removed != null) offerUndo(removed, CHAT_WAIT, actionId,
+                onUndone = { dao.transitionAction(actionId, "confirmed", "offered") },
+                onFinished = { error -> if (error == null && resolved && row != null) recordExecutedAiAction(row, generation) })
+            return@runAction
+        }
         val error = container.sync.delete(reviewed, linked)
         if (error == null && actionId != null) {
             val row = dao.action(actionId)
@@ -1220,14 +1260,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         container.savedFoodFeedback.committed(edit = true)
                     container.packaged.finishRequest(open.actionId)
                     _captureSave.value = null
-                    notice("Saved to My Foods")
                     return@launch
                 }
                 when (container.packaged.saveRequested(open.entryId, food, open.actionId)) {
                     RequestedSave.CREATED -> {
                         container.savedFoodFeedback.committed()
                         _captureSave.value = null
-                        notice("Saved to My Foods")
                         flushPackagedShares()
                     }
                     RequestedSave.MATCHED -> {
@@ -1254,8 +1292,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    private fun notice(text: String) =
-        android.widget.Toast.makeText(getApplication(), text, android.widget.Toast.LENGTH_SHORT).show()
+    private fun notice(text: String) = container.messages.show(text)
 
     suspend fun offerAction(row: ChatActionRow) = dao.transitionAction(row.id, "ready", "offered") == 1
 
@@ -1345,7 +1382,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 onSaved()
             }
             com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES -> {
-                android.widget.Toast.makeText(getApplication(), "Saved food already matches.", android.widget.Toast.LENGTH_SHORT).show()
+                container.messages.show("Saved food already matches.")
                 onSaved()
             }
             com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT ->
@@ -1360,7 +1397,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 onSaved()
             }
             com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES -> {
-                android.widget.Toast.makeText(getApplication(), "Saved food already matches.", android.widget.Toast.LENGTH_SHORT).show()
+                container.messages.show("Saved food already matches.")
                 onSaved()
             }
             com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT ->
@@ -1459,3 +1496,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     private fun actualToday(): LocalDate = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
 }
+
+/** FL-19: the screens whose closing ends a removal's Undo. */
+internal const val FOOD_LOG_WAIT = "food_log"
+internal const val CHAT_WAIT = "day_chat"

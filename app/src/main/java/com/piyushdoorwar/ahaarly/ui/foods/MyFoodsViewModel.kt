@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.AppMessage
 import com.piyushdoorwar.ahaarly.core.storage.PhotoStorageFull
 import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
@@ -123,7 +124,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val owner = settings.account?.id
                 val draft = container.versionName?.let { CatalogDraftSubmission.fromSavedLabel(ref.food, it) }
                 if (!settings.shareCatalogProducts || owner == null || draft == null) {
-                    android.widget.Toast.makeText(getApplication(), "Sign in, enable sharing and verify the label first.", android.widget.Toast.LENGTH_LONG).show()
+                    container.messages.show("Sign in, enable sharing and verify the label first.")
                     return@launch
                 }
                 if (repository.queueReviewedProduct(ref, owner, draft)) {
@@ -133,16 +134,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                android.widget.Toast.makeText(getApplication(), "Couldn't queue sharing. Your saved food is unchanged.", android.widget.Toast.LENGTH_LONG).show()
+                container.messages.show("Couldn't queue sharing. Your saved food is unchanged.")
             }
         }
     }
     private val _storing = MutableStateFlow(false)
     internal val storing = _storing.asStateFlow()
-    internal val saveFeedback = container.savedFoodFeedback.event
-    internal fun dismissSaveFeedback(event: com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent) {
-        container.savedFoodFeedback.dismiss(event)
-    }
     val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
     internal fun dismissBarcodeNudge(key: String) {
         viewModelScope.launch { try { container.settings.dismissBarcodeNudge(key) }
@@ -163,7 +160,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         catch (_: Exception) { /* the status line offers Try again */ }
                     }
                     com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES ->
-                        android.widget.Toast.makeText(getApplication(), "Barcode already matches.", android.widget.Toast.LENGTH_SHORT).show()
+                        container.messages.show("Barcode already matches.")
                     com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT -> Unit
                 }
                 done(result != com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT)
@@ -637,7 +634,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 if (savedLocally) {
-                    android.widget.Toast.makeText(getApplication(), "Food saved locally. Reopen My Foods to check it.", android.widget.Toast.LENGTH_SHORT).show()
+                    container.messages.show("Food saved locally. Reopen My Foods to check it.")
                 } else {
                     _saveRecoveryError.value = "Couldn't finish checking the save. Your reviewed food is retained."
                     onError(e)
@@ -718,7 +715,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 when (result) {
                     ReviewedFoodSaveResult.COMMITTED -> container.savedFoodFeedback.committed(edit = review.original != null)
                     ReviewedFoodSaveResult.RECONCILED ->
-                        android.widget.Toast.makeText(getApplication(), "Food was already saved.", android.widget.Toast.LENGTH_SHORT).show()
+                        container.messages.show("Food was already saved.")
                     ReviewedFoodSaveResult.CONFLICT ->
                         _saveRecoveryError.value = "The saved food or source action changed. Review the current record before trying again."
                 }
@@ -771,8 +768,17 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val attempt = _deletion.value?.begin(id) ?: return
         _deletion.value = attempt
         viewModelScope.launch {
-            val result = attempt.execute { repository.delete(it) }
+            var deleted: com.piyushdoorwar.ahaarly.data.db.DeletedFood? = null
+            val result = attempt.execute { deleted = repository.deleteForUndo(it) }
             if (_deletion.value == attempt) _deletion.value = result
+            deleted?.let { food ->
+                // MF-22: the delete is done; Undo saves the same food again under the same ID.
+                container.messages.show(AppMessage("Deleted ${food.name ?: attempt.label}", "Undo", onAction = {
+                    container.launch {
+                        if (!repository.undoDelete(food)) container.messages.show("Couldn't undo. This barcode is on another food now.")
+                    }
+                }))
+            }
         }
     }
 

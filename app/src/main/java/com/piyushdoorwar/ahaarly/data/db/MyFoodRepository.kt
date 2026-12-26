@@ -86,6 +86,24 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
         dao.deleteFood(id)
     }
 
+    /** MF-22: deletes the food and returns what brings it back, its sharing receipt included. */
+    internal suspend fun deleteForUndo(id: String): DeletedFood? = database.withTransaction {
+        val row = dao.foods().firstOrNull { it.id == id } ?: return@withTransaction null
+        val receipt = database.myFoodCatalog().get(id)
+        delete(id)
+        DeletedFood(row, receipt)
+    }
+
+    /** MF-22: the same row under the same ID. False when its barcode is on another food now. */
+    internal suspend fun undoDelete(deleted: DeletedFood): Boolean = database.withTransaction {
+        val barcode = deleted.row.reference().food.barcode
+        if (dao.foods().any { it.id == deleted.row.id } || barcode != null && findByBarcode(barcode) != null)
+            return@withTransaction false
+        dao.saveFood(deleted.row)
+        deleted.receipt?.let { database.myFoodCatalog().put(it) }
+        true
+    }
+
     internal suspend fun queueReviewedProduct(ref: FoodReference, owner: String,
         draft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission): Boolean = database.withTransaction {
         if (snapshot().firstOrNull { it.id == ref.id }?.food != ref.food || !draft.matchesSavedFood(ref.food))
@@ -130,6 +148,10 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
 }
 
 internal enum class SavedFoodEditResult { COMMITTED, ALREADY_MATCHES, CONFLICT }
+
+internal data class DeletedFood(val row: StoredFood, val receipt: MyFoodCatalogReceipt?) {
+    val name get() = row.reference().food.name
+}
 
 private fun StoredFood.reference() = FoodReference(id, Json.decodeFromString<MyFood>(data))
 

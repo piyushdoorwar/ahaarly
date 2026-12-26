@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -175,27 +173,25 @@ internal fun DashboardScreen(
     // NV-08: the Dashboard tab is a destination with no Back arrow; Back only closes a detail view.
     val goBack: () -> Unit = { detail = null }
     BackHandler(detail != null, onBack = goBack)
-    val snackbar = remember { SnackbarHostState() }
+    val messages = com.piyushdoorwar.ahaarly.ui.components.LocalMessages.current
     LaunchedEffect(action.error, detail) {
         val error = action.error
-        if (error != null && detail == null) snackbar.showSnackbar(error)
+        if (error != null && detail == null) messages?.show(error)
     }
     var lastStepFeedback by remember { mutableStateOf(-1L) }
     LaunchedEffect(health.stepsRefreshGeneration, health.stepsRefreshError, health.stepsRefreshNotice) {
         val feedback = health.stepsRefreshError ?: health.stepsRefreshNotice
         if (feedback != null && lastStepFeedback != health.stepsRefreshGeneration) {
             lastStepFeedback = health.stepsRefreshGeneration
-            snackbar.showSnackbar(feedback)
+            messages?.show(feedback)
         }
     }
     val scope = rememberCoroutineScope()
     val connectionIcon: @Composable (DashboardSource) -> Unit = { source ->
         DashboardSourceIcon(source, health.statuses[source], { connect(source) }, { revision++ }) {
-            scope.launch {
-                snackbar.showSnackbar(if (connection?.needsUpdate == true)
-                    "Install or update Health Connect to use this source."
-                else "Health Connect is unavailable on this device.")
-            }
+            messages?.show(if (connection?.needsUpdate == true)
+                "Install or update Health Connect to use this source."
+            else "Health Connect is unavailable on this device.")
         }
     }
     fun openDetail(source: DashboardSource) { detail = source }
@@ -352,7 +348,6 @@ internal fun DashboardScreen(
                 if (detail != DashboardSource.NUTRITION) PinnedPageBar("Dashboard", list, if (detail == null) null else goBack, modifier = Modifier.align(Alignment.TopCenter))
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     }
 }

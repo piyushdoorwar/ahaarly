@@ -232,7 +232,7 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
     else if (editIndex != null) editing = null
     if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
         title = { Text("Clear your meal plan?") },
-        text = { Text("This empties every meal in the plan. Food you already logged stays.") },
+        text = { Text("This empties every meal in the plan. Food you already logged stays. It can't be undone.") },
         confirmButton = { TextButton(onClick = { confirmClear = false; vm.clearPlan() }) { Text("Clear plan", color = colors.danger) } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Keep plan") } })
 }
