@@ -188,6 +188,13 @@ class NavigationSmokeTest {
         clickIcon("Back")
         waitText("invented half-typed dinner")
         compose.onNode(hasSetTextAction()).performTextClearance()
+        // NV-05: from the day's log, the tab itself shows its own page, without Back.
+        compose.onNode(strip).performClick()
+        waitText("Meals and totals for the day")
+        clickTab("Food log")
+        compose.waitUntil(20_000) { compose.onAllNodesWithContentDescription("Back").fetchSemanticsNodes().isEmpty() }
+        clickTab("Chat")
+        waitText("Message Ahaarly")
 
         clickIcon("Menu")
         clickIcon("Open a day")

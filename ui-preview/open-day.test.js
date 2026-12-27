@@ -82,7 +82,9 @@ test("TS-06 a past day's strip opens that day's log, and Back keeps the draft", 
   await app.getByRole("button", { name: "Back", exact: true }).click();
   await app.getByText(name, { exact: true }).first().waitFor();
   assert.equal(await app.getByRole("textbox").last().inputValue(), "invented half-typed dinner");
-  // The tab itself still opens today's log, with no Back.
+  // The tab itself still opens today's log, with no Back, from the chat and from the day's log.
+  await app.getByRole("button", { name: /Open food log for/ }).click();
+  await app.getByRole("heading", { name }).waitFor();
   await app.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Food log" }).click();
   await app.getByRole("heading", { name: "Today" }).waitFor();
   assert.equal(await app.getByRole("button", { name: "Back", exact: true }).count(), 0);

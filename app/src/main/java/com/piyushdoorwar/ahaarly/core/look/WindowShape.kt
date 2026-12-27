@@ -10,6 +10,13 @@ data class WindowShape(val rail: Boolean = false, val short: Boolean = false) {
         /** DESIGN.md: the widest a dialog grows; sheets keep Material's own 640dp. */
         const val DIALOG_WIDTH = 560
 
+        /** The room a page needs to keep its fixed part above a list and a footer (Meal plan). */
+        const val FIXED_PART_ROOM = 600f
+
+        /** A height that is not known yet (0) keeps the fixed part where it is. */
+        fun fixedPartScrolls(pageHeightDp: Float, fontScale: Float): Boolean =
+            pageHeightDp > 0f && pageHeightDp < FIXED_PART_ROOM * fontScale.coerceAtLeast(1f)
+
         /** A size that is not known yet (0) reads as an ordinary phone. */
         fun of(widthDp: Float, heightDp: Float) = WindowShape(
             rail = widthDp >= RAIL_WIDTH,

@@ -31,7 +31,9 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   and a guard such as Profile's unsaved-edits question (PR-18) still asks first. While another
   tab is open, a tab keeps its place: scroll position, the selected day or segment, an open
   Profile page and its unsaved draft, and the planner chat. Returning by back or by tapping
-  the tab restores it; only the process being killed resets it (UC-14).
+  the tab restores it; only the process being killed resets it (UC-14). A log opened for a day
+  (NV-05, TS-06) is a step, not the Food log tab's place: the tab itself always shows today,
+  since that page has no date control to leave an older day with (clarified 2026-12-27).
   *(test: Chat, Food log, Profile, back lands on Food log, then Chat; reopening a tab already
   in the trail moves it to the end; opening Chat clears the trail; a scrolled Food log is at
   the same position after Profile and back)*
@@ -504,6 +506,9 @@ PR-15 / LK-21 photo focus slice: retain the avatar edit opener across photo acti
     pinned actions stay pinned. The camera sheet keeps its shutter reachable: its controls stand
     beside the view here, and the view never grows past what leaves them in sight. A window both
     short and 600dp wide keeps the rail, which takes no height from the text field.
+  - A page with a fixed part above its list (the Meal plan's day, tabs and table) scrolls that
+    part with the list where the page has less than 600dp of height, or more at larger text, so
+    its text field and buttons are always in reach.
   - The app locks no orientation. Turning, folding or resizing keeps the tab, scroll position,
     open sheet, typed values, staged photos and a running reply (UC-14).
   - **Default:** a fold's hinge is not treated specially.

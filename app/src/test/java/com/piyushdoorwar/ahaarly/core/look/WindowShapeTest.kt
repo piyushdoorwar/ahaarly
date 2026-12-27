@@ -31,4 +31,12 @@ class WindowShapeTest {
         assertEquals(224f, viewfinderMaxHeight(360f, 360f, short = true))
         assertEquals(96f, viewfinderMaxHeight(200f, 200f, short = true))
     }
+
+    @Test fun `NV-17 a fixed part scrolls where the page has no room for it`() {
+        assertEquals(false, WindowShape.fixedPartScrolls(0f, 1f))
+        assertEquals(false, WindowShape.fixedPartScrolls(700f, 1f))
+        assertEquals(true, WindowShape.fixedPartScrolls(300f, 1f))
+        assertEquals(true, WindowShape.fixedPartScrolls(700f, 1.3f))
+        assertEquals(false, WindowShape.fixedPartScrolls(700f, 0.85f))
+    }
 }

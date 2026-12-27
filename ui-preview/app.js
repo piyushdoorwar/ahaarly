@@ -1398,7 +1398,8 @@ function draw() {
     ]);
     if (!view.band) surface.append(pinned);
   }
-  if (view.preBody && !view.band) add(surface, view.preBody.flat(Infinity).filter(Boolean).map(block));
+  const preBody = view.preBody && !view.band ? view.preBody.flat(Infinity).filter(Boolean).map(block) : [];
+  add(surface, preBody);
   const body = add(el("div", "body" + (view.chat ? " chat-body" : "")), view.children.map(block));
   body.dataset.page = screenKey;
   if (view.band) {
@@ -1429,7 +1430,7 @@ function draw() {
     requestAnimationFrame(updatePinned);
   }
   surface.append(body);
-  const latest = ui.page === "day" ? act("icon-button jump-to-latest", "Jump to latest message", () => {
+  const latest = ui.page === "day" && day().messages.length ? act("icon-button jump-to-latest", "Jump to latest message", () => {
     resumeDayFollow();
     latest.hidden = true;
     delete ui.followPending[state.dayChat];
@@ -1444,6 +1445,15 @@ function draw() {
     }
     surface.append(footer);
   }
+  // NV-17: where the page has no room for a fixed part, it scrolls with the list below it.
+  const fixedPart = preBody.find(node => node.classList?.contains("plan-fixed"));
+  const placeFixedPart = () => {
+    const large = document.documentElement.dataset.previewText === "large";
+    const inList = surface.clientHeight < (large ? 780 : 600);
+    if (inList === (fixedPart.parentElement === body)) return;
+    if (inList) body.prepend(fixedPart); else surface.insertBefore(fixedPart, body);
+  };
+  if (fixedPart) new ResizeObserver(placeFixedPart).observe(surface);
   const previous = ui.overlayHistory.at(-1);
   if (previous?.id === "menu" && ["chatOptions", "rename"].includes(ui.modal?.id)) {
     surface.append(overlayLayer(V.overlay(state, ui, previous), previous.id));
@@ -1459,6 +1469,7 @@ function draw() {
     surface.append(shade);
   }
   app.replaceChildren(surface);
+  if (fixedPart) placeFixedPart();
   if(outgoing){
     app.append(outgoing);
     const outgoingBody=outgoing.querySelector(".body");
@@ -1729,7 +1740,7 @@ function switchTab(page, data = {}, force = false, fromBack = false) {
   if (place) {
     if (place.page === ui.page) {
       place.returnScroll=app.querySelector(".body")?.scrollTop ?? 0;
-      if(place.page==="foodLog")place.date=state.date;
+      if(place.page==="foodLog"&&!ui.data?.step)place.date=state.date;
     }
     if(place.page==="dashboard"){place.period=ui.period;place.weekDate=ui.weekDate;}
     // A confirmed discard must not be restored on the next visit.

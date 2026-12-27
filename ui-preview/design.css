@@ -580,10 +580,12 @@ button.onb-row {cursor:pointer;}
 /* NV-17: the app follows its window. From 600px wide the tabs stand at the start edge; under 480px
    high the keyboard (a focused text field here) takes the totals strip's and the tab bar's place. */
 .preview-device { container: app-window / size; }
+:root #app .body > .plan-fixed { padding: 0 0 12px; }
+:root #app .preference-chips .chip { min-width: 48px; }
 @container app-window (min-width: 600px) {
   :root #app .app:has(> .app-footer > .tab-bar) { padding-inline-start: 81px; --rail: 81px; }
   /* LK-38: the 640px column, centred in the space left. */
-  :root #app .app > :is(.app-header, .body, .app-footer, .day-totals) {
+  :root #app .app > :is(.app-header, .body, .app-footer, .day-totals, .plan-fixed) {
     padding-inline: max(var(--page-gutter), calc((100cqi - var(--rail, 0px) - 640px) / 2));
   }
   :root #app .app-footer > .tab-bar {
@@ -591,13 +593,18 @@ button.onb-row {cursor:pointer;}
     grid-template-columns: minmax(0, 1fr); align-content: safe center; overflow-y: auto; scrollbar-width: none;
     border-top: 0; border-inline-end: 1px solid var(--border);
   }
-  :root #app .app-footer:has(> .tab-bar) { position: static; }
   :root #app .app-footer:has(> .tab-bar:only-child) { padding: 0; }
+  /* The rail is placed against the page, not its footer, so this button takes its place in the flow. */
+  :root #app .app-footer:has(> .tab-bar) { position: static; }
+  :root #app .jump-to-latest { position: relative; bottom: auto; margin-block: -64px 16px; }
   #app .overlay.sheet > .dialog { max-width: 640px; margin-inline: auto; }
 }
 @container app-window (max-height: 479.98px) {
   :root #app .app:has(> :is(.body, .app-footer) :is(input, textarea):focus) .day-totals { display: none; }
   #app .overlay > .dialog { max-height: 100%; }
+  #app .overlay.alert .dialog-body > :is(.row.end, [data-drink-proposal-footer]):last-child {
+    position: sticky; bottom: -16px; margin-block-end: -16px; padding-block-end: 12px; background: var(--surfaceSubtle);
+  }
   #app .overlay.picker-sheet > .dialog { height: 100%; }
   #app .dialog-body:has(> .camera-viewfinder) { display: grid; grid-template-columns: 55% minmax(0, 1fr); align-content: start; column-gap: 8px; }
   #app .dialog-body > .camera-viewfinder { grid-row: 1 / span 6; max-height: none; }

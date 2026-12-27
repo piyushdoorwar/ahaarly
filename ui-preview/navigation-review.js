@@ -57,7 +57,7 @@ const PreviewNavigation = (() => {
   const isTabRoot = page => tabRoots.includes(page);
   function tabPlace(ui) {
     // PR-19: Daily targets from the Dashboard is a Dashboard page, never Profile's place.
-    const own=entry=>isTabRoot(entry.page)&&!entry.data?.foodLogBack&&!entry.data?.dashboard;
+    const own=entry=>isTabRoot(entry.page)&&!entry.data?.foodLogBack&&!entry.data?.dashboard&&!entry.data?.step;
     const root = own(ui) ? ui : [...(ui.history||[])].reverse().find(own);
     if(!root)return null;
     return {page:root.page,data:{...root.data},fields:{...root.fields},

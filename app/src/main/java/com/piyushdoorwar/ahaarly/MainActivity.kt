@@ -409,14 +409,10 @@ class MainActivity : ComponentActivity() {
                     val route = currentRoute
                     if (NavMotion.isTabRoot(route)) activeTab?.let(tabTrail::visit)
                 }
-                var rememberedFoodLogDate by remember { mutableStateOf<LocalDate?>(null) }
                 fun pruneTabChildren() {
                     // NV-15: pop child pages without saving them. Navigation Compose saves
                     // the entire popped stack, so saving Settings with Profile would restore Settings.
                     while (nav.currentDestination?.route != null && !isRememberedTabRoute(nav.currentDestination?.route)) {
-                        if (nav.currentDestination?.route == "food_log/{date}") {
-                            rememberedFoodLogDate = nav.currentBackStackEntry?.arguments?.getString("date")?.let(LocalDate::parse)
-                        }
                         if (nav.currentDestination?.route == "day_from_log") {
                             nav.currentBackStackEntry?.savedStateHandle?.get<String>("return_to_log_chat")?.let { day.openChat(it) }
                         }
@@ -602,7 +598,7 @@ class MainActivity : ComponentActivity() {
                     composable("food_log") {
                         val today by day.today.collectAsStateWithLifecycle()
                         FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
-                            day = rememberedFoodLogDate ?: today, hydrationSync = preferences?.hydrationSync == true,
+                            day = today, hydrationSync = preferences?.hydrationSync == true,
                             onSaveEntry = { openEntryFood(it, null) },
                             onOpenAffectedDay = { affected ->
                                 val original = day.selected.value.id

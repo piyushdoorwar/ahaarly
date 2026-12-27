@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
 import com.piyushdoorwar.ahaarly.ui.components.keepsMessageAbove
+import com.piyushdoorwar.ahaarly.core.look.WindowShape
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
@@ -49,6 +50,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -278,12 +283,18 @@ internal fun SettingsPage(
     title: String, onBack: (() -> Unit)?, band: String? = null,
     footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = AhaarlySpacing.m,
     backModifier: Modifier = Modifier, actions: @Composable () -> Unit = {},
-    /** MP-60: content that stays fixed under the header while the list below it scrolls. */
+    /** MP-60: content that stays fixed under the header while the list below it scrolls. NV-17: where the
+     *  page has no room for both, it scrolls with the list, so the footer is always in reach. */
     fixed: (@Composable () -> Unit)? = null, items: LazyListScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
+    var pageHeight by remember { mutableIntStateOf(0) }
+    val fixedScrolls = fixed != null && with(LocalDensity.current) {
+        WindowShape.fixedPartScrolls(pageHeight.toDp().value, fontScale)
+    }
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
-        .then(if (footer != null) Modifier.imePadding() else Modifier),
+        .then(if (footer != null) Modifier.imePadding() else Modifier)
+        .onSizeChanged { pageHeight = it.height },
         horizontalAlignment = Alignment.CenterHorizontally) {
         val list = rememberLazyListState()
         if (band == null) {
@@ -309,7 +320,7 @@ internal fun SettingsPage(
             }
             HorizontalDivider(color = colors.border)
         }
-        if (fixed != null) Column(
+        if (fixed != null && !fixedScrolls) Column(
             Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth()
                 .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
             verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
@@ -321,6 +332,9 @@ internal fun SettingsPage(
                 verticalArrangement = Arrangement.spacedBy(groupSpacing),
             ) {
                 if (band != null) pageBand(title, band, onBack, actions)
+                if (fixed != null && fixedScrolls) item(key = "fixed") {
+                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) { fixed() }
+                }
                 items()
             }
             if (band != null) PinnedPageBar(title, list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
