@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 class WholeCardMealTest {
     private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AhaarlyDatabase::class.java).build()
     private val dao = db.dayDao()
-    private val drinks = DrinkRepository(db, Silent, MutableStateFlow(Settings()))
+    private val drinks = DrinkRepository(db, Silent, MutableStateFlow(Settings(photoDays = 7)))
 
     @After fun close() = db.close()
 
