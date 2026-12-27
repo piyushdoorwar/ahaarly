@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
+import com.piyushdoorwar.ahaarly.core.format.IndianDigits
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import java.time.LocalTime
 import java.util.Locale
@@ -33,7 +34,7 @@ internal object QuickEntryVocabulary {
     const val volumeConnector = "of"
     val mealSuffix = "for "
     val nonCountUnits = setOf("g", "kg", "mg", "ml", "l", "kcal")
-    fun normalize(text: String) = text.lowercase(Locale.ROOT).trim().replace(Regex("[\\t ]+"), " ")
+    fun normalize(text: String) = IndianDigits.toLatin(text).lowercase(Locale.ROOT).trim().replace(Regex("[\\t ]+"), " ")
     fun unit(word: String) = units[word] ?: word
     fun clockTime(hour: String, minute: String, period: String): LocalTime? {
         val hours = hour.toInt()

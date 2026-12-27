@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.plan
 
 import com.piyushdoorwar.ahaarly.core.chat.MealPlanning
+import com.piyushdoorwar.ahaarly.core.chat.PromptPolicy
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -16,7 +17,7 @@ internal object PlannerPrompt {
         restriction cannot be satisfied safely, ask one short question and make no tool call.
         propose_meal_plan is the last call of the turn.
         ${MealPlanning.plannerGuide}
-    """.trimIndent()
+    """.trimIndent() + "\n" + PromptPolicy.health + "\n" + PromptPolicy.language
 
     fun userTurn(now: ZonedDateTime, preferences: FoodPreferences, chosen: List<String>, plan: FixedMealPlan,
         digest: String, history: List<PlannerMessage>, text: String): String = buildString {

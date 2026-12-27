@@ -39,6 +39,8 @@ class PromptVersionTest {
         "2026-12-22.2" to "56d025f05c4445f3d15687f71582a0c256270755d2a3ec578bbb65902fb873b5",
         // LT-12, LT-14: request_web_search and the web basis.
         "2026-12-22.3" to "0a76f21ecd112f2c8f35d1d5588e432b28bdb49d9544dab1e1162b7a78e87a95",
+        // CL-22..CL-25: health, language, unusable photos and short answers; DH-35a: the app writes the not-counted note.
+        "2026-12-27.1" to "7da8d9db81dc6904f0a11b60548964eef1f668a1627499d50e67f75ece5c2263",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {
