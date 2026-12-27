@@ -1,8 +1,11 @@
 package com.piyushdoorwar.ahaarly.smoke
 
+import android.content.Intent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.piyushdoorwar.ahaarly.MainActivity
 import com.piyushdoorwar.ahaarly.ui.components.AppTabsTag
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
@@ -133,6 +136,28 @@ class NavigationSmokeTest {
         signOutFromProfile()
         assertNull(runBlocking { app.container.sessions.useSaved() })
         assertEquals(1, runBlocking { app.container.database.drinkDao().loggedIds().size })
+    }
+
+    /** SEC-18: a way in with a missing, wrong or extra detail opens the app as usual and does nothing else. */
+    @Test fun SEC_18_unknown_actions_extras_and_links_are_ignored() {
+        waitText("Continue with Google")
+        val app = compose.activity.packageName
+        listOf(
+            Intent(),
+            Intent("com.piyushdoorwar.ahaarly.action.NOT_A_THING"),
+            Intent(Intent.ACTION_VIEW, "https://planted.example/redeem?code=INVENTED".toUri()),
+            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "invented text"),
+            Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, "not an address"),
+            // DH-31: the water reminder's own tap, with details it never carries; signed out, it waits.
+            Intent("com.piyushdoorwar.ahaarly.action.ADD_DRINK").putExtra("volume", "9999").putExtra("day", -1L),
+        ).forEach { wayIn ->
+            compose.activityRule.scenario.onActivity {
+                InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, wayIn.setPackage(app))
+            }
+            compose.waitForIdle()
+            compose.onAllNodesWithText("Continue with Google").onFirst().assertIsDisplayed()
+        }
+        assertNull(runBlocking { this@NavigationSmokeTest.app.container.sessions.useSaved() })
     }
 
     /** v0.15.0 field report: a quick second tap where a leaving page's Back arrow was landed on
