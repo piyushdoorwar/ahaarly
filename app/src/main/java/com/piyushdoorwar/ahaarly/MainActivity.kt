@@ -591,6 +591,7 @@ class MainActivity : ComponentActivity() {
                                 day.openChat(origin.chat_id, origin.id)
                                 nav.popBackStack("day", inclusive = false)
                             },
+                            onLoggedAgain = { goToTab(AppTab.CHAT) },
                             onBack = { nav.popFrom(entry) },
                             onMyFoods = { nav.navigate("my_foods") { popUpTo("day"); launchSingleTop = true } })
                     }
@@ -610,6 +611,7 @@ class MainActivity : ComponentActivity() {
                                 day.openChat(origin.chat_id, origin.id)
                                 nav.popBackStack("day", inclusive = false)
                             },
+                            onLoggedAgain = { goToTab(AppTab.CHAT) },
                             onBack = null,
                             onMyFoods = { nav.navigate("my_foods") { popUpTo("day"); launchSingleTop = true } })
                     }

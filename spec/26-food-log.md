@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Approved (FL-19 undo built 2026-12-26 in the app and preview, phone check pending; FL-20..22 meal actions and entry menu approved 2026-12-25, not built; FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; LK-27 Log saved food Review reason implemented; regression CI/device acceptance pending)
+Status: Approved (FL-19 undo built 2026-12-26 in the app and preview, phone check pending; FL-21 entry menu with Log again built 2026-12-27, phone check pending; FL-20 and FL-22 meal actions and differences approved 2026-12-25, not built; FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; LK-27 Log saved food Review reason implemented; regression CI/device acceptance pending)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
@@ -161,7 +161,7 @@ Defaults are marked **Default** and the operator can overrule each.)*
   its failed state and the others keep theirs. *(test: log again copies every entry and drink
   under new IDs; a move updates in place with no second record; remove and undo are all or
   nothing on the phone; the three rows are off during a write)*
-- FL-21 **The entry menu has five actions at most** (LK-18): **Edit**, **Log again** (FL-20 for
+- FL-21 **The entry menu has five actions at most** (LK-18, built 2026-12-27): **Edit**, **Log again** (FL-20 for
   one entry), **Save to My Foods**, **Open in chat** and, last and in danger, **Remove**.
   **Retry sync** leaves the menu and sits beside the failed status on the row, as DESIGN.md
   says for sync recovery, so the fix is where the problem shows. *(test: a failed entry shows

@@ -357,16 +357,20 @@ class DayChatRepository internal constructor(
 
     /** FU-04: reread current records and create a complete local review turn atomically. */
     internal suspend fun logAgain(chat: String, daily: LocalDate?, foodIds: List<String>, drinkIds: List<String>,
-        now: ZonedDateTime): Boolean = db.withTransaction {
-        if (foodIds.isEmpty() && drinkIds.isEmpty()) return@withTransaction false
-        val sourceFoods = foodIds.distinct().map { dao.entry(it)?.takeIf(FoodEntry::isLogged) ?: return@withTransaction false }
+        now: ZonedDateTime): Boolean = logAgainMessage(chat, daily, foodIds, drinkIds, now) != null
+
+    /** The copied proposal's message, so the Food log can open its review (FL-21); null when an original is gone. */
+    internal suspend fun logAgainMessage(chat: String, daily: LocalDate?, foodIds: List<String>, drinkIds: List<String>,
+        now: ZonedDateTime): String? = db.withTransaction {
+        if (foodIds.isEmpty() && drinkIds.isEmpty()) return@withTransaction null
+        val sourceFoods = foodIds.distinct().map { dao.entry(it)?.takeIf(FoodEntry::isLogged) ?: return@withTransaction null }
         val standalone = drinkIds.distinct().map {
-            db.drinkDao().entry(it)?.takeIf { row -> row.isLoggedDrink() && row.foodEntryId == null } ?: return@withTransaction false
+            db.drinkDao().entry(it)?.takeIf { row -> row.isLoggedDrink() && row.foodEntryId == null } ?: return@withTransaction null
         }
         val linked = sourceFoods.mapNotNull { db.drinkDao().linked(it.id)?.takeIf(DrinkEntry::isLoggedDrink) }
         val sourceDrinks = (standalone + linked).distinctBy(DrinkEntry::id)
         val day = daily ?: DayBoundary.dayOf(now.toInstant(), now.zone)
-        if (day > DayBoundary.dayOf(now.toInstant(), now.zone)) return@withTransaction false
+        if (day > DayBoundary.dayOf(now.toInstant(), now.zone)) return@withTransaction null
         val at = now.toInstant().toEpochMilli()
         val assistant = RecordIds.new()
         val copied = copyForReview(sourceFoods, sourceDrinks, assistant, day, now)
@@ -385,7 +389,7 @@ class DayChatRepository internal constructor(
         if (copied.drinks.isNotEmpty()) db.drinkDao().restore(copied.drinks)
         dao.titleConversation(chat, sourceFoods.firstOrNull()?.name ?: standalone.first().label)
         dao.touchConversation(chat, at + 1)
-        true
+        assistant
     }
 
     /** LT-16: every message of mine goes in through here, so a waiting search card stops waiting. */

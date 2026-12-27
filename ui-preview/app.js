@@ -3303,6 +3303,22 @@ function dispatch(action) {
       persist();
       break;
     }
+    case "logEntryAgain": {
+      // FL-21: the entry again in today's chat, dated now, with its review open. No Claude call.
+      const food = state.foodLog.find(item => item.id === a);
+      if (!food || ui.busy) break;
+      const { synced, syncError, labelCapture, ...rest } = food, time = chosenFoodTime(V.today);
+      const drinks = state.drinks.filter(d => d.foodEntryId === food.id)
+        .map(({ synced: _, foodEntryId, ...d }) => ({ ...d, id: nextId(), date: V.today, time }));
+      const chat = state.chats.find(c => c.date === V.today) || newChat(V.today);
+      chat.messages.push({ role: "user", text: "Log again: " + food.name, date: V.today, time });
+      chat.messages.push({ role: "assistant", text: "", date: V.today, time,
+        proposal: { foods: [{ ...rest, id: nextId(), date: V.today, time }], drinks, copiedFrom: food.date } });
+      selectChat(chat);
+      persist();
+      open("review", { source: "chat", message: chat.messages.length - 1 });
+      break;
+    }
     case "starter":
       ui.composer = a;
       draw();

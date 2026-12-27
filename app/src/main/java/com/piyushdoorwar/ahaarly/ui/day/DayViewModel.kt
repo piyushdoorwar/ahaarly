@@ -462,6 +462,18 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    /** FL-21: one entry of any day again, in today's chat and dated now, with its review open. No AI request. */
+    internal fun logAgainToday(foodId: String, onReady: () -> Unit) {
+        runAction(status = "Adding to today's chat…") {
+            val now = ZonedDateTime.now()
+            val target = ChatSelection.today(actualToday())
+            val message = container.chat.logAgainMessage(target.id, target.daily, listOf(foodId), emptyList(), now)
+                ?: return@runAction showError("This entry is no longer available.")
+            _selected.value = target.copy(jump = message, openReview = message, openRevision = _selected.value.openRevision + 1)
+            onReady()
+        }
+    }
+
     /** LT-12a: the barcode for a web-found food that is waiting to be saved. */
     internal fun attachWebBarcode(entryId: String, code: String, done: (Boolean) -> Unit) {
         viewModelScope.launch {

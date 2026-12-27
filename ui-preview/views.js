@@ -2232,10 +2232,11 @@ const Ahaarly = (() => {
         if (!food) return null;
         const origin = logOrigin(s, food.id);
         return modal(food.name, [
+          // FL-21: at most five; Retry sync sits beside the failed status on the row.
           sheetAction("Edit", open("editItem", { id: food.id }, true)),
+          sheetAction("Log again", ui.busy ? null : ["logEntryAgain", food.id]),
           food.source !== "my_food" && sheetAction("Save to My Foods", ["saveEntryFood", food.id]),
           origin && sheetAction("Open in chat", ["selectChat", origin.chat, origin.index]),
-          !food.synced && !ui.busy && sheetAction("Retry sync", ["retryFood", food.id]),
           // Destructive action last, in danger colour, as in the app's entry sheet.
           sheetAction("Remove", open("removeFood", { id: food.id }, true), "", { danger: true })
         ], "sheet");

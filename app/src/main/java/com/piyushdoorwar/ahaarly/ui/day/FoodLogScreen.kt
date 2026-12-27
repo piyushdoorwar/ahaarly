@@ -96,6 +96,8 @@ fun FoodLogScreen(
     onOpenAffectedDay: (LocalDate) -> Unit,
     onSaveEntry: (String) -> Unit,
     onOpenChat: (LogOrigin) -> Unit, onBack: (() -> Unit)?, onMyFoods: () -> Unit,
+    /** FL-21: today's chat is showing the copied entry for review. */
+    onLoggedAgain: () -> Unit,
 ) {
     val today by vm.today.collectAsStateWithLifecycle()
     val rows by remember(day) { vm.log(day) }.collectAsStateWithLifecycle(emptyList())
@@ -190,6 +192,7 @@ fun FoodLogScreen(
                         // LK-69: rows open and close in place.
                         Box(listRowMotion()) {
                         LogEntryRow(entry, linked, clock, action.busy, writing, logIssues[entry.id], onEdit = { editing = entry },
+                            onLogAgain = { vm.logAgainToday(entry.id, onLoggedAgain) },
                             onRemove = { vm.requestLogRemoval(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
                             onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(day, entry) },
                             onAllow = requestNutritionPermission, onReview = { review = entry to entry },
@@ -350,7 +353,7 @@ private fun LogGroupHeading(title: String, detail: String? = null) {
 @Composable
 private fun LogEntryRow(
     entry: FoodEntry, drink: DrinkEntry?, clock: DateTimeFormatter, busy: Boolean, writing: Boolean, issue: String?,
-    onEdit: () -> Unit, onRemove: () -> Unit, onSaveFood: () -> Unit, onOpenChat: (() -> Unit)?,
+    onEdit: () -> Unit, onLogAgain: () -> Unit, onRemove: () -> Unit, onSaveFood: () -> Unit, onOpenChat: (() -> Unit)?,
     onRetry: () -> Unit, onAllow: () -> Unit, onReview: () -> Unit,
     insightFood: com.piyushdoorwar.ahaarly.core.model.MyFood? = null,
     photo: java.io.File? = null,
@@ -410,10 +413,11 @@ private fun LogEntryRow(
             // LK-21: entry options open in the shared action sheet, like every other action list.
             if (menuOpen && !busy) ActionSheet(onDismiss = { menuOpen = false }, title = entry.name) {
                 fun select(action: () -> Unit): () -> Unit = { menuOpen = false; action() }
+                // FL-21: at most five. Retry sync sits beside the failed status, where the problem shows.
                 ActionSheetRow("Edit", onClick = select(onEdit))
+                ActionSheetRow("Log again", onClick = select(onLogAgain))
                 if (entry.source != "my_food") ActionSheetRow("Save to My Foods", onClick = select(onSaveFood))
                 if (onOpenChat != null) ActionSheetRow("Open in chat", onClick = select(onOpenChat))
-                if (retryable && !writing) ActionSheetRow("Retry sync", onClick = select(onRetry))
                 ActionSheetRow("Remove", danger = true, onClick = select(onRemove))
             }
         }
