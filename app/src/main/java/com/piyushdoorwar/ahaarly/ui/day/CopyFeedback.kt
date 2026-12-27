@@ -1,8 +1,10 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.PersistableBundle
 import kotlinx.coroutines.CancellationException
 
 internal const val COPY_IN_FLIGHT = "copying"
@@ -10,11 +12,19 @@ internal const val COPY_FAILED = "copy_failed"
 
 internal enum class CopyAttemptResult { CONFIRMED, FAILED, UNCERTAIN, UNAVAILABLE }
 
-internal fun copyToClipboard(context: Context, text: String): Boolean {
+/** SEC-15: hidden from the system's clipboard preview unless the caller says the text is not private. */
+internal fun ahaarlyClip(text: String, sensitive: Boolean = true): ClipData =
+    ClipData.newPlainText("Ahaarly", text).apply {
+        if (sensitive) description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
+
+internal fun copyToClipboard(context: Context, text: String, sensitive: Boolean = true): Boolean {
     if (text.isBlank()) return false
     return try {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
-        clipboard.setPrimaryClip(ClipData.newPlainText("Ahaarly", text))
+        clipboard.setPrimaryClip(ahaarlyClip(text, sensitive))
         true
     } catch (_: RuntimeException) {
         false

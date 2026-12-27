@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.UnlearnedInput
 import com.piyushdoorwar.ahaarly.ui.components.shakeOn
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.credits.VoucherRedemptionReceipt
@@ -140,25 +141,27 @@ internal fun VoucherRedemptionScreen(
                 }
             } else {
                 SettingsSection("Voucher code", separated = false) {
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = {
-                            vm.updateVoucherCode(it)
-                        },
-                        modifier = Modifier.fillMaxWidth().shakeOn(redemptionError),
-                        colors = ahaarlyOutlinedFieldColors(),
-                        label = { Text("Voucher code") },
-                        singleLine = true,
-                        enabled = !pending && redemption.receipt == null,
-                        // HA-70a: a voucher code is never kept. Turning autocorrect off stops the keyboard from
-                        // learning it as a word.
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Characters,
-                            autoCorrectEnabled = false,
-                            keyboardType = KeyboardType.Ascii,
-                            imeAction = ImeAction.Done,
-                        ),
-                    )
+                    UnlearnedInput {
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = {
+                                vm.updateVoucherCode(it)
+                            },
+                            modifier = Modifier.fillMaxWidth().shakeOn(redemptionError),
+                            colors = ahaarlyOutlinedFieldColors(),
+                            label = { Text("Voucher code") },
+                            singleLine = true,
+                            enabled = !pending && redemption.receipt == null,
+                            // HA-70a / SEC-15: a voucher code is never kept: no autocorrect here, and UnlearnedInput
+                            // asks the keyboard for no suggestions and no learning.
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Characters,
+                                autoCorrectEnabled = false,
+                                keyboardType = KeyboardType.Ascii,
+                                imeAction = ImeAction.Done,
+                            ),
+                        )
+                    }
                     Text(
                         "Voucher codes are case-insensitive; spaces and dashes are ignored.",
                         color = colors.muted,

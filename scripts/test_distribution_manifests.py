@@ -1,4 +1,4 @@
-"""UP-09, UP-12: inspect the actual merged debug manifests after building both flavors."""
+"""UP-09, UP-12, SEC-18: inspect the actual merged debug manifests after building both flavors."""
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -13,6 +13,46 @@ HEALTH_PERMISSIONS = {
         "READ_WEIGHT", "READ_HEIGHT", "READ_STEPS", "READ_ACTIVE_CALORIES_BURNED",
     )
 }
+
+# SEC-18: the ways into the app, with the permission a caller needs (None: any app may open it).
+# A new line here needs a line in spec/40-security.md SEC-18 first.
+WAYS_IN = {
+    "com.piyushdoorwar.ahaarly.MainActivity": None,
+    "com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity": None,
+    "com.piyushdoorwar.ahaarly.ViewPermissionUsageActivity": "android.permission.START_VIEW_PERMISSION_USAGE",
+}
+# Library parts that only the system (or Google Play services) can call: it alone holds these.
+SYSTEM_CALLERS = {
+    "android.permission.DUMP",
+    "android.permission.BIND_JOB_SERVICE",
+    "com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION",
+}
+# Preview and test screens that debugImplementation adds; no release build has them.
+DEBUG_ONLY = {
+    "androidx.compose.ui.tooling.PreviewActivity",
+    "androidx.activity.ComponentActivity",
+}
+COMPONENTS = ("activity", "activity-alias", "service", "receiver", "provider")
+
+def exported(root):
+    """Every exported part of the app and the permission a caller needs."""
+    parts = {}
+    for kind in COMPONENTS:
+        for node in root.findall(f"./application/{kind}"):
+            flag = node.get(ANDROID + "exported")
+            # Android 12+ refuses an intent filter with no explicit flag, so one is a mistake here.
+            assert flag or node.find("intent-filter") is None, node.get(ANDROID + "name")
+            if flag == "true":
+                parts[node.get(ANDROID + "name")] = node.get(ANDROID + "permission")
+    return parts
+
+def unexpected_ways_in(root):
+    parts = exported(root)
+    missing = {name: permission for name, permission in WAYS_IN.items()
+               if name not in parts or parts[name] != permission}
+    extra = {name: permission for name, permission in parts.items()
+             if name not in WAYS_IN and name not in DEBUG_ONLY and permission not in SYSTEM_CALLERS}
+    return missing, extra
 
 def manifest(variant):
     candidates = list((BUILD / variant).rglob("AndroidManifest.xml"))
@@ -38,4 +78,8 @@ for variant, root in (("site", site), ("play", play)):
 for variant, root in (("site", site), ("play", play)):
     assert INSTALL not in permissions(root), variant
     assert not has_receiver(root), variant
+for variant, root in (("site", site), ("play", play)):
+    missing, extra = unexpected_ways_in(root)
+    assert not missing and not extra, f"SEC-18 {variant}: missing {missing}, not on the list {extra}"
+print("SEC-18: the exported parts of both flavors are exactly the listed ways in")
 print("UP-09, UP-12: site and Play manifests verified; no install permission or receiver")

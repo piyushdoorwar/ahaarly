@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +32,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.core.format.ReplyLink
 import com.piyushdoorwar.ahaarly.ui.components.safeOpenUrl
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -70,34 +70,34 @@ internal fun ChatMarkdown(source: String, modifier: Modifier = Modifier) {
     val document = remember(source) { runCatching { parser.parse(source) }.getOrNull() }
     val colors = LocalAhaarlyColors.current
     val context = LocalContext.current
-    var pendingUrl by remember { mutableStateOf<String?>(null) }
+    var pendingLink by remember { mutableStateOf<ReplyLink?>(null) }
     if (document == null) Text(source, modifier, color = colors.body, style = MaterialTheme.typography.bodyLarge)
     else Column(modifier, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-        MarkdownBlocks(document, onLinkClick = { pendingUrl = it })
+        MarkdownBlocks(document, onLinkClick = { pendingLink = it })
     }
-    pendingUrl?.let { url ->
-        val host = runCatching { Uri.parse(url).host }.getOrNull().orEmpty()
+    // SEC-14: nothing opens until I agree, and the question names the site that will open.
+    pendingLink?.let { link ->
         AlertDialog(
-            onDismissRequest = { pendingUrl = null },
+            onDismissRequest = { pendingLink = null },
             title = { Text("Open link?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-                    if (host.isNotBlank()) Text("Destination: $host", style = MaterialTheme.typography.titleSmall)
-                    Text(url, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                    Text("Destination: ${link.host}", style = MaterialTheme.typography.titleSmall)
+                    Text(link.url, style = MaterialTheme.typography.bodySmall, color = colors.muted)
                 }
             },
             confirmButton = {
-                TextButton(onClick = { pendingUrl = null; context.safeOpenUrl(url) }) { Text("Open") }
+                TextButton(onClick = { pendingLink = null; context.safeOpenUrl(link.url) }) { Text("Open") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingUrl = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingLink = null }) { Text("Cancel") }
             },
         )
     }
 }
 
 @Composable
-private fun MarkdownBlocks(node: Node, onLinkClick: (String) -> Unit) {
+private fun MarkdownBlocks(node: Node, onLinkClick: (ReplyLink) -> Unit) {
     val colors = LocalAhaarlyColors.current
     val type = MaterialTheme.typography
     val links = TextLinkStyles(SpanStyle(color = colors.accent, textDecoration = TextDecoration.Underline))
@@ -132,7 +132,7 @@ private fun CodeBlock(source: String) {
 }
 
 @Composable
-private fun MarkdownTable(table: TableBlock, links: TextLinkStyles, onLinkClick: (String) -> Unit) {
+private fun MarkdownTable(table: TableBlock, links: TextLinkStyles, onLinkClick: (ReplyLink) -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.horizontalScroll(rememberScrollState())) {
         table.children().forEach { section ->
@@ -149,7 +149,7 @@ private fun MarkdownTable(table: TableBlock, links: TextLinkStyles, onLinkClick:
     }
 }
 
-private fun Node.inline(links: TextLinkStyles, onLinkClick: (String) -> Unit): AnnotatedString = buildAnnotatedString {
+private fun Node.inline(links: TextLinkStyles, onLinkClick: (ReplyLink) -> Unit): AnnotatedString = buildAnnotatedString {
     fun appendChildren(parent: Node) {
         parent.children().forEach { node ->
             when (node) {
@@ -159,12 +159,11 @@ private fun Node.inline(links: TextLinkStyles, onLinkClick: (String) -> Unit): A
                 // DESIGN.md: DM Sans 400, 500, 600 only, so bold is 600.
                 is StrongEmphasis -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendChildren(node) }
                 is HardLineBreak, is SoftLineBreak -> append('\n')
-                // APP-12: allow https links only and confirm destination host before opening.
+                // APP-12 / SEC-14: only a plain https address with a host can be tapped.
                 is Link -> {
-                    val dest = node.destination
-                    val host = if (dest.startsWith("https://")) runCatching { Uri.parse(dest).host }.getOrNull() else null
-                    if (!host.isNullOrBlank()) {
-                        withLink(LinkAnnotation.Clickable(tag = dest, styles = links) { onLinkClick(dest) }) {
+                    val link = ReplyLink.read(node.destination)
+                    if (link != null) {
+                        withLink(LinkAnnotation.Clickable(tag = link.url, styles = links) { onLinkClick(link) }) {
                             appendChildren(node)
                         }
                     } else appendChildren(node)
@@ -175,5 +174,14 @@ private fun Node.inline(links: TextLinkStyles, onLinkClick: (String) -> Unit): A
     }
     appendChildren(this@inline)
 }
+
+/** What a reply shows and which addresses it makes tappable, for tests (SEC-14). */
+internal fun chatInlineText(source: String): String =
+    parser.parse(source).children().joinToString("\n") { it.inline(TextLinkStyles()) {}.text }
+
+internal fun chatLinkTargets(source: String): List<String> = parser.parse(source).children().flatMap { block ->
+    val text = block.inline(TextLinkStyles()) {}
+    text.getLinkAnnotations(0, text.length).mapNotNull { (it.item as? LinkAnnotation.Clickable)?.tag }
+}.toList()
 
 private fun Node.children(): Sequence<Node> = generateSequence(firstChild) { it.next }

@@ -1,7 +1,7 @@
 # 40 Security decisions and gaps
 
-Status: Approved 2026-12-20. SEC-14..SEC-21 added 2026-12-25: SEC-14, SEC-17 (photo rules) and SEC-19 describe what is
-built, the rest is not built; SEC-13 app lock is Draft (SEC-Q1).
+Status: Approved 2026-12-20. SEC-14..SEC-21 added 2026-12-25: SEC-14, SEC-15, SEC-17 (photo rules), SEC-18 and SEC-19
+are built, the rest is not built; SEC-13 app lock is Draft (SEC-Q1).
 SEC-01, SEC-03 and SEC-04 built on 2026-12-20; SEC-02 (LT-14) built on 2026-12-22. The operator asked for a
 review of code against the specs for security gaps that were never decided. The review read the
 Android manifest, the backend's auth, limits and URL handling, and the AI paths. It was targeted,
@@ -94,11 +94,11 @@ chat renderer read against this spec and Android's security guidance. Defaults a
 - SEC-14 **Links in Claude's replies are inert until I agree** (built; written down now). Only
   `https://` links with a host are tappable; any other link shows as plain text. Tapping one
   asks first and names the site. The app never loads an image, preview or page named in a reply,
-  so a planted link cannot send anything by being shown. New in this round (not built): a host
+  so a planted link cannot send anything by being shown. Added in this round (built 2026-12-27): a host
   written with look-alike letters is shown in its `xn--` form, and an address carrying a user
   name or password is plain text. *(test: http, javascript, intent and data links; an image in
   Markdown makes no request; look-alike and user-name hosts)*
-- SEC-15 **Copied health data is marked sensitive** (not built). Every copy the app makes of a
+- SEC-15 **Copied health data is marked sensitive** (built 2026-12-27). Every copy the app makes of a
   message, log, total or voucher code sets Android's sensitive flag, so the system's clipboard
   preview hides it ([Android guidance](https://developer.android.com/privacy-and-security/risks/secure-clipboard-handling)).
   The flag hides the preview only; other rules of the clipboard are Android's. Product barcodes
@@ -122,13 +122,15 @@ chat renderer read against this spec and Android's security guidance. Defaults a
     50 MB and 100 megapixels before it is scaled down (DC-11). Past a limit the whole import is
     refused with "This file is too large to be an Ahaarly backup." and nothing changes.
   *(test: a name with `..`, a repeated photo, an oversized photo, too many rows, a huge image)*
-- SEC-18 **The ways into the app are a closed list** (not built as a test). They are: the
+- SEC-18 **The ways into the app are a closed list** (built as a test 2026-12-27). They are: the
   launcher, the Health Connect rationale and usage screens (HC-02), the water reminder's tap
   (DH-45), app icon shortcuts (NV-18) and sharing in (DC-19). None of them can send a message,
   log, edit, delete, redeem, buy, restore or change a setting: each opens a screen or stages
   something I then act on. Unknown actions, extras and links are ignored without a crash. A new
-  exported component needs a line here first. *(test: the merged manifest of both flavors
-  exports exactly this list; each way in with missing, wrong and extra data)*
+  exported component needs a line here first. Library parts that only Android or Google Play
+  services can call (they need a permission no other app can hold) are not ways in. *(test: the
+  merged manifest of both flavors exports exactly this list; each way in with missing, wrong and
+  extra data)*
 - SEC-19 **TLS yes, pinning no** (decided 2026-12-25). All traffic is HTTPS with Android's default
   trust, which ignores certificates a user or employer installs. The app does not pin a
   certificate or key: Cloudflare renews the site's certificate on its own schedule, and a stale
