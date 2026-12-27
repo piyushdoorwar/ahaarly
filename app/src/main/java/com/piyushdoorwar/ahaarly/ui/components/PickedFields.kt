@@ -126,7 +126,7 @@ internal fun PickedTimeField(
         val current = runCatching { LocalTime.parse(value) }.getOrNull() ?: LocalTime.now()
         val state = rememberTimePickerState(initialHour = current.hour, initialMinute = current.minute, is24Hour = is24Hour)
         Dialog(onDismissRequest = { open = false }) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
+            Surface(modifier = Modifier.dialogWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.padding(AhaarlySpacing.xl), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
                     Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.fillMaxWidth())

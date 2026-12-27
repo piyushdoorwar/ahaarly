@@ -140,7 +140,7 @@ private fun LabelInsightSheet(name: String, basis: String, result: InsightResult
     onOpenTerms: () -> Unit, onDismiss: () -> Unit) {
     var methodology by remember { mutableStateOf(false) }
     val colors = LocalAhaarlyColors.current
-    ActionSheet(onDismiss = onDismiss, title = if (methodology) "How these are worked out" else name) {
+    ActionSheet(onDismiss = onDismiss, title = if (methodology) "How these are worked out" else name, ownScroll = true) {
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
             .padding(horizontal = AhaarlySpacing.xl, vertical = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             InsightPill("Experimental", "neutral")
@@ -239,7 +239,7 @@ private fun NutritionInsightSheet(name: String, basis: String, result: InsightV2
     val colors = LocalAhaarlyColors.current
     val thresholds = remember { LabelInsightsV2.thresholds() }
     val rules = remember(thresholds) { thresholds.associateBy { it.id } }
-    ActionSheet(onDismiss = onDismiss, title = if (methodology) "How these are worked out" else name) {
+    ActionSheet(onDismiss = onDismiss, title = if (methodology) "How these are worked out" else name, ownScroll = true) {
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
             .padding(horizontal = AhaarlySpacing.xl, vertical = AhaarlySpacing.s),
             verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {

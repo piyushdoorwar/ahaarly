@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -479,13 +480,23 @@ class MainActivity : ComponentActivity() {
                     com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences provides
                         (preferences?.aboutMe?.foodPreferences ?: com.piyushdoorwar.ahaarly.core.model.FoodPreferences()),
                 ) {
-                Column(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background)) {
+                // NV-17: from 600dp wide the tabs stand at the start edge; in a short window the bar gives
+                // its place to the keyboard. The pages keep their place in the layout, so nothing is lost.
+                val windowShape = com.piyushdoorwar.ahaarly.ui.components.LocalWindowShape.current
+                val rail = activeTab != null && windowShape.rail
+                val bar = activeTab != null && !windowShape.rail &&
+                    !com.piyushdoorwar.ahaarly.ui.components.typingInShortWindow()
+                Row(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background)) {
+                if (rail) activeTab?.let { com.piyushdoorwar.ahaarly.ui.components.AppNavigationRail(it, selectTab) }
+                Column(Modifier.weight(1f).fillMaxHeight()
+                    .then(if (rail) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+                        else Modifier)) {
                 // The bar pads itself for the navigation bar and keyboard, so the screens above it do not.
                 MessageHost((application as AhaarlyApp).container.messages, onView = {
                     // LK-73: the message bar offers View, which opens My Foods.
                     nav.navigate("my_foods") { popUpTo("day"); launchSingleTop = true }
                 }.takeIf { currentRoute != "my_foods" }, modifier = Modifier.weight(1f).fillMaxWidth()
-                    .then(if (activeTab != null) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                    .then(if (bar) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         else Modifier)) {
                 val motion = com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled()
                 NavHost(
@@ -802,7 +813,8 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = NavMotion.isTabRoot(currentRoute) && tabTrail.previous != null) {
                     tabTrail.back()?.let(goToTab)
                 }
-                activeTab?.let { AppBottomBar(it, selectTab) }
+                if (bar) activeTab?.let { AppBottomBar(it, selectTab) }
+                }
                 }
                 }
     }

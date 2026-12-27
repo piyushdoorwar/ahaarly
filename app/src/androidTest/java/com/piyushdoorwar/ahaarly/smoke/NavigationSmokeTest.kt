@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.smoke
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.net.toUri
@@ -136,6 +137,43 @@ class NavigationSmokeTest {
         signOutFromProfile()
         assertNull(runBlocking { app.container.sessions.useSaved() })
         assertEquals(1, runBlocking { app.container.database.drinkDao().loggedIds().size })
+    }
+
+    /** NV-17: turning the phone moves the tabs by the window's width and keeps the page and the typed text. */
+    @Test fun NV_17_turning_keeps_the_page_and_typed_text_and_moves_the_tabs() {
+        clickText("Continue with Google")
+        waitText("Message Ahaarly")
+        compose.onNode(hasSetTextAction()).performTextInput("invented half-typed lunch")
+        clickTab("Dashboard")
+        waitText("Nutrition, hydration and activity")
+        val before = compose.activity
+        fun turn(orientation: Int, landscape: Boolean) {
+            compose.activityRule.scenario.onActivity { it.requestedOrientation = orientation }
+            compose.waitUntil(20_000) {
+                val now = compose.activity.resources.configuration
+                (now.screenWidthDp > now.screenHeightDp) == landscape
+            }
+            compose.waitForIdle()
+        }
+        fun tabsStandAtTheSide(): Boolean {
+            val bounds = compose.onNodeWithTag(AppTabsTag).fetchSemanticsNode().boundsInRoot
+            return bounds.height > bounds.width
+        }
+        assertEquals(compose.activity.resources.configuration.screenWidthDp >= 600, tabsStandAtTheSide())
+        try {
+            turn(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, landscape = true)
+            waitText("Nutrition, hydration and activity")
+            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+            val width = root.width / compose.activity.resources.displayMetrics.density
+            assertEquals(width >= 600, tabsStandAtTheSide())
+            assertSame(before, compose.activity)
+        } finally {
+            turn(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, landscape = false)
+        }
+        clickTab("Chat")
+        waitText("invented half-typed lunch")
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        signOutFromProfile()
     }
 
     /** SEC-18: a way in with a missing, wrong or extra detail opens the app as usual and does nothing else. */

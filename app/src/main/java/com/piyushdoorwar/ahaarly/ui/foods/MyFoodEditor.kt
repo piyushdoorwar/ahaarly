@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.foods
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
 import com.piyushdoorwar.ahaarly.core.allergen.asAllergenFood
+import com.piyushdoorwar.ahaarly.ui.components.dialogWidth
 import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
 import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
 import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
@@ -182,7 +183,7 @@ fun MyFoodEditor(
     )
     Dialog(onDismissRequest = close) {
         barcodeFocus.RestoreWhenClosed(scanningBarcode, preferFallback = barcode != null)
-        Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
+        Surface(modifier = Modifier.dialogWidth(), shape = MaterialTheme.shapes.large, color = colors.surface) {
             Column(Modifier.modalEscape(close).padding(start = AhaarlySpacing.s, end = AhaarlySpacing.s, top = AhaarlySpacing.s, bottom = AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 DialogHeader(title, close)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = AhaarlySpacing.s),

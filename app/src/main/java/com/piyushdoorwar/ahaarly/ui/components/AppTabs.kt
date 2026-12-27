@@ -12,19 +12,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -72,6 +80,26 @@ internal fun AppBottomBar(active: AppTab, onSelect: (AppTab) -> Unit, modifier: 
                 TabItem(tab, tab == active, Modifier.weight(1f)) { onSelect(tab) }
             }
         }
+    }
+}
+
+/** NV-17: the same five tabs at the start edge of a window 600dp or wider. It pads itself for the
+ *  system bars at its edges and stays where it is while the keyboard is open. */
+@Composable
+internal fun AppNavigationRail(active: AppTab, onSelect: (AppTab) -> Unit, modifier: Modifier = Modifier) {
+    val colors = LocalAhaarlyColors.current
+    Row(modifier.fillMaxHeight().background(colors.surface)
+        .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)
+            .only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
+        Column(Modifier.width(80.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+            .padding(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.xs)
+            .testTag(AppTabsTag).semantics { selectableGroup() },
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs, Alignment.CenterVertically)) {
+            AppTab.entries.forEach { tab ->
+                TabItem(tab, tab == active, Modifier.fillMaxWidth()) { onSelect(tab) }
+            }
+        }
+        VerticalDivider(color = colors.border)
     }
 }
 

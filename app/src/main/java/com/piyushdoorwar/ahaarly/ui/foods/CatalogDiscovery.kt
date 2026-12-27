@@ -58,7 +58,7 @@ internal fun CatalogDiscovery(
         }
     }
 
-    ActionSheet(onDismiss, title = "Discover catalog") {
+    ActionSheet(onDismiss, title = "Discover catalog", ownScroll = true) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).padding(horizontal = AhaarlySpacing.l),
             verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             item {

@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.piyushdoorwar.ahaarly.ui.components.LocalWindowShape
+import com.piyushdoorwar.ahaarly.ui.components.currentWindowShape
 
 object AhaarlyShapeTokens {
     val band = RoundedCornerShape(16.dp) // LK-54, LK-57
@@ -84,7 +86,8 @@ fun AhaarlyTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composabl
         onErrorContainer = c.danger,
     )
     // LK-53: the app's own edge bounce (ui/components/EdgeBounce.kt) replaces Android's stretch.
-    CompositionLocalProvider(LocalAhaarlyColors provides c, LocalOverscrollFactory provides null) {
+    CompositionLocalProvider(LocalAhaarlyColors provides c, LocalOverscrollFactory provides null,
+        LocalWindowShape provides currentWindowShape()) {
         MaterialTheme(colorScheme = scheme, typography = AhaarlyTypography, shapes = AhaarlyShapes) {
             Surface(Modifier.fillMaxSize(), color = c.background, contentColor = c.ink, content = content)
         }

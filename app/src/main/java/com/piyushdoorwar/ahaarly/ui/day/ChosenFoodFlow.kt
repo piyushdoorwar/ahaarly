@@ -33,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,7 +117,10 @@ internal fun SavedFoodPicker(foods: List<FoodReference>, onDismiss: () -> Unit, 
     val colors = LocalAhaarlyColors.current
     var query by remember { mutableStateOf("") }
     var chosen by remember { mutableStateOf<String?>(null) }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    // NV-17: half of a short window shows no foods, so there the sheet opens at full height.
+    val short = com.piyushdoorwar.ahaarly.ui.components.LocalWindowShape.current.short
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = remember { short })
+    LaunchedEffect(short) { if (short && sheet.isVisible) sheet.expand() }
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = colors.surface, contentColor = colors.ink) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {

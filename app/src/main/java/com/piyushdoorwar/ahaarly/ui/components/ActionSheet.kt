@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,8 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 internal fun ActionSheet(
     onDismiss: () -> Unit,
     title: String? = null,
+    /** NV-17: true when [content] has a scrolling list of its own; otherwise the sheet scrolls it. */
+    ownScroll: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
@@ -60,7 +64,9 @@ internal fun ActionSheet(
             if (title != null) {
                 Column(Modifier.padding(horizontal = AhaarlySpacing.l)) { DialogHeader(title, onDismiss) }
             }
-            content()
+            if (ownScroll) content()
+            else Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), content = content)
             MessageInSheet()
         }
     }

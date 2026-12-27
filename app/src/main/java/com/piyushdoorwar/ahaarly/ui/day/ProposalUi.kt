@@ -4,6 +4,7 @@ import com.piyushdoorwar.ahaarly.core.lookup.sourceBadge
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenFood
 import com.piyushdoorwar.ahaarly.core.allergen.allergenFood
+import com.piyushdoorwar.ahaarly.ui.components.dialogWidth
 import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
 import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
 import com.piyushdoorwar.ahaarly.ui.components.AllergenSummary
@@ -615,7 +616,7 @@ fun FoodEditor(
         else -> validationReason
     }
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+        Surface(modifier = Modifier.dialogWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(if (creating) "Enter food manually" else "Edit item", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),

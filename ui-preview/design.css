@@ -42,11 +42,14 @@
 :root[data-preview-size="360"] { --review-width: 360px; --review-height: 640px; }
 :root[data-preview-size="412"] { --review-width: 412px; --review-height: 820px; }
 :root[data-preview-size="600"] { --review-width: 600px; --review-height: 900px; }
-:root:is([data-preview-size="360"],[data-preview-size="412"],[data-preview-size="600"]) .preview {
+:root[data-preview-size="640"] { --review-width: 640px; --review-height: 360px; }
+:root[data-preview-size="840"] { --review-width: 840px; --review-height: 1180px; }
+:root[data-preview-size="960"] { --review-width: 960px; --review-height: 600px; }
+:root[data-preview-size]:not([data-preview-size="auto"]) .preview {
   height: auto;
   min-height: 100dvh;
 }
-:root:is([data-preview-size="360"],[data-preview-size="412"],[data-preview-size="600"]) .preview-device {
+:root[data-preview-size]:not([data-preview-size="auto"]) .preview-device {
   box-sizing: content-box;
   width: min(calc(100% - 2px), var(--review-width));
   height: var(--review-height);
@@ -573,3 +576,32 @@ button.onb-row {cursor:pointer;}
 
 /* AW-17: an allergen line wraps beside its icon at any text size. */
 :root #app .allergen-line {display:flex;gap:8px;align-items:flex-start;margin:0;overflow-wrap:anywhere;}
+
+/* NV-17: the app follows its window. From 600px wide the tabs stand at the start edge; under 480px
+   high the keyboard (a focused text field here) takes the totals strip's and the tab bar's place. */
+.preview-device { container: app-window / size; }
+@container app-window (min-width: 600px) {
+  :root #app .app:has(> .app-footer > .tab-bar) { padding-inline-start: 81px; --rail: 81px; }
+  /* LK-38: the 640px column, centred in the space left. */
+  :root #app .app > :is(.app-header, .body, .app-footer, .day-totals) {
+    padding-inline: max(var(--page-gutter), calc((100cqi - var(--rail, 0px) - 640px) / 2));
+  }
+  :root #app .app-footer > .tab-bar {
+    position: absolute; inset-block: 0; inset-inline-start: 0; width: 81px; margin: 0; padding: 4px;
+    grid-template-columns: minmax(0, 1fr); align-content: safe center; overflow-y: auto; scrollbar-width: none;
+    border-top: 0; border-inline-end: 1px solid var(--border);
+  }
+  :root #app .app-footer:has(> .tab-bar) { position: static; }
+  :root #app .app-footer:has(> .tab-bar:only-child) { padding: 0; }
+  #app .overlay.sheet > .dialog { max-width: 640px; margin-inline: auto; }
+}
+@container app-window (max-height: 479.98px) {
+  :root #app .app:has(> :is(.body, .app-footer) :is(input, textarea):focus) .day-totals { display: none; }
+  #app .overlay > .dialog { max-height: 100%; }
+  #app .overlay.picker-sheet > .dialog { height: 100%; }
+  #app .dialog-body:has(> .camera-viewfinder) { display: grid; grid-template-columns: 55% minmax(0, 1fr); align-content: start; column-gap: 8px; }
+  #app .dialog-body > .camera-viewfinder { grid-row: 1 / span 6; max-height: none; }
+}
+@container app-window (max-height: 479.98px) and (max-width: 599.98px) {
+  :root #app .app:has(> :is(.body, .app-footer) :is(input, textarea):focus) > .app-footer > .tab-bar { display: none; }
+}
