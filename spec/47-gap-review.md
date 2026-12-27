@@ -4,7 +4,8 @@ Status: Approved 2026-12-25 (requirements and defaults from the operator's revie
 **Default** is his to overrule). Slice 1 of the build order (QR-02, QR-03, BK-30, UC-23, UC-24,
 FL-19, MF-22, DH-51) is built in the app and the preview (2026-12-26, tests on the JVM and an
 emulator; phone check pending). Built 2026-12-27, phone check pending: CL-22..CL-26, CG-29, TS-06,
-MN-05, DH-52, NV-17, SEC-14, SEC-15, SEC-18 and the differences 1, 2 and 5 below. The rest is not built. QR-01..QR-17 live in this file; the
+MN-05, DH-52, NV-17, FL-21, MF-23, CF-15, CF-16, SEC-14, SEC-15, SEC-17 (all but the shared image),
+SEC-18 and the differences 1, 2, 4 and 5 below. The rest is not built. QR-01..QR-17 live in this file; the
 other requirements of the round live in the specs that own them and are listed below.
 
 The operator asked on 2026-12-25 for one review of the spec before more building: things the app
@@ -221,7 +222,7 @@ Found while reading. Each is a small fix for the developer; the spec text stands
 3. HC-15 promises **Re-save** on an entry missing from Health Connect; the app shows the words and
    no action (HC-21).
 4. DESIGN.md says sync recovery sits beside the status; the Food log has it in the entry menu
-   (FL-21).
+   (FL-21). *(Fixed 2026-12-27.)*
 5. `app/build.gradle.kts` cites UP-10 for the APK's CPU libraries; that rule is now UP-15.
    *(Fixed 2026-12-27.)*
 

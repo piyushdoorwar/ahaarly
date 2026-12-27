@@ -16,6 +16,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   so an open sheet, typed values and a running reply stay.
 - **A fixed part scrolls where it does not fit** (Meal plan, under 600dp of page height), so small
   phones with the keyboard open reach the text field too.
+- **A changed barcode is not shared by itself** (MF-23); the share line under the label offers it.
+- **A typed nutrient survives an amount chip** (CF-16), as it does when a quantity is typed (CF-03).
+- **Found on the way:** the entry editor compared rounded text with the stored value, so 162.75 kcal
+  (shown as 163) did not change with the quantity and could be saved as 163. Fixed under CF-03.
 - **SEC-18 lists what is ours.** The Health Connect library declares one exported service of its own. It
   is named in the test, not removed, because removing it could not be checked on a phone.
 - Terms impact: none. Architecture impact (ARCH-01): none.
