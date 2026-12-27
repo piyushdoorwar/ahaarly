@@ -83,6 +83,11 @@ internal object BackupCodec {
     private const val FORMAT = "ahaarly-backup"
     const val PROFILE_IMAGE = "profile/photo.jpg"
     private const val MAX_PHOTO_BYTES = 8 * 1024 * 1024
+    // SEC-17: a backup file is untrusted until I confirm it. Past a limit nothing is restored.
+    const val MAX_PHOTOS = 20_000
+    const val MAX_ROWS = 200_000
+    const val MAX_ROW_BYTES = 2 * 1024 * 1024
+    const val TOO_LARGE = "This file is too large to be an Ahaarly backup."
     private val photoName = Regex("[a-zA-Z0-9_-]{1,120}\\.jpg")
     private val factory = JsonFactory()
     private val json = Json { ignoreUnknownKeys = true }
@@ -187,13 +192,18 @@ internal object BackupCodec {
 
     private inline fun <reified T> JsonParser.rows(): List<T> {
         expect(currentToken(), JsonToken.START_ARRAY)
-        return buildList { while (nextToken() != JsonToken.END_ARRAY) add(row<T>()) }
+        return buildList {
+            while (nextToken() != JsonToken.END_ARRAY) {
+                if (size == MAX_ROWS) throw InvalidBackup(TOO_LARGE)
+                add(row<T>())
+            }
+        }
     }
 
     private inline fun <reified T> JsonParser.row(): T {
         expect(currentToken(), JsonToken.START_OBJECT)
         val bytes = ByteArrayOutputStream()
-        factory.createGenerator(bytes).use { it.copyCurrentStructure(this) }
+        factory.createGenerator(LimitedOutput(bytes, MAX_ROW_BYTES, TOO_LARGE)).use { it.copyCurrentStructure(this) }
         return json.decodeFromString(bytes.toString(Charsets.UTF_8.name()))
     }
 
@@ -205,9 +215,10 @@ internal object BackupCodec {
                 val path = currentName()
                 if (!imagePathValid(path) || containsKey(path)) throw InvalidBackup("The backup contains an invalid photo path.")
                 expect(nextToken(), JsonToken.VALUE_STRING)
+                if (size == MAX_PHOTOS) throw InvalidBackup(TOO_LARGE)
                 val file = File.createTempFile("image-", ".jpg", stage)
                 put(path, file)
-                LimitedPhotoOutput(file.outputStream()).use { readBinaryValue(it) }
+                LimitedOutput(file.outputStream(), MAX_PHOTO_BYTES, "The backup contains a photo that is too large.").use { readBinaryValue(it) }
             }
         }
     }
@@ -216,7 +227,7 @@ internal object BackupCodec {
         if (actual != expected) throw InvalidBackup("The backup file is incomplete or invalid.")
     }
 
-    private class LimitedPhotoOutput(output: OutputStream) : FilterOutputStream(output) {
+    private class LimitedOutput(output: OutputStream, private val limit: Int, private val problem: String) : FilterOutputStream(output) {
         private var written = 0
         override fun write(value: Int) {
             checkLength(1)
@@ -230,7 +241,7 @@ internal object BackupCodec {
 
         private fun checkLength(length: Int) {
             written += length
-            if (written > MAX_PHOTO_BYTES) throw InvalidBackup("The backup contains a photo that is too large.")
+            if (written > limit) throw InvalidBackup(problem)
         }
     }
 }

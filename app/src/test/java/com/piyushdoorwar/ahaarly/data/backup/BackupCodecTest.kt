@@ -57,6 +57,20 @@ class BackupCodecTest {
         }
     }
 
+    @Test fun `SEC-17 too many rows, a huge row and too many photos are refused with one plain reason`() {
+        val chat = snapshot().conversations.single()
+        val huge = snapshot().copy(conversations = listOf(chat.copy(title = "x".repeat(BackupCodec.MAX_ROW_BYTES))))
+        val rows = List(BackupCodec.MAX_ROWS + 1) { chat }
+        val photo = temporary.newFile("tiny.jpg").apply { writeBytes(byteArrayOf(1)) }
+        val photos = (0..BackupCodec.MAX_PHOTOS).associate { "2026-12-07/invented-$it.jpg" to photo }
+        listOf(huge, snapshot().copy(conversations = rows), snapshot().copy(images = photos)).forEach { backup ->
+            val problem = assertThrows(InvalidBackup::class.java) {
+                BackupCodec.read(encode(backup).inputStream(), temporary.newFolder())
+            }
+            assertEquals("This file is too large to be an Ahaarly backup.", problem.message)
+        }
+    }
+
     @Test fun `SC-16 backups retain captured source and URL`() {
         val saved = MyFood(name = "Test pack", source = MyFoodSource.WEB_SEARCH,
             sourceUrl = "https://brand.example/product", portion = 100.0, unit = "g")

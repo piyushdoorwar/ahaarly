@@ -1,6 +1,6 @@
 # 40 Security decisions and gaps
 
-Status: Approved 2026-12-20. SEC-14..SEC-21 added 2026-12-25: SEC-14, SEC-15, SEC-17 (photo rules), SEC-18 and SEC-19
+Status: Approved 2026-12-20. SEC-14..SEC-21 added 2026-12-25: SEC-14, SEC-15, SEC-17 (all but the shared image), SEC-18 and SEC-19
 are built, the rest is not built; SEC-13 app lock is Draft (SEC-Q1).
 SEC-01, SEC-03 and SEC-04 built on 2026-12-20; SEC-02 (LT-14) built on 2026-12-22. The operator asked for a
 review of code against the specs for security gaps that were never decided. The review read the
@@ -117,10 +117,11 @@ chat renderer read against this spec and Android's security guidance. Defaults a
   - Built: a photo in a backup is at most 8 MB, its name must be `<date>/<name>.jpg` or the
     profile photo, repeated fields and photos are refused, and nothing is written outside a
     staging folder before I confirm.
-  - Not built (**Defaults**): at most 20,000 photos and 200,000 rows of any kind; one row at most
-    2 MB; free space checked first (QR-02 in [47](47-gap-review.md)); a shared image at most
-    50 MB and 100 megapixels before it is scaled down (DC-11). Past a limit the whole import is
-    refused with "This file is too large to be an Ahaarly backup." and nothing changes.
+  - Built 2026-12-27 (**Defaults**): at most 20,000 photos and 200,000 rows of any kind; one row at
+    most 2 MB; free space checked first (QR-02 in [47](47-gap-review.md)). Past a limit the whole
+    import is refused with "This file is too large to be an Ahaarly backup." and nothing changes.
+  - Not built (comes with sharing in, DC-19): a shared image at most 50 MB and 100 megapixels
+    before it is scaled down (DC-11).
   *(test: a name with `..`, a repeated photo, an oversized photo, too many rows, a huge image)*
 - SEC-18 **The ways into the app are a closed list** (built as a test 2026-12-27). They are: the
   launcher, the Health Connect rationale and usage screens (HC-02), the water reminder's tap
