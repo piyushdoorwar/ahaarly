@@ -595,7 +595,8 @@ fun FoodEditor(
     var name by remember(row) { mutableStateOf(row.name) }
     var brand by remember(row) { mutableStateOf(row.brand.orEmpty()) }
     var packSize by remember(row) { mutableStateOf(row.product_size.orEmpty()) }
-    var quantity by remember(row) { mutableStateOf(com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity, row.unit)) }
+    val openedQuantity = remember(row) { com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity, row.unit) }
+    var quantity by remember(row) { mutableStateOf(openedQuantity) }
     var unit by remember(row) { mutableStateOf(row.unit) }
     var meal by remember(row) { mutableStateOf(item.mealType) }
     var time by remember(row) { mutableStateOf(initialTime) }
@@ -612,7 +613,9 @@ fun FoodEditor(
     }
     val ordered = remember(row) { NutrientCatalog.extras.sortedBy { it.key !in item.nutrients } }
     val zone = ZoneId.systemDefault()
-    val currentQuantity = quantity.nonNegative()?.takeIf { it > 0 }
+    // CF-03: an untouched quantity is the stored one, not its rounded text.
+    val currentQuantity = if (quantity == openedQuantity && row.quantity > 0) row.quantity
+        else quantity.nonNegative()?.takeIf { it > 0 }
     val currentTime = try { LocalTime.parse(time, clockFormat) } catch (_: DateTimeParseException) { null }
     val currentDate = runCatching { LocalDate.parse(date) }.getOrNull()?.takeIf {
         it <= com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone)
@@ -686,9 +689,8 @@ fun FoodEditor(
                     PrimaryButton(enabled = actionReason == null,
                         modifier = Modifier.semantics { actionReason?.let { stateDescription = it } }, onClick = {
                         val newQuantity = requireNotNull(currentQuantity)
-                        val result = scaleValues(item.allValues(), fields.mapNotNull { (key, value) ->
-                            value?.let { key to it }
-                        }.toMap(), item.quantity, newQuantity, scale)
+                        val result = scaleValues(item.allValues(), editedValues(item.allValues(), values, fields),
+                            item.quantity, newQuantity, scale)
                         val newDate = requireNotNull(currentDate)
                         val newTime = if (time == initialTime && date == row.date) item.eatenAt.atOffset(item.eatenAtOffset) else
                             EntryTime.resolve(newDate, currentTime, meal, Instant.now(), zone).toOffsetDateTime()

@@ -10,4 +10,15 @@ class ScalingTest {
         assertEquals(mapOf("kcal" to 150.0, "protein_g" to 9.0), scaleValues(original, edited, 2.0, 3.0, true))
         assertEquals(edited, scaleValues(original, edited, 2.0, 3.0, false))
     }
+
+    @Test fun `CF-03 a value shown rounded still scales and is not saved rounded`() {
+        val original = mapOf("kcal" to 162.75, "protein_g" to 3.27, "fat_g" to 0.0, "carbs_g" to 20.0)
+        val texts = mapOf("kcal" to "163", "protein_g" to "3.3", "fat_g" to "0", "carbs_g" to "25")
+        val values = editedValues(original, texts, texts.mapValues { it.value.toDouble() })
+        assertEquals(mapOf("kcal" to 162.75, "protein_g" to 3.27, "fat_g" to 0.0, "carbs_g" to 25.0), values)
+        assertEquals(mapOf("kcal" to 325.5, "protein_g" to 6.54, "fat_g" to 0.0, "carbs_g" to 25.0),
+            scaleValues(original, values, 1.0, 2.0, true))
+        assertEquals(values, scaleValues(original, values, 1.0, 1.0, true))
+        assertEquals(emptyMap<String, Double>(), editedValues(original, mapOf("kcal" to ""), mapOf("kcal" to null)))
+    }
 }

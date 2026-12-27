@@ -12,7 +12,9 @@ Status: Approved (CF-15..18 whole-card meal, amount chips, repeat and unlikely-n
   listing every catalog nutrient (filled ones first, the rest empty and addable). Numeric
   fields accept decimals and reject negatives.
 - CF-03 Changing quantity offers to scale the macros proportionally ("Scale macros?" toggle,
-  on by default). *(test: scaling)*
+  on by default). A value whose text I did not touch keeps its stored figure, not the rounded
+  one on screen (ND-04): 162.75 kcal shown as 163 becomes 325.5 at twice the quantity.
+  *(test: scaling; a value shown rounded)*
 - CF-04 Each row has Remove. A card totals line updates live.
 - CF-04a **Reliable proposal edits and removal** (approved 2026-12-12; LK-19, CF-02/04/11, DH-12/13). From the card or review sheet, Apply and Remove show immediate local progress, lock fields and duplicate actions, and prevent dismissal during persistence. Keep the opened snapshot and entered values on failure, with an inline retryable error; if the proposal is resolved, removed or changed since opening, explain that it is stale and require reopening rather than overwriting newer data. Compare the original row and unresolved message in the same local transaction as the mutation, including linked hydration and packaged-capture updates. Close only after local commit; review stays available with updated totals (or closes when nothing remains). Do not log, call AI, or write Health Connect for an unconfirmed edit or removal. Existing manual/barcode editors keep their review-only flow. *(tests: stale/missing/resolved rows, feedback transitions, linked transaction, duplicate submission; device acceptance: both editors from both entry points)*
 - CF-05 Buttons: **Review and save** (primary) and **Discard**. Review opens the review
