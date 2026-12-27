@@ -469,9 +469,9 @@ class DayChatRepository internal constructor(
     }
 
     /** SR-02: display only; never added to API content or a completed assistant turn. */
-    suspend fun stopTurn(id: String, partial: String) = db.withTransaction {
+    suspend fun stopTurn(id: String, partial: String, reason: String = ReplyFailure.STOPPED) = db.withTransaction {
         if (dao.message(id)?.awaiting_reply != true) return@withTransaction
-        dao.failReply(id, ReplyFailure.STOPPED)
+        dao.failReply(id, reason)
         dao.clearStoppedReply(id)
         dao.insertAction(ChatActionRow("stopped:$id", id, STOPPED_REPLY, Json.encodeToString(partial), "shown"))
     }

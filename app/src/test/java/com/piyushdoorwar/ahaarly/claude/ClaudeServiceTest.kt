@@ -343,6 +343,68 @@ class ClaudeServiceTest {
         }
     }
 
+    /** CL-26: serves the fixture in pieces, with [between] written while the reply is quiet. */
+    private suspend fun withSlowServer(idleMs: Long, pieces: List<String>, between: (java.io.OutputStream) -> Unit,
+        requests: AtomicInteger = AtomicInteger(), check: suspend (ClaudeService) -> Unit) {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/messages") { exchange ->
+            requests.incrementAndGet()
+            runCatching {
+                exchange.responseHeaders.add("Content-Type", "text/event-stream")
+                exchange.sendResponseHeaders(200, 0)
+                pieces.forEachIndexed { i, piece ->
+                    if (i > 0) between(exchange.responseBody)
+                    exchange.responseBody.write(piece.encodeToByteArray())
+                    exchange.responseBody.flush()
+                }
+                exchange.close()
+            }
+        }
+        server.executor = java.util.concurrent.Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
+        server.start()
+        try {
+            check(ClaudeService(loadTool = { File("src/main/assets/$it.json").readText() }, connect = { token, purpose ->
+                ClaudeService.client(token, purpose, "http://127.0.0.1:${server.address.port}", idleMs = idleMs)
+            }))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    private val hello = listOf(JsonObjectMessage("""{"role":"user","content":"Invented meal"}"""))
+
+    @Test fun `CL-26 a reply that goes silent ends as network, keeps its text and is not sent again`() = runBlocking {
+        val whole = streamFixture()
+        val cut = whole.indexOf("event: content_block_stop")
+        val requests = AtomicInteger()
+        withSlowServer(300, listOf(whole.take(cut), whole.drop(cut)), { Thread.sleep(3_000) }, requests) { service ->
+            val shown = StringBuilder()
+            val error = runCatching {
+                service.reply("fixture", ModelRouting.chat(newPhotos = false), hello, onText = { shown.append(it) })
+            }.exceptionOrNull()
+            requireNotNull(error)
+            assertEquals("network", claudeFailure(error).reason)
+            assertTrue(stalledReply(error))
+            assertEquals("I can estimate that.", shown.toString())
+            assertEquals(1, requests.get())
+        }
+    }
+
+    @Test fun `CL-26 bytes that only keep the connection alive count as arriving`() = runBlocking {
+        val whole = streamFixture()
+        val cut = whole.indexOf("event: content_block_stop")
+        // Quiet for four times the limit, with a keep-alive well inside each limit.
+        withSlowServer(600, listOf(whole.take(cut), whole.drop(cut)), { out ->
+            repeat(12) { Thread.sleep(200); out.write("event: ping\ndata: {\"type\":\"ping\"}\n\n".encodeToByteArray()); out.flush() }
+        }) { service ->
+            assertEquals("tool_use", service.reply("fixture", ModelRouting.chat(newPhotos = false), hello).stopReason)
+        }
+    }
+
+    @Test fun `CL-26 an ordinary failure is not taken for a silent reply`() {
+        assertTrue(!stalledReply(ClaudeCallException(com.piyushdoorwar.ahaarly.core.chat.ModelTier.entries.first(), InterruptedReply())))
+    }
+
     private suspend fun withServer(
         path: String,
         contentType: String = "application/json",

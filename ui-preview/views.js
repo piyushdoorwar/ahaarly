@@ -1017,6 +1017,8 @@ const Ahaarly = (() => {
       m.text && (D.localDoneLine(m) ? node("doneLine", { text: D.localDoneLine(m) })
         : message(m.role, m.text, open("messageActions", { index, editor }))),
       m.unanswered && running !== m && col(
+        // SR-02, CL-26: text already shown stays, muted, when the app ends a stuck reply.
+        m.stoppedText && [t("Stopped", "labelMedium", "muted"), t(m.stoppedText, "bodyLarge", "muted")],
         t(failureCopy[m.failure] || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
         row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
           // LK-91: discarding a failed reply deletes the message and its photos, so it asks first.
@@ -1047,7 +1049,9 @@ const Ahaarly = (() => {
         chip("Save to My Foods", busy ? null : single.labelCapture ? ["saveEntryFood", single.id] : open("foodEditor", { fromLog: single.id }))
     ]);
   }
-  const chatStatus = (busy, problem) => busy ? statusLine("Working on your request…", "running")
+  // CL-26: slow is said after 15 seconds with no text and no named step.
+  const chatStatus = (busy, problem, slow) => busy
+    ? statusLine(slow ? "Still working. This can take a little longer." : "Working on your request…", "running")
     : problem ? col(statusLine(problem, "failed"), button("Open Credits", go("credits"), "text")) : null;
 
   function dashboard(s, ui, opts) {
@@ -1460,7 +1464,7 @@ const Ahaarly = (() => {
             !hasUsableCredits(ui) && button("Redeem voucher", go("credits"), "text"),
             current.date && !ui.composer && !ui.photos?.length && node("structured", { className: "starters col" },
               ["250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal"].map(starter => button(starter, ["starter", starter], "starter", true)))),
-          chatStatus(busy, ui.error)
+          chatStatus(busy, ui.error, ui.busy?.slow)
         ], {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
@@ -1588,7 +1592,7 @@ const Ahaarly = (() => {
             t("Photograph the back of the pack so the nutrition table and barcode are visible.", "bodyMedium", "muted"),
           ui.draft && col(t(ui.draft.name || "New food", "large"), insightAccess(sx,ui.draft,captureOrigin(ui.draft,{saved:!!ui.data.id})), facts(ui.draft), foodChanges(s.foods, ui.draft),
             button("Review draft", busy ? null : open("foodEditor", { draft: true }), "primary", true)),
-          chatStatus(busy, ui.error)
+          chatStatus(busy, ui.error, ui.busy?.slow)
         ], { back, footer: [compose(ui, true, busy)] });
       }
       case "settings": return screen("Settings", [

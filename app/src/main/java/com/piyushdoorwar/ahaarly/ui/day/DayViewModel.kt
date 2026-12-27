@@ -524,13 +524,16 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    override fun stopReply() {
+    override fun stopReply() = endReply(ReplyFailure.STOPPED)
+
+    /** SR-02, CL-26: the same path for my Stop and for the turn limit; never once a commit has begun. */
+    private fun endReply(reason: String) {
         var shouldCancel = false
         _action.update { current ->
             if (!current.canStopReply) current
             else {
                 shouldCancel = true
-                current.stoppingReply()
+                current.stoppingReply(reason)
             }
         }
         if (shouldCancel) actionJob?.cancel()
@@ -683,6 +686,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
                 if (choice == null) consumeComposerDraft(chat.id, draft)
             }
+            val patience = viewModelScope.launch {
+                com.piyushdoorwar.ahaarly.core.chat.ReplyPatience.watch(_action.map { it.turnId == requestId && it.waitingQuietly },
+                    onSlow = { _action.update { if (it.turnId == requestId) it.copy(slow = true) else it } },
+                    onTurnLimit = { if (_action.value.turnId == requestId) endReply(ClaudeErrorReason.INTERRUPTED) })
+            }
+            var stalledPartial: String? = null
             val error = try {
                 val text = StringBuilder()
                 container.chat.complete(chat.id, requestId, sessionToken, settings, now, onText = { chunk ->
@@ -702,13 +711,22 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 failure.httpStatus?.let { container.reportUnauthorizedSession(it, sessionToken) }
                 container.telemetry.recordClaudeError("day_chat", e, failure)
                 if (ReplyFailure.showsDetail(failure.reason)) _failureDetails.update { it + (requestId to claudeError(e)) }
+                if (com.piyushdoorwar.ahaarly.claude.stalledReply(e)) stalledPartial = _action.value.replyText
                 failure.reason
             } finally {
+                patience.cancel()
                 container.requestCreditsRefresh()
             }
             if (error == null) _failureDetails.update { it - requestId }
             if (error != null) {
-                dao.failReply(requestId, error)
+                // CL-26: a reply that went silent keeps the text it had already shown (SR-02).
+                val partial = stalledPartial
+                if (partial != null) container.chat.stopTurn(requestId, partial, error)
+                else {
+                    // Text from an attempt I stopped earlier does not belong to this failure.
+                    dao.clearStoppedReply(requestId)
+                    dao.failReply(requestId, error)
+                }
                 if (ReplyFailure.needsCredits(error)) container.requestInsufficientCreditsPrompt()
             }
             // Spec 14: titling runs on its own and never blocks or fails the chat.
@@ -1422,7 +1440,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 if (stopped.turnId != null && stopped.stoppedPartial != null) {
                     withContext(NonCancellable) {
                         try {
-                            container.chat.stopTurn(stopped.turnId, stopped.stoppedPartial)
+                            container.chat.stopTurn(stopped.turnId, stopped.stoppedPartial, stopped.stopReason)
                         } catch (failure: Exception) {
                             _action.value = ChatAction(error = "Couldn't save the stopped reply. You can retry or discard the message.")
                         }

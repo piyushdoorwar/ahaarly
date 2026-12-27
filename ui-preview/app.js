@@ -1855,6 +1855,9 @@ function simulate(operation, complete, scope = null) {
   if (ui.busy) return;
   ui.busy = { operation, scope };
   const mode = ui.mode;
+  // CL-26: the fixture shortens 15 seconds and 4 minutes so both states can be seen.
+  const stuck = operation === "chat" && mode === "stuck-reply";
+  if (stuck) { const current = ui.busy; setTimeout(() => { if (ui.busy === current) { current.slow = true; draw(); } }, 1500); }
   serviceTimer = setTimeout(() => {
     delete ui.busy;
     complete(mode !== "offline", mode);
@@ -1863,7 +1866,7 @@ function simulate(operation, complete, scope = null) {
     draw();
     if (operation === "chat" && ui.page === "foodChat") scrollToLatest();
     if (ui.modal) focusOverlay();
-  }, mode === "slow-response" ? 2000 : 550);
+  }, stuck ? 4000 : mode === "slow-response" ? 2000 : 550);
 }
 function scrollToLatest() {
   const body = app.querySelector(".body");
@@ -1925,7 +1928,9 @@ function finishReply(messages, message, response) {
 function reply(chat, message) {
   if (!V.hasUsableCredits(ui)) { message.failure = "no_credits"; return; }
   simulate("chat", (online, mode) => {
+    delete message.stoppedText;
     if (!online) { message.failure = "network"; return; }
+    if (mode === "stuck-reply") { message.failure = "interrupted"; message.stoppedText = "Two rotis and a bowl of dal come to"; return; }
     if (mode === "key-rejected") { message.failure = "auth"; return; }
     const hasPhotos = (message.photos || []).length > 0 || Boolean(message.photo);
     if (mode === "claude-follow-up") {
@@ -1953,7 +1958,9 @@ function reply(chat, message) {
 function replyFood(message) {
   if (!V.hasUsableCredits(ui)) { message.failure = "no_credits"; return; }
   simulate("chat", (online, mode) => {
+    delete message.stoppedText;
     if (!online) { message.failure = "network"; return; }
+    if (mode === "stuck-reply") { message.failure = "interrupted"; message.stoppedText = "Two rotis and a bowl of dal come to"; return; }
     if (mode === "key-rejected") { message.failure = "auth"; return; }
     if (mode === "claude-follow-up") {
       addUsage("My Foods", Boolean(message.photos.length));
