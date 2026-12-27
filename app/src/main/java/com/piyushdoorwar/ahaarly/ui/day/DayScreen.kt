@@ -805,6 +805,7 @@ fun DayScreen(
                                                         (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
                                                     onEdit = { openFoodEditor(it) },
                                                     onReview = { reviewing = message.id },
+                                                    onChangeMeal = vm::changeMeal,
                                                     readWithoutAi = message.isQuickReply() || message.isLocalProposalReply(),
                                                     onDiscard = {
                                                         // LK-101: one pending discard at a time; an earlier one commits now.

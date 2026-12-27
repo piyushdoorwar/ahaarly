@@ -11,6 +11,14 @@ class ScalingTest {
         assertEquals(edited, scaleValues(original, edited, 2.0, 3.0, false))
     }
 
+    @Test fun `CF-16 every nutrient scales from the opened values, so 2x and then a half is a half`() {
+        val original = mapOf("kcal" to 162.75, "protein_g" to 4.5, "fat_g" to 0.0, "sodium" to 120.0)
+        val at = { chip: Double -> scaleValues(original, original, 1.5, 1.5 * chip, true) }
+        assertEquals(original.mapValues { it.value * 2 }, at(2.0))
+        assertEquals(original.mapValues { it.value / 2 }, at(0.5))
+        assertEquals(0.0, at(1.5).getValue("fat_g"), 0.0)
+    }
+
     @Test fun `CF-03 a value shown rounded still scales and is not saved rounded`() {
         val original = mapOf("kcal" to 162.75, "protein_g" to 3.27, "fat_g" to 0.0, "carbs_g" to 20.0)
         val texts = mapOf("kcal" to "163", "protein_g" to "3.3", "fat_g" to "0", "carbs_g" to "25")

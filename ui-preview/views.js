@@ -519,6 +519,11 @@ const Ahaarly = (() => {
     return node("card", { className: "proposal-card" }, [
       photo ? row("nowrap proposal-heading", node("mealThumb", { src: photo, size: 32 }), heading) : heading,
       proposal.copiedFrom && row("nowrap copied-from", node("inlineIcon", { name: "copy" }), t("Copied from " + dateLabel(proposal.copiedFrom), "label", "muted")),
+      // CF-15: one meal for every new row; edit rows keep theirs.
+      !stale && !readonly && adds > proposal.drinks.length && (() => {
+        const meals = new Set(proposal.foods.filter(f => !f.before).map(f => f.meal)), meal = meals.size === 1 ? [...meals][0] : "Several meals";
+        return node("cardMeal", { meal, action: busy ? null : open("cardMeal", { message: index }) });
+      })(),
       proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
         !stale && !readonly && fluidLine(proposal, i, index, busy, s),
         f.source !== "my_food" && !f.capture && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food"),
@@ -2225,7 +2230,13 @@ const Ahaarly = (() => {
           for (const [key] of nutrients) if (!(key in draft)) f[key] = scaled[key];
         }
         return modal("Edit item", [field("Name", "name", f.name), field("Food date", "date", f.date, "date"),
-          row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)), toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
+          row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)),
+          // CF-16: always from the amount the editor opened with, so taps never compound.
+          source && D.isPositive(source.amount) && col(node("structured", { className: "row wrap", group: "Amount" }, D.planScales.map(v => {
+            const next = Number((Number(source.amount) * v).toFixed(2));
+            return chip(D.planScaleLabel(v), ["itemAmount", v, next], (draft.chip ?? 1) === v && D.amount(f.amount) === next);
+          })), t(number(f.kcal) + " kcal · " + number(f.p) + " g protein", "bodyMedium", "muted")),
+          toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
           row("split", field("Meal", "meal", f.meal, "select", meals), field("Time", "time", f.time, "time")),
           nutrientFields(f), draft.more && nutrientFields(f, true),
           button(draft.more ? "Hide extra nutrients" : "More nutrients", ["formToggle", "more"], "text"),
@@ -2409,6 +2420,9 @@ const Ahaarly = (() => {
         s.canSeedCatalog !== false && sheetAction("Add to catalog", s.foodSession ? null
           : open("scanner", { origin: "foods", seed: true }, true), "add")
       ], "sheet");
+      // CF-15: the four meals, in the order of a day.
+      case "cardMeal": return modal("Meal for all items", ["Breakfast", "Lunch", "Snack", "Dinner"].map(meal =>
+        sheetAction(meal, ["setCardMeal", meal], mealIcon(meal))), "sheet");
       case "barcodeOptions": {
         const food = s.foods.find(f => f.id === data.id);
         if (!food?.code) return null;

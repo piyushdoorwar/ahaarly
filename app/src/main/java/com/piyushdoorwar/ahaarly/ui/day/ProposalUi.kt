@@ -6,6 +6,11 @@ import com.piyushdoorwar.ahaarly.core.allergen.AllergenFood
 import com.piyushdoorwar.ahaarly.core.allergen.allergenFood
 import com.piyushdoorwar.ahaarly.ui.components.pressFeel
 import com.piyushdoorwar.ahaarly.ui.components.dialogWidth
+import com.piyushdoorwar.ahaarly.core.plan.PlanEdit
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
+import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
+import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
 import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
 import com.piyushdoorwar.ahaarly.ui.components.AllergenSummary
@@ -226,8 +231,10 @@ fun ProposalCard(
     photo: java.io.File? = null,
     entering: Boolean = false,
     fluid: FluidControls? = null,
+    onChangeMeal: ((List<FoodEntry>, MealType) -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
+    var choosingMeal by remember { mutableStateOf(false) }
     // LK-68: a new card grows open from the status line, and its first five rows fade in 30ms apart.
     Surface(
         modifier = Modifier.fillMaxWidth().growOpen(entering), color = colors.surface,
@@ -252,6 +259,29 @@ fun ProposalCard(
                 else -> rows.map { it.foodItem().mealType }.distinct().singleOrNull()?.icon() ?: AppIcons.mealUnknown
             }
             ProposalTableHeader(title, rows.size + drinks.size, icon, photo)
+            // CF-15: one meal for every new row; edit rows keep theirs.
+            val added = rows.filter { originals[it.id] == null }
+            if (onChangeMeal != null && resolution == null && added.isNotEmpty()) {
+                val common = added.map { it.foodItem().mealType }.distinct().singleOrNull()
+                val label = common?.label ?: "Several meals"
+                Row(Modifier.padding(horizontal = AhaarlySpacing.xs).heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Change for all items") { choosingMeal = true }
+                    .semantics(mergeDescendants = true) { contentDescription = "Meal: $label. Change for all items" }
+                    .padding(horizontal = AhaarlySpacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(common?.icon() ?: AppIcons.mealUnknown), null, Modifier.size(20.dp), tint = colors.muted)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                    Icon(painterResource(AppIcons.next), null, Modifier.size(17.dp), tint = colors.muted)
+                }
+                if (choosingMeal) ActionSheet(onDismiss = { choosingMeal = false }, title = "Meal for all items") {
+                    MealType.choices.forEach { type ->
+                        ActionSheetRow(type.label, icon = type.icon()) {
+                            choosingMeal = false
+                            onChangeMeal(added, type)
+                        }
+                    }
+                }
+            }
             if (readWithoutAi) Text("Read without AI", Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
             if (rows.isNotEmpty()) {
@@ -597,6 +627,8 @@ fun FoodEditor(
     var packSize by remember(row) { mutableStateOf(row.product_size.orEmpty()) }
     val openedQuantity = remember(row) { com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity, row.unit) }
     var quantity by remember(row) { mutableStateOf(openedQuantity) }
+    // CF-16: which amount chip set the quantity; typing a quantity clears it.
+    var chip by remember(row) { mutableStateOf<Double?>(1.0) }
     var unit by remember(row) { mutableStateOf(row.unit) }
     var meal by remember(row) { mutableStateOf(item.mealType) }
     var time by remember(row) { mutableStateOf(initialTime) }
@@ -613,9 +645,12 @@ fun FoodEditor(
     }
     val ordered = remember(row) { NutrientCatalog.extras.sortedBy { it.key !in item.nutrients } }
     val zone = ZoneId.systemDefault()
-    // CF-03: an untouched quantity is the stored one, not its rounded text.
-    val currentQuantity = if (quantity == openedQuantity && row.quantity > 0) row.quantity
-        else quantity.nonNegative()?.takeIf { it > 0 }
+    // CF-03, CF-16: an untouched quantity is the stored one and a chip's is exact, not the rounded text.
+    val currentQuantity = when {
+        chip != null && row.quantity > 0 -> row.quantity * requireNotNull(chip)
+        quantity == openedQuantity && row.quantity > 0 -> row.quantity
+        else -> quantity.nonNegative()?.takeIf { it > 0 }
+    }
     val currentTime = try { LocalTime.parse(time, clockFormat) } catch (_: DateTimeParseException) { null }
     val currentDate = runCatching { LocalDate.parse(date) }.getOrNull()?.takeIf {
         it <= com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone)
@@ -645,9 +680,29 @@ fun FoodEditor(
                         max = com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone),
                         enabled = !busy, isError = currentDate == null)
                     Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                        OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Quantity") }, enabled = !busy,
+                        OutlinedTextField(quantity, { quantity = it; chip = null }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Quantity") }, enabled = !busy,
                             isError = currentQuantity == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                         OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
+                    }
+                    if (!creating && row.quantity > 0) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                            PlanEdit.scales.forEach { option ->
+                                AhaarlyFilterChip(selected = chip == option, enabled = !busy, onClick = {
+                                    // Always from the amount the editor opened with, so taps never compound.
+                                    quantity = if (option == 1.0) openedQuantity
+                                        else com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity * option, row.unit)
+                                    scale = true
+                                    chip = option
+                                }, label = { ChipLabel(PlanEdit.scaleLabel(option)) })
+                            }
+                        }
+                        val shown = currentQuantity?.let {
+                            scaleValues(item.allValues(), editedValues(item.allValues(), values, fields), item.quantity, it, scale)
+                        }
+                        val kcal = shown?.get("kcal")
+                        val protein = shown?.get("protein_g")
+                        if (kcal != null && protein != null) Text("${d(kcal, "kcal")} kcal · ${d(protein, "g")} g protein",
+                            style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.muted)
                     }
                     // LK-83: one toggle target with its label.
                     if (!creating) com.piyushdoorwar.ahaarly.ui.components.SwitchRow("Scale nutrients with quantity", scale,

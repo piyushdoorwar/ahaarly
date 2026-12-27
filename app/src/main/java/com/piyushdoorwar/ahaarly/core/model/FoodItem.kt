@@ -12,6 +12,9 @@ enum class MealType(val key: String, val label: String) {
 
     companion object {
         fun fromKey(key: String?): MealType = entries.firstOrNull { it.key == key } ?: UNKNOWN
+
+        /** CF-15: the meals offered for a whole card, in the order of a day. */
+        val choices = listOf(BREAKFAST, LUNCH, SNACK, DINNER)
     }
 }
 

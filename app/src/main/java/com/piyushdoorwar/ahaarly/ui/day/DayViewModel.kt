@@ -791,6 +791,17 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             }
         }
 
+    /** CF-15: every new row of the card in one transaction, or none; times and values stay. */
+    internal fun changeMeal(rows: List<FoodEntry>, meal: com.piyushdoorwar.ahaarly.core.model.MealType) {
+        if (rows.all { it.meal_type == meal.key }) return
+        mutateProposal(ProposalEditOperation.APPLY, {}, { showError(it.message) }) {
+            container.drinks.changeProposalMeal(rows, meal.key, System.currentTimeMillis())
+            rows.first().proposal_message_id?.let { dao.message(it) }?.takeIf { it.ai_model != null }?.let {
+                container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model)
+            }
+        }
+    }
+
     internal fun removeItem(original: FoodEntry, onSaved: () -> Unit, onFailed: (ProposalEditFailure) -> Unit) =
         mutateProposal(ProposalEditOperation.REMOVE, onSaved, onFailed) {
             container.drinks.editProposalFood(original, null) { dao.removeProposalItem(original.id) }

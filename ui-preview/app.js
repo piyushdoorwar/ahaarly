@@ -1052,6 +1052,8 @@ function block(d) {
     case "nutrientLine": return add(el("div", "facts-nutrient" + (d.indented ? " indented" : "") + (d.separateValue ? " separate-value" : "")), [
       el("span", "nutrient-name", d.label), el("span", "", d.value)
     ]);
+    case "cardMeal": return act("card-meal", "Meal: " + d.meal + ". Change for all items", d.action, [
+      labelIcon(V.mealIcon(d.meal)), el("span", "t bodyMedium", d.meal), labelIcon("next")]);
     case "proposal": return withRow(act("look proposal-edit", "Edit " + d.food.name, d.action, [
       add(el("div", "row between"), [
         add(el("span", "row nowrap"), [V.foodSourceIcon(d.food) && labelIcon(V.foodSourceIcon(d.food)), el("strong", "bodyMedium", d.food.name)]),
@@ -3162,6 +3164,13 @@ function dispatch(action) {
       close(); break;
     }
     case "form": draft[a] = b; break;
+    case "itemAmount": draft.amount = String(b); draft.chip = a; draft.scale = true; break;
+    case "setCardMeal": {
+      const card = proposalAt(day(), data.message);
+      if (!card || ui.busy) break;
+      card.foods.filter(food => !food.before).forEach(food => { food.meal = a; });
+      close(); break;
+    }
     case "formToggle":
       draft[a] = !(draft[a] ?? (a === "scale" || (a==="add"&&m.id==="packaged"&&V.packagedSaveDefault(state.settings))));
       break;
@@ -3475,7 +3484,7 @@ function dispatch(action) {
       if (blocked) { notify(blocked); break; }
       const scaled = changed.scale === false ? old : scaleFood(old, amount(changed.amount), changed.unit);
       if (!setNutrients(changed, scaled, draft)) break;
-      delete changed.more;
+      delete changed.more; delete changed.chip;
       changed.amount = amount(changed.amount);
       const finalReason = V.entryEditReason(changed);
       if (finalReason) { notify(finalReason); break; }

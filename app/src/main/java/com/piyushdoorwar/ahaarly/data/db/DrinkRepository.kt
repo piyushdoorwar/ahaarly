@@ -217,21 +217,34 @@ class DrinkRepository internal constructor(
     /** CF-04a: only the opened pending snapshot may be changed; never sync a proposal. */
     internal suspend fun editProposalFood(original: FoodEntry, updated: FoodEntry?,
         commitFood: suspend () -> Unit) = mutex.withLock {
+        database.withTransaction { editOneProposalFood(original, updated, commitFood) }
+    }
+
+    /** CF-15: the same edit for every row in one transaction; one stale row leaves them all as they were. */
+    internal suspend fun changeProposalMeal(rows: List<FoodEntry>, meal: String, now: Long) = mutex.withLock {
         database.withTransaction {
-            val day = database.dayDao()
-            requireCurrentProposal(original, day.entry(original.id), original.proposal_message_id?.let { day.message(it) })
-            val linked = dao.linked(original.id)
-            if (linked != null && (linked.status != DRINK_PROPOSED || linked.proposalMessageId != original.proposal_message_id))
-                throw StaleProposalEdit()
-            if (updated != null) {
-                check(updated.id == original.id && updated.status == "proposed" &&
-                    updated.proposal_message_id == original.proposal_message_id)
-                val revised = linked?.withFoodEdit(original, updated)
-                if (linked != null && revised != null && revised != linked)
-                    dao.update(editedDrink(linked, revised, false))
-            } else if (linked != null) dao.delete(linked.id)
-            commitFood()
+            rows.filter { it.edit_snapshot == null && it.meal_type != meal }.forEach { original ->
+                editOneProposalFood(original, original.copy(meal_type = meal)) {
+                    database.dayDao().updateEntries(listOf(original.copy(meal_type = meal, updated_at = now)))
+                }
+            }
         }
+    }
+
+    private suspend fun editOneProposalFood(original: FoodEntry, updated: FoodEntry?, commitFood: suspend () -> Unit) {
+        val day = database.dayDao()
+        requireCurrentProposal(original, day.entry(original.id), original.proposal_message_id?.let { day.message(it) })
+        val linked = dao.linked(original.id)
+        if (linked != null && (linked.status != DRINK_PROPOSED || linked.proposalMessageId != original.proposal_message_id))
+            throw StaleProposalEdit()
+        if (updated != null) {
+            check(updated.id == original.id && updated.status == "proposed" &&
+                updated.proposal_message_id == original.proposal_message_id)
+            val revised = linked?.withFoodEdit(original, updated)
+            if (linked != null && revised != null && revised != linked)
+                dao.update(editedDrink(linked, revised, false))
+        } else if (linked != null) dao.delete(linked.id)
+        commitFood()
     }
 
     suspend fun updateProposalDrink(original: DrinkEntry, updated: DrinkEntry) = mutex.withLock {
