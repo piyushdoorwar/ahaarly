@@ -21,6 +21,10 @@ internal object BarcodeNudges {
         if (food.barcode != null || alreadyUsed || canonicalBarcode(code) != code) null
         else food.copy(barcode = code)
 
+    /** MF-23: another code for a food that has one. Every other field stays. */
+    fun change(food: MyFood, code: String): MyFood? =
+        if (food.barcode == null || canonicalBarcode(code) != code) null else food.copy(barcode = code)
+
     fun eligible(food: MyFood, fromDayChat: Boolean, dismissed: Set<String>, saved: List<MyFood>): Boolean {
         if (food.barcode != null || (if (fromDayChat)
                 food.brand.isNullOrBlank() || food.size.isNullOrBlank()

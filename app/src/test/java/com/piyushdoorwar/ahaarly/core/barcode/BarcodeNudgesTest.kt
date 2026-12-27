@@ -34,6 +34,10 @@ class BarcodeNudgesTest {
         assertNull(BarcodeNudges.attach(food, code, true))
         assertNull(BarcodeNudges.attach(food, "invalid", false))
         assertNull(BarcodeNudges.attach(attached, code, false))
+        // MF-23: change needs a food that has a code, and keeps every other field.
+        assertNull(BarcodeNudges.change(food, code))
+        assertNull(BarcodeNudges.change(attached, "invalid"))
+        assertEquals(attached, BarcodeNudges.change(attached.copy(barcode = "00000000000000"), code))
         assertNull(CatalogDraftSubmission.fromLabel(attached, code, LabelBarcodeMatch.MISMATCH, "fixture"))
         assertNull(CatalogDraftSubmission.fromLabel(attached.copy(source = MyFoodSource.AI_ESTIMATE),
             code, LabelBarcodeMatch.MATCHED, "fixture"))

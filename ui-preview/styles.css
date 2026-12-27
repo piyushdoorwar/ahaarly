@@ -291,7 +291,7 @@
 .food-detail-heading { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
 .food-detail-intro { display: grid; flex: 1 1 8.5rem; min-width: 0; gap: 4px; }
 .food-barcode { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
-.food-barcode .col { gap: 2px; }
+.barcode-number { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; min-height: 48px; padding: 0 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; }
 .barcode-label { gap: 4px; color: var(--muted); }
 .barcode-label .icon { width: 16px; height: 16px; }
 .barcode-value { font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }

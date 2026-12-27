@@ -583,6 +583,25 @@ const Ahaarly = (() => {
     state.foods.splice(at, 0, food);
     return "";
   }
+  // MF-23: the barcode alone changes or goes; nutrition, past entries and the catalog stay. Returns a problem or "".
+  function changeFoodBarcode(state, id, code) {
+    const food = state.foods.find(f => f.id === id), canonical = D.canonicalBarcode(code);
+    if (!food || !canonical) return "Enter a valid 8, 12, 13 or 14 digit barcode.";
+    if (state.foods.some(f => f.id !== id && D.canonicalBarcode(f.code) === canonical)) return "This barcode is already on another saved food.";
+    if (D.canonicalBarcode(food.code) !== canonical) { food.code = canonical; delete food.catalogShare; }
+    return "";
+  }
+  function removeFoodBarcode(state, id) {
+    const food = state.foods.find(f => f.id === id), { code, catalogShare } = food;
+    delete food.code; delete food.catalogShare;
+    return () => {
+      const now = state.foods.find(f => f.id === id);
+      if (!now || now.code || state.foods.some(f => f.code === code)) return "Couldn't undo. This barcode is on another food now.";
+      now.code = code;
+      if (catalogShare) now.catalogShare = catalogShare;
+      return "";
+    };
+  }
   // BK-16a / DS-18: browser-only account-bound destructive action fixtures.
   function driveActionFeedback(state, modal, busy = false) {
     const deleting = modal?.id === "deleteDrive";
@@ -1601,8 +1620,7 @@ const Ahaarly = (() => {
               f.aliases && t("Also called " + f.aliases, "bodyMedium", "muted")
             ]),
             f.code && node("structured", { className: "food-barcode" }, [
-              col(row("barcode-label", glyph("packaged-food"), t("Barcode", "label", "muted")),
-                t(f.code, "barcode-value")),
+              node("barcodeNumber", { code: f.code, action: ui.busy ? null : open("barcodeOptions", { id: f.id }) }),
               icon("refresh", "Re-check catalog", ui.busy ? null : ["recheckBarcode", f.id], true)
             ])
           ]),
@@ -2315,6 +2333,12 @@ const Ahaarly = (() => {
           data.unavailable && manual,
           row("end", cancel(), !blocked && !data.missing && button("Try again", ["lookup"]))
         ]);
+        if (data.changeId) return modal("Change barcode", [
+          field("Barcode number", "code", draft.code ?? data.code ?? "", "numeric"),
+          button("Scan barcode", ["barcodeRescan"], "text"),
+          data.problem && t(data.problem, "bodyMedium", "warning"),
+          node("drinkProposalFooter", {...barcodeEntryFooter(draft.code ?? data.code), label: "Confirm barcode", action: ["lookup"]})
+        ]);
         return modal("Type or scan a barcode", [
           update,
           field("Barcode number", "code", draft.code ?? data.code ?? "", "numeric"),
@@ -2385,6 +2409,15 @@ const Ahaarly = (() => {
         s.canSeedCatalog !== false && sheetAction("Add to catalog", s.foodSession ? null
           : open("scanner", { origin: "foods", seed: true }, true), "add")
       ], "sheet");
+      case "barcodeOptions": {
+        const food = s.foods.find(f => f.id === data.id);
+        if (!food?.code) return null;
+        return modal("Barcode " + food.code, [
+          sheetAction("Re-check catalog", ui.busy ? null : ["recheckBarcode", food.id]),
+          sheetAction("Change barcode", open("scanner", { origin: "foods", changeId: food.id }, true)),
+          sheetAction("Remove barcode", ["removeFoodBarcode", food.id], "", { danger: true })
+        ], "sheet");
+      }
       case "scanner": return modal("Scan barcode", [
         node("viewfinder"), button("Scan sample barcode", ["scanSample"], "primary", true),
         row("capture-actions", button("Type barcode number", open("barcode", data, true), "text"),
@@ -2747,7 +2780,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, undoDeletedFood, number, chatStatus, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, undoDeletedFood, changeFoodBarcode, removeFoodBarcode, number, chatStatus, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

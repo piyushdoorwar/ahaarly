@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.core.model.FoodItem
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
@@ -156,6 +157,33 @@ class UndoRemovalTest {
         foods.save(food.copy(name = "Another bar"), "other")
         assertFalse(foods.undoDelete(deleted))
         assertEquals(listOf("other"), dao.foods().map { it.id })
+        assertEquals(emptyList<String>(), health.calls)
+    }
+
+    @Test fun `MF-23 a barcode is changed or removed alone, and undo puts only the barcode back`() = runBlocking {
+        val foods = MyFoodRepository(db)
+        val food = MyFood(name = "Invented bar", brand = "Example", portion = 40.0, unit = "g", barcode = "01234567890128",
+            aliases = listOf("bar"), nutrients = NutrientCatalog.required.associate { it.key to 1.0 })
+        foods.save(food, "bar")
+        db.myFoodCatalog().put(MyFoodCatalogReceipt("bar", "op", "owner", "{}", 1, "submitted"))
+        val receipt = db.myFoodCatalog().get("bar")
+        val saved = FoodReference("bar", food)
+        assertNull(foods.removeBarcode(saved.copy(food = food.copy(name = "Stale"))))
+        val removed = requireNotNull(foods.removeBarcode(saved))
+        assertEquals(food.copy(barcode = null), foods.snapshot().single().food)
+        assertTrue(foods.undoRemoveBarcode(removed))
+        assertEquals(food, foods.snapshot().single().food)
+        assertEquals(receipt, db.myFoodCatalog().get("bar"))
+
+        // An edit made while Undo waits stays; a barcode saved elsewhere meanwhile is not taken back.
+        val again = requireNotNull(foods.removeBarcode(saved))
+        foods.save(food.copy(barcode = null, size = "40 g"), "bar")
+        assertTrue(foods.undoRemoveBarcode(again))
+        assertEquals(food.copy(size = "40 g"), foods.snapshot().single().food)
+        val last = requireNotNull(foods.removeBarcode(FoodReference("bar", food.copy(size = "40 g"))))
+        foods.save(food.copy(name = "Another bar"), "other")
+        assertFalse(foods.undoRemoveBarcode(last))
+        assertNull(foods.snapshot().single { it.id == "bar" }.food.barcode)
         assertEquals(emptyList<String>(), health.calls)
     }
 

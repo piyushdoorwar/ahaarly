@@ -104,6 +104,27 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
         true
     }
 
+    /** MF-23: takes the barcode off and returns what puts it back. Null when the food changed meanwhile. */
+    internal suspend fun removeBarcode(ref: FoodReference): DeletedFood? = database.withTransaction {
+        val row = dao.foods().firstOrNull { it.id == ref.id } ?: return@withTransaction null
+        val food = row.reference().food
+        if (food != ref.food || food.barcode == null) return@withTransaction null
+        val receipt = database.myFoodCatalog().get(ref.id)
+        save(food.copy(barcode = null), ref.id)
+        DeletedFood(row, receipt)
+    }
+
+    /** MF-23: only the barcode comes back; an edit made meanwhile stays. */
+    internal suspend fun undoRemoveBarcode(removed: DeletedFood): Boolean = database.withTransaction {
+        val before = removed.row.reference().food
+        val code = before.barcode ?: return@withTransaction false
+        val current = snapshot().firstOrNull { it.id == removed.row.id }?.food ?: return@withTransaction false
+        if (current.barcode != null || findByBarcode(code) != null) return@withTransaction false
+        save(current.copy(barcode = code), removed.row.id)
+        if (current.copy(barcode = code) == before) removed.receipt?.let { database.myFoodCatalog().put(it) }
+        true
+    }
+
     internal suspend fun queueReviewedProduct(ref: FoodReference, owner: String,
         draft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission): Boolean = database.withTransaction {
         if (snapshot().firstOrNull { it.id == ref.id }?.food != ref.food || !draft.matchesSavedFood(ref.food))

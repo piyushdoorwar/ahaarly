@@ -8,7 +8,11 @@ import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,6 +84,7 @@ internal fun FoodDetailPage(
     screenActive: Boolean = true,
     catalogStatus: String? = null,
     onShareCatalog: (() -> Unit)? = null,
+    onBarcode: (() -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     val food = ref.food
@@ -87,6 +92,7 @@ internal fun FoodDetailPage(
     val deleteOpener = remember(ref.id) { FocusRequester() }
     val barcodeOpener = remember(ref.id) { FocusRequester() }
     val recheckOpener = remember(ref.id) { FocusRequester() }
+    val numberOpener = remember(ref.id) { FocusRequester() }
     val nudgeOpener = remember(ref.id) { FocusRequester() }
     val updateOpener = remember(ref.id) { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
@@ -114,7 +120,9 @@ internal fun FoodDetailPage(
         ) {
             FoodIdentity(food, onRecheck?.let { action ->
                 { modalFocus.capture(recheckOpener, editOpener); action() }
-            }, Modifier.focusRequester(recheckOpener))
+            }, Modifier.focusRequester(recheckOpener), onBarcode?.let { action ->
+                { modalFocus.capture(numberOpener, editOpener); action() }
+            }, Modifier.focusRequester(numberOpener))
             // AW-12, AW-15: the saved food's own page warns too.
             val allergens = AllergenCheck.check(LocalFoodPreferences.current, food.asAllergenFood())
             AllergenLines(allergens, food.name.orEmpty())
@@ -155,7 +163,8 @@ private fun SavedCatalogContribution(food: MyFood, state: String?, onShare: (() 
 }
 
 @Composable
-private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?, recheckModifier: Modifier = Modifier) {
+private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?, recheckModifier: Modifier = Modifier,
+    onBarcode: (() -> Unit)? = null, barcodeModifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
     val details: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
@@ -192,12 +201,12 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?, recheckModifier
         if (maxWidth >= 300.dp * fontScale) {
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 Box(Modifier.weight(1f)) { details() }
-                LinkedBarcode(barcode, onRecheck, recheckModifier)
+                LinkedBarcode(barcode, onRecheck, recheckModifier, onBarcode, barcodeModifier)
             }
         } else {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 details()
-                Box(Modifier.align(Alignment.End)) { LinkedBarcode(barcode, onRecheck, recheckModifier) }
+                Box(Modifier.align(Alignment.End)) { LinkedBarcode(barcode, onRecheck, recheckModifier, onBarcode, barcodeModifier) }
             }
         }
     }
@@ -205,11 +214,15 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?, recheckModifier
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit, modifier: Modifier = Modifier) {
+private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit, modifier: Modifier = Modifier,
+    onBarcode: (() -> Unit)? = null, barcodeModifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
     val label = "Re-check catalog"
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column {
+        // MF-23: the number opens what can be done with it.
+        Column(if (onBarcode == null) Modifier else barcodeModifier.clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = "Barcode options", role = Role.Button, onClick = onBarcode)
+            .heightIn(min = 48.dp).padding(horizontal = AhaarlySpacing.xs), verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 Icon(painterResource(AppIcons.packagedFood), null, Modifier.size(16.dp), tint = colors.muted)
                 Text("Barcode", color = colors.muted, style = MaterialTheme.typography.labelMedium)

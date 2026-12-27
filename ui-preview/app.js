@@ -1026,6 +1026,11 @@ function block(d) {
       }
       return d.action ? act("look", "Open photo", d.action, [image]) : image;
     }
+    // MF-23: the number opens Re-check catalog, Change barcode and Remove barcode.
+    case "barcodeNumber": return act("barcode-number", "Barcode " + d.code + ", options", d.action, [
+      add(el("span", "row barcode-label"), [labelIcon("packaged-food"), el("span", "t label muted", "Barcode")]),
+      el("span", "t barcode-value", d.code)
+    ]);
     case "foodHeading": return add(el("h1", "t food-title row nowrap"), [foodTile(d.label), el("span", "", d.label)]);
     case "insightPill": return add(el("span","insight-pill "+d.kind),[d.kind==="warning"?labelIcon("info"):d.kind==="positive"?labelIcon("check"):labelIcon("info"),el("span","",d.label)]);
     case "labelInsightAccess": { const n=add(el("div","insight-access"),children());n.dataset.insightAccess="";n.hidden=!!d.hidden;return n; }
@@ -2435,6 +2440,13 @@ function lookup(input, data) {
     open("barcode", { ...data, code: input, problem: "Enter a valid 8, 12, 13 or 14 digit barcode." }, true);
     return;
   }
+  if (data.changeId) {
+    // MF-23: linked on this phone only; no catalog request and nothing shared.
+    const problem = V.changeFoodBarcode(state, data.changeId, code);
+    if (problem) open("barcode", { ...data, code: input, problem }, true);
+    else { close(); notify("Barcode changed"); }
+    return;
+  }
   const saved = state.foods.find(f => canonicalBarcode(f.code) === code);
   if (saved && !data.recheck && !data.seed) {
     if (data.origin === "foods") go("foodDetail", { id: saved.id, barcodeMatch: true });
@@ -3617,6 +3629,14 @@ function dispatch(action) {
     case "recheckBarcode": {
       const food = state.foods.find(f => f.id === a);
       if (food?.code && !ui.busy) lookup(food.code, { origin: "foods", recheck: true, savedId: a, linked: true });
+      break;
+    }
+    case "removeFoodBarcode": {
+      const food = state.foods.find(f => f.id === a);
+      if (!food?.code || ui.busy) break;
+      const undo = V.removeFoodBarcode(state, a);
+      close();
+      waitWithUndo("Removed the barcode from " + food.name, { undo });
       break;
     }
     case "barcodeRescan":

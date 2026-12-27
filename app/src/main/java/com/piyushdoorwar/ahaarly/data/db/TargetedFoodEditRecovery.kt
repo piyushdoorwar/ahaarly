@@ -28,6 +28,12 @@ internal class TargetedFoodEditRecovery(
         return submit(ref, desired)
     }
 
+    /** MF-23: the same protected edit for a food that already has a barcode. */
+    suspend fun changeBarcode(ref: FoodReference, code: String): SavedFoodEditResult {
+        val desired = BarcodeNudges.change(ref.food, code) ?: return SavedFoodEditResult.CONFLICT
+        return submit(ref, desired)
+    }
+
     suspend fun equivalent(ref: FoodReference, edited: MyFood, measure: ServingMeasure): SavedFoodEditResult {
         val desired = ref.food.copy(equivalent_amount = edited.equivalent_amount, equivalent_unit = edited.equivalent_unit)
         if (!desired.supportsEquivalent(measure)) return SavedFoodEditResult.CONFLICT

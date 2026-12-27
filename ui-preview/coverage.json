@@ -177,6 +177,7 @@
       "webSearchFixture",
       "webProductReview",
       "barcodeActions",
+      "barcodeOptions",
       "scanner",
       "packaged",
       "foodSaveRecovery",

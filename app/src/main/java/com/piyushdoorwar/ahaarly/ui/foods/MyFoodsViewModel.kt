@@ -170,6 +170,44 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    /** MF-23: nothing is shared by a change; the food's status line offers that. */
+    internal fun changeSavedBarcode(ref: FoodReference, code: String, done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val result = container.telemetry.observeSavedFoodEdit { targetedEdits.changeBarcode(ref, code) }
+                when (result) {
+                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED ->
+                        container.savedFoodFeedback.committed(edit = true)
+                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.ALREADY_MATCHES ->
+                        container.messages.show("Barcode already matches.")
+                    com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT -> Unit
+                }
+                done(result != com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT)
+            }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { done(false) }
+        }
+    }
+
+    /** MF-23: acts at once; Undo puts the same barcode back. */
+    internal fun removeSavedBarcode(ref: FoodReference) {
+        viewModelScope.launch {
+            val removed = try { repository.removeBarcode(ref) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+            if (removed == null) {
+                container.messages.show("Couldn't remove the barcode. Try again.")
+                return@launch
+            }
+            container.messages.show(AppMessage("Removed the barcode from ${removed.name ?: ref.food.label}", "Undo", onAction = {
+                container.launch {
+                    if (!repository.undoRemoveBarcode(removed))
+                        container.messages.show("Couldn't undo. This barcode is on another food now.")
+                }
+            }))
+        }
+    }
+
     internal fun attachDraftBarcode(expected: MyFood, code: String, done: (Boolean) -> Unit) {
         val snapshot = _session.value
         if (snapshot.action.busy || snapshot.food != expected || !snapshot.hasProposal) return done(false)

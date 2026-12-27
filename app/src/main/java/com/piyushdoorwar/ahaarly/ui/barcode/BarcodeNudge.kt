@@ -48,7 +48,7 @@ internal fun BarcodeNudgeLine(label: String, enabled: Boolean, onScan: () -> Uni
 @Composable
 internal fun BarcodeAssociationSheet(label: String, onClose: () -> Unit,
     onConfirm: (String, (Boolean) -> Unit) -> Unit,
-    startScanning: Boolean = true) {
+    startScanning: Boolean = true, change: Boolean = false) {
     var scanning by rememberSaveable { mutableStateOf(startScanning) }
     var input by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +62,7 @@ internal fun BarcodeAssociationSheet(label: String, onClose: () -> Unit,
     val code = canonicalBarcode(input)
     val entryIssue = barcodeEntryIssue(input)
     BackHandler(enabled = busy) {}
-    AlertDialog(onDismissRequest = { if (!busy) onClose() }, title = { Text("Attach barcode") },
+    AlertDialog(onDismissRequest = { if (!busy) onClose() }, title = { Text(if (change) "Change barcode" else "Attach barcode") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("Confirm that this barcode belongs to " + label + ". Existing nutrition values will not change.")
@@ -77,7 +77,7 @@ internal fun BarcodeAssociationSheet(label: String, onClose: () -> Unit,
                         { Text(entryIssue, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     } else null)
                 TextButton(enabled = !busy, onClick = { scanning = true }) { Text("Scan again") }
-                if (error) Text("Couldn't attach this barcode. It may already belong to another saved food, or the food changed.",
+                if (error) Text("Couldn't ${if (change) "change to" else "attach"} this barcode. It may already belong to another saved food, or the food changed.",
                     color = LocalAhaarlyColors.current.warning)
             }
         }, confirmButton = {

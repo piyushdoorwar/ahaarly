@@ -143,6 +143,9 @@ fun MyFoodsScreen(
     }
     var barcodeOpen by remember { mutableStateOf(false) }
     var attachBarcodeTo by remember { mutableStateOf<FoodReference?>(null) }
+    // MF-23: the saved barcode's own sheet, and the food whose barcode is being changed.
+    var barcodeOf by remember { mutableStateOf<FoodReference?>(null) }
+    var changeBarcodeOf by remember { mutableStateOf<FoodReference?>(null) }
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
     var barcodeActions by rememberSaveable { mutableStateOf(false) }
     // LK-100: + offers Describe with AI and Enter manually.
@@ -191,7 +194,8 @@ fun MyFoodsScreen(
         catalogStatus = catalogReceipts.firstOrNull { it.foodId == selected.id }?.state,
         onShareCatalog = if (vm.canReviewSavedCatalog(selected.food)) ({ vm.shareReviewedSavedFood(selected) }) else null,
         screenActive = active,
-        modalActive = edit || barcodeOpen || match != null || attachBarcodeTo != null || deletion != null || storing,
+        modalActive = edit || barcodeOpen || match != null || attachBarcodeTo != null ||
+            barcodeOf != null || changeBarcodeOf != null || deletion != null || storing,
         // LT-12a: a web-found food is shared once it has a barcode, so it can be given one here.
         onAddBarcode = if (selected.food.barcode == null &&
             selected.food.source in setOf(MyFoodSource.LABEL_PHOTO, MyFoodSource.WEB_SEARCH)) {
@@ -203,6 +207,7 @@ fun MyFoodsScreen(
         onRecheck = if (selected.food.barcode != null) {
             { recheck = selected; barcodeOpen = true }
         } else null,
+        onBarcode = if (selected.food.barcode != null) ({ barcodeOf = selected }) else null,
     )
     }
     } else if (displayedId == null) Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -383,6 +388,27 @@ fun MyFoodsScreen(
                 if (attached) attachBarcodeTo = null
                 done(attached)
             } })
+    }
+    barcodeOf?.let { ref ->
+        ActionSheet(onDismiss = { barcodeOf = null }, title = "Barcode ${ref.food.barcode.orEmpty()}") {
+            ActionSheetRow("Re-check catalog", icon = AppIcons.refresh) {
+                barcodeOf = null
+                recheck = ref
+                barcodeOpen = true
+            }
+            ActionSheetRow("Change barcode", icon = AppIcons.packagedFood) { barcodeOf = null; changeBarcodeOf = ref }
+            ActionSheetRow("Remove barcode", danger = true, icon = AppIcons.delete) {
+                barcodeOf = null
+                vm.removeSavedBarcode(ref)
+            }
+        }
+    }
+    changeBarcodeOf?.let { ref ->
+        BarcodeAssociationSheet(ref.food.label, onClose = { changeBarcodeOf = null },
+            onConfirm = { code, done -> vm.changeSavedBarcode(ref, code) { changed ->
+                if (changed) changeBarcodeOf = null
+                done(changed)
+            } }, change = true)
     }
     if (barcodeOpen) BarcodeLookup(
         updates = updates,
