@@ -3,7 +3,8 @@
 Status: Approved 2026-12-25 (requirements and defaults from the operator's review request; every
 **Default** is his to overrule). Slice 1 of the build order (QR-02, QR-03, BK-30, UC-23, UC-24,
 FL-19, MF-22, DH-51) is built in the app and the preview (2026-12-26, tests on the JVM and an
-emulator; phone check pending); nothing else here is built. QR-01..QR-17 live in this file; the
+emulator; phone check pending). Built 2026-12-27, phone check pending: CL-22..CL-26, CG-29, TS-06,
+MN-05, DH-52, NV-17, SEC-14, SEC-15, SEC-18 and the differences 1, 2 and 5 below. The rest is not built. QR-01..QR-17 live in this file; the
 other requirements of the round live in the specs that own them and are listed below.
 
 The operator asked on 2026-12-25 for one review of the spec before more building: things the app
@@ -214,13 +215,15 @@ Ahaarly's own **Defaults** and have not been measured; QR-17's first run may mov
 Found while reading. Each is a small fix for the developer; the spec text stands.
 
 1. The chat prompt still tells Claude to write "Hydration was not counted because no amount was
-   given." DH-35a (2026-12-21) moved that note to the app, so it can appear twice.
+   given." DH-35a (2026-12-21) moved that note to the app, so it can appear twice. *(Fixed 2026-12-27.)*
 2. The drink sheet refuses a decimal comma (DH-52); ST-20 says every amount field accepts it.
+   *(Fixed 2026-12-27.)*
 3. HC-15 promises **Re-save** on an entry missing from Health Connect; the app shows the words and
    no action (HC-21).
 4. DESIGN.md says sync recovery sits beside the status; the Food log has it in the entry menu
    (FL-21).
 5. `app/build.gradle.kts` cites UP-10 for the APK's CPU libraries; that rule is now UP-15.
+   *(Fixed 2026-12-27.)*
 
 ## Suggested build order
 

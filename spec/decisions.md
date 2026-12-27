@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-27 Gap round: the items the Play release needs, and what was settled while building them
+
+- **Order.** The operator asked for the most important items first while the app goes into Play review,
+  so the answers on health and distress (CL-22..CL-25) came before the rest of slice 2, then slow
+  replies (CL-26), the low-goal line (CG-29), window sizes (NV-17), past days (MN-05, TS-06) and
+  the first security items (SEC-14, SEC-15, SEC-18).
+- **The Food log tab always shows today** (NV-05). It used to come back to a day opened from
+  somewhere else, and that page has no date control to leave the day with, so TS-06 would have
+  left people on an old day. Alternative: a **Today** button on the page; rejected because FL-02
+  gives the log no date control.
+- **Turning the phone no longer restarts the screen** (NV-17): the app handles the size change itself,
+  so an open sheet, typed values and a running reply stay.
+- **A fixed part scrolls where it does not fit** (Meal plan, under 600dp of page height), so small
+  phones with the keyboard open reach the text field too.
+- **SEC-18 lists what is ours.** The Health Connect library declares one exported service of its own. It
+  is named in the test, not removed, because removing it could not be checked on a phone.
+- Terms impact: none. Architecture impact (ARCH-01): none.
+
 ## 2026-12-26 Slice 1 of the gap round built: how the open details were settled
 
 - **QR-03 premise confirmed** on an Android 16 emulator: Room deleted each damaged file and opened an
