@@ -803,3 +803,4 @@ button.proposal-edit { min-height: 48px; }
 /* CF-15: the whole card's meal, a 48px target above the rows. */
 .card-meal { display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; min-height: 48px; padding: 0 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; }
 .card-meal .icon { width: 20px; height: 20px; color: var(--muted); }
+.item-amount .chip { min-width: 48px; min-height: 48px; }

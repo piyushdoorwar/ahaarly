@@ -71,3 +71,24 @@ test("CF-16 chips start from the opened amount, never compound, and keep zeros",
   const [food] = await card(page);
   assert.deepEqual([food.amount, food.kcal, food.p, food.c, food.f, food.fiber], [0.5, 81.375, 2.25, 10, 0, 1]);
 });
+
+test("CF-16 typing a quantity clears the chip and the line follows every value", options, async t => {
+  const { page, app } = await open(t);
+  await seedCard(page);
+  await app.getByRole("button", { name: "Edit Invented rice" }).click();
+  await app.getByRole("button", { name: "2×", exact: true }).click();
+  await app.getByText("400 kcal · 9 g protein").waitFor();
+  await app.getByRole("textbox", { name: "Quantity", exact: true }).fill("3");
+  await app.getByText("600 kcal · 13.5 g protein").waitFor();
+  assert.equal(await app.locator(".item-amount .chip[aria-pressed=true]").count(), 0);
+  for (const chip of await app.locator(".item-amount .chip").all()) assert.ok((await chip.boundingBox()).width >= 48);
+});
+
+test("CF-15 focus returns to the meal button after a choice", options, async t => {
+  const { page, app } = await open(t);
+  await seedCard(page);
+  await app.getByRole("button", { name: "Meal: Snack. Change for all items" }).press("Enter");
+  await app.getByRole("dialog").getByRole("button", { name: "Dinner" }).press("Enter");
+  await app.getByRole("dialog").waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Meal: Dinner. Change for all items");
+});

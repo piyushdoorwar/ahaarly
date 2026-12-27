@@ -70,3 +70,22 @@ test("FL-21 Log again opens today's chat with the copy ready to review, and noth
   await app.getByRole("dialog").waitFor({ state: "hidden" });
   await page.waitForFunction(([key, count]) => JSON.parse(localStorage.getItem(key)).foodLog.length === count + 1, [KEY, before]);
 });
+
+test("FL-20 a copied entry keeps its own linked drink", options, async t => {
+  const { page, app } = await open(t);
+  await page.evaluate(key => {
+    const d = JSON.parse(localStorage.getItem(key)), food = d.foodLog.find(f => f.date === Ahaarly.today);
+    d.foodLog = [food];
+    d.drinks = [{ id: 990, name: "Invented lassi", amount: 250, counts: true, date: food.date, time: food.time, foodEntryId: food.id, synced: true }];
+    localStorage.setItem(key, JSON.stringify(d));
+  }, KEY);
+  await page.reload();
+  await app.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Food log" }).click();
+  await app.getByRole("button", { name: /^Options for / }).first().click();
+  await app.getByRole("dialog").getByRole("button", { name: "Log again" }).click();
+  const linked = await page.evaluate(key => {
+    const d = JSON.parse(localStorage.getItem(key)), chat = d.chats.find(c => c.id === d.dayChat);
+    return chat.messages.at(-1).proposal.drinks.map(drink => [drink.name, drink.foodIndex, "foodEntryId" in drink]);
+  }, KEY);
+  assert.deepEqual(linked, [["Invented lassi", 0, false]]);
+});

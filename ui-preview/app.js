@@ -387,7 +387,12 @@ function fieldControl(d) {
     else ui.fields[d.key] = input.value;
     if (d.input === "search") refreshFilter(d.key);
     if (ui.modal?.id === "editItem") {
+      // CF-16: typing a quantity clears the chip; the line under the chips follows every value.
+      if (d.key === "amount") ui.modal.draft.chip = null;
       if (d.key === "amount" || d.key === "unit") refreshScaledNutrients();
+      const chips = app.querySelector(".dialog .item-amount");
+      const shown = V.overlay(state, ui)?.children.find(node => node?.className === "col item-amount");
+      if (chips && shown) chips.replaceWith(block(shown));
       refreshEntryEditReason();
     }
     if (ui.modal?.id === "foodEditor") refreshFoodChanges();
@@ -1027,10 +1032,14 @@ function block(d) {
       return d.action ? act("look", "Open photo", d.action, [image]) : image;
     }
     // MF-23: the number opens Re-check catalog, Change barcode and Remove barcode.
-    case "barcodeNumber": return act("barcode-number", "Barcode " + d.code + ", options", d.action, [
-      add(el("span", "row barcode-label"), [labelIcon("packaged-food"), el("span", "t label muted", "Barcode")]),
-      el("span", "t barcode-value", d.code)
-    ]);
+    case "barcodeNumber": {
+      const button = act("barcode-number", "Barcode " + d.code + ", options", d.action, [
+        add(el("span", "row barcode-label"), [labelIcon("packaged-food"), el("span", "t label muted", "Barcode")]),
+        el("span", "t barcode-value", d.code)
+      ]);
+      button.dataset.focusName = "barcode-number";
+      return button;
+    }
     case "foodHeading": return add(el("h1", "t food-title row nowrap"), [foodTile(d.label), el("span", "", d.label)]);
     case "insightPill": return add(el("span","insight-pill "+d.kind),[d.kind==="warning"?labelIcon("info"):d.kind==="positive"?labelIcon("check"):labelIcon("info"),el("span","",d.label)]);
     case "labelInsightAccess": { const n=add(el("div","insight-access"),children());n.dataset.insightAccess="";n.hidden=!!d.hidden;return n; }
@@ -1052,8 +1061,12 @@ function block(d) {
     case "nutrientLine": return add(el("div", "facts-nutrient" + (d.indented ? " indented" : "") + (d.separateValue ? " separate-value" : "")), [
       el("span", "nutrient-name", d.label), el("span", "", d.value)
     ]);
-    case "cardMeal": return act("card-meal", "Meal: " + d.meal + ". Change for all items", d.action, [
-      labelIcon(V.mealIcon(d.meal)), el("span", "t bodyMedium", d.meal), labelIcon("next")]);
+    case "cardMeal": {
+      const button = act("card-meal", "Meal: " + d.meal + ". Change for all items", d.action, [
+        labelIcon(V.mealIcon(d.meal)), el("span", "t bodyMedium", d.meal), labelIcon("next")]);
+      button.dataset.focusName = "card-meal";
+      return button;
+    }
     case "proposal": return withRow(act("look proposal-edit", "Edit " + d.food.name, d.action, [
       add(el("div", "row between"), [
         add(el("span", "row nowrap"), [V.foodSourceIcon(d.food) && labelIcon(V.foodSourceIcon(d.food)), el("strong", "bodyMedium", d.food.name)]),
@@ -1298,6 +1311,8 @@ function availableFocus(root) {
     node.getClientRects().length && getComputedStyle(node).visibility !== "hidden");
 }
 function focusKey(node) {
+  // A control whose label is its value (CF-15) keeps one name, so focus returns to it after the value changes.
+  if (node.dataset.focusName) return node.dataset.focusName;
   return JSON.stringify([node.tagName, node.dataset.focusAction || "", node.name || "",
     node.getAttribute("aria-label") || node.textContent?.trim() || ""]);
 }
@@ -3330,7 +3345,7 @@ function dispatch(action) {
       if (!food || ui.busy) break;
       const { synced, syncError, labelCapture, ...rest } = food, time = chosenFoodTime(V.today);
       const drinks = state.drinks.filter(d => d.foodEntryId === food.id)
-        .map(({ synced: _, foodEntryId, ...d }) => ({ ...d, id: nextId(), date: V.today, time }));
+        .map(({ synced: _, foodEntryId, ...d }) => ({ ...d, id: nextId(), foodIndex: 0, date: V.today, time }));
       const chat = state.chats.find(c => c.date === V.today) || newChat(V.today);
       chat.messages.push({ role: "user", text: "Log again: " + food.name, date: V.today, time });
       chat.messages.push({ role: "assistant", text: "", date: V.today, time,

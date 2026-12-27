@@ -2232,10 +2232,10 @@ const Ahaarly = (() => {
         return modal("Edit item", [field("Name", "name", f.name), field("Food date", "date", f.date, "date"),
           row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)),
           // CF-16: always from the amount the editor opened with, so taps never compound.
-          source && D.isPositive(source.amount) && col(node("structured", { className: "row wrap", group: "Amount" }, D.planScales.map(v => {
-            const next = Number((Number(source.amount) * v).toFixed(2));
-            return chip(D.planScaleLabel(v), ["itemAmount", v, next], (draft.chip ?? 1) === v && D.amount(f.amount) === next);
-          })), t(number(f.kcal) + " kcal · " + number(f.p) + " g protein", "bodyMedium", "muted")),
+          source && D.isPositive(source.amount) && node("structured", { className: "col item-amount" }, [node("structured", { className: "row wrap" }, D.planScales.map(v => {
+            const next = Number((Number(source.amount) * v).toFixed(4));
+            return chip(D.planScaleLabel(v), ["itemAmount", v, next], (draft.chip === undefined ? 1 : draft.chip) === v);
+          })), t(number(f.kcal) + " kcal · " + number(f.p) + " g protein", "bodyMedium", "muted")]),
           toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
           row("split", field("Meal", "meal", f.meal, "select", meals), field("Time", "time", f.time, "time")),
           nutrientFields(f), draft.more && nutrientFields(f, true),
