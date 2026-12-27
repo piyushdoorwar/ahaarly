@@ -513,7 +513,17 @@ const PreviewDemo = (() => {
     return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
   };
   const value = input => String(input ?? "").trim();
-  const amount = input => Number(value(input).replace(",", "."));
+  // UC-31: one reader for a typed amount: a decimal point or comma and Indian digits; no sign, exponent or second separator.
+  const digitZeros = [0x966, 0x9E6, 0xA66, 0xAE6, 0xB66, 0xBE6, 0xC66, 0xCE6, 0xD66, 0x6F0];
+  const latinDigits = text => text.replace(/[\u06F0-\u0D6F]/g, c => {
+    const zero = digitZeros.find(z => c.charCodeAt(0) >= z && c.charCodeAt(0) <= z + 9);
+    return zero === undefined ? c : String(c.charCodeAt(0) - zero);
+  });
+  const amount = input => {
+    const typed = latinDigits(value(input));
+    if (!typed) return 0;
+    return /^(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)$/.test(typed) ? Number(typed.replace(",", ".")) : NaN;
+  };
   const isPositive = input => Number.isFinite(amount(input)) && amount(input) > 0;
   // BC-05 / LK-27: the same gate drives the preview button and dispatch.
   function packagedReviewReason(food, quantity, date, time) {

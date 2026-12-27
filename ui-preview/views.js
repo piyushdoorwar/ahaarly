@@ -229,7 +229,7 @@ const Ahaarly = (() => {
   }
   // CG-13 / CG-15: the Automatic number follows the draft.
   function calorieTargetSection(s, ui, p, fields) {
-    if (CG.calorieMode(p) === "fixed") return [fields.calories];
+    if (CG.calorieMode(p) === "fixed") return [fields.calories, node("infoNote", { text: CG.lowFixedNote(p.calories, p.sex), care: true })];
     const result = automaticGoal(s, ui, withBodyDrafts(s, ui, p));
     const toPersonal = ui.busy ? null : ["profileOpen", "personal"];
     return [t("Calorie goal", "titleSmall"), node("structured", { className: "col calorie-auto" }, [
@@ -1027,6 +1027,8 @@ const Ahaarly = (() => {
       m.text && (D.localDoneLine(m) ? node("doneLine", { text: D.localDoneLine(m) })
         : message(m.role, m.text, open("messageActions", { index, editor }))),
       m.unanswered && running !== m && col(
+        // SR-02, CL-26: text already shown stays, muted, when the app ends a stuck reply.
+        m.stoppedText && [t("Stopped", "labelMedium", "muted"), t(m.stoppedText, "bodyLarge", "muted")],
         t(failureCopy[m.failure] || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
         row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
           // LK-91: discarding a failed reply deletes the message and its photos, so it asks first.
@@ -1060,7 +1062,9 @@ const Ahaarly = (() => {
   // QR-02: the full-phone words, for saves, photos and backups.
   const storageFull = { save: "Couldn't save. Your phone is full.", photo: "Couldn't save the photo. Your phone is almost full.",
     space: "Not enough free space. Ahaarly needs about 120 MB. Free some space, then try again." };
-  const chatStatus = (busy, problem, text) => busy ? statusLine("Working on your request…", "running")
+  // CL-26: slow is said after 15 seconds with no text and no named step.
+  const chatStatus = (busy, problem, text, slow) => busy
+    ? statusLine(slow ? "Still working. This can take a little longer." : "Working on your request…", "running")
     : problem === storageFull.photo ? col(statusLine(problem, "failed"), text && button("Send without the photo", ["sendWithoutPhoto"], "text"))
     : problem ? col(statusLine(problem, "failed"), button("Open Credits", go("credits"), "text")) : null;
 
@@ -1488,7 +1492,7 @@ const Ahaarly = (() => {
             !hasUsableCredits(ui) && button("Redeem voucher", go("credits"), "text"),
             current.date && !ui.composer && !ui.photos?.length && node("structured", { className: "starters col" },
               ["250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal"].map(starter => button(starter, ["starter", starter], "starter", true)))),
-          chatStatus(busy, ui.error, (ui.composer || "").trim())
+          chatStatus(busy, ui.error, (ui.composer || "").trim(), ui.busy?.slow)
         ], {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
@@ -1616,7 +1620,7 @@ const Ahaarly = (() => {
             t("Photograph the back of the pack so the nutrition table and barcode are visible.", "bodyMedium", "muted"),
           ui.draft && col(t(ui.draft.name || "New food", "large"), insightAccess(sx,ui.draft,captureOrigin(ui.draft,{saved:!!ui.data.id})), facts(ui.draft), foodChanges(s.foods, ui.draft),
             button("Review draft", busy ? null : open("foodEditor", { draft: true }), "primary", true)),
-          chatStatus(busy, ui.error, (ui.composer || "").trim())
+          chatStatus(busy, ui.error, (ui.composer || "").trim(), ui.busy?.slow)
         ], { back, footer: [compose(ui, true, busy)] });
       }
       case "settings": return screen("Settings", [

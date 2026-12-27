@@ -29,4 +29,22 @@ class StopReplyTest {
         assertEquals(partial, stopping.copy(replyText = "Late stream update").stoppedPartial)
         assertEquals("Stopped", ReplyFailure.message(ReplyFailure.STOPPED))
     }
+
+    @Test fun `CL-26 the turn limit ends a reply as interrupted and keeps its text`() {
+        val active = ChatAction(busy = true, sending = true, turnId = "fixture", replyText = "Invented partial")
+        val ended = active.stoppingReply("interrupted")
+        assertEquals("interrupted", ended.stopReason)
+        assertEquals("Invented partial", ended.stoppedPartial)
+        assertEquals(ReplyFailure.STOPPED, active.stoppingReply().stopReason)
+        // SR-02: once a commit has begun, neither Stop nor the limit applies.
+        assertFalse(active.copy(sending = false).canStopReply)
+    }
+
+    @Test fun `CL-26 a turn waits quietly only with no text and no named step`() {
+        val active = ChatAction(busy = true, sending = true, turnId = "fixture")
+        assertTrue(active.waitingQuietly)
+        assertFalse(active.copy(replyText = "Invented").waitingQuietly)
+        assertFalse(active.copy(status = "Checking My Foods…").waitingQuietly)
+        assertFalse(active.copy(turnId = null).waitingQuietly)
+    }
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
+import com.piyushdoorwar.ahaarly.core.chat.ReplyPatience
 import com.piyushdoorwar.ahaarly.core.credits.CreditsRing
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
@@ -281,7 +282,7 @@ internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit, onSendWitho
         if (streaming || action.sending || action.status != null) {
             StatusToReply(streaming) { reply ->
                 if (reply) StreamingReply(readableMarkdown(action.replyText))
-                else ActivityStatusLine(action.status ?: "Working on your request…", ActivityStatus.RUNNING,
+                else ActivityStatusLine(action.status ?: ReplyPatience.waitingText(action.slow), ActivityStatus.RUNNING,
                     style = MaterialTheme.typography.bodyMedium, live = true)
             }
         } else {
@@ -304,10 +305,13 @@ internal fun FailedReply(
 ) {
     var confirmDiscard by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
-        if (reason == ReplyFailure.STOPPED) {
+        // SR-02, CL-26: text already shown stays, whether I stopped the reply or the app ended a stuck one.
+        val partial = stoppedText?.takeIf(String::isNotBlank)
+        if (reason == ReplyFailure.STOPPED || partial != null) {
             Text("Stopped", style = MaterialTheme.typography.labelMedium, color = LocalAhaarlyColors.current.muted)
-            stoppedText?.takeIf(String::isNotBlank)?.let { Text(it, color = LocalAhaarlyColors.current.muted) }
-        } else ActivityStatusLine(ReplyFailure.message(reason), ActivityStatus.FAILED,
+            partial?.let { Text(it, color = LocalAhaarlyColors.current.muted) }
+        }
+        if (reason != ReplyFailure.STOPPED) ActivityStatusLine(ReplyFailure.message(reason), ActivityStatus.FAILED,
             style = MaterialTheme.typography.bodyMedium, live = true)
         // CL-12: shown until the app restarts, never stored.
         detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }

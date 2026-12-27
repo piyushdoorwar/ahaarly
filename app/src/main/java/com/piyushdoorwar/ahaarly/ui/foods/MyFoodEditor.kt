@@ -285,7 +285,7 @@ private fun LoggedPortionSummary(seed: LoggedFoodSeed, food: MyFood) {
     }
 }
 
-internal fun String.number(): Double? = trim().replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)
+internal fun String.number(): Double? = com.piyushdoorwar.ahaarly.core.format.NumberText.read(this)
 private fun String.optional(): String? = trim().takeIf(String::isNotBlank)
 
 /** LK-27: keep the explanation and the save gate driven by the same validation. */

@@ -730,7 +730,7 @@ internal fun foodEntryEditReason(
     return null
 }
 
-private fun String.nonNegative() = trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+private fun String.nonNegative() = com.piyushdoorwar.ahaarly.core.format.NumberText.read(this)
 
 
 /**

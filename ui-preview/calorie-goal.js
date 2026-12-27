@@ -186,6 +186,13 @@ const PreviewCalorieGoal = (() => {
       days: health?.days || []
     };
   }
+  // CG-29: a word of care under a Fixed goal lower than Automatic would ever give; it never blocks Save.
+  const LOW_FIXED_NOTE = "This is low for most adults. Check with a doctor or dietitian before eating this little.";
+  function lowFixedNote(typed, sex) {
+    const text = String(typed ?? "").trim();
+    if (!/^[0-9]+$/.test(text)) return "";
+    return Number(text) >= 500 && Number(text) < (FLOOR[normaliseSex(sex)] || FLOOR.female) ? LOW_FIXED_NOTE : "";
+  }
   // CG-12: the user has chosen when both stored modes are present and the same.
   const modeChosen = profile => (profile?.calorieMode === "automatic" || profile?.calorieMode === "fixed") && profile.calorieMode === profile.proteinMode;
   // CG-11: one mode for calories and protein. Unchosen is Fixed only with a typed number.
@@ -219,7 +226,7 @@ const PreviewCalorieGoal = (() => {
     return f ? { id, label: f.label, goal: f.goal, profile: { ...f.profile(today), calorieMode: "automatic", proteinMode: "automatic" }, health: f.health(today) } : null;
   }
 
-  return { calorieGoal, goalInputs, pickMeasurement, bodyField, bodySave, activityCredit, dayValue, round10, fieldReason, modeChosen, calorieMode, normaliseSex, normaliseGoal,
+  return { calorieGoal, goalInputs, pickMeasurement, bodyField, bodySave, activityCredit, dayValue, round10, fieldReason, lowFixedNote, modeChosen, calorieMode, normaliseSex, normaliseGoal,
     fixture, fixtureIds: Object.keys(FIXTURES), ESTIMATE, GOAL_LABELS, RANGES, CAP, signed, kcal, addDays };
 })();
 if (typeof module === "object") module.exports = PreviewCalorieGoal;

@@ -37,3 +37,14 @@ test("LK-27 the Add drink dialog disables Save with its reason", () => {
   assert.equal(footer.field, "amount");
   assert.match(footer.reason, /Enter an amount/);
 });
+
+test("DH-52 UC-31 a decimal comma and Indian digits read as the same amount; mixed separators are refused", () => {
+  for (const amount of ["250,5", "250.5", "२५०.५"]) {
+    const read = D.drinkEditorValidation(form({ amount }), {});
+    assert.equal(read.reason, "", amount);
+    assert.equal(read.drink.amount, 250.5, amount);
+  }
+  assert.equal(D.drinkEditorValidation(form(), { amountMode: "My bottle", bottle: "750,5" }).capacity, 750.5);
+  for (const amount of ["1,234.5", "1.2.3", "1e3", "250 ml"])
+    assert.equal(D.drinkEditorValidation(form({ amount }), {}).field, "amount", amount);
+});

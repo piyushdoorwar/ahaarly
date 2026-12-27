@@ -1,7 +1,8 @@
 # 06 Claude integration
 
-Status: Approved (Built except label-photo routing in MR-03 and spec 28; CL-22..CL-26 how Claude
-answers and what happens when it is slow approved 2026-12-25, not built)
+Status: Approved (Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
+answers built 2026-12-27, live check (CL-05f) pending; CL-26 what happens when it is slow built 2026-12-27, device
+acceptance pending)
 
 CL-09b has isolated opt-in older-photo omission and extractive settled-text evaluation candidates with synthetic replay and matched cost/quality tests; provider, quality, cost and latency acceptance remain pending. Production replay is unchanged. CL-19 has an opt-in turn-client candidate and lifecycle regression tests; CI, in-flight Stop and performance acceptance remain pending. Default chat continues to use one client per call.
 
@@ -404,7 +405,7 @@ not fresh input. Each has a live scenario case (SK-32).
   tool definition, are included in the same version fingerprint.
   *(test)*
 
-## How Claude answers (CL-22..CL-26, approved 2026-12-25, not built)
+## How Claude answers (CL-22..CL-26, approved 2026-12-25; built 2026-12-27; live check and device acceptance pending)
 
 *(Source: the gap review of 2026-12-25, [47](47-gap-review.md). The prompt covered what Claude may
 log and where it gets values, but not health questions, signs of distress around food, the
@@ -468,12 +469,23 @@ calorie apps warn that number-heavy, unquestioning trackers can feed disordered 
     attempt had already cost credits (HA-87), Usage shows it like any other request.
   *(test: with a fake clock and stream: 15, 60 and 240 seconds; a keep-alive resets the 60;
   Stop at any point; one request only)*
+  *(As built: the same limits cover the My Foods chat. The 60-second limit is the connection's own, so
+  it also covers the planner, chat titles and web searches; it ends as `network`. The 4-minute limit
+  ends as `interrupted` and, like Stop (SR-02), never cuts into a proposal that is being saved.)*
 - CL-22..CL-26 change the static prompt, so they need a new `PROMPT_VERSION` (CL-18), the live
   check (CL-05f) and the scenario suite (SK-32). They add about 350 tokens to the shared cached
   block (CL-20e); measure it with the [46](46-ai-cost-measurement.md) harness. Terms impact:
   none new; "not medical advice" and the 18+ rule already stand, and CL-22 keeps the app inside
   them. Check at TM-05 that the Terms do not promise that Ahaarly notices distress or an
   emergency. Architecture impact (ARCH-01): none.
+- **As built 2026-12-27** (`PROMPT_VERSION` `2026-12-27.1`). The health and language rules go to the food,
+  My Foods and meal planner chats, because "plan me 600 kcal a day" arrives in the planner. The
+  photo and length rules go to the food chat only: a My Foods reply must name each changed
+  nutrient (MF-15a), and the planner has its own limit of two sentences. The emergency sentence is
+  given in the user's language. Claude no longer writes that hydration was not counted; the app
+  does (DH-35a). The live check has nine new scenarios and must pass before the next tag; it was
+  not run when this was built, because it needs the operator's key. TM-05 note: section 5 of the
+  Terms points to local emergency services and promises no watching for distress.
 
 ## Controlled learning (planned)
 

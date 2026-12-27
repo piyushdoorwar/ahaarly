@@ -845,10 +845,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    override fun stopReply() {
+    override fun stopReply() = endReply(ReplyFailure.STOPPED)
+
+    /** SR-02, CL-26: the same path for my Stop and for the turn limit. */
+    private fun endReply(reason: String) {
         val current = _session.value.action
         if (!current.canStopReply) return
-        update { it.copy(action = current.stoppingReply()) }
+        update { it.copy(action = current.stoppingReply(reason)) }
         job?.cancel()
     }
 
@@ -878,9 +881,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         turn.photos.forEach(File::delete)
     }
 
-    private fun failReply(id: String, reason: String, detail: String? = null) {
+    private fun failReply(id: String, reason: String, detail: String? = null, partial: String? = null) {
         update { state -> state.copy(turns = state.turns.map { turn ->
-            if (turn.id == id) turn.copy(replyFailure = reason, failureDetail = detail) else turn
+            if (turn.id == id) turn.copy(replyFailure = reason, failureDetail = detail, stoppedText = partial) else turn
         }, action = ChatAction()) }
     }
 
@@ -1078,7 +1081,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     qualityError = failure.reason
                     container.telemetry.recordClaudeError("my_foods", e, failure)
                     if (ReplyFailure.needsCredits(failure.reason)) container.requestInsufficientCreditsPrompt()
-                    failReply(turn.id, failure.reason, claudeError(e).takeIf { ReplyFailure.showsDetail(failure.reason) })
+                    // CL-26: a reply that went silent keeps the text it had already shown (SR-02).
+                    failReply(turn.id, failure.reason, claudeError(e).takeIf { ReplyFailure.showsDetail(failure.reason) },
+                        _session.value.action.replyText.takeIf { com.piyushdoorwar.ahaarly.claude.stalledReply(e) })
                     return@work
                 } finally {
                     container.requestCreditsRefresh()
@@ -1339,13 +1344,18 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val previousRejectedDraft = _session.value.rejectedScaledDraft
         update { it.copy(action = ChatAction(busy = true, sending = sending, status = status, pendingSend = pendingSend)) }
         job = viewModelScope.launch {
+            val patience = if (!sending) null else viewModelScope.launch {
+                com.piyushdoorwar.ahaarly.core.chat.ReplyPatience.watch(_session.map { it.id == id && it.action.waitingQuietly },
+                    onSlow = { update { if (it.id == id) it.copy(action = it.action.copy(slow = true)) else it } },
+                    onTurnLimit = { if (_session.value.id == id) endReply(ClaudeErrorReason.INTERRUPTED) })
+            }
             try {
                 block()
             } catch (e: CancellationException) {
                 val stopped = _session.value.action
                 if (stopped.stoppedPartial != null && _session.value.id == id) {
                     update { state -> state.copy(turns = state.turns.map { turn ->
-                        if (turn.id == stopped.turnId && turn.unanswered) turn.copy(replyFailure = ReplyFailure.STOPPED,
+                        if (turn.id == stopped.turnId && turn.unanswered) turn.copy(replyFailure = stopped.stopReason,
                             failureDetail = null, stoppedText = stopped.stoppedPartial) else turn
                     }, rejectedScaledDraft = previousRejectedDraft, action = ChatAction()) }
                 }
@@ -1358,6 +1368,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     else failReply(turnId, ClaudeErrorReason.OTHER, claudeError(e))
                 }
             } finally {
+                patience?.cancel()
                 if (_session.value.id == id && _session.value.action.busy) update { it.copy(action = ChatAction()) }
             }
         }

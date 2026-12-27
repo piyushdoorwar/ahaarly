@@ -55,6 +55,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.DrinkTurn
 import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.core.format.NumberText
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
@@ -247,8 +248,9 @@ private fun DrinkEditor(
         DrinkType.WATER -> "Water"
         DrinkType.COFFEE, DrinkType.OTHER -> label.trim().ifBlank { type.label }
     }
-    val parsedBottle = bottle.trim().toDoubleOrNull()
-    val volume = if (choosingBottle) parsedBottle?.let { if (half) it / 2 else it } else amount.trim().toDoubleOrNull()
+    // DH-52, UC-31: a decimal comma reads as in every other amount field.
+    val parsedBottle = NumberText.read(bottle)
+    val volume = if (choosingBottle) parsedBottle?.let { if (half) it / 2 else it } else NumberText.read(amount)
     val parsedDate = runCatching { LocalDate.parse(drinkDate.trim()) }.getOrNull()
     val parsedTime = runCatching { LocalTime.parse(time.trim()) }.getOrNull()
     val now = Instant.now()

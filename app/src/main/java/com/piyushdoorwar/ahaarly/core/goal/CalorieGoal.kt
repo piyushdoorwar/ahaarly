@@ -129,6 +129,8 @@ object CalorieGoal {
     const val CREDIT_CAP = 500
     const val FLOOR_FEMALE = 1200
     const val FLOOR_MALE = 1500
+    /** PR-17: the lowest Fixed goal the field accepts; below it the field shows its error instead. */
+    const val MIN_FIXED = 500
     const val STALE_WEIGHT_DAYS = 30L
     private val SEDENTARY = BigDecimal("1.2")
     private val GOAL_SHARE = BigDecimal("0.10")
@@ -161,6 +163,13 @@ object CalorieGoal {
 
     /** CG-05 */
     fun floorFor(sex: String): Int = if (sex == "male") FLOOR_MALE else FLOOR_FEMALE
+
+    /** CG-29: a word of care under a Fixed goal lower than Automatic would ever give; it never blocks Save. */
+    const val LOW_FIXED_NOTE = "This is low for most adults. Check with a doctor or dietitian before eating this little."
+
+    /** CG-29: [typed] is the field's text, [sex] the Profile value on screen; not set uses the 1,200 kcal floor. */
+    fun lowFixedNote(typed: String, sex: String?): String? =
+        LOW_FIXED_NOTE.takeIf { typed.trim().toIntOrNull()?.let { it in MIN_FIXED until floorFor(sex.orEmpty()) } == true }
 
     /** CG-12: a stored mode wins; otherwise Fixed when a calorie target is set, else Automatic. */
     fun resolvedMode(storedMode: String?, calorieTarget: Int?): String =

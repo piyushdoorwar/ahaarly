@@ -5,6 +5,7 @@ import android.content.Context
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.core.LogLevel
+import com.anthropic.core.Timeout
 import com.anthropic.core.jsonMapper
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
@@ -22,6 +23,7 @@ import com.anthropic.models.beta.messages.MessageCreateParams
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
+import com.piyushdoorwar.ahaarly.core.chat.ReplyPatience
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.Route
 import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
@@ -39,6 +41,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import java.net.SocketTimeoutException
+import java.time.Duration
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
@@ -102,6 +106,7 @@ class ClaudeService internal constructor(
             purpose: String = DEFAULT_PURPOSE,
             baseUrl: String = "${AuthConfig.BASE_URL}/api/ai",
             appVersion: String? = null,
+            idleMs: Long = ReplyPatience.IDLE_MS,
         ): AnthropicClient = AnthropicOkHttpClient.builder()
             .baseUrl(baseUrl)
             .authToken(sessionToken)
@@ -112,6 +117,9 @@ class ClaudeService internal constructor(
                 }
             }
             .maxRetries(0)
+            // CL-26: a socket limit counts every byte, so a keep-alive resets it; the whole turn has its own limit.
+            .timeout(Timeout.builder().connect(Duration.ofMillis(idleMs)).read(Duration.ofMillis(idleMs))
+                .write(Duration.ofMillis(idleMs)).build())
             .logLevel(LogLevel.OFF)
             .build()
     }
@@ -421,6 +429,10 @@ fun claudeFailure(error: Throwable): ClaudeFailure {
         else -> ClaudeFailure(null, ClaudeErrorReason.OTHER, tier)
     }
 }
+
+/** CL-26: the attempt ended because nothing arrived within the idle limit; its partial text is kept. */
+fun stalledReply(error: Throwable): Boolean =
+    generateSequence(error) { it.cause }.take(8).any { it is SocketTimeoutException }
 
 /** CL-12/ST-04: SDK exception messages can include API bodies. Surface fixed messages only. */
 fun claudeError(error: Exception, testing: Boolean = false): String = when (error) {

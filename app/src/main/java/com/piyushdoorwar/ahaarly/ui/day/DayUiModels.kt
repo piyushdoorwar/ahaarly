@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
 import android.net.Uri
+import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
@@ -72,6 +73,10 @@ data class ChatAction(
     val status: String? = null,
     val turnId: String? = null,
     val stoppedPartial: String? = null,
+    /** CL-26: why the turn is ending; a reply I stop myself is `stopped`. */
+    val stopReason: String = ReplyFailure.STOPPED,
+    /** CL-26: the turn has shown neither text nor a named step for 15 seconds. */
+    val slow: Boolean = false,
     val pendingSend: PendingSend? = null,
     val labelHint: String? = null,
     val planActionId: String? = null,
@@ -84,7 +89,9 @@ data class ChatAction(
 ) {
     val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
     internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
-    internal fun stoppingReply(): ChatAction = copy(stoppedPartial = replyText, status = "Stopping reply…")
+    internal val waitingQuietly: Boolean get() = canStopReply && replyText.isEmpty() && status == null
+    internal fun stoppingReply(reason: String = ReplyFailure.STOPPED): ChatAction =
+        copy(stoppedPartial = replyText, stopReason = reason, status = "Stopping reply…")
 }
 
 interface DraftActions {
