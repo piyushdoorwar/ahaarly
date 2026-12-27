@@ -229,7 +229,7 @@ const Ahaarly = (() => {
   }
   // CG-13 / CG-15: the Automatic number follows the draft.
   function calorieTargetSection(s, ui, p, fields) {
-    if (CG.calorieMode(p) === "fixed") return [fields.calories];
+    if (CG.calorieMode(p) === "fixed") return [fields.calories, node("infoNote", { text: CG.lowFixedNote(p.calories, p.sex), care: true })];
     const result = automaticGoal(s, ui, withBodyDrafts(s, ui, p));
     const toPersonal = ui.busy ? null : ["profileOpen", "personal"];
     return [t("Calorie goal", "titleSmall"), node("structured", { className: "col calorie-auto" }, [

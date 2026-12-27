@@ -236,3 +236,17 @@ test("CG-09a HC-04 unavailable Health Connect gives the goal from Profile values
   // E1 takes its weight from Health Connect, so without it the weight is missing.
   assert.deepEqual(V.automaticGoal(withFixture("e1"), { mode: "health-unavailable" }).rows.map(x => x.label), ["Add your weight"]);
 });
+
+test("CG-29 a very low Fixed goal gets one line of care, below each floor only", () => {
+  const note = "This is low for most adults. Check with a doctor or dietitian before eating this little.";
+  for (const [sex, floor] of [["Female", 1200], ["", 1200], ["Other", 1200], ["Male", 1500]]) {
+    assert.equal(C.lowFixedNote(String(floor - 1), sex), note, sex);
+    assert.equal(C.lowFixedNote(String(floor), sex), "", sex);
+    assert.equal(C.lowFixedNote(String(floor + 1), sex), "", sex);
+    assert.equal(C.lowFixedNote("500", sex), note, sex);
+  }
+  // Outside the field's own range its error shows instead, and an empty field says nothing.
+  for (const typed of ["499", "", "abc", null, "12.5"]) assert.equal(C.lowFixedNote(typed, "Male"), "");
+  // Save stays on.
+  assert.equal(V.profileBlockReason({ calories: "600", calorieMode: "fixed", proteinMode: "fixed" }) || "", "");
+});

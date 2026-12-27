@@ -682,7 +682,7 @@ function block(d) {
       const foot = (chips.length || status || d.retryAction) && add(el("div", "drink-card-foot"), [...chips, status, d.retryAction && block(d.retryAction)]);
       return add(card, [title, add(el("div", "drink-card-body"), [volume, actions]), foot]);
     }
-    case "infoNote": { const glyph=labelIcon("info");glyph.setAttribute("aria-hidden","true");return add(el("div","settings-info-note"),[glyph,el("p","t label muted",d.text)]); }
+    case "infoNote": { const glyph=labelIcon("info");glyph.setAttribute("aria-hidden","true");const note=add(el("div","settings-info-note"),[glyph,el("p","t label muted",d.text)]);if(d.care){note.dataset.lowGoal="";note.hidden=!d.text;}return note; }
     case "officialLink": { const a=el("a","official-link",d.label);a.href=d.url;a.target="_blank";a.rel="noopener noreferrer";return a; }
     case "text": { const text = el("p", "t " + d.style + " " + d.tone, d.text); if (d.hidden) text.hidden = true; return text; }
     case "col": return add(el("div", "col"), children());
@@ -1544,6 +1544,13 @@ function refreshEntryEditReason() {
   else apply.removeAttribute("aria-describedby");
 }
 function refreshProfileSave() {
+  // CG-29: the care line follows the typed Fixed goal.
+  const care = app.querySelector("[data-low-goal]");
+  if (care) {
+    const p = {...state.profile, ...ui.fields};
+    const text = PreviewCalorieGoal.lowFixedNote(p.calories, p.sex);
+    care.querySelector("p").textContent = text; care.hidden = !text;
+  }
   const footer = app.querySelector("[data-profile-save]");
   if (!footer) return;
   const reason = footer.querySelector("#profile-save-reason");

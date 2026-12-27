@@ -449,6 +449,7 @@ fun ProfileScreen(
                             singleLine = true, keyboardOptions = numbers, isError = caloriesInvalid, enabled = !action.busy,
                             colors = fieldColors, suffix = { Text("kcal") },
                             supportingText = if (caloriesInvalid) ({ Text(CALORIES_TARGET_ERROR) }) else null)
+                        CalorieGoal.lowFixedNote(calories, sex)?.let { SettingsInfoNote(it) }
                         OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Protein per day") },
                             singleLine = true, keyboardOptions = numbers, isError = proteinInvalid, enabled = !action.busy,
                             colors = fieldColors, suffix = { Text("g") },
