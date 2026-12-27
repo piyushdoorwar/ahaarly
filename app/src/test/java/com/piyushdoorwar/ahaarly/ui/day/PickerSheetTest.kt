@@ -12,7 +12,9 @@ class PickerSheetTest {
 
     @Test fun `LK-72 the saved-food picker is a half-height sheet that hides before the amount step`() {
         val picker = source.substringAfter("internal fun SavedFoodPicker(").substringBefore("internal fun SavedFoodPickerRow(")
-        assertTrue(picker.contains("rememberModalBottomSheetState(skipPartiallyExpanded = false)"))
+        // NV-17: only a short window skips the half height, where half would show no foods.
+        assertTrue(picker.contains("LocalWindowShape.current.short"))
+        assertTrue(picker.contains("rememberModalBottomSheetState(skipPartiallyExpanded = remember { short })"))
         assertTrue(picker.contains("ModalBottomSheet("))
         assertTrue("search sits above the scrolling list", picker.indexOf("OutlinedTextField(") < picker.indexOf("LazyColumn("))
         assertTrue(picker.contains("staggerIn(query.isEmpty(), index, AhaarlyMotion.PICKER_STAGGER, 8)"))
