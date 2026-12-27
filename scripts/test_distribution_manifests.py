@@ -27,6 +27,10 @@ SYSTEM_CALLERS = {
     "android.permission.BIND_JOB_SERVICE",
     "com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION",
 }
+# Declared by the Health Connect library for its own use; nothing of ours is behind it.
+LIBRARY_SERVICES = {
+    "androidx.health.platform.client.impl.sdkservice.HealthDataSdkService",
+}
 # Preview and test screens that debugImplementation adds; no release build has them.
 DEBUG_ONLY = {
     "androidx.compose.ui.tooling.PreviewActivity",
@@ -51,7 +55,7 @@ def unexpected_ways_in(root):
     missing = {name: permission for name, permission in WAYS_IN.items()
                if name not in parts or parts[name] != permission}
     extra = {name: permission for name, permission in parts.items()
-             if name not in WAYS_IN and name not in DEBUG_ONLY and permission not in SYSTEM_CALLERS}
+             if name not in WAYS_IN and name not in DEBUG_ONLY | LIBRARY_SERVICES and permission not in SYSTEM_CALLERS}
     return missing, extra
 
 def manifest(variant):
@@ -78,8 +82,7 @@ for variant, root in (("site", site), ("play", play)):
 for variant, root in (("site", site), ("play", play)):
     assert INSTALL not in permissions(root), variant
     assert not has_receiver(root), variant
-for variant, root in (("site", site), ("play", play)):
-    missing, extra = unexpected_ways_in(root)
-    assert not missing and not extra, f"SEC-18 {variant}: missing {missing}, not on the list {extra}"
+found = {variant: unexpected_ways_in(root) for variant, root in (("site", site), ("play", play))}
+assert not any(missing or extra for missing, extra in found.values()), f"SEC-18 (missing, not on the list): {found}"
 print("SEC-18: the exported parts of both flavors are exactly the listed ways in")
 print("UP-09, UP-12: site and Play manifests verified; no install permission or receiver")

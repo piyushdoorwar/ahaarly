@@ -128,7 +128,8 @@ chat renderer read against this spec and Android's security guidance. Defaults a
   log, edit, delete, redeem, buy, restore or change a setting: each opens a screen or stages
   something I then act on. Unknown actions, extras and links are ignored without a crash. A new
   exported component needs a line here first. Library parts that only Android or Google Play
-  services can call (they need a permission no other app can hold) are not ways in. *(test: the
+  services can call (they need a permission no other app can hold) are not ways in, nor is the
+  service the Health Connect library declares for its own use. *(test: the
   merged manifest of both flavors exports exactly this list; each way in with missing, wrong and
   extra data)*
 - SEC-19 **TLS yes, pinning no** (decided 2026-12-25). All traffic is HTTPS with Android's default
