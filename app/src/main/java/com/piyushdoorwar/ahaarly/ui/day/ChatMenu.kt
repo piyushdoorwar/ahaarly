@@ -109,6 +109,7 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
     // LK-102: the chat being deleted, and whether it may go (null while checking).
     var deleting by remember { mutableStateOf<Conversation?>(null) }
     var deletable by remember { mutableStateOf<Boolean?>(null) }
+    var pickingDay by remember { mutableStateOf(false) }
     val renameFocus = rememberModalFocusOwner()
     val drawerFallback = remember { FocusRequester() }
     renameFocus.RestoreWhenClosed(renaming != null || deleting != null || !drawerOpen)
@@ -160,8 +161,11 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                 }
                 MenuButton("New chat", AppIcons.newChat, !action.busy) { vm.newChat(); close() }
             }
-            Text("Chats", Modifier.padding(top = AhaarlySpacing.l, bottom = AhaarlySpacing.xs), color = colors.muted,
-                style = MaterialTheme.typography.labelMedium)
+            // MN-05: any past day opens from here, whether or not it has a chat yet.
+            Row(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                Text("Chats", Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                HeaderIcon(AppIcons.calendar, "Open a day", Modifier, tint = colors.ink, enabled = !action.busy) { pickingDay = true }
+            }
         }
         LazyColumn(Modifier.weight(1f)) {
             items(shownChats, key = { it.first.id }) { (chat, date) ->
@@ -269,6 +273,8 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
             }
         }
     }
+    if (pickingDay) com.piyushdoorwar.ahaarly.ui.components.DayPickerDialog(selected.daily ?: today, today,
+        onPick = { day -> pickingDay = false; vm.openDay(day); close() }, onDismiss = { pickingDay = false })
     renaming?.let { chat ->
         var state by remember(chat.id) { mutableStateOf(RenameChatState(chat.title)) }
         RenameChatDialog(

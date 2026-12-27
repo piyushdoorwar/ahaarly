@@ -312,6 +312,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         viewModelScope.launch { dao.touchConversation(id, System.currentTimeMillis()) }
     }
 
+    /** MN-05: a day's own chat, or an empty one that is saved only once something is sent or logged. */
+    fun openDay(day: LocalDate) {
+        if (day > actualToday()) return
+        openChat(ChatSelection.today(day).id)
+    }
+
     fun clearReviewRequest() { _selected.value = _selected.value.copy(openReview = null) }
 
     fun clearJump() { _selected.value = _selected.value.copy(jump = null) }

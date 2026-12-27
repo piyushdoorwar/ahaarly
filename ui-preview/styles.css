@@ -593,6 +593,7 @@
 .macro-dot.series2 { background: var(--series2); }
 .macro-dot.series3 { background: var(--series3); }
 .day-totals .meter { height: 4px; gap: 2px; }
+button.day-totals { width: 100%; flex: none; text-align: start; border-width: 0 0 1px; background: var(--background); }
 .day-totals .meter:has(span) { background: transparent; }
 .chat-body { gap: 24px; }
 .chat-message { gap: 8px; }
@@ -640,6 +641,8 @@
 .drawer-action { gap: 12px; padding: 4px 8px 4px 0; }
 .drawer-leading { width: 40px; flex: 0 0 40px; display: flex; align-items: center; justify-content: center; }
 .drawer-chats-label { padding-inline: 0; }
+.drawer-chats-row { padding-block-start: 8px; }
+.drawer-chats-row > .drawer-chats-label { padding-block: 0; }
 .drawer .history-link { padding-inline-start: 0; gap: 12px; }
 .history-badge { width: 40px; justify-items: center; color: var(--ink); }
 .history-badge > .icon { width: 24px; height: 24px; }

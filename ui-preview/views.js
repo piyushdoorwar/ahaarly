@@ -88,10 +88,13 @@ const Ahaarly = (() => {
   // TS-05: protein green, carbs blue, fat orange wherever the three share a split.
   const macroColour = { p: "series3", c: "series1", f: "series2" };
   // TS-05: no targets in the strip; the macro split is the point.
-  const totalsStrip = rows => {
+  // TS-06: tapping the strip opens the log of the chat's day.
+  const totalsStrip = (rows, date) => {
     const macros = [["Protein", "p", macroColour.p, 4], ["Carbs", "c", macroColour.c, 4], ["Fat", "f", macroColour.f, 9]];
     const energy = macros.map(([, key, color, factor]) => [sum(rows, key) * factor, color]).filter(([amount]) => amount > 0);
-    return node("structured", { className: "day-totals col" }, [
+    const figures = ["Calories " + number(sum(rows, "kcal")) + " kcal", ...macros.map(([label, key]) => label + " " + number(sum(rows, key)) + " grams")];
+    return node("structured", { className: "day-totals col", action: ["openLog", date],
+      ariaLabel: figures.join(", ") + ". Open food log for " + dateLabel(date).replace(",", "") }, [
       // TS-03: four top-aligned columns, label above value.
       node("structured", { className: "totals-figures" }, [
         col(row("nowrap macro-label", t("Calories", "label", "muted")),
@@ -1438,7 +1441,7 @@ const Ahaarly = (() => {
     // Tab screens are destinations: no back arrow. Chat keeps its history menu; Settings is a step inside Profile.
     const plain = ui.page !== "day" && ui.page !== "settings";
     const profilePage = ui.page === "profile" && ui.data?.section;
-    return { ...view, back: ui.page === "settings" || profilePage || profileChild ? view.back : false, leading: plain ? undefined : view.leading,
+    return { ...view, back: ui.page === "settings" || profilePage || profileChild || (ui.page === "foodLog" && ui.data?.step && ui.history?.length) ? view.back : false, leading: plain ? undefined : view.leading,
       children: food ? [segments, ...view.children] : view.children,
       // Profile's header carries the gear; Settings opens from it (the body no longer repeats it).
       actions: ui.page === "profile" ? (profilePage ? [] : [icon("settings", "Settings", go("settings"))]) : view.actions,
@@ -1482,7 +1485,7 @@ const Ahaarly = (() => {
         const busy = ui.busy?.scope === current;
         const dayLog = current.date ? byDate(s.foodLog, current.date) : [];
         const preBody = [
-          current.date && totalsStrip(dayLog)
+          current.date && totalsStrip(dayLog, current.date)
         ].filter(Boolean);
         return screen("Ahaarly", [
           current.messages.length ? [
@@ -2024,7 +2027,9 @@ const Ahaarly = (() => {
         row("end", button("Not now", ["close"], "text"), button("Continue", open("permission", { key: "nutrition" })))]);
       case "menu": {
         const query = (draft.query || "").trim().toLowerCase();
-        const chats = s.chats.filter(c => !query || c.title.toLowerCase().includes(query) || chatDateMatches(chatDate(c), query));
+        // MN-05: a day opened empty joins the history once something is sent or logged.
+        const used = c => !c.unused || c.messages.length || s.foodLog.concat(s.drinks || []).some(item => item.date === c.date);
+        const chats = s.chats.filter(used).filter(c => !query || c.title.toLowerCase().includes(query) || chatDateMatches(chatDate(c), query));
         const matches = query ? s.chats.flatMap(c => c.messages.flatMap((m, index) => {
           const offset = m.text?.toLowerCase().indexOf(query) ?? -1;
           if (offset < 0) return [];
@@ -2037,7 +2042,9 @@ const Ahaarly = (() => {
             node("chatSearch", { value: draft.query || "", active: !!draft.searchActive }),
             node("drawerAction", { label: "New chat", name: "new-chat", action: ["newChat"] })
           ]),
-          t("Chats", "label drawer-chats-label", "muted"),
+          // MN-05: any past day opens from here, whether or not it has a chat yet.
+          row("between nowrap drawer-chats-row", t("Chats", "label drawer-chats-label", "muted"),
+            icon("calendar", "Open a day", open("openDay", {}, true))),
           node("filter", { key: "query" }, [
             chats.map(c => {
               const date = chatDate(c);
@@ -2047,6 +2054,12 @@ const Ahaarly = (() => {
             matches, !chats.length && !matches.length && t("No matching chats.")
           ])
         ], "drawer");
+      }
+      case "openDay": {
+        const picked = draft.day ?? (s.chats.find(c => c.id === s.dayChat)?.date || today);
+        return modal("Open a day", [field("Day", "day", picked, "date"),
+          draft.problem && t(draft.problem, "label", "warning"),
+          row("end", button("Cancel", ["close"], "text"), button("OK", ["openDay", picked]))]);
       }
       case "chatOptions": {
         const selected = s.chats.find(c => c.id === data.id);

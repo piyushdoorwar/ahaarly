@@ -587,8 +587,8 @@ function block(d) {
     }
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
     case "structured": {
-      const node = add(el("div", d.className), children());
-      if (d.ariaLabel) { node.setAttribute("role", "group"); node.setAttribute("aria-label", d.ariaLabel); }
+      const node = d.action ? add(act(d.className, d.ariaLabel, d.action, []), children()) : add(el("div", d.className), children());
+      if (d.ariaLabel && !d.action) { node.setAttribute("role", "group"); node.setAttribute("aria-label", d.ariaLabel); }
       if (d.localLabelFooter) {
         node.dataset.localLabelFooter = "";
         if (d.localLabelReason) {
@@ -3104,7 +3104,14 @@ function dispatch(action) {
       break;
     case "newChat": selectChat(newChat()); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
-    case "openLog": go("foodLog", { date: a }); break;
+    case "openLog": go("foodLog", { date: a, step: true }); break;
+    case "openDay": {
+      const picked = draft.day ?? a;
+      if (!picked || picked > V.today) { draft.problem = "Choose today or a day before it."; break; }
+      const chat = state.chats.find(c => c.date === picked) || Object.assign(newChat(picked), { unused: true });
+      selectChat(chat);
+      break;
+    }
     case "openAffectedChat": {
       go("day", { foodLogBack: true });
       selectChat(state.chats.find(c => c.date === a) || newChat(a), undefined, true);

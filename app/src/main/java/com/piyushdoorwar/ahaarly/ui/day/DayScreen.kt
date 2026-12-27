@@ -485,7 +485,12 @@ fun DayScreen(
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             // NV-17: in a short window the keyboard takes the strip's place.
-            if (!com.piyushdoorwar.ahaarly.ui.components.typingInShortWindow()) chat.daily?.let { DayTotals(logged, Modifier.widthIn(max = ScreenContentWidth)) }
+            if (!com.piyushdoorwar.ahaarly.ui.components.typingInShortWindow()) chat.daily?.let { day ->
+                DayTotals(logged, Modifier.widthIn(max = ScreenContentWidth), day) {
+                    focusManager.clearFocus(force = true)
+                    openFoodLogFor(day.toString())
+                }
+            }
             // Do not lay out a stale or placeholder thread while Room loads the selected chat.
             if (!content.loaded || content.chatId != chat.id) {
                 Spacer(Modifier.weight(1f))

@@ -62,4 +62,8 @@ class ChatLayoutTest {
         assertTrue(screen.contains("time = message.created_at.takeIf { timeOnFollowUps }"))
         assertTrue(screen.contains("if (!timeOnFollowUps) Box("))
     }
+
+    @Test fun `TS-06 the strip offers the log of its own day`() {
+        assertEquals("Open food log for Tue 8 Dec", openDayLogLabel(LocalDate.of(2026, 12, 8)))
+    }
 }

@@ -79,7 +79,6 @@ private fun PickerField(label: String, text: String, open: () -> Unit, modifier:
 }
 
 /** LK-99: a date picked with the Material date picker; no day after [max]. [value] is YYYY-MM-DD. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PickedDateField(
     label: String, value: String, onValue: (String) -> Unit, max: LocalDate,
@@ -89,25 +88,28 @@ internal fun PickedDateField(
     PickerField(label, pickedDateText(value), { open = true }, modifier, enabled, isError)
     if (open) {
         val current = runCatching { LocalDate.parse(value) }.getOrNull()?.takeIf { it <= max } ?: max
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = current.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcDay(utcTimeMillis) <= max
-                override fun isSelectableYear(year: Int): Boolean = year <= max.year
-            },
-        )
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            tonalElevation = 0.dp,
-            confirmButton = {
-                TextButton(enabled = state.selectedDateMillis?.let { utcDay(it) <= max } == true, onClick = {
-                    state.selectedDateMillis?.let { onValue(utcDay(it).toString()) }
-                    open = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
-        ) { DatePicker(state) }
+        DayPickerDialog(current, max, onPick = { onValue(it.toString()); open = false }, onDismiss = { open = false })
     }
+}
+
+/** LK-99 / MN-05: the one date picker, opened on [selected]; no day after [max] can be chosen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DayPickerDialog(selected: LocalDate, max: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = selected.coerceAtMost(max).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcDay(utcTimeMillis) <= max
+            override fun isSelectableYear(year: Int): Boolean = year <= max.year
+        },
+    )
+    val picked = state.selectedDateMillis?.let(::utcDay)?.takeIf { it <= max }
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        tonalElevation = 0.dp,
+        confirmButton = { TextButton(enabled = picked != null, onClick = { picked?.let(onPick) }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) { DatePicker(state) }
 }
 
 private fun utcDay(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC).toLocalDate()

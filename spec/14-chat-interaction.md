@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (MN-05 open a day, TS-06 strip opens the log, FU-07 and FR-07 edit and send again approved 2026-12-25, not built; OC-08..09 added and built 2026-12-21 in the app and preview, device acceptance pending: a drink linked to an earlier food gets its own "Added to hydration" row and no saved turn renders blank; TS-03, FU-06 and the drink-row date rule added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented; TS-05 (no targets in the totals strip, even macro columns at large text, protein green, carbs blue, fat orange) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (MN-05 open a day and TS-06 strip opens the log approved 2026-12-25, built in native and preview 2026-12-27 (device acceptance pending); FU-07 and FR-07 edit and send again approved 2026-12-25, not built; OC-08..09 added and built 2026-12-21 in the app and preview, device acceptance pending: a drink linked to an earlier food gets its own "Added to hydration" row and no saved turn renders blank; TS-03, FU-06 and the drink-row date rule added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented; TS-05 (no targets in the totals strip, even macro columns at large text, protein green, carbs blue, fat orange) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-24/26 food review preparation and dismissal feedback implemented; LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
@@ -115,7 +115,7 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   Dashboard (LK-05). *(Acceptance: scroll a long history and search results in both
   directions; header/footer positions remain unchanged; verify icon and text alignment
   in both search states, light/dark and at enlarged text sizes.)*
-- MN-05 **Any past day can be opened** (approved 2026-12-25, not built). The "Chats" label row of
+- MN-05 **Any past day can be opened** (approved 2026-12-25, built 2026-12-27). The "Chats" label row of
   the chat menu ends with a 48dp calendar button (`calendar`), "Open a day". It opens the date
   picker (LK-99, no day after today). Choosing a day closes the menu and opens that day's
   default chat, or an empty one that joins the history once I send or log something. *(Why: a
@@ -454,7 +454,7 @@ one had a border.)*
     carbs clear of both.)*
   - **Terms impact: none.** **Architecture impact: none.** *(test)*
 
-- TS-06 **The strip opens the day's log** (approved 2026-12-25, not built). Tapping the totals
+- TS-06 **The strip opens the day's log** (approved 2026-12-25, built 2026-12-27). Tapping the totals
   strip opens the Food log of that chat's day as a step (NV-05): the header names the day and
   Back returns to the same chat, scroll position and draft. The strip looks the same, answers
   a press like a row (LK-64) and TalkBack adds "Open food log for Tue 8 Dec". *(Why: since the

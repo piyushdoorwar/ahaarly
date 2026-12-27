@@ -176,6 +176,27 @@ class NavigationSmokeTest {
         signOutFromProfile()
     }
 
+    /** TS-06, MN-05: the strip opens the day's log and Back keeps the draft; a day opens from the chat menu. */
+    @Test fun TS_06_MN_05_a_day_and_its_log_open_and_the_draft_stays() {
+        clickText("Continue with Google")
+        waitText("Message Ahaarly")
+        compose.onNode(hasSetTextAction()).performTextInput("invented half-typed dinner")
+        val strip = hasContentDescription("Calories", substring = true) and hasClickAction()
+        compose.waitUntil(20_000) { compose.onAllNodes(strip).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(strip).performClick()
+        waitText("Meals and totals for the day")
+        clickIcon("Back")
+        waitText("invented half-typed dinner")
+        compose.onNode(hasSetTextAction()).performTextClearance()
+
+        clickIcon("Menu")
+        clickIcon("Open a day")
+        clickText("OK")
+        waitText("Message Ahaarly")
+        compose.onAllNodesWithText("OK").assertCountEquals(0)
+        signOutFromProfile()
+    }
+
     /** SEC-18: a way in with a missing, wrong or extra detail opens the app as usual and does nothing else. */
     @Test fun SEC_18_unknown_actions_extras_and_links_are_ignored() {
         waitText("Continue with Google")

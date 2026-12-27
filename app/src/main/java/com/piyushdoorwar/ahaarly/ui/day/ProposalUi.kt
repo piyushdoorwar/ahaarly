@@ -4,11 +4,14 @@ import com.piyushdoorwar.ahaarly.core.lookup.sourceBadge
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenFood
 import com.piyushdoorwar.ahaarly.core.allergen.allergenFood
+import com.piyushdoorwar.ahaarly.ui.components.pressFeel
 import com.piyushdoorwar.ahaarly.ui.components.dialogWidth
 import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
 import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
 import com.piyushdoorwar.ahaarly.ui.components.AllergenSummary
 import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -127,16 +130,24 @@ internal fun drinkDetail(row: DrinkEntry, foodDay: LocalDate?): String {
     return if (date == null || foodDay == null || date == foodDay) amount else "$amount · ${date.format(drinkDayFormat)}"
 }
 
+/** TS-06: what TalkBack offers on the totals strip. */
+internal fun openDayLogLabel(day: LocalDate): String = "Open food log for ${day.format(drinkDayFormat)}"
+
+/** TS-06: with [day] and [onOpen] the strip opens that day's log. */
 @Composable
-fun DayTotals(rows: List<FoodEntry>, modifier: Modifier = Modifier) {
+fun DayTotals(rows: List<FoodEntry>, modifier: Modifier = Modifier, day: LocalDate? = null, onOpen: (() -> Unit)? = null) {
     val colors = LocalAhaarlyColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val opens = if (day == null || onOpen == null) Modifier else Modifier.pressFeel(interaction)
+        .clickable(interactionSource = interaction, indication = LocalIndication.current,
+            onClickLabel = openDayLogLabel(day), role = Role.Button, onClick = onOpen)
     val summary = remember(rows) { dayNutritionSummary(rows) }
     val amounts = summary.grams
     // TS-05: protein green, carbs blue, fat orange.
     val series = listOf(colors.series3, colors.series1, colors.series2)
     val shares = summary.macroShares
     Column(modifier.fillMaxWidth().background(colors.background)) {
-        Column(Modifier.padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+        Column(opens.padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             // NV-09, TS-03, TS-05: four top-aligned columns that always span the width; the row scrolls
             // sideways only when the figures do not fit, whatever the text scale.
             val valueStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
