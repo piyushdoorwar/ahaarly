@@ -146,9 +146,8 @@ class MainActivity : ComponentActivity() {
             start()
         }
         lifecycleScope.launch {
-            gate.awaitReady()
-            // Damage met while the app is in use: this process still holds the old database, so start again.
-            gate.state.first { it is DatabaseState.Unusable }
+            // This process still holds the old database, also when a background job met the damage: start again.
+            gate.awaitDamageInUse()
             startActivity(Intent.makeRestartActivityTask(componentName))
             Runtime.getRuntime().exit(0)
         }

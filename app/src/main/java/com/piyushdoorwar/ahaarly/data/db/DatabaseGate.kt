@@ -42,12 +42,22 @@ internal class DatabaseGate(
     private var instance: AhaarlyDatabase? = null
     @Volatile private var upgradeFailed = false
     @Volatile private var restored = false
+    @Volatile private var used = false
 
     /** Built on first use. A closed or failed one is replaced, so do not keep it before the gate is ready. */
     val database: AhaarlyDatabase
         get() = synchronized(this) { instance ?: build(NAME, ::damaged).also { instance = it } }
 
     suspend fun awaitReady() { state.first { it == DatabaseState.Ready } }
+
+    /**
+     * Returns when damage is met in a process that has used the data, even if no screen was open then. Its
+     * repositories still hold the old database, so nothing may be restored before the process starts again.
+     */
+    suspend fun awaitDamageInUse() {
+        if (!used) awaitReady()
+        state.first { it is DatabaseState.Unusable }
+    }
 
     /** True once the data can be used. Asks again only after [retry] or a restore. */
     suspend fun open(): Boolean = attempt(retry = false)
@@ -74,6 +84,7 @@ internal class DatabaseGate(
                     files.clearDamaged()
                 }
                 if (files.markedDamaged) return@withLock fail(DatabaseProblem.DAMAGED)
+                used = true
                 _state.value = DatabaseState.Ready
                 true
             } catch (e: CancellationException) {

@@ -16,6 +16,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -79,6 +80,20 @@ class DatabaseGateTest {
         assertFalse(gate().open())
         assertArrayEquals(bytes, file.readBytes())
         assertEquals(listOf(DatabaseProblem.DAMAGED), reports)
+    }
+
+    @Test fun `QR-03 damage a background job met asks for a new process before any restore`() = runBlocking {
+        healthy()
+        val gate = gate()
+        assertTrue(gate.open())
+        RandomAccessFile(file, "rw").use { it.seek(4096L * 4); it.write(ByteArray((it.length() - 4096 * 4).toInt()) { 7 }) }
+        assertTrue(runCatching { gate.database.drinkDao().all() }.isFailure)
+        // The screen opens only now, when the state is already Unusable.
+        assertNotNull(withTimeoutOrNull(5_000) { gate.awaitDamageInUse() })
+        // A process that never used the data shows the choices and does not start again.
+        val next = gate()
+        assertFalse(next.open())
+        assertNull(withTimeoutOrNull(200) { next.awaitDamageInUse() })
     }
 
     @Test fun `QR-03 Retry opens the same data once the file is whole again`() = runBlocking {
