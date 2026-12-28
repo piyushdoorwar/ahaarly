@@ -2,7 +2,6 @@ package com.piyushdoorwar.ahaarly.data.backup
 
 import com.piyushdoorwar.ahaarly.core.storage.NotEnoughSpace
 import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
-import android.provider.DocumentsContract
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_LOCAL
@@ -75,13 +74,8 @@ internal class BackupRepository(
     private val day = database.dayDao()
     private val operation = Mutex()
 
-    suspend fun export(uri: Uri) = try {
-        write({ context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException() })
-    } catch (e: Exception) {
-        // QR-02: the picker made the file; a half-written backup must not look like a good one.
-        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
-        throw e
-    }
+    /** QR-02: a half-written backup must not look like a good one. */
+    suspend fun export(uri: Uri) = writePickedDocument(context, uri) { open -> write(open) }
 
     suspend fun export(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

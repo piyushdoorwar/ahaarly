@@ -1,7 +1,6 @@
 package com.piyushdoorwar.ahaarly.data.db
 
 import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
-import android.provider.DocumentsContract
 import android.content.Context
 import android.net.Uri
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
@@ -9,13 +8,13 @@ import com.piyushdoorwar.ahaarly.data.backup.BackupPreview
 import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
 import com.piyushdoorwar.ahaarly.data.backup.RestoreNeedsRecovery
 import com.piyushdoorwar.ahaarly.data.backup.SyncSettingsTracker
+import com.piyushdoorwar.ahaarly.data.backup.writePickedDocument
 import com.piyushdoorwar.ahaarly.data.drive.DriveBackup
 import com.piyushdoorwar.ahaarly.data.drive.DriveRestorePoint
 import com.piyushdoorwar.ahaarly.data.drive.REVOKE_FAILED
 import com.piyushdoorwar.ahaarly.data.drive.RoomSyncSource
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -75,12 +74,9 @@ internal class DatabaseRecovery(
     }
 
     suspend fun saveCopy(uri: Uri) = withContext(Dispatchers.IO) {
-        StorageSpace.require(context.filesDir, gate.files.size())
-        try {
-            gate.files.copyTo(context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException())
-        } catch (e: Exception) {
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
-            throw e
+        writePickedDocument(context, uri) { open ->
+            StorageSpace.require(context.filesDir, gate.files.size())
+            gate.files.copyTo(open())
         }
     }
 }

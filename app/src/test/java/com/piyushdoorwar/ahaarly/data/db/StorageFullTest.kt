@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.db
 
 import android.app.Application
+import android.net.Uri
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.core.model.FoodItem
@@ -8,6 +9,7 @@ import com.piyushdoorwar.ahaarly.core.storage.NotEnoughSpace
 import com.piyushdoorwar.ahaarly.core.storage.STORAGE_FULL_SAVE
 import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
+import com.piyushdoorwar.ahaarly.data.backup.writePickedDocument
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
@@ -93,6 +95,27 @@ class StorageFullTest {
         assertTrue("The inspected backup is still there to retry", current.staging.isDirectory)
         roomy.discard(current)
         Unit
+    }
+
+    @Test fun `QR-02 a failed export removes its own file but not an older one it never opened`() = runBlocking {
+        val file = File(app.cacheDir, "qr02-picked.json")
+        val uri = Uri.fromFile(file)
+        var deleted = 0
+        suspend fun failing(opens: Boolean) = assertTrue(runCatching {
+            writePickedDocument(app, uri, { deleted++ }) { open ->
+                if (opens) open().use { it.write(1) }
+                throw NotEnoughSpace(1)
+            }
+        }.exceptionOrNull() is NotEnoughSpace)
+        file.writeText("older backup")
+        failing(opens = false)
+        assertEquals("older backup", file.readText())
+        assertEquals(0, deleted)
+        file.writeText("") // What the picker makes for a new file.
+        failing(opens = false)
+        assertEquals(1, deleted)
+        failing(opens = true)
+        assertEquals(2, deleted)
     }
 
     @Test fun `BK-30 an export is offered only when a restore would take something away`() = runBlocking {
