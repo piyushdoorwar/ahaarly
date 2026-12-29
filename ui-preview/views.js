@@ -1297,7 +1297,8 @@ const Ahaarly = (() => {
           node("termsReader", { read: onb.terms.read }),
           row("auth-links", button("Privacy Policy", onb.terms.pending ? null : open("privacyPolicy"), "text")),
           node("termsCheckbox", { checked: onb.terms.checked, disabled: !f.checkEnabled, action: "onbTermsCheck" }),
-          f.reason && node("status", { text: f.reason, state: onb.terms.pending ? "running" : onb.terms.error ? "failed" : "waiting", live: true }),
+          // ON-04: the line keeps its height with no text, so ticking moves nothing.
+          node("termsReason", { text: f.reason, state: onb.terms.pending ? "running" : onb.terms.error ? "failed" : "waiting" }),
           t("Draft preview only. No real agreement is recorded.", "label", "muted")];
         footer = [button(f.label, f.enabled ? ["onbAgree"] : null, "primary", true),
           button("Not now", onb.terms.pending ? null : ["onbLeave"], "text", true)];
@@ -2018,7 +2019,7 @@ const Ahaarly = (() => {
           gate.kind==="updated"&&t("Example version: "+gate.version+" · What changed: clearer explanations of estimates and consent.","bodyMedium","muted"),
           row("auth-links",button("Terms of Service",gate.pending?null:open("terms"),"text"),button("Privacy Policy",gate.pending?null:open("privacyPolicy"),"text")),
           node("termsCheckbox",{checked:gate.checked,disabled:gate.pending}),
-          feedback.reason&&node("status",{text:feedback.reason,state:gate.pending?"running":gate.error?"failed":"waiting",live:true}),
+          node("termsReason",{text:feedback.reason,state:gate.pending?"running":gate.error?"failed":"waiting"}),
           t("Draft preview only. No real agreement is recorded.","label","muted"),
           button(feedback.label,feedback.enabled?["acceptPreviewTerms"]:null,"primary",true),
           button("Not now",feedback.dismissible?["declinePreviewTerms"]:null,"text",true)

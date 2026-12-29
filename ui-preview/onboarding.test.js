@@ -101,3 +101,9 @@ test("ON-14 Done does not say none yet to an account with credits",()=>{
   const onb={...O.start(),step:6,credits:{state:"loaded",available:true}};
   assert.equal(O.doneSummary(onb,true)[2].text,"You have credits.");
 });
+test("ON-04 the reason line keeps its place when there is nothing to say",()=>{
+  for(const terms of [{read:true,checked:false},{read:true,checked:true}]){
+    const view=all(V.page(V.seed(),{page:"onboarding",data:{},onboarding:{...O.start(),terms:{...O.start().terms,...terms}}}));
+    assert.equal(view.filter(n=>n.type==="termsReason").length,1);
+  }
+});

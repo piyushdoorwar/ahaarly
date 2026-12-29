@@ -63,7 +63,7 @@ say where you are); the words exist only for TalkBack (ON-03). The sign-in scree
     18 or older and I agree to the Terms of Service and Privacy Policy"; only then does
     **Agree and continue** enable, with its visible disabled reason (LK-27: "Scroll to the
     end of the Terms first", then "Tick the box to continue").
-    *(Added 2026-12-29, not built:)* the reason line keeps its height when it has no text, so
+    *(Added and built 2026-12-29 in the app and preview, phone check pending:)* the reason line keeps its height when it has no text, so
     ticking or unticking moves nothing: not the reader, the checkbox or the button. There is
     at least 8dp between the checkbox and its label. *(test: the checkbox and button positions
     are the same before and after ticking, at default and 200% text)*

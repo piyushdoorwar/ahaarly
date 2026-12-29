@@ -43,6 +43,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -143,13 +145,17 @@ fun OnboardingTermsStep(
         // LK-83: the whole row is the checkbox, read with its words.
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .toggleable(gate.checked, enabled = gate.checkEnabled, role = Role.Checkbox, onValueChange = onChecked),
-            verticalAlignment = Alignment.CenterVertically) {
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = gate.checked, onCheckedChange = null, enabled = gate.checkEnabled)
             Text("I am 18 or older and I agree to the Terms of Service and Privacy Policy",
                 style = MaterialTheme.typography.bodyMedium, color = colors.ink)
         }
         TextButton(onClick = onOpenPrivacy, enabled = !gate.pending) { Text("Privacy Policy", color = colors.accent) }
-        if (gate.reason.isNotEmpty()) StatusLine(gate.reason, warning = gate.error.isNotEmpty())
+        // ON-04: the line keeps its height with no text, so ticking moves nothing above or below it.
+        Box {
+            Text(TermsGate.TICK_REASON, Modifier.alpha(0f).clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium)
+            if (gate.reason.isNotEmpty()) StatusLine(gate.reason, warning = gate.error.isNotEmpty())
+        }
     }
     if (leave && !gate.pending) AlertDialog(
         onDismissRequest = { leave = false },

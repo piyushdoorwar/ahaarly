@@ -522,6 +522,11 @@ function block(d) {
       else if (d.live) status.setAttribute("aria-live", "polite");
       return status;
     }
+    case "termsReason": {
+      const line = block({ type: "status", text: d.text || "Tick the box to continue.", state: d.state, live: Boolean(d.text) });
+      if (!d.text) { line.style.visibility = "hidden"; line.setAttribute("aria-hidden", "true"); }
+      return line;
+    }
     case "mealTile": return add(el("span", "icon-tile"), [labelIcon(d.name)]);
     case "mealThumb": return mealThumb(d.src, d.size);
     case "emptyState": return add(el("div", "empty-state"), [emptyDrawing(d.kind, d.size || 96), el("p", "t bodyMedium muted", d.text)]);

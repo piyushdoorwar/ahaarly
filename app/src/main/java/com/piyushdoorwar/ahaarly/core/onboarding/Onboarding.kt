@@ -64,9 +64,11 @@ data class TermsGate(
         get() = when {
             pending -> "Recording your agreement…"
             !read -> "Scroll to the end of the Terms first."
-            !checked -> "Tick the box to continue."
+            !checked -> TICK_REASON
             else -> error
         }
+
+    companion object { const val TICK_REASON = "Tick the box to continue." }
 }
 
 /**
