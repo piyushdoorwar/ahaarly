@@ -1271,6 +1271,13 @@ function overlayLayer(overlay, id) {
     });
     shade.dataset.handle = "";
     shade.append(handle);
+    // LK-72: typing in search raises the sheet. No redraw, which would take the focus away.
+    shade.addEventListener("focusin", event => {
+      if (event.target.type !== "search") return;
+      ui.pickerExpanded = true;
+      shade.classList.add("is-expanded");
+      handle.setAttribute("aria-label", "Show less");
+    });
   }
   const dialog = el("section", "dialog");
   dialog.setAttribute("role", "dialog");

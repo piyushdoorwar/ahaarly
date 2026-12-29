@@ -22,6 +22,13 @@ class PickerSheetTest {
         assertTrue("the old dialog is gone", !picker.contains("AlertDialog("))
     }
 
+    @Test fun `LK-72 the keyboard raises the picker to full height and the list ends above it`() {
+        val picker = source.substringAfter("internal fun SavedFoodPicker(").substringBefore("internal fun SavedFoodPickerRow(")
+        assertTrue(picker.contains("WindowInsets.ime.getBottom("))
+        assertTrue(picker.contains("if (typing) sheet.expand()"))
+        assertTrue(picker.contains(".imePadding()"))
+    }
+
     @Test fun `LK-72 each picker row is 56dp with tile, name, serving and kcal`() {
         val row = source.substringAfter("internal fun SavedFoodPickerRow(")
         assertTrue(row.contains("heightIn(min = 56.dp)"))

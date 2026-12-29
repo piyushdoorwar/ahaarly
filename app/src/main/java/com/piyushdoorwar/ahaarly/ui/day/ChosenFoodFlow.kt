@@ -5,7 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -13,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.ui.components.DialogHeader
@@ -123,7 +128,10 @@ internal fun SavedFoodPicker(foods: List<FoodReference>, onDismiss: () -> Unit, 
     LaunchedEffect(short) { if (short && sheet.isVisible) sheet.expand() }
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = colors.surface, contentColor = colors.ink) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+        // LK-72: the keyboard would cover the half-height sheet, so it takes the full height and ends above it.
+        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        LaunchedEffect(typing) { if (typing) sheet.expand() }
+        Column(Modifier.fillMaxWidth().then(if (typing) Modifier.fillMaxHeight() else Modifier).navigationBarsPadding().imePadding()) {
             Column(Modifier.padding(horizontal = AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 DialogHeader("Choose a saved food", onDismiss)
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(),

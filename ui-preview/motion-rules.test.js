@@ -82,6 +82,7 @@ test("LK-72 the saved-food picker is a half-height sheet with pinned search and 
   assert.match(css,/\[data-filter\] > :nth-child\(2\) \{ animation-delay: 20ms; \}/);
   assert.match(css,/\[data-filter\] > :nth-child\(n\+8\) \{ animation-delay: 140ms; \}/,"the stagger stops after eight rows");
   assert.match(app,/ui\.modal\?\.id === "pickFood" && leaveSheet\(action, true\)/);
+  assert.match(app,/addEventListener\("focusin"[\s\S]{0,160}classList\.add\("is-expanded"\)/,"typing in search raises the sheet");
 });
 
 test("LK-77 sheets rise in 300ms and leave in 200ms; dialogs fade and scale from 0.95",()=>{
