@@ -36,7 +36,7 @@ class DayNutritionSummaryTest {
         assertEquals(listOf(0.0,0.0,0.0), dayNutritionSummary(emptyList()).macroShares)
     }
 
-    @Test fun `FL-15 meal groups are canonical and entries chronological without proposals`() {
+    @Test fun `LK-115 meal cards are in canonical order with chronological entries without proposals`() {
         val rows = listOf(entry.copy(id = "late", eaten_at = 30), entry.copy(id = "early", eaten_at = 10),
             entry.copy(id = "breakfast", meal_type = "breakfast"),
             entry.copy(id = "proposal", status = "proposed"), entry.copy(id = "deleting", status = "pending_delete"))

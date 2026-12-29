@@ -7,6 +7,14 @@ import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +22,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -143,15 +149,16 @@ fun FoodLogScreen(
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(), state = list,
-                contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
-                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                // No list spacing: a meal card's entries touch (LK-115), so other items carry their own gap.
+                contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl)) {
+                val gap = Modifier.padding(top = AhaarlySpacing.m)
                 // NV-05: the header names the day; the switch to My Foods sits at the top.
                 pageBand(dayLabel, "Meals and totals for the day", onBack)
-                item(key = "food-switch") { FoodTabSwitch(myFoods = false, onFoodLog = {}, onMyFoods = onMyFoods) }
+                item(key = "food-switch") { FoodTabSwitch(myFoods = false, onFoodLog = {}, onMyFoods = onMyFoods, modifier = gap) }
                 // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
                 if (unsynced.isNotEmpty() || retry?.pending == true && retry.all) item(key = "sync-banner") {
                     val days = otherAffectedDays(unsynced.map(FoodEntry::date), day)
-                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                    Column(gap, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                         Text("${unsynced.size} ${if (unsynced.size == 1) "entry is" else "entries are"} not in Health Connect",
                             color = colors.warning, style = MaterialTheme.typography.titleSmall)
                         if (days.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -164,24 +171,22 @@ fun FoodLogScreen(
                         TextButton(enabled = !action.busy && unsynced.isNotEmpty(), onClick = { vm.retryAll(day) }) { Text("Retry all") }
                     }
                 }
-                item(key = "day-totals") { FoodLogTotals(logged) }
+                item(key = "day-totals") { Box(gap) { FoodLogTotals(logged) } }
                 // LK-61: one drawing above one line; FL-13 still holds, so no Add action.
                 if (logged.isEmpty()) item(key = "empty-log") {
-                    EmptyState(EmptyDrawing.FOOD_LOG, "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.")
+                    Box(gap) { EmptyState(EmptyDrawing.FOOD_LOG, "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.") }
                 }
                 val meals = foodLogMeals(logged)
-                meals.forEachIndexed { index, (meal, entries) ->
+                meals.forEach { (meal, entries) ->
+                    // LK-115: one ruled card per meal, drawn in slices so each entry stays a lazy item (LK-69).
                     item(key = "meal:${meal.key}") {
-                        Column {
-                            // LK-33: lazy-list 12dp gap + 12dp inset = 24dp between meal groups.
-                            if (index > 0) Spacer(Modifier.height(AhaarlySpacing.m))
-                            Row(Modifier.fillMaxWidth().padding(end = 48.dp),
-                                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(meal.icon()) // LK-59: a meal header leads with the tile
-                                Text(meal.label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                                Text("${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", color = colors.muted,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
-                            }
+                        Row(listRowMotion().then(gap).fillMaxWidth().mealCardSlice(first = true, last = false)
+                            .padding(start = AhaarlySpacing.m, end = AhaarlySpacing.xs + 48.dp, top = AhaarlySpacing.m, bottom = AhaarlySpacing.m),
+                            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                            IconTile(meal.icon()) // LK-59: a meal header leads with the tile
+                            Text(meal.label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                            Text("${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", color = colors.muted,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                         }
                     }
                     items(entries, key = { it.id }) { entry ->
@@ -190,7 +195,8 @@ fun FoodLogScreen(
                         val writing = logSyncPending(entry.status, retry?.writing(entry.id) == true,
                             action.busy && action.status == "Syncing…")
                         // LK-69: rows open and close in place.
-                        Box(listRowMotion()) {
+                        Box(listRowMotion().fillMaxWidth().mealCardSlice(first = false, last = entry.id == entries.last().id)
+                            .padding(start = AhaarlySpacing.m, end = AhaarlySpacing.xs, top = AhaarlySpacing.m, bottom = AhaarlySpacing.m)) {
                         LogEntryRow(entry, linked, clock, action.busy, writing, logIssues[entry.id], onEdit = { editing = entry },
                             onLogAgain = { vm.logAgainToday(entry.id, onLoggedAgain) },
                             onRemove = { vm.requestLogRemoval(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
@@ -201,9 +207,9 @@ fun FoodLogScreen(
                         }
                     }
                 }
-                if (pending.isNotEmpty()) item(key = "removal-heading") { LogGroupHeading("Removal pending") }
+                if (pending.isNotEmpty()) item(key = "removal-heading") { Box(gap) { LogGroupHeading("Removal pending") } }
                 items(pending, key = { it.id }) { entry ->
-                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                    Column(gap, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                         Text(entry.summary(), color = colors.warning)
                         val removing = retry?.removing(entry.id) == true
                         if (removing) ActivityStatusLine("Removing from Health Connect…", ActivityStatus.RUNNING,
@@ -217,10 +223,10 @@ fun FoodLogScreen(
                 }
                 // HC-19: Ahaarly records in Health Connect with no entry in this log.
                 if (orphans.isNotEmpty()) item(key = "orphan-heading") {
-                    LogGroupHeading("In Health Connect only", "Ahaarly wrote these, but they are not in this food log.")
+                    Box(gap) { LogGroupHeading("In Health Connect only", "Ahaarly wrote these, but they are not in this food log.") }
                 }
                 items(orphans, key = { "orphan:${it.recordId}" }) { orphan ->
-                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
+                    Column(gap, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
                         Text("${orphan.name} · ${orphan.time.format(clock)}" +
                             (orphan.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
                         val recovery = orphanRecovery?.takeIf { it.day == day &&
@@ -236,11 +242,11 @@ fun FoodLogScreen(
                     }
                 }
                 if (others.isNotEmpty()) item(key = "other-heading") {
-                    LogGroupHeading("Also in Health Connect", "${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps")
+                    Box(gap) { LogGroupHeading("Also in Health Connect", "${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps") }
                 }
                 items(others, key = { "other:${it.id}" }) { other ->
                     Text("${other.name} · ${other.source} · ${other.time.format(clock)}" +
-                        (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
+                        (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""), gap)
                 }
             }
             PinnedPageBar(dayLabel, list, onBack, subtitle = "Meals and totals for the day", modifier = Modifier.align(Alignment.TopCenter))
@@ -325,19 +331,49 @@ private fun FoodLogTotals(entries: List<FoodEntry>) {
         border = BorderStroke(1.dp, colors.border)) {
         Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                // LK-114: the day's energy is read first.
                 Text(displayAmount(summary.kcal, "kcal"), Modifier.alignByBaseline(),
-                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink)
-                Text("kcal", Modifier.alignByBaseline(), style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"), color = colors.ink)
+                Text("kcal", Modifier.alignByBaseline(), style = MaterialTheme.typography.labelSmall, color = colors.muted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                macros.forEach { (label, value) ->
+                // LK-114: protein, carbs and fat carry their chart series dot.
+                val series = listOf(colors.series3, colors.series1, colors.series2)
+                macros.forEachIndexed { index, (label, value) ->
                     Column(Modifier.weight(1f)) {
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).background(series[index], CircleShape))
+                            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                        }
                         Text("${displayAmount(value, "g")} g", color = colors.ink,
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * LK-115: one slice of a meal card (`surface`, 1dp `border`, 16dp radius). The heading takes the
+ * top corners and the last entry the bottom ones; every entry draws the line above itself.
+ */
+@Composable
+private fun Modifier.mealCardSlice(first: Boolean, last: Boolean): Modifier {
+    val colors = LocalAhaarlyColors.current
+    val radius = MaterialTheme.shapes.large.topStart
+    return drawBehind {
+        val corner = radius.toPx(size, this)
+        val line = 1.dp.toPx()
+        // An edge that is not this slice's own is drawn outside it and clipped away.
+        val top = if (first) line / 2 else -2 * corner
+        val bottom = if (last) size.height - line / 2 else size.height + 2 * corner
+        val topLeft = Offset(line / 2, top)
+        val card = Size(size.width - line, bottom - top)
+        clipRect {
+            drawRoundRect(colors.surface, topLeft, card, CornerRadius(corner))
+            drawRoundRect(colors.border, topLeft, card, CornerRadius(corner), style = Stroke(line))
+            if (!first) drawRect(colors.border, size = Size(size.width, line))
         }
     }
 }

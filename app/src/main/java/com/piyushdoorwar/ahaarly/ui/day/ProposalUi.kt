@@ -45,6 +45,10 @@ import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion
 import com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.core.format.Numbers
+import com.piyushdoorwar.ahaarly.core.look.CardMealLine
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -261,8 +265,10 @@ fun ProposalCard(
             ProposalTableHeader(title, rows.size + drinks.size, icon, photo)
             // CF-15: one meal for every new row; edit rows keep theirs.
             val added = rows.filter { originals[it.id] == null }
-            if (onChangeMeal != null && resolution == null && added.isNotEmpty()) {
-                val common = added.map { it.foodItem().mealType }.distinct().singleOrNull()
+            val addedMeals = added.map { it.foodItem().mealType }
+            val mealControl = onChangeMeal != null && resolution == null && added.isNotEmpty()
+            if (onChangeMeal != null && mealControl) {
+                val common = addedMeals.distinct().singleOrNull()
                 val label = common?.let { "Meal: ${it.label}" } ?: "Several meals"
                 Row(Modifier.padding(horizontal = AhaarlySpacing.xs).heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
                     .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Change for all items") { choosingMeal = true }
@@ -281,6 +287,8 @@ fun ProposalCard(
                         }
                     }
                 }
+                // LK-113: lines, not boxes, separate the meal control, the items and the total.
+                HorizontalDivider(color = colors.border)
             }
             if (readWithoutAi) Text("Read without AI", Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
@@ -293,6 +301,8 @@ fun ProposalCard(
             }
             rows.forEachIndexed { rowIndex, row ->
                 val item = row.foodItem()
+                // LK-113: the meal control already names the meal, so the item does not repeat it.
+                val showsMeal = CardMealLine.shows(item.mealType, addedMeals, mealControl)
                 Column(
                     Modifier.fillMaxWidth().staggerIn(entering, rowIndex, AhaarlyMotion.PROPOSAL_STAGGER, 5)
                         .heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
@@ -302,14 +312,18 @@ fun ProposalCard(
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(item.mealType.icon()), null, Modifier.size(20.dp), tint = colors.muted)
+                        if (showsMeal) Icon(painterResource(item.mealType.icon()), null, Modifier.size(20.dp), tint = colors.muted)
                         Column(Modifier.weight(1f)) {
                             if (originals[row.id] != null) Text("Edit", color = colors.accent, style = MaterialTheme.typography.labelSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                                 FoodSourceIcon(row)
                                 Text(row.name, style = MaterialTheme.typography.titleSmall)
                             }
-                            Text("${d(row.quantity, row.unit)} ${row.unit} · ${item.mealType.label}",
+                            val amount = "${d(row.quantity, row.unit)} ${row.unit}"
+                            val spoken = "$amount · ${item.mealType.label}"
+                            // TalkBack still reads the meal where the card no longer shows it.
+                            Text(if (showsMeal) spoken else amount,
+                                if (showsMeal) Modifier else Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
                                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Text("${d(row.kcal, "kcal")} kcal", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
@@ -338,7 +352,11 @@ fun ProposalCard(
                 val hasPackagedLine = if (resolution == null) packagedLine?.invoke(row, enabled) == true else false
                 if (resolution == null && !hasPackagedLine) barcodeNudge?.invoke(row, enabled)
                 if (onSaveFood != null && resolution == null && !hasPackagedLine && row.source != "my_food") {
-                    TextButton(enabled = enabled, onClick = { onSaveFood(row) }, modifier = Modifier.padding(horizontal = AhaarlySpacing.m)) {
+                    // LK-113: the button's content starts on the item's text edge (its padding is 12dp).
+                    val textEdge = if (showsMeal) AhaarlySpacing.m + listRowTextInset(20.dp, AhaarlySpacing.s) else AhaarlySpacing.m
+                    TextButton(enabled = enabled, onClick = { onSaveFood(row) },
+                        modifier = Modifier.padding(start = textEdge - AhaarlySpacing.m),
+                        contentPadding = PaddingValues(horizontal = AhaarlySpacing.m)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                             Icon(painterResource(AppIcons.savedFood), null, Modifier.size(18.dp))
                             Text("Save to My Foods")
@@ -363,12 +381,12 @@ fun ProposalCard(
                 if (rows.isNotEmpty()) HorizontalDivider(color = colors.border)
             }
             if (rows.isNotEmpty()) Row(
-                Modifier.fillMaxWidth().background(colors.surfaceSubtle).padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
             ) {
-                Text("Total", style = MaterialTheme.typography.titleSmall)
-                Text("${d(rows.sumOf { it.kcal }, "kcal")} kcal",
-                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
+                Text("Total", Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.titleSmall)
+                Text("${d(rows.sumOf { it.kcal }, "kcal")} kcal", Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
             }
             if (!readWithoutAi && needsEstimateNotice(rows, drinks)) EstimateNotice(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s))
             if (resolution == PROPOSAL_SUPERSEDED) {
@@ -376,8 +394,10 @@ fun ProposalCard(
             } else {
                 if (resolution == PROPOSAL_TARGET_CHANGED) Text("This entry changed since Claude proposed this",
                     Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s), color = colors.warning)
-                FlowRow(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-                    PrimaryButton(enabled = enabled, onClick = onReview) { Text(if (editCount > 0) "Review changes" else "Review and save") }
+                Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    // LK-113: the main action fills what Discard leaves.
+                    PrimaryButton(enabled = enabled, onClick = onReview, modifier = Modifier.weight(1f)) { Text(if (editCount > 0) "Review changes" else "Review and save") }
                     TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
                 }
             }

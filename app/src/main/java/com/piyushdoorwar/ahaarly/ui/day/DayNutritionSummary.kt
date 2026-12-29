@@ -21,7 +21,7 @@ internal fun dayNutritionSummary(rows: List<FoodEntry>): DayNutritionSummary {
         logged.sumOf(FoodEntry::carbs_g), logged.sumOf(FoodEntry::fat_g))
 }
 
-/** FL-15: canonical meal order, chronological entries, no empty groups or proposed/deleting rows. */
+/** LK-115 (was FL-15): canonical meal order, chronological entries, no empty groups or proposed/deleting rows. */
 internal fun foodLogMeals(rows: List<FoodEntry>): List<Pair<MealType, List<FoodEntry>>> {
     val byMeal = rows.filter(FoodEntry::isLogged).groupBy(FoodEntry::meal_type)
     return MealType.entries.mapNotNull { meal ->

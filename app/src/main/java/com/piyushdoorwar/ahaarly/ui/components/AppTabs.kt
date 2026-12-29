@@ -7,7 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -39,6 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -66,6 +69,12 @@ internal enum class AppTab(val label: String, @DrawableRes val icon: Int) {
     PROFILE("Profile", AppIcons.person),
 }
 
+/** LK-112: the current tab's bar. */
+internal object TabBarMark {
+    val thickness = 3.dp
+    val inset = 16.dp
+}
+
 /** NV-01/NV-02: the bar at the foot of every top-level screen. It pads itself for the system
  *  navigation bar and the keyboard, so it stays visible above the keyboard (NV-Q3). */
 @Composable
@@ -74,7 +83,8 @@ internal fun AppBottomBar(active: AppTab, onSelect: (AppTab) -> Unit, modifier: 
     Column(modifier.fillMaxWidth().background(colors.surface)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
         HorizontalDivider(color = colors.border)
-        Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.xs)
+        // LK-112: no gap above the tabs, so the current tab's bar is on the bar's top edge.
+        Row(Modifier.fillMaxWidth().padding(start = AhaarlySpacing.xs, end = AhaarlySpacing.xs, bottom = AhaarlySpacing.xs)
             .testTag(AppTabsTag).semantics { selectableGroup() }, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
             AppTab.entries.forEach { tab ->
                 TabItem(tab, tab == active, Modifier.weight(1f)) { onSelect(tab) }
@@ -92,11 +102,11 @@ internal fun AppNavigationRail(active: AppTab, onSelect: (AppTab) -> Unit, modif
         .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
         Column(Modifier.width(80.dp).fillMaxHeight().verticalScroll(rememberScrollState())
-            .padding(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.xs)
+            .padding(vertical = AhaarlySpacing.xs) // LK-112: the bar is on the rail's start edge
             .testTag(AppTabsTag).semantics { selectableGroup() },
             verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs, Alignment.CenterVertically)) {
             AppTab.entries.forEach { tab ->
-                TabItem(tab, tab == active, Modifier.fillMaxWidth()) { onSelect(tab) }
+                TabItem(tab, tab == active, Modifier.fillMaxWidth(), rail = true) { onSelect(tab) }
             }
         }
         VerticalDivider(color = colors.border)
@@ -104,7 +114,7 @@ internal fun AppNavigationRail(active: AppTab, onSelect: (AppTab) -> Unit, modif
 }
 
 @Composable
-private fun TabItem(tab: AppTab, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun TabItem(tab: AppTab, active: Boolean, modifier: Modifier, rail: Boolean = false, onClick: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -114,6 +124,15 @@ private fun TabItem(tab: AppTab, active: Boolean, modifier: Modifier, onClick: (
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val labelSize = minOf(AhaarlyTextTokens.tabLabelBase, AhaarlyTextTokens.tabLabelMax / fontScale).sp
     Column(modifier.heightIn(min = 56.dp).clip(shape)
+        // LK-112: the current tab carries an accent bar; no pill behind its icon.
+        .drawBehind {
+            if (!active) return@drawBehind
+            val bar = TabBarMark.thickness.toPx()
+            val inset = TabBarMark.inset.toPx()
+            if (rail) drawRect(colors.accent, Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - bar else 0f, inset),
+                Size(bar, size.height - 2 * inset))
+            else drawRect(colors.accent, Offset(inset, 0f), Size(size.width - 2 * inset, bar))
+        }
         .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
         .selectable(selected = active, interactionSource = interaction, indication = LocalIndication.current,
             role = Role.Tab, onClick = onClick)
@@ -129,31 +148,8 @@ private fun TabItem(tab: AppTab, active: Boolean, modifier: Modifier, onClick: (
 /** NV-05: the two-option switch between the Food log and My Foods, at the top of both screens. */
 @Composable
 internal fun FoodTabSwitch(myFoods: Boolean, onFoodLog: () -> Unit, onMyFoods: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = LocalAhaarlyColors.current
-    val shape = MaterialTheme.shapes.large // LK-57: 16dp track, 12dp segments
-    Row(modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().clip(shape).background(colors.surfaceRaised)
-        .padding(AhaarlySpacing.xxs).semantics { selectableGroup() },
-        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
-        SwitchOption("Food log", !myFoods, Modifier.weight(1f), onFoodLog)
-        SwitchOption("My Foods", myFoods, Modifier.weight(1f), onMyFoods)
-    }
-}
-
-@Composable
-private fun SwitchOption(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val colors = LocalAhaarlyColors.current
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = MaterialTheme.shapes.medium
-    // LK-58: the selected segment shows with a surface fill, no shadow.
-    Box(modifier.heightIn(min = 48.dp)
-        .then(if (selected) Modifier.background(colors.surface, shape) else Modifier)
-        .clip(shape)
-        .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
-        .selectable(selected = selected, interactionSource = interaction, indication = LocalIndication.current,
-            role = Role.Tab, onClick = { if (!selected) onClick() })
-        .padding(horizontal = AhaarlySpacing.s), contentAlignment = Alignment.Center) {
-        Text(label, color = if (selected) colors.ink else colors.muted, style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-    }
+    SegmentedControl(listOf(false, true), selected = myFoods,
+        onSelect = { if (it != myFoods) { if (it) onMyFoods() else onFoodLog() } },
+        label = { if (it) "My Foods" else "Food log" },
+        modifier = modifier.widthIn(max = ScreenContentWidth))
 }

@@ -21,9 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -34,6 +31,7 @@ import com.piyushdoorwar.ahaarly.core.goal.AutomaticProtein
 import com.piyushdoorwar.ahaarly.core.goal.GoalOutcome
 import com.piyushdoorwar.ahaarly.core.goal.ProteinGoal
 import com.piyushdoorwar.ahaarly.core.goal.ProteinOutcome
+import com.piyushdoorwar.ahaarly.ui.components.SegmentedControl
 import com.piyushdoorwar.ahaarly.ui.components.ProteinBreakdown
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -63,17 +61,9 @@ internal fun measureText(value: Double): String = BodyField.measureText(value)
 @Composable
 internal fun CalorieModeControl(mode: String, enabled: Boolean, name: String? = null, onSelect: (String) -> Unit) {
     val options = listOf(CalorieGoal.AUTOMATIC to "Automatic", CalorieGoal.FIXED to "Fixed")
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics {
-        if (name != null) contentDescription = "$name: Automatic or Fixed"
-    }) {
-        options.forEachIndexed { index, (key, label) ->
-            SegmentedButton(
-                selected = mode == key, onClick = { onSelect(key) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                enabled = enabled, modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(label) }
-        }
-    }
+    SegmentedControl(options, selected = options.firstOrNull { it.first == mode }, onSelect = { it?.let { option -> onSelect(option.first) } },
+        label = { it?.second.orEmpty() }, role = Role.RadioButton, enabled = enabled, check = true,
+        modifier = Modifier.semantics { if (name != null) contentDescription = "$name: Automatic or Fixed" })
 }
 
 private const val CONNECT_DETAIL =

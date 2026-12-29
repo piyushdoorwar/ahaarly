@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +55,7 @@ import com.piyushdoorwar.ahaarly.core.usage.UsageFeature
 import com.piyushdoorwar.ahaarly.core.usage.UsagePeriod
 import com.piyushdoorwar.ahaarly.core.usage.UsageSummary
 import com.piyushdoorwar.ahaarly.ui.components.SegmentedBar
+import com.piyushdoorwar.ahaarly.ui.components.SegmentedControl
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
@@ -119,14 +117,9 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                             }
                         }
                     }
-                } else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    UsagePeriod.entries.forEachIndexed { index, option ->
-                        SegmentedButton(period == option, { period = option },
-                            SegmentedButtonDefaults.itemShape(index, UsagePeriod.entries.size),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                                .then(if (period == option) Modifier.focusRequester(periodFallback) else Modifier)) { Text(option.label) }
-                    }
-                }
+                } else SegmentedControl(UsagePeriod.entries, selected = period, onSelect = { period = it }, label = { it.label },
+                    role = Role.RadioButton, check = true, outline = colors.borderStrong, // LK-52, LK-111
+                    optionModifier = { if (period == it) Modifier.focusRequester(periodFallback) else Modifier })
             }
         }
         item {

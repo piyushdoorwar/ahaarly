@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,11 +30,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -67,37 +63,17 @@ import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.components.SegmentedControl
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @Composable
 internal fun DashboardPeriodPicker(period: DashboardPeriod, select: (DashboardPeriod) -> Unit) {
     val colors = LocalAhaarlyColors.current
-    val shape = MaterialTheme.shapes.medium
     Box(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().background(colors.surfaceRaised, shape)
-                .padding(AhaarlySpacing.xxs).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
-        ) {
-            DashboardPeriod.entries.forEach { option ->
-                val selected = period == option
-                Box(
-                    Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)
-                        .background(if (selected) colors.surface else colors.surfaceRaised)
-                        // LK-95: the selected segment has an accent border as well as its fill.
-                        .then(if (selected) Modifier.border(1.5.dp, colors.accent, shape) else Modifier)
-                        .selectable(selected, role = Role.Tab, onClick = { select(option) })
-                        .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.s),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        option.label, color = if (selected) colors.accent else colors.muted,
-                        style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
+        // LK-95: the selected segment has an accent border as well as its fill (LK-111).
+        SegmentedControl(DashboardPeriod.entries, selected = period, onSelect = select, label = { it.label },
+            textStyle = MaterialTheme.typography.titleSmall, selectedBorder = colors.accent)
     }
 }
 
