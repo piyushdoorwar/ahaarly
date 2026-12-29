@@ -55,16 +55,6 @@ object PreferenceCatalog {
         // The coarse shellfish tag cannot distinguish crustaceans from molluscs.
         "shellfish" to setOf("shellfish", "molluscs"),
     )
-    internal val planningAllergenWords = mapOf(
-        "peanuts" to setOf("peanut", "peanuts", "groundnut", "groundnuts"),
-        "tree_nuts" to setOf("almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "pistachio", "pistachios",
-            "hazelnut", "hazelnuts", "pecan", "pecans", "macadamia"),
-        "soy" to setOf("soy", "soya", "tofu", "edamame", "tempeh"),
-        "sesame" to setOf("sesame", "tahini", "til"),
-        "gluten" to setOf("wheat", "gluten", "barley", "rye", "seitan", "maida", "semolina"),
-        "mustard" to setOf("mustard"), "celery" to setOf("celery", "celeriac"),
-        "lupin" to setOf("lupin", "lupine"), "sulphites" to setOf("sulphite", "sulphites", "sulfite", "sulfites"),
-    )
 
     fun countries(locale: Locale = Locale.getDefault()): List<Pair<String, String>> =
         Locale.getISOCountries().map { it to Locale.Builder().setRegion(it).build().getDisplayCountry(locale) }

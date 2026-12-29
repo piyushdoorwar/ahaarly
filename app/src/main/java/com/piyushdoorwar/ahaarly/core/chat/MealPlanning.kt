@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
+import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
+import com.piyushdoorwar.ahaarly.core.allergen.AllergenFood
 import com.piyushdoorwar.ahaarly.core.dashboard.DailyTargets
 import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
@@ -193,18 +195,18 @@ internal object MealPlanning {
                 val animals = item.animalProducts.toSet() + namedAnimals
                 if (animals.any { it !in animalProducts || it in forbiddenAnimals })
                     reject("$itemPath.animal_products", "animal products or item description conflict with the selected diet or are unknown")
-                val inferredAllergens = PreferenceCatalog.planningAnimalAllergens.filterKeys { it in animals }
+                val inferredAllergens = PreferenceCatalog.planningAnimalAllergens.filterKeys { it in item.animalProducts }
                     .values.flatten().toSet()
-                val namedAllergens = PreferenceCatalog.planningAllergenWords.filterValues { matches ->
-                    names.any { it in matches }
-                }.keys
+                // AW-Q3: the same words and exceptions as the allergen warnings (spec 45).
+                val described = AllergenFood(normalized(item.name), listOf(normalized(item.portion)))
+                val namedAllergens = (preferences.allergies - "other").filter { AllergenCheck.check(setOf(it), "", described).warns }
                 val allergens = item.allergens.toSet() + inferredAllergens + namedAllergens
                 if (allergens.any { it !in PreferenceCatalog.allergies || it in preferences.allergies })
                     reject("$itemPath.allergens", "allergen declaration, animal product or item description conflicts with Profile or is unknown")
                 if (preferences.avoidedFoods.any { it.isNotBlank() && description.contains(normalized(it)) })
                     reject("$itemPath.name", "contains a food the user avoids")
-                if ("other" in preferences.allergies && preferences.otherAllergy.isNotBlank() &&
-                    description.contains(normalized(preferences.otherAllergy)))
+                if ("other" in preferences.allergies && (AllergenCheck.check(setOf("other"), preferences.otherAllergy, described).warns ||
+                        preferences.otherAllergy.isNotBlank() && description.contains(normalized(preferences.otherAllergy))))
                     reject("$itemPath.name", "contains the user's other allergy")
                 val rules = preferences.addOns + listOfNotNull(preferences.diet) +
                     if ("halal" in preferences.addOns) setOf("no_pork", "no_alcohol") else emptySet()

@@ -115,6 +115,21 @@ class MealPlanningTest {
             cuisines = setOf("future_cuisine"))) is SkillValidation.Valid)
     }
 
+    @Test fun MP_21a_reads_the_spec_45_allergen_words_and_their_exceptions() {
+        listOf("Kaju curry" to "tree_nuts", "Chaas" to "milk", "Moongphali chikki" to "peanuts", "Atta laddoo" to "gluten",
+            "Suji upma" to "gluten", "Calamari rings" to "molluscs", "Sarson saag" to "mustard", "दही चावल" to "milk",
+            "2 rotis with dal" to "gluten").forEach { (name, allergen) ->
+            bad(checked(changed(item.copy(name = name)), FoodPreferences(allergies = setOf(allergen))))
+        }
+        listOf("Water chestnut stir-fry" to "tree_nuts", "Coconut milk stew" to "milk", "Jowar roti" to "gluten",
+            "Eggplant curry" to "egg", "Kaju curry" to "gluten").forEach { (name, allergen) ->
+            assertTrue(name, checked(changed(item.copy(name = name)), FoodPreferences(allergies = setOf(allergen))) is SkillValidation.Valid)
+        }
+        val others = FoodPreferences(allergies = setOf("other"), otherAllergy = "kiwi, banana")
+        bad(checked(changed(item.copy(name = "Banana shake")), others))
+        assertTrue(checked(changed(item.copy(name = "Plain rice")), others) is SkillValidation.Valid)
+    }
+
     @Test fun MP_21a_cross_checks_animal_tags_and_missing_allergen_tags() {
         val cases = mapOf("dairy" to "milk", "egg" to "egg", "fish" to "fish", "shellfish" to "shellfish")
         cases.forEach { (animal, allergen) ->
