@@ -1659,7 +1659,7 @@ function endMessage() {
   toastNode.hidden = true;
   wait?.onEnd?.();
 }
-function notify(message, _duration, action = null, wait = null) {
+function notify(message, millis, action = null, wait = null) {
   endMessage();
   toastWait = wait;
   toastNode.hidden = Boolean(wait?.inPlace);
@@ -1675,7 +1675,7 @@ function notify(message, _duration, action = null, wait = null) {
     toastNode.append(button);
   }
   placeMessage();
-  toastTimer = setTimeout(endMessage, V.messageMillis(Boolean(action)));
+  toastTimer = setTimeout(endMessage, millis || V.messageMillis(Boolean(action)));
 }
 // 8px above the tab bar, composer or pinned action, whichever is highest.
 function placeMessage() {
@@ -1685,8 +1685,8 @@ function placeMessage() {
   toastNode.style.bottom = (tops.length ? Math.max(8, frame.bottom - Math.min(...tops) + 8) : 16) + "px";
 }
 // FL-19, DH-51, MF-22: nothing leaves Health Connect until the wait ends, so Undo only puts the rows back.
-function waitWithUndo(text, { undo, onEnd = null, screen = null, inPlace = false }) {
-  notify(text, 0, { label: "Undo" }, { undo, onEnd, screen, inPlace });
+function waitWithUndo(text, { undo, onEnd = null, screen = null, inPlace = false, millis = 0 }) {
+  notify(text, millis, { label: "Undo" }, { undo, onEnd, screen, inPlace });
 }
 function undoRemoval() {
   const wait = toastWait;
@@ -3523,13 +3523,13 @@ function dispatch(action) {
       if (!setNutrients(changed, scaled, draft)) break;
       delete changed.more; delete changed.chip;
       changed.amount = amount(changed.amount);
+      // CF-19: a note about the amount Claude assumed goes when the quantity or unit changes.
+      if (changed.amount !== amount(old.amount) || String(changed.unit).trim() !== String(old.unit).trim()) delete changed.note;
       const finalReason = V.entryEditReason(changed);
       if (finalReason) { notify(finalReason); break; }
       if (data.id) {
         review([changed]);
       } else { rows[index] = changed; close(); }
-      // CF-19: a note about the amount Claude assumed goes when the quantity or unit changes.
-      if (changed.amount !== amount(old.amount) || String(changed.unit).trim() !== String(old.unit).trim()) delete changed.note;
       break;
     }
     case "reviewServing": {
@@ -3553,8 +3553,9 @@ function dispatch(action) {
       const chatAction = data.actionIndex != null ? day().messages[data.actionIndex].action : null;
       if (chatAction) Object.assign(chatAction, { done: "Removed from " + (entry.meal || "Food log"), undo: true });
       close(true);
-      waitWithUndo("Removed " + entry.name, {
-        screen: ui.page, inPlace: Boolean(chatAction),
+      // FL-19: the Food log asks nothing first, so its Undo is longer and names Health Connect.
+      waitWithUndo("Removed " + entry.name + (chatAction ? "" : " from your log and Health Connect"), {
+        millis: chatAction ? 0 : V.REMOVAL_MILLIS, screen: ui.page, inPlace: Boolean(chatAction),
         undo: () => {
           state.foodLog.splice(foodAt, 0, entry); state.drinks.push(...linked);
           if (chatAction) { delete chatAction.done; delete chatAction.undo; }

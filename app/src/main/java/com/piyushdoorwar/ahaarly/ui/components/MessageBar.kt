@@ -55,6 +55,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /** UC-23: Defaults, the operator can change them. */
 internal const val MESSAGE_MILLIS = 4_000
 internal const val MESSAGE_ACTION_MILLIS = 5_000
+/** FL-19: a removal that asked nothing first, and tells Health Connect when the time is over. */
+internal const val MESSAGE_REMOVAL_MILLIS = 10_000
 
 /**
  * UC-23: one passing message. [onEnd] runs once when its time is over or something replaces it, never after
@@ -67,9 +69,11 @@ internal class AppMessage(
     val saved: SaveFeedbackEvent? = null,
     /** LK-73: a save offers View, except on My Foods itself. */
     val opensMyFoods: Boolean = false,
+    private val millis: Int? = null,
     val onEnd: () -> Unit = {}, val onAction: () -> Unit = {},
 ) {
-    val baseMillis get() = if (action == null && !opensMyFoods) MESSAGE_MILLIS else MESSAGE_ACTION_MILLIS
+    val hasControl get() = action != null || opensMyFoods
+    val baseMillis get() = millis ?: if (hasControl) MESSAGE_ACTION_MILLIS else MESSAGE_MILLIS
 }
 
 /** One at a time: a new message replaces the old one, whose wait is then over. */
@@ -166,7 +170,7 @@ private fun MessageTimer(messages: Messages, message: AppMessage) {
     LaunchedEffect(message) {
         val manager = view.context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
         val content = AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_ICONS or
-            if (message.baseMillis == MESSAGE_ACTION_MILLIS) AccessibilityManager.FLAG_CONTENT_CONTROLS else 0
+            if (message.hasControl) AccessibilityManager.FLAG_CONTENT_CONTROLS else 0
         runMessageTime(manager.getRecommendedTimeoutMillis(message.baseMillis, content),
             paused = { manager.isTouchExplorationEnabled && view.accessibilityFocusInside(barBounds) },
             now = SystemClock::uptimeMillis) { delay(it) }

@@ -74,6 +74,7 @@ class MessageBarTest {
     @Test fun `UC-23 4 seconds, 5 with an action, and the time stands still while paused`() = runBlocking {
         assertEquals(4_000, AppMessage("Copied").baseMillis)
         assertEquals(5_000, undo("a").baseMillis)
+        assertEquals(10_000, AppMessage("Removed", "Undo", millis = MESSAGE_REMOVAL_MILLIS).baseMillis) // FL-19
         assertEquals(5_000, AppMessage("Saved to My Foods", opensMyFoods = true).baseMillis)
         var now = 0L
         runMessageTime(5_000, { now in 1_000L..3_000L }, { now }) { now += it }

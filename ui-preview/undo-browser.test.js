@@ -42,14 +42,14 @@ async function open(t) {
       await this.tab("Food log");
       await app.getByRole("button", { name: /options|More|actions/i }).filter({ visible: true }).nth(0).click();
       await app.getByRole("button", { name: "Remove", exact: true }).click();
-      await app.getByRole("dialog").getByRole("button", { name: "Remove entry", exact: true }).click();
+      await app.getByRole("dialog").waitFor({ state: "detached" });
     } };
 }
 
-test("FL-19 Undo puts a removed entry back exactly, and after 5 seconds it is final", { skip }, async t => {
+test("FL-19 Undo puts a removed entry back exactly, asks nothing, and after 10 seconds it is final", { skip }, async t => {
   const u = await open(t), before = await u.state();
   await u.removeFood();
-  assert.match(await u.toast.innerText(), /^Removed /);
+  assert.match(await u.toast.innerText(), /^Removed .+ from your log and Health Connect/);
   assert.equal((await u.state()).foodLog.length, before.foodLog.length - 1);
   const bar = await u.toast.boundingBox(), footer = await u.app.locator(".app-footer").boundingBox();
   assert.ok(Math.abs(footer.y - (bar.y + bar.height) - 8) <= 1.5, `8px above the tab bar: ${footer.y - bar.y - bar.height}`);
@@ -58,7 +58,7 @@ test("FL-19 Undo puts a removed entry back exactly, and after 5 seconds it is fi
   assert.deepEqual((await u.state()).drinks, before.drinks);
   assert.ok(await u.toast.isHidden());
   await u.removeFood();
-  await u.page.clock.runFor(4900);
+  await u.page.clock.runFor(9900);
   assert.ok(await u.undo().isVisible());
   await u.page.clock.runFor(200);
   assert.ok(await u.toast.isHidden());

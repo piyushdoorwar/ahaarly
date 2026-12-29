@@ -124,7 +124,6 @@ fun FoodLogScreen(
     val pending = rows.filter { it.status == "pending_delete" }
     var editing by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var review by remember(day) { mutableStateOf<Pair<FoodEntry?, FoodEntry>?>(null) }
-    val removal by vm.logRemoval.collectAsStateWithLifecycle()
     // LK-92: shown times follow the phone's 12 or 24-hour setting.
     val clock = remember { com.piyushdoorwar.ahaarly.ui.components.AppClock.format }
 
@@ -199,7 +198,7 @@ fun FoodLogScreen(
                             .padding(start = AhaarlySpacing.m, end = AhaarlySpacing.xs, top = AhaarlySpacing.m, bottom = AhaarlySpacing.m)) {
                         LogEntryRow(entry, linked, clock, action.busy, writing, logIssues[entry.id], onEdit = { editing = entry },
                             onLogAgain = { vm.logAgainToday(entry.id, onLoggedAgain) },
-                            onRemove = { vm.requestLogRemoval(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
+                            onRemove = { vm.removeFromLog(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
                             onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(day, entry) },
                             onAllow = requestNutritionPermission, onReview = { review = entry to entry },
                             insightFood = foods.firstOrNull { it.id == entry.my_food_id }?.food,
@@ -286,10 +285,6 @@ fun FoodLogScreen(
                 else vm.approveLogEdit(original, edited, linked) { review = null }
             }, enabled = !action.busy, previous = original, drinks = listOfNotNull(revised), hydrationSync = hydrationSync,
             saving = action.savingLocally, saveError = action.error)
-    }
-    removal?.takeIf { it.entry.date == day.toString() }?.let { attempt ->
-        DeleteLogDialog(attempt.entry, { vm.dismissLogRemoval(attempt.entry.id) }, attempt.linked,
-            removal = attempt, enabled = !action.busy) { vm.confirmLogRemoval(attempt.entry.id) }
     }
 }
 

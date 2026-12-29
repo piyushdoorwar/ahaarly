@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.day
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.RemovedLogEntry
 import com.piyushdoorwar.ahaarly.ui.components.AppMessage
+import com.piyushdoorwar.ahaarly.ui.components.MESSAGE_REMOVAL_MILLIS
 import com.piyushdoorwar.ahaarly.core.storage.PhotoStorageFull
 import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
@@ -1087,49 +1088,21 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    private val _logRemoval = MutableStateFlow<LogRemovalAttempt?>(null)
-    internal val logRemoval = _logRemoval.asStateFlow()
-
     private val _logRetry = MutableStateFlow<FoodLogRetryFeedback?>(null)
     internal val logRetry = _logRetry.asStateFlow()
 
-    internal fun requestLogRemoval(entry: FoodEntry, linked: DrinkEntry?) {
-        if (!_action.value.busy && _logRemoval.value == null) _logRemoval.value = LogRemovalAttempt(entry, linked)
-    }
-
-    internal fun dismissLogRemoval(id: String) {
-        if (_logRemoval.value?.canDismiss(id) == true) _logRemoval.value = null
-    }
-
-    internal fun confirmLogRemoval(id: String) {
-        if (_action.value.busy) return
-        val attempt = _logRemoval.value?.begin(id) ?: return
-        _logRemoval.value = attempt
-        runAction(status = "Removing on this device…") {
-            var removed: RemovedLogEntry? = null
-            executeLogRemoval(
-                onCommitted = {
-                    if (_logRemoval.value == attempt) _logRemoval.value = null
-                },
-                onLocalFailure = { message, stale ->
-                    if (_logRemoval.value == attempt) _logRemoval.value = attempt.failed(message, stale)
-                },
-                onSyncFailure = ::showError,
-                remove = { committed ->
-                    removed = container.sync.removeLocally(attempt.entry, attempt.linked)
-                    committed()
-                    null
-                },
-            )
-            removed?.let { offerUndo(it, FOOD_LOG_WAIT) }
-        }
+    /** FL-19, UC-24: no question; the entry leaves at once and the message bar carries Undo. */
+    internal fun removeFromLog(entry: FoodEntry, linked: DrinkEntry?) = runAction(status = "Removing on this device…") {
+        var removed: RemovedLogEntry? = null
+        executeLogRemoval({ container.messages.show(it) }) { removed = container.sync.removeLocally(entry, linked) }
+        removed?.let { offerUndo(it, FOOD_LOG_WAIT, "Removed ${it.original.name} from your log and Health Connect", MESSAGE_REMOVAL_MILLIS) }
     }
 
     /** FL-19: nothing goes to Health Connect until the message's time is over; Undo only changes the phone. */
-    private fun offerUndo(removed: RemovedLogEntry, screen: String, actionId: String? = null,
+    private fun offerUndo(removed: RemovedLogEntry, screen: String, text: String, millis: Int? = null, actionId: String? = null,
         onUndone: suspend () -> Unit = {}, onFinished: suspend (String?) -> Unit = {}) {
         val refresh = { viewModelScope.launch { visibleDay?.let(::refreshOtherNutrition) }; Unit }
-        container.messages.show(AppMessage("Removed ${removed.original.name}", "Undo", screen, inPlace = actionId,
+        container.messages.show(AppMessage(text, "Undo", screen, inPlace = actionId, millis = millis,
             onAction = {
                 container.launch {
                     if (container.sync.undoRemoval(removed)) onUndone()
@@ -1152,7 +1125,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val removed = container.sync.removeLocally(reviewed, linked)
             val row = dao.action(actionId)
             val resolved = resolveAction(actionId, "confirmed")
-            if (removed != null) offerUndo(removed, CHAT_WAIT, actionId,
+            if (removed != null) offerUndo(removed, CHAT_WAIT, "Removed ${removed.original.name}", actionId = actionId,
                 onUndone = { dao.transitionAction(actionId, "confirmed", "offered") },
                 onFinished = { error -> if (error == null && resolved && row != null) recordExecutedAiAction(row, generation) })
             return@runAction

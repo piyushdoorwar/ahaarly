@@ -260,28 +260,19 @@ internal fun ChatActionCard(
     }
 }
 
+/** SK-20: chat asks before removing; the Food log's own Remove doesn't (FL-19). */
 @Composable
-internal fun DeleteLogDialog(
-    entry: FoodEntry, onDismiss: () -> Unit, drink: DrinkEntry?,
-    removal: LogRemovalAttempt? = null, enabled: Boolean = true, onConfirm: () -> Unit,
-) {
-    val colors = LocalAhaarlyColors.current
-    val removing = removal?.removing == true
-    AlertDialog(onDismissRequest = { if (!removing) onDismiss() }, title = { Text("Remove this entry?") },
+private fun DeleteLogDialog(entry: FoodEntry, onDismiss: () -> Unit, drink: DrinkEntry?, onConfirm: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Remove this entry?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect." +
-                    if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl, "mL")} mL of ${drink.label} from the drink log.")
-                if (removing) ActivityStatusLine("Removing on this device…", ActivityStatus.RUNNING)
-                removal?.error?.let { Text(it, color = colors.danger) }
-            }
+            Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect." +
+                if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl, "mL")} mL of ${drink.label} from the drink log.")
         },
-        confirmButton = { TextButton(enabled = enabled && (removal?.canConfirm ?: true), onClick = onConfirm) {
+        confirmButton = { TextButton(onClick = onConfirm) {
             // LK-91 / UC-17: the confirming action is in the danger colour.
-            Text(if (removing) "Removing…" else if (removal?.error != null && removal.canConfirm) "Retry" else "Remove entry",
-                color = LocalAhaarlyColors.current.danger)
+            Text("Remove entry", color = LocalAhaarlyColors.current.danger)
         } },
-        dismissButton = { TextButton(enabled = !removing, onClick = onDismiss) { Text("Cancel") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 /** LT-12, LT-16: the exact query and its cost, before anything runs. TalkBack reads the full query. */

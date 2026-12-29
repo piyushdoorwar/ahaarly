@@ -137,8 +137,8 @@ entries at once
 [Cronometer help](https://support.cronometer.com/hc/en-us/articles/360018695932-Mobile-Copy-Paste)).
 Defaults are marked **Default** and the operator can overrule each.)*
 
-- FL-19 **A removed entry can be brought back.** *(Amended 2026-12-29, the amendment not
-  built.)* **Remove** on a single food in the Food log asks no question. The entry and its
+- FL-19 **A removed entry can be brought back.** *(Amended 2026-12-29, the
+  amendment built 2026-12-29 in the app and preview, phone check pending.)* **Remove** on a single food in the Food log asks no question. The entry and its
   linked drink leave the log and the totals at once and the message bar
   ([37](37-ui-conventions.md) UC-23) says "Removed Dal from your log and Health Connect" with
   **Undo** for 10 seconds. The FL-17 rules on snapshots, stale entries and local failure
