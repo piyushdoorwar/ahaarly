@@ -37,6 +37,8 @@ jobs:
           python3 scripts/check_label_insights_release.py
       - name: Android engineering evidence verifier tests (RSI-06/08/11)
         run: python3 scripts/test_android_engineering_evidence.py
+      - name: Dependency check tests (SEC-20)
+        run: python3 scripts/test_check_dependencies.py
       - name: Device acceptance guard tests (DS-24)
         run: python3 scripts/test_drive_acceptance.py
       - name: UI preview interaction unit tests (LK-27)
@@ -77,6 +79,10 @@ jobs:
         run: |
           rm -rf app/build/test-results/testSiteDebugUnitTest app/build/test-results/testPlayDebugUnitTest
           ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest checkPlayIntegrityClasspath
+      - name: No known high or critical hole in the libraries that ship (SEC-20)
+        run: |
+          ./gradlew --no-daemon --console=plain -q :app:dependencies --configuration playReleaseRuntimeClasspath > "$RUNNER_TEMP/gradle-dependencies.txt"
+          python3 scripts/check_dependencies.py --gradle "$RUNNER_TEMP/gradle-dependencies.txt"
       - name: Stage isolated Android engineering fixture reports (RSI-06/08/11)
         run: |
           set -eu
@@ -216,6 +222,10 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Backend unit and HTTP integration tests
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
+      - name: No known high or critical hole in the packages that ship (SEC-20)
+        run: |
+          dotnet list backend/Ahaarly.Api/Ahaarly.Api.csproj package --include-transitive --format json > "$RUNNER_TEMP/nuget-packages.json"
+          python3 scripts/check_dependencies.py --nuget "$RUNNER_TEMP/nuget-packages.json" --npm telemetry/package-lock.json
       - name: PostgreSQL sign-in contention and lifecycle (GA-11a, RL-30)
         env:
           AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}

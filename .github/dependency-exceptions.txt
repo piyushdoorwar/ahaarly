@@ -1,0 +1,2 @@
+# SEC-20: known vulnerabilities accepted for now, one per line:
+#   <advisory> <end date, at most 30 days away> <reason>
