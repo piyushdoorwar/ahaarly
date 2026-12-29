@@ -215,7 +215,8 @@ class NavigationSmokeTest {
             Intent(),
             Intent("com.piyushdoorwar.ahaarly.action.NOT_A_THING"),
             Intent(Intent.ACTION_VIEW, "https://planted.example/redeem?code=INVENTED".toUri()),
-            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "invented text"),
+            // DC-19 takes plain text only; that it waits for the chat has its own test below.
+            Intent(Intent.ACTION_SEND).setType("text/html").putExtra(Intent.EXTRA_TEXT, "invented text"),
             Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, "not an address"),
             // DH-31: the water reminder's own tap, with details it never carries; signed out, it waits.
             Intent("com.piyushdoorwar.ahaarly.action.ADD_DRINK").putExtra("volume", "9999").putExtra("day", -1L),
