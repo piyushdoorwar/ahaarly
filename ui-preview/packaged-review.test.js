@@ -9,7 +9,7 @@ test("BC-05 LK-27 packaged review exposes blockers and permits corrected input",
   assert.equal(reason("25,5", V.today, "9:05"), "");
   assert.equal(reason("25", V.today, "23:59"), "");
   for (const input of ["", "0", "-1", "Infinity", "NaN"])
-    assert.equal(reason(input), "Enter a positive amount eaten.");
+    assert.equal(reason(input), "Enter an amount eaten above 0, up to 100,000.");
   assert.equal(reason("999999999"), "Nutrition exceeds supported limits. Check the amount eaten.");
   assert.equal(reason("25", V.addDate(V.today, 1)), "Choose today or an earlier food date.");
   for (const time of ["24:00", "12:60", "abc"])

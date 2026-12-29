@@ -51,6 +51,12 @@ test("UC-32 a list row ends with its three-dot button, whose sheet is titled wit
   assert.ok(log.length && log.every(n => n.menu));
 });
 
+test("QR-07 free text has a limit, and a counter for its last tenth", () => {
+  assert.deepEqual(["Food name", "Drink name", "Unit", "Anything else", "Portion"].map(V.textLimit), [120, 80, 30, 300, 60]);
+  assert.equal(V.limitCounter(3599, 4000), "");
+  assert.equal(V.limitCounter(3600, 4000), "3,600 of 4,000");
+});
+
 test("UC-25 a dialog asks one question: forms, lists and item actions are sheets", () => {
   const source = require("node:fs").readFileSync(require.resolve("./views.js"), "utf8");
   assert.ok(!source.includes('"context"'), "no floating menu");

@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import android.graphics.BitmapFactory
@@ -369,8 +371,8 @@ fun ProfileScreen(
         if (section == ProfileSection.PERSONAL) {
         item {
             ProfileFormSection("Personal information") {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") },
-                    singleLine = true, enabled = !action.busy, colors = fieldColors,
+                LimitedTextField(name, { name = it }, Modifier.fillMaxWidth(), limit = TextLimit.SHORT_NAME, label = { Text("Name") },
+                    singleLine = true, enabled = !action.busy,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
                 Text("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.",
                     color = colors.muted, style = MaterialTheme.typography.bodyMedium)
@@ -492,9 +494,8 @@ fun ProfileScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 FoodPreferencesFields(foodPreferences, enabled = !action.busy, showTitle = false, onChange = { foodPreferences = it })
-                OutlinedTextField(notes, { notes = it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Anything else") },
+                LimitedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), limit = TextLimit.NOTES, label = { Text("Anything else") },
                     placeholder = { Text("Usual meal times, preferred portion sizes…") }, minLines = 3, enabled = !action.busy,
-                    colors = fieldColors,
                     supportingText = { Text("${notes.length}/300") },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
             }

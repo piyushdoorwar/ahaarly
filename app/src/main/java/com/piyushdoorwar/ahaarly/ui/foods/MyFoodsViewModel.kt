@@ -15,24 +15,19 @@ import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
 import com.piyushdoorwar.ahaarly.core.chat.SkillRejected
 import com.piyushdoorwar.ahaarly.core.chat.validateSavedUpdate
 import com.piyushdoorwar.ahaarly.core.chat.requireValid
-import com.piyushdoorwar.ahaarly.core.chat.RouteReason
-import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
-import com.piyushdoorwar.ahaarly.core.barcode.LabelBarcodeMatch
 import com.piyushdoorwar.ahaarly.core.barcode.ScanFirstCapture
 import com.piyushdoorwar.ahaarly.core.barcode.CaptureSource
 import com.piyushdoorwar.ahaarly.core.barcode.prefillFood
 import com.piyushdoorwar.ahaarly.core.barcode.LabelPhotoGate
 import com.piyushdoorwar.ahaarly.core.barcode.CaptureQuestions
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogCapturePolicy
-import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
 import com.piyushdoorwar.ahaarly.data.db.DayLabelRouting
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
@@ -46,11 +41,9 @@ import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
-import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
-import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.core.model.claudeAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.core.model.mentionsNutritionLabel
@@ -75,7 +68,6 @@ import com.piyushdoorwar.ahaarly.ui.day.editedDraft
 import com.piyushdoorwar.ahaarly.ui.day.keepingReplaced
 import java.io.File
 import java.util.Base64
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -841,8 +833,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     override fun appendDictation(draftId: String, transcript: String) {
         if (_session.value.id != draftId) return
-        update { state -> state.copy(draft = state.draft.copy(text = listOf(state.draft.text, transcript)
-            .filter(String::isNotBlank).joinToString(" "))) }
+        update { state -> state.copy(draft = state.draft.copy(text = com.piyushdoorwar.ahaarly.core.text.TextLimit.cut(listOf(state.draft.text, transcript)
+            .filter(String::isNotBlank).joinToString(" "), com.piyushdoorwar.ahaarly.core.text.TextLimit.CHAT))) }
     }
 
     override fun removePhoto(file: File) {

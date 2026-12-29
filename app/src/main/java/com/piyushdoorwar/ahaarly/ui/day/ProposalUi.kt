@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.core.lookup.sourceBadge
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenFood
@@ -34,7 +36,6 @@ import androidx.compose.ui.semantics.contentDescription
 import com.piyushdoorwar.ahaarly.ui.components.listRowTextInset
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
 import com.piyushdoorwar.ahaarly.ui.components.growOpen
 import com.piyushdoorwar.ahaarly.ui.components.countUp
@@ -68,7 +69,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -661,7 +661,7 @@ fun FoodEditor(
     val currentQuantity = when {
         chip != null && row.quantity > 0 -> row.quantity * requireNotNull(chip)
         quantity == openedQuantity && row.quantity > 0 -> row.quantity
-        else -> quantity.nonNegative()?.takeIf { it > 0 }
+        else -> quantity.nonNegative()?.takeIf(TextLimit::validFoodAmount)
     }
     val currentTime = try { LocalTime.parse(time, clockFormat) } catch (_: DateTimeParseException) { null }
     val currentDate = runCatching { LocalDate.parse(date) }.getOrNull()?.takeIf {
@@ -682,10 +682,10 @@ fun FoodEditor(
                 enabled = !busy && canSubmit, disabledReason = actionReason, style = MaterialTheme.typography.titleLarge)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
+                LimitedTextField(name, { name = it }, Modifier.fillMaxWidth(), limit = TextLimit.FOOD_NAME, enabled = !busy, label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
                 if (packagedReview) {
-                    OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Brand") }, singleLine = true)
-                    OutlinedTextField(packSize, { packSize = it }, Modifier.fillMaxWidth(), enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Pack size") }, singleLine = true)
+                    LimitedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), limit = TextLimit.FOOD_NAME, enabled = !busy, label = { Text("Brand") }, singleLine = true)
+                    LimitedTextField(packSize, { packSize = it }, Modifier.fillMaxWidth(), limit = TextLimit.SHORT_NAME, enabled = !busy, label = { Text("Pack size") }, singleLine = true)
                 }
                 // LK-99: picked, not typed; no day after today's food day.
                 com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food date", date, { date = it },
@@ -694,7 +694,7 @@ fun FoodEditor(
                 Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     com.piyushdoorwar.ahaarly.ui.components.NumberField(quantity, { quantity = it; chip = null }, "Quantity", Modifier.weight(1f),
                         enabled = !busy, isError = currentQuantity == null)
-                    OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
+                    LimitedTextField(unit, { unit = it }, Modifier.weight(1f), limit = TextLimit.UNIT, label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
                 }
                 if (!creating && row.quantity > 0) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
@@ -793,7 +793,7 @@ internal fun foodEntryEditReason(
 ): String? {
     if (name.isBlank()) return "Enter a food name."
     if (!dateValid) return "Choose a valid food date today or earlier."
-    if (!quantityValid) return "Enter a positive quantity."
+    if (!quantityValid) return "Enter a quantity above 0, up to 100,000."
     if (unit.isBlank()) return "Enter a unit."
     if (!timeValid) return "Enter a valid time (HH:mm)."
     for (nutrient in NutrientCatalog.all) {

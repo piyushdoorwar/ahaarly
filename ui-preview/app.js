@@ -348,6 +348,21 @@ function bodyFieldBehaviour(label, input, d) {
   });
 }
 
+// QR-07: typing stops at the limit, a paste is cut with a word about it, and a counter shows for the last tenth.
+function limitText(input, limit, host) {
+  if (!limit) return;
+  input.maxLength = limit;
+  const counter = el("span", "t label muted limit-counter");
+  counter.setAttribute("aria-live", "polite");
+  const show = () => { counter.textContent = V.limitCounter(input.value.length, limit); counter.hidden = !counter.textContent; };
+  show();
+  input.addEventListener("input", show);
+  input.addEventListener("paste", event => {
+    const pasted = event.clipboardData?.getData("text") || "", kept = input.value.length - (input.selectionEnd - input.selectionStart);
+    if (kept + pasted.length > limit) setTimeout(() => notify(V.SHORTENED));
+  });
+  queueMicrotask(() => host.append(counter));
+}
 function fieldControl(d) {
   const label = el("label", d.outlined ? "field outlined-field" : "field");
   if (d.picker) {
@@ -374,6 +389,7 @@ function fieldControl(d) {
   if (d.input !== "file") input.value = d.value ?? "";
   // UC-31: an amount is selected on focus, so typing replaces it.
   if (["decimal", "numeric"].includes(d.input) && !d.body) input.addEventListener("focus", () => setTimeout(() => input.select()));
+  if (["text", "textarea"].includes(d.input)) limitText(input, V.textLimit(d.label), label);
   if (d.body) bodyFieldBehaviour(label, input, d);
   if (d.disabled || ui.busy?.operation==="profileSave") input.disabled = true;
   if (d.invalid) input.setAttribute("aria-invalid", "true");
@@ -1226,7 +1242,9 @@ function plannerComposer(d) {
   update();
   field.addEventListener("input", () => { ui.planText = field.value; update(); });
   field.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!send.disabled) dispatch(["planSend"]); } });
-  return add(el("div", "col"), [add(el("div", "composer"), [field, dictate, send])]);
+  const planner = add(el("div", "col"), [add(el("div", "composer"), [field, dictate, send])]);
+  limitText(field, V.PLANNER_LIMIT, planner);
+  return planner;
 }
 function composer(d) {
   const field = el("textarea");
@@ -1261,7 +1279,7 @@ function composer(d) {
   capacityText.id = d.editor ? "food-attachment-capacity" : "day-attachment-capacity";
   capacityText.hidden = !capacity.reason;
   if (capacity.reason) attachment.setAttribute("aria-describedby", capacityText.id);
-  return add(el("div", "col"), [
+  const composer = add(el("div", "col"), [
     d.photos.length && add(el("div", "row"), d.photos.map((src, index) => add(el("div", "photo-attachment" + (landing(src) ? " is-landing" : "")), [
       block({ type: "photo", src, thumb: true, action: ["open", "photo", { photos: d.photos, index }] }),
       act("icon-button", "Remove photo " + (index + 1), d.disabled ? null : ["removePhoto", index], [labelIcon("close")])
@@ -1281,6 +1299,8 @@ function composer(d) {
       field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send]),
     reason
   ]);
+  limitText(field, V.COMPOSER_LIMIT, composer);
+  return composer;
 }
 // LK-77: which overlay was drawn last, so a new sheet or dialog enters once.
 let drawnOverlay = null;

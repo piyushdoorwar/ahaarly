@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
@@ -8,7 +10,6 @@ import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
 import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
 import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -98,7 +98,9 @@ fun MyFoodEditor(
     } else {
         val edited = initial.copy(
             name = name.optional(), brand = brand.optional(), size = size.optional(), barcode = barcode,
-            aliases = aliases.split(',').mapNotNull { it.optional() }.distinct(),
+            // QR-07: an older, longer list stays whole until it is edited.
+            aliases = if (aliases == initial.aliases.joinToString(", ")) initial.aliases
+                else TextLimit.aliases(aliases.split(',').mapNotNull { it.optional() }.distinct()),
             portion = initial.portion.takeIf { portion == it?.let(::displayAmount).orEmpty() } ?: portion.number(),
             unit = unit.optional(), equivalent_amount = equivalent.number(), equivalent_unit = equivalentUnit.optional(),
             nutrients = values.mapNotNull { (key, raw) ->
@@ -143,11 +145,11 @@ fun MyFoodEditor(
     }
     val identityField: @Composable (String) -> Unit = { key ->
         when (key) {
-            "name" -> OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(nameFallback), colors = ahaarlyOutlinedFieldColors(), label = { Text("Food name") },
+            "name" -> LimitedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(nameFallback), limit = TextLimit.FOOD_NAME, label = { Text("Food name") },
                 singleLine = true, enabled = !busy, isError = captureDetails && name.isBlank())
-            "brand" -> OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Brand") },
+            "brand" -> LimitedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), limit = TextLimit.FOOD_NAME, label = { Text("Brand") },
                 singleLine = true, enabled = !busy, isError = captureDetails && brand.isBlank())
-            "size" -> OutlinedTextField(size, { size = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Product size") },
+            "size" -> LimitedTextField(size, { size = it }, Modifier.fillMaxWidth(), limit = TextLimit.SHORT_NAME, label = { Text("Product size") },
                 singleLine = true, enabled = !busy, isError = captureDetails && size.isBlank())
         }
     }
@@ -155,7 +157,7 @@ fun MyFoodEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             com.piyushdoorwar.ahaarly.ui.components.NumberField(portion, { portion = it }, "Portion", Modifier.weight(1f), enabled = !busy,
                 isError = captureDetails && (portion.number() ?: 0.0) <= 0)
-            OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") },
+            LimitedTextField(unit, { unit = it }, Modifier.weight(1f), limit = TextLimit.UNIT, label = { Text("Unit") },
                 singleLine = true, enabled = !busy, isError = captureDetails && unit.isBlank())
         }
     }
@@ -214,12 +216,12 @@ fun MyFoodEditor(
                     Text("Existing details (editable)", style = MaterialTheme.typography.titleSmall)
                 }
                 listOf("name", "brand", "size").filterNot { it in missingIdentity }.forEach { identityField(it) }
-                OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Aliases, separated by commas") }, enabled = !busy)
+                LimitedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), limit = TextLimit.ALIASES * (TextLimit.SHORT_NAME + 2), singleLine = true, label = { Text("Aliases, separated by commas") }, enabled = !busy)
                 if (!missingReference) referenceFields()
             }
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 com.piyushdoorwar.ahaarly.ui.components.NumberField(equivalent, { equivalent = it }, "Equivalent", Modifier.weight(1f), enabled = !busy)
-                OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Equivalent unit (g or mL)") }, singleLine = true, enabled = !busy)
+                LimitedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), limit = TextLimit.UNIT, label = { Text("Equivalent unit (g or mL)") }, singleLine = true, enabled = !busy)
             }
             if (requestedEquivalent == null) {
                 val on = countsFluid == true
@@ -233,8 +235,8 @@ fun MyFoodEditor(
                     }
                     androidx.compose.material3.Switch(checked = on, onCheckedChange = null, enabled = !busy)
                 }
-                OutlinedTextField(ingredients, { ingredients = it.take(IngredientText.MAX) }, Modifier.fillMaxWidth(),
-                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Ingredients") },
+                LimitedTextField(ingredients, { ingredients = it }, Modifier.fillMaxWidth(), limit = IngredientText.MAX,
+                    label = { Text("Ingredients") },
                     placeholder = { Text("As printed on the pack, optional") }, minLines = 2, maxLines = 6, enabled = !busy)
                 if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
                 Text("Nutrition per reference portion", style = MaterialTheme.typography.titleSmall)

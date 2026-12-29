@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
@@ -7,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry
 import com.piyushdoorwar.ahaarly.core.chat.QuickItem
 
@@ -42,8 +42,7 @@ internal fun LocalLabelEditorDialog(editor: DayViewModel.LabelEditorState, busy:
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 Text(if (editor.fields.catalogNamed) "Product name from catalog. Nutrition from your photo."
                     else "Nutrition from your photo. Enter the product name.")
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = !busy,
-                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Product name") }, singleLine = true,
+                LimitedTextField(name, { name = it }, Modifier.fillMaxWidth(), limit = TextLimit.FOOD_NAME, enabled = !busy, label = { Text("Product name") }, singleLine = true,
                     isError = issue == LocalLabelEntry.ReviewIssue.NAME_REQUIRED || issue == LocalLabelEntry.ReviewIssue.NAME_INVALID)
                 com.piyushdoorwar.ahaarly.ui.components.NumberField(amount, { amount = it }, "Amount consumed (${editor.fields.unit})", Modifier.fillMaxWidth(),
                     unit = editor.fields.unit, enabled = !busy,

@@ -15,7 +15,6 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.data.auth.sendReplyReport
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
@@ -38,8 +37,6 @@ import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.isCopiedReply
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
-import com.piyushdoorwar.ahaarly.data.db.PlanMealLink
-import com.piyushdoorwar.ahaarly.data.db.PlanMealState
 import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
 import com.piyushdoorwar.ahaarly.data.db.RequestedSave
 import com.piyushdoorwar.ahaarly.core.barcode.SaveFromChat
@@ -53,11 +50,8 @@ import kotlinx.coroutines.sync.withLock
 import com.piyushdoorwar.ahaarly.data.db.ChatActions
 import com.piyushdoorwar.ahaarly.data.db.PersonalLearningResult
 import com.piyushdoorwar.ahaarly.data.db.confirmPersonalLearning
-import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
 import com.piyushdoorwar.ahaarly.data.db.copyText
-import com.piyushdoorwar.ahaarly.data.db.foodItem
-import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
@@ -68,8 +62,6 @@ import java.time.LocalTime
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.util.UUID
-import androidx.health.connect.client.records.NutritionRecord
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.db.target
@@ -512,7 +504,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     override fun appendDictation(draftId: String, transcript: String) {
         updateDraft(draftId) { draft ->
             val separator = if (draft.text.isNotEmpty() && !draft.text.last().isWhitespace()) " " else ""
-            draft.copy(text = draft.text + separator + transcript, dictated = true)
+            draft.copy(text = com.piyushdoorwar.ahaarly.core.text.TextLimit.cut(draft.text + separator + transcript, com.piyushdoorwar.ahaarly.core.text.TextLimit.CHAT), dictated = true)
         }
     }
 

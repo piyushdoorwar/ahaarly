@@ -369,7 +369,7 @@ fun FoodLogScreen(
 
 internal enum class SavedServingIssue(val message: String) {
     DETAILS("Complete this food's required details in My Foods."),
-    AMOUNT("Enter a positive amount eaten."),
+    AMOUNT("Enter an amount eaten above 0, up to 100,000."),
     UNIT("Enter a unit."),
     MEASURE("Use the saved unit or its known weight or volume."),
     NUTRITION("Nutrition exceeds supported limits. Check the amount eaten."),
@@ -378,7 +378,7 @@ internal enum class SavedServingIssue(val message: String) {
 /** LK-27: one check explains and gates Review for a saved food serving. */
 internal fun savedServingIssue(food: MyFood, amount: Double?, unit: String): SavedServingIssue? {
     if (food.issues().isNotEmpty()) return SavedServingIssue.DETAILS
-    if (amount == null || amount <= 0.0) return SavedServingIssue.AMOUNT
+    if (amount == null || !com.piyushdoorwar.ahaarly.core.text.TextLimit.validFoodAmount(amount)) return SavedServingIssue.AMOUNT
     if (unit.isBlank()) return SavedServingIssue.UNIT
     if (food.portionRatio(amount, unit.trim()) == null) return SavedServingIssue.MEASURE
     val values = food.scale(amount, unit.trim()) ?: return SavedServingIssue.NUTRITION

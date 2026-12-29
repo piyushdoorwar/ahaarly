@@ -560,7 +560,7 @@ const PreviewDemo = (() => {
   // BC-05 / LK-27: the same gate drives the preview button and dispatch.
   function packagedReviewReason(food, quantity, date, time) {
     if (foodEditorBlockReason(food)) return "Complete the required product details.";
-    if (!isPositive(quantity)) return "Enter a positive amount eaten.";
+    if (!isPositive(quantity)) return "Enter an amount eaten above 0, up to 100,000.";
     const scaled = scaleFood(food, amount(quantity), food.unit);
     if (nutrients.some(([key,,,max]) => scaled[key] != null &&
         (!Number.isFinite(scaled[key]) || scaled[key] < 0 || scaled[key] > max)))
@@ -593,7 +593,7 @@ const PreviewDemo = (() => {
   function entryEditReason(food) {
     if (!value(food.name)) return "Enter a food name.";
     if (!validDate(food.date)) return "Choose a valid food date today or earlier.";
-    if (!isPositive(food.amount)) return "Enter a positive quantity.";
+    if (!isPositive(food.amount)) return "Enter a quantity above 0, up to 100,000.";
     if (!value(food.unit)) return "Enter a unit.";
     if (!loggedTime(food.time)) return "Enter a valid time (HH:mm).";
     for (const [key, label, , max] of nutrients) {
@@ -997,7 +997,7 @@ const PreviewDemo = (() => {
       return {reason:"Complete this food's required details in My Foods.", field:null};
     const requested = draft.amount ?? f.amount;
     const unit = value(draft.unit ?? f.unit);
-    if (!isPositive(requested)) return {reason:"Enter a positive amount eaten.", field:"amount"};
+    if (!isPositive(requested)) return {reason:"Enter an amount eaten above 0, up to 100,000.", field:"amount"};
     if (!unit) return {reason:"Enter a unit.", field:"unit"};
     const sameUnit = unit.toLowerCase() === value(f.unit).toLowerCase();
     const equivalent = unit.toLowerCase() === value(f.equivalentUnit).toLowerCase() && isPositive(f.equivalent);

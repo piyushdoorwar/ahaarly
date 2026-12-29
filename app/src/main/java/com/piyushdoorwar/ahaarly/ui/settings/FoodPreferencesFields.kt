@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import androidx.compose.foundation.layout.Arrangement
@@ -48,9 +50,9 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
         PreferenceChips("Allergies", PreferenceCatalog.allergies, value.allergies, enabled) {
             onChange(value.copy(allergies = it))
         }
-        if ("other" in value.allergies) OutlinedTextField(value.otherAllergy,
-            { onChange(value.copy(otherAllergy = it.take(80))) }, Modifier.fillMaxWidth(),
-            enabled = enabled, label = { Text("Other allergy") }, singleLine = true, colors = ahaarlyOutlinedFieldColors(),
+        if ("other" in value.allergies) LimitedTextField(value.otherAllergy,
+            { onChange(value.copy(otherAllergy = it)) }, Modifier.fillMaxWidth(),
+            limit = TextLimit.SHORT_NAME, enabled = enabled, label = { Text("Other allergy") }, singleLine = true,
             supportingText = { Text(AllergenCheck.OTHER_HELPER) })
         Text("Diet", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -72,9 +74,9 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
         PreferenceChips("Cuisines I eat", PreferenceCatalog.cuisines, value.cuisines, enabled) {
             onChange(value.copy(cuisines = it))
         }
-        if ("other" in value.cuisines) OutlinedTextField(value.otherCuisine,
-            { onChange(value.copy(otherCuisine = it.take(80))) }, Modifier.fillMaxWidth(),
-            enabled = enabled, label = { Text("Other cuisine") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
+        if ("other" in value.cuisines) LimitedTextField(value.otherCuisine,
+            { onChange(value.copy(otherCuisine = it)) }, Modifier.fillMaxWidth(),
+            limit = TextLimit.SHORT_NAME, enabled = enabled, label = { Text("Other cuisine") }, singleLine = true)
         Text("Foods I avoid", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         Text("Dislikes, not allergies. Tap a chip to remove it.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -85,8 +87,8 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
         }
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             // LK-90: Done adds the food, as Add does.
-            OutlinedTextField(avoided, { avoided = it.take(40) }, Modifier.weight(1f),
-                label = { Text("Add a food") }, enabled = enabled, singleLine = true, colors = ahaarlyOutlinedFieldColors(),
+            LimitedTextField(avoided, { avoided = it }, Modifier.weight(1f),
+                limit = TextLimit.AVOIDED, label = { Text("Add a food") }, enabled = enabled, singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
                     if (enabled && value.withAvoidedFood(avoided) != value) { onChange(value.withAvoidedFood(avoided)); avoided = "" }

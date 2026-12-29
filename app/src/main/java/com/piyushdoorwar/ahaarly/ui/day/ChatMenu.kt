@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
@@ -18,7 +20,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.modalEscape
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
@@ -57,7 +58,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -359,7 +359,7 @@ internal fun RenameChatDialog(
     AskDialog(onDismissRequest = dismiss, modifier = Modifier.modalEscape(dismiss), title = { Text("Rename chat") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                    OutlinedTextField(state.name, onEdit, colors = ahaarlyOutlinedFieldColors(), label = { Text("Title") },
+                    LimitedTextField(state.name, onEdit, limit = TextLimit.SHORT_NAME, label = { Text("Title") },
                         enabled = !state.busy, singleLine = true, isError = state.saveBlocker != null, trailingIcon = {
                             if (state.suggesting) ActivityProgress(Modifier.size(20.dp))
                             else IconButton(enabled = !state.busy, onClick = onSuggest) {

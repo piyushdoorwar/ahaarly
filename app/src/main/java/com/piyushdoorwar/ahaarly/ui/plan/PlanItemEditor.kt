@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.plan
 
+import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,8 +35,8 @@ internal fun EditItemDialog(item: com.piyushdoorwar.ahaarly.core.chat.PlannedIte
     FormSheet(onDismissRequest = onDismiss, title = { com.piyushdoorwar.ahaarly.ui.components.EditorTitle(item.name, item.name, onRemove) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                OutlinedTextField(portion, { portion = it.take(60) }, Modifier.fillMaxWidth(),
-                    label = { Text("Portion") }, singleLine = true)
+                LimitedTextField(portion, { portion = it }, Modifier.fillMaxWidth(),
+                    limit = TextLimit.PORTION, label = { Text("Portion") }, singleLine = true)
                 Text("Amount", style = MaterialTheme.typography.labelMedium, color = colors.muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                     com.piyushdoorwar.ahaarly.core.plan.PlanEdit.scales.forEach { option ->

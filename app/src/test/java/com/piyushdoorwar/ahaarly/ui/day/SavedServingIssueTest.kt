@@ -16,7 +16,8 @@ class SavedServingIssueTest {
             assertEquals(SavedServingIssue.AMOUNT, savedServingIssue(food, amount, "bar"))
         assertEquals(SavedServingIssue.UNIT, savedServingIssue(food, 1.0, "  "))
         assertEquals(SavedServingIssue.MEASURE, savedServingIssue(food, 1.0, "ml"))
-        assertEquals(SavedServingIssue.NUTRITION, savedServingIssue(food, 1_000_000_000.0, "bar"))
+        assertEquals(SavedServingIssue.NUTRITION, savedServingIssue(food, 100_000.0, "bar"))
+        assertEquals("QR-07", SavedServingIssue.AMOUNT, savedServingIssue(food, 100_000.1, "bar"))
     }
 
     @Test fun `LK-27 saved serving accepts the saved unit and its equivalent`() {

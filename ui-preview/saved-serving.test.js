@@ -31,5 +31,5 @@ test("LK-27 the saved food dialog disables Review with its reason", () => {
   assert.equal(footer.label, "Add to chat");
   assert.deepEqual(footer.action, ["reviewServing", food.id]);
   assert.equal(footer.field, "amount");
-  assert.equal(footer.reason, "Enter a positive amount eaten.");
+  assert.equal(footer.reason, "Enter an amount eaten above 0, up to 100,000.");
 });

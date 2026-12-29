@@ -514,7 +514,7 @@ private fun SavedFoodRow(food: MyFood, modifier: Modifier = Modifier, enabled: B
                 if (food.serving.isNotBlank()) Text(food.serving, style = type.labelMedium,
                     color = colors.muted, textAlign = TextAlign.End)
             }
-            com.piyushdoorwar.ahaarly.ui.components.HeaderIcon(AppIcons.more, "Options for ${food.name.orEmpty()}", enabled = enabled) { options = true }
+            com.piyushdoorwar.ahaarly.ui.components.HeaderIcon(AppIcons.more, "Options for ${food.name.orEmpty()}", Modifier, enabled = enabled) { options = true }
         }
     }
     if (options) ActionSheet(onDismiss = { options = false }, title = food.name.orEmpty()) {

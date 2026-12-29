@@ -1,8 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.ui.components.FormSheet
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -290,7 +290,7 @@ private fun DrinkEditor(
                     }
                 }
                 if (type != DrinkType.WATER) {
-                    OutlinedTextField(label, { label = it.take(80) }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Drink name") }, enabled = !action.busy)
+                    LimitedTextField(label, { label = it }, limit = TextLimit.SHORT_NAME, singleLine = true, label = { Text("Drink name") }, enabled = !action.busy)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     val glassChosen = !choosingBottle && !custom && amount == glass

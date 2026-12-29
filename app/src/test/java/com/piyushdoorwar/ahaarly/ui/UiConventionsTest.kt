@@ -17,7 +17,7 @@ class UiConventionsTest {
         assertEquals(listOf("NumberField.kt"), filesWith("KeyboardType.Decimal"))
         // Digits that are not amounts: a barcode and a birth year.
         assertEquals(listOf("BarcodeLookup.kt", "BarcodeNudge.kt", "ProfileScreen.kt"), filesWith("KeyboardType.Number"))
-        val amounts = Regex("OutlinedTextField\\((quantity|amount|portion|equivalent|bottle|glass|calories|protein|fluids|steps),")
+        val amounts = Regex("(?:Outlined|Limited)TextField\\((quantity|amount|portion|equivalent|bottle|glass|calories|protein|fluids|steps),")
         // A meal plan item's portion is words such as "2 small bowls".
         assertEquals(listOf("PlanItemEditor.kt"), sources.filterValues { amounts.containsMatchIn(it) }.keys.sorted())
     }
@@ -33,7 +33,7 @@ class UiConventionsTest {
     }.toList()
 
     @Test fun `UC-25 a dialog holds at most one text field, and item actions are never a floating menu`() {
-        val field = Regex("(OutlinedTextField|NumberField|PickedDateField|PickedTimeField|SelectField)\\(")
+        val field = Regex("(OutlinedTextField|LimitedTextField|NumberField|PickedDateField|PickedTimeField|SelectField)\\(")
         sources.forEach { (file, source) ->
             calls(source, "AskDialog").forEach { assertTrue("$file: ${it.take(80)}", field.findAll(it).count() <= 1) }
         }
@@ -77,5 +77,12 @@ class UiConventionsTest {
             assertTrue(file, press in 0 until more && more < sheet)
             assertTrue(file, "Options for $" in row)
         }
+    }
+
+    @Test fun `QR-07 every free text field has a limit, except searches and digits`() {
+        val plain = sources.filterKeys { it != "LimitedTextField.kt" && it != "NumberField.kt" }
+            .flatMap { (file, source) -> calls(source, "OutlinedTextField").map { file to it } }
+        val unlimited = plain.filterNot { (_, call) -> "limited(" in call || listOf("onValueChange = {}", "Search", "Barcode number", "barcode", "Birth year", "voucher", "Voucher", "gap.label").any { it in call } }
+        assertEquals(emptyList<String>(), unlimited.map { (file, call) -> "$file: ${call.take(80)}" })
     }
 }

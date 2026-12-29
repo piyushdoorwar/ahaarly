@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import androidx.compose.foundation.LocalIndication
@@ -94,7 +96,7 @@ private fun SavedServingDialog(
             Text("Saved per ${ref.food.serving}")
             com.piyushdoorwar.ahaarly.ui.components.NumberField(amount, { amount = it }, "Amount eaten", Modifier.fillMaxWidth(),
                 isError = issue == SavedServingIssue.AMOUNT || issue == SavedServingIssue.NUTRITION)
-            OutlinedTextField(unit, { unit = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") },
+            LimitedTextField(unit, { unit = it }, limit = TextLimit.UNIT, label = { Text("Unit") },
                 singleLine = true, isError = issue == SavedServingIssue.UNIT || issue == SavedServingIssue.MEASURE)
             // LK-27: the first blocker sits beside the action, from the same check that gates it.
             com.piyushdoorwar.ahaarly.ui.components.ReasonLine(issue?.message, color = colors.warning)

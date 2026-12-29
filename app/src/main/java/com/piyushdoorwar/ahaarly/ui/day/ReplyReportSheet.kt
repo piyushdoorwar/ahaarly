@@ -76,11 +76,9 @@ internal fun ReplyReportSheet(target: ReportTarget, appVersion: String, onDismis
                     Text(label, Modifier.padding(start = AhaarlySpacing.s))
                 }
             }
-            OutlinedTextField(value = comment, onValueChange = {
-                if (it.length <= 500) {
-                    if (comment != it && attempted) { id = UUID.randomUUID().toString(); attempted = false }
-                    comment = it
-                }
+            OutlinedTextField(value = comment, onValueChange = com.piyushdoorwar.ahaarly.ui.components.limited(comment, com.piyushdoorwar.ahaarly.core.text.TextLimit.COMMENT, lines = true) {
+                if (comment != it && attempted) { id = UUID.randomUUID().toString(); attempted = false }
+                comment = it
             }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Comment (optional)") },
                 supportingText = { Text("${comment.length}/500") }, modifier = Modifier.fillMaxWidth())
             Text("Exactly what will be sent", style = MaterialTheme.typography.titleMedium)

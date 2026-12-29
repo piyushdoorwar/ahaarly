@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.graphics.BitmapFactory
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -208,6 +208,9 @@ fun ChatComposer(
                 Text(sendReason, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m),
                     color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
+            TextLimit.counter(draft.text.length, TextLimit.CHAT)?.let {
+                Text(it, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
@@ -224,7 +227,8 @@ fun ChatComposer(
                 }
                 BasicTextField(
                     value = draft.text,
-                    onValueChange = vm::type,
+                    // QR-07: 4,000 characters, a counter for the last tenth, and a word when a paste is cut.
+                    onValueChange = com.piyushdoorwar.ahaarly.ui.components.limited(draft.text, TextLimit.CHAT, lines = true, vm::type),
                     // LK-98: the field can stay editable while a reply runs; Send waits (SR-01).
                     enabled = enabled || textEditable,
                     modifier = Modifier.weight(1f).focusRequester(focusRequester).onFocusChanged { focused = it.isFocused },

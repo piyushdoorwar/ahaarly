@@ -185,7 +185,7 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
             }
             // MP-71: the same rounded composer as the food chat, text only.
             com.piyushdoorwar.ahaarly.ui.components.OfflineLine(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.xs))
-            PlannerComposer(text, { text = it.take(600) }, enabled = !ui.busy) { vm.ask(text); text = "" }
+            PlannerComposer(text, com.piyushdoorwar.ahaarly.ui.components.limited(text, com.piyushdoorwar.ahaarly.core.text.TextLimit.PLANNER, lines = true) { text = it }, enabled = !ui.busy) { vm.ask(text); text = "" }
         }) {
         item(key = "intro") {
             if (plan.chat.isEmpty()) Text("Ask for a whole day or one meal. Only the table above changes.",

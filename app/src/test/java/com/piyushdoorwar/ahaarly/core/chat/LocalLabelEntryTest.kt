@@ -55,7 +55,7 @@ class LocalLabelEntryTest {
             Triple("Snack", "", LocalLabelEntry.ReviewIssue.AMOUNT_INVALID),
             Triple("Snack", "0", LocalLabelEntry.ReviewIssue.AMOUNT_INVALID),
             Triple("Snack", "Infinity", LocalLabelEntry.ReviewIssue.AMOUNT_INVALID),
-            Triple("Snack", "999999999", LocalLabelEntry.ReviewIssue.NUTRITION_RANGE),
+            Triple("Snack", "999999999", LocalLabelEntry.ReviewIssue.AMOUNT_INVALID),
         )
         for ((name, amount, expected) in cases) {
             val result = LocalLabelEntry.validateReview(name, amount, label)

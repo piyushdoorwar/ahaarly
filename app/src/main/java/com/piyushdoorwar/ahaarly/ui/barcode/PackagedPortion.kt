@@ -47,7 +47,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
 internal enum class PackagedReviewIssue(val message: String) {
     DETAILS("Complete the required product details."),
-    AMOUNT("Enter a positive amount eaten."),
+    AMOUNT("Enter an amount eaten above 0, up to 100,000."),
     NUTRITION("Nutrition exceeds supported limits. Check the amount eaten."),
     DATE("Choose today or an earlier food date."),
     TIME("Enter a valid time (HH:mm), or leave it blank."),
@@ -65,7 +65,7 @@ internal fun validatePackagedReview(
 ): PackagedReviewValidation {
     fun blocked(issue: PackagedReviewIssue) = PackagedReviewValidation(issue = issue)
     if (food.issues().isNotEmpty()) return blocked(PackagedReviewIssue.DETAILS)
-    val quantity = amount.number()?.takeIf { it > 0 } ?: return blocked(PackagedReviewIssue.AMOUNT)
+    val quantity = amount.number()?.takeIf(com.piyushdoorwar.ahaarly.core.text.TextLimit::validFoodAmount) ?: return blocked(PackagedReviewIssue.AMOUNT)
     val values = food.scale(quantity, food.unit.orEmpty()) ?: return blocked(PackagedReviewIssue.NUTRITION)
     if (values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true })
         return blocked(PackagedReviewIssue.NUTRITION)

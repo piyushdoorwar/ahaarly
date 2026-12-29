@@ -49,7 +49,7 @@ internal object LocalLabelEntry {
         if (clean.isEmpty()) return blocked(ReviewIssue.NAME_REQUIRED)
         if (clean.length > 120 || clean.any { it.isISOControl() }) return blocked(ReviewIssue.NAME_INVALID)
         val quantity = com.piyushdoorwar.ahaarly.core.format.NumberText.read(amount)
-            ?.takeIf { it.isFinite() && it > 0 } ?: return blocked(ReviewIssue.AMOUNT_INVALID)
+            ?.takeIf(com.piyushdoorwar.ahaarly.core.text.TextLimit::validFoodAmount) ?: return blocked(ReviewIssue.AMOUNT_INVALID)
         val values = capture.per100.mapValues { (_, fact) -> fact.value * (quantity / 100.0) }
         if (NutrientCatalog.required.any { it.key !in values }) return blocked(ReviewIssue.LABEL_UNAVAILABLE)
         if (values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true })
