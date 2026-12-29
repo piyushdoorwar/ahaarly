@@ -383,9 +383,7 @@ test("LK-115 LK-69 removing a meal's only entry removes its card and totals foll
     const u = await open(t, { motion });
     await u.tab("Food log");
     await u.button("Options for Dal tadka").click();
-    await u.app.getByRole("dialog").getByRole("button", { name: /^Remove/ }).click();
-    const confirm = u.app.getByRole("dialog").getByRole("button", { name: /^Remove/ });
-    await confirm.click();
+    await u.app.getByRole("dialog").getByRole("button", { name: /^Remove/ }).click(); // FL-19: no question
     await u.app.getByRole("button", { name: "Edit Dal tadka" }).waitFor({ state: "detached" });
     await u.page.waitForTimeout(800);
     assert.equal(await groups(u).count(), 2, `${motion}: no empty card left`);

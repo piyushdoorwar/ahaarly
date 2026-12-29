@@ -614,6 +614,6 @@ button.onb-row {cursor:pointer;}
   :root #app .app:has(> :is(.body, .app-footer) :is(input, textarea):focus) > .app-footer > .tab-bar { display: none; }
 }
 /* UC-26: still blocks after a quiet 400 ms. */
-.loading-blocks {display:grid;gap:12px;animation:loading-late 0s 400ms both;}
+.loading-blocks {display:grid;gap:12px;animation-name:loading-late;animation-delay:400ms;animation-fill-mode:both;}
 .loading-blocks > span {display:block;border-radius:16px;background:var(--surfaceRaised);}
 @keyframes loading-late {from {visibility:hidden;} to {visibility:visible;}}
