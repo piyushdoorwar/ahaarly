@@ -126,9 +126,10 @@ and writing to Health Connect from any undo.
   BL-19 so a new flow does not miss them. *(test: a double tap on each primary action of a new
   flow)*
 - QR-06 **Background work is small and listed.** The only background jobs are the water reminder
-  check (DH-32), Drive backup (DS-07) and catalog drafts (SC-12b).
+  check (DH-32), Drive backup (DS-07) with the job that starts it after a change, and catalog drafts
+  (SC-12b), those from My Foods included.
   None holds the phone awake, needs an exact alarm or a foreground service, or runs more often
-  than its spec says. A new job needs a line here. *(test: the scheduled jobs are exactly these)*
+  than its spec says. A new job needs a line here. Built 2026-12-29 as a test. *(test: the scheduled jobs are exactly these)*
 
 ## Limits
 

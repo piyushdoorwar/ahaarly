@@ -95,7 +95,8 @@ def registry(roles):
 def check(roles):
     """IC-02: verify the manifest, drawable names, and registry agree without network access."""
     expected = {f"ic_{role}.xml" for role in roles}
-    actual = {file.name for file in DRAWABLES.glob("ic_*.xml")} - LAUNCHER
+    # NV-18: the launcher's shortcut icons are an app icon on the brand green, not a role of their own.
+    actual = {file.name for file in DRAWABLES.glob("ic_*.xml") if not file.name.startswith("ic_shortcut_")} - LAUNCHER
     if expected != actual:
         raise ValueError(f"Missing icons: {sorted(expected - actual)}. Extra icons: {sorted(actual - expected)}.")
     for role, symbol in roles.items():

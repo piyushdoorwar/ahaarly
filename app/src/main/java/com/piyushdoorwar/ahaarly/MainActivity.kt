@@ -140,12 +140,13 @@ class MainActivity : ComponentActivity() {
      */
     private fun passOnShare(): Boolean {
         val shared = intent?.sharedItems(this) ?: return false
+        passing = true
         window.setBackgroundDrawableResource(R.color.background)
         lifecycleScope.launch {
             (application as AhaarlyApp).container.sharedInbox.receive(shared)
+            finish()
             startActivity(Intent(this@MainActivity, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            finish()
         }
         return true
     }
@@ -212,6 +213,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var started = false
+    private var passing = false
     private val appLock get() = (application as AhaarlyApp).container.appLock
     private val blank by lazy { com.piyushdoorwar.ahaarly.ui.lock.BlankWhileAway(this) }
     private var lockedBeforeStop: Boolean? = null
@@ -945,7 +947,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         com.piyushdoorwar.ahaarly.ui.components.AppClock.is24Hour = android.text.format.DateFormat.is24HourFormat(this)
         if (started) resumed()
-        appLock.offer(this)
+        if (!passing) appLock.offer(this)
     }
 
     private fun resumed() {

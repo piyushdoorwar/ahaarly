@@ -56,6 +56,7 @@ open class AhaarlyApp : Application() {
         // ST-29: an interrupted erase finishes before anything is opened or shown.
         runCatching { com.piyushdoorwar.ahaarly.data.erase.PhoneEraser.of(this).finishAtStart() }
         container.telemetry.installCrashHandler()
+        com.piyushdoorwar.ahaarly.data.MainThreadCheck.start(this) // QR-11
     }
 }
 

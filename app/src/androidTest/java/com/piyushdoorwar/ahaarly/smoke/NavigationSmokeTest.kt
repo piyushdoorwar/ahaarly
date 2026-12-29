@@ -9,10 +9,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.piyushdoorwar.ahaarly.MainActivity
 import com.piyushdoorwar.ahaarly.ui.components.AppTabsTag
+import com.piyushdoorwar.ahaarly.core.chat.WayIn
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.data.MainThreadCheck
 import com.piyushdoorwar.ahaarly.data.db.DRINK_LOCAL
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -270,4 +273,23 @@ class NavigationSmokeTest {
         // Tests share one process: leave it signed out, as the other flow expects.
         signOutFromProfile()
     }
+
+    /** DC-19, NV-18: a share comes through a second copy of the app, and a shortcut through its action. */
+    @Test fun sharedTextAndAShortcutOpenTodaysChat() {
+        clickText("Continue with Google")
+        waitText("Message Ahaarly")
+        clickTab("Dashboard")
+        app.startActivity(Intent(Intent.ACTION_SEND).setClass(app, MainActivity::class.java).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "Invented barley bowl").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("Invented barley bowl", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        app.startActivity(Intent(app, MainActivity::class.java).setAction(WayIn.ADD_WATER.action)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        waitText("Add drink")
+        clickText("Cancel")
+        compose.onNode(hasText("Invented barley bowl", substring = true) and hasSetTextAction()).performTextClearance()
+        signOutFromProfile()
+    }
+
+    /** QR-11: no file or network work of ours ran on the main thread while these flows ran. */
+    @After fun nothingOfOursBlockedTheMainThread() = assertEquals(emptySet<String>(), MainThreadCheck.found)
 }

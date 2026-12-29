@@ -244,6 +244,14 @@ jobs:
           echo "AAB upload certificate SHA-256 digest: $aab_sha256"
           # RL-04 (RV-Q4): the pin is required; an unset, malformed or different value fails.
           python3 scripts/check_cert_pin.py AHAARLY_UPLOAD_CERT_SHA256 "$aab_sha256"
+      - name: Record the Play download size (QR-16)
+        # Information for the release notes; it never stops a release.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/previous" --pattern "ahaarly-*.aab" || true
+          python3 scripts/play_download_size.py "dist/ahaarly-$AHAARLY_VERSION.aab" "$RUNNER_TEMP"/previous/*.aab | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android-play

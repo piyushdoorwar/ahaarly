@@ -39,6 +39,8 @@ jobs:
         run: python3 scripts/test_android_engineering_evidence.py
       - name: Dependency check tests (SEC-20)
         run: python3 scripts/test_check_dependencies.py
+      - name: Play download size tests (QR-16)
+        run: python3 scripts/test_play_download_size.py
       - name: Device acceptance guard tests (DS-24)
         run: python3 scripts/test_drive_acceptance.py
       - name: UI preview interaction unit tests (LK-27)
