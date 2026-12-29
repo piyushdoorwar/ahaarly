@@ -312,7 +312,8 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   replaces it, and the same reader. The reader accepts a decimal point or comma and the digits
   of Indian scripts, and refuses a value with both separators, more than one separator, a sign
   or letters, with the UC-13 text for its range. Spaces around the number are ignored.
-  Daily targets are whole numbers in the same field and digits. A barcode and a birth year are
+  Daily targets are whole numbers in the same field and digits. A target with a point or comma
+  before three or more digits, such as "10,000", is refused, not read as 10. A barcode and a birth year are
   digits, not amounts, and keep the plain digit keypad.
   *(test: "0,5", "0.5", "०.५", "1,234.5", "-2", "1.2.3"; every numeric field in `ui/` uses it)*
 - UC-32 **Same thing, same place on every list** (built 2026-12-29). A list row reads, from the start: picture or
