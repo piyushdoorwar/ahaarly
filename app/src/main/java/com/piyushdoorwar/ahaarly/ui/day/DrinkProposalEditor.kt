@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,9 +64,9 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
     val clock = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val stored = remember(row) { Instant.ofEpochMilli(row.consumedAt).atOffset(ZoneOffset.ofTotalSeconds(row.offsetSeconds)) }
     val originalTime = stored.format(clock)
-    var amount by remember(row) { mutableStateOf(if (emptyVolume) "" else row.volumeMl.toBigDecimal().stripTrailingZeros().toPlainString()) }
-    var date by remember(row) { mutableStateOf(row.date) }
-    var time by remember(row) { mutableStateOf(originalTime) }
+    var amount by rememberSaveable(row) { mutableStateOf(if (emptyVolume) "" else row.volumeMl.toBigDecimal().stripTrailingZeros().toPlainString()) }
+    var date by rememberSaveable(row) { mutableStateOf(row.date) }
+    var time by rememberSaveable(row) { mutableStateOf(originalTime) }
     val validation = validateDrinkProposalEdit(row, amount, date, time, Instant.now(), ZoneId.systemDefault())
     val reason = when {
         busy -> progress ?: "Working…"

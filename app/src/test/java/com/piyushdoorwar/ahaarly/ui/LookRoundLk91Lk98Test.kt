@@ -20,7 +20,7 @@ class LookRoundLk91Lk98Test {
     }
 
     @Test fun `LK-91 the food editor asks only after a change`() {
-        val opened = editorSnapshot("Dal", "", "", "", "100", "g", "", "", "", null, null, mapOf("kcal" to "120"))
+        val opened = editorSnapshot("Dal", "", "", "", "100", "g", "", "", "", null, null, mapOf("kcal" to "120")).toString()
         assertFalse(hasUnsavedEdits(opened, editorSnapshot("Dal", "", "", "", "100", "g", "", "", "", null, null, mapOf("kcal" to "120"))))
         assertTrue(hasUnsavedEdits(opened, editorSnapshot("Dal", "", "", "", "100", "g", "", "", "", null, null, mapOf("kcal" to "150"))))
         assertTrue(hasUnsavedEdits(opened, editorSnapshot("Dal tadka", "", "", "", "100", "g", "", "", "", null, null, mapOf("kcal" to "120"))))

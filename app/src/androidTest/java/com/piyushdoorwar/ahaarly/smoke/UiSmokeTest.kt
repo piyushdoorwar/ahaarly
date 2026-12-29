@@ -905,6 +905,16 @@ class UiSmokeTest {
         assertEquals("Invented snack", runBlocking { repo.snapshot().single().food.name })
     }
 
+    /** QR-04: Android ends the app with a half-typed food; it comes back typed. */
+    @Test fun halfTypedFoodSurvives() {
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        val initial = MyFood(portion = 100.0, unit = "g", nutrients = NutrientCatalog.required.associate { it.key to 0.0 })
+        restoration.setContent { AhaarlyTheme(darkTheme = false) { MyFoodEditor(initial, {}, {}) } }
+        compose.onNodeWithText("Food name").performTextInput("Invented half snack")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Invented half snack").assertIsDisplayed()
+    }
+
     @Test fun exportBackup() {
         val repo = MyFoodRepository(db)
         runBlocking { repo.save(MyFood(name = "Invented backup food", portion = 100.0, unit = "g",

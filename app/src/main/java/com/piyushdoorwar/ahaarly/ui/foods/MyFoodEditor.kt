@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.rememberTypedValues
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
 import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
@@ -27,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,7 +55,8 @@ internal const val DISCARD_CHANGES_TITLE = "Discard changes?"
 /** LK-91: what the editor's fields hold, compared with what they held when it opened. */
 internal fun editorSnapshot(vararg fields: Any?): List<Any?> = fields.toList()
 
-internal fun hasUnsavedEdits(baseline: List<Any?>, current: List<Any?>): Boolean = baseline != current
+/** QR-04: the baseline is kept as text, so a restored editor still knows what it opened with. */
+internal fun hasUnsavedEdits(baseline: String, current: List<Any?>): Boolean = baseline != current.toString()
 
 @Composable
 fun MyFoodEditor(
@@ -72,27 +74,25 @@ fun MyFoodEditor(
     catalogInsightContext: Boolean = false,
     catalogInsights: com.piyushdoorwar.ahaarly.core.insight.InsightV2Result? = null,
 ) {
-    var attemptedSave by remember(initial) { mutableStateOf(false) }
-    var barcode by remember(initial) { mutableStateOf(initial.barcode) }
+    var attemptedSave by rememberSaveable(initial) { mutableStateOf(false) }
+    var barcode by rememberSaveable(initial) { mutableStateOf(initial.barcode) }
     var scanningBarcode by remember(initial) { mutableStateOf(false) }
     val scanOpener = remember(initial) { FocusRequester() }
     val nameFallback = remember(initial) { FocusRequester() }
     val barcodeFocus = rememberModalFocusOwner()
-    var name by remember(initial) { mutableStateOf(initial.name.orEmpty()) }
-    var brand by remember(initial) { mutableStateOf(initial.brand.orEmpty()) }
-    var size by remember(initial) { mutableStateOf(initial.size.orEmpty()) }
-    var aliases by remember(initial) { mutableStateOf(initial.aliases.joinToString(", ")) }
-    var portion by remember(initial) { mutableStateOf(initial.portion?.let(::displayAmount).orEmpty()) }
-    var unit by remember(initial) { mutableStateOf(initial.unit.orEmpty()) }
-    var equivalent by remember(initial) { mutableStateOf(initial.equivalent_amount?.let(::displayAmount).orEmpty()) }
-    var equivalentUnit by remember(initial) { mutableStateOf(initial.equivalent_unit.orEmpty()) }
-    var more by remember(initial) { mutableStateOf(false) }
-    var ingredients by remember(initial) { mutableStateOf(initial.ingredients.orEmpty()) }
+    var name by rememberSaveable(initial) { mutableStateOf(initial.name.orEmpty()) }
+    var brand by rememberSaveable(initial) { mutableStateOf(initial.brand.orEmpty()) }
+    var size by rememberSaveable(initial) { mutableStateOf(initial.size.orEmpty()) }
+    var aliases by rememberSaveable(initial) { mutableStateOf(initial.aliases.joinToString(", ")) }
+    var portion by rememberSaveable(initial) { mutableStateOf(initial.portion?.let(::displayAmount).orEmpty()) }
+    var unit by rememberSaveable(initial) { mutableStateOf(initial.unit.orEmpty()) }
+    var equivalent by rememberSaveable(initial) { mutableStateOf(initial.equivalent_amount?.let(::displayAmount).orEmpty()) }
+    var equivalentUnit by rememberSaveable(initial) { mutableStateOf(initial.equivalent_unit.orEmpty()) }
+    var more by rememberSaveable(initial) { mutableStateOf(false) }
+    var ingredients by rememberSaveable(initial) { mutableStateOf(initial.ingredients.orEmpty()) }
     // MF-19: Not set shows as Off and stays Not set until the user touches the switch.
-    var countsFluid by remember(initial) { mutableStateOf(initial.counts_in_hydration) }
-    val values = remember(initial) { mutableStateMapOf<String, String>().apply {
-        initial.nutrients.forEach { (key, value) -> put(key, Numbers.editable(value, NutrientCatalog[key]?.unit?.symbol)) }
-    } }
+    var countsFluid by rememberSaveable(initial) { mutableStateOf(initial.counts_in_hydration) }
+    val values = rememberTypedValues(initial) { initial.nutrients.mapValues { (key, value) -> Numbers.editable(value, NutrientCatalog[key]?.unit?.symbol) } }
     val food = if (requestedEquivalent != null) {
         initial.copy(equivalent_amount = equivalent.number(), equivalent_unit = equivalentUnit.optional())
     } else {
@@ -163,9 +163,9 @@ fun MyFoodEditor(
     }
     // LK-91: closing after a change asks first; with no change it closes at once.
     val snapshot = editorSnapshot(name, brand, size, aliases, portion, unit, equivalent, equivalentUnit, ingredients,
-        countsFluid, barcode, values.toMap())
-    val baseline = remember(initial) { snapshot }
-    var confirmDiscard by remember(initial) { mutableStateOf(false) }
+        countsFluid, barcode, values.toSortedMap())
+    val baseline = rememberSaveable(initial) { snapshot.toString() }
+    var confirmDiscard by rememberSaveable(initial) { mutableStateOf(false) }
     val close = {
         if (!busy) {
             if (hasUnsavedEdits(baseline, snapshot)) { confirmDiscard = true } else { onDismiss() }

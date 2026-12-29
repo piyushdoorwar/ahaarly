@@ -306,8 +306,9 @@ fun DayScreen(
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
     var saveFeedback by remember(chat.id) { mutableStateOf<Pair<String, SaveFeedbackEvent>?>(null) }
     var foodSaveFeedback by remember(chat.id) { mutableStateOf<Pair<String, SaveFeedbackEvent>?>(null) }
-    var editing by remember(chat.id) { mutableStateOf<FoodEntry?>(null) }
-    var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
+    // QR-04: an open editor comes back after Android ends the app.
+    var editing by com.piyushdoorwar.ahaarly.ui.components.rememberOpenRow<FoodEntry>(chat.id)
+    var editingDrink by com.piyushdoorwar.ahaarly.ui.components.rememberOpenRow<DrinkEntry>(chat.id)
     var editFeedback by remember(chat.id) { mutableStateOf(ProposalEditFeedback()) }
     fun openFoodEditor(row: FoodEntry) {
         if (action.busy || editing != null || editingDrink != null) return

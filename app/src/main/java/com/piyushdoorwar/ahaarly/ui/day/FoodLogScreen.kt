@@ -134,7 +134,7 @@ fun FoodLogScreen(
     val colors = LocalAhaarlyColors.current
     val logged = rows.filter(FoodEntry::isLogged)
     val pending = rows.filter { it.status == "pending_delete" }
-    var editing by remember(day) { mutableStateOf<FoodEntry?>(null) }
+    var editing by com.piyushdoorwar.ahaarly.ui.components.rememberOpenRow<FoodEntry>(day.toString()) // QR-04
     // FL-20: the meal whose options, move or removal is open.
     var options by remember(day) { mutableStateOf<MealType?>(null) }
     var moving by remember(day) { mutableStateOf<MealType?>(null) }

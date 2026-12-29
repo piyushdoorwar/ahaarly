@@ -162,7 +162,7 @@ internal fun DrinkLogScreen(
     val existingFood by androidx.compose.runtime.produceState(emptySet<String>(), shown.mapNotNull { it.foodEntryId }) {
         value = vm.existingFoodIds(shown.mapNotNull { it.foodEntryId })
     }
-    var editing by remember(date) { mutableStateOf<DrinkEntry?>(null) }
+    var editing by com.piyushdoorwar.ahaarly.ui.components.rememberOpenRow<DrinkEntry>(date.toString())
     var deleting by remember(date) { mutableStateOf<DrinkEntry?>(null) }
     com.piyushdoorwar.ahaarly.ui.components.EndsWait(DRINKS_WAIT, date)
     var syncReview by remember(date) { mutableStateOf<List<DrinkEntry>?>(null) }
@@ -241,25 +241,25 @@ private fun DrinkEditor(
     val action by vm.action.collectAsStateWithLifecycle()
     val id = rememberSaveable(original?.id) { original?.id ?: RecordIds.new() }
     val openedAt = rememberSaveable(original?.id) { LocalTime.now(zone).toString() }
-    var attemptedSave by remember(id) { mutableStateOf(false) }
-    var type by remember(original) { mutableStateOf(when {
+    var attemptedSave by rememberSaveable(id) { mutableStateOf(false) }
+    var type by rememberSaveable(original) { mutableStateOf(when {
         original == null || original.plainWater -> DrinkType.WATER
         else -> DrinkType.OTHER
     }) }
-    var label by remember(original) { mutableStateOf(original?.label.orEmpty()) }
+    var label by rememberSaveable(original) { mutableStateOf(original?.label.orEmpty()) }
     // DH-53: a new drink starts with my glass size (ST-20); settings can arrive after the sheet opens.
     val glass = plainMl(settings?.dashboard?.quickGlassMl ?: DashboardPreferences().quickGlassMl)
-    var chosenAmount by remember(original) { mutableStateOf((change?.volumeMl ?: original?.volumeMl)?.let(::plainMl)) }
+    var chosenAmount by rememberSaveable(original) { mutableStateOf((change?.volumeMl ?: original?.volumeMl)?.let(::plainMl)) }
     val amount = chosenAmount ?: glass
-    var custom by remember(original) { mutableStateOf(original != null && amount != glass) }
-    var drinkDate by remember(original) { mutableStateOf(date.toString()) }
-    var time by remember(original) { mutableStateOf(change?.time ?: original?.loggedTime().orEmpty()) }
-    var choosingBottle by remember { mutableStateOf(false) }
-    var rememberBottle by remember { mutableStateOf(false) }
-    var bottle by remember(settings?.dashboard?.bottleMl) {
-        mutableStateOf(settings?.dashboard?.bottleMl?.toBigDecimal()?.stripTrailingZeros()?.toPlainString().orEmpty())
-    }
-    var half by remember { mutableStateOf(false) }
+    var custom by rememberSaveable(original) { mutableStateOf(original != null && amount != glass) }
+    var drinkDate by rememberSaveable(original) { mutableStateOf(date.toString()) }
+    var time by rememberSaveable(original) { mutableStateOf(change?.time ?: original?.loggedTime().orEmpty()) }
+    var choosingBottle by rememberSaveable { mutableStateOf(false) }
+    var rememberBottle by rememberSaveable { mutableStateOf(false) }
+    // Settings can arrive after the sheet opens, so only what I typed is kept.
+    var typedBottle by rememberSaveable { mutableStateOf<String?>(null) }
+    val bottle = typedBottle ?: settings?.dashboard?.bottleMl?.toBigDecimal()?.stripTrailingZeros()?.toPlainString().orEmpty()
+    var half by rememberSaveable { mutableStateOf(false) }
     val displayName = when (type) {
         DrinkType.WATER -> "Water"
         DrinkType.COFFEE, DrinkType.OTHER -> label.trim().ifBlank { type.label }
@@ -303,7 +303,7 @@ private fun DrinkEditor(
                     AhaarlyFilterChip(!choosingBottle && !glassChosen, { choosingBottle = false; custom = true }, { ChipLabel("Custom amount") }, enabled = !action.busy)
                 }
                 if (choosingBottle) {
-                    com.piyushdoorwar.ahaarly.ui.components.NumberField(bottle, { bottle = it; rememberBottle = true }, "Bottle capacity in mL",
+                    com.piyushdoorwar.ahaarly.ui.components.NumberField(bottle, { typedBottle = it; rememberBottle = true }, "Bottle capacity in mL",
                         Modifier.fillMaxWidth(), unit = "mL", enabled = !action.busy,
                         isError = bottle.isNotBlank() && issue == DrinkEditorIssue.BOTTLE)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {

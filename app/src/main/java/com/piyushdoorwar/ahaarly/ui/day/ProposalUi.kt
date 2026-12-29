@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.rememberTypedValues
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
 import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.core.lookup.sourceBadge
@@ -78,7 +80,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -634,26 +635,22 @@ fun FoodEditor(
 ) {
     val item = remember(row) { row.foodItem() }
     val initialTime = remember(item) { item.eatenAt.atOffset(item.eatenAtOffset).format(clockFormat) }
-    var name by remember(row) { mutableStateOf(row.name) }
-    var brand by remember(row) { mutableStateOf(row.brand.orEmpty()) }
-    var packSize by remember(row) { mutableStateOf(row.product_size.orEmpty()) }
+    var name by rememberSaveable(row) { mutableStateOf(row.name) }
+    var brand by rememberSaveable(row) { mutableStateOf(row.brand.orEmpty()) }
+    var packSize by rememberSaveable(row) { mutableStateOf(row.product_size.orEmpty()) }
     val openedQuantity = remember(row) { com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity, row.unit) }
-    var quantity by remember(row) { mutableStateOf(openedQuantity) }
+    var quantity by rememberSaveable(row) { mutableStateOf(openedQuantity) }
     // CF-16: which amount chip set the quantity; typing a quantity clears it.
-    var chip by remember(row) { mutableStateOf<Double?>(1.0) }
-    var unit by remember(row) { mutableStateOf(row.unit) }
-    var meal by remember(row) { mutableStateOf(item.mealType) }
-    var time by remember(row) { mutableStateOf(initialTime) }
-    var date by remember(row) { mutableStateOf(row.date) }
-    var scale by remember(row) { mutableStateOf(!creating) }
-    var mealsOpen by remember(row) { mutableStateOf(false) }
-    var showExtras by remember(row) { mutableStateOf(false) }
-    val values = remember(row) {
-        mutableStateMapOf<String, String>().apply {
-            if (!creating) item.allValues().forEach { (key, value) ->
-                put(key, com.piyushdoorwar.ahaarly.core.format.Numbers.editable(value, NutrientCatalog[key]?.unit?.symbol))
-            }
-        }
+    var chip by rememberSaveable(row) { mutableStateOf<Double?>(1.0) }
+    var unit by rememberSaveable(row) { mutableStateOf(row.unit) }
+    var meal by rememberSaveable(row) { mutableStateOf(item.mealType) }
+    var time by rememberSaveable(row) { mutableStateOf(initialTime) }
+    var date by rememberSaveable(row) { mutableStateOf(row.date) }
+    var scale by rememberSaveable(row) { mutableStateOf(!creating) }
+    var mealsOpen by rememberSaveable(row) { mutableStateOf(false) }
+    var showExtras by rememberSaveable(row) { mutableStateOf(false) }
+    val values = rememberTypedValues(row) {
+        if (creating) emptyMap() else item.allValues().mapValues { (key, value) -> com.piyushdoorwar.ahaarly.core.format.Numbers.editable(value, NutrientCatalog[key]?.unit?.symbol) }
     }
     val ordered = remember(row) { NutrientCatalog.extras.sortedBy { it.key !in item.nutrients } }
     val zone = ZoneId.systemDefault()
