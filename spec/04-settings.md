@@ -199,7 +199,7 @@ Policy, and Terms of Service (PL-Q5). About shows the version and links to the s
 
 - GA-L1: keep Request account deletion at the bottom, after About, in a separate Account management card with a short explanation and danger-coloured action. Keep confirmation and backend behavior unchanged.
 
-- ST-29 **Erase data on this phone** (approved 2026-12-25, not built). For a phone that is being
+- ST-29 **Erase data on this phone** (approved 2026-12-25, built 2026-12-29). For a phone that is being
   sold, shared or handed back. Until now the only way was Android's "Clear storage", which the
   app never mentioned. Account management, top to bottom: **Sign out on all phones** (GA-13),
   **Erase data on this phone**, **Request account deletion** (GA-L1).
@@ -213,8 +213,12 @@ Policy, and Terms of Service (PL-Q5). About shows the version and links to the s
     ticked, and off with its reason while a reply, save, backup or purchase is running.
   - It stops reminders and background work, signs this phone out, disconnects Drive without
     deleting backups, and removes the database, settings, photos, drafts, queued diagnostics,
-    install ID and keys. The app then opens as a new install: sign-in, then setup (ON-01). If it
-    is interrupted, it finishes at the next start before anything is shown.
+    install ID and keys. Android's own "clear storage" does the removing, so nothing the app
+    keeps can be missed; it also ends the app, and the page says so: "This phone is signed out and
+    Ahaarly closes. Open it again to start as new." The app then opens as a new install: sign-in,
+    then setup (ON-01). Offline, the sign-out and the Drive disconnect are skipped and the erase
+    goes on (**Default**: 8 seconds each at most). If it is interrupted, or Android refuses, it
+    finishes at the next start before anything is shown.
   - A different Google account may then use the phone (GA-08). The "sign in with the original
     account" message gains the line "To use another account, sign in with the original one and
     erase this phone's data in Settings."

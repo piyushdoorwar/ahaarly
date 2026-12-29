@@ -113,8 +113,7 @@ chat renderer read against this spec and Android's security guidance. Defaults a
   and the deletion reference are not flagged. The app never reads the clipboard by itself
   (UC-03). The voucher field turns off suggestions, autocorrect and keyboard learning. *(test:
   the flag per kind of copy)*
-- SEC-16 **Screens that cannot be undone ignore covered taps** (built 2026-12-29; the
-  **Erase data on this phone** page takes it with ST-29). Terms acceptance,
+- SEC-16 **Screens that cannot be undone ignore covered taps** (built 2026-12-29). Terms acceptance,
   Buy credits, Redeem, account deletion, **Erase data on this phone** (ST-29), Drive restore and
   deleting Drive backups drop a tap that arrives while another app's window covers them, and say
   "Another app is covering this screen. Close it and try again."
