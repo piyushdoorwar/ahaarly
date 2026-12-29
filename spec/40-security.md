@@ -113,13 +113,18 @@ chat renderer read against this spec and Android's security guidance. Defaults a
   and the deletion reference are not flagged. The app never reads the clipboard by itself
   (UC-03). The voucher field turns off suggestions, autocorrect and keyboard learning. *(test:
   the flag per kind of copy)*
-- SEC-16 **Screens that cannot be undone ignore covered taps** (not built). Terms acceptance,
+- SEC-16 **Screens that cannot be undone ignore covered taps** (built 2026-12-29; the
+  **Erase data on this phone** page takes it with ST-29). Terms acceptance,
   Buy credits, Redeem, account deletion, **Erase data on this phone** (ST-29), Drive restore and
   deleting Drive backups drop a tap that arrives while another app's window covers them, and say
   "Another app is covering this screen. Close it and try again."
   ([Android guidance on tapjacking](https://developer.android.com/privacy-and-security/risks/tapjacking)).
   No new permission. TalkBack, Switch Access and other declared accessibility tools keep
-  working. *(test: a covered tap does nothing on each screen; device check with TalkBack)*
+  working. A tap counts as covered when Android marks it as passed through another app's window;
+  a bubble or side panel elsewhere on the screen does not block it, since a phone's own floating
+  controls would then lock me out of these screens (**Default**). A restore from a file and the
+  database recovery restore have the same guard. *(test: a covered tap does nothing on each
+  screen; device check with TalkBack)*
 - SEC-17 **What comes in is limited before it is used.** A backup file, a Drive backup and a
   shared item (DC-19) are read as untrusted.
   - Built: a photo in a backup is at most 8 MB, its name must be `<date>/<name>.jpg` or the
