@@ -88,6 +88,7 @@ mlkit-text-devanagari = { module = "com.google.mlkit:text-recognition-devanagari
 gms-mlkit-barcode-scanning = { module = "com.google.android.gms:play-services-mlkit-barcode-scanning", version.ref = "gmsBarcodeScanning" }
 gms-mlkit-text-latin = { module = "com.google.android.gms:play-services-mlkit-text-recognition", version.ref = "gmsTextRecognition" }
 gms-mlkit-text-devanagari = { module = "com.google.android.gms:play-services-mlkit-text-recognition-devanagari", version.ref = "gmsTextRecognitionDevanagari" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 

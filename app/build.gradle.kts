@@ -248,6 +248,11 @@ dependencies {
     implementation(libs.google.play.auth)
     implementation(libs.work.runtime)
 
+    constraints {
+        // SEC-20: only raises the version that other libraries bring in.
+        implementation(libs.guava) { because("GHSA-xxph-c9ww-hj94 is fixed in 33.7.2") }
+    }
+
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
