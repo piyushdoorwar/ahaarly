@@ -125,9 +125,12 @@ internal fun BuyCreditsScreen(
         runCatching { focus[id]?.requestFocus() }
     }
 
+    // SEC-16: the guard belongs to the page, not to a row that can scroll away.
+    val covered = com.piyushdoorwar.ahaarly.ui.components.rememberCoveredTapGuard()
     SettingsPage(
         title = PlayBillingText.PAGE_TITLE,
         onBack = back,
+        fixed = if (covered) ({ com.piyushdoorwar.ahaarly.ui.components.CoveredTapText(true) }) else null,
         groupSpacing = AhaarlySpacing.xl,
     ) {
         item {

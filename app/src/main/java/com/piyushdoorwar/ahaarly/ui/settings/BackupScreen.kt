@@ -277,6 +277,7 @@ fun BackupScreen(
         title = { Text(driveAction.action.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                com.piyushdoorwar.ahaarly.ui.components.CoveredTapNotice()
                 Text(when (driveAction.action) {
                     DriveDestructiveAction.DISCONNECT -> "Automatic backups stop for ${account.email}. Backups already in Drive stay there until you delete them."
                     DriveDestructiveAction.DELETE_BACKUPS -> "This permanently deletes Ahaarly's backup copies from Google Drive. It can't be undone. Your local data is unchanged. If Drive stays connected, the next backup starts again from this phone."
@@ -343,6 +344,7 @@ fun BackupScreen(
                         pluralStringResource(R.plurals.backup_days, counts.days, counts.days),
                         pluralStringResource(R.plurals.backup_saved_foods, counts.foods, counts.foods),
                         pluralStringResource(R.plurals.backup_chats, counts.chats, counts.chats)))
+                    com.piyushdoorwar.ahaarly.ui.components.CoveredTapNotice()
                     Text(restoreQuestion(state, state.undoing?.let(::restoreTime)))
                     if (state.noUndo) Text(NO_UNDO, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     if (state.olderDrivePoint) Text("Later changes in Drive will stay there but this phone will not show them. Back up from this phone from now on?", color = colors.warning)

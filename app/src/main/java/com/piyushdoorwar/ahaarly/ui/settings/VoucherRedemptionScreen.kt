@@ -88,9 +88,12 @@ internal fun VoucherRedemptionScreen(
     }
     LaunchedEffect(redemptionError) { if (redemptionError != null) haptics.reject() }
 
+    // SEC-16: the guard belongs to the page, not to a row that can scroll away.
+    val covered = com.piyushdoorwar.ahaarly.ui.components.rememberCoveredTapGuard()
     SettingsPage(
         title = "Redeem voucher",
         onBack = back,
+        fixed = if (covered) ({ com.piyushdoorwar.ahaarly.ui.components.CoveredTapText(true) }) else null,
         footer = {
             PrimaryButton(
                 onClick = {

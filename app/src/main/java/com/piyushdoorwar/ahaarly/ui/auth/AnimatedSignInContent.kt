@@ -92,6 +92,7 @@ internal fun AnimatedSignInContent(
                 // Keep the existing native consent contract until the separate Terms flow is approved and built.
                 Text("By continuing you confirm you are 18 or older and agree to the Terms of Service",
                     style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                com.piyushdoorwar.ahaarly.ui.components.CoveredTapNotice()
                 if (error != null) Text(error, style = MaterialTheme.typography.bodyMedium, color = colors.warning,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {

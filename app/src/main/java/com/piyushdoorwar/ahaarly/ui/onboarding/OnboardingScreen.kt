@@ -151,6 +151,8 @@ fun OnboardingTermsStep(
                 style = MaterialTheme.typography.bodyMedium, color = colors.ink)
         }
         TextButton(onClick = onOpenPrivacy, enabled = !gate.pending) { Text("Privacy Policy", color = colors.accent) }
+        // SEC-16: agreeing is one of the taps that can't be taken back.
+        com.piyushdoorwar.ahaarly.ui.components.CoveredTapNotice()
         // ON-04: the line keeps its height with no text, so ticking moves nothing above or below it.
         Box {
             Text(TermsGate.TICK_REASON, Modifier.alpha(0f).clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium)

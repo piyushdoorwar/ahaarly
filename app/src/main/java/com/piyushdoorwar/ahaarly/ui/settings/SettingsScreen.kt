@@ -247,6 +247,7 @@ internal fun AccountDeletionDialog(
         title = { Text("Request account deletion?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                com.piyushdoorwar.ahaarly.ui.components.CoveredTapNotice()
                 Text("Ahaarly will suspend access while an operator reviews your request. Your data on this phone and in your Google Drive remains under your control. You may cancel before deletion is completed.")
                 if (deletionRequest.busy) Text("Submitting request…",
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

@@ -225,6 +225,7 @@ internal fun DatabaseRecoveryContent(
                         pluralStringResource(R.plurals.backup_days, counts.days, counts.days),
                         pluralStringResource(R.plurals.backup_saved_foods, counts.foods, counts.foods),
                         pluralStringResource(R.plurals.backup_chats, counts.chats, counts.chats)))
+                    com.piyushdoorwar.ahaarly.ui.components.CoveredTapNotice()
                     Text("The data that can't be opened is kept on this phone for 30 days, then deleted.")
                     Text(stringResource(R.string.backup_health_connect_preserved))
                 }
