@@ -136,6 +136,12 @@
   .preview-controls button { align-self: flex-end; }
   .preview-device { border: 0; width: 100%; border-radius: 0; }
 }
+/* A phone on its side: the review controls stay on one line that scrolls. */
+@media (max-height: 500px) {
+  .preview-toolbar, .preview-controls { flex-wrap: nowrap; }
+  .preview-controls { min-width: 0; overflow-x: auto; }
+  .preview-controls > * { flex: none; }
+}
 @media (max-width: 365px) {
   .preview-toolbar { flex-wrap: wrap; }
 }
