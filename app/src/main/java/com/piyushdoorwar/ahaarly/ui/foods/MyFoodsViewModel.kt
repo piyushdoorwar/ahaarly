@@ -995,7 +995,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val local = evidence.singleOrNull()
             val capture = local?.reading?.capture
             if (retry == null && picked == null && original.text.isBlank() && before.loggedSeed == null &&
-                CatalogCapturePolicy.localRulesOnlyAllowed(before.seeding) && capture != null && before.turns.none { it.unanswered }) {
+                CatalogCapturePolicy.localRulesOnlyAllowed(before.seeding) && capture != null && before.turns.none { it.unanswered && it.id != original.replaces }) {
                 val decoded = local.barcodes.singleOrNull()
                 if (local.barcodes.size <= 1) {
                     val food = capture.prefillFood(before.food.copy(barcode = expected ?: decoded))?.let {
