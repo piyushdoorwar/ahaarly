@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly
 
+import com.piyushdoorwar.ahaarly.data.nextMinuteOrClockChange
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import android.content.Intent
 import android.os.Bundle
@@ -84,7 +85,6 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import com.piyushdoorwar.ahaarly.ui.update.UpdateRequiredNotice
 import com.piyushdoorwar.ahaarly.ui.update.RequiredUpdateGate
-import kotlinx.coroutines.delay
 import com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview
 import com.piyushdoorwar.ahaarly.data.db.DatabaseState
 import com.piyushdoorwar.ahaarly.ui.settings.DatabaseRecoveryScreen
@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
                 while (true) {
                     try { goals.ensureToday() } catch (error: kotlinx.coroutines.CancellationException) { throw error }
                     catch (_: Exception) { /* Tried again on the next pass. */ }
-                    delay(60_000L)
+                    nextMinuteOrClockChange()
                 }
             }
         }
@@ -230,9 +230,14 @@ class MainActivity : ComponentActivity() {
                 backup.startup.first { it == BackupStartup.READY }
                 while (true) {
                     day.refreshDate(active = true)
-                    delay(1000L * (60 - java.time.ZonedDateTime.now().second))
+                    nextMinuteOrClockChange()
                 }
             }
+        }
+        lifecycleScope.launch {
+            // QR-01: one word per app start when the phone's clock can't be right; logging still works.
+            backup.startup.first { it == BackupStartup.READY }
+            (application as AhaarlyApp).container.checkClock()
         }
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) driveForeground(true)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) resumed()

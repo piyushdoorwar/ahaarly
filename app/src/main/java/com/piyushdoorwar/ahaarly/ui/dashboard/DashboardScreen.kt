@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.data.nextMinuteOrClockChange
 import com.piyushdoorwar.ahaarly.ui.components.growsIntoPage
 
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
@@ -31,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.Lifecycle
@@ -59,7 +61,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal enum class DashboardPeriod(val label: String) {
@@ -108,6 +109,7 @@ internal fun DashboardScreen(
     val selectedDay = selected?.let(LocalDate::parse)?.takeIf { it in dates } ?: today
     val nutritionList = key(selectedDay) { rememberLazyListState() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val context = LocalContext.current
     LaunchedEffect(revision) { vm.checkConnection() }
     LaunchedEffect(lifecycle, sourceChoices, connection, revision) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -116,7 +118,7 @@ internal fun DashboardScreen(
                 zone = ZoneId.systemDefault()
                 today = DayBoundary.dayOf(now, zone)
                 vm.refresh(sourceChoices, connection, today, zone, now)
-                delay(60_000 - System.currentTimeMillis() % 60_000)
+                context.nextMinuteOrClockChange()
             }
         }
     }

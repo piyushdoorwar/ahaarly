@@ -166,6 +166,10 @@ interface BackupDao {
 
 @Dao
 interface DayDao {
+    /** QR-01: the newest logged meal, to notice a phone clock that went back. */
+    @Query("SELECT MAX(eaten_at) FROM food_entry WHERE status NOT IN ('proposed', 'pending_delete')")
+    suspend fun latestLoggedEatenAt(): Long?
+
     @Query("""UPDATE food_entry SET status = :status, hc_record_id = :recordId, synced_at = :syncedAt,
         sync_error = :error, updated_at = :updatedAt WHERE id = :id AND hc_version = :version AND status = :expectedStatus""")
     suspend fun replaceSyncResult(

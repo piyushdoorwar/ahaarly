@@ -112,6 +112,19 @@ class AppContainer internal constructor(
     internal val savedFoodFeedback by lazy { SavedFoodFeedback(messages) }
     /** UC-23: the one passing message, across every screen. */
     internal val messages = com.piyushdoorwar.ahaarly.ui.components.Messages()
+    private var clockChecked = false
+
+    /** QR-01: says once per app start that the phone's date and time can't be right. */
+    internal suspend fun checkClock() {
+        if (clockChecked) return
+        clockChecked = true
+        val newest = try {
+            listOfNotNull(database.dayDao().latestLoggedEatenAt(), database.drinkDao().latestLoggedConsumedAt()).maxOrNull()
+        } catch (error: kotlinx.coroutines.CancellationException) { throw error } catch (_: Exception) { null }
+        val built = java.time.LocalDate.ofEpochDay(BuildConfig.BUILD_EPOCH_DAY)
+        if (com.piyushdoorwar.ahaarly.core.time.ClockCheck.looksWrong(java.time.Instant.now(), java.time.ZoneId.systemDefault(), built,
+                newest?.let(java.time.Instant::ofEpochMilli))) messages.show(com.piyushdoorwar.ahaarly.core.time.ClockCheck.MESSAGE)
+    }
     val settings by lazy { SettingsStore(app) }
     /** SEC-13 */
     internal val appLock = com.piyushdoorwar.ahaarly.ui.lock.AppLockController(app, messages) { background.launch { settings.setAppLock(false) } }

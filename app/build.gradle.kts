@@ -1,4 +1,5 @@
 import java.time.Month
+import java.time.ZoneOffset
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
@@ -67,6 +68,8 @@ android {
         versionName = ahaarlyVersion
         // LI-22: enable release builds only in a reviewed spec/code change after the Terms are live.
         buildConfigField("boolean", "LABEL_INSIGHTS_AVAILABLE", "false")
+        // QR-01: a phone date before this one can't be right.
+        buildConfigField("long", "BUILD_EPOCH_DAY", "${LocalDate.now(ZoneOffset.UTC).toEpochDay()}L")
     }
 
     signingConfigs {
