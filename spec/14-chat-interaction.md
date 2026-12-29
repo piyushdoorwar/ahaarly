@@ -228,7 +228,7 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   keeps Retry and Discard, the stopped text is never sent to Claude, and the composer is
   free at once. Usage rows for calls that completed before Stop stay (UL-01). *(test)*
 
-## Fixing a message I sent (FU-07, FR-07, approved 2026-12-25, not built)
+## Fixing a message I sent (FU-07, FR-07, approved 2026-12-25, built 2026-12-29)
 
 A sent message is never rewritten: Claude's stored turns are append-only (CL-09) and the log
 may already rest on it. What I can do is send a corrected one without typing it again.
@@ -243,7 +243,9 @@ may already rest on it. What I can do is send a corrected one without typing it 
 - FR-07 **Edit a message that failed or was stopped.** Beside **Retry** and **Discard**, a
   failed or stopped message has **Edit**. It moves the text and photos to the composer with the
   same draft question. The unanswered message is removed when the corrected one is sent, not
-  before, so leaving the app in between loses nothing. *(test)*
+  before, so leaving the app in between loses nothing. If I empty the composer instead, the
+  link is dropped: what I type next is a new message and the old one stays. Both rules hold in
+  the food chat and the My Foods chat. *(test)*
 - Terms impact: none. Architecture impact (ARCH-01): none.
 
 ## Failed replies
