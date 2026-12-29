@@ -4,7 +4,6 @@ import com.piyushdoorwar.ahaarly.ui.components.growsIntoPage
 
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -172,7 +171,7 @@ internal fun DashboardScreen(
     }
     // NV-08: the Dashboard tab is a destination with no Back arrow; Back only closes a detail view.
     val goBack: () -> Unit = { detail = null }
-    BackHandler(detail != null, onBack = goBack)
+    com.piyushdoorwar.ahaarly.ui.components.PageBackHandler(detail != null, onBack = goBack)
     val messages = com.piyushdoorwar.ahaarly.ui.components.LocalMessages.current
     LaunchedEffect(action.error, detail) {
         val error = action.error

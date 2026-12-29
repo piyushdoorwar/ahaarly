@@ -8,13 +8,13 @@ import com.piyushdoorwar.ahaarly.ui.components.pressFeel
 import com.piyushdoorwar.ahaarly.ui.components.listRowMotion
 import com.piyushdoorwar.ahaarly.ui.components.EmptyState
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
+import com.piyushdoorwar.ahaarly.ui.components.takesFocusBack
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.LocalHeaderIconColor
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,6 +182,8 @@ fun MyFoodsScreen(
     val visible = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(q) }
         .sortedBy { it.food.name?.lowercase() }
     val selected = foods.firstOrNull { it.id == selectedId }
+    // NB-10: back from a food, its row has focus again.
+    val pageReturn = com.piyushdoorwar.ahaarly.ui.components.rememberPageReturn()
     ScreenFade(selected?.id) { displayedId, active ->
     val displayed = foods.firstOrNull { it.id == displayedId }
     if (displayed != null) {
@@ -293,7 +295,7 @@ fun MyFoodsScreen(
                     else Text(noFoodMatch(query), color = colors.muted)
                 }
                 items(visible, key = { it.id }) { ref ->
-                    Box(listRowMotion().growsIntoPage("food:" + ref.id)) { SavedFoodRow(ref.food) { selectedId = ref.id } } // LK-69, LK-75
+                    Box(listRowMotion().growsIntoPage("food:" + ref.id)) { SavedFoodRow(ref.food, Modifier.takesFocusBack(ref.id, pageReturn)) { pageReturn.opener = ref.id; selectedId = ref.id } } // LK-69, LK-75
                 }
             }
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
@@ -476,12 +478,12 @@ fun MyFoodsScreen(
 }
 
 @Composable
-private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
+private fun SavedFoodRow(food: MyFood, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val type = MaterialTheme.typography
     val product = listOfNotNull(food.brand, food.size).filter(String::isNotBlank).joinToString(", ")
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pressFeel(interaction), // LK-64
+    Surface(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).pressFeel(interaction), // LK-64
         shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.border),
         interactionSource = interaction) {
         Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
@@ -579,8 +581,9 @@ fun FoodEditorChatScreen(
     val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance, pendingSend != null).count { it }
     val follow = !list.canScrollForward
 
+    val messages = com.piyushdoorwar.ahaarly.ui.components.LocalMessages.current
     fun close() {
-        if (saving || submittingSeed || savingConsent) return
+        if (saving || submittingSeed || savingConsent) { messages?.show(com.piyushdoorwar.ahaarly.ui.components.WAIT_FOR_SAVE); return }
         if (session.turns.isEmpty() && session.draft.text.isBlank() && session.draft.allPhotos.isEmpty() &&
             session.catalogBarcode == null) {
             vm.end()
@@ -588,7 +591,7 @@ fun FoodEditorChatScreen(
         } else discard = true
     }
 
-    BackHandler { close() }
+    com.piyushdoorwar.ahaarly.ui.components.PageBackHandler { close() }
     val surfaceFocused = motionSurfaceFocused()
     LaunchedEffect(count, session.action.replyText, surfaceFocused) {
         if (surfaceFocused && count > 0 && follow) {

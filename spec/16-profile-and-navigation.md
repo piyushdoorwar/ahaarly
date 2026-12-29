@@ -240,7 +240,7 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.
 
-## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14, then revised again the same day to a fade only, implemented; CI/device acceptance pending; the rest, drafted 2026-12-13, Approved 2026-12-29, not built)
+## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14, then revised again the same day to a fade only, implemented; CI/device acceptance pending; the rest, drafted 2026-12-13, Approved and built 2026-12-29, NB-12 phone check pending)
 
 The top-bar back arrow works through deep flows such as Settings, then Health Connect, but
 the system back gesture does not behave the same way: some pages slide, some fade, some
@@ -405,7 +405,13 @@ the "different place" report is most likely the double pop. Device check pending
 
 DESIGN.md Motion ("From Settings, AI setup, and Health Connect, the predictive back gesture
 slides the current page left...") is updated with the code to describe NB-01.
-Nothing here is built, and this approval does not mark anything built.
+Built 2026-12-29: one handler per page for the arrow and the system back (`PageBackHandler`, a
+`PredictiveBackHandler` that commits on release, NB-02, NB-03, NB-11); a busy Backup, purchase,
+voucher, save or reply says why it waits (NB-06); each page is announced by its title and the row
+that opened it gets focus back (NB-10). NB-04, NB-05, NB-07, NB-08 and NB-09 already held through
+the shared sheets, the discard dialog, `popFrom`, the tab trail (NV-14) and `NavMotion`. The food
+editor chat keeps its own words in the discard dialog, since it also ends an AI chat. NB-12 is
+the phone check. Architecture impact (ARCH-01): none.
 Terms: no change (navigation and motion only; no new feature, data flow, AI output or
 third-party service; TM-04).
 

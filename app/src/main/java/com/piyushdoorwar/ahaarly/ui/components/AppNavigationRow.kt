@@ -42,10 +42,11 @@ internal fun AppNavigationRow(
     val shape = MaterialTheme.shapes.medium
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
+    val page = LocalPageReturn.current
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).pressFeel(interactions, enabled).clip(shape)
+        modifier.takesFocusBack(title).fillMaxWidth().heightIn(min = 56.dp).pressFeel(interactions, enabled).clip(shape)
             .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
-            .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = { page?.opener = title; onClick() })
             .padding(vertical = AhaarlySpacing.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),

@@ -3,7 +3,6 @@ package com.piyushdoorwar.ahaarly.ui.settings
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,8 +95,8 @@ internal fun BuyCreditsScreen(
     LaunchedEffect(summary) { vm.summaryChanged(summary) }
     LaunchedEffect(state.termsReset) { if (state.termsReset > 0) termsChecked = false }
     OnPageResumed(settings::syncPlayPurchases)
-    // BL-15: the back gesture is locked while a purchase runs.
-    BackHandler(enabled = state.locked) {}
+    // BL-15, NB-06: back stays here while a purchase runs, and says why.
+    val back = com.piyushdoorwar.ahaarly.ui.components.busyAwareBack(state.locked, com.piyushdoorwar.ahaarly.ui.components.WAIT_FOR_PURCHASE, onBack)
 
     // LK-80: a grant confirms with the haptic and a drawn check.
     val haptics = rememberCommitHaptics()
@@ -128,7 +127,7 @@ internal fun BuyCreditsScreen(
 
     SettingsPage(
         title = PlayBillingText.PAGE_TITLE,
-        onBack = { if (!state.locked) onBack() },
+        onBack = back,
         groupSpacing = AhaarlySpacing.xl,
     ) {
         item {

@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -70,7 +69,7 @@ internal fun VoucherRedemptionScreen(
     LaunchedEffect(redemption.termsVersionConflict) {
         if (redemption.termsVersionConflict) termsCheckedState.value = false
     }
-    BackHandler(enabled = pending) {}
+    val back = com.piyushdoorwar.ahaarly.ui.components.busyAwareBack(pending, com.piyushdoorwar.ahaarly.ui.components.WAIT_FOR_VOUCHER, onBack)
     // LK-80: a redeemed voucher confirms with the haptic and a drawn check; the first one on this
     // phone also plays the small celebration. A refused code shakes the field with the reject haptic.
     val haptics = com.piyushdoorwar.ahaarly.ui.components.rememberCommitHaptics()
@@ -91,7 +90,7 @@ internal fun VoucherRedemptionScreen(
 
     SettingsPage(
         title = "Redeem voucher",
-        onBack = { if (!pending) onBack() },
+        onBack = back,
         footer = {
             PrimaryButton(
                 onClick = {

@@ -6,7 +6,6 @@ import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
 import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,7 +96,7 @@ internal fun FoodDetailPage(
     val updateOpener = remember(ref.id) { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
     modalFocus.RestoreWhenClosed(modalActive)
-    BackHandler(enabled = screenActive, onBack = onBack)
+    com.piyushdoorwar.ahaarly.ui.components.PageBackHandler(enabled = screenActive, onBack = onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("", onBack) {
             if (onAddBarcode != null) HeaderIcon(AppIcons.packagedFood, "Add barcode", Modifier.focusRequester(barcodeOpener)) {

@@ -226,6 +226,23 @@ class NavigationSmokeTest {
         assertNull(runBlocking { this@NavigationSmokeTest.app.container.sessions.useSaved() })
     }
 
+    /** NB-02: the arrow and the system back leave a page for the same place. */
+    @Test fun NB_02_arrow_and_system_back_reach_the_same_page() {
+        clickText("Continue with Google")
+        waitText("Message Ahaarly")
+        openSettings()
+        val settings = "Manage your app and connections"
+        listOf<() -> Unit>({ clickIcon("Back") },
+            { compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }).forEach { back ->
+            clickText("Backup")
+            compose.waitUntil(20_000) { compose.onAllNodesWithText(settings).fetchSemanticsNodes().isEmpty() }
+            compose.waitForIdle()
+            back()
+            waitText(settings)
+        }
+        signOutFromProfile()
+    }
+
     /** v0.15.0 field report: a quick second tap where a leaving page's Back arrow was landed on
      *  the leaving page, popped the page under it and left an empty screen. A pop is accepted only
      *  from the page on top of the back stack (NB-07). With tabs, Settings over Profile keeps a

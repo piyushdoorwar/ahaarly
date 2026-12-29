@@ -3,7 +3,6 @@ package com.piyushdoorwar.ahaarly
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -522,13 +521,14 @@ class MainActivity : ComponentActivity() {
                             .collectAsStateWithLifecycle()
                         val backToLog: (() -> Unit)? = returnChat?.let { original ->
                             {
-                                if (!day.action.value.busy) {
+                                if (day.action.value.busy) messages.show(com.piyushdoorwar.ahaarly.ui.components.WAIT_FOR_REPLY)
+                                else {
                                     day.openChat(original)
                                     nav.popFrom(entry)
                                 }
                             }
                         }
-                        BackHandler(enabled = backToLog != null) { backToLog?.invoke() }
+                        com.piyushdoorwar.ahaarly.ui.components.PageBackHandler(enabled = backToLog != null) { backToLog?.invoke() }
                         DayScreen(
                             day, updates,
                             drinkSheet = { chatId, daily, close ->
@@ -814,7 +814,7 @@ class MainActivity : ComponentActivity() {
                 // NV-14: Back from a tab's own page returns to the previous tab. This is registered after
                 // the NavHost so it outranks the NavHost's own pop to Chat; a page's own handler (Profile's
                 // unsaved edits, a Dashboard detail, a sheet) is registered later still and wins over it.
-                BackHandler(enabled = NavMotion.isTabRoot(currentRoute) && tabTrail.previous != null) {
+                com.piyushdoorwar.ahaarly.ui.components.PageBackHandler(enabled = NavMotion.isTabRoot(currentRoute) && tabTrail.previous != null) {
                     tabTrail.back()?.let(goToTab)
                 }
                 if (bar) activeTab?.let { AppBottomBar(it, selectTab) }

@@ -3,7 +3,6 @@ package com.piyushdoorwar.ahaarly.ui.settings
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.BackHandler
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.Image
@@ -250,8 +249,10 @@ fun ProfileScreen(
     val backOpener = remember { FocusRequester() }
     val discardFocus = rememberModalFocusOwner()
     discardFocus.RestoreWhenClosed(discard)
+    val messages = com.piyushdoorwar.ahaarly.ui.components.LocalMessages.current
     val requestBack: () -> Unit = {
-        if (!action.busy) {
+        if (action.busy) messages?.show(action.pending ?: com.piyushdoorwar.ahaarly.ui.components.WAIT_FOR_SAVE)
+        else {
             val back = detailReturn
             if (back != null && section == ProfileSection.PERSONAL) {
                 // CG-13: the same draft carries on back to Daily targets.
@@ -275,9 +276,12 @@ fun ProfileScreen(
             discard = true
         } else leave()
     }
-    BackHandler(enabled = (dirty || action.busy || section != null) && !choosePhoto && !photoActions && !pickerPending && !discard) { requestBack() }
+    com.piyushdoorwar.ahaarly.ui.components.PageBackHandler(enabled = (dirty || action.busy || section != null) && !choosePhoto && !photoActions && !pickerPending && !discard) { requestBack() }
     val fieldColors = ahaarlyOutlinedFieldColors()
     // LK-76: a Profile subpage opens on the shared X axis, forward to the right.
+    // NB-10: kept outside the fade, so the overview's row has focus again after its page closes.
+    val pageReturn = com.piyushdoorwar.ahaarly.ui.components.rememberPageReturn()
+    androidx.compose.runtime.CompositionLocalProvider(com.piyushdoorwar.ahaarly.ui.components.LocalPageReturn provides pageReturn) {
     ScreenFade(section, axis = { from, to -> if (from == null && to != null) 1 else if (from != null && to == null) -1 else null }) { section, _ ->
     val saveFooter: (@Composable () -> Unit)? = if (section == null) null else ({
         action.error?.let { Text(it, color = colors.warning,
@@ -496,6 +500,7 @@ fun ProfileScreen(
             }
         }
         }
+    }
     }
     }
     if (discard) ProfileDiscardDialog(

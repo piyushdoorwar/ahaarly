@@ -49,7 +49,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -300,7 +300,10 @@ internal fun SettingsPage(
     val fixedScrolls = fixed != null && with(LocalDensity.current) {
         WindowShape.fixedPartScrolls(pageHeight.toDp().value, fontScale)
     }
-    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
+    // NB-10: TalkBack names the page on arrival, and the row that opened a page gets focus back.
+    androidx.compose.runtime.CompositionLocalProvider(com.piyushdoorwar.ahaarly.ui.components.LocalPageReturn provides
+        (com.piyushdoorwar.ahaarly.ui.components.LocalPageReturn.current ?: com.piyushdoorwar.ahaarly.ui.components.rememberPageReturn())) {
+    Column(Modifier.fillMaxSize().background(colors.background).semantics { paneTitle = title }.safeDrawingPadding()
         .then(if (footer != null) Modifier.imePadding() else Modifier)
         .onSizeChanged { pageHeight = it.height },
         horizontalAlignment = Alignment.CenterHorizontally) {
@@ -352,6 +355,7 @@ internal fun SettingsPage(
                 .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
             verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
         ) { footer() }
+    }
     }
 }
 

@@ -24,7 +24,6 @@ import com.piyushdoorwar.ahaarly.ui.components.SaveTick
 import android.app.Activity
 import android.text.format.Formatter
 import androidx.activity.result.IntentSenderRequest
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -147,8 +146,7 @@ fun BackupScreen(
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { modalFocus.capture(fileOpener, exportOpener); vm.inspect(it) }
     }
-    val close = { if (!state.busy) { vm.cancelImport(); onBack() } }
-    BackHandler(enabled = state.busy) { }
+    val close = com.piyushdoorwar.ahaarly.ui.components.busyAwareBack(state.busy, com.piyushdoorwar.ahaarly.ui.components.WAIT_FOR_BACKUP) { vm.cancelImport(); onBack() }
     SettingsPage("Backup", close, groupSpacing = AhaarlySpacing.xl) {
         // BK-24: Google Drive first, with Back up now as the one primary action.
         item {
