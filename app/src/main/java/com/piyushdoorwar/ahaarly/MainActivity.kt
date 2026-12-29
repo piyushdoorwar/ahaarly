@@ -113,6 +113,13 @@ class MainActivity : ComponentActivity() {
     private val openAddDrink = kotlinx.coroutines.flow.MutableStateFlow(false)
     /** NV-18: an app icon shortcut waits here only until the app has opened. */
     private val shortcut = kotlinx.coroutines.flow.MutableStateFlow<WayIn?>(null)
+
+    /** NV-18: also a shortcut tapped while the sign-in or setup screen is already open. */
+    @androidx.compose.runtime.Composable
+    private fun ForgetShortcut() {
+        val waiting by shortcut.collectAsStateWithLifecycle()
+        LaunchedEffect(waiting) { shortcut.value = null }
+    }
     /** DH-28: the one in-context notification question, after a saved drink. */
     private val askWaterPermission = kotlinx.coroutines.flow.MutableStateFlow(false)
 
@@ -317,7 +324,7 @@ class MainActivity : ComponentActivity() {
                             )
                             return
                         }
-                        LaunchedEffect(Unit) { shortcut.value = null } // NV-18: forgotten when not signed in
+                        ForgetShortcut() // NV-18: forgotten when not signed in
                         LaunchedEffect(gate.waitlist?.accountId) { checkWaitlistWithActivity() }
                         SignInScreen(
                             busy = gate.busy,
@@ -421,7 +428,7 @@ class MainActivity : ComponentActivity() {
                     return
                 }
                 if (!onboardingProgress.finished) {
-                    LaunchedEffect(Unit) { shortcut.value = null } // NV-18
+                    ForgetShortcut() // NV-18
                     OnboardingScreen(
                         progress = onboardingProgress, account = signedIn.account, vm = onboarding,
                         settings = settings, backup = backup, buyCredits = buyCredits,
