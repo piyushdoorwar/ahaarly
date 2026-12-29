@@ -1224,6 +1224,26 @@ const PreviewDemo = (() => {
     return photos.length;
   }
 
+  // BK-29: the food log as one spreadsheet file, oldest first; unknown is empty, never 0.
+  const spreadsheetRanges = ["Last 30 days", "This year", "Everything"];
+  function spreadsheetDays(range, today, state) {
+    const days = [...state.foodLog, ...state.drinks].map(row => row.date).sort();
+    if (range === "Last 30 days") return [addDate(today, -29), today];
+    return range === "This year" ? [today.slice(0, 4) + "-01-01", today] : [days[0] || today, days.at(-1) || today];
+  }
+  function foodLogCsv(state, [first, last]) {
+    const text = value => { const cell = String(value ?? ""); return /^[=+\-@\t\r]/.test(cell) ? "'" + cell : cell; };
+    const figure = value => value == null || value === "" || !Number.isFinite(Number(value)) ? "" : String(Number(value));
+    const row = cells => cells.map(cell => /[,"\r\n]/.test(cell) ? '"' + cell.replaceAll('"', '""') + '"' : cell).join(",") + "\r\n";
+    const within = item => item.date >= first && item.date <= last;
+    const lines = [...state.foodLog.filter(within).map(f => [f.date, f.time, [f.date, f.time || "", text(f.meal), "food", text(f.name), text(f.brand), figure(f.amount), text(f.unit),
+        figure(state.drinks.find(d => d.foodEntryId === f.id)?.amount), ...nutrients.map(([key]) => figure(f[key])), sourceBadge(f) || "", text(f.note)]]),
+      ...state.drinks.filter(d => within(d) && !state.foodLog.some(f => f.id === d.foodEntryId)).map(d => [d.date, d.time, [d.date, d.time || "", "", "drink", text(d.name), "", "", "",
+        figure(d.amount), ...nutrients.map(() => ""), "", ""]])].sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+    return "\uFEFF" + row(["Food day", "Time", "Meal", "Kind", "Name", "Brand", "Amount", "Unit", "Volume (mL)", ...nutrients.map(([, label, unit]) => label + " (" + unit + ")"), "Source", "Note"]) +
+      lines.map(line => row(line[2])).join("");
+  }
+
   // CF-18: numbers that are possible but unlikely; nothing is blocked or changed.
   const alcoholWords = new Set(["alcohol", "alcoholic", "beer", "beers", "wine", "wines", "rum", "vodka", "whisky", "whiskey", "brandy", "liqueur", "sake",
     "gin", "tequila", "sherry", "cider", "champagne", "prosecco", "cocktail", "cocktails", "mojito", "margarita", "scotch", "bourbon", "lager", "ale", "stout",
@@ -1261,7 +1281,7 @@ const PreviewDemo = (() => {
   };
   return { captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

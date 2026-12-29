@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import java.time.LocalDate
+import com.piyushdoorwar.ahaarly.core.export.FoodLogCsv
 import com.piyushdoorwar.ahaarly.core.storage.NotEnoughSpace
 import android.app.Application
 import android.app.PendingIntent
@@ -137,6 +140,19 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         repository.export(uri)
         bestEffort { container.telemetry.recordFeature("backup_completed", "backup", detail = "manual_export") }
         _state.value = BackupUiState(message = "Backup exported.")
+    }
+
+    /** BK-29: the food days of a choice, or null when nothing was logged in them. */
+    internal fun prepareFoodLog(range: FoodLogCsv.Range, ready: (ClosedRange<LocalDate>) -> Unit) = runBackup("Reading the food log…", "Couldn't read the food log. Try again.") {
+        val logged = repository.foodLogLines().map { LocalDate.parse(it.day) }
+        val days = FoodLogCsv.days(range, DayBoundary.dayOf(java.time.Instant.now(), java.time.ZoneId.systemDefault()), logged)
+        if (logged.none { it in days }) _state.value = BackupUiState(message = "Nothing is logged in that time.")
+        else { _state.value = BackupUiState(); ready(days) }
+    }
+
+    internal fun exportFoodLog(uri: Uri, days: ClosedRange<LocalDate>) = runBackup("Writing the spreadsheet…", "Couldn't write the spreadsheet.") {
+        repository.exportFoodLog(uri, days)
+        _state.value = BackupUiState(message = "Food log saved as a spreadsheet.")
     }
 
     fun inspect(uri: Uri) = runBackup("Reading backup…", "Couldn't read this backup file.") {

@@ -197,7 +197,7 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   deleted (UC-09). The manual JSON export row says only what the file holds: "Chats, saved
   foods, entries and profile in one JSON file." *(test)*
 
-- BK-29 **The food log as a spreadsheet** (approved 2026-12-25, not built). The backup file is for
+- BK-29 **The food log as a spreadsheet** (approved 2026-12-25, built 2026-12-29). The backup file is for
   Ahaarly; a person or their dietitian cannot read it. **Export or import** gains **Food log as a
   spreadsheet**: choose Last 30 days, This year or Everything, then a place in the system picker.
   It writes one UTF-8 CSV file, `ahaarly-food-log-2026-11-26-to-2026-12-25.csv`, one row per

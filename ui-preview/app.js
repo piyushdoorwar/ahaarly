@@ -2533,13 +2533,23 @@ async function readFiles(key, files) {
 }
 function exportBackup() {
   if (ui.mode === "storage-full") { notify(V.storageFull.space); return; }
-  const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" }));
+  download(JSON.stringify(snapshot(), null, 2), "application/json", "ahaarly-backup-" + V.today + ".json");
+  notify("Backup exported");
+}
+function exportFoodLog(range) {
+  if (ui.mode === "storage-full") { notify(V.storageFull.space); return; }
+  const days = V.spreadsheetDays(range, V.today, state), text = V.foodLogCsv(state, days);
+  if (text.trim().split("\r\n").length < 2) { notify("Nothing is logged in that time."); return; }
+  download(text, "text/csv", "ahaarly-food-log-" + days.join("-to-") + ".csv");
+  notify("Food log saved as a spreadsheet.");
+}
+function download(text, type, name) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const anchor = el("a");
   anchor.href = url;
-  anchor.download = "ahaarly-backup-" + V.today + ".json";
+  anchor.download = name;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-  notify("Backup exported");
 }
 function lookup(input, data) {
   const code = canonicalBarcode(input);
@@ -4282,6 +4292,7 @@ function dispatch(action) {
       break;
     case "deleteDrive": startDriveActionFixture(m,id); return;
     case "exportBackup": exportBackup(); break;
+    case "exportFoodLog": close(true); exportFoodLog(a); break;
     // BK-30: the file is written, then the same question stays open.
     case "exportBeforeRestore":
       if (ui.mode === "storage-full") ui.exportNote = V.storageFull.space;

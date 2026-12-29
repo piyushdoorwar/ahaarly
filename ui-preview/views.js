@@ -2760,7 +2760,11 @@ const Ahaarly = (() => {
         sheetAction("Delete backups from Drive", open("deleteDrive", {}, true), "", { detail: "Remove Ahaarly's copies from your Drive", danger: true })], "sheet");
       case "backupFile": return modal("Backup file", [
         t("Chats, saved foods, entries and profile in one JSON file.", "bodyMedium", "muted"),
-        button("Export backup", ["exportBackup"], "primary", true), button("Import backup", open("importBackup", {}, true), "secondary", true)], "sheet");
+        button("Export backup", ["exportBackup"], "primary", true), button("Import backup", open("importBackup", {}, true), "secondary", true),
+        button("Food log as a spreadsheet", open("spreadsheet", {}, true), "secondary", true)], "sheet");
+      case "spreadsheet": return modal("Food log as a spreadsheet", [
+        t("One row for each food and drink, for you or a dietitian to read. It can't be imported back, so it is not a backup.", "bodyMedium", "muted"),
+        D.spreadsheetRanges.map(range => sheetAction(range, ["exportFoodLog", range]))], "sheet");
       case "importBackup": return modal("Import backup", [field("Backup file", "backupFile", "", "file"), button("Use sample backup", ["sampleBackup"]), cancel()]);
       case "driveList": {
         const reason = restoreBlockReason(ui);

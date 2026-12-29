@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.core.export.FoodLogCsv
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import androidx.compose.ui.focus.FocusRequester
@@ -139,6 +140,14 @@ fun BackupScreen(
     val export = rememberLauncherForActivityResult(exportContract) { uri ->
         uri?.let(vm::export)
     }
+    // BK-29: the chosen days wait here while the system picker is open.
+    var spreadsheet by rememberSaveable { mutableStateOf(false) }
+    var spreadsheetDays by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    val exportFoodLog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val days = spreadsheetDays?.map(LocalDate::parse)
+        spreadsheetDays = null
+        if (uri != null && days != null) vm.exportFoodLog(uri, days[0]..days[1])
+    }
     val exportFirst = rememberLauncherForActivityResult(exportContract) { uri -> uri?.let(vm::exportBeforeRestore) }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { modalFocus.capture(fileOpener, exportOpener); vm.inspect(it) }
@@ -260,7 +269,15 @@ fun BackupScreen(
             vm.openDriveAction(account, DriveDestructiveAction.DELETE_BACKUPS)
         }
     }
+    if (spreadsheet) FoodLogSpreadsheet(onDismiss = { spreadsheet = false }) { range ->
+        spreadsheet = false
+        vm.prepareFoodLog(range) { days ->
+            spreadsheetDays = listOf(days.start.toString(), days.endInclusive.toString())
+            exportFoodLog.launch(FoodLogCsv.fileName(days))
+        }
+    }
     if (fileOptions) BackupFileOptions(
+        onSpreadsheet = { fileOptions = false; spreadsheet = true },
         canRestore = canRestore,
         onDismiss = { fileOptions = false },
         onExport = { fileOptions = false; export.launch("ahaarly-backup-${LocalDate.now()}.json") },
@@ -493,7 +510,7 @@ internal const val BACKUP_FILE_NOTE = "Chats, saved foods, entries and profile i
 /** PL-26: the same file action UI is exercised with a local export destination in smoke tests. */
 @Composable
 internal fun BackupFileOptions(canRestore: Boolean, onDismiss: () -> Unit,
-    onExport: () -> Unit, onImport: () -> Unit) {
+    onExport: () -> Unit, onSpreadsheet: (() -> Unit)? = null, onImport: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     ActionSheet(onDismiss = onDismiss) {
         Column(Modifier.padding(horizontal = AhaarlySpacing.xl), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
@@ -503,6 +520,18 @@ internal fun BackupFileOptions(canRestore: Boolean, onDismiss: () -> Unit,
             OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth(), enabled = canRestore) { Text("Import backup") }
             if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
                 style = MaterialTheme.typography.bodySmall)
+            if (onSpreadsheet != null) OutlinedButton(onClick = onSpreadsheet, modifier = Modifier.fillMaxWidth()) { Text("Food log as a spreadsheet") }
         }
     }
 }
+
+/** BK-29 */
+@Composable
+private fun FoodLogSpreadsheet(onDismiss: () -> Unit, onPick: (FoodLogCsv.Range) -> Unit) =
+    ActionSheet(onDismiss = onDismiss, title = "Food log as a spreadsheet") {
+        Text(SPREADSHEET_NOTE, Modifier.padding(horizontal = AhaarlySpacing.l), color = LocalAhaarlyColors.current.muted,
+            style = MaterialTheme.typography.bodyMedium)
+        FoodLogCsv.Range.entries.forEach { range -> com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow(range.label) { onPick(range) } }
+    }
+
+internal const val SPREADSHEET_NOTE = "One row for each food and drink, for you or a dietitian to read. It can't be imported back, so it is not a backup."

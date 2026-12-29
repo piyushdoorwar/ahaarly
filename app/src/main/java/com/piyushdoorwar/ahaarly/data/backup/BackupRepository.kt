@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.backup
 
+import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
+import com.piyushdoorwar.ahaarly.core.lookup.sourceBadge
+import com.piyushdoorwar.ahaarly.core.export.FoodLogCsv
 import com.piyushdoorwar.ahaarly.core.storage.NotEnoughSpace
 import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
@@ -103,6 +106,24 @@ internal class BackupRepository(
         val digest = MessageDigest.getInstance("SHA-256")
         write(file::outputStream, digest)
         return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** BK-29: logged food and drink only; a food with a linked drink is one line with the volume. */
+    internal suspend fun foodLogLines(): List<FoodLogCsv.Line> = withContext(Dispatchers.IO) {
+        val (foods, drinks) = database.withTransaction { backup.entries().filter { it.isLogged() } to database.drinkDao().all().filter { it.isLoggedDrink() } }
+        val linked = drinks.filter { it.foodEntryId != null }.associateBy { it.foodEntryId }
+        val ids = foods.map { it.id }.toSet()
+        foods.map { row ->
+            val item = row.foodItem()
+            FoodLogCsv.Line(row.date, row.eaten_at, row.eaten_at_offset, item.mealType.label, false, row.name, row.brand, row.quantity, row.unit,
+                linked[row.id]?.volumeMl, item.allValues(),
+                sourceBadge(row.basis, row.catalog_version, row.my_food_id) ?: if (row.source == "claude") "Estimate" else "", row.note)
+        } + drinks.filter { it.foodEntryId !in ids }.map { FoodLogCsv.Line(it.date, it.consumedAt, it.offsetSeconds, "", true, it.label, volumeMl = it.volumeMl) }
+    }
+
+    internal suspend fun exportFoodLog(uri: Uri, days: ClosedRange<LocalDate>) = writePickedDocument(context, uri) { open ->
+        val text = FoodLogCsv.write(foodLogLines().filter { LocalDate.parse(it.day) in days })
+        withContext(Dispatchers.IO) { open().use { it.write(text.toByteArray()) } }
     }
 
     suspend fun hasLocalData() = backup.hasLocalData()
