@@ -51,6 +51,7 @@ banner stays after an internal-track upload, ask Play support.
 | 26 | Before the release that ships allergen warnings (spec 45): (a) read the allergen word table in spec 45 AW-10, including the Hindi and Indian words (AW-Q2); (b) approve the new Terms section 5 paragraph (TM-05); its lawyer review moved to before open testing (item 13, decisions 2026-12-23); (c) run `scripts/live_claude_check.sh` with the AW-21 scenario, because the prompt and a tool description changed (CL-05f); (d) check the Play health apps and health content declarations. | 45, 12 TM-05 | In progress: (a), (b) and (d) done 2026-12-23; (c) runs in the release preflight |
 | 27 | Name the low-end reference phone for the speed measurements (QR-Q1) and keep it for the run before each release that touches start-up, chat, lists or images. | 47 QR-17 | Open. v0.29.0 (start-up and chat) released without the measurement: no phone is named and the benchmark is not built (operator, 2026-12-28) |
 | 28 | Before the open beta (M10c): the SEC-21 security pass is done and its result is in `decisions.md`. A development session runs it; you confirm the Cloudflare, Tunnel and Access settings with it. | 40 SEC-21 | Open |
+| 29 | Before the release that ships the 2026-12-29 build round: (a) read and approve the added Terms sentence on names that usually mean wheat (section 5, AW-10a) and the Privacy Policy lines on the copy kept 7 days after a restore (BK-31) and logged drinks in chat lookups (SK-67); (b) run the live Claude check, because the prompt changed (CL-05f); (c) deploy the backend, which **Sign out on all phones** needs (GA-13); (d) the phone checks listed below. | 11 RL-21, 12 TM-05 | Open |
 
 
 ## Hosted AI release path (operator goal 2026-12-16: one release with hosted AI, Terms and Play)
@@ -148,3 +149,25 @@ pages give them on 2026-12-21 and may move.
 | B11 | Play Console > Ahaarly > **Protected with Play** > **Play Billing protection**: read the four items, turn on each one, and share their names here (BL-Q1). Leave **Test and release** > **App integrity** > **Store listing device checks** at "No integrity checks" (operator decision). | Operator | Open |
 | B12 | Before sales open to everyone (M10c): the CA's GST view and retention (item 12); approve the Terms (clauses 9, 10, 15, 19) and Privacy Policy wording the developer adds (BL-71, BL-72; part of item 13); Data safety "Purchase history" with both purposes (BL-73); content rating "digital purchases" yes (PL-17); then set **Sell credit packs** to `on` with a reason. | Operator | In progress: Terms and Privacy wording approved and Data safety "Purchase history" declared 2026-12-22; the CA view, content rating and the switch to `on` remain |
 | B13 | After the first real purchases: check the Play Billing tab once a week for unconsumed grants, `verify_failed`, unclaimed and unmatched voids; each should be empty. | Operator | Open (later) |
+
+## Phone checks for the 2026-12-29 build round
+
+Each was tested on the JVM, in the preview or on an emulator; these need a real phone.
+
+1. **Food log:** remove an entry and a whole meal, tap Undo within 10 seconds; move a meal to yesterday;
+   change an entry in Health Connect from another app and settle the difference.
+2. **Chat:** edit a sent message and send it again; correct a drink by message; airplane mode shows the
+   no-connection line; the keyboard and composer move together; the message bar and listening motion.
+3. **App lock:** fingerprint and PIN, coming back after the camera, and removing the phone's screen lock.
+4. **Theme:** Light, Dark and Device setting on system bars, sheets and dialogs.
+5. **Back:** the gesture and the arrow on an editor with unsaved text, a sheet, and a page opened from chat.
+6. **Share and shortcuts:** share one photo, six photos and text from Gallery and Chrome, with the app
+   closed and open; the four icon shortcuts.
+7. **Photos and files:** delete one chat photo, then all photos in Settings; open the food log
+   spreadsheet in Excel and Google Sheets; undo a restore.
+8. **Accounts:** **Sign out on all phones** with two phones, after the backend deploy; **Erase this phone**
+   on a test install only.
+9. **Editors:** half-typed text comes back after Android ends the app; a long paste is shortened; an
+   unlikely number and a repeated log show their notes; "You already have" appears for a saved name.
+10. **Clock and covered taps:** change the phone's date and time zone; use the app with TalkBack and
+    with another app's bubble over a Save button.
