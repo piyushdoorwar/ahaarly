@@ -274,6 +274,10 @@ interface DayDao {
     @Query("SELECT * FROM food_entry WHERE status IN (" + NutritionRetrySelection.SQL_STATUSES + ") ORDER BY date, rowid")
     fun observeUnsynced(): Flow<List<FoodEntry>>
 
+    /** ST-29: the foods the erase page counts. */
+    @Query("SELECT COUNT(*) FROM food_entry WHERE status IN ('confirmed', 'sync_failed', 'synced')")
+    suspend fun loggedCount(): Int
+
     @Query("SELECT f.* FROM food_entry f JOIN message m ON f.proposal_message_id = m.id WHERE m.chat_id = :chat ORDER BY f.rowid")
     fun observeChatEntries(chat: String): Flow<List<FoodEntry>>
     @Query("SELECT * FROM food_entry WHERE proposal_message_id = :message ORDER BY rowid")

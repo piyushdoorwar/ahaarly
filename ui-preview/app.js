@@ -797,7 +797,7 @@ function block(d) {
     case "termsCheckbox": {
       const label=el("label","terms-check");const input=el("input");input.type="checkbox";input.checked=d.checked;input.disabled=d.disabled;
       input.addEventListener("change",()=>dispatch([d.action||"togglePreviewTerms",input.checked]));
-      return add(label,[input,el("span","","I am 18 or older and I agree to the Terms of Service and Privacy Policy")]);
+      return add(label,[input,el("span","",d.label||"I am 18 or older and I agree to the Terms of Service and Privacy Policy")]);
     }
     case "voucherTermsConsent": {
       const label=el("label","terms-check");const input=el("input");input.type="checkbox";input.checked=d.checked;input.disabled=d.disabled;
@@ -3194,6 +3194,11 @@ function dispatch(action) {
       break;
     case "exitRecoveryFixture":
       if (!ui.busy) { delete ui.recoveryFixture; ui.error = ""; }
+      break;
+    case "tickErase": ui.fields.eraseTicked = Boolean(a); break;
+    case "eraseData":
+      if (ui.page !== "eraseData" || V.eraseBlockReason(ui)) break;
+      simulate("erase", () => { dispatch(["resetDemo"]); state.signed = false; persist(); });
       break;
     case "signOutEverywhere": {
       const modal = ui.modal;

@@ -42,6 +42,9 @@ class PhotoStore(private val context: Context) {
         cameraDir.listFiles().orEmpty().forEach(File::delete)
     }
 
+    /** ST-29: the meal photos still kept on this phone. */
+    internal fun keptCount(): Int = images.walkTopDown().count(File::isFile)
+
     /** DC-17: a staged photo by file name, as kept in a saved draft. */
     fun draftPhoto(name: String): File = File(drafts, name)
 

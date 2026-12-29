@@ -96,6 +96,11 @@
       "Browser journey + unit recovery"
     ],
     [
+      "eraseData",
+      "ST-29",
+      "account-management.test.js"
+    ],
+    [
       "credits",
       "HA-15",
       "Preview parity test"

@@ -1706,6 +1706,7 @@ const Ahaarly = (() => {
           link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
         ])),
         section("Account management", link("Sign out on all phones", "Use this if you lost a phone.", open("signOutEverywhere")),
+          link("Erase data on this phone", "Before you sell, share or return this phone.", go("eraseData")),
           t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
@@ -1934,6 +1935,26 @@ const Ahaarly = (() => {
         };
         const [title, content] = pages[section_] || pages.personal;
         return screen(title, [notice, content], {...opts,className:"profile-screen profile-page",back:true,footer:[profileSave(s,ui)]});
+      }
+      // ST-29: what goes, what stays, the last backup, then one tick and one button.
+      case "eraseData": {
+        const count = (n, name) => n ? n + " " + name + (n === 1 ? "" : "s") : null;
+        const photos = s.chats.flatMap(chat => chat.messages).reduce((n, m) => n + (m.photos?.length || 0), 0);
+        const goes = [count(s.foodLog.length, "food"), count(s.drinks.length, "drink"), count(s.chats.length, "chat"), count(s.foods.length, "saved food"),
+          count(photos, "photo"), "your profile and settings"].filter(Boolean).join(", ");
+        const lost = s.foodLog.filter(food => !food.synced).length;
+        const reason = D.eraseBlockReason(ui);
+        return screen("Erase data on this phone", [
+          section("What goes", t(goes[0].toUpperCase() + goes.slice(1) + "."),
+            lost > 0 && t(lost === 1 ? "1 entry is not in Health Connect and will be lost." : lost + " entries are not in Health Connect and will be lost.", "bodyMedium", "warning")),
+          section("What stays", t("Your Ahaarly account and credits, records in Health Connect, and backups in Google Drive.")),
+          section("Last backup", t(s.drive ? s.driveFiles.length || ui.backupChecked ? "Backed up " + (ui.backupChecked ? "just now" : "2 hours ago") : "No backups yet" : "Google Drive backup is off.", "bodyMedium", "muted"),
+            ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
+              : button(s.drive ? "Back up now" : "Export a file", ui.busy ? null : [s.drive ? "backupDrive" : "exportBackup"], "text")),
+          t("This phone is signed out and Ahaarly closes. Open it again to start as new.", "bodyMedium", "muted"),
+          node("termsCheckbox", { checked: Boolean(ui.fields?.eraseTicked), disabled: ui.busy?.operation === "erase", action: "tickErase", label: "I understand this can't be undone" })
+        ], { ...opts, className: "settings-subpage", footer: [reason && t(reason, "label", "muted"),
+          button(ui.busy?.operation === "erase" ? "Erasing…" : "Erase data", reason || ui.busy ? null : ["eraseData"], "danger", true)] });
       }
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
       case "backup": return screen("Backup", [

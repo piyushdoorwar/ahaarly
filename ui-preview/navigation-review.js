@@ -64,7 +64,7 @@ const PreviewNavigation = (() => {
       date:root.date,returnScroll:root.returnScroll};
   }
   function profileConnectionPage(ui) {
-    return ["credits","backup","health","permissions","usage"].includes(ui.page) &&
+    return ["credits","backup","eraseData","health","permissions","usage"].includes(ui.page) &&
       (ui.history||[]).some(entry=>entry.page==="profile");
   }
   // NB-01 as revised by LK-74: one 200ms fade through, the incoming page scaling from 0.98.

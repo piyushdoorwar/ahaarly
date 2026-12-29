@@ -102,6 +102,7 @@ internal fun SettingsScreen(
     onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
     email: String, everywhere: SignOutEverywhereFeedback, onOpenEverywhere: () -> Unit,
     onSignOutEverywhere: () -> Unit, onDismissEverywhere: () -> Unit,
+    onErase: () -> Unit,
     onBack: () -> Unit,
     onCredits: () -> Unit, onHealthConnect: () -> Unit, onPermissions: () -> Unit, onBackup: () -> Unit,
     onPrivacy: () -> Unit, onTerms: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
@@ -212,6 +213,9 @@ internal fun SettingsScreen(
                 SettingsRow("Sign out on all phones", detail = "Use this if you lost a phone.", enabled = !accountActionBusy,
                     modifier = Modifier.focusRequester(everywhereOpener),
                     onClick = { everywhereFocus.capture(everywhereOpener); onOpenEverywhere() })
+                // ST-29: a page, not a dialog; it says what goes and what stays first.
+                SettingsRow("Erase data on this phone", detail = "Before you sell, share or return this phone.",
+                    enabled = !accountActionBusy, onClick = onErase)
                 Text("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.",
                     color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { deletionFocus.capture(deletionOpener); onOpenDeletion() }, enabled = !accountActionBusy,

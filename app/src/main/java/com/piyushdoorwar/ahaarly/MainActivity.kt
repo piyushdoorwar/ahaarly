@@ -703,6 +703,7 @@ class MainActivity : ComponentActivity() {
                             onOpenEverywhere = auth::openSignOutEverywhere,
                             onSignOutEverywhere = auth::signOutEverywhere,
                             onDismissEverywhere = auth::dismissSignOutEverywhere,
+                            onErase = { nav.navigate("erase_data") },
                             onBack = { nav.popFrom(entry) },
                             onCredits = { nav.navigate("credits") },
                             onHealthConnect = { nav.navigate("health_connect") },
@@ -822,6 +823,16 @@ class MainActivity : ComponentActivity() {
                             }
                         })
                     }
+                    composable("erase_data") { entry ->
+                        val chatAction by day.action.collectAsStateWithLifecycle()
+                        val foodSession by foods.session.collectAsStateWithLifecycle()
+                        val profileAction by settings.profileAction.collectAsStateWithLifecycle()
+                        val buying by buyCredits.state.collectAsStateWithLifecycle()
+                        val erase: com.piyushdoorwar.ahaarly.ui.settings.EraseViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+                        com.piyushdoorwar.ahaarly.ui.settings.EraseDataScreen(erase, backup, signedIn.account,
+                            replying = chatAction.busy || foodSession.action.busy, saving = profileAction.busy, buying = buying.locked,
+                            exportContract = (application as AhaarlyApp).container.exportContract, onBack = { nav.popFrom(entry) })
+                    }
                     composable("backup") { entry ->
                         val chatAction by day.action.collectAsStateWithLifecycle()
                         val foodSession by foods.session.collectAsStateWithLifecycle()
@@ -915,7 +926,7 @@ internal fun tabFor(route: String?): AppTab? = when (route) {
 
 /** NV-15: Profile's nested connection pages expose the tab bar when reached from Profile. */
 internal fun visibleTabFor(route: String?, profileOnStack: Boolean): AppTab? =
-    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "health_connect", "permissions", "usage", "profile_targets")) AppTab.PROFILE else null
+    tabFor(route) ?: if (profileOnStack && route in setOf("credits", "backup", "erase_data", "health_connect", "permissions", "usage", "profile_targets")) AppTab.PROFILE else null
 
 /** Only a tab's canonical page is a saved navigation root, never a nested page. */
 internal fun isRememberedTabRoute(route: String?): Boolean =

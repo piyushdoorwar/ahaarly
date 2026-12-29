@@ -554,4 +554,5 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-private const val ORIGINAL_ACCOUNT_REQUIRED = "Sign in with the Google account you first used on this device."
+private const val ORIGINAL_ACCOUNT_REQUIRED = "Sign in with the Google account you first used on this device. " +
+    "To use another account, sign in with the original one and erase this phone's data in Settings."

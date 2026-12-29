@@ -47,7 +47,7 @@ class CoveredTapCallbackTest {
         val ui = java.io.File("src/main/java/com/piyushdoorwar/ahaarly/ui")
         for ((file, inside) in mapOf("onboarding/OnboardingScreen.kt" to 1, "auth/AnimatedSignInContent.kt" to 1, "settings/SettingsScreen.kt" to 1,
             "settings/BackupScreen.kt" to 2, "settings/DatabaseRecoveryScreen.kt" to 1, "settings/BuyCreditsScreen.kt" to 1,
-            "settings/VoucherRedemptionScreen.kt" to 1)) {
+            "settings/VoucherRedemptionScreen.kt" to 1, "settings/EraseDataScreen.kt" to 1)) {
             val source = ui.resolve(file).readText()
             assertEquals(file, inside, Regex("CoveredTapNotice\\(\\)|rememberCoveredTapGuard\\(\\)").findAll(source).count())
         }
