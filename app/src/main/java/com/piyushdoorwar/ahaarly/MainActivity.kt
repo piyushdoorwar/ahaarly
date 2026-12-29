@@ -130,6 +130,13 @@ class MainActivity : ComponentActivity() {
         openAddDrink.value = true
     }
 
+    /** DX-40: the theme changes in place, so typed values and open sheets stay; the bars' icons follow it. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        window.setBackgroundDrawableResource(R.color.background)
+        enableEdgeToEdge()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.piyushdoorwar.ahaarly.ui.components.AppClock.is24Hour = android.text.format.DateFormat.is24HourFormat(this)

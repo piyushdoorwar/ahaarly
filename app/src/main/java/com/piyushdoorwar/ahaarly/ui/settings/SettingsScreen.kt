@@ -132,6 +132,14 @@ internal fun SettingsScreen(
             }
         }
         settings?.let { value ->
+            // DX-40: applies at once, to the whole app.
+            item {
+                SettingsControlCard("Theme") {
+                    com.piyushdoorwar.ahaarly.ui.components.SegmentedControl(com.piyushdoorwar.ahaarly.core.look.ThemeChoice.entries, value.theme, vm::setTheme, { it.label },
+                        role = androidx.compose.ui.semantics.Role.RadioButton, enabled = preferences.canEdit(SettingsPreference.THEME))
+                    PreferenceFeedbackRow(preferences, SettingsPreference.THEME, vm::retryPreference)
+                }
+            }
             item {
                 SettingsControlCard("Photos") {
                     val options = PhotoPolicy.retentionOptions.map { days ->

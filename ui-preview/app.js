@@ -1395,6 +1395,7 @@ const creditsCacheKey = storageKey + "-credits-display";
 // LK-66/67: per open chat, the highest message index already shown.
 const turnsSeen = new Map();
 function draw() {
+  applyTheme();
   adoptAutomaticMode();
   if (toastWait?.screen && toastWait.screen !== ui.page) endMessage(); // FL-19: leaving the screen ends the wait.
   if (!toastNode.hidden) requestAnimationFrame(placeMessage);
@@ -2407,7 +2408,7 @@ function leaveFoodDraft(saved=false) {
 }
 function snapshot() {
   const { chats, foodLog, foods, drinks, profile, calls, bottleCapacity } = state;
-  const preferences = Object.fromEntries(["retention","quickGlassMl","savePackagedFoods","mealPlanSuggestion"].filter(key=>V.validPreviewPreference(key,state.settings[key])).map(key=>[key,state.settings[key]]));
+  const preferences = Object.fromEntries(["retention","quickGlassMl","savePackagedFoods","mealPlanSuggestion","theme"].filter(key=>V.validPreviewPreference(key,state.settings[key])).map(key=>[key,state.settings[key]]));
   return { version: 1, chats, foodLog, foods, drinks, profile, calls, bottleCapacity, preferences };
 }
 // BK-31: the safety copy a restore leaves for 7 days. It holds no photos.
@@ -4117,7 +4118,7 @@ function dispatch(action) {
         for (const key of ["chats", "foodLog", "foods", "drinks", "profile", "calls"]) state[key] = structuredClone(ui.restore[key] ?? state[key]);
         recoverPreviewTurns(state.chats);
         state.foodSession = null;
-        for (const key of ["retention","quickGlassMl","savePackagedFoods","mealPlanSuggestion"]) {
+        for (const key of ["retention","quickGlassMl","savePackagedFoods","mealPlanSuggestion","theme"]) {
           if (V.validPreviewPreference(key,ui.restore.preferences?.[key])) state.settings[key] = ui.restore.preferences[key];
         }
         const ids = [state.chats, state.foodLog, state.foods, state.drinks, state.calls, state.driveFiles, state.healthOnly].flat().map(row => row.id);
@@ -4249,9 +4250,14 @@ updatePreviewVisibility();
 window.addEventListener("resize", hideIconTooltip);
 
 theme.value = readStorage(storageKey + "-theme") || "system";
-document.documentElement.dataset.theme = theme.value;
+// DX-40: the app's own Theme setting wins over the device theme picked above the preview.
+function applyTheme() {
+  const chosen = { Light: "light", Dark: "dark" }[state.settings.theme] || theme.value;
+  if (document.documentElement.dataset.theme !== chosen) document.documentElement.dataset.theme = chosen;
+}
+applyTheme();
 theme.addEventListener("change", () => {
-  document.documentElement.dataset.theme = theme.value;
+  applyTheme();
   try { localStorage.setItem(storageKey + "-theme", JSON.stringify(theme.value)); } catch { /* Theme works for this visit. */ }
 });
 // Review controls are presentation-only: no demo state mutation, redraw, or lost input.

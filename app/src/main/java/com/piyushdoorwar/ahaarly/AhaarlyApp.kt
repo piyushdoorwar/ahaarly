@@ -158,6 +158,16 @@ class AppContainer internal constructor(
             runCatching { photos.cleanupTempFiles() }
             runCatching { RestoreUndoFile(java.io.File(app.noBackupFilesDir, "restore-undo")).current() } // BK-31: drops one past 7 days
         }
+        // DX-40: Android itself keeps the choice, so the first frame, system bars, sheets and dialogs follow it too.
+        background.launch {
+            settings.values.map { it.theme }.distinctUntilChanged().collect { choice ->
+                app.getSystemService(android.app.UiModeManager::class.java).setApplicationNightMode(when (choice.dark) {
+                    null -> android.app.UiModeManager.MODE_NIGHT_AUTO // follows the phone for one app
+                    true -> android.app.UiModeManager.MODE_NIGHT_YES
+                    false -> android.app.UiModeManager.MODE_NIGHT_NO
+                })
+            }
+        }
         if (startBackground) {
             // DH-30, DH-32: the local water reminder check; it decides itself whether to post.
             runCatching { com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.schedule(app) }

@@ -86,9 +86,12 @@ Terms impact: none unless a requirement says so. Architecture impact (ARCH-01): 
 
 ## Theme and chime
 
-- DX-40 **Theme (Approved, TH-Q1).** Settings has **Theme**: **Device setting** (default),
+- DX-40 **Theme (Approved, TH-Q1; built 2026-12-29 in the app and preview, phone check
+  pending).** Settings has **Theme**: **Device setting** (default),
   **Light**, **Dark**, as a segmented control. It applies at once, is kept on the phone and in
-  backups, and covers system bars and sheets. *(test: each choice against each device theme)*
+  backups, and covers system bars and sheets. It is its own group directly under Connections,
+  and changing it closes nothing. A backup without it follows the device. Terms impact: none.
+  Architecture impact (ARCH-01): none, one more preference in the existing store. *(test: each choice against each device theme)*
 - DX-41 **Reminder chime (Approved, SND-Q1).** Water reminders play Ahaarly's own chime, under
   1.5 seconds. It needs a new notification channel, since Android keeps a channel's sound; the
   old channel is deleted and a choice to silence it is carried over where Android exposes it.

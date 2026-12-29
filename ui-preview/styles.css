@@ -723,7 +723,7 @@ button.proposal-edit { min-height: 48px; }
 .tab-bar .tab-item:not(.active):hover { color: var(--ink); }
 
 /* Food log / My Foods segmented control (preview). */
-.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: var(--surfaceRaised); margin: 0 0 12px; }
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: var(--surfaceRaised); margin: 0 0 12px; }
 .segmented button { min-height: 48px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-weight: 500; font-size: 14px; }
 .segmented button[aria-pressed="true"] { background: var(--primary); color: var(--onPrimary); font-weight: 600; } /* LK-111, no shadow */
 .segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

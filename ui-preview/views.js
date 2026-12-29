@@ -1668,6 +1668,9 @@ const Ahaarly = (() => {
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
           link("Usage", "AI requests and credits used", go("usage"), "", "dashboard")
         ])),
+        // DX-40: applies at once, to the whole app.
+        section("Theme", node("segmented", { label: "Theme", items: ["Device setting", "Light", "Dark"].map(label =>
+          ({ label, active: (sx.theme || "Device setting") === label, action: ui.busy ? null : ["setPreference", "theme", label] })) }), preferenceFeedback("theme", ui)),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui)),
         section("Packaged foods", preferenceSwitch("savePackagedFoods",sx,ui),preferenceSwitch("showLabelInsights", sx, ui)),
         section("Data sharing", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui), preferenceSwitch("hideRecentsPreview", sx, ui)),
@@ -2739,7 +2742,7 @@ const Ahaarly = (() => {
   };
   const preferenceFailure = (key, cleanup) => cleanup
     ? "Turned off, but cleanup couldn't finish. Retry before turning it on again."
-    : "Couldn't save " + (preferenceSwitches[key]?.name||({retention:"photo retention",quickGlassMl:"glass size",waterReminder:"water reminders"}[key])) + ". Try again.";
+    : "Couldn't save " + (preferenceSwitches[key]?.name||({theme:"theme",retention:"photo retention",quickGlassMl:"glass size",waterReminder:"water reminders"}[key])) + ". Try again.";
   function preferenceFeedback(key,ui) {
     const saving=ui.busy?.operation==="preference"&&ui.busy.scope?.key===key;
     const failure=!saving&&ui.preferenceErrors?.[key];

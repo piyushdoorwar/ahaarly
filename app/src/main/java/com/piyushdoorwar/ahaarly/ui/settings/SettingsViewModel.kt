@@ -415,6 +415,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         catch (_: Exception) { }
     }
 
+    fun setTheme(value: com.piyushdoorwar.ahaarly.core.look.ThemeChoice) = writePreference(SettingsPreference.THEME) { container.settings.setTheme(value) }
+
     fun setHideRecentsPreview(enabled: Boolean) = writePreference(SettingsPreference.RECENTS_PREVIEW) {
         container.settings.setHideRecentsPreview(enabled)
     }

@@ -69,6 +69,8 @@ data class Settings(
     val mealPlanDismissedDay: String? = null,
     val showLabelInsights: Boolean = true,
     /** ST-27 / SEC-03: blank the recent-apps thumbnail; included in the settings backup. */
+    /** DX-40 */
+    val theme: com.piyushdoorwar.ahaarly.core.look.ThemeChoice = com.piyushdoorwar.ahaarly.core.look.ThemeChoice.DEVICE,
     val hideRecentsPreview: Boolean = com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview.HIDE_BY_DEFAULT,
     /** DH-28..DH-33: device preferences, in the settings backup; the permission never is. */
     val waterReminder: com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings =
@@ -148,6 +150,7 @@ class SettingsStore(private val context: Context) {
     private val savePackagedFoods = booleanPreferencesKey("save_packaged_foods")
     private val showLabelInsights = booleanPreferencesKey("show_label_insights")
     private val hideRecentsPreview = booleanPreferencesKey("hide_recents_preview")
+    private val theme = stringPreferencesKey("theme")
     private val waterReminder = stringPreferencesKey("water_reminder")
     private val waterReminderAsked = booleanPreferencesKey("water_reminder_permission_asked")
     private val waterReminderPostedAt = longPreferencesKey("water_reminder_posted_at")
@@ -226,6 +229,7 @@ class SettingsStore(private val context: Context) {
             shareCatalogProducts = it[shareCatalogProducts] ?: true,
             savePackagedFoods = it[savePackagedFoods] ?: true,
             showLabelInsights = it[showLabelInsights] ?: true,
+            theme = com.piyushdoorwar.ahaarly.core.look.ThemeChoice.of(it[theme]),
             hideRecentsPreview = it[hideRecentsPreview] ?: com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview.HIDE_BY_DEFAULT,
             waterReminder = it[waterReminder]?.let { saved ->
                 runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings>(saved).orDefaults() }.getOrNull()
@@ -366,6 +370,7 @@ class SettingsStore(private val context: Context) {
             it[photoDays] = value.photoDays
             it[mealPlanSuggestion] = value.mealPlanSuggestion
             it[hideRecentsPreview] = value.hideRecentsPreview
+            it[theme] = value.theme
             // DH-33: the switch, window and interval restore; the permission and history never do.
             it[waterReminder] = Json.encodeToString((value.waterReminder ?: com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings()).orDefaults())
             it.remove(mealPlanDismissedDay)
@@ -590,6 +595,8 @@ class SettingsStore(private val context: Context) {
     suspend fun setShowLabelInsights(enabled: Boolean) = context.settingsStore.edit {
         it[showLabelInsights] = enabled
     }
+
+    suspend fun setTheme(value: com.piyushdoorwar.ahaarly.core.look.ThemeChoice) = context.settingsStore.edit { it[theme] = value.key }
 
     suspend fun setHideRecentsPreview(enabled: Boolean) = context.settingsStore.edit {
         it[hideRecentsPreview] = enabled
