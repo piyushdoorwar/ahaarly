@@ -3811,3 +3811,13 @@ the operator can overrule. "Matches the build" means the code already does it.
   without their chat and could disturb Health Connect retries), and unsaved proposals go with
   the chat. Alternative rejected for now: deleting the messages and keeping saved entries.
 - Terms impact: none (section 11 covers user-removed data). Architecture impact: none.
+
+## 2026-12-29 Ruled and solid look (LK-111..115)
+
+- The owner asked to apply what suits Ahaarly from the Decrypto web game, and left the choice
+  to the agent.
+- Taken: ruled cards, a solid selected segment, a bar on the current tab, larger day figures
+  and a wider main button. Kept: colours, icons, typeface, type scale, radii, shadow rules.
+- Rejected: full-colour screens, coins, torn ticket edges and a second typeface.
+- FL-15 is replaced: meals become ruled cards, with lines between entries.
+- Terms impact: none. Architecture impact (ARCH-01): none.

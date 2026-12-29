@@ -89,11 +89,11 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   shows in the chat as well as here. A day with no entries shows "Nothing logged for this
   day. Tell the chat what you ate, or add food from its + menu." in `muted` (UC-18).
 - FL-14 **Totals as one summary card.** The day's totals sit in one card (`surface`, 1dp
-  `border`, 16dp radius, 16dp padding): energy first, as the kcal figure in `titleLarge`
-  with "kcal" in `muted` beside it; then protein, carbs and fat in three equal columns,
+  `border`, 16dp radius, 16dp padding): energy first, as the kcal figure in `headlineMedium`
+  (LK-114) with "kcal" in `muted` beside it; then protein, carbs and fat in three equal columns,
   each a `labelMedium` `muted` label over its value in `labelLarge` `ink`. All figures use
   tabular numbers.
-- FL-15 **Meals are separated; entries in a meal are not.** A full-width 1dp `border`
+- FL-15 *(Replaced by LK-115, 2026-12-29.)* **Meals are separated; entries in a meal are not.** A full-width 1dp `border`
   divider with 16dp of space on each side sits between one meal group and the next, and
   nowhere else: no lines between the entries of a meal. Entries in a meal are 12dp apart.
   The meal heading is a row: the meal's icon (IC-04) at 20dp in `accent`, the meal name
@@ -196,7 +196,7 @@ RSI-04..06 ([spec 33](33-ai-continuous-improvement.md)): entry edits and failed 
 - **Open in chat** on a Claude-logged entry lands on its proposal message.
 - On empty and populated days, the header has no Add button and the list has no Log
   manually or Log saved food action (FL-13 superseded).
-- A day with three meals shows a divider between meal groups only. A saved-food entry and
+- A day with three meals shows three meal cards, with lines between the entries of each (LK-115). A saved-food entry and
   a typed entry start their names at the same edge, with kcal in one right-hand column.
 
 FL-13..16 acceptance: `DayNutritionSummaryTest` covers logged totals, canonical

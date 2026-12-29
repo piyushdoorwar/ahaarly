@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (LK-103..110 motion for the states not yet covered approved 2026-12-25, not built; LK-83..98 accessibility, safety and states round approved and built 2026-12-23 in the app and preview (JVM and preview tests in CI; TalkBack, 200% font and phone acceptance pending; LK-99..102 follow-ups approved and built 2026-12-23, phone acceptance pending); LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, both implemented in the preview and native on 2026-12-19 (JVM and preview tests passed; device acceptance pending; approximations listed under LK-61 and LK-82); LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately) LK-10 status-line spacing (8dp to the reply, 24dp from the previous turn) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (LK-111..115 ruled and solid approved 2026-12-29, not built; LK-103..110 motion for the states not yet covered approved 2026-12-25, not built; LK-83..98 accessibility, safety and states round approved and built 2026-12-23 in the app and preview (JVM and preview tests in CI; TalkBack, 200% font and phone acceptance pending; LK-99..102 follow-ups approved and built 2026-12-23, phone acceptance pending); LK-62..82 motion approved 2026-12-19 and LK-54..61 calmer look approved 2026-12-19, both implemented in the preview and native on 2026-12-19 (JVM and preview tests passed; device acceptance pending; approximations listed under LK-61 and LK-82); LK-53 edge bounce added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); LK-22 photo-remove overlay implemented in Compose and preview; proposal/review rows omit repeated food date/time while editors retain it; targeted tests passed, instrumentation/device acceptance pending; existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; LK-33 Dashboard group spacing implemented (CI/device acceptance pending); LK-36 FlowRow and food-detail divider spacing tokenized; broader native parity tracked separately) LK-10 status-line spacing (8dp to the reply, 24dp from the previous turn) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -1139,3 +1139,41 @@ appear and vanish at once. These use the existing tokens in
 
   *(test: every name in the Token column exists in `AhaarlyMotion`)*
 - LK-103..LK-110 Terms impact: none; motion only. Architecture impact (ARCH-01): none.
+
+## Ruled and solid (LK-111..115, approved 2026-12-29)
+
+*(The owner asked for a cleaner, more finished look, learning from their game Decrypto. Taken
+from it: ruled lines that give a card its structure, a selection that is unmistakable, figures
+large enough to be read first and one clear main button. Not taken: full-colour screens, coins,
+torn ticket edges and its typeface, which belong to a game. Ahaarly's colours, icons, DM Sans,
+type scale, radii and shadow rules are unchanged. Sizes below are defaults; the operator may
+overrule them.)*
+
+- LK-111 **The selected segment is solid.** Every segmented control shows the selected segment
+  as a `primary` fill with `onPrimary` text in weight 600, on the existing `surfaceRaised`
+  track; the others stay `muted`. This replaces LK-58's `surface` fill. The selected state
+  is still announced to TalkBack. *(test)*
+- LK-112 **The current tab carries a bar.** In the bottom bar the selected tab has a 3dp
+  `accent` bar across its top edge, inside a 16dp inset on each side, with its icon and label
+  in `accent` and the label in weight 600. The navigation rail (NV-17) has the same bar on its
+  start edge. No pill behind the icon. *(test)*
+- LK-113 **The proposal card reads as one receipt.** On the proposal card (CF-01):
+  - A 1dp `border` line sits under the meal control and between items; the card has no
+    box inside it.
+  - When every new row has the card's meal, an item does not repeat the meal's name or icon
+    under its own name. With several meals each item shows both, as before.
+  - **Save to My Foods** is a text button that starts on the item's text edge, not centred.
+  - **Total** has a line above it and its figure is `titleLarge` with tabular figures.
+  - **Review and save** fills the width left beside **Discard**.
+  What each control does, what TalkBack reads for a row and CF-11 are unchanged. *(test)*
+- LK-114 **The day's energy is read first.** The Food log summary card (FL-14) shows its kcal
+  figure in `headlineMedium` with "kcal" in `labelSmall` `muted`; protein, carbs and fat show
+  their chart series dot (series3, series1, series2) before the label. *(test)*
+- LK-115 **Each meal is one ruled card.** On the Food log, a meal's heading and entries sit in
+  one card (`surface`, 1dp `border`, 16dp radius): the LK-59 heading row with its subtotal, a
+  1dp `border` line under it and between entries, and 12dp between cards. This replaces FL-15.
+  Row content, actions, photos and swipe or tap behaviour are unchanged. Large text wraps
+  inside the card and hides no action (LK-86). *(test)*
+
+Terms impact: none (layout only). Architecture impact (ARCH-01): none.
+
