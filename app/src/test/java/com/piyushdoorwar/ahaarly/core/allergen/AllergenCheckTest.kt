@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.allergen
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,10 +38,25 @@ class AllergenCheckTest {
         assertEquals(none, pack("sulphites", "Energy 223 kcal", name = "Energy 223 kcal").text())
     }
 
+    @Test fun `AW-10a wheat breads get a reminder by name, never a claim`() {
+        for (name in listOf("2 rotis", "Aloo paratha", "Garlic naan", "Brown bread", "रोटी", "2 rotis and rice", "Rice with chapati",
+            "Dal, rice, puri", "Roti + corn salad")) {
+            val report = dish("gluten", name)
+            assertEquals(name, listOf(AllergenLine("Usually made with wheat. Check.", true)), report.lines)
+            assertTrue(report.warns && !report.dishUnmatched)
+        }
+        for (name in listOf("Bajra roti", "Jowar roti", "Rice roti", "Makki ki roti", "Singhara puri", "Gluten-free bread", "gluten free naan",
+            "Breadfruit curry", "Dal tadka")) assertEquals(name, AllergenReport(dishUnmatched = true), dish("gluten", name))
+        // A list word already says more, another allergy gets nothing, and a pack is read by its ingredients.
+        assertEquals(listOf("Looks like wheat or gluten, one of your allergies (name: Atta)"), dish("gluten", "Atta roti").text())
+        assertEquals(AllergenReport(dishUnmatched = true), dish("milk", "2 rotis"))
+        assertFalse(AllergenCheck.WHEAT_BREAD in pack("gluten", name = "Milk bread").text())
+    }
+
     @Test fun `AW-22 V17 to V25`() {
         assertEquals(listOf("Looks like milk, one of your allergies (name: Paneer)"), dish("milk", "Paneer tikka").text())
         assertEquals(AllergenReport(dishUnmatched = true), dish("milk", "Dal tadka"))
-        assertEquals(AllergenReport(dishUnmatched = true), dish("gluten", "2 rotis"))
+        assertEquals(listOf(AllergenCheck.WHEAT_BREAD), dish("gluten", "2 rotis").text())
         assertEquals(listOf("Looks like milk, one of your allergies (name: Milk)", AllergenCheck.PARTLY_CHECKED),
             pack("milk", name = "Toned Milk").text())
         assertEquals(listOf(contains("kiwi", "kiwi")), pack("other", "kiwi pulp", other = "kiwi, ajinomoto").text())

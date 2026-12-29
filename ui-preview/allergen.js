@@ -37,6 +37,7 @@ const PreviewAllergen = (() => {
     lupin: "lupin", sulphites: "sulphites" };
   const GENERIC = ["nut", "mixed nuts", "dry fruit", "mewa"];
   const DISH_NOTE = "Dishes and typed foods are checked for allergies by name only, not by ingredients.";
+  const WHEAT_BREAD = "Usually made with wheat. Check.";
   const NONE_FOUND = "None of your allergies found in the ingredients we read. Check the pack.";
   const NOT_CHECKED = "Allergens not checked. Check the pack.";
   const PARTLY = "Ingredients not fully checked. Check the pack.";
@@ -170,6 +171,18 @@ const PreviewAllergen = (() => {
     const named = names.flatMap(x => matches(target, x, true));
     return named.length ? "Looks like " + a + ", one of your allergies (name: " + shown(named) + ")" : "";
   }
+  // AW-10a: foods named side by side are read one by one.
+  const BREADS = "roti, chapati, chapatti, phulka, paratha, naan, kulcha, puri, bhatura, bread, रोटी, चपाती, पराठा".split(", ");
+  const GRAINS = "bajra, jowar, ragi, rice, maize, makki, corn, kuttu, singhara, gluten free".split(", ");
+  const wheatBread = name => name.sentences.some(s => {
+    const parts = [[]];
+    s.forEach((token, i) => {
+      if (["and", "with"].includes(token.word)) { parts.push([]); return; }
+      if (token.broken || i && /[&+]/.test(name.original.slice(s[i - 1].end, token.start))) parts.push([]);
+      parts.at(-1).push(token);
+    });
+    return parts.some(part => BREADS.some(word => find(part, word) >= 0) && !GRAINS.some(word => find(part, word) >= 0));
+  });
   const otherTerms = text => [...new Map(String(text || "").split(/[,;&]|\band\b/i).map(s => s.trim()).filter(s => s.length >= 3)
     .map(s => [s.toLowerCase(), s])).values()].slice(0, 10);
 
@@ -184,8 +197,9 @@ const PreviewAllergen = (() => {
     const unknown = chosen.some(id => id !== "other" && !TABLE[id]);
     const texts = [food.ingredients].map(x => String(x || "").trim()).filter(Boolean).map(parse);
     const names = [food.name].map(x => String(x || "").trim()).filter(Boolean).map(parse);
-    const lines = targets.map(target => line(target, texts, names)).filter(Boolean).map(text => ({ text, warning: true }));
     const packaged = food.packaged || texts.length > 0;
+    const lines = targets.map(target => line(target, texts, names) || (target.id === "gluten" && !packaged && names.some(wheatBread) ? WHEAT_BREAD : ""))
+      .filter(Boolean).map(text => ({ text, warning: true }));
     const checked = texts.some(x => x.hasList && x.readable);
     let dishUnmatched = false, note = "";
     if (!packaged) dishUnmatched = !lines.length;

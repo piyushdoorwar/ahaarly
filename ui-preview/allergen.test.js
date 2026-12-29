@@ -26,7 +26,7 @@ test("AW-22 V1 to V25", () => {
   assert.deepEqual(pack("sulphites", "Dough conditioner (223)"), [contains("sulphites", "223")]);
   assert.deepEqual(pack("sulphites", "Energy 223 kcal", "Energy 223 kcal"), NONE);
   assert.deepEqual(A.check(["milk"], "", { name: "Paneer tikka" }).lines.map(l => l.text), ["Looks like milk, one of your allergies (name: Paneer)"]);
-  for (const [allergy, name] of [["milk", "Dal tadka"], ["gluten", "2 rotis"]])
+  for (const [allergy, name] of [["milk", "Dal tadka"], ["gluten", "Bajra roti"]])
     assert.deepEqual(A.check([allergy], "", { name }), { lines: [], dishUnmatched: true, warns: false });
   assert.deepEqual(pack("milk", "", "Toned Milk"), ["Looks like milk, one of your allergies (name: Milk)", PARTLY]);
   assert.deepEqual(pack("other", "kiwi pulp", "Test pack", "kiwi, ajinomoto"), [contains("kiwi", "kiwi")]);
@@ -39,4 +39,14 @@ test("AW-22 V1 to V25", () => {
 test("AW-14 no wording says safe or free", () => {
   for (const text of [A.DISH_NOTE, A.HELPER, A.PREFERENCES_TEXT, A.summary(1), A.summary(2), ...NONE, PARTLY])
     assert.doesNotMatch(text, /\b(safe|free)\b/i);
+});
+
+test("AW-10a wheat breads get a reminder by name, never a claim", () => {
+  const dish = name => A.check(["gluten"], "", { name });
+  for (const name of ["2 rotis", "Aloo paratha", "Garlic naan", "रोटी", "2 rotis and rice", "Rice with chapati", "Dal, rice, puri", "Roti + corn salad"])
+    assert.deepEqual(dish(name), { lines: [{ text: "Usually made with wheat. Check.", warning: true }], dishUnmatched: false, warns: true }, name);
+  for (const name of ["Bajra roti", "Rice roti", "Makki ki roti", "Gluten-free bread", "Breadfruit curry"])
+    assert.deepEqual(dish(name), { lines: [], dishUnmatched: true, warns: false }, name);
+  assert.deepEqual(dish("Atta roti").lines.map(l => l.text), ["Looks like wheat or gluten, one of your allergies (name: Atta)"]);
+  assert.ok(!pack("gluten", "", "Milk bread").some(text => /Usually made/.test(text)));
 });

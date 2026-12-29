@@ -56,4 +56,9 @@ internal object AllergenWords {
         "lupin" to list("lupin, lupine"),
         "sulphites" to list("sulphite, sulfite, sulphur dioxide, sulfur dioxide, metabisulphite, metabisulfite, bisulphite, bisulfite"),
     )
+
+    /** AW-10a: breads that are usually wheat, and the words that say this one is not. */
+    val wheatBreads = "roti, chapati, chapatti, phulka, paratha, naan, kulcha, puri, bhatura, bread, रोटी, चपाती, पराठा".split(", ")
+    val otherGrains = "bajra, jowar, ragi, rice, maize, makki, corn, kuttu, singhara, gluten free".split(", ")
+    val foodJoiners = listOf("and", "with")
 }

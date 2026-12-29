@@ -58,7 +58,7 @@ class AllergenAcceptanceTest {
         assertEquals(listOf(has("sulphites", "223")), pack("sulphites", "Dough conditioner (223)"))
         assertEquals(listOf(none), pack("sulphites", "Energy 223 kcal", "Energy 223 kcal"))
         assertEquals(listOf(nameLine("milk", "Paneer")), dish("milk", "Paneer tikka"))
-        for ((allergy, name) in listOf("milk" to "Dal tadka", "gluten" to "2 rotis")) {
+        for ((allergy, name) in listOf("milk" to "Dal tadka", "gluten" to "Bajra roti")) {
             val report = AllergenCheck.check(setOf(allergy), "", AllergenFood(name))
             assertTrue(report.lines.isEmpty())
             assertTrue(report.dishUnmatched)

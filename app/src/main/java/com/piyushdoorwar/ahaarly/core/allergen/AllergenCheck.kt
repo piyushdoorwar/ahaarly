@@ -52,6 +52,8 @@ data class AllergenReport(
  */
 object AllergenCheck {
     const val DISH_NOTE = "Dishes and typed foods are checked for allergies by name only, not by ingredients."
+    /** AW-10a: never "contains"; only the name was read. */
+    const val WHEAT_BREAD = "Usually made with wheat. Check."
     const val NONE_FOUND = "None of your allergies found in the ingredients we read. Check the pack."
     const val NOT_CHECKED = "Allergens not checked. Check the pack."
     const val PARTLY_CHECKED = "Ingredients not fully checked. Check the pack."
@@ -92,10 +94,11 @@ object AllergenCheck {
 
         val texts = food.ingredients.map(String::trim).filter(String::isNotEmpty).distinct().map(::parse)
         val names = (listOf(food.name) + food.itemNames).filter(String::isNotBlank).distinct().map(::parse)
-        val lines = targets.mapNotNull { line(it, texts, names) }
-
         // AW-15: a dish with typed ingredients is treated as packaged.
         val packaged = food.packaged || texts.isNotEmpty()
+        val lines = targets.mapNotNull { target ->
+            line(target, texts, names) ?: WHEAT_BREAD.takeIf { target.id == "gluten" && !packaged && names.any(::wheatBread) }
+        }
         val checked = texts.any { it.hasList && it.readable }
         val notes = mutableListOf<String>()
         var dishUnmatched = false
@@ -133,6 +136,20 @@ object AllergenCheck {
         val named = names.flatMap { matches(target, it, name = true) }
         if (named.isNotEmpty()) return "Looks like $a, one of your allergies (name: ${words(named)})"
         return null
+    }
+
+    /** AW-10a: foods named side by side are read one by one, so "2 rotis and rice" is a roti and "rice roti" is not. */
+    private fun wheatBread(name: Parsed): Boolean = name.sentences.any { sentence ->
+        val parts = mutableListOf(mutableListOf<Token>())
+        sentence.forEachIndexed { i, token ->
+            val joined = i > 0 && name.original.substring(sentence[i - 1].end, token.start).any { it in "&+" }
+            if (token.word in AllergenWords.foodJoiners) parts += mutableListOf<Token>()
+            else {
+                if (token.phraseBreakBefore || joined) parts += mutableListOf<Token>()
+                parts.last() += token
+            }
+        }
+        parts.any { part -> AllergenWords.wheatBreads.any { find(part, it) >= 0 } && AllergenWords.otherGrains.none { find(part, it) >= 0 } }
     }
 
     /** AW-07: a listed phrase split over two lines, such as "sulphur\ndioxide". Only ever adds a match. */
