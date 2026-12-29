@@ -240,7 +240,7 @@ private fun DrinkEntry.loggedTime(): String =
 private fun DrinkEditor(
     vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
     original: DrinkEntry?, chat: String? = null, daily: LocalDate? = null, change: DrinkChange? = null,
-    close: () -> Unit, saved: () -> Unit = close,
+    saved: (() -> Unit)? = null, close: () -> Unit,
 ) {
     val action by vm.action.collectAsStateWithLifecycle()
     val id = rememberSaveable(original?.id) { original?.id ?: RecordIds.new() }
@@ -348,7 +348,7 @@ private fun DrinkEditor(
                 val turn = if (original != null) null else DrinkTurnTarget(chat, daily,
                     DrinkTurn.chosenTime(parsedTime, requireNotNull(parsedDate), today, now.atZone(zone).toLocalTime(),
                         LocalTime.parse(openedAt)))
-                vm.saveDrink(row, parsedBottle.takeIf { choosingBottle && rememberBottle }, turn, saved)
+                vm.saveDrink(row, parsedBottle.takeIf { choosingBottle && rememberBottle }, turn, saved ?: close)
             }) { Text(if (attemptedSave && action.savingLocally) "Saving…" else "Save") }
         },
         dismissButton = { TextButton(onClick = close, enabled = !action.busy) { Text("Cancel") } },
