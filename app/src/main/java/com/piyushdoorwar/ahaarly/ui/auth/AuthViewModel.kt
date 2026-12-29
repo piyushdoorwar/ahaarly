@@ -251,7 +251,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 e.errorCode == "waitlist_account_mismatch" -> "Choose the Google account already on the waitlist."
                 else -> when (e.statusCode) {
                 403 -> "This Google account is disabled for Ahaarly."
-                401 -> if (afterTerms) "Your sign-in timed out. Sign in again." else "Google account verification failed. Use a verified Google account and try again."
+                401 -> if (afterTerms) "Your sign-in timed out. Sign in again." else "Couldn't verify your Google account. Use a verified Google account and try again."
                 409 -> "The account status changed. Sign in again to check its current status."
                 429 -> e.retryMessage()
                 BackendAuthClient.UPDATE_REQUIRED -> "Update required"

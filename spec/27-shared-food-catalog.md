@@ -76,7 +76,7 @@ businesses only.
      **Search the web** (SC-06) and **Enter manually**.
   Offline, or when the catalog returns `503`, the app says the Ahaarly catalog could not
   be reached; on `429` it says when to try again (PB-10). Both offer the same three
-  actions plus **Try again**. *(test)*
+  actions plus **Retry**. *(test)*
 - ~~SC-05~~ Removed 2026-12-09: there is no Open Food Facts match to prompt from.
 - SC-06 **Label photo, back of the pack first.** After a miss the app asks for one photo
   of the back of the pack, where Indian labels print the nutrition table, ingredients,

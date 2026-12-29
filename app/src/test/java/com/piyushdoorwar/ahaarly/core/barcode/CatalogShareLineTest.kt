@@ -16,7 +16,7 @@ class CatalogShareLineTest {
     @Test fun `PK-17b one short status and at most one small action`() {
         assertEquals(CatalogLine("Shared with Ahaarly", null), savedCatalogLine(food, "submitted", true))
         assertEquals(CatalogLine("Sending to Ahaarly", null), savedCatalogLine(food, "pending", true))
-        assertEquals(CatalogLine("Not sent yet", "Try again"), savedCatalogLine(food, "expired", true))
+        assertEquals(CatalogLine("Not sent yet", "Retry"), savedCatalogLine(food, "expired", true))
         assertEquals(CatalogLine("Not sent yet", "Send now"), savedCatalogLine(food, null, true))
         assertEquals("Not shared: typed or estimated nutrition", savedCatalogLine(food.copy(source = MyFoodSource.MANUAL), null, false).text)
         assertEquals("Not shared: needs energy, protein, carbs and fat", savedCatalogLine(food, null, false).text)

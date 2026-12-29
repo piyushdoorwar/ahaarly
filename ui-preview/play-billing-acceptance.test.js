@@ -203,9 +203,9 @@ const SPEC = {
   cancelled: "Google Play cancelled this payment, so no credits were added.",
   notAvailable: "Purchases aren't available for this account.",
   finishing: "Finishing an earlier purchase",
-  failed: "Something went wrong with Google Play. Try again.",
+  failed: "Couldn't reach Google Play. Try again.",
   pendingTitle: "Payment pending",
-  tryAgain: "Try again",
+  tryAgain: "Retry",
   checkNow: "Check now",
   redeemVoucher: "Redeem voucher"
 };
@@ -222,8 +222,8 @@ test("BL-18 each outcome's row text and action", () => {
     Rejected: [SPEC.rejected, null],
     Cancelled: [SPEC.cancelled, null],
     NotAvailableForAccount: [SPEC.notAvailable, null],
-    PlayUnavailable: [SPEC.playUnavailable, "Try again"],
-    Failed: [SPEC.failed, "Try again"],
+    PlayUnavailable: [SPEC.playUnavailable, "Retry"],
+    Failed: [SPEC.failed, "Retry"],
     confirming: [SPEC.confirming, null],
     finishing: [SPEC.finishing, null]
   };
@@ -258,10 +258,10 @@ test("BL-18 loading, price timeout, summary failure, not offered and no rows not
   assert.deepEqual(B.pageModel(working, "play", { phase: "loading" }).rows, []);
   const timeout = B.pageModel(working, "play", { phase: "pricesTimeout" }).notice;
   assert.equal(timeout.text, SPEC.pricesTimeout);
-  assert.equal(timeout.action.label, "Try again");
+  assert.equal(timeout.action.label, "Retry");
   const failed = B.pageModel(working, "play", { phase: "summaryFailed", offers: B.PLAY_OFFERS });
   assert.equal(failed.notice.text, SPEC.summaryFailed);
-  assert.equal(failed.notice.action.label, "Try again");
+  assert.equal(failed.notice.action.label, "Retry");
   assert.deepEqual(failed.rows, [], "no rows when the summary refresh failed");
   const notOffered = B.pageModel(B.summary("billing-not-offered"), "play", { offers: B.PLAY_OFFERS });
   assert.equal(notOffered.notice.text, SPEC.notOffered);

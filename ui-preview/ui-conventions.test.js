@@ -32,6 +32,14 @@ test("UC-27 catalog search: rows, no match, failure and offline", () => {
   assert.match(words(search("offline", "oat")), /No connection\. Saved foods still work\./);
 });
 
+test("UC-29 no Yes, No or Submit button, and no failure that says failed or Something went wrong", () => {
+  for (const file of ["views.js", "app.js", "demo.js", "billing.js"]) {
+    const source = require("node:fs").readFileSync(require.resolve("./" + file), "utf8");
+    assert.deepEqual(source.match(/button\("(Yes|No|Submit|Try again)"/g), null, file);
+    assert.deepEqual(source.match(/"[^"\n]*(Something went wrong|\bfailed\.|[Cc]ould not |\bis invalid\b)[^"\n]*"/g), null, file);
+  }
+});
+
 test("UC-25 a dialog asks one question: forms, lists and item actions are sheets", () => {
   const source = require("node:fs").readFileSync(require.resolve("./views.js"), "utf8");
   assert.ok(!source.includes('"context"'), "no floating menu");

@@ -29,6 +29,6 @@ test("PK-17b only barcode foods get a line; missing brand or pack size no longer
   assert.deepEqual(D.catalogShareLine(pack), { text: "Not sent yet", action: "Send now" });
   assert.equal(D.catalogShareLine({ ...pack, source: "manual" }).text, "Not shared: typed or estimated nutrition");
   assert.equal(D.catalogShareLine({ ...pack, f: undefined }).text, "Not shared: needs energy, protein, carbs and fat");
-  assert.deepEqual(D.catalogShareLine({ ...pack, catalogShare: "failed" }), { text: "Not sent yet", action: "Try again" });
+  assert.deepEqual(D.catalogShareLine({ ...pack, catalogShare: "failed" }), { text: "Not sent yet", action: "Retry" });
   assert.equal(D.catalogShareLine(pack, { shareCatalogProducts: false }).text, "Not shared: sharing is off or you're signed out");
 });

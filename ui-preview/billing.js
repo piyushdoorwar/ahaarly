@@ -42,9 +42,9 @@ const PreviewBilling = (() => {
     cancelled: "Google Play cancelled this payment, so no credits were added.",
     notAvailable: "Purchases aren't available for this account.",
     finishing: "Finishing an earlier purchase",
-    failed: "Something went wrong with Google Play. Try again.",
+    failed: "Couldn't reach Google Play. Try again.",
     pendingTitle: "Payment pending",
-    tryAgain: "Try again",
+    tryAgain: "Retry",
     checkNow: "Check now",
     redeemVoucher: "Redeem voucher"
   };

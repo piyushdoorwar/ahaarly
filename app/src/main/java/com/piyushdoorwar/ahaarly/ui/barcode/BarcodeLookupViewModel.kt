@@ -161,7 +161,7 @@ internal class BarcodeLookupViewModel(app: Application) : AndroidViewModel(app) 
                         else -> {
                             container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
                             container.telemetry.recordError("backend_error", "barcode", e, httpStatus = e.statusCode)
-                            _state.update { it.copy(error = "The Ahaarly catalog could not be reached.", unavailable = true) }
+                            _state.update { it.copy(error = "Couldn't reach the Ahaarly catalog. Try again.", unavailable = true) }
                         }
                     }
                 }
@@ -170,7 +170,7 @@ internal class BarcodeLookupViewModel(app: Application) : AndroidViewModel(app) 
             } catch (e: Exception) {
                 container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
                 container.telemetry.recordError("backend_error", "barcode", e)
-                _state.update { it.copy(error = "The Ahaarly catalog could not be reached.", unavailable = true) }
+                _state.update { it.copy(error = "Couldn't reach the Ahaarly catalog. Try again.", unavailable = true) }
             } finally {
                 _state.update { it.copy(lookingUp = false) }
             }
@@ -210,7 +210,7 @@ internal class BarcodeLookupViewModel(app: Application) : AndroidViewModel(app) 
                 if (status != null && sessionToken != null) container.reportUnauthorizedSession(status, sessionToken)
                 if (ReplyFailure.needsCredits(failure.reason)) container.requestInsufficientCreditsPrompt()
                 val msg = if (ReplyFailure.needsCredits(failure.reason)) ReplyFailure.message(failure.reason)
-                    else "Web search could not complete. Try again, photograph the label or enter details manually."
+                    else "Couldn't finish the web search. Try again, photograph the label or enter details manually."
                 _state.update { it.copy(error = msg) }
             } finally {
                 container.requestCreditsRefresh()

@@ -323,10 +323,10 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   | Situation | Shown |
   |---|---|
   | Summary refreshing on open | progress and "Loading credits…" |
-  | Loading prices | the rows' place shows progress and "Loading prices from Google Play"; after 10 seconds without an answer, or when Google Play answers the price query with any code other than `OK` that is not `PlayUnavailable` (BL-20), "Couldn't load prices from Google Play." and **Try again** |
-  | Summary refresh failed on open | "Can't reach Ahaarly right now. Check your connection and try again." and **Try again**; no rows |
+  | Loading prices | the rows' place shows progress and "Loading prices from Google Play"; after 10 seconds without an answer, or when Google Play answers the price query with any code other than `OK` that is not `PlayUnavailable` (BL-20), "Couldn't load prices from Google Play." and **Retry** |
+  | Summary refresh failed on open | "Can't reach Ahaarly right now. Check your connection and try again." and **Retry**; no rows |
   | `playBilling` became null | "Buying credits isn't available right now. You can still redeem a voucher." and **Redeem voucher** |
-  | Google Play can't take payments (BL-20 `PlayUnavailable`) | "Google Play can't take payments on this phone right now. Check that you're signed in to Google Play and it's up to date." and **Try again** |
+  | Google Play can't take payments (BL-20 `PlayUnavailable`) | "Google Play can't take payments on this phone right now. Check that you're signed in to Google Play and it's up to date." and **Retry** |
   | No rows after loading | "No credit packs are available right now." |
   | User closed Google Play's sheet | nothing; the rows unlock |
   | After Google Play's sheet, while sending | the row turns into progress, "Confirming your purchase" |
@@ -334,7 +334,7 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   | `Pending` | "Payment pending. Credits are added when Google Play confirms the payment. You can leave this screen." |
   | `RetryLater` after a `PURCHASED` purchase | "Google Play took your payment. Ahaarly will add your credits as soon as it can be reached, usually within a few minutes." and **Check now** |
   | `RetryLater` after a `PENDING` purchase | the `Pending` text above |
-  | Google Play answers the launch with `RetryShortly` or `Failed` (BL-20) | "Something went wrong with Google Play. Try again." and **Try again** |
+  | Google Play answers the launch with `RetryShortly` or `Failed` (BL-20) | "Couldn't reach Google Play. Try again." and **Retry** |
   | `OtherAccount` | "This purchase was made on another Ahaarly account, and its credits were added there." |
   | `Rejected` | "These credits couldn't be added. If you were charged, Google Play refunds a purchase that isn't completed after 3 days." |
   | `Cancelled` | "Google Play cancelled this payment, so no credits were added." |
@@ -373,10 +373,10 @@ confirm 9.2.1 is published), which `dl.google.com` blocks from this machine.
   relaunched by itself, changed 2026-12-21); `BILLING_UNAVAILABLE`, `FEATURE_NOT_SUPPORTED` ->
   `PlayUnavailable`;
   `SERVICE_UNAVAILABLE`, `SERVICE_DISCONNECTED`, `NETWORK_ERROR`, `ERROR`, `SERVICE_TIMEOUT`
-  -> `RetryShortly` (the page shows **Try again**; no automatic retry inside the purchase
+  -> `RetryShortly` (the page shows **Retry**; no automatic retry inside the purchase
   sheet); `ITEM_UNAVAILABLE` -> `ProductUnavailable` (the row is removed and the products are
   queried again); `DEVELOPER_ERROR`, `ITEM_NOT_OWNED`, any other name and a missing (null)
-  name -> `Failed` ("Something went wrong with Google Play. Try again." with **Try again**;
+  name -> `Failed` ("Couldn't reach Google Play. Try again." with **Retry**;
   `RetryShortly` shows the same text). During a sync, every outcome except `Ok` just ends the
   sync quietly. *(test: one case per name, an unknown name and null)*
 - BL-21 **Pending payments on the Credits page.** When `pendingPurchases` is not empty, a

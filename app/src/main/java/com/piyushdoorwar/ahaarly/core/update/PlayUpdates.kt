@@ -82,8 +82,8 @@ object PlayUpdateCopy {
     const val TITLE = "Update Ahaarly"
     const val BODY = "A new version of Ahaarly is ready. Update to keep using the app."
     const val CANCELLED = "Update cancelled"
-    const val FAILED = "Update could not be installed"
-    const val CHECK_FAILED = "Could not check for updates"
+    const val FAILED = "Couldn't install the update"
+    const val CHECK_FAILED = "Couldn't check for updates"
     const val CHECKING = "Checking for updates\u2026"
 
     /** UP-14 5: the Version row status in Settings > About. */

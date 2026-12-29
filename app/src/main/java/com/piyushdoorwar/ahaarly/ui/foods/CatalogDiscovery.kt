@@ -99,7 +99,7 @@ internal fun CatalogDiscovery(
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning, style = MaterialTheme.typography.bodySmall)
                 if (!state.busy && state.page != null && state.results.isEmpty()) Text(
                     if (state.page?.nextOffset != null) "No matches in the batches checked so far. More products remain."
-                    else if (state.incomplete > 0) "No verified matches. Some products could not be checked."
+                    else if (state.incomplete > 0) "No verified matches. Some products couldn't be checked."
                     else "No products match. Try the brand name, or scan the barcode.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
             }
             if (state.results.isNotEmpty()) item {

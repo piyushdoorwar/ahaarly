@@ -110,7 +110,7 @@ private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onEdit: ((
                 if (copyToClipboard(context, text)) onDismiss()
                 else copyFailed = true
             }
-            if (copyFailed) Text("Copy failed. Try again or share the message instead.",
+            if (copyFailed) Text("Couldn't copy. Try again, or share the message instead.",
                 Modifier.padding(horizontal = AhaarlySpacing.xl, vertical = AhaarlySpacing.xs), color = colors.danger,
                 style = MaterialTheme.typography.bodySmall)
             if (text.isNotBlank()) SheetAction(AppIcons.share, "Share") {

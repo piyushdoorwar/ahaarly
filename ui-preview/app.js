@@ -2538,7 +2538,7 @@ function lookup(input, data) {
   const lookupModal = ui.modal;
   simulate("barcode", online => {
     if (ui.modal !== lookupModal) return;
-    if (!online) open("barcode", { ...data, code: input, problem: "The Ahaarly catalog could not be reached.", unavailable: true }, true);
+    if (!online) open("barcode", { ...data, code: input, problem: "Couldn't reach the Ahaarly catalog. Try again.", unavailable: true }, true);
     else if (code === canonicalBarcode(V.product.code)) {
       if (data.seed) {
         open("seedAlreadyListed", { product: V.product.name }, true);
@@ -2614,7 +2614,7 @@ const copyingEntries = new WeakSet();
 async function copyText(text, done = () => {}) {
   const succeeded = await V.clipboardWriteOutcome(text, navigator.clipboard?.writeText?.bind(navigator.clipboard));
   if (succeeded) { notify("Copied", 1500); done(); }
-  else notify("Copy failed. Open the message and try again, or select the text manually.");
+  else notify("Couldn't copy. Open the message and try again, or select the text yourself.");
 }
 // LK-24/26: keep the reviewed label and consent open until the fixture write succeeds.
 function startCatalogFixtureSave(modal, food, seed, choice) {
@@ -4285,7 +4285,7 @@ function dispatch(action) {
       simulate("updates", online => {
         // UP-14: a newer version found by the check is a required update.
         state.update = !online ? "failed" : state.installed ? "current" : "required";
-        notify(!online ? "Could not check for updates" : state.installed ? "Up to date" : "Update required");
+        notify(!online ? "Couldn't check for updates" : state.installed ? "Up to date" : "Update required");
       });
       break;
     case "install": {

@@ -209,7 +209,7 @@ test("CG-23..CG-28 browser preview, as a user", { skip: !chromium && "Playwright
     assert.match(await app(page), /Couldn't read Health Connect\./);
     assert.equal(await weight(page).inputValue(), "68.0");
     assert.equal(await height(page).inputValue(), "");
-    await page.locator("#app button", { hasText: "Try again" }).click(); await page.waitForTimeout(500);
+    await page.locator("#app button", { hasText: "Retry" }).click(); await page.waitForTimeout(500);
     assert.equal(await height(page).inputValue(), "172");
   });
 

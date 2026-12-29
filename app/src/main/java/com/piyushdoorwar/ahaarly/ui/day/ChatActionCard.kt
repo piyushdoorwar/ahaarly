@@ -192,7 +192,7 @@ internal fun ChatActionCard(
         drinkTarget && row.state == "confirmed" -> "Removed from drink log"
         row.type == "delete_entry" && row.state == "confirmed" -> "Removed from ${details.targets.singleOrNull()?.meal ?: "Food log"}"
         copy && row.state == "confirmed" -> "Copied"
-        copy && row.state == COPY_FAILED -> "Copy failed"
+        copy && row.state == COPY_FAILED -> "Not copied"
         copy && row.state == COPY_IN_FLIGHT -> "Copy not yet confirmed"
         else -> details.title
     }

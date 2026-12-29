@@ -189,11 +189,11 @@ test("BL-18 every situation shows the spec's exact words on the Buy credits page
  assert.ok(!loading.some(n=>n.type==="packRow"));
  const timeout=all(buyPage("billing-working",{phase:"pricesTimeout",offers:[]}));
  has(timeout.map(n=>n.text),"Couldn't load prices from Google Play.");
- assert.deepEqual(timeout.find(n=>n.label==="Try again").action,["billingReload"]);
+ assert.deepEqual(timeout.find(n=>n.label==="Retry").action,["billingReload"]);
  // The summary refresh failed when the page opened: no rows.
  const failed=all(buyPage("offline",{phase:"summaryFailed"}));
  has(failed.map(n=>n.text),"Can't reach Ahaarly right now. Check your connection and try again.");
- assert.deepEqual(failed.find(n=>n.label==="Try again").action,["billingReload"]);
+ assert.deepEqual(failed.find(n=>n.label==="Retry").action,["billingReload"]);
  assert.ok(!failed.some(n=>n.type==="packRow"));
  // playBilling became null.
  const off=all(buyPage("billing-not-offered"));
@@ -214,8 +214,8 @@ test("BL-18 every situation shows the spec's exact words on the Buy credits page
   ["Rejected",{},"These credits couldn't be added. If you were charged, Google Play refunds a purchase that isn't completed after 3 days.","failed",null],
   ["Cancelled",{},"Google Play cancelled this payment, so no credits were added.","failed",null],
   ["NotAvailableForAccount",{},"Purchases aren't available for this account.","failed",null],
-  ["PlayUnavailable",{},"Google Play can't take payments on this phone right now. Check that you're signed in to Google Play and it's up to date.","failed","Try again"],
-  ["Failed",{},"Something went wrong with Google Play. Try again.","failed","Try again"],
+  ["PlayUnavailable",{},"Google Play can't take payments on this phone right now. Check that you're signed in to Google Play and it's up to date.","failed","Retry"],
+  ["Failed",{},"Couldn't reach Google Play. Try again.","failed","Retry"],
   ["finishing",{},"Finishing an earlier purchase","running",null],
   ["confirming",{},"Confirming your purchase","running",null]
  ];
@@ -229,7 +229,7 @@ test("BL-18 every situation shows the spec's exact words on the Buy credits page
  assert.deepEqual(row({rowState:"PlayUnavailable"}).status.action,["billingRetryRow","credits_200"]);
  // RetryShortly shows Try again with no line of its own (BL-20).
  const shortly=row({rowState:"RetryShortly"});
- assert.equal(shortly.status.text,"");assert.equal(shortly.status.actionLabel,"Try again");
+ assert.equal(shortly.status.text,"");assert.equal(shortly.status.actionLabel,"Retry");
  // SignInNeeded takes the app's usual session path; the row adds nothing.
  assert.equal(row({rowState:"SignInNeeded"}).status,null);
  assert.equal(B.receipt(1,"2027-01-20T19:00:00Z"),"1 credit added. Use by 21 Jan 2027.");

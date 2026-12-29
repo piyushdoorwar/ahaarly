@@ -357,7 +357,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) {
                             _saveRecovery.value = null
-                            _saveRecoveryError.value = "An interrupted save could not be read. Discard its review before starting another save."
+                            _saveRecoveryError.value = "Couldn't read an interrupted save. Discard its review before starting another save."
                         }
                     }
                 }
@@ -735,7 +735,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             catch (_: Exception) {
                 // The database has already committed. Keep the review for a later
                 // cleanup check, but never claim that the food failed to save.
-                _saveRecoveryError.value = "Food saved locally. The interrupted review could not be cleared; check it again."
+                _saveRecoveryError.value = "Food saved on this phone. Couldn't clear the interrupted review. Check it again."
             }
         }
         return result

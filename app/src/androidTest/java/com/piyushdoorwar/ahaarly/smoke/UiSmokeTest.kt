@@ -883,7 +883,7 @@ class UiSmokeTest {
         compose.onNodeWithText("Copy reference").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Copied").fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodesWithText("Copy failed. Select the reference to copy it.").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText("Couldn't copy. Select the reference to copy it.").fetchSemanticsNodes().isNotEmpty()
         }
     }
 

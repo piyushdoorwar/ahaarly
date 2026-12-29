@@ -76,7 +76,7 @@ internal fun BodyMeasureFields(
         if (readings?.failed == true) {
             Text("Couldn't read Health Connect.", color = colors.warning, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            TextButton(onClick = vm::loadBodyReadings, enabled = enabled) { Text("Try again") }
+            TextButton(onClick = vm::loadBodyReadings, enabled = enabled) { Text("Retry") }
         }
         val missing = wanted - granted
         if (automatic && readings?.available == true && missing.isNotEmpty()) {

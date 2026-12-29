@@ -252,7 +252,7 @@ Profile > Personal information. Use **Weight and height** in the toolbar for inv
 reading** (72.4 kg and 172 cm with their source lines), **Newer typed value over a reading** (75 kg entered today,
 the older reading named under it; empty the field to see what Save will use), **No Health Connect permission**
 (**Read from Health Connect** appears while the calorie goal is Automatic) and **Read failed**. **Read from Health
-Connect** and **Try again** stand for the system request and the retry.
+Connect** and **Retry** stand for the system request and the retry.
 
 ## Automatic protein target (spec 44, PT-01..PT-22)
 

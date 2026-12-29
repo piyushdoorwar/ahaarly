@@ -156,7 +156,7 @@ private fun DeletionReference(reference: String) {
         TextButton(onClick = {
             // The receipt is shown only after the clipboard write succeeded; nothing is read back.
             // SEC-15: the deletion reference is not health data.
-            status = if (copyToClipboard(context, reference, sensitive = false)) "Copied" else "Copy failed. Select the reference to copy it."
+            status = if (copyToClipboard(context, reference, sensitive = false)) "Copied" else "Couldn't copy. Select the reference to copy it."
         }) { Text("Copy reference") }
     }
     status?.let {

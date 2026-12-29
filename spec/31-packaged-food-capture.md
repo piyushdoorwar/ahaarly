@@ -172,7 +172,7 @@ and [28 Label reading](28-label-reading.md).
      the former reviewed path.
   3. **No confirmation dialog.** The food detail "Shared catalog" row is a status line
      ("Shared with Ahaarly", "Waiting to send", "Already in the catalog", "Not shared:
-     ..." with the reason). The only action is **Try again** for a failed send, one tap, no
+     ..." with the reason). The only action is **Retry** for a failed send, one tap, no
      dialog. With the switch off it says "Sharing is off in Settings".
   4. **Labels corrected by Claude after OCR are eligible.** A label first read locally and
      then completed or corrected in the My Foods chat is shared like any complete label;
@@ -214,7 +214,7 @@ and [28 Label reading](28-label-reading.md).
      sharing is off or you're signed out", "Daily sharing limit reached, it retries later",
      "Not shared: the catalog couldn't accept these values", "Not shared: typed or estimated
      nutrition", "Not shared: needs energy, protein, carbs and fat" and "Not sent yet". A
-     small **Try again** sits on the same line only for a send that failed or expired, and
+     small **Retry** sits on the same line only for a send that failed or expired, and
      **Send now** only for an eligible food with no send yet. In the chat receipt the share
      status stays the last muted line of the product row.
   Terms impact: none to the Terms. The privacy pages already say eligible label products

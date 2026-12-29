@@ -196,7 +196,7 @@ internal fun BarcodeLookup(
                     onClick = { code?.let { vm.lookup(it, viaScan = false, recheck = recheck, hasSeedMiss = onSeedMiss != null) } }) {
                     Text(when {
                         updateRequired != null -> "Look up saved food"
-                        state.error != null -> "Try again"
+                        state.error != null -> "Retry"
                         else -> "Look up"
                     })
                 }

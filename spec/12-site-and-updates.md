@@ -122,9 +122,9 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   signed with the same key as the installed app, so a tampered download cannot install.
   A hash mismatch deletes the file and shows "Download was corrupted, try again".
 - UP-04a **Removed by UP-12 (2026-12-19); kept for history.** The installer's result comes back to the banner. Cancelled at the Android prompt:
-  "Update cancelled" with Try again. Refused because the signature differs: "This update
+  "Update cancelled" with **Retry**. Refused because the signature differs: "This update
   is signed with a different key and cannot be installed over this app" (no retry; it
-  would fail again). Any other failure: "Update could not be installed" with Try again.
+  would fail again). Any other failure: "Couldn't install the update" with **Retry**.
   The banner never stays on "Confirm the update" after the prompt is gone.
   *(test: status code to message mapping)*
 - UP-05 **Removed by UP-12 (2026-12-19); kept for history.** This needs `REQUEST_INSTALL_PACKAGES`. The first time, Android sends me to "Install
@@ -151,7 +151,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
 - UP-04b **Removed by UP-12 (2026-12-19); kept for history.** Both entry points show the same update state. While the APK downloads, show
   progress, then show the next action Android requires. If install permission is needed,
   show **Allow installs** and continue after I grant it and return to Ahaarly. A cancelled
-  or recoverably failed update has a **Try again** action where it was started. Allow a
+  or recoverably failed update has a **Retry** action where it was started. Allow a
   single download and install attempt at a time.
 - **Removed by UP-12 (2026-12-19); kept for history.** Verify the flow from an older signed release on a phone. Check for updates in
   Settings > About, choose **Download and install**, confirm in Android, and check
@@ -227,7 +227,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
      available. A build not installed by Play (a debug build, a sideload, a phone without Play)
      reports no update and shows nothing.
   2. **When.** On app start in the foreground, at most once every 24 hours (kept in DataStore), and on demand from Settings > About. A failed or unavailable
-     check is silent except on the manual check, which says "Could not check for updates".
+     check is silent except on the manual check, which says "Couldn't check for updates".
   3. **Flexible by default.** When Play reports an update and allows a flexible update, a
      quiet banner at the top of the main screen appears ("A new version of Ahaarly is available", **Update** and
      **Later**; Later hides it for that version code, a newer one shows it again). **Update**
@@ -236,7 +236,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
      reads "Update ready" with **Restart**, which installs and reopens Ahaarly. If the app
      returns to the foreground with an update already downloaded but not installed, the
      **Restart** banner shows again. Cancelled at Play's prompt: "Update cancelled" with
-     **Try again**. Any other failure: "Update could not be installed" with **Try again**.
+     **Retry**. Any other failure: "Couldn't install the update" with **Retry**.
      One update attempt at a time.
   4. **Immediate only when required.** A build below the manifest minimum or an API `426`
      (UP-10, RL-24) uses Play's immediate flow: a full-screen
@@ -286,7 +286,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
      Later and no flexible download. Play installs the new version and reopens Ahaarly;
      local data stays.
   3. **Cancelled or failed.** If I close Play's update screen or it fails, the Update Ahaarly
-     screen stays, says "Update cancelled" or "Update could not be installed", and **Update**
+     screen stays, says "Update cancelled" or "Couldn't install the update", and **Update**
      starts Play's update again. If Play does not allow an immediate update for that version,
      **Update** opens the app's Play listing instead.
   4. **Gaps, decided by the implementer (2026-12-19).**
@@ -301,7 +301,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
        (UP-10): a release that breaks older clients also raises `min_supported`, so the API
        answers `426` to any build that Play has not updated yet.
   5. **Settings > About (`play`).** The Version row shows "Checking for updates…", "Up to
-     date", "Could not check for updates" or "Update required", with the refresh icon.
+     date", "Couldn't check for updates" or "Update required", with the refresh icon.
   6. **Website.** Every Download button on the home page opens the Google Play listing
      ("Get it on Google Play"); the install steps describe installing from Google Play.
      The website offers no APK anywhere (UP-Q1, UP-Q2, operator 2026-12-19: "We can keep it in

@@ -58,4 +58,13 @@ class UiConventionsTest {
             }
         }
     }
+
+    @Test fun `UC-29 Retry is the button, and a failure never says failed, invalid or Something went wrong`() {
+        val app = root.parentFile.walkTopDown().filter { it.extension == "kt" && ("/ui/" in it.path || "/core/billing/" in it.path || "/core/update/" in it.path || it.name == "MainActivity.kt") }
+        val buttons = Regex("Text\\(\"(Try again|Yes|No|Submit)\"\\)|(TRY_AGAIN = |-> )\"Try again\"")
+        val sentences = Regex("\"[^\"\\n]*(Something went wrong|\\bfailed\\.|[Cc]ould not |\\bis invalid\\b)[^\"\\n]*\"")
+        val found = app.flatMap { file -> file.readLines().filterNot { it.trimStart().startsWith("//") || it.trimStart().startsWith("*") }
+            .mapNotNull { line -> (buttons.find(line) ?: sentences.find(line))?.let { "${file.name}: ${it.value}" } } }.toList()
+        assertEquals(emptyList<String>(), found)
+    }
 }

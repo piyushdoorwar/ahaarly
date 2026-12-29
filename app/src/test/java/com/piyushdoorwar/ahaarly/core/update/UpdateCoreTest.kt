@@ -60,7 +60,7 @@ class PlayUpdatePolicyTest {
 
     @Test fun `UP-14 the Settings statuses`() {
         assertEquals("Checking for updates\u2026", PlayUpdateCopy.status(PlayUpdateState.Idle, true, true, null))
-        assertEquals("Could not check for updates", PlayUpdateCopy.status(PlayUpdateState.Idle, false, false, PlayUpdateCopy.CHECK_FAILED))
+        assertEquals("Couldn't check for updates", PlayUpdateCopy.status(PlayUpdateState.Idle, false, false, PlayUpdateCopy.CHECK_FAILED))
         assertEquals("Up to date", PlayUpdateCopy.status(PlayUpdateState.Idle, true, false, null))
         assertNull(PlayUpdateCopy.status(PlayUpdateState.Idle, false, false, null))
         assertEquals("Update required", PlayUpdateCopy.status(PlayUpdateState.Required(1, true), true, false, null))
@@ -120,9 +120,9 @@ class PlayUpdateFlowTest {
 
         flow.update(serverRequired = false) { true }
         flow.onFlowResult(PlayFlowResult.FAILED)
-        assertEquals("Update could not be installed", (flow.state.value as PlayUpdateState.Required).message)
+        assertEquals("Couldn't install the update", (flow.state.value as PlayUpdateState.Required).message)
         flow.update(serverRequired = false) { false }
-        assertEquals("Update could not be installed", (flow.state.value as PlayUpdateState.Required).message)
+        assertEquals("Couldn't install the update", (flow.state.value as PlayUpdateState.Required).message)
         assertEquals(listOf("available", "cancelled", "failed", "failed"), events)
     }
 
@@ -147,7 +147,7 @@ class PlayUpdateFlowTest {
         assertEquals(PlayUpdateState.Idle, flow.state.value)
         assertNull(flow.checkError.value)
         flow.check(manual = true)
-        assertEquals("Could not check for updates", flow.checkError.value)
+        assertEquals("Couldn't check for updates", flow.checkError.value)
         assertFalse(flow.checked.value)
     }
 

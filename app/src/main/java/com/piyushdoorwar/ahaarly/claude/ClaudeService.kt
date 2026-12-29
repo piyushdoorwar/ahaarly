@@ -456,5 +456,5 @@ fun claudeError(error: Exception, testing: Boolean = false): String = when (erro
     }
     is AnthropicIoException -> "No connection"
     is InterruptedReply -> "Reply was interrupted. Try again."
-    else -> "Claude could not process the request (${error::class.java.simpleName.ifBlank { "unknown" }})."
+    else -> "Claude couldn't process the request (${error::class.java.simpleName.ifBlank { "unknown" }})."
 }

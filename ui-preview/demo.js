@@ -1188,7 +1188,7 @@ const PreviewDemo = (() => {
     const sent = { submitted: "Shared with Ahaarly", pending: "Sending to Ahaarly", already_listed: "Already in the Ahaarly catalog",
       quota: "Daily sharing limit reached, it retries later", invalid: "Not shared: the catalog couldn't accept these values" }[food.catalogShare];
     if (sent) return { text: sent };
-    if (["failed", "expired"].includes(food.catalogShare)) return { text: "Not sent yet", action: "Try again" };
+    if (["failed", "expired"].includes(food.catalogShare)) return { text: "Not sent yet", action: "Retry" };
     if (settings.shareCatalogProducts === false) return { text: "Not shared: sharing is off or you're signed out" };
     if (["manual", "ai_estimate"].includes(food.source)) return { text: "Not shared: typed or estimated nutrition" };
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };

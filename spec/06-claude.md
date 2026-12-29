@@ -246,7 +246,7 @@ unchanged.
   "Claude rejected the request (<status>): <the API's error message>", trimmed to 200
   characters, so a bad request can be diagnosed from the screen. The API message never
   contains the key and is not logged. A failure inside the app before or after the
-  call shows "Claude could not process the request (<error kind>)". In the two chats the
+  call shows "Claude couldn't process the request (<error kind>)". In the two chats the
   inline copy follows FR-04. For request problems and failures inside the app, this
   detail line also appears under that copy until the app restarts. It is not stored with
   the message. Settings (key test) and summaries keep the messages above.

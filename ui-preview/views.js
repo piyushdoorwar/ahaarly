@@ -222,7 +222,7 @@ const Ahaarly = (() => {
   // CG-26 / CG-27: the reasons there is no reading to show.
   function bodyNotes(s, ui, p) {
     return [t("Used for automatic targets. A value you type stays on this phone.", "label", "muted"),
-      s.bodyFixture === "failed" && [t("Couldn't read Health Connect.", "bodyMedium", "warning"), button("Try again", ["bodyFixture", "reading"], "text")],
+      s.bodyFixture === "failed" && [t("Couldn't read Health Connect.", "bodyMedium", "warning"), button("Retry", ["bodyFixture", "reading"], "text")],
       s.bodyFixture === "denied" && (CG.calorieMode(p) === "automatic" || PG.mode(p) === "automatic") && button("Read from Health Connect", ["bodyFixture", "reading"], "text")];
   }
   // CG-08 / CG-13: today's goal from the given profile values (the draft on Daily targets, saved values elsewhere).
@@ -1710,7 +1710,7 @@ const Ahaarly = (() => {
         section("About",
           node("version", {
             label: s.installed ? "Version 0.5.0" : "Version 0.4.0",
-            status: ui.busy?.operation === "updates" ? "Checking for updates…" : s.update === "failed" ? "Could not check for updates"
+            status: ui.busy?.operation === "updates" ? "Checking for updates…" : s.update === "failed" ? "Couldn't check for updates"
               : s.update === "required" ? "Update required" : "Up to date",
             warning: s.update === "failed",
             action: ui.busy ? null : ["checkUpdates"]
@@ -2465,7 +2465,7 @@ const Ahaarly = (() => {
           update,
           t("Barcode " + data.code, "bodyMedium", "muted"), !blocked && t(data.problem || missing, "bodyMedium", "warning"),
           data.unavailable && manual,
-          row("end", cancel(), !blocked && !data.missing && button("Try again", ["lookup"]))
+          row("end", cancel(), !blocked && !data.missing && button("Retry", ["lookup"]))
         ]);
         if (data.changeId) return modal("Change barcode", [
           field("Barcode number", "code", draft.code ?? data.code ?? "", "numeric"),
@@ -2482,7 +2482,7 @@ const Ahaarly = (() => {
           !data.missing && (data.unavailable || blocked && D.canonicalBarcode(draft.code ?? data.code)) &&
             [button("Photograph the label", ["barcodeFallback", true], "text"), manual],
           data.missing ? row("end", cancel()) : node("drinkProposalFooter", {...barcodeEntryFooter(draft.code ?? data.code),
-            label: blocked ? "Look up saved food" : data.problem ? "Try again" : "Look up", action:["lookup"]})
+            label: blocked ? "Look up saved food" : data.problem ? "Retry" : "Look up", action:["lookup"]})
         ]);
       }
       case "labelInsights": {

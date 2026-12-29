@@ -1380,7 +1380,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 if (existing != null) {
                     val result = container.telemetry.observeSavedFoodEdit { targetedEdits.card(existing, food) }
                     if (result == com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT) {
-                        _captureSave.value = open.copy(error = "The saved food changed or the edit is invalid. Close and try again.")
+                        _captureSave.value = open.copy(error = "Couldn't save the change. The saved food may have changed. Close and try again.")
                         return@launch
                     }
                     if (result == com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.COMMITTED)
@@ -1513,7 +1513,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 onSaved()
             }
             com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT ->
-                showError("The saved food changed or the edit is invalid. Open its card again before editing.")
+                showError("Couldn't save the change. Open the food's card again before editing.")
         }
     }
 
@@ -1528,7 +1528,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 onSaved()
             }
             com.piyushdoorwar.ahaarly.data.db.SavedFoodEditResult.CONFLICT ->
-                showError("The saved food changed or the equivalent is invalid. Open it again to review.")
+                showError("Couldn't use this food. It may have changed. Open it again to review.")
         }
     }
 

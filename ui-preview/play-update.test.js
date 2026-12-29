@@ -25,5 +25,5 @@ test("UP-14 Settings shows the version status with no update switch or install b
   assert.ok(!view.some(n => n.label === "Check for updates automatically"));
   assert.ok(!view.some(n => n.label === "Download and install" || n.label === "Restart"));
   s.update = "failed";
-  assert.equal(nodes(V.page(s, { page: "settings", data: {}, fields: {} })).find(n => n.type === "version").status, "Could not check for updates");
+  assert.equal(nodes(V.page(s, { page: "settings", data: {}, fields: {} })).find(n => n.type === "version").status, "Couldn't check for updates");
 });

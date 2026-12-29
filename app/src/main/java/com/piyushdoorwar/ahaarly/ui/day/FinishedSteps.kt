@@ -99,5 +99,5 @@ private fun FinishedStep.label(count: Int): String {
         "copy" -> "Copied to clipboard"
         else -> "Checked the details"
     }
-    return label + (if (failed) " (failed)" else "") + if (count > 1) " ×$count" else ""
+    return label + (if (failed) " (not done)" else "") + if (count > 1) " ×$count" else ""
 }

@@ -19,7 +19,7 @@ internal data class CatalogLine(val text: String, val action: String?)
 
 internal fun savedCatalogLine(food: MyFood, state: String?, eligible: Boolean): CatalogLine = when {
     state != null -> CatalogLine(myFoodCatalogStatus(state),
-        "Try again".takeIf { eligible && state !in setOf("pending", "submitted", "already_listed", "not_shared", "quota", "invalid") })
+        "Retry".takeIf { eligible && state !in setOf("pending", "submitted", "already_listed", "not_shared", "quota", "invalid") })
     eligible -> CatalogLine("Not sent yet", "Send now")
     food.source != MyFoodSource.LABEL_PHOTO -> CatalogLine("Not shared: typed or estimated nutrition", null)
     else -> CatalogLine("Not shared: needs energy, protein, carbs and fat", null)

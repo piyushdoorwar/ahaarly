@@ -360,7 +360,7 @@ user types it once. CG-02's "newest record the app can read" means exactly this 
   - **Out of range:** the newest in-range reading is shown (CG-02). If every visible reading is
     out of range and nothing is typed: "Health Connect's reading is outside 30 to 250 kg.
     Enter your weight." (height: 120 to 230 cm).
-  - **Read failed:** "Couldn't read Health Connect." with **Try again**. A typed value still
+  - **Read failed:** "Couldn't read Health Connect." with **Retry**. A typed value still
     shows. No reading is cached from an earlier visit.
   - **Still reading:** the field is usable; a result that arrives after the user has started
     typing never replaces what they typed. Offline changes nothing, since the read is local.

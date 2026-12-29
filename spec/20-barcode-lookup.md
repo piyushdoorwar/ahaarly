@@ -122,7 +122,7 @@ CF-11).
     revoked or disabled sessions return cleanly to **Sign in to Ahaarly** without losing
     local data.
   - `429`, `503`, or offline: keep the typed/scanned barcode, explain that lookup is
-    temporarily unavailable, and offer **Try again** and **Enter manually**. Retry
+    temporarily unavailable, and offer **Retry** and **Enter manually**. Retry
     uses the same code. Manual entry keeps the validated canonical barcode and opens
     the existing editor. When rechecking a saved food, open it prefilled for editing
     and leave the saved item intact until **Save**.

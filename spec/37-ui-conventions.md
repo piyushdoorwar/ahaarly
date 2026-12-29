@@ -288,7 +288,7 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   always. **Nothing is queued to send later** (**Default**): a reply costs credits and needs my
   review, so I press Retry. *(test: shown after 2 s and not before; an AI message offline fails
   without a request; a plain entry works; nothing sends on reconnect)*
-- UC-29 **The same words for the same act.**
+- UC-29 **The same words for the same act** (built 2026-12-29).
   - **Remove** takes something out of the log, a plan or a list. **Delete** destroys something I
     made or saved (saved food, drink, chat, photo, backup, account). **Discard** drops what was
     never saved. **Clear** empties a whole list. **Cancel** closes without a change; **Close**
