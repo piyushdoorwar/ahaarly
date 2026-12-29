@@ -140,7 +140,7 @@ flowchart TB
     Grafana -.->|"Alert rule definitions (OB-L6) · email activation pending"| Operator
 
     subgraph Delivery["Build, release and recovery"]
-        Actions["GitHub Actions · CI / tagged release · production environment gates signing"]
+        Actions["GitHub Actions · CI with OSV.dev dependency check / tagged release · production environment gates signing"]
         Releases["GitHub Releases · signed APK / AAB"]
         GHCR["GHCR · tested backend image"]
         S3["Private S3 · deploy bundles / DB backups"]
