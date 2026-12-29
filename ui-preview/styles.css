@@ -816,9 +816,15 @@ button.proposal-edit { min-height: 48px; }
 
 /* LK-113: the proposal card reads as one receipt. */
 .rule { height: 1px; flex: none; background: var(--border); }
-:root #app .button.text.start-text { align-self: flex-start; padding-inline: 0; text-align: start; }
 .proposal-total { flex-wrap: nowrap; align-items: baseline; }
 .proposal-total .large { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .proposal-actions { flex-wrap: nowrap; }
 .proposal-actions > .button:first-child { flex: 1; }
 .proposal-actions > .button + .button { flex: none; }
+/* DX-20: one compact row, the bookmark in its own 48px column. */
+.proposal-row { display: flex; align-items: flex-start; }
+.proposal-row > .proposal-edit { flex: 1; min-width: 0; }
+.proposal-row .proposal-kcal { white-space: nowrap; flex: none; }
+.proposal-save { width: 48px; margin-block-start: -8px; min-height: 48px; flex: none; margin-inline-end: -12px; display: grid; place-items: center; color: var(--accent); }
+.proposal-save > .icon { width: 20px; height: 20px; }
+.fluid-line > .chip { min-height: 48px; display: inline-flex; align-items: center; gap: 4px; }

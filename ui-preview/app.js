@@ -806,7 +806,8 @@ function block(d) {
     case "chip": {
       const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action,
         // UC-16: a selected chip shows a check mark as well as the tint.
-        d.selected && d.check !== false ? [labelIcon("check"), el("span", "", d.label)] : [d.label]);
+        d.selected && d.check !== false ? [labelIcon("check"), el("span", "", d.label)] : [d.name && labelIcon(d.name), d.label]);
+      if (d.accessibleLabel) chip.setAttribute("aria-label", d.accessibleLabel);
       chip.setAttribute("aria-pressed", Boolean(d.selected));
       return chip;
     }
@@ -1077,17 +1078,26 @@ function block(d) {
       button.dataset.focusName = "card-meal";
       return button;
     }
-    case "proposal": return withRow(act("look proposal-edit", "Edit " + d.food.name, d.action, [
-      add(el("div", "row between"), [
-        add(el("span", "row nowrap"), [V.foodSourceIcon(d.food) && labelIcon(V.foodSourceIcon(d.food)), el("strong", "bodyMedium", d.food.name)]),
-        el("strong", "bodyMedium", V.number(d.food.kcal) + " kcal")]),
-      // LK-113: the card's meal control already names the meal.
-      add(el("p", "t label muted row nowrap"), d.hideMeal ? [el("span", "", V.portion(d.food))]
-        : [labelIcon(V.mealIcon(d.food.meal)), el("span", "", V.portion(d.food) + " · " + d.food.meal)]),
-      el("p", "t label muted", V.macros(d.food)),
-      d.was && el("p", "t label muted", "Edit · Was: " + d.was),
-      d.food.low && el("span", "label warning badge", "Check this")
-    ]), d.row);
+    case "proposal": {
+      const f = d.food, source = V.foodSourceIcon(f), nutrients = V.shownMacros(f);
+      const edit = act("look proposal-edit", "Edit " + f.name, d.action, [
+        d.was && el("span", "label accent", "Edit"),
+        add(el("div", "row between nowrap"), [
+          add(el("span", "row nowrap"), [source && !(d.save && f.source === "my_food") && labelIcon(source), el("strong", "bodyMedium", f.name)]),
+          el("strong", "bodyMedium proposal-kcal", V.number(f.kcal) + " kcal")]),
+        // LK-113: the card's meal control already names the meal.
+        add(el("p", "t label muted row nowrap"), [!d.hideMeal && labelIcon(V.mealIcon(f.meal)),
+          el("span", "", [V.portion(f), !d.hideMeal && f.meal, f.note].filter(Boolean).join(" \u00b7 "))]),
+        nutrients && el("p", "t label muted", nutrients),
+        d.was && el("p", "t label muted", "Was: " + d.was),
+        f.low && el("span", "label warning badge", "Check this")
+      ]);
+      // DX-20: every row keeps the bookmark's width, so the energy figures stay in one column.
+      const mark = d.save && add(el("span", "proposal-save"), [
+        d.save.saved ? (() => { const icon = labelIcon("saved-food-done"); icon.removeAttribute("aria-hidden"); icon.setAttribute("role", "img"); icon.setAttribute("aria-label", "In My Foods"); return icon; })()
+          : !d.save.hidden && block({ type: "icon", name: "saved-food", label: "Save " + f.name + " to My Foods", action: d.save.action, tooltip: true })]);
+      return withRow(add(el("div", "proposal-row"), [edit, mark]), d.row);
+    }
     case "usageSwatch": { const swatch=el("span","usage-swatch");swatch.style.background="var(--"+d.color+")";swatch.setAttribute("aria-hidden","true");return add(el("div","usage-mix-row"),[swatch,el("span","usage-mix-label",d.label),el("span","usage-mix-value",d.value),el("span","usage-mix-share",d.share)]); }
     case "metrics": return add(el("div", "metrics"), d.items.map(([label, value, series]) => {
       const name = el("span", "label muted", label);

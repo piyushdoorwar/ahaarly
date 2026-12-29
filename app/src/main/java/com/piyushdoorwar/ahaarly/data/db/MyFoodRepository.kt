@@ -177,3 +177,11 @@ internal data class DeletedFood(val row: StoredFood, val receipt: MyFoodCatalogR
 private fun StoredFood.reference() = FoodReference(id, Json.decodeFromString<MyFood>(data))
 
 fun FoodEntry.asMyFood() = MyFood(name, brand, product_size, portion = quantity, unit = unit, nutrients = foodItem().allValues())
+
+/** DX-20: whether this estimate's food is already saved: by link, or by the same name, brand and size. */
+internal fun FoodEntry.inMyFoods(saved: List<FoodReference>): Boolean {
+    if (source == "my_food" || my_food_id != null && saved.any { it.id == my_food_id }) return true
+    fun key(vararg parts: String?) = parts.map { com.piyushdoorwar.ahaarly.core.model.folded(it.orEmpty().trim()) }
+    val mine = key(name, brand, product_size)
+    return saved.any { key(it.food.name, it.food.brand, it.food.size) == mine }
+}

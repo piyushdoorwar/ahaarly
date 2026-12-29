@@ -24,6 +24,16 @@ object Spoken {
             if (showFiber) add(part("fibre", fiber))
         }.joinToString(", ")
 
+    /** DX-20: the same four nutrients shown in words, leaving out what is zero or unknown. */
+    fun shownMacros(protein: Double?, carbs: Double?, fat: Double?, fiber: Double?, more: Int = 0): String =
+        listOfNotNull(shown(protein, "protein"), shown(carbs, "carbs"), shown(fat, "fat"), shown(fiber, "fiber"),
+            "+$more more".takeIf { more > 0 }).joinToString(" \u00b7 ")
+
+    private fun shown(grams: Double?, name: String): String? {
+        val value = Numbers.text(grams?.takeIf { it.isFinite() && it > 0 } ?: return null, "g")
+        return "$value g $name".takeIf { !value.startsWith("<") }
+    }
+
     private fun part(name: String, grams: Double?): String =
         if (grams == null || !grams.isFinite()) notLogged(name)
         else "$name ${Numbers.text(grams, "g")} ${if (grams == 1.0) "gram" else "grams"}"

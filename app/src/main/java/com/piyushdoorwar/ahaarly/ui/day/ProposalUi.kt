@@ -231,6 +231,9 @@ fun ProposalCard(
     copiedLocally: Boolean = false,
     barcodeNudge: (@Composable (FoodEntry, Boolean) -> Unit)? = null,
     packagedLine: (@Composable (FoodEntry, Boolean) -> Boolean)? = null,
+    // DX-20: a packaged row says below it what saving will do, and a saved food shows the filled bookmark.
+    isPackaged: (FoodEntry) -> Boolean = { false },
+    isSaved: (FoodEntry) -> Boolean = { it.source == "my_food" || it.my_food_id != null },
     foodDay: LocalDate? = null,
     photo: java.io.File? = null,
     entering: Boolean = false,
@@ -292,77 +295,71 @@ fun ProposalCard(
             }
             if (readWithoutAi) Text("Read without AI", Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
-            if (rows.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s)) {
-                    ColumnLabel("Item", Modifier.weight(1f))
-                    ColumnLabel("Energy")
-                }
-                HorizontalDivider(color = colors.border)
-            }
+            // DX-20: a compact list. Without the meal control a line still separates the heading from the items.
+            if (rows.isNotEmpty() && !mealControl) HorizontalDivider(color = colors.border)
             rows.forEachIndexed { rowIndex, row ->
                 val item = row.foodItem()
                 // LK-113: the meal control already names the meal, so the item does not repeat it.
                 val showsMeal = CardMealLine.shows(item.mealType, addedMeals, mealControl)
-                Column(
-                    Modifier.fillMaxWidth().staggerIn(entering, rowIndex, AhaarlyMotion.PROPOSAL_STAGGER, 5)
-                        .heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
-                        onEdit(row)
-                    }.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m),
-                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
-                ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        if (showsMeal) Icon(painterResource(item.mealType.icon()), null, Modifier.size(20.dp), tint = colors.muted)
-                        Column(Modifier.weight(1f)) {
-                            if (originals[row.id] != null) Text("Edit", color = colors.accent, style = MaterialTheme.typography.labelSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                                FoodSourceIcon(row)
+                val packaged = resolution == null && isPackaged(row)
+                Row(Modifier.fillMaxWidth().staggerIn(entering, rowIndex, AhaarlyMotion.PROPOSAL_STAGGER, 5),
+                    verticalAlignment = Alignment.Top) {
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
+                            onEdit(row)
+                        }.padding(start = AhaarlySpacing.m, end = if (onSaveFood == null || resolution != null) AhaarlySpacing.m else 0.dp,
+                            top = AhaarlySpacing.m, bottom = AhaarlySpacing.m),
+                        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
+                    ) {
+                        if (originals[row.id] != null) Text("Edit", color = colors.accent, style = MaterialTheme.typography.labelSmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                                // The bookmark at the end already says a food is from My Foods.
+                                if (row.source != "my_food" || onSaveFood == null || resolution != null) FoodSourceIcon(row)
                                 Text(row.name, style = MaterialTheme.typography.titleSmall)
                             }
-                            val amount = "${d(row.quantity, row.unit)} ${row.unit}"
-                            val spoken = "$amount · ${item.mealType.label}"
-                            // TalkBack still reads the meal where the card no longer shows it.
-                            Text(if (showsMeal) spoken else amount,
-                                if (showsMeal) Modifier else Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
-                                color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                            Text("${d(row.kcal, "kcal")} kcal", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                         }
-                        Text("${d(row.kcal, "kcal")} kcal", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
-                        Icon(painterResource(AppIcons.next), null, modifier = Modifier.size(17.dp), tint = colors.muted)
-                    }
-                    Text("P ${d(row.protein_g, "g")} g   C ${d(row.carbs_g, "g")} g   F ${d(row.fat_g, "g")} g" +
-                        (row.fiber_g?.let { "   Fi ${d(it, "g")} g" } ?: ""),
+                        val amount = "${d(row.quantity, row.unit)} ${row.unit}"
+                        val portion = listOfNotNull(amount, item.mealType.label.takeIf { showsMeal }, row.note?.trim()?.takeIf(String::isNotEmpty))
+                            .joinToString(" · ")
+                        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                            if (showsMeal) Icon(painterResource(item.mealType.icon()), null, Modifier.size(16.dp), tint = colors.muted)
+                            // TalkBack still reads the meal where the card no longer shows it.
+                            Text(portion, if (showsMeal) Modifier else Modifier.clearAndSetSemantics {
+                                text = AnnotatedString("$amount · ${item.mealType.label}" + portion.removePrefix(amount))
+                            }, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        val nutrients = com.piyushdoorwar.ahaarly.core.format.Spoken.shownMacros(
+                            row.protein_g, row.carbs_g, row.fat_g, row.fiber_g, item.nutrients.size)
                         // LK-88: read in words, not as letters.
-                        Modifier.semantics { contentDescription = com.piyushdoorwar.ahaarly.core.format.Spoken.macros(
-                            row.protein_g, row.carbs_g, row.fat_g, row.fiber_g) },
-                        color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
-                    if (readWithoutAi) row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
-                    if (item.nutrients.isNotEmpty()) Text("+${item.nutrients.size} more nutrients",
-                        color = colors.muted, style = MaterialTheme.typography.labelMedium)
-                    originals[row.id]?.let { original ->
-                        val before = foodEditChanges(original, row).joinToString(", ") { it.first }
-                        if (before.isNotEmpty()) Text("Was: $before", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        if (nutrients.isNotEmpty()) Text(nutrients, Modifier.semantics {
+                            contentDescription = com.piyushdoorwar.ahaarly.core.format.Spoken.macros(
+                                row.protein_g, row.carbs_g, row.fat_g, row.fiber_g) +
+                                if (item.nutrients.isEmpty()) "" else ", ${item.nutrients.size} more nutrients"
+                        }, color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
+                        originals[row.id]?.let { original ->
+                            val before = foodEditChanges(original, row).joinToString(", ") { it.first }
+                            if (before.isNotEmpty()) Text("Was: $before", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (row.confidence == "low") {
+                            StatusBadge("Check this", colors.warning)
+                        }
                     }
-                    if (row.confidence == "low") {
-                        StatusBadge("Check this", colors.warning)
+                    // Every row keeps the bookmark's width, so the energy figures stay in one column.
+                    if (onSaveFood != null && resolution == null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            packaged || originals[row.id] != null -> Unit
+                            isSaved(row) -> Icon(painterResource(AppIcons.savedFoodDone), "In My Foods", Modifier.size(20.dp), tint = colors.accent)
+                            else -> com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton(AppIcons.savedFood, "Save ${row.name} to My Foods",
+                                colors.accent, enabled, glyphSize = 20.dp) { onSaveFood(row) }
+                        }
                     }
-                    row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                 }
                 if (fluid != null && resolution == null) FluidLine(row, drinks.firstOrNull { it.foodEntryId == row.id }, enabled, fluid,
-                    onEditDrink, Modifier.padding(horizontal = AhaarlySpacing.m))
+                    onEditDrink, Modifier.padding(horizontal = AhaarlySpacing.m), compact = true)
                 val hasPackagedLine = if (resolution == null) packagedLine?.invoke(row, enabled) == true else false
                 if (resolution == null && !hasPackagedLine) barcodeNudge?.invoke(row, enabled)
-                if (onSaveFood != null && resolution == null && !hasPackagedLine && row.source != "my_food") {
-                    // LK-113: the button's content starts on the item's text edge (its padding is 12dp).
-                    val textEdge = if (showsMeal) AhaarlySpacing.m + listRowTextInset(20.dp, AhaarlySpacing.s) else AhaarlySpacing.m
-                    TextButton(enabled = enabled, onClick = { onSaveFood(row) },
-                        modifier = Modifier.padding(start = textEdge - AhaarlySpacing.m),
-                        contentPadding = PaddingValues(horizontal = AhaarlySpacing.m)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(painterResource(AppIcons.savedFood), null, Modifier.size(18.dp))
-                            Text("Save to My Foods")
-                        }
-                    }
-                }
                 HorizontalDivider(color = colors.border)
             }
             val shownUnderFood = if (fluid == null || resolution != null) emptySet()
@@ -384,7 +381,7 @@ fun ProposalCard(
                 Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
             ) {
-                Text("Total", Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.titleSmall)
+                Text("This meal", Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.titleSmall)
                 Text("${d(rows.sumOf { it.kcal }, "kcal")} kcal", Modifier.alignByBaseline(),
                     style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
             }
@@ -845,7 +842,7 @@ internal fun fluidSwitchDescription(ml: Double, on: Boolean): String =
 @Composable
 internal fun FluidLine(
     food: FoodEntry, drink: DrinkEntry?, enabled: Boolean, controls: FluidControls,
-    onEditDrink: ((DrinkEntry) -> Unit)?, modifier: Modifier = Modifier,
+    onEditDrink: ((DrinkEntry) -> Unit)?, modifier: Modifier = Modifier, compact: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     val ml = drink?.volumeMl ?: controls.candidates[food.id] ?: controls.restorable[food.id]
@@ -854,6 +851,14 @@ internal fun FluidLine(
         return
     }
     val on = drink != null
+    // DX-20: on the proposal card it is a chip; the volume and Remember are in the review sheet.
+    if (compact) {
+        AhaarlyFilterChip(selected = on, onClick = { controls.onSet(food, drink, !on) }, enabled = enabled,
+            label = { ChipLabel("Hydration ${d(ml, "mL")} mL") },
+            leadingIcon = { Icon(painterResource(if (on) AppIcons.check else AppIcons.drink), null, Modifier.size(18.dp)) },
+            modifier = modifier.padding(bottom = AhaarlySpacing.xs).semantics { contentDescription = fluidSwitchDescription(ml, on) })
+        return
+    }
     Column(modifier) {
         // LK-83: the row is one toggle unless its text opens the drink editor; then the switch
         // keeps its own target and carries the full label, so neither is unlabelled.

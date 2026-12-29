@@ -820,6 +820,8 @@ fun DayScreen(
                                                     foodDay = chat.daily ?: today,
                                                     photo = mealPhoto,
                                                     entering = entrances.claim("proposal:" + message.id, message.created_at),
+                                                    isPackaged = { row -> messageActions.any { it.id == packagedSaveId(row.id) && it.packagedSave() != null } },
+                                                    isSaved = { row -> row.inMyFoods(savedFoods) },
                                                     packagedLine = { row, enabled ->
                                                         val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
                                                         val capture = marker?.packagedSave()

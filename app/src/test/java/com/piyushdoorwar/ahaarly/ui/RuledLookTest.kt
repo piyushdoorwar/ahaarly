@@ -38,6 +38,15 @@ class RuledLookTest {
         assertTrue("onClick = onReview, modifier = Modifier.weight(1f)" in card)
     }
 
+    @Test fun `DX-20 the card is a list with a bookmark, a hydration chip and This meal`() {
+        val file = source("day/ProposalUi.kt")
+        val card = file.substringAfter("fun ProposalCard(").substringBefore("fun ReviewSheet(")
+        assertTrue("\"This meal\"" in card && "\"Total\"" !in card)
+        assertTrue("ColumnLabel(" !in card && "Text(\"Save to My Foods\")" !in card)
+        assertTrue("\"In My Foods\"" in card && "to My Foods\"" in card)
+        assertTrue("compact = true" in card && "compact = true" !in file.substringAfter("fun ReviewSheet("))
+    }
+
     @Test fun `LK-114 the day's energy is the largest figure and macros carry series dots`() {
         val totals = source("day/FoodLogScreen.kt").substringAfter("private fun FoodLogTotals").substringBefore("mealCardSlice")
         assertTrue("headlineMedium" in totals)

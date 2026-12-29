@@ -39,7 +39,7 @@ test("LK-113 lines separate the meal control, items and total; the actions read 
   const nodes=walk(card(["Lunch","Lunch"]).children);
   const order=nodes.filter(n=>["cardMeal","proposal"].includes(n.type)||n.className==="rule"||n.mode==="between proposal-total").map(n=>n.type==="structured"?"rule":n.type==="row"?"total":n.type);
   assert.deepEqual(order,["cardMeal","rule","proposal","rule","proposal","rule","total"]);
-  assert.ok(nodes.filter(n=>n.label==="Save to My Foods").every(n=>n.className==="start-text"));
+  assert.ok(!nodes.some(n=>n.label==="Save to My Foods"),"the bookmark icon took the worded button's place (DX-20)");
   assert.ok(nodes.find(n=>n.mode==="between proposal-total").children[1].tone!=="muted");
   assert.match(rule(".proposal-actions > .button:first-child"),/flex:\s*1/);
   assert.match(rule(".proposal-total .large"),/tabular-nums/);

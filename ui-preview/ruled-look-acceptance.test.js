@@ -217,7 +217,7 @@ for (const [theme, size, text] of [["light", "412"], ["dark", "412"], ["light", 
     assert.deepEqual(boxes, [], "no box inside the card");
     const meal = await card.locator(".card-meal").boundingBox(), items = [];
     for (const row of await rows(u).all()) items.push(await row.boundingBox());
-    const total = card.getByText("Total", { exact: true }), at = await total.boundingBox();
+    const total = card.getByText("This meal", { exact: true }), at = await total.boundingBox();
     const between = (from, to) => lines.filter(l => l.y >= from - 1.5 && l.y <= to + 1.5);
     assert.ok(between(meal.y + meal.height, items[0].y).length >= 1, "line under the meal control");
     for (let i = 1; i < items.length; i++) assert.equal(between(items[i - 1].y + items[i - 1].height, items[i].y).length, 1, `one line between items ${i} and ${i + 1}`);
@@ -227,12 +227,13 @@ for (const [theme, size, text] of [["light", "412"], ["dark", "412"], ["light", 
       assert.doesNotMatch(row.text, /Breakfast|Lunch|Snack|Dinner/);
       assert.deepEqual(row.icons.filter(href => href.startsWith("#meal-")), []);
     }
-    const nameLeft = (await rows(u).first().locator("strong").first().boundingBox()).x;
-    for (const save of await card.getByRole("button", { name: "Save to My Foods" }).all()) {
-      const icon = await save.locator("svg").boundingBox();
-      assert.ok(Math.abs(icon.x - nameLeft) <= 4, `Save to My Foods starts at ${icon.x}, item text at ${nameLeft}`);
-      const s = await style(save);
-      assert.deepEqual([s.bg, s.border], [CLEAR, "0px"], "a text button");
+    // DX-20: Save to My Foods is a bookmark at the end of the item's line, named after the food.
+    const saves = await card.getByRole("button", { name: /^Save .+ to My Foods$/ }).all();
+    assert.equal(saves.length, items.length);
+    for (const [i, save] of saves.entries()) {
+      const box = await save.boundingBox();
+      assert.ok(box.width >= 47.5 && box.height >= 47.5, "48px target");
+      assert.ok(box.x >= items[i].x + items[i].width - 1, "beside the item, not under it");
     }
     const figure = await style(total.locator("..").locator(":scope > *").last());
     assert.equal(figure.weight, "600");
@@ -241,7 +242,7 @@ for (const [theme, size, text] of [["light", "412"], ["dark", "412"], ["light", 
     else assert.ok(parseFloat(figure.size) > 24);
     const review = await card.getByRole("button", { name: "Review and save" }).boundingBox();
     const discard = await card.getByRole("button", { name: "Discard" }).boundingBox();
-    const inner = await rows(u).first().boundingBox();
+    const inner = await card.locator(".proposal-row").first().boundingBox();
     assert.ok(Math.abs(review.x - inner.x) <= 1.5, "Review and save starts at the content edge");
     assert.ok(Math.abs(discard.x + discard.width - (inner.x + inner.width)) <= 1.5, "Discard ends at the content edge");
     assert.ok(discard.x - (review.x + review.width) <= 16, "Review and save fills the width left");

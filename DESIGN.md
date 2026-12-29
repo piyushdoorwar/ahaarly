@@ -168,11 +168,12 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   `primary` text.
 - **User message**: right-aligned, `primaryTint` background, 16dp radius, max 85% width.
 - **Assistant message**: left-aligned, plain text on `background`, no bubble, `body` colour.
-- **Proposal card** (LK-113): reads as one receipt, with no box inside the card. A 1dp
-  `border` line sits under the meal control, between items and above **Total**. A row is name
-  and quantity on the left, kcal on the right, P/C/F/Fi in `muted` below; it repeats the meal
-  only when it differs from the card's meal control. **Save to My Foods** is a text button on
-  the item's text edge. The total is `titleLarge` with tabular figures. **Review and save**
+- **Proposal card** (LK-113, 48 DX-20): a compact list with no box inside the card. A 1dp
+  `border` line sits under the meal control, between items and above **This meal**. An item is
+  its name, kcal and a bookmark icon (Save to My Foods, filled once saved) on one line; the
+  portion and Claude's assumption on the next; then its non-zero nutrients in words. It names
+  the meal only when it differs from the card's meal control. A drink counted from a food is one
+  "Hydration 250 mL" chip. The total is `titleLarge` with tabular figures. **Review and save**
   fills the width beside **Discard**.
 - **Food log totals** (LK-114): one card with the kcal figure in `headlineMedium` and "kcal"
   in `labelSmall` `muted`; protein, carbs and fat in equal columns, each with its series dot

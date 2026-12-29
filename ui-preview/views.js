@@ -483,7 +483,7 @@ const Ahaarly = (() => {
     return button(label, busy ? null : open("foodEditor", { id: food.id, equivalentFor: offer.unit }), "text");
   });
   // DH-36, DH-39: one muted line under the item with a 48dp switch; Remember follows once a Not set food is turned On.
-  function fluidLine(proposal, i, messageIndex, busy, s) {
+  function fluidLine(proposal, i, messageIndex, busy, s, compact) {
     const food = proposal.foods[i], saved = food.myFoodId == null ? null : s.foods.find(x => x.id === food.myFoodId);
     const drink = (proposal.drinks || []).find(d => d.foodIndex === i);
     const candidate = D.fluidCandidate(saved, food);
@@ -494,6 +494,10 @@ const Ahaarly = (() => {
       ? node("structured", { className: "row fluid-note" }, [t(D.NOT_COUNTED_NOTE, "label", "muted"),
           button("Add amount", busy ? null : open("addFluidAmount", { message: messageIndex, index: i }), "text")]) : null;
     const on = Boolean(drink);
+    // DX-20: on the card a chip; the volume and Remember for this food are in the review sheet.
+    if (compact) return node("structured", { className: "row fluid-line" }, [{ ...chip("Hydration " + number(amount) + " mL",
+      busy ? null : ["setFluid", messageIndex, i, !on], on), name: "drink",
+      accessibleLabel: "Count in hydration, " + number(amount) + " millilitres, " + (on ? "on" : "off") }]);
     return node("structured", { className: "col fluid-line" }, [
       node("switch", { label: "Counts in hydration: " + number(amount) + " mL", checked: on,
         action: busy ? null : ["setFluid", messageIndex, i, !on], detail: "" }),
@@ -522,9 +526,10 @@ const Ahaarly = (() => {
     // LK-113: lines, not boxes, separate the meal control, each item and the total.
     const rule = () => node("structured", { className: "rule" });
     const items = [
-      ...proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, was: previousDetails(f), hideMeal: mealControl && f.meal === meal, action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
-        !stale && !readonly && fluidLine(proposal, i, index, busy, s),
-        f.source !== "my_food" && !f.capture && !stale && !readonly && { ...button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food"), className: "start-text" },
+      ...proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, was: previousDetails(f), hideMeal: mealControl && f.meal === meal,
+          save: !readonly && { saved: D.inMyFoods(f, s.foods) && !f.before && !f.capture, hidden: Boolean(f.before || f.capture || stale), action: busy ? null : ["saveProposedFood", index, i] },
+          action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
+        !stale && !readonly && fluidLine(proposal, i, index, busy, s, true),
         // PK-07, LT-12a: what saving will do, and the pack's barcode when the page showed none.
         f.capture && !stale && !readonly && col(t(D.captureStatus(f, s.foods, s.settings), "label", "muted"),
           !f.capture.skip && row("", f.capture.food.source === "web_search" && !f.capture.food.code &&
@@ -540,7 +545,7 @@ const Ahaarly = (() => {
       mealControl && node("cardMeal", { meal, action: busy ? null : open("cardMeal", { message: index }) }),
       items.map((item, i) => [(i > 0 || mealControl) && rule(), item]),
       rule(),
-      row("between proposal-total", t("Total", "titleSmall"), t(number(sum(proposal.foods, "kcal")) + " kcal", "large")),
+      row("between proposal-total", t("This meal", "titleSmall"), t(number(sum(proposal.foods, "kcal")) + " kcal", "large")),
       readonly ? t("Replaced by the proposal below", "label", "muted") : [
         stale && t("This entry changed since Claude proposed this", "label", "warning"),
         row("proposal-actions", button(edits ? "Review changes" : "Review and save", busy || stale ? null : open("review", { source: "chat", message: index })),

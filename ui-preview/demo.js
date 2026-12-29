@@ -63,6 +63,12 @@ const PreviewDemo = (() => {
   const addDate = (date, offset) => { const day = new Date(date + "T12:00:00Z"); day.setUTCDate(day.getUTCDate() + offset); return day.toISOString().slice(0, 10); };
   const number = value => new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value || 0);
   const portion = food => food.amount + " " + food.unit;
+  // DX-20: the proposal card says what is there in words and leaves out what is zero.
+  const shownMacros = f => [["p", "protein"], ["c", "carbs"], ["f", "fat"], ["fiber", "fiber"]]
+    .filter(([key]) => number(f[key]) !== "0").map(([key, name]) => number(f[key]) + " g " + name).join(" \u00b7 ");
+  // DX-20: already in My Foods, by link or by the same name, brand and size.
+  const inMyFoods = (food, foods) => food.source === "my_food" || foods.some(f => f.id != null && f.id === food.myFoodId ||
+    ["name", "brand", "size"].every(key => (f[key] || "").trim().toLowerCase() === (food[key] || "").trim().toLowerCase()));
   const macros = f => "P " + number(f.p) + " g   C " + number(f.c) + " g   F " + number(f.f) + " g   Fi " + number(f.fiber) + " g";
   const sum = (rows, key) => rows.reduce((total, row) => total + Number(row[key] || 0), 0);
   const entry = (id, food) => ({ ...food, id, synced: true });
@@ -1141,7 +1147,7 @@ const PreviewDemo = (() => {
     return { text: "Not sent yet", action: "Send now" };
   };
   return { captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
+    number, portion, macros, shownMacros, inMyFoods, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages };
 })();
 
