@@ -277,7 +277,8 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
 
   A new screen adds its row before it is built. *(test: the preview has a fixture for each cell
   that is not Local or -, LK-25)*
-- UC-28 **Offline is said once, calmly.** When the phone has had no working connection for 2
+- UC-28 **Offline is said once, calmly** (built 2026-12-29). No connection means Android offers no
+  network with internet; a network that is only slow goes by CL-26 instead. When that has lasted 2
   seconds, one line sits above the composer in `labelMedium` `muted` with the info glyph: "No
   connection. Plain entries, saved foods and drinks still work." It leaves by itself when the
   connection returns. Sending a message that needs AI while offline fails at once with the
