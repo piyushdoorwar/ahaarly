@@ -315,12 +315,15 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   Daily targets are whole numbers in the same field and digits. A barcode and a birth year are
   digits, not amounts, and keep the plain digit keypad.
   *(test: "0,5", "0.5", "०.५", "1,234.5", "-2", "1.2.3"; every numeric field in `ui/` uses it)*
-- UC-32 **Same thing, same place on every list.** A list row reads, from the start: picture or
+- UC-32 **Same thing, same place on every list** (built 2026-12-29). A list row reads, from the start: picture or
   tile, name (two lines, then ellipsis), detail line, and at the end the figure, then the
   three-dot button. Item actions open the shared action sheet titled with the item. Long-press
-  opens the same sheet. No action exists only behind a swipe or a long-press. *(test: Food log,
+  opens the same sheet. No action exists only behind a swipe or a long-press.
+  My Foods rows offer Edit and Delete. A drink card in View drinks keeps its Edit and Delete in
+  sight (DH-40), and a request history row has no actions, so neither needs the button. *(test: Food log,
   My Foods, View drinks, chat list and request history rows use the shared row order)*
-- UC-33 **The rules are checked by the build, not by memory.** The tests above run in CI with the
+- UC-33 **The rules are checked by the build, not by memory** (built 2026-12-29, `UiConventionsTest`
+  and `ui-preview/ui-conventions.test.js`). The tests above run in CI with the
   existing scans (UC-09, LK-36, LK-55, LK-57). A screen that must break a rule says so in the
   spec that owns it.
 - UC-23..UC-33 Terms impact: none; copy, layout and interaction only. Architecture impact

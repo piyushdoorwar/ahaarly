@@ -40,6 +40,17 @@ test("UC-29 no Yes, No or Submit button, and no failure that says failed or Some
   }
 });
 
+test("UC-32 a list row ends with its three-dot button, whose sheet is titled with the item", () => {
+  const s = V.seed(), ui = view("foods", "working"), rows = flat(V.page(s, ui)).filter(n => n.type === "food");
+  assert.ok(rows.length);
+  for (const row of rows) {
+    const sheet = V.overlay(s, { ...ui, modal: { id: row.options[1], data: row.options[2], draft: {} } });
+    assert.deepEqual([sheet.kind, sheet.title, ...sheet.children.map(n => n.label)], ["sheet", row.label, "Edit", "Delete"]);
+  }
+  const log = flat(V.page(s, view("foodLog", "working"))).filter(n => n.type === "logEntry");
+  assert.ok(log.length && log.every(n => n.menu));
+});
+
 test("UC-25 a dialog asks one question: forms, lists and item actions are sheets", () => {
   const source = require("node:fs").readFileSync(require.resolve("./views.js"), "utf8");
   assert.ok(!source.includes('"context"'), "no floating menu");

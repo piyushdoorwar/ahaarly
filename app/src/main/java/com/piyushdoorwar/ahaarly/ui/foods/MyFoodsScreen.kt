@@ -17,6 +17,7 @@ import com.piyushdoorwar.ahaarly.ui.components.LocalHeaderIconColor
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.piyushdoorwar.ahaarly.ui.components.motionSurfaceFocused
@@ -296,7 +298,9 @@ fun MyFoodsScreen(
                     else Text(noFoodMatch(query), color = colors.muted)
                 }
                 items(visible, key = { it.id }) { ref ->
-                    Box(listRowMotion().growsIntoPage("food:" + ref.id)) { SavedFoodRow(ref.food, Modifier.takesFocusBack(ref.id, pageReturn)) { pageReturn.opener = ref.id; selectedId = ref.id } } // LK-69, LK-75
+                    Box(listRowMotion().growsIntoPage("food:" + ref.id)) { SavedFoodRow(ref.food, Modifier.takesFocusBack(ref.id, pageReturn), enabled = !editorBusy,
+                        onEdit = { pageReturn.opener = ref.id; selectedId = ref.id; edit = true }, onDelete = { vm.requestDeletion(ref) }) {
+                        pageReturn.opener = ref.id; selectedId = ref.id } } // LK-69, LK-75
                 }
             }
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
@@ -478,26 +482,30 @@ fun MyFoodsScreen(
     }
 }
 
+/** UC-32: tile, name, detail, then the figure and the three-dot button, as on every list; a long press opens the same sheet. */
 @Composable
-private fun SavedFoodRow(food: MyFood, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun SavedFoodRow(food: MyFood, modifier: Modifier = Modifier, enabled: Boolean, onEdit: () -> Unit, onDelete: () -> Unit, onClick: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val type = MaterialTheme.typography
     val product = listOfNotNull(food.brand, food.size).filter(String::isNotBlank).joinToString(", ")
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Surface(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).pressFeel(interaction), // LK-64
-        shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.border),
-        interactionSource = interaction) {
-        Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
+    var options by remember { mutableStateOf(false) }
+    Surface(modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).pressFeel(interaction), // LK-64
+        shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
+        Row(Modifier.combinedClickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), role = Role.Button,
+            onLongClickLabel = "Show food options", onLongClick = { options = true }, onClick = onClick)
+            .padding(start = AhaarlySpacing.m, top = AhaarlySpacing.xs, bottom = AhaarlySpacing.xs), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
             verticalAlignment = Alignment.CenterVertically) {
             FoodInitialTile(food.name.orEmpty())
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
-                Text(food.name.orEmpty(), style = type.titleMedium)
+            Column(Modifier.weight(1f).padding(vertical = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
+                Text(food.name.orEmpty(), style = type.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (product.isNotEmpty()) Text(product, style = type.labelMedium, color = colors.muted)
                 // BK-20, BK-21: a food that fails today's save rules is shown, not hidden or deleted.
                 val missing = food.issues()
                 if (missing.isNotEmpty()) Text("Needs review: ${missing.joinToString(", ")}", style = type.labelMedium,
                     color = colors.warning)
             }
+            FoodLabelInsights(food, compact = true)
             Column(Modifier.widthIn(max = 112.dp), horizontalAlignment = Alignment.End) {
                 food.nutrients["kcal"]?.let {
                     Text("${displayAmount(it, "kcal")} kcal", style = type.labelLarge.copy(fontFeatureSettings = "tnum"),
@@ -506,8 +514,12 @@ private fun SavedFoodRow(food: MyFood, modifier: Modifier = Modifier, onClick: (
                 if (food.serving.isNotBlank()) Text(food.serving, style = type.labelMedium,
                     color = colors.muted, textAlign = TextAlign.End)
             }
-            FoodLabelInsights(food, compact = true)
+            com.piyushdoorwar.ahaarly.ui.components.HeaderIcon(AppIcons.more, "Options for ${food.name.orEmpty()}", enabled = enabled) { options = true }
         }
+    }
+    if (options) ActionSheet(onDismiss = { options = false }, title = food.name.orEmpty()) {
+        ActionSheetRow("Edit", icon = AppIcons.edit, enabled = enabled) { options = false; onEdit() }
+        ActionSheetRow("Delete", icon = AppIcons.delete, danger = true, enabled = enabled) { options = false; onDelete() }
     }
 }
 

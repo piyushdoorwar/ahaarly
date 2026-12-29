@@ -460,7 +460,8 @@ const Ahaarly = (() => {
   }
   const foodRow = (f, action, settings) => node("food", { label: f.name, insight:insightAccess(settings,f,"saved",true),
     detail: missingCore(f).length ? "Needs review: " + missingCore(f).join(", ") : savedFoodDetail(f),
-    value: f.kcal == null ? "" : foodAmount.format(f.kcal) + " kcal", portion: serving(f), action, rowId: "food:" + f.id });
+    value: f.kcal == null ? "" : foodAmount.format(f.kcal) + " kcal", portion: serving(f), action, rowId: "food:" + f.id,
+    options: action?.[0] === "go" && open("savedFoodOptions", { id: f.id }) });
   const folded = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   function recoveryFeedback(kind, busy) {
     const labels = {
@@ -2170,6 +2171,12 @@ const Ahaarly = (() => {
         ], "sheet");
       }
       // LK-100: + offers both ways to add; Barcode keeps its own header button.
+      // UC-32: a saved food's own actions, from its row.
+      case "savedFoodOptions": {
+        const food = s.foods.find(f => f.id === data.id);
+        return food && modal(food.name, [sheetAction("Edit", ui.busy ? null : open("foodEditor", { id: food.id }, true), "edit"),
+          sheetAction("Delete", ui.busy ? null : open("deleteSaved", { id: food.id }, true), "delete", { danger: true })], "sheet");
+      }
       case "discoverCatalog": return modal("Discover catalog", [t("Search approved products.", "bodyMedium", "muted"),
         field("Product, brand or barcode", "query", draft.query || "", "text"), button("Search catalog", ["form", "asked", draft.query || ""], "text"),
         catalogSearch(ui, draft)], "sheet");

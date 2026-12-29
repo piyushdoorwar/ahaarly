@@ -67,4 +67,15 @@ class UiConventionsTest {
             .mapNotNull { line -> (buttons.find(line) ?: sentences.find(line))?.let { "${file.name}: ${it.value}" } } }.toList()
         assertEquals(emptyList<String>(), found)
     }
+
+    @Test fun `UC-32 list rows end with the three-dot button, and a long press opens the same sheet`() {
+        mapOf("FoodLogScreen.kt" to "private fun LogEntryRow(", "MyFoodsScreen.kt" to "private fun SavedFoodRow(", "ChatMenu.kt" to "fun ChatMenu(").forEach { (file, start) ->
+            val row = sources.getValue(file).substringAfter(start)
+            val press = row.indexOf("onLongClick = {")
+            val more = row.indexOf("AppIcons.more")
+            val sheet = row.indexOf("ActionSheet(")
+            assertTrue(file, press in 0 until more && more < sheet)
+            assertTrue(file, "Options for $" in row)
+        }
+    }
 }

@@ -1058,7 +1058,11 @@ function block(d) {
       add(el("span", "saved-food-copy"), [el("strong", "title", d.label), d.detail && el("small", "", d.detail)]),
       add(el("span", "saved-food-amount"), [d.value && el("strong", "", d.value), d.portion && el("small", "", d.portion)])
       ]);
-      return enterRow(d.insight?add(el("div","saved-food-insight-row"),[primary,block(d.insight)]):primary, d.rowId);
+      if (!d.options) return enterRow(d.insight?add(el("div","saved-food-insight-row"),[primary,block(d.insight)]):primary, d.rowId);
+      // UC-32: the three-dot button ends the row, and a long press opens the same sheet.
+      primary.addEventListener("contextmenu", event => { event.preventDefault(); dispatch(d.options); });
+      return enterRow(add(el("div","saved-food-insight-row"),[primary,d.insight&&block(d.insight),
+        act("icon-button", "Options for " + d.label, d.options, [labelIcon("more")])]), d.rowId);
     }
     case "macroLegend": {
       const swatch = el("span", "macro-swatch");

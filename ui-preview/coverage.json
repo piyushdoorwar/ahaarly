@@ -169,6 +169,7 @@
       "deleteChat",
       "addFoodOptions",
       "discoverCatalog",
+      "savedFoodOptions",
       "planOptions",
       "planItem",
       "clearPlan",
