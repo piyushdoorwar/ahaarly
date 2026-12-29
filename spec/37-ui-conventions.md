@@ -14,6 +14,9 @@ older one is edited to match.
 Terms impact: none. These are layout and interaction rules; no data flow, AI output or
 third-party service changes.
 
+[48 Design consistency](48-design-consistency.md) adds rules on alignment, headers, buttons, the
+delete icon, loading, errors and spacing (DX-01..DX-09).
+
 ## Page actions
 
 - UC-01 **Page-level actions live in the header.** Refresh, add, settings and the overflow

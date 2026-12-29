@@ -3858,3 +3858,13 @@ the operator can overrule. "Matches the build" means the code already does it.
   log shown too early) and ON-04 (the Terms step moved on ticking).
 - Default chosen for DH-53: the saved "250 mL preference" is the ST-20 glass size.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-29 Design consistency spec (48) from the first user-testing run
+
+- The operator asked for a critical design review written into the spec, with app-wide rules
+  rather than one-off fixes, and no code yet.
+- Decided by the operator: one bin icon for delete (DX-04), the compact proposal card
+  (DX-20), a theme choice (DX-40) and the reminder chime (DX-41).
+- Everything else in spec 48 is the agent's proposed default, kept Draft until the operator
+  reviews it. Older requirements it would change stay as written until then.
+- Terms impact: none now. Architecture impact (ARCH-01): none.

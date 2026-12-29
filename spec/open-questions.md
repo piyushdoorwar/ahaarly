@@ -6,6 +6,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| FL-Q2 | The Food log shows one day with no date control (FL-02); in user testing the only way to yesterday (Dashboard, Last 7 days, a bar) was not found. Add previous and next day arrows and a date picker? | Yes, arrows beside the date and tap the date to pick | 26 FL-02, FL-04 |
 | QR-Q1 | Which phone is the low-end reference for the speed numbers? | The cheapest Android 14 phone you can borrow or buy; its model goes in QR-17 | 47 QR-17 |
 | FS-Q4 | LT-12's card says "about 1 credit". A search costs 1 credit plus its tokens. Keep the words? | Keep until the spec 46 measurement; if the measured action averages above 1.5 credits, say the measured figure | 15 LT-12, 46 |
 | CM-Q1 | GST and reverse charge on Anthropic's invoice, and whether Play's fee is on the tax-inclusive price (for the CA, with HA-Q1) | The worse case (46 CM-11) | 46, 24 HA-Q1 |

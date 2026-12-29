@@ -81,6 +81,7 @@ its row in the index below; a release review checks that every status matches th
 | 45 | [45-allergen-warnings.md](45-allergen-warnings.md) | Allergen warnings from fixed word lists on the barcode result, review table and saved food; never says a food is safe | Built 2026-12-22 (AW-01..AW-23), device acceptance, live prompt check pending, Terms wording approved 2026-12-23; lawyer review before open testing |
 | 46 | [46-ai-cost-measurement.md](46-ai-cost-measurement.md) | Repeatable cost per AI action on invented data, margin per credit pack, pass or fail before the Play products exist | Approved 2026-12-22, harness built, not run (CM-01..CM-16); blocks operator step B3 |
 | 47 | [47-gap-review.md](47-gap-review.md) | Gap review: what can be changed, undone or removed; clock, storage, damaged data, field limits, long histories and speed budgets; build order for the round | Approved 2026-12-25 (QR-01..QR-17); QR-02 and QR-03 built 2026-12-26, phone check pending; the rest not built |
+| 48 | [48-design-consistency.md](48-design-consistency.md) | App-wide consistency rules, screen redesigns, theme and reminder chime, from user testing | Drafted 2026-12-29; DX-04, DX-20, DX-40, DX-41 approved, the rest Draft for operator review; none built |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [operator-checklist.md](operator-checklist.md) | Operator-only setup and decisions | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |

@@ -8,6 +8,9 @@ All values live in `ui/theme/` as tokens. Composables use tokens only.
 Use the [local UI preview](ui-preview/README.md) to try Android screens and flows
 before implementing changes in Compose.
 
+[Spec 48](spec/48-design-consistency.md) holds app-wide consistency rules and redesigns found in
+user testing. Those still marked Draft or not built do not describe the app yet.
+
 ## Colour tokens
 
 | Token | Light | Dark | Use |
