@@ -134,3 +134,8 @@ scale, never delays a tap, and is still when "Remove animations" is on.
   FL-Q2 in [open questions](open-questions.md).
 - Tab changes looked like hard cuts in the emulator recording, though LK-62 asks for a fade
   through. Check on a phone; if it cuts, that is a bug against LK-62, not a new rule.
+- "Lunch 600 kcal", a chat starter, sat in the composer as typed text on first arrival at Chat,
+  with the cursor before it. It may be a stray tap by the tester. Reproduce: a starter should
+  fill the composer only on a tap and leave the cursor at the end.
+- **Discover catalog** took about 2 seconds to open. Time it on a phone before specifying.
+
