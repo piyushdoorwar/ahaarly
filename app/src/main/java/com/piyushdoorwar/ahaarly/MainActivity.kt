@@ -536,7 +536,7 @@ class MainActivity : ComponentActivity() {
                             .collectAsStateWithLifecycle()
                         val backToLog: (() -> Unit)? = returnChat?.let { original ->
                             {
-                                if (day.action.value.busy) messages.show(com.piyushdoorwar.ahaarly.ui.components.WAIT_FOR_REPLY)
+                                if (day.action.value.busy) (application as AhaarlyApp).container.messages.show(com.piyushdoorwar.ahaarly.ui.components.WAIT_FOR_REPLY)
                                 else {
                                     day.openChat(original)
                                     nav.popFrom(entry)
