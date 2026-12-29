@@ -502,7 +502,7 @@ test("DH-52 the bottle field takes a comma, and half of it", options, async t =>
   assert.ok(Math.abs(await fluids() - before - 350.5) <= 1);
 });
 
-test("UC-31 the drink amount is selected on focus and shows a decimal keypad", { ...options, todo: "UC-31 is approved, not built" }, async t => {
+test("UC-31 the drink amount is selected on focus and shows a decimal keypad", options, async t => {
   const { page, app, button, tab } = await open(t);
   await tab("Dashboard");
   await button("Add drink").click();

@@ -291,5 +291,6 @@ class NavigationSmokeTest {
     }
 
     /** QR-11: no file or network work of ours ran on the main thread while these flows ran. */
-    @After fun nothingOfOursBlockedTheMainThread() = assertEquals(emptySet<String>(), MainThreadCheck.found)
+    @After fun nothingOfOursBlockedTheMainThread() =
+        assertEquals(emptyList<String>(), MainThreadCheck.found.filterNot { " smoke." in it }) // The tests' own set-up doesn't count.
 }

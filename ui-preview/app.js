@@ -393,7 +393,13 @@ function fieldControl(d) {
   }
   if (d.input !== "file") input.value = d.value ?? "";
   // UC-31: an amount is selected on focus, so typing replaces it.
-  if (["decimal", "numeric"].includes(d.input) && !d.body) input.addEventListener("focus", () => setTimeout(() => input.select()));
+  if (["decimal", "numeric"].includes(d.input) && !d.body) {
+    // The click that brought the focus would put the cursor back, so it selects once more.
+    let focusing = false;
+    input.addEventListener("focus", () => { focusing = true; setTimeout(() => input.select()); });
+    input.addEventListener("click", () => { if (focusing) input.select(); focusing = false; });
+    input.addEventListener("input", () => { focusing = false; });
+  }
   if (["text", "textarea"].includes(d.input)) limitText(input, V.textLimit(d.label), label);
   if (d.body) bodyFieldBehaviour(label, input, d);
   if (d.disabled || ui.busy?.operation==="profileSave") input.disabled = true;
