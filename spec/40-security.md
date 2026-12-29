@@ -151,11 +151,14 @@ chat renderer read against this spec and Android's security guidance. Defaults a
   pin would lock every user out until they updated. The session token is what protects an
   account, and it is revocable (GA-13). *(test: no cleartext and no user-installed trust in the
   merged network configuration)*
-- SEC-20 **Known holes fail the build** (not built). CI checks the Gradle, NuGet and npm
+- SEC-20 **Known holes fail the build** (built 2026-12-29). CI checks the Gradle, NuGet and npm
   dependencies of a push against a public advisory list and fails on a known high or critical
   vulnerability in something that ships. An exception is one line with a reason and an end date
-  of at most 30 days (**Default**). The tool is chosen from its official documentation when this
-  is built. *(test: a fixture with a known vulnerable version fails; an expired exception
+  of at most 30 days (**Default**), in `.github/dependency-exceptions.txt`. The list is
+  [OSV.dev](https://google.github.io/osv.dev/post-v1-querybatch/), which gathers the GitHub, NuGet,
+  npm and Maven advisories; `scripts/check_dependencies.py` sends it the names and versions of
+  what ships, nothing else, and an answer it can't get fails the step. Test and build tools are
+  left out because they never reach a phone or the server. *(test: a fixture with a known vulnerable version fails; an expired exception
   fails)*
 - SEC-21 **The deeper pass has a date and a list.** SEC-12's pass is done before the open beta
   (M10c), not only before production, because that is when strangers arrive. It covers: the
