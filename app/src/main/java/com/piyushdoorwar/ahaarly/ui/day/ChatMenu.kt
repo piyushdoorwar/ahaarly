@@ -245,7 +245,8 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                                 options = false
                                 renaming = chat
                             })
-                            DropdownMenuItem(text = { Text("Delete chat", color = colors.danger) }, enabled = !action.busy, onClick = {
+                            DropdownMenuItem(text = { Text("Delete chat", color = colors.danger) },
+                                leadingIcon = { Icon(painterResource(AppIcons.delete), null, tint = colors.danger) }, enabled = !action.busy, onClick = {
                                 renameFocus.capture(rowFocus, drawerFallback)
                                 options = false
                                 deletable = null

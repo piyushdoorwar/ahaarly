@@ -687,7 +687,8 @@ fun FoodEditor(
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(modifier = Modifier.dialogWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Text(if (creating) "Enter food manually" else "Edit item", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                com.piyushdoorwar.ahaarly.ui.components.EditorTitle(if (creating) "Enter food manually" else "Edit item", row.name, onRemove,
+                    enabled = !busy && canSubmit, disabledReason = actionReason, style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     OutlinedTextField(name, { name = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
@@ -752,9 +753,6 @@ fun FoodEditor(
                         )
                     }
                     TextButton(enabled = !busy, onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }
-                    if (onRemove != null) TextButton(enabled = !busy && canSubmit,
-                        modifier = Modifier.semantics { if (busy || !canSubmit) actionReason?.let { stateDescription = it } },
-                        onClick = onRemove) { Text("Remove item", color = MaterialTheme.colorScheme.error) }
                 }
                 if (!busy && saveError != null) Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (actionReason != null && actionReason != saveError)

@@ -21,7 +21,7 @@ Terms impact: none unless a requirement says so. Architecture impact (ARCH-01): 
   Outlined: another action of equal weight. Text: leave or put off (Cancel, Not now, Back).
   In sheets and editors the filled button is full width and pinned at the bottom. No bare
   text link stands alone as an action in the middle of a page.
-- DX-04 **One delete icon (Approved).** Deleting or removing one thing is always the same bin
+- DX-04 **One delete icon (Approved; built 2026-12-29, phone check pending).** Deleting or removing one thing is always the same bin
   icon in `danger`, in the header of its editor or at the end of its row, with a spoken label
   naming the thing. In an action sheet it is the last row, with the bin and the word. "Remove"
   takes something out of a log or card; "Delete" destroys it. What asks first and what offers

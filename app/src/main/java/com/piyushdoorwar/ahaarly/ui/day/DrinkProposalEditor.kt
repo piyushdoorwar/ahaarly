@@ -77,7 +77,10 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
     }
     val removeReason = if (busy || !canSubmit) reason else null
     AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() }, title = { Text("Edit ${row.label}") },
+        onDismissRequest = { if (!busy) onDismiss() }, title = {
+            com.piyushdoorwar.ahaarly.ui.components.EditorTitle("Edit ${row.label}", row.label, onRemove.takeIf { !emptyVolume },
+                enabled = !busy && canSubmit, disabledReason = removeReason)
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") }, enabled = !busy, singleLine = true,
@@ -90,9 +93,6 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
                     com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time", time, { time = it }, enabled = !busy,
                         isError = validation.issue == DrinkProposalIssue.TIME || validation.issue == DrinkProposalIssue.FUTURE)
                 } else Text("The drink uses the linked food entry's date and time.")
-                if (!emptyVolume) TextButton(enabled = !busy && canSubmit,
-                    modifier = Modifier.semantics { if (removeReason != null) stateDescription = removeReason },
-                    onClick = onRemove) { Text(if (busy && progress?.startsWith("Removing") == true) progress else "Remove drink") }
                 if (!busy && saveError != null) Text(saveError, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
                 if (reason != null && reason != saveError) Text(reason, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }

@@ -128,7 +128,8 @@ test("MP-76 an item is edited by hand: amount scales every nutrient, the portion
  assert.equal(nodes({children:busy.preBody}).find(n=>n.type==="planItem").action,null);
  const dialog=V.overlay(state,{modal:{id:"planItem",data:{slot:"lunch",index:0},draft:{}}});
  const all=nodes(dialog).map(n=>n.text||n.label).filter(Boolean);
- assert.ok(all.includes("Remove item")&&all.includes("Save")&&all.includes("Amount"));
+ assert.deepEqual(dialog.bin.action.slice(0,2),["planItemRemove","lunch"]);
+ assert.ok(!all.includes("Remove item")&&all.includes("Save")&&all.includes("Amount"));
 });
 
 test("MP-77 undo restores one level after a Claude change or a hand edit, and Clear drops it",()=>{

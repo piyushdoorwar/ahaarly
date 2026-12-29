@@ -1305,6 +1305,8 @@ function overlayLayer(overlay, id) {
   } else if (overlay.kind !== "drawer") {
     add(dialog, [add(el("header", "dialog-header"), [
       overlay.title && el("h2", "", overlay.title),
+      // DX-04: the one bin takes away what this sheet edits.
+      overlay.bin && add(el("span", "header-bin"), [block({ type: "icon", name: "delete", label: overlay.bin.label, action: overlay.bin.action, tone: "danger", tooltip: true })]),
       overlay.kind !== "alert" && !overlay.noClose && act("icon-button", "Close", id === "review" && ui.modal?.pending ? null : ["close"], [labelIcon("close")])
     ])]);
   }

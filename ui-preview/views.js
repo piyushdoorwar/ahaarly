@@ -2104,7 +2104,7 @@ const Ahaarly = (() => {
         const selected = s.chats.find(c => c.id === data.id);
         return modal("Options for " + (selected?.title || "chat"), [
           button("Rename", ["renameFromMenu", data.id], "text"),
-          button("Delete chat", ui.busy ? null : open("deleteChat", { id: data.id }, true), "danger")
+          { ...button("Delete chat", ui.busy ? null : open("deleteChat", { id: data.id }, true), "danger"), name: "delete" }
         ], "context", { position: data.position });
       }
       // LK-100: + offers both ways to add; Barcode keeps its own header button.
@@ -2256,9 +2256,8 @@ const Ahaarly = (() => {
           row("split", field("Meal", "meal", f.meal, "select", meals), field("Time", "time", f.time, "time")),
           nutrientFields(f), draft.more && nutrientFields(f, true),
           button(draft.more ? "Hide extra nutrients" : "More nutrients", ["formToggle", "more"], "text"),
-          data.proposal && button("Remove item", ["removeProposalItem", data.index], "danger"),
           node("entryEditFooter", { label: "Apply", reason: source ? D.entryEditReason(f) : "This entry changed. Close and reopen it." })
-        ], "sheet");
+        ], "sheet", { bin: data.proposal && source && { label: "Remove " + source.name, action: ["removeProposalItem", data.index] } });
       }
       case "pickFood": {
         const query = (draft.query || "").toLowerCase();
@@ -2283,7 +2282,7 @@ const Ahaarly = (() => {
           food.source !== "my_food" && sheetAction("Save to My Foods", ["saveEntryFood", food.id]),
           origin && sheetAction("Open in chat", ["selectChat", origin.chat, origin.index]),
           // Destructive action last, in danger colour, as in the app's entry sheet.
-          sheetAction("Remove", ui.busy ? null : ["deleteLog", food.id], "", { danger: true })
+          sheetAction("Remove", ui.busy ? null : ["deleteLog", food.id], "delete", { danger: true })
         ], "sheet");
       }
       // SK-20: chat still asks before it removes an entry.
@@ -2322,12 +2321,10 @@ const Ahaarly = (() => {
             original?.foodEntryId ? t("The drink uses the linked food entry’s date and time.", "bodyMedium", "muted") : [
               input("Food day", "date", "date"), input("Time", "time", "time")
             ],
-            button(busy && selectedModal.pending === "remove" ? "Removing drink…" : "Remove drink",
-              !busy && current ? ["applyDrinkProposal", "remove"] : null, "text"),
             selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
             t("Changes update the proposal only. Review and save to log it.", "bodyMedium", "muted"),
             node("drinkProposalFooter", {reason, field:validation.field, busy, label:busy && selectedModal.pending === "apply" ? "Applying changes…" : "Apply"})
-          ]);
+          ], "alert", { bin: { label: "Remove " + (original?.name || "drink"), action: !busy && current ? ["applyDrinkProposal", "remove"] : null } });
         }
         const glass=D.glassSize(s.settings),glassLabel=glass+" mL";
         const newDate = draft.date ?? data.date ?? s.date;
@@ -2446,7 +2443,7 @@ const Ahaarly = (() => {
         return modal("Barcode " + food.code, [
           sheetAction("Re-check catalog", ui.busy ? null : ["recheckBarcode", food.id]),
           sheetAction("Change barcode", open("scanner", { origin: "foods", changeId: food.id }, true)),
-          sheetAction("Remove barcode", ["removeFoodBarcode", food.id], "", { danger: true })
+          sheetAction("Remove barcode", ["removeFoodBarcode", food.id], "delete", { danger: true })
         ], "sheet");
       }
       case "scanner": return modal("Scan barcode", [
@@ -2568,8 +2565,9 @@ const Ahaarly = (() => {
           t("Amount", "label", "muted"),
           node("structured", { className: "row wrap" }, D.planScales.map(v => chip(D.planScaleLabel(v), ["form", "amount", v], v === scale))),
           t(number(item.kcal * scale) + " kcal · " + number(item.p * scale) + " g protein", "bodyMedium"),
-          row("end", button("Remove item", ["planItemRemove", data.slot, data.index], "text"), button("Cancel", ["close"], "text"),
-            button("Save", ["planItemSave", data.slot, data.index], "primary"))]);
+          row("end", button("Cancel", ["close"], "text"),
+            button("Save", ["planItemSave", data.slot, data.index], "primary"))],
+          "alert", { bin: { label: "Remove " + item.name, action: ["planItemRemove", data.slot, data.index] } });
       }
       case "clearPlan": return modal("Clear your meal plan?", [t("This empties every meal in the plan. Food you already logged stays. It can't be undone."),
         row("end", button("Keep plan", ["close"], "text"), button("Clear plan", ["planClear"], "danger"))]);

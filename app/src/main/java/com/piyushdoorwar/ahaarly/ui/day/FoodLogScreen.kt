@@ -456,7 +456,7 @@ private fun LogEntryRow(
                 ActionSheetRow("Log again", onClick = select(onLogAgain))
                 if (entry.source != "my_food") ActionSheetRow("Save to My Foods", onClick = select(onSaveFood))
                 if (onOpenChat != null) ActionSheetRow("Open in chat", onClick = select(onOpenChat))
-                ActionSheetRow("Remove", danger = true, onClick = select(onRemove))
+                ActionSheetRow("Remove", icon = AppIcons.delete, danger = true, onClick = select(onRemove))
             }
         }
         if (retryable || writing || entry.sync_error == "Health Connect permission not granted") {
