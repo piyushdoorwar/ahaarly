@@ -874,6 +874,19 @@ class RepositoryReliabilityTest {
         assertEquals("dismissed", dao.action("web_search:$first")?.state)
     }
 
+    @Test fun `FR-07 the unanswered message stays until the corrected one is stored, and only it goes`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val failed = chat.startTurn("day:$date", date, "Invented puffs, 20 g", emptyList(), now)
+        chat.stopTurn(failed, "")
+        val corrected = chat.startTurn("day:$date", date, "Invented puffs, 30 g", emptyList(), now.plusMinutes(1))
+        assertEquals("Invented puffs, 20 g", dao.message(failed)?.text)
+        chat.discardUnanswered("day:$date", failed)
+        assertNull(dao.message(failed))
+        assertEquals("Invented puffs, 30 g", dao.message(corrected)?.text)
+    }
+
     private fun recentDrink(): DrinkEntry {
         val instant = Instant.now().minusSeconds(60)
         return DrinkEntry("00000000-0000-4000-8000-000000000009",

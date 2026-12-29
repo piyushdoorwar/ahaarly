@@ -325,6 +325,7 @@ fun DayScreen(
         else -> day.format(dateLabel)
     }
     val draft = drafts[chat.id] ?: ChatDraft()
+    val editMessage = rememberMessageEdit(chat.id, draft, composerFocus, vm::editMessage)
     val pendingSend = action.pendingSend?.takeIf { it.visibleIn(chat.id, messages.map(ChatMessage::id)) }
     var reporting by remember(chat.id) { mutableStateOf<ReportTarget?>(null) }
     reporting?.let { target -> ReplyReportSheet(target, vm.reportAppVersion, onDismiss = { reporting = null }, submit = { vm.submitReport(target.messageId, it) }) }
@@ -685,19 +686,18 @@ fun DayScreen(
                                     ActivityStatusLine(requireNotNull(message.localDoneLine()), ActivityStatus.DONE,
                                         style = MaterialTheme.typography.labelMedium)
                                 } else if (!message.isQuickReply() || message.isLocalProposalReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction,
-                                    entering = message.role == "user" && entrances.claim(message.id, message.created_at))
+                                    entering = message.role == "user" && entrances.claim(message.id, message.created_at),
+                                    onEdit = if (action.busy) null else ({ editMessage(message.id) }))
                                 if (message.isLocalHelp()) {
                                     TextButton(onClick = openAiSetup) { Text("View credits") }
                                     val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
-                                    if (prior?.text != null) TextButton(enabled = draft.text.isBlank() && draft.photos.isEmpty(), onClick = {
-                                        vm.type(prior.text.orEmpty()); composerFocus.requestFocus(); keyboard?.show()
-                                    }) { Text("Edit and send again") }
+                                    if (prior?.text != null) TextButton(enabled = !action.busy, onClick = { editMessage(prior.id) }) { Text("Edit and send again") }
                                 }
                             }
                             if (message.awaiting_reply && action.turnId != message.id) {
                                 FailedReply(message.reply_failure, !action.busy, openAiSetup,
                                     onRetry = { followLatest = true; vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
-                                    detail = failureDetails[message.id],
+                                    onEdit = { editMessage(message.id) }, detail = failureDetails[message.id],
                                     stoppedText = messageActions.firstNotNullOfOrNull { it.stoppedText() })
                             }
                             val summary = (saved + edits).takeIf { message.text == null && it.isNotEmpty() }

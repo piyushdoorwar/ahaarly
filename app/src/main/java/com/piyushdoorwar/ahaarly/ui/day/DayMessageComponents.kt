@@ -233,6 +233,7 @@ internal fun MessageBubble(
     showTime: Boolean = true,
     onReport: (() -> Unit)? = null,
     entering: Boolean = false,
+    onEdit: (() -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     val photos = message.imagePaths().map(photoFile)
@@ -243,7 +244,9 @@ internal fun MessageBubble(
     viewing?.let { PhotoViewer(available, it, thumbnails[available.getOrNull(it)]) { viewing = null } }
     if (message.role == "user") {
         // LK-66: a sent message enters from just below, with its photos, as the composer clears.
-        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth().turnEnter(entering), Alignment.End, showTime = showTime) {
+        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth().turnEnter(entering), Alignment.End, showTime = showTime,
+            // A photo-only message whose photos are gone has nothing left to edit.
+            onEdit = onEdit.takeIf { !message.text.isNullOrBlank() || available.isNotEmpty() }) {
             Box(Modifier.fillMaxWidth(0.85f), contentAlignment = Alignment.CenterEnd) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink) {
                     Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -300,6 +303,7 @@ internal fun FailedReply(
     openAiSetup: () -> Unit,
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
+    onEdit: () -> Unit,
     detail: String? = null,
     stoppedText: String? = null,
 ) {
@@ -317,6 +321,8 @@ internal fun FailedReply(
         detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             if (ReplyFailure.canRetry(reason)) TextButton(enabled = enabled, onClick = onRetry) { Text("Retry") }
+            // FR-07: the message goes back to the composer and leaves the chat only when the new one is sent.
+            TextButton(enabled = enabled, onClick = onEdit) { Text("Edit") }
             TextButton(enabled = enabled, onClick = { confirmDiscard = true }) { Text("Discard") }
             if (ReplyFailure.needsCredits(reason)) TextButton(enabled = enabled, onClick = openAiSetup) { Text("Redeem voucher") }
         }

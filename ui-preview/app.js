@@ -1251,7 +1251,7 @@ function composer(d) {
     else send.removeAttribute("aria-describedby");
   };
   update();
-  field.addEventListener("input", () => { ui.composer = field.value; update(); });
+  field.addEventListener("input", () => { ui.composer = field.value; if (!field.value.trim() && !d.photos.length) ui.replaces = null; update(); });
   field.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!send.disabled) dispatch(["send"]); } });
   const capacity = V.attachmentCapacity(d.photos.length+(d.remainingPhotos||[]).length, !d.editor, !d.disabled);
   const attachment = act("icon-button", d.editor ? "Attach photo" : "Add attachment",
@@ -2159,6 +2159,7 @@ function send(answer) {
     // LT-16: a new message while the search card waits counts as Not now.
     if (earlier.webSearch?.state === "ready") earlier.webSearch.state = "dismissed";
   }
+  if (!answer) removeReplaced(messages);
   messages.push(message);
   resumeDayFollow();
   if (ui.page === "foodChat") {
@@ -2166,6 +2167,22 @@ function send(answer) {
     return;
   }
   reply(day(), message);
+}
+// FR-07: the corrected message is sent, so the unanswered one it replaces goes; an answered one never does.
+function removeReplaced(messages) {
+  const index = messages.indexOf(ui.replaces);
+  if (index >= 0 && messages[index].unanswered) messages.splice(index, 1);
+  ui.replaces = null;
+}
+// FU-07, FR-07: my message goes back to the composer; a draft already there is asked about first.
+function editMessage(index, editor, confirmed) {
+  const message = (editor ? ui.foodMessages : day().messages)[index];
+  if (ui.busy || message?.role !== "user") return;
+  if (!confirmed && (value(ui.composer) || ui.photos.length || ui.remainingPhotos?.length)) { open("replaceDraft", { index, editor }); draw(); return; }
+  if (ui.modal) close(true);
+  Object.assign(ui, { composer: message.text || "", photos: [...(message.photos || [])], remainingPhotos: [], referenceText: "", labelHint: "", replaces: message.unanswered ? message : null });
+  draw();
+  app.querySelector('textarea[name="composer"]')?.focus();
 }
 // LT-12: Search runs once; the reply then carries the cited row. Not now answers from memory, free.
 function answerWebSearch(index, searched) {
@@ -3283,6 +3300,7 @@ function dispatch(action) {
       }
       break;
     }
+    case "editMessage": editMessage(a, b, action[3]); return;
     case "discardReply": {
       const messages = b ? ui.foodMessages : day().messages;
       if (messages[a]?.unanswered && !ui.busy) messages.splice(a, 1);
@@ -3319,6 +3337,7 @@ function dispatch(action) {
       const date=chat.date||V.today;
       const food=V.labelProposal(draft.name,draft.amount,date,date===V.today?time:"12:00");
       if (!food || state.dayChat !== data.chatId || !V.labelEditor(ui.composer, ui.photos)) break;
+      removeReplaced(chat.messages);
       chat.messages.push({role:"user", text:"Log " + food.amount + " g of " + food.name, photos:[...ui.photos], date:V.today, time});
       chat.messages.push({role:"assistant", text:"Read from label", date:V.today, time,
         proposal:{foods:[food],drinks:[]}});

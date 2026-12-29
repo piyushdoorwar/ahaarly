@@ -98,6 +98,7 @@ import com.piyushdoorwar.ahaarly.ui.day.PhotoViewer
 import com.piyushdoorwar.ahaarly.ui.day.ReplyReportSheet
 import com.piyushdoorwar.ahaarly.ui.day.ReportTarget
 import com.piyushdoorwar.ahaarly.ui.day.readableMarkdown
+import com.piyushdoorwar.ahaarly.ui.day.rememberMessageEdit
 import com.piyushdoorwar.ahaarly.core.chat.reportDraftSummary
 import com.piyushdoorwar.ahaarly.core.chat.reportText
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
@@ -523,6 +524,7 @@ fun FoodEditorChatScreen(
         if (pending?.loggedSeed != null && session.turns.isEmpty()) vm.resume()
     }
     val composerFocus = remember(session.id) { FocusRequester() }
+    val editTurn = rememberMessageEdit(session.id, session.draft, composerFocus, vm::editTurn)
     val keyboard = LocalSoftwareKeyboardController.current
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val saved = foods.firstOrNull { it.id == session.foodId }?.food
@@ -633,7 +635,9 @@ fun FoodEditorChatScreen(
                             onSend = { _, values -> vm.answerChoice(asked.toolId, values) }, onReport = report)
                     } else if (!turn.hidden) {
                         MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
-                            if (turn.user) Alignment.End else Alignment.Start, onReport = report) {
+                            if (turn.user) Alignment.End else Alignment.Start, onReport = report,
+                            onEdit = if (turn.user && !session.action.busy && !saving && (turn.text.isNotBlank() || turn.photos.any { it.isFile }))
+                                ({ editTurn(turn.id) }) else null) {
                             turn.photos.chunked(2).forEach { group ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                                     group.forEach { file -> PhotoThumbnail(file, Modifier.size(96.dp)) { viewing = turn.photos to turn.photos.indexOf(file) } }
@@ -649,7 +653,7 @@ fun FoodEditorChatScreen(
                     if (turn.unanswered && session.action.turnId != turn.id) {
                         FailedReply(turn.replyFailure, !session.action.busy && !saving, openAiSetup,
                             onRetry = { vm.retryReply(turn.id) }, onDiscard = { vm.discardReply(turn.id) },
-                            detail = turn.failureDetail, stoppedText = turn.stoppedText)
+                            onEdit = { editTurn(turn.id) }, detail = turn.failureDetail, stoppedText = turn.stoppedText)
                     }
                 }
             }

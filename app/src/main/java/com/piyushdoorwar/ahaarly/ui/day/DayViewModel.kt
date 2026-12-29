@@ -70,6 +70,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
 import androidx.health.connect.client.records.NutritionRecord
+import com.piyushdoorwar.ahaarly.data.db.imagePaths
 import com.piyushdoorwar.ahaarly.data.prefs.DraftStore
 import com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore
 import com.piyushdoorwar.ahaarly.data.prefs.SavedDraft
@@ -152,7 +153,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         viewModelScope.launch(draftWrites) {
             val saved = draftStore.load().mapValues { (_, draft) ->
                 ChatDraft(draft.text, draft.photos.map(photos::draftPhoto).filter(File::isFile), draft.dictated,
-                    draft.remainingPhotos.map(photos::draftPhoto).filter(File::isFile), draft.referenceText)
+                    draft.remainingPhotos.map(photos::draftPhoto).filter(File::isFile), draft.referenceText, draft.replaces)
             }
             _drafts.value = saved + _drafts.value
             // The My Foods session (MF-Q11) shares the staging folder; keep its photos too.
@@ -163,7 +164,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     private fun setDrafts(value: Map<String, ChatDraft>) {
         _drafts.value = value
-        val snapshot = value.mapValues { (_, draft) -> SavedDraft(draft.text, draft.photos.map(File::getName), draft.dictated, draft.remainingPhotos.map(File::getName), draft.referenceText) }
+        val snapshot = value.mapValues { (_, draft) -> SavedDraft(draft.text, draft.photos.map(File::getName), draft.dictated, draft.remainingPhotos.map(File::getName), draft.referenceText, draft.replaces) }
         viewModelScope.launch(draftWrites) {
             try {
                 draftStore.save(snapshot)
@@ -210,8 +211,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         _action.value = ChatAction(labelHint = "Photos restored. Choose one product before sending if the evidence is ambiguous.")
     }
 
-    private fun consumeComposerDraft(chatId: String, expected: ChatDraft) {
+    private suspend fun consumeComposerDraft(chatId: String, expected: ChatDraft) {
         // Called only after durable local turn/review creation, not on a failed preflight.
+        // FR-07: the corrected message is stored, so the unanswered one it replaces can go.
+        expected.replaces?.let { container.chat.discardUnanswered(chatId, it) }
         if (_drafts.value[chatId] != expected) return
         val remainder = expected.afterCommitted()
         setDrafts(if (remainder == null) _drafts.value - chatId else _drafts.value + (chatId to remainder))
@@ -575,6 +578,33 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     fun retryReply(id: String) = send(turnId = id, choice = null)
+
+    /** FU-07, FR-07: my message goes back to the composer, with the photos the phone still keeps. */
+    internal fun editMessage(id: String, done: () -> Unit) {
+        val chatId = _selected.value.id
+        if (_action.value.busy) return
+        viewModelScope.launch {
+            val message = dao.message(id)?.takeIf { it.chat_id == chatId && it.role == "user" } ?: return@launch
+            val copies = try {
+                photos.stageRetained(message.imagePaths())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showError("Couldn't copy the photos of this message. Try again.")
+                return@launch
+            }
+            if (_action.value.busy || _selected.value.id != chatId) {
+                copies.forEach(File::delete)
+                return@launch
+            }
+            dismissLabelEditor()
+            dismissProductPhotoSelection()
+            val replaced = _drafts.value[chatId]
+            setDrafts(_drafts.value + (chatId to editedDraft(message.text, copies, id.takeIf { message.awaiting_reply })))
+            replaced?.allPhotos?.forEach(File::delete)
+            done()
+        }
+    }
 
     fun discardReply(id: String) {
         val chatId = _selected.value.id
@@ -1546,7 +1576,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     private fun updateDraft(id: String, change: (ChatDraft) -> ChatDraft) {
-        setDrafts(_drafts.value + (id to change(_drafts.value[id] ?: ChatDraft())))
+        setDrafts(_drafts.value + (id to change(_drafts.value[id] ?: ChatDraft()).keepingReplaced()))
     }
 
     private fun actualToday(): LocalDate = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())

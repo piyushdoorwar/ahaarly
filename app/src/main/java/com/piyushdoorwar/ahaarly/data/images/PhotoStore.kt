@@ -97,22 +97,26 @@ class PhotoStore(private val context: Context) {
     fun file(relativePath: String): File = File(images, relativePath)
 
     suspend fun stageRetained(paths: List<String>): List<File> = withContext(Dispatchers.IO) {
-        keepRetainedPhotos {
-            drafts.mkdirs()
-            val copies = mutableListOf<File>()
-            try {
-                for (path in paths) {
-                    val source = file(path)
-                    if (!source.isFile) continue
-                    val target = File(drafts, "${UUID.randomUUID()}.jpg")
-                    copies += target
-                    source.copyTo(target)
-                }
-                copies
-            } catch (error: Exception) {
-                copies.forEach(File::delete)
-                throw error
+        keepRetainedPhotos { copyIntoDrafts(paths.map(::file)) }
+    }
+
+    /** FU-07: the My Foods chat keeps its photos in the staging folder already, so each draft gets its own copy. */
+    suspend fun copyStaged(files: List<File>): List<File> = withContext(Dispatchers.IO) { copyIntoDrafts(files) }
+
+    private fun copyIntoDrafts(sources: List<File>): List<File> {
+        drafts.mkdirs()
+        val copies = mutableListOf<File>()
+        try {
+            for (source in sources) {
+                if (!source.isFile) continue
+                val target = File(drafts, "${UUID.randomUUID()}.jpg")
+                copies += target
+                source.copyTo(target)
             }
+            return copies
+        } catch (error: Exception) {
+            copies.forEach(File::delete)
+            throw error
         }
     }
 

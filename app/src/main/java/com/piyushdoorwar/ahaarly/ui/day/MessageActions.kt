@@ -50,6 +50,8 @@ internal fun MessageWithActions(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     showTime: Boolean = true,
     onReport: (() -> Unit)? = null,
+    /** FU-07: my own messages only; null while a reply runs. */
+    onEdit: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var sheet by remember { mutableStateOf(false) }
@@ -57,7 +59,7 @@ internal fun MessageWithActions(
     val modalFocus = rememberModalFocusOwner()
     modalFocus.RestoreWhenClosed(sheet)
     val haptics = LocalHapticFeedback.current
-    val press = if (text.isNullOrBlank() && onReport == null) Modifier else Modifier.focusRequester(opener).combinedClickable(
+    val press = if (text.isNullOrBlank() && onReport == null && onEdit == null) Modifier else Modifier.focusRequester(opener).combinedClickable(
         interactionSource = remember { MutableInteractionSource() }, indication = null,
         onLongClickLabel = "Message options",
         onLongClick = {
@@ -71,7 +73,7 @@ internal fun MessageWithActions(
         content()
         if (showTime) MessageMeta(at)
     }
-    if (sheet) MessageActionSheet(text.orEmpty(), onReport) { sheet = false }
+    if (sheet) MessageActionSheet(text.orEmpty(), onReport, onEdit) { sheet = false }
 }
 
 @Composable
@@ -91,13 +93,13 @@ internal fun MessageTime(at: Long, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onDismiss: () -> Unit) {
+private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onEdit: (() -> Unit)?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
     var copyFailed by remember(text) { mutableStateOf(false) }
     ActionSheet(onDismiss = onDismiss, title = "Message options") {
         Column(Modifier.fillMaxWidth()) {
-            Text(
+            if (text.isNotBlank()) Text(
                 text, Modifier.padding(horizontal = AhaarlySpacing.xl).padding(bottom = AhaarlySpacing.m),
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -115,6 +117,10 @@ private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onDismiss:
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                 context.startActivity(Intent.createChooser(send, null))
                 onDismiss()
+            }
+            if (onEdit != null) SheetAction(AppIcons.edit, "Edit and send again") {
+                onDismiss()
+                onEdit()
             }
             if (onReport != null) SheetAction(AppIcons.info, "Report") {
                 onDismiss()

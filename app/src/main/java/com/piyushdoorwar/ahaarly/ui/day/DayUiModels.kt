@@ -37,6 +37,8 @@ data class ChatDraft(
     val dictated: Boolean = false,
     val remainingPhotos: List<File> = emptyList(),
     val referenceText: String = "",
+    /** FR-07: the unanswered message this draft corrects; it is removed when the draft is sent. */
+    val replaces: String? = null,
 ) {
     val allPhotos: List<File> get() = photos + remainingPhotos
 

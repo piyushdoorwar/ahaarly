@@ -71,6 +71,8 @@ import com.piyushdoorwar.ahaarly.ui.day.ChatAction
 import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
 import com.piyushdoorwar.ahaarly.ui.day.PendingSend
 import com.piyushdoorwar.ahaarly.ui.day.DraftActions
+import com.piyushdoorwar.ahaarly.ui.day.editedDraft
+import com.piyushdoorwar.ahaarly.ui.day.keepingReplaced
 import java.io.File
 import java.util.Base64
 import java.util.UUID
@@ -392,7 +394,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             catalogLabelReady = saved.catalogLabelReady, seeding = saved.seeding, catalogMiss = saved.catalogMiss,
             labelReader = saved.labelReader, userFacts = saved.userFacts,
             draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile),
-                remainingPhotos = saved.remainingPhotos.map(photos::draftPhoto).filter(File::isFile), referenceText = saved.referenceText),
+                remainingPhotos = saved.remainingPhotos.map(photos::draftPhoto).filter(File::isFile), referenceText = saved.referenceText,
+                replaces = saved.replaces),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
                     turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden,
@@ -429,6 +432,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             catalogLabelReady = session.catalogLabelReady, seeding = session.seeding, catalogMiss = session.catalogMiss,
             labelReader = session.labelReader, userFacts = session.userFacts,
             remainingPhotos = session.draft.remainingPhotos.map(File::getName), referenceText = session.draft.referenceText,
+            replaces = session.draft.replaces,
         )
         viewModelScope.launch(sessionWrites) {
             try {
@@ -833,7 +837,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             action = ChatAction(labelHint = "Selected pack. Enter only its own details; other evidence is kept separately.")) }
     }
 
-    override fun type(text: String) = update { it.copy(draft = it.draft.copy(text = text)) }
+    override fun type(text: String) = update { it.copy(draft = it.draft.copy(text = text).keepingReplaced()) }
 
     override fun appendDictation(draftId: String, transcript: String) {
         if (_session.value.id != draftId) return
@@ -842,7 +846,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     override fun removePhoto(file: File) {
-        update { it.copy(draft = it.draft.copy(photos = it.draft.photos - file)) }
+        update { it.copy(draft = it.draft.copy(photos = it.draft.photos - file).keepingReplaced()) }
         file.delete()
     }
 
@@ -909,6 +913,39 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val picked = asked.question.options.filter { it.value in values }
         if (picked.isEmpty() || picked.size != values.size || (!asked.question.multi && picked.size != 1)) return
         sendTurn(id = null, picked = picked)
+    }
+
+    /** FU-07, FR-07: my message goes back to the composer; the stored turn does not change. */
+    internal fun editTurn(id: String, done: () -> Unit) {
+        val before = _session.value
+        if (before.action.busy) return
+        val turn = before.turns.firstOrNull { it.id == id && it.user } ?: return
+        viewModelScope.launch {
+            val copies = try {
+                container.photos.copyStaged(turn.photos)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showError("Couldn't copy the photos of this message. Try again.")
+                return@launch
+            }
+            val now = _session.value
+            if (now.id != before.id || now.action.busy) {
+                copies.forEach(File::delete)
+                return@launch
+            }
+            _capturePhotoSelection.value = null
+            update { it.copy(draft = editedDraft(turn.text, copies, id.takeIf { turn.unanswered })) }
+            now.draft.allPhotos.forEach(File::delete)
+            done()
+        }
+    }
+
+    /** FR-07: the corrected message takes the unanswered one's place, with its photos. */
+    private fun List<FoodTurn>.replacing(id: String?): List<FoodTurn> {
+        val old = firstOrNull { id != null && it.id == id && it.unanswered } ?: return this
+        old.photos.forEach(File::delete)
+        return this - old
     }
 
     fun discardReply(id: String) {
@@ -978,8 +1015,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         finishDraftLearning(before.id, "superseded")
                         val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(emptyList()),
                             original.photos, id = requireNotNull(pending).id, localOnly = true)
-                        update { state -> state.copy(food = food, hasProposal = true, draft = state.draft.copy(text = "", photos = emptyList(), dictated = false),
-                            turns = state.turns + turn, catalogBarcode = expected ?: decoded,
+                        update { state -> state.copy(food = food, hasProposal = true, draft = state.draft.copy(text = "", photos = emptyList(), dictated = false, replaces = null),
+                            turns = state.turns.replacing(original.replaces) + turn, catalogBarcode = expected ?: decoded,
                             catalogLabelPhoto = original.photos.single().name, catalogLabelReady = false,
                             labelReader = "ocr_rules", action = ChatAction()) }
                         return@work
@@ -1051,10 +1088,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             update { state ->
                 val action = state.action.copy(turnId = turn.id, pendingSend = null, status = null)
                 val code = fixed.barcode?.value
-                val labelPhoto = state.catalogLabelPhoto ?: turn.photos.singleOrNull()?.name
+                val replaced = original.replaces?.let { id -> state.turns.firstOrNull { it.id == id && it.unanswered } }
+                    ?.photos.orEmpty().map(File::getName)
+                val labelPhoto = state.catalogLabelPhoto?.takeIf { it !in replaced } ?: turn.photos.singleOrNull()?.name
                     ?.takeIf { code != null }
-                if (retry == null) state.copy(turns = state.turns + turn,
-                    draft = if (picked == null) state.draft.copy(text = "", photos = emptyList(), dictated = false) else state.draft,
+                if (retry == null) state.copy(turns = state.turns.replacing(original.replaces) + turn,
+                    draft = if (picked == null) state.draft.copy(text = "", photos = emptyList(), dictated = false, replaces = null) else state.draft,
                     action = action, catalogLabelPhoto = labelPhoto,
                     food = fixed.applyTo(state.food), catalogBarcode = state.catalogBarcode ?: code.takeIf { withhold })
                 else state.copy(action = action, catalogLabelPhoto = labelPhoto)

@@ -1071,6 +1071,7 @@ const Ahaarly = (() => {
         m.stoppedText && [t("Stopped", "labelMedium", "muted"), t(m.stoppedText, "bodyLarge", "muted")],
         t(failureCopy[m.failure] || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
         row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
+          button("Edit", busy ? null : ["editMessage", index, editor], "text"),
           // LK-91: discarding a failed reply deletes the message and its photos, so it asks first.
           button("Discard", busy ? null : open("discardFailedReply", { index, editor }), "text"),
           ["auth", "no_credits"].includes(m.failure) && button("Open Credits", busy ? null : go("credits"), "text"))),
@@ -2213,7 +2214,12 @@ const Ahaarly = (() => {
       case "dictation": return modal("Dictation", [t("Listening…", "title"), t("Use sample speech to insert a transcript.", "bodyMedium", "muted"),
         button("Use sample transcript", ["dictate"]), button("Stop", ["close"], "text")], "sheet");
       case "messageActions": return modal("", [sheetAction("Copy", ["copyMessage", data.index], "copy"),
-        sheetAction("Share", ["shareMessage"], "share")], "sheet");
+        sheetAction("Share", ["shareMessage"], "share"),
+        // FU-07: my own messages only, and never while a reply runs.
+        (data.editor ? ui.foodMessages : chat.messages)?.[data.index]?.role === "user" &&
+          sheetAction("Edit and send again", ui.busy ? null : ["editMessage", data.index, data.editor], "edit")], "sheet");
+      case "replaceDraft": return modal("Replace your draft?", [
+        row("end", button("Keep draft", ["close"], "text"), button("Replace", ["editMessage", data.index, data.editor, true], "text"))]);
       case "share": return modal("Share message", [t(messageCopy((data.editor ? ui.foodMessages : chat.messages)[data.index])),
         button("Copy text", ["copyMessage", data.index])], "sheet");
       case "chooseEntry": {
