@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
