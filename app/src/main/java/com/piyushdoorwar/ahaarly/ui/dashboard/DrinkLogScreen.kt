@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardPreferences
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.DrinkTurn
 import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
@@ -218,6 +219,9 @@ internal fun DrinkLogScreen(
     }
 }
 
+/** DH-53: an amount as the field shows it, "250" or "187.5". */
+internal fun plainMl(ml: Double): String = ml.toBigDecimal().stripTrailingZeros().toPlainString()
+
 private fun DrinkEntry.loggedTime(): String =
     Instant.ofEpochMilli(consumedAt).atOffset(ZoneOffset.ofTotalSeconds(offsetSeconds)).toLocalTime().format(drinkClock)
 
@@ -235,7 +239,11 @@ private fun DrinkEditor(
         else -> DrinkType.OTHER
     }) }
     var label by remember(original) { mutableStateOf(original?.label.orEmpty()) }
-    var amount by remember(original) { mutableStateOf(original?.volumeMl?.toBigDecimal()?.stripTrailingZeros()?.toPlainString().orEmpty()) }
+    // DH-53: a new drink starts with my glass size (ST-20); settings can arrive after the sheet opens.
+    val glass = plainMl(settings?.dashboard?.quickGlassMl ?: DashboardPreferences().quickGlassMl)
+    var chosenAmount by remember(original) { mutableStateOf(original?.volumeMl?.let(::plainMl)) }
+    val amount = chosenAmount ?: glass
+    var custom by remember(original) { mutableStateOf(original != null && amount != glass) }
     var drinkDate by remember(original) { mutableStateOf(date.toString()) }
     var time by remember(original) { mutableStateOf(original?.loggedTime().orEmpty()) }
     var choosingBottle by remember { mutableStateOf(false) }
@@ -278,12 +286,14 @@ private fun DrinkEditor(
                     OutlinedTextField(label, { label = it.take(80) }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Drink name") }, enabled = !action.busy)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                    AhaarlyFilterChip(!choosingBottle && amount == "250", { choosingBottle = false; amount = "250" }, { ChipLabel("250 mL") }, enabled = !action.busy)
+                    val glassChosen = !choosingBottle && !custom && amount == glass
+                    AhaarlyFilterChip(glassChosen, { choosingBottle = false; custom = false; chosenAmount = null },
+                        { ChipLabel("$glass mL") }, enabled = !action.busy)
                     AhaarlyFilterChip(choosingBottle, {
                         choosingBottle = true
                         if (settings?.dashboard?.bottleMl == null) rememberBottle = true
                     }, { ChipLabel("My bottle") }, enabled = !action.busy)
-                    AhaarlyFilterChip(!choosingBottle && amount != "250", { choosingBottle = false }, { ChipLabel("Custom amount") }, enabled = !action.busy)
+                    AhaarlyFilterChip(!choosingBottle && !glassChosen, { choosingBottle = false; custom = true }, { ChipLabel("Custom amount") }, enabled = !action.busy)
                 }
                 if (choosingBottle) {
                     OutlinedTextField(bottle, { bottle = it; rememberBottle = true }, singleLine = true,
@@ -294,7 +304,7 @@ private fun DrinkEditor(
                         AhaarlyFilterChip(half, { half = true }, { ChipLabel("Half bottle") }, enabled = !action.busy)
                     }
                 } else {
-                    OutlinedTextField(amount, { amount = it }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") },
+                    OutlinedTextField(amount, { chosenAmount = it }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") },
                         keyboardOptions = decimal, enabled = !action.busy, isError = amount.isNotBlank() && issue == DrinkEditorIssue.AMOUNT)
                 }
                 // LK-99: the day and time are picked; an empty time means now.

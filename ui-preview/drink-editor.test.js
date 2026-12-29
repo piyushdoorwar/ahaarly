@@ -38,6 +38,27 @@ test("LK-27 the Add drink dialog disables Save with its reason", () => {
   assert.match(footer.reason, /Enter an amount/);
 });
 
+test("DH-53 Add drink opens on my glass size with Save ready, and Edit drink on the logged amount", () => {
+  const sheet = (glass, data, drinks = [], draft = {}) => {
+    const state = V.seed();
+    state.settings.quickGlassMl = glass; state.drinks = drinks;
+    const all = [], walk = node => { all.push(node); (node.children || []).flat(9).filter(Boolean).forEach(walk); };
+    walk(V.overlay(state, { page: "dashboard", fields: {}, modal: { id: "editDrink", data, draft } }));
+    const chips = all.filter(n => n.type === "chip" && n.action?.[0] === "drinkAmount");
+    return { chips: chips.map(n => n.label), selected: chips.filter(n => n.selected).map(n => n.label),
+      amount: all.find(n => n.key === "amount")?.value, footer: all.find(n => n.type === "drinkProposalFooter") };
+  };
+  for (const glass of [250, 300]) {
+    const add = sheet(glass, { date, now: "12:00" });
+    assert.deepEqual(add.chips, [glass + " mL", "My bottle", "Custom amount"]);
+    assert.deepEqual(add.selected, [glass + " mL"]);
+    assert.equal(Number(add.amount), glass);
+  }
+  assert.equal(sheet(300, { date }, [], { time: "12:30" }).footer.reason, "");
+  const edit = sheet(300, { id: 7 }, [{ id: 7, name: "Water", amount: 120, date, time: "12:30" }]);
+  assert.deepEqual([edit.selected, Number(edit.amount), edit.footer.reason], [["Custom amount"], 120, ""]);
+});
+
 test("DH-52 UC-31 a decimal comma and Indian digits read as the same amount; mixed separators are refused", () => {
   for (const amount of ["250,5", "250.5", "२५०.५"]) {
     const read = D.drinkEditorValidation(form({ amount }), {});
