@@ -1205,6 +1205,25 @@ const PreviewDemo = (() => {
   }
   const sameFoodLine = (prefix, f) => prefix + ": " + portion(f) + (Number.isFinite(Number(f.kcal)) && f.kcal !== "" ? ", " + number(Number(f.kcal)) + " kcal" : "");
 
+  // DC-18, ST-28: chat photos kept on this phone. A deleted one leaves the message and the entry as they are.
+  const photoCount = count => count.toLocaleString("en-US") + (count === 1 ? " photo" : " photos");
+  function keptPhotos(state, today) {
+    const all = state.chats.flatMap(chat => (chat.messages || []).flatMap(message => (message.photos || []).map((src, index) =>
+      ({ message, src, index, date: message.date || chat.date || chat.created || today }))));
+    const week = addDate(today, -7);
+    return { all, old: all.filter(photo => photo.date < week) };
+  }
+  const keptPhotosLine = (count, bytes = count * 400000) => !count ? "No photos" : photoCount(count) + ", " +
+    (bytes < 1000000 ? "less than 1 MB" : Math.round(bytes / 1000000).toLocaleString("en-US") + " MB");
+  function deletePhotos(photos) {
+    for (const message of new Set(photos.map(photo => photo.message))) {
+      const gone = new Set(photos.filter(photo => photo.message === message).map(photo => photo.index));
+      message.photos = message.photos.filter((_, index) => !gone.has(index));
+      message.deletedPhotos = (message.deletedPhotos || 0) + gone.size;
+    }
+    return photos.length;
+  }
+
   // CF-18: numbers that are possible but unlikely; nothing is blocked or changed.
   const alcoholWords = new Set(["alcohol", "alcoholic", "beer", "beers", "wine", "wines", "rum", "vodka", "whisky", "whiskey", "brandy", "liqueur", "sake",
     "gin", "tequila", "sherry", "cider", "champagne", "prosecco", "cocktail", "cocktails", "mojito", "margarita", "scotch", "bourbon", "lager", "ale", "stout",
@@ -1242,7 +1261,7 @@ const PreviewDemo = (() => {
   };
   return { captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

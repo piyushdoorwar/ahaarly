@@ -131,6 +131,7 @@ internal fun SettingsScreen(
                     SelectField("Keep photos", value.photoDays, options,
                         enabled = preferences.canEdit(SettingsPreference.PHOTO_RETENTION), onSelect = vm::setPhotoDays)
                     PreferenceFeedbackRow(preferences, SettingsPreference.PHOTO_RETENTION, vm::retryPreference)
+                    KeptPhotosRow(vm)
                 }
             }
             item {

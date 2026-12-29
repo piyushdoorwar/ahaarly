@@ -51,6 +51,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val preferenceWrites = _preferenceWrites.asStateFlow()
     private val preferenceRetries = mutableMapOf<PreferenceKey, suspend (() -> Unit) -> Unit>()
 
+    /** ST-28 */
+    val photoDeletions get() = container.photos.deletions
+    private fun today() = com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(java.time.Instant.now(), java.time.ZoneId.systemDefault())
+    internal suspend fun keptPhotos(): KeptPhotos {
+        val usage = container.photos.usage()
+        return KeptPhotos(usage.count, usage.bytes, container.photos.olderThan(today(), WEEK_DAYS))
+    }
+    /** Every kept photo, or those older than [days] days. */
+    internal fun deletePhotos(days: Int?) {
+        viewModelScope.launch {
+            val gone = container.photos.deleteKept(today(), days)
+            container.messages.show(if (gone > 0) "Deleted ${photoCount(gone)}" else "Couldn't delete the photos. Try again.")
+        }
+    }
+
     init {
         viewModelScope.launch { container.settings.initializeDashboard() }
         viewModelScope.launch {

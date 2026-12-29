@@ -268,6 +268,8 @@ fun DayScreen(
             } || content.actions.any { it.message_id == message.id } || message.isDrinkTurnReply()
     }
     val entrances = remember(chat.id) { TurnEntrances(System.currentTimeMillis()) }
+    // DC-18: a deleted photo leaves its thumbnail and the card at once.
+    val photoDeletions by vm.photos.deletions.collectAsStateWithLifecycle()
     val mealTurns = remember(messages) { messages.map { MealPhoto.Turn(it.role, it.imagePaths()) } }
     // CF-17: a second log of the same thing is pointed out from what is already logged on that food day.
     val proposedDays = remember(entries) { entries.filter { it.status == "proposed" }.map { it.date }.distinct() }
@@ -582,7 +584,7 @@ fun DayScreen(
                         val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                         val messageActions = content.actions.filter { it.message_id == message.id }
                         // LK-60: the photo the user sent with this turn, while it is kept on the phone.
-                        val mealPhoto = remember(mealTurns, index, proposal.isNotEmpty() || saved.isNotEmpty()) {
+                        val mealPhoto = remember(mealTurns, index, photoDeletions, proposal.isNotEmpty() || saved.isNotEmpty()) {
                             if (proposal.isEmpty() && saved.isEmpty()) null
                             else MealPhoto.sourcePhoto(mealTurns, index) { vm.photos.file(it).isFile }?.let(vm.photos::file)
                         }
@@ -664,6 +666,7 @@ fun DayScreen(
                                     ActivityStatusLine(requireNotNull(message.localDoneLine()), ActivityStatus.DONE,
                                         style = MaterialTheme.typography.labelMedium)
                                 } else if (!message.isQuickReply() || message.isLocalProposalReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction,
+                                    onDeletePhoto = vm::deletePhoto, wasDeleted = remember(photoDeletions) { { file -> vm.photos.wasDeleted(file) } },
                                     entering = message.role == "user" && entrances.claim(message.id, message.created_at),
                                     onEdit = if (action.busy) null else ({ editMessage(message.id) }))
                                 if (message.isLocalHelp()) {

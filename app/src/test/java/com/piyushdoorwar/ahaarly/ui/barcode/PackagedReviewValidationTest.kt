@@ -30,7 +30,7 @@ class PackagedReviewValidationTest {
         assertEquals(PackagedReviewIssue.DETAILS, validate(product = food.copy(nutrients = emptyMap())).issue)
         for (amount in listOf("", "0", "-1", "Infinity", "NaN"))
             assertEquals(PackagedReviewIssue.AMOUNT, validate(amount).issue)
-        assertEquals(PackagedReviewIssue.NUTRITION, validate("999999999").issue)
+        assertEquals("QR-07", PackagedReviewIssue.AMOUNT, validate("999999999").issue)
         assertEquals(PackagedReviewIssue.DATE, validate(day = today.plusDays(1)).issue)
         for (time in listOf("24:00", "12:60", "abc"))
             assertEquals(PackagedReviewIssue.TIME, validate(time = time).issue)

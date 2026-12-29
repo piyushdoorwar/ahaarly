@@ -1088,7 +1088,8 @@ const Ahaarly = (() => {
     return node("chatMessage", { index, role: m.role }, [
       m.date && m.date !== priorDate && t(dateLabel(m.date), "label", "muted"),
       m.steps?.length && node("finishedSteps", { steps: m.steps }),
-      photos.length > 0 && node("strip", {}, photos.map((src, index) => node("photo", { src, thumb: true, action: open("photo", { photos, index }) }))),
+      photos.length > 0 && node("strip", {}, photos.map((src, at) => node("photo", { src, thumb: true, action: open("photo", { photos, index: at, ...(editor || running === m ? {} : { message: index }) }) }))),
+      m.deletedPhotos > 0 && Array.from({ length: m.deletedPhotos }, () => t("Photo deleted", "label", "muted")),
       m.text && (D.localDoneLine(m) ? node("doneLine", { text: D.localDoneLine(m) })
         : message(m.role, m.text, open("messageActions", { index, editor }))),
       m.unanswered && running !== m && col(
@@ -1707,7 +1708,8 @@ const Ahaarly = (() => {
         // DX-40: applies at once, to the whole app.
         section("Theme", node("segmented", { label: "Theme", items: ["Device setting", "Light", "Dark"].map(label =>
           ({ label, active: (sx.theme || "Device setting") === label, action: ui.busy ? null : ["setPreference", "theme", label] })) }), preferenceFeedback("theme", ui)),
-        section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui)),
+        section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui),
+          link("Photos on this phone", D.keptPhotosLine(D.keptPhotos(s, today).all.length), D.keptPhotos(s, today).all.length ? open("keptPhotos") : null)),
         section("Packaged foods", preferenceSwitch("savePackagedFoods",sx,ui),preferenceSwitch("showLabelInsights", sx, ui)),
         section("Data sharing", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui), preferenceSwitch("hideRecentsPreview", sx, ui),
           node("structured", { className: "col" }, [preferenceSwitch("appLock", { appLock: sx.appLock === true }, ui),
@@ -2269,9 +2271,23 @@ const Ahaarly = (() => {
           node("structured", { className: "photo-viewport" }, [node("photo", { src: photos[index], interactive: true })]),
           row("between", photos.length > 1 && [icon("previous", "Previous photo", index > 0 ? ["changePhoto", -1] : null),
             t((index + 1) + " / " + photos.length, "label"), icon("next", "Next photo", index < photos.length - 1 ? ["changePhoto", 1] : null)]),
+          data.message != null && row("end", icon("delete", "Delete photo", open("deletePhoto", { message: data.message, index }))),
           row("end", button("Zoom out", ui.zoom > 1 ? ["zoom", -1] : null, "text"), button("Zoom in", ui.zoom < 3 ? ["zoom", 1] : null, "text"))
         ], "photo-view");
       }
+      // DC-18: no Undo, since a deleted photo should be gone.
+      case "deletePhoto": return confirm("Delete this photo?", "It leaves this phone now. A copy in your Drive backup goes once older restore points are replaced. The message and the logged food stay.",
+        "Delete", ["deletePhoto"], "danger");
+      case "keptPhotos": {
+        const { all, old } = D.keptPhotos(s, today);
+        return modal("Photos on this phone", [
+          sheetAction("Delete photos older than 7 days", old.length ? open("deletePhotos", { days: 7 }, true) : null, "delete",
+            { danger: true, detail: old.length ? D.photoCount(old.length) : "None are older" }),
+          sheetAction("Delete all photos", all.length ? open("deletePhotos", { days: null }, true) : null, "delete", { danger: true, detail: D.photoCount(all.length) })], "sheet");
+      }
+      case "deletePhotos": { const { all, old } = D.keptPhotos(s, today), count = (data.days ? old : all).length;
+        return confirm("Delete " + D.photoCount(count) + "?", "This can't be undone. Copies in your Drive backup go once older restore points are replaced. Your messages and logged food stay.",
+          "Delete", ["deletePhotos"], "danger"); }
       case "dictation": return modal("Dictation", [row("", node("listening"), t("Listening…", "title")), t("Use sample speech to insert a transcript.", "bodyMedium", "muted"),
         button("Use sample transcript", ["dictate"]), button("Stop", ["close"], "text")], "sheet");
       case "messageActions": return modal("", [sheetAction("Copy", ["copyMessage", data.index], "copy"),

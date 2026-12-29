@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (DC-18 delete a photo and DC-19 share into Ahaarly approved 2026-12-25, not built; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
+Status: Approved (DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly approved 2026-12-25, not built; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
 
 ## Date
 
@@ -109,7 +109,7 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   "Photo removed after 30 days" where the thumbnail was. Entries are never affected.
   *(test: which files are due)*
 
-- DC-18 **I can delete a photo** (approved 2026-12-25, not built). The photo viewer (DC-16) gains
+- DC-18 **I can delete a photo** (approved 2026-12-25, built 2026-12-29). The photo viewer (DC-16) gains
   a delete button at the top right, for photos already sent. It asks **Delete this photo?**
   "It leaves this phone now. A copy in your Drive backup goes once older restore points are
   replaced. The message and the logged food stay." with **Cancel** and **Delete** (danger). The file is removed, the message shows "Photo

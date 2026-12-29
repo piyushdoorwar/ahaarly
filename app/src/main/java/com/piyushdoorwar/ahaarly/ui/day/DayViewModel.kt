@@ -298,13 +298,17 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun logOrigins(day: LocalDate) = dao.observeLogOrigins(day.toString())
 
     /** LK-60: proposal message id to the kept meal photo it came from, read from local files only. */
-    fun logPhotos(day: LocalDate) = dao.observeLogPhotos(day.toString()).map { rows ->
+    fun logPhotos(day: LocalDate) = combine(dao.observeLogPhotos(day.toString()), photos.deletions) { rows, _ ->
         rows.mapNotNull { row ->
             val paths = row.image_paths?.let { runCatching { Json.decodeFromString<List<String>>(it) }.getOrNull() }.orEmpty()
             com.piyushdoorwar.ahaarly.core.look.MealPhoto.keptPhoto(paths) { photos.file(it).isFile }
                 ?.let { row.proposal_id to photos.file(it) }
         }.toMap()
     }.flowOn(Dispatchers.IO)
+    /** DC-18 */
+    internal fun deletePhoto(file: File) {
+        viewModelScope.launch { if (!photos.deleteKept(file)) container.messages.show("Couldn't delete the photo. Try again.") }
+    }
     fun search(query: String) = dao.searchMessages(query)
     fun openChat(id: String, jump: String? = null, review: String? = null) {
         if (_action.value.busy) return

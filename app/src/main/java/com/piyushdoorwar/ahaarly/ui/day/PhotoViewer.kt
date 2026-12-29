@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
+import androidx.compose.material3.TextButton
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -63,7 +65,7 @@ import kotlinx.coroutines.withContext
  * third of the screen closes it, otherwise it springs back. Low-RAM phones fade instead (LK-82).
  */
 @Composable
-fun PhotoViewer(files: List<File>, start: Int, origin: Rect? = null, onDismiss: () -> Unit) {
+fun PhotoViewer(files: List<File>, start: Int, origin: Rect? = null, onDelete: ((File) -> Unit)? = null, onDismiss: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val pager = rememberPagerState(initialPage = start.coerceIn(0, (files.size - 1).coerceAtLeast(0))) { files.size }
     var zoomed by remember { mutableStateOf(false) }
@@ -72,6 +74,7 @@ fun PhotoViewer(files: List<File>, start: Int, origin: Rect? = null, onDismiss: 
     val drag = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<File?>(null) }
     LaunchedEffect(Unit) { if (shown.value < 1f) shown.animateTo(1f, AhaarlyMotion.enter(AhaarlyMotion.SHEET)) }
     fun close() {
         if (closing) return
@@ -123,14 +126,34 @@ fun PhotoViewer(files: List<File>, start: Int, origin: Rect? = null, onDismiss: 
                 IconButton(onClick = ::close, modifier = Modifier.align(Alignment.TopStart).padding(AhaarlySpacing.s)) {
                     Icon(painterResource(AppIcons.close), "Close photo", Modifier.size(26.dp), tint = colors.onScrim)
                 }
+                // DC-18: for photos already sent; there is no Undo, since a deleted photo should be gone.
+                if (onDelete != null) IconButton(onClick = { deleting = files.getOrNull(pager.currentPage) },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(AhaarlySpacing.s)) {
+                    Icon(painterResource(AppIcons.delete), "Delete photo", Modifier.size(26.dp), tint = colors.onScrim)
+                }
                 if (files.size > 1) Text(
                     "${pager.currentPage + 1} of ${files.size}", Modifier.align(Alignment.TopCenter).padding(top = AhaarlySpacing.l),
                     color = colors.onScrim, style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
+        deleting?.let { file ->
+            DeletePhotoQuestion(onDismiss = { deleting = null }) {
+                deleting = null
+                onDelete?.invoke(file)
+                onDismiss()
+            }
+        }
     }
 }
+
+@Composable
+private fun DeletePhotoQuestion(onDismiss: () -> Unit, onDelete: () -> Unit) = AskDialog(
+    onDismissRequest = onDismiss, title = { Text("Delete this photo?") },
+    text = { Text("It leaves this phone now. A copy in your Drive backup goes once older restore points are replaced. The message and the logged food stay.") },
+    confirmButton = { TextButton(onClick = onDelete) { Text("Delete", color = LocalAhaarlyColors.current.danger) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+)
 
 /** LK-71: the backdrop fades as the photo is dragged away. */
 internal fun viewerBackdrop(drag: Float, height: Float): Float = (1f - kotlin.math.abs(drag) / height).coerceIn(0f, 1f)

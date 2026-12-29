@@ -3954,6 +3954,18 @@ function dispatch(action) {
       if (result === "saved") notify("Food was already saved."); else savedToMyFoods();
       break;
     }
+    case "deletePhoto": {
+      const message = day().messages[data.message];
+      if (message?.photos?.[data.index] != null) V.deletePhotos([{ message, index: data.index }]);
+      close(true);
+      break;
+    }
+    case "deletePhotos": {
+      const { all, old } = V.keptPhotos(state, V.today);
+      close(true);
+      notify("Deleted " + V.photoCount(V.deletePhotos(data.days ? old : all)));
+      break;
+    }
     case "keepBothFoods": close(); dispatch(["saveFood", null, true]); return;
     case "updateSameFood": {
       const { food, saved } = data;

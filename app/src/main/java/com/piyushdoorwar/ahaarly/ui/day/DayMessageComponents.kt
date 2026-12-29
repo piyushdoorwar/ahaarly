@@ -235,6 +235,8 @@ internal fun MessageBubble(
     onReport: (() -> Unit)? = null,
     entering: Boolean = false,
     onEdit: (() -> Unit)? = null,
+    onDeletePhoto: ((File) -> Unit)? = null,
+    wasDeleted: (File) -> Boolean = { false },
 ) {
     val colors = LocalAhaarlyColors.current
     val photos = message.imagePaths().map(photoFile)
@@ -242,7 +244,7 @@ internal fun MessageBubble(
     var viewing by remember(message.id) { mutableStateOf<Int?>(null) }
     // LK-71: the viewer grows from the thumbnail that was tapped, and shrinks back into it.
     val thumbnails = remember(message.id) { mutableMapOf<File, androidx.compose.ui.geometry.Rect>() }
-    viewing?.let { PhotoViewer(available, it, thumbnails[available.getOrNull(it)]) { viewing = null } }
+    viewing?.let { PhotoViewer(available, it, thumbnails[available.getOrNull(it)], onDeletePhoto) { viewing = null } }
     if (message.role == "user") {
         // LK-66: a sent message enters from just below, with its photos, as the composer clears.
         MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth().turnEnter(entering), Alignment.End, showTime = showTime,
@@ -258,7 +260,11 @@ internal fun MessageBubble(
                                         thumbnails[file] = it.boundsInWindow()
                                     }) { viewing = available.indexOf(file) }
                                     else Text(
-                                        if (retentionDays > 0) "Photo removed after $retentionDays days" else "Photo removed",
+                                        when {
+                                            wasDeleted(file) -> "Photo deleted"
+                                            retentionDays > 0 -> "Photo removed after $retentionDays days"
+                                            else -> "Photo removed"
+                                        },
                                         color = colors.muted, style = MaterialTheme.typography.labelMedium,
                                     )
                                 }

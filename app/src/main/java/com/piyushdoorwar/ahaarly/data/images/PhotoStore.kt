@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.images
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import com.piyushdoorwar.ahaarly.core.storage.PhotoStorageFull
 import com.piyushdoorwar.ahaarly.core.storage.StorageSpace
 import android.content.Context
@@ -43,7 +46,42 @@ class PhotoStore(private val context: Context) {
     }
 
     /** ST-29: the meal photos still kept on this phone. */
-    internal fun keptCount(): Int = images.walkTopDown().count(File::isFile)
+    internal fun keptCount(): Int = kept().size
+
+    /** DC-18: goes up when I delete a photo, so what is on screen looks at the files again. */
+    val deletions: StateFlow<Int> get() = _deletions
+    private val _deletions = MutableStateFlow(0)
+
+    private fun kept(): List<File> = images.walkTopDown().filter { it.isFile && !it.name.endsWith(DELETED) }.toList()
+
+    /** ST-28: chat photos only; the profile photo and a draft's staged photos live elsewhere. */
+    internal suspend fun usage(): PhotoUsage = withContext(Dispatchers.IO) { kept().let { PhotoUsage(it.size, it.sumOf(File::length)) } }
+
+    /** ST-28: how many chat photos are older than [days] days on [today]. */
+    internal suspend fun olderThan(today: LocalDate, days: Int): Int = withContext(Dispatchers.IO) { kept().count { it.expired(today, days) } }
+
+    /** DC-18: true when I deleted this photo myself, rather than its time running out (CL-09). */
+    fun wasDeleted(file: File): Boolean = File(file.path + DELETED).isFile
+
+    /** DC-18: the file goes now; the message, the entry and the stored turn stay as they are. */
+    suspend fun deleteKept(file: File): Boolean = withContext(Dispatchers.IO) { keepRetainedPhotos { remove(listOf(file)) } == 1 }
+
+    /** ST-28: every kept chat photo, or only those older than [days] days on [today]. Returns how many went. */
+    internal suspend fun deleteKept(today: LocalDate, days: Int?): Int = withContext(Dispatchers.IO) {
+        keepRetainedPhotos { remove(kept().filter { days == null || it.expired(today, days) }) }
+    }
+
+    private fun remove(files: List<File>): Int {
+        val gone = files.count { file ->
+            // The empty note beside it goes with its day folder when the photos of that day run out.
+            (file.delete() || !file.exists()).also { if (it) runCatching { File(file.path + DELETED).createNewFile() } }
+        }
+        if (gone > 0) _deletions.update { it + 1 }
+        return gone
+    }
+
+    private fun File.expired(today: LocalDate, days: Int): Boolean =
+        runCatching { LocalDate.parse(parentFile?.name.orEmpty()) }.getOrNull()?.let { PhotoPolicy.expired(it, today, days) } == true
 
     /** DC-17: a staged photo by file name, as kept in a saved draft. */
     fun draftPhoto(name: String): File = File(drafts, name)
@@ -170,3 +208,7 @@ class PhotoStore(private val context: Context) {
         }
     }
 }
+
+internal data class PhotoUsage(val count: Int, val bytes: Long)
+
+private const val DELETED = ".deleted"

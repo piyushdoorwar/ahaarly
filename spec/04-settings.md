@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (ST-28 photos on this phone and ST-29 erase data approved 2026-12-25, not built; ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28) ST-25a: Sign out relocation implemented in Android and preview; ST-13 shared fade implemented, CI/device acceptance pending.
+Status: Approved (ST-28 photos on this phone and ST-29 erase data built 2026-12-29, phone check pending; ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28) ST-25a: Sign out relocation implemented in Android and preview; ST-13 shared fade implemented, CI/device acceptance pending.
 
 ## Hosted AI replaces the API key (spec 24, Approved 2026-12-16; phase 1 not deployed, HA-15 summary page partial)
 
@@ -129,7 +129,7 @@ in [24 HA-70..HA-73](24-hosted-ai-credits.md#app-phase-1).
   and at most 100,000 mL." under the field, read as Save's state, from the same check that
   enables it. A comma decimal is accepted as in the other amount fields. The browser preview now includes the same control and validation as a fixture.
 
-- ST-28 **Photos on this phone** (approved 2026-12-25, not built). Under **Keep photos** (ST-10), one
+- ST-28 **Photos on this phone** (approved 2026-12-25, built 2026-12-29). Under **Keep photos** (ST-10), one
   row shows what chat photos take, "120 photos, 48 MB", worked out when Settings opens. It opens
   a sheet with **Delete photos older than 7 days** and **Delete all photos** (danger). Each asks
   once with the number of photos and "can't be undone", then behaves as DC-18 for each photo.
