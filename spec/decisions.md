@@ -31,6 +31,8 @@ the spec left a detail open, the build took these defaults; each is the operator
 - **Theme (DX-40)** uses Android's own night setting for the app, so system bars and dialogs follow.
 - **Back (NB-02..NB-11):** pages fade with the gesture; they do not shrink.
 - **Allergen names (AW-10a):** a name printed beside its allergen is split before the word lists are read.
+- **Meal plans (AW-Q3, MP-21a)** read the spec 45 allergen words. With a gluten allergy a plain roti is
+  rejected, not only warned about, because a plan is a suggestion and can name another grain.
 - **Clock (QR-01):** a phone date before the day the app was built is wrong. The newest entry counts meals
   and drinks. **Limits (QR-07):** invisible characters are removed, but the joiners that Indian scripts
   and emoji need stay. **Refreshing (QR-13):** 1, 2, 4, 8, then 15 minutes after failures, per account.
@@ -43,8 +45,8 @@ the spec left a detail open, the build took these defaults; each is the operator
   day-only moves and the new day in the preview's review, the unlikely-number line while typing in
   the preview, and other names past the limit, which are now left out with a message in both.
 - **Not built, and why:** the Draft items of spec 48 wait for the operator's review; DX-41 for the sound
-  and its licence; QR-10 and QR-17 for the reference phone (QR-Q1); QR-08 and QR-09 are next; AW-Q3,
-  PK-Q6 and UP-Q3 need their requirements written first; DH-Q5 comes after the Play launch.
+  and its licence; QR-10 and QR-17 for the reference phone (QR-Q1); QR-08 and QR-09 are next; PK-Q6
+  and UP-Q3 need their requirements written first; DH-Q5 comes after the Play launch.
 - **Terms:** no material change. At TM-05 the operator approves the added sentence on allergen names and the
   privacy wording for the kept copy of a restore, drinks in chat lookups and signing out everywhere.
 - **Architecture (ARCH-01):** the platform diagram names the copy kept after a restore and what other apps

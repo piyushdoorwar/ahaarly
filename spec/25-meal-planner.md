@@ -140,6 +140,13 @@ Engine slice: build and test the read-only digest adapter, plan schema, determin
     remain conservative name checks (MP-Q4). These checks cannot establish actual
     ingredients, preparation, certification or cross-contact; users must verify them.
     All per-item values and aggregate nutrient/day totals must remain finite.
+    **Allergen words (AW-Q3, 2026-12-29):** the item's name and portion are read with the spec 45 lists
+    (AW-10, AW-10a) for each allergy in the profile, the same words and exceptions as the warnings, so
+    paneer, ghee, atta and Hindi names count and coconut milk or water chestnut do not. With a gluten
+    allergy a roti, naan or bread that names no other grain is rejected too: the plan names one, such as
+    "Jowar roti". Other allergy is read as AW-11's separate words. The saved plan is not checked again.
+    *(test: words only spec 45 has, its exceptions, plain and jowar roti, two other allergies)*
+    Terms impact: none; section 5 already says the checks can miss things. Architecture: none.
   - MP-10a If the other-app nutrition source is enabled but permission/read fails,
     show reported local amounts as partial; do not use them as complete consumed
     energy, protein, weekly averages or three-day balance. An explicitly disabled
