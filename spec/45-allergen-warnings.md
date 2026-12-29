@@ -137,15 +137,18 @@ Read on 2026-12-22.
   foods that are the allergen itself, not dishes that usually include it, so "raita", "kheer"
   and "biryani" match nothing by name. Breads usually made from wheat are the one exception,
   with their own wording (AW-10a). *(test: AW-22)*
-- AW-10a **Breads usually made with wheat** *(added 2026-12-29, not built)*. Only for
+- AW-10a **Breads usually made with wheat** *(added and built 2026-12-29, phone check
+  pending)*. Only for
   **Wheat or gluten**, and only for a dish or typed food with no ingredients, a name holding
   roti, chapati, chapatti, phulka, paratha, naan, kulcha, puri, bhatura, bread, रोटी, चपाती or
   पराठा (plurals as AW-09) shows "Usually made with wheat. Check." It never says the food
   contains wheat. It does not show when the name also says bajra, jowar, ragi, rice, maize,
-  makki, corn, kuttu, singhara or gluten-free, or when a list word already matched. It counts
+  makki, corn, kuttu, singhara or gluten-free, or when a list word already matched. Foods
+  named side by side are read one by one (split at "and", "with", "&", "+", a comma, bracket or
+  slash), so "2 rotis and rice" still shows it and "rice roti" does not. It counts
   in the AW-16 summary and replaces the AW-15 line for that row. It never blocks saving.
   Terms impact: the allergen paragraph of `site/terms/` (AW-24) says that these breads get a
-  reminder by name; update it in the release that ships this. *(test: V19, V26)*
+  reminder by name; update it in the release that ships this. *(test: V19, V26, V27)*
 - AW-11 **Other allergy.** The free text (MP-01) is split at commas, semicolons, "and" and
   "&". Each part of 3 letters or more is one term, at most 10 terms, matched as typed (whole
   word or phrase, plurals, AW-08 and AW-09), with no synonyms. Profile shows under the field:
@@ -262,6 +265,7 @@ Read on 2026-12-22.
   | V24 | milk | "Not suitable for people with milk allergy" | May contain |
   | V25 | none set | ingredients "milk" | nothing shown |
   | V26 | gluten | dish "Bajra roti" | footer line only |
+  | V27 | gluten | dish "2 rotis and rice" | "Usually made with wheat. Check." (AW-10a) |
 
 ## Preview, Terms, privacy, architecture
 
