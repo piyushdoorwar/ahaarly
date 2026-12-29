@@ -1,15 +1,12 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.ui.components.keepsMessageAbove
 import com.piyushdoorwar.ahaarly.core.look.WindowShape
-import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
-import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,30 +27,19 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
-import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
-import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
 import com.piyushdoorwar.ahaarly.ui.components.pageBand
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,7 +48,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
@@ -76,23 +61,14 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.ui.auth.DeletionRequestFeedback
 import com.piyushdoorwar.ahaarly.ui.auth.SignOutEverywhereFeedback
-import com.piyushdoorwar.ahaarly.core.time.DayBoundary
-import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.SelectField
 import com.piyushdoorwar.ahaarly.ui.components.SwitchRow
-import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
-import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 internal fun SettingsScreen(
@@ -234,7 +210,7 @@ internal fun SettingsScreen(
 @Composable
 internal fun SignOutEverywhereDialog(email: String, state: SignOutEverywhereFeedback, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val colors = LocalAhaarlyColors.current
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sign out on all phones?") },
         text = {
@@ -260,7 +236,7 @@ internal fun SignOutEverywhereDialog(email: String, state: SignOutEverywhereFeed
 @Composable
 internal fun SignOutDialog(onConfirm: () -> Unit, onCancel: () -> Unit) {
     val colors = LocalAhaarlyColors.current
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onCancel,
         title = { Text("Sign out of Ahaarly?") },
         text = {
@@ -283,7 +259,7 @@ internal fun AccountDeletionDialog(
     onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onDismissDeletion,
         title = { Text("Request account deletion?") },
         text = {

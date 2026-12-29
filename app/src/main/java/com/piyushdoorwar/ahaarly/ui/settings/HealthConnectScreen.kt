@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -75,7 +75,7 @@ internal fun HealthConnectScreen(
         vm.refreshPermissions()
     }
     consentKind?.let { kind ->
-        AlertDialog(
+        AskDialog(
             onDismissRequest = { consentKind = null },
             title = { Text("Share ${kind.label.lowercase()} with Claude?") },
             text = { Text("Ahaarly will read this data from Health Connect and send daily summaries to Anthropic " +

@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,7 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.ButtonDefaults
@@ -562,7 +562,7 @@ internal fun ProfilePhotoActions(
 @Composable
 internal fun ProfileDiscardDialog(onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
     val colors = LocalAhaarlyColors.current
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onKeepEditing,
         title = { Text("Discard changes?") },
         text = { Text("Your unsaved profile edits will be lost.") },

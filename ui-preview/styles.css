@@ -373,19 +373,6 @@
 .history-link { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
 /* LK-102: the More button shows at all times. */
 .chat-more { opacity: 1; }
-.overlay.context { background: transparent; padding: 0; }
-.context .dialog {
-  position: absolute;
-  top: clamp(8px, var(--menu-y), calc(100% - 64px));
-  left: clamp(8px, var(--menu-x), calc(100% - 152px));
-  width: 144px;
-  background: var(--surfaceRaised);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.context .dialog-body { padding: 3px; }
-.context .button { width: 100%; text-align: left; color: var(--ink); font-weight: 500; }
-
 .overlay.alert { padding: 24px; }
 .alert > .dialog {
   max-width: 360px;

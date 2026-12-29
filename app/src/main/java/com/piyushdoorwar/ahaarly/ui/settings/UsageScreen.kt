@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -208,7 +208,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             vm.requestUsageClear()
         }
     }
-    if (clearFeedback.dialogOpen) AlertDialog(
+    if (clearFeedback.dialogOpen) AskDialog(
         onDismissRequest = vm::cancelUsageClear, title = { Text("Clear usage log?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {

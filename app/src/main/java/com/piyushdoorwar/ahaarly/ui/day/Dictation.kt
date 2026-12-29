@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,7 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -143,7 +143,7 @@ internal fun DictationControls(
             } else permission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
-    if (offerFallback) AlertDialog(
+    if (offerFallback) AskDialog(
         onDismissRequest = { offerFallback = false },
         title = { Text("Use Android speech recognition?") },
         text = { Text("On-device dictation is unavailable. Android's speech service may process your audio online.") },

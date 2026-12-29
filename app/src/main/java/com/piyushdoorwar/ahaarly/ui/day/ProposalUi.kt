@@ -5,7 +5,6 @@ import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenFood
 import com.piyushdoorwar.ahaarly.core.allergen.allergenFood
 import com.piyushdoorwar.ahaarly.ui.components.pressFeel
-import com.piyushdoorwar.ahaarly.ui.components.dialogWidth
 import com.piyushdoorwar.ahaarly.core.plan.PlanEdit
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
@@ -50,6 +49,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -89,7 +89,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.NutritionRules
@@ -677,114 +676,112 @@ fun FoodEditor(
         !canSubmit -> saveError ?: "Another action is in progress. Try again when it finishes."
         else -> validationReason
     }
-    Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
-        Surface(modifier = Modifier.dialogWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                com.piyushdoorwar.ahaarly.ui.components.EditorTitle(if (creating) "Enter food manually" else "Edit item", row.name, onRemove,
-                    enabled = !busy && canSubmit, disabledReason = actionReason, style = MaterialTheme.typography.titleLarge)
-                Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                    OutlinedTextField(name, { name = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
-                    if (packagedReview) {
-                        OutlinedTextField(brand, { brand = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Brand") }, singleLine = true)
-                        OutlinedTextField(packSize, { packSize = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Pack size") }, singleLine = true)
-                    }
-                    // LK-99: picked, not typed; no day after today's food day.
-                    com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food date", date, { date = it },
-                        max = com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone),
-                        enabled = !busy, isError = currentDate == null)
-                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                        com.piyushdoorwar.ahaarly.ui.components.NumberField(quantity, { quantity = it; chip = null }, "Quantity", Modifier.weight(1f),
-                            enabled = !busy, isError = currentQuantity == null)
-                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
-                    }
-                    if (!creating && row.quantity > 0) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-                            PlanEdit.scales.forEach { option ->
-                                AhaarlyFilterChip(selected = chip == option, enabled = !busy, onClick = {
-                                    // Always from the amount the editor opened with, so taps never compound.
-                                    quantity = if (option == 1.0) openedQuantity
-                                        else com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity * option, row.unit)
-                                    scale = true
-                                    chip = option
-                                }, label = { ChipLabel(PlanEdit.scaleLabel(option)) })
-                            }
-                        }
-                        val shown = currentQuantity?.let {
-                            scaleValues(item.allValues(), editedValues(item.allValues(), values, fields), item.quantity, it, scale)
-                        }
-                        val kcal = shown?.get("kcal")
-                        val protein = shown?.get("protein_g")
-                        if (kcal != null && protein != null) Text("${d(kcal, "kcal")} kcal · ${d(protein, "g")} g protein",
-                            style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.muted)
-                    }
-                    // LK-83: one toggle target with its label.
-                    if (!creating) com.piyushdoorwar.ahaarly.ui.components.SwitchRow("Scale nutrients with quantity", scale,
-                        { scale = it }, enabled = !busy)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                        Column(Modifier.weight(1f)) {
-                            TextButton(enabled = !busy, onClick = { mealsOpen = true }) { Text(meal.label) }
-                            DropdownMenu(expanded = mealsOpen && !busy, onDismissRequest = { mealsOpen = false }) {
-                                MealType.entries.forEach { type ->
-                                    DropdownMenuItem(text = { Text(type.label) },
-                                        leadingIcon = { Icon(painterResource(type.icon()), null) },
-                                        onClick = { meal = type; mealsOpen = false })
-                                }
-                            }
-                        }
-                        com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time", time, { time = it }, Modifier.weight(1f),
-                            enabled = !busy, isError = currentTime == null)
-                    }
-                    val nutrients = NutrientCatalog.all.filter { it.core } + if (showExtras) ordered else emptyList()
-                    nutrients.forEach { nutrient ->
-                        val raw = values[nutrient.key].orEmpty()
-                        com.piyushdoorwar.ahaarly.ui.components.NumberField(
-                            raw, { values[nutrient.key] = it }, "${nutrient.label} (${nutrient.unit.symbol})", Modifier.fillMaxWidth(),
-                            unit = nutrient.unit.symbol, enabled = !busy,
-                            isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && fields[nutrient.key] == null,
-                        )
-                    }
-                    TextButton(enabled = !busy, onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }
+    com.piyushdoorwar.ahaarly.ui.components.FullHeightSheet({ if (!busy) onDismiss() }) {
+        Column(Modifier.fillMaxSize().padding(horizontal = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            com.piyushdoorwar.ahaarly.ui.components.EditorTitle(if (creating) "Enter food manually" else "Edit item", row.name, onRemove,
+                enabled = !busy && canSubmit, disabledReason = actionReason, style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
+                if (packagedReview) {
+                    OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Brand") }, singleLine = true)
+                    OutlinedTextField(packSize, { packSize = it }, Modifier.fillMaxWidth(), enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Pack size") }, singleLine = true)
                 }
-                if (!busy && saveError != null) Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                if (actionReason != null && actionReason != saveError)
-                    Text(actionReason, color = if (validationReason != null && !busy && canSubmit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall)
+                // LK-99: picked, not typed; no day after today's food day.
+                com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food date", date, { date = it },
+                    max = com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone),
+                    enabled = !busy, isError = currentDate == null)
                 Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                    PrimaryButton(enabled = actionReason == null,
-                        modifier = Modifier.semantics { actionReason?.let { stateDescription = it } }, onClick = {
-                        val newQuantity = requireNotNull(currentQuantity)
-                        val result = scaleValues(item.allValues(), editedValues(item.allValues(), values, fields),
-                            item.quantity, newQuantity, scale)
-                        val newDate = requireNotNull(currentDate)
-                        val newTime = if (time == initialTime && date == row.date) item.eatenAt.atOffset(item.eatenAtOffset) else
-                            EntryTime.resolve(newDate, currentTime, meal, Instant.now(), zone).toOffsetDateTime()
-                        val edited = row.copy(date = newDate.toString(),
-                            note = noteAfterEdit(row.note, row.quantity, row.unit, newQuantity, unit),
-                            product_size = if (packagedReview) packSize.trim().takeIf(String::isNotBlank) else row.product_size).withItem(item.copy(
-                            name = name.trim(), brand = if (packagedReview) brand.trim().takeIf(String::isNotBlank) else row.brand,
-                            quantity = newQuantity, unit = unit.trim(), mealType = meal,
-                            eatenAt = newTime.toInstant(), eatenAtOffset = newTime.offset,
-                            kcal = result.getValue("kcal"), proteinG = result.getValue("protein_g"),
-                            carbsG = result.getValue("carbs_g"), fatG = result.getValue("fat_g"), fiberG = result["fiber_g"],
-                            nutrients = result.filterKeys { NutrientCatalog[it]?.core == false },
-                        ))
-                        // Compare the user's raw input to the displayed initial values, not the scaled result.
-                        // Formatting and proportional scaling alone are not a product nutrition edit.
-                        val originalValues = item.allValues()
-                        val changed = (originalValues.keys + values.keys).filterTo(mutableSetOf()) { key ->
-                            val initial = originalValues[key]?.let {
-                                com.piyushdoorwar.ahaarly.core.format.Numbers.editable(it, NutrientCatalog[key]?.unit?.symbol)
-                            }.orEmpty()
-                            val raw = values[key].orEmpty()
-                            raw != initial && raw.nonNegative() != initial.nonNegative()
-                        }
-                        // LT-10: numbers I typed are mine, whatever filled them before.
-                        val sourced = if (changed.isEmpty()) edited else edited.copy(basis = "user", catalog_version = null)
-                        if (onReviewSave != null) onReviewSave(sourced, changed) else onSave(sourced)
-                    }) { Text(if (busy) progress ?: "Working…" else if (creating) "Add to chat" else "Apply") }
-                    TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
+                    com.piyushdoorwar.ahaarly.ui.components.NumberField(quantity, { quantity = it; chip = null }, "Quantity", Modifier.weight(1f),
+                        enabled = !busy, isError = currentQuantity == null)
+                    OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
                 }
+                if (!creating && row.quantity > 0) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                        PlanEdit.scales.forEach { option ->
+                            AhaarlyFilterChip(selected = chip == option, enabled = !busy, onClick = {
+                                // Always from the amount the editor opened with, so taps never compound.
+                                quantity = if (option == 1.0) openedQuantity
+                                    else com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity * option, row.unit)
+                                scale = true
+                                chip = option
+                            }, label = { ChipLabel(PlanEdit.scaleLabel(option)) })
+                        }
+                    }
+                    val shown = currentQuantity?.let {
+                        scaleValues(item.allValues(), editedValues(item.allValues(), values, fields), item.quantity, it, scale)
+                    }
+                    val kcal = shown?.get("kcal")
+                    val protein = shown?.get("protein_g")
+                    if (kcal != null && protein != null) Text("${d(kcal, "kcal")} kcal · ${d(protein, "g")} g protein",
+                        style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.muted)
+                }
+                // LK-83: one toggle target with its label.
+                if (!creating) com.piyushdoorwar.ahaarly.ui.components.SwitchRow("Scale nutrients with quantity", scale,
+                    { scale = it }, enabled = !busy)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                    Column(Modifier.weight(1f)) {
+                        TextButton(enabled = !busy, onClick = { mealsOpen = true }) { Text(meal.label) }
+                        DropdownMenu(expanded = mealsOpen && !busy, onDismissRequest = { mealsOpen = false }) {
+                            MealType.entries.forEach { type ->
+                                DropdownMenuItem(text = { Text(type.label) },
+                                    leadingIcon = { Icon(painterResource(type.icon()), null) },
+                                    onClick = { meal = type; mealsOpen = false })
+                            }
+                        }
+                    }
+                    com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time", time, { time = it }, Modifier.weight(1f),
+                        enabled = !busy, isError = currentTime == null)
+                }
+                val nutrients = NutrientCatalog.all.filter { it.core } + if (showExtras) ordered else emptyList()
+                nutrients.forEach { nutrient ->
+                    val raw = values[nutrient.key].orEmpty()
+                    com.piyushdoorwar.ahaarly.ui.components.NumberField(
+                        raw, { values[nutrient.key] = it }, "${nutrient.label} (${nutrient.unit.symbol})", Modifier.fillMaxWidth(),
+                        unit = nutrient.unit.symbol, enabled = !busy,
+                        isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && fields[nutrient.key] == null,
+                    )
+                }
+                TextButton(enabled = !busy, onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }
+            }
+            if (!busy && saveError != null) Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (actionReason != null && actionReason != saveError)
+                Text(actionReason, color = if (validationReason != null && !busy && canSubmit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                PrimaryButton(enabled = actionReason == null,
+                    modifier = Modifier.semantics { actionReason?.let { stateDescription = it } }, onClick = {
+                    val newQuantity = requireNotNull(currentQuantity)
+                    val result = scaleValues(item.allValues(), editedValues(item.allValues(), values, fields),
+                        item.quantity, newQuantity, scale)
+                    val newDate = requireNotNull(currentDate)
+                    val newTime = if (time == initialTime && date == row.date) item.eatenAt.atOffset(item.eatenAtOffset) else
+                        EntryTime.resolve(newDate, currentTime, meal, Instant.now(), zone).toOffsetDateTime()
+                    val edited = row.copy(date = newDate.toString(),
+                        note = noteAfterEdit(row.note, row.quantity, row.unit, newQuantity, unit),
+                        product_size = if (packagedReview) packSize.trim().takeIf(String::isNotBlank) else row.product_size).withItem(item.copy(
+                        name = name.trim(), brand = if (packagedReview) brand.trim().takeIf(String::isNotBlank) else row.brand,
+                        quantity = newQuantity, unit = unit.trim(), mealType = meal,
+                        eatenAt = newTime.toInstant(), eatenAtOffset = newTime.offset,
+                        kcal = result.getValue("kcal"), proteinG = result.getValue("protein_g"),
+                        carbsG = result.getValue("carbs_g"), fatG = result.getValue("fat_g"), fiberG = result["fiber_g"],
+                        nutrients = result.filterKeys { NutrientCatalog[it]?.core == false },
+                    ))
+                    // Compare the user's raw input to the displayed initial values, not the scaled result.
+                    // Formatting and proportional scaling alone are not a product nutrition edit.
+                    val originalValues = item.allValues()
+                    val changed = (originalValues.keys + values.keys).filterTo(mutableSetOf()) { key ->
+                        val initial = originalValues[key]?.let {
+                            com.piyushdoorwar.ahaarly.core.format.Numbers.editable(it, NutrientCatalog[key]?.unit?.symbol)
+                        }.orEmpty()
+                        val raw = values[key].orEmpty()
+                        raw != initial && raw.nonNegative() != initial.nonNegative()
+                    }
+                    // LT-10: numbers I typed are mine, whatever filled them before.
+                    val sourced = if (changed.isEmpty()) edited else edited.copy(basis = "user", catalog_version = null)
+                    if (onReviewSave != null) onReviewSave(sourced, changed) else onSave(sourced)
+                }) { Text(if (busy) progress ?: "Working…" else if (creating) "Add to chat" else "Apply") }
+                TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
             }
         }
     }

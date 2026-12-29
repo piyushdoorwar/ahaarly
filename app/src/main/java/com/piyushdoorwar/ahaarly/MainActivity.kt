@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,15 +20,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import com.piyushdoorwar.ahaarly.ui.components.MessageHost
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -314,7 +308,7 @@ class MainActivity : ComponentActivity() {
                 val sheetOffersPacks = settings.billingSupported &&
                     com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig.fromPlayBilling(sheetCredits.summary?.playBilling) is
                         com.piyushdoorwar.ahaarly.core.billing.PlayBillingConfig.Available
-                if (showInsufficientCredits) AlertDialog(
+                if (showInsufficientCredits) AskDialog(
                     onDismissRequest = { showInsufficientCredits = false },
                     title = { Text("Not enough credits") },
                     text = {
@@ -355,7 +349,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = day::closeCaptureSave, onSave = day::saveCapture)
                     }
                 }
-                if (resumeFoodDraft) AlertDialog(
+                if (resumeFoodDraft) AskDialog(
                     onDismissRequest = { resumeFoodDraft = false }, title = { Text("You have an unfinished food draft") },
                     text = { Text("Resume it to save or discard it before starting another food.") },
                     confirmButton = { TextButton({
@@ -407,7 +401,7 @@ class MainActivity : ComponentActivity() {
                     settings.markNutritionPromptSeen(auth::syncLocalProfile)
                 }
                 if (askForNutrition && healthAvailable) {
-                    AlertDialog(onDismissRequest = closeNutritionPrompt, title = { Text("Connect nutrition") },
+                    AskDialog(onDismissRequest = closeNutritionPrompt, title = { Text("Connect nutrition") },
                         text = { Text("Ahaarly uses Health Connect to save the food entries you approve and verify that they synced.") },
                         confirmButton = { TextButton(onClick = {
                             closeNutritionPrompt()
@@ -477,7 +471,7 @@ class MainActivity : ComponentActivity() {
                 val askWater by askWaterPermission.collectAsStateWithLifecycle()
                 val notificationPermission = rememberLauncherForActivityResult(
                     androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-                if (askWater) AlertDialog(
+                if (askWater) AskDialog(
                     onDismissRequest = { askWaterPermission.value = false; settings.markWaterReminderAsked() },
                     title = { Text("Get water reminders?") },
                     text = { Text("Ahaarly can remind you to drink water during the day. Android asks before the app can show them.") },

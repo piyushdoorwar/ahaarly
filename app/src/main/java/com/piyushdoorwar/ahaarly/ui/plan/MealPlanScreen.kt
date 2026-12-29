@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.plan
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
@@ -48,7 +49,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -231,7 +231,7 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
         onRemove = { editing = null; vm.removeItem(slot, editIndex, editItem.name) },
         onSave = { portion, scale -> editing = null; vm.editItem(slot, editIndex, portion, scale) })
     else if (editIndex != null) editing = null
-    if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
+    if (confirmClear) AskDialog(onDismissRequest = { confirmClear = false },
         title = { Text("Clear your meal plan?") },
         text = { Text("This empties every meal in the plan. Food you already logged stays. It can't be undone.") },
         confirmButton = { TextButton(onClick = { confirmClear = false; vm.clearPlan() }) { Text("Clear plan", color = colors.danger) } },

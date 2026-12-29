@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
-import androidx.compose.runtime.DisposableEffect
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.layout.FlowRow
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
@@ -38,7 +38,6 @@ import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.isLogged
-import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.db.target
 import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
@@ -260,8 +259,8 @@ internal fun ChatActionCard(
         choose = false
         if (canReview) dismissReview() else vm.dismissAction(row.id)
     }
-    if (choose && open) AlertDialog(onDismissRequest = ::dismiss, title = { Text("Which entry?") },
-        text = { Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+    if (choose && open) FormSheet(ownScroll = true, onDismissRequest = ::dismiss, title = { Text("Which entry?") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
             if (canReview && pendingReview != null) ActivityStatusLine(requireNotNull(feedback.detail), ActivityStatus.RUNNING)
             else if (canReview && busy) Text(requireNotNull(feedback.detail), color = colors.muted)
             issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED) }
@@ -271,7 +270,7 @@ internal fun ChatActionCard(
                     else startReview(FoodReviewOperation.PREPARE) { select(target.id) }
                 }) { Text(target.label) }
             }
-        } }, confirmButton = { TextButton(enabled = if (copy) true else feedback.enabled, onClick = ::dismiss) { Text("Cancel") } })
+        } }, dismissButton = { TextButton(enabled = if (copy) true else feedback.enabled, onClick = ::dismiss) { Text("Cancel") } })
     reviewDrink?.takeIf { open }?.let { drink ->
         DeleteDrinkDialog(drink, ::dismiss) {
             reviewDrink = null
@@ -293,7 +292,7 @@ internal fun ChatActionCard(
 /** SK-68: the same question for a drink; a linked food stays in the food log. */
 @Composable
 private fun DeleteDrinkDialog(drink: DrinkEntry, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Remove this drink?") },
+    AskDialog(onDismissRequest = onDismiss, title = { Text("Remove this drink?") },
         text = {
             Text("${drink.target().label}\n\nThis removes the drink from the drink log and Health Connect." +
                 if (drink.foodEntryId == null) "" else " Its food stays in the food log.")
@@ -305,7 +304,7 @@ private fun DeleteDrinkDialog(drink: DrinkEntry, onDismiss: () -> Unit, onConfir
 /** SK-20: chat asks before removing; the Food log's own Remove doesn't (FL-19). */
 @Composable
 private fun DeleteLogDialog(entry: FoodEntry, onDismiss: () -> Unit, drink: DrinkEntry?, onConfirm: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Remove this entry?") },
+    AskDialog(onDismissRequest = onDismiss, title = { Text("Remove this entry?") },
         text = {
             Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect." +
                 if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl, "mL")} mL of ${drink.label} from the drink log.")

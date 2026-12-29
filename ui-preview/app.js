@@ -460,15 +460,9 @@ function fieldControl(d) {
   if (d.outlined) label.append(caption);
   return d.trailing ? add(el("div", "field-with-action"), [label, block(d.trailing)]) : label;
 }
-function chatOptions(button, id, point) {
+function chatOptions(button, id) {
   if (!button.isConnected || ui.modal?.id !== "menu") return;
-  const anchor = button.getBoundingClientRect();
-  const bounds = app.getBoundingClientRect();
-  const position = {
-    x: (point?.x ?? anchor.right - 144) - bounds.left,
-    y: (point?.y ?? anchor.bottom) - bounds.top
-  };
-  dispatch(["openChatOptions", { id, position }]);
+  dispatch(["openChatOptions", { id }]);
 }
 function chatHistoryItem(d) {
   const badge = add(el("span", "history-badge" + (d.dayOfMonth ? " calendar-badge" : "")), [
@@ -489,7 +483,7 @@ function chatHistoryItem(d) {
     timer = setTimeout(() => {
       if (!button.isConnected) return;
       suppressChatClick = true;
-      chatOptions(button, d.id, start);
+      chatOptions(button, d.id);
     }, 500);
   });
   button.addEventListener("pointermove", event => {
@@ -500,7 +494,7 @@ function chatHistoryItem(d) {
     event.preventDefault();
     if (start) suppressChatClick = true;
     cancelPress();
-    chatOptions(button, d.id, { x: event.clientX, y: event.clientY });
+    chatOptions(button, d.id);
   });
   button.addEventListener("keydown", event => {
     if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
@@ -1313,10 +1307,7 @@ function overlayLayer(overlay, id) {
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-label", overlay.title || (overlay.kind === "drawer" ? "Chat menu" : "Actions"));
   dialog.tabIndex = -1;
-  if (overlay.kind === "context") {
-    dialog.style.setProperty("--menu-x", overlay.position.x + "px");
-    dialog.style.setProperty("--menu-y", overlay.position.y + "px");
-  } else if (overlay.kind !== "drawer") {
+  if (overlay.kind !== "drawer") {
     add(dialog, [add(el("header", "dialog-header"), [
       overlay.title && el("h2", "", overlay.title),
       // DX-04: the one bin takes away what this sheet edits.
@@ -1326,9 +1317,10 @@ function overlayLayer(overlay, id) {
   }
   // Keep review actions outside the scroll region so the main action remains reachable.
   // The same descriptors still drive validation/dispatch and in-place field updates.
-  const pinTypes = new Set(["reviewSaveFooter","foodEditorSave","packagedReviewFooter","entryEditFooter"]);
+  const pinTypes = new Set(["reviewSaveFooter","foodEditorSave","packagedReviewFooter","entryEditFooter","drinkProposalFooter"]);
   const last = overlay.children.at(-1);
-  const pinned = last && pinTypes.has(last.type);
+  // UC-25: a sheet's actions stay in sight below what scrolls.
+  const pinned = last && (pinTypes.has(last.type) || overlay.kind === "sheet" && (last.localLabelFooter || last.type === "row" && last.mode === "end"));
   const body = add(el("div", "dialog-body"), (pinned?overlay.children.slice(0,-1):overlay.children).map(block));
   body.dataset.modal = id;
   if(pinned)dialog.classList.add("has-review-footer");
@@ -1702,7 +1694,7 @@ function notify(message, millis, action = null, wait = null) {
 // 8px above the tab bar, composer or pinned action, whichever is highest.
 function placeMessage() {
   const frame = toastNode.parentElement.getBoundingClientRect();
-  const tops = [...app.querySelectorAll(".app-footer")].map(node => node.getBoundingClientRect())
+  const tops = [...app.querySelectorAll(app.querySelector(".overlay.sheet") ? ".overlay.sheet:not([inert]) .review-action-footer" : ".app-footer")].map(node => node.getBoundingClientRect())
     .filter(box => box.height && box.top > frame.top + frame.height / 2).map(box => box.top);
   toastNode.style.bottom = (tops.length ? Math.max(8, frame.bottom - Math.min(...tops) + 8) : 16) + "px";
 }

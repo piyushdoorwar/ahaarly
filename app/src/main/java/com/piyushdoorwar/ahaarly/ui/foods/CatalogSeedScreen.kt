@@ -1,6 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
-import androidx.compose.material3.AlertDialog
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,7 +21,7 @@ internal fun CatalogSeedScreen(
     var approvedProduct by remember { mutableStateOf<String?>(null) }
     val alreadyListed = approvedProduct
     if (alreadyListed != null) {
-        AlertDialog(
+        AskDialog(
             onDismissRequest = onDone,
             title = { Text("Already in the catalog") },
             text = { Text(alreadyListed) },

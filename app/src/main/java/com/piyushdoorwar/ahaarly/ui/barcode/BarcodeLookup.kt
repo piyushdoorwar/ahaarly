@@ -1,11 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui.barcode
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -111,7 +111,7 @@ internal fun BarcodeLookup(
     }
 
     if (state.confirmSearch) {
-        AlertDialog(onDismissRequest = vm::dismissConfirmSearch, title = { Text("Search the web?") },
+        AskDialog(onDismissRequest = vm::dismissConfirmSearch, title = { Text("Search the web?") },
             text = { Text("Claude will search for this barcode using credits. Only the barcode and product research instructions are sent. Verify the source before saving.") },
             confirmButton = { TextButton(onClick = { code?.let(vm::searchWeb) }) { Text("Search the web") } },
             dismissButton = {
@@ -120,7 +120,7 @@ internal fun BarcodeLookup(
             })
         return
     }
-    AlertDialog(
+    AskDialog(
         onDismissRequest = dismissAndReset,
         title = { Text(when {
             state.searching -> "Searching the web…"

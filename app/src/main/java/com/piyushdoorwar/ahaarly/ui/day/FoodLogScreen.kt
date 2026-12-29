@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.components.LoadingBlocks
@@ -36,7 +37,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -278,7 +278,7 @@ fun FoodLogScreen(
         }
     }
     orphanRecovery?.takeIf { it.day == day && it.kind == OrphanRecoveryKind.REMOVE }?.let { attempt ->
-        AlertDialog(onDismissRequest = { vm.dismissOrphanRemoval(day, attempt.record.recordId) },
+        AskDialog(onDismissRequest = { vm.dismissOrphanRemoval(day, attempt.record.recordId) },
             title = { Text("Remove from Health Connect?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -331,7 +331,7 @@ fun FoodLogScreen(
     }
     removing?.let { meal ->
         val entries = entriesOf(meal)
-        if (entries.isEmpty()) { removing = null } else AlertDialog(onDismissRequest = { removing = null }, title = { Text("Remove ${meal.label}?") },
+        if (entries.isEmpty()) { removing = null } else AskDialog(onDismissRequest = { removing = null }, title = { Text("Remove ${meal.label}?") },
             text = { Text("${MealMove.names(entries)} will leave your log and Health Connect.") },
             confirmButton = { TextButton(enabled = !action.busy, onClick = {
                 removing = null

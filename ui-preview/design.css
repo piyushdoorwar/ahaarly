@@ -165,7 +165,7 @@
   overflow-wrap: anywhere;
 }
 :root #app .app-header h1 { min-width: 0; overflow-wrap: anywhere; }
-:root #app :is(.overlay.alert,.overlay:not(.sheet,.drawer,.capture-sheet,.context,.photo-view)) {
+:root #app :is(.overlay.alert,.overlay:not(.sheet,.drawer,.capture-sheet,.photo-view)) {
   padding: var(--page-gutter);
 }
 :root #app :is(.dialog-header,.alert .dialog-header,.capture-sheet .dialog-header) {
@@ -176,7 +176,7 @@
   padding: var(--space-s) var(--page-gutter) var(--space-l);
   gap: var(--space-m);
 }
-:root #app :is(.drawer .dialog-body,.context .dialog-body,.photo-view .dialog-body) {
+:root #app :is(.drawer .dialog-body,.photo-view .dialog-body) {
   padding-inline: var(--page-gutter);
 }
 :root #app .alert .dialog-body > .row.end:last-child { gap: var(--space-s); }
@@ -498,7 +498,7 @@ button.onb-row {cursor:pointer;}
 @media (prefers-reduced-motion: no-preference) {
   #app .overlay.is-opening { animation: scrim-in var(--motion-sheet) var(--ease-enter) both; }
   #app .overlay.is-opening:is(.sheet, .capture-sheet) > .dialog { animation: sheet-rise var(--motion-sheet) var(--ease-enter) both; }
-  #app .overlay.is-opening:is(.alert, :not(.sheet, .capture-sheet, .drawer, .context, .photo-view)) > .dialog { animation: dialog-in var(--motion-quick) var(--ease-enter) both; }
+  #app .overlay.is-opening:is(.alert, :not(.sheet, .capture-sheet, .drawer, .photo-view)) > .dialog { animation: dialog-in var(--motion-quick) var(--ease-enter) both; }
 }
 @keyframes scrim-in { from { background-color: transparent; } }
 @keyframes sheet-rise { from { translate: 0 100%; } to { translate: 0 0; } }

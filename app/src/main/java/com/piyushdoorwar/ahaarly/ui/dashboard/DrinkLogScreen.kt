@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
@@ -26,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -207,14 +208,14 @@ internal fun DrinkLogScreen(
 
     editing?.let { DrinkEditor(vm, date, today, zone, settings, it) { editing = null } }
     deleting?.let { row ->
-        AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete drink?") },
+        AskDialog(onDismissRequest = { deleting = null }, title = { Text("Delete drink?") },
             text = { Text("${row.label} · ${displayAmount(row.volumeMl, "mL")} mL · ${date.format(dashboardDate)} at ${row.loggedTime()}" +
                 if (row.mayBeSynced) "\n\nThis removes the drink from the drink log and Health Connect." else "") },
             confirmButton = { TextButton(onClick = { vm.deleteDrink(row); deleting = null }) { Text("Delete", color = colors.danger) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
     }
     syncReview?.let { rows ->
-        AlertDialog(onDismissRequest = { syncReview = null }, title = { Text("Sync existing drinks") },
+        FormSheet(ownScroll = true, onDismissRequest = { syncReview = null }, title = { Text("Sync existing drinks") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (rows.isEmpty()) Text("All eligible drinks are already synced.")
                 rows.forEach {
@@ -222,7 +223,7 @@ internal fun DrinkLogScreen(
                     Text("$operation ${it.label} · ${displayAmount(it.volumeMl, "mL")} mL · ${runCatching { LocalDate.parse(it.date).format(dashboardDate) }.getOrDefault(it.date)} ${it.loggedTime()}")
                 }
             } },
-            confirmButton = { TextButton(onClick = { vm.syncExisting(rows); syncReview = null }, enabled = rows.isNotEmpty()) { Text("Sync") } },
+            confirmButton = { PrimaryButton(onClick = { vm.syncExisting(rows); syncReview = null }, enabled = rows.isNotEmpty()) { Text("Sync") } },
             dismissButton = { TextButton(onClick = { syncReview = null }) { Text("Cancel") } })
     }
 }
@@ -280,8 +281,8 @@ private fun DrinkEditor(
     }
     val issue = drinkEditorIssue(choosingBottle, parsedBottle, volume, parsedDate, consumed, now)
     val valid = issue == null
-    AlertDialog(
-        onDismissRequest = { if (!action.busy) close() },
+    FormSheet(
+        ownScroll = true, onDismissRequest = { if (!action.busy) close() },
         title = { Text(if (original == null) "Add drink" else "Edit drink") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -334,7 +335,7 @@ private fun DrinkEditor(
             }
         },
         confirmButton = {
-            TextButton(enabled = valid && !action.busy,
+            PrimaryButton(enabled = valid && !action.busy,
                 modifier = Modifier.semantics { issue?.let { stateDescription = it.message } }, onClick = {
                 val at = requireNotNull(consumed)
                 val row = DrinkEntry(id, requireNotNull(parsedDate).toString(), at.toInstant().toEpochMilli(), at.offset.totalSeconds,

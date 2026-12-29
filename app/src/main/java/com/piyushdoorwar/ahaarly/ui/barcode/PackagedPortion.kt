@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.barcode
 
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import com.piyushdoorwar.ahaarly.core.allergen.asAllergenFood
 import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
@@ -9,10 +11,8 @@ import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.barcode.defaultBarcodeAmount
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
@@ -121,11 +120,11 @@ internal fun PackagedPortion(
         return
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    FormSheet(
+        ownScroll = true, onDismissRequest = onDismiss,
         title = { Text("Log packaged food") },
         text = {
-            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+            Column(Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                     FoodInitialTile(food.name.orEmpty())
@@ -163,17 +162,15 @@ internal fun PackagedPortion(
                     Text("Save to My Foods")
                     Switch(checked = saveFood, onCheckedChange = { saveFood = it })
                 }
+                issue?.let { Text(it.message, style = androidx.compose.material3.MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                issue?.let { Text(it.message, style = androidx.compose.material3.MaterialTheme.typography.bodySmall) }
-                TextButton(
-                    enabled = issue == null,
-                    modifier = Modifier.semantics { if (issue != null) stateDescription = issue.message },
-                    onClick = { if (issue == null) validation.amount?.let { onReview(product, it, day, validation.time, meal, saveFood) } },
-                ) { Text("Review nutrition") }
-            }
+            PrimaryButton(
+                enabled = issue == null,
+                modifier = Modifier.semantics { if (issue != null) stateDescription = issue.message },
+                onClick = { if (issue == null) validation.amount?.let { onReview(product, it, day, validation.time, meal, saveFood) } },
+            ) { Text("Review nutrition") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

@@ -79,7 +79,7 @@ const Ahaarly = (() => {
   }
   // UC-28: said once above a composer, two seconds after the connection went.
   const OFFLINE_LINE = "No connection. Plain entries, saved foods and drinks still work.", OFFLINE_AFTER_MS = 2000;
-  const offlineLine = ui => ui.offlineShown && ui.mode === "offline" && row("estimate-note offline-line", glyph("info"), t(OFFLINE_LINE, "label", "muted"));
+  const offlineLine = ui => ui.offlineShown && ui.mode === "offline" ? [row("estimate-note offline-line", glyph("info"), t(OFFLINE_LINE, "label", "muted"))] : [];
   const compose = (ui, editor = false, disabled = false) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled,
     identityHint: ui.labelHint && D.photoIdentityIssue(ui.photos,editor?ui.data?.catalogBarcode:null) ? ui.labelHint : "",
     productChoices: ui.labelHint && (ui.page === "day" || editor && !ui.data?.seeding && !ui.sourceFood && (ui.data?.catalogBarcode || !ui.data?.id && !ui.draft && !ui.foodMessages?.length)) ? D.productPhotoChoices(ui.photos,editor?ui.data?.catalogBarcode:null) : [],
@@ -1546,7 +1546,7 @@ const Ahaarly = (() => {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
           actions: [node("creditsRing", { ...creditsRing(visibleCredits(ui)), action: go("credits") })],
-          footer: [offlineLine(ui), compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
+          footer: [...offlineLine(ui), compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
             t("Check estimates before you save.", "label", "muted"))]
         });
       }
@@ -1674,7 +1674,7 @@ const Ahaarly = (() => {
           ui.draft && col(t(ui.draft.name || "New food", "large"), insightAccess(sx,ui.draft,captureOrigin(ui.draft,{saved:!!ui.data.id})), facts(ui.draft), foodChanges(s.foods, ui.draft),
             button("Review draft", busy ? null : open("foodEditor", { draft: true }), "primary", true)),
           chatStatus(busy, ui.error, (ui.composer || "").trim(), ui.busy?.slow)
-        ], { back, footer: [offlineLine(ui), compose(ui, true, busy)] });
+        ], { back, footer: [...offlineLine(ui), compose(ui, true, busy)] });
       }
       case "settings": return screen("Settings", [
         section("Connections", node("structured", { className: "settings-navigation" }, [
@@ -1878,7 +1878,7 @@ const Ahaarly = (() => {
             button(addLabel, addAction, projection.state === "available" ? "primary" : "secondary", true)
           ])],
           footer: [row("preference-chips", D.planPrompts(plan, slots, slot, today).map(text => chip(text, planning ? null : ["planPrompt", text], false))),
-            offlineLine(ui),
+            ...offlineLine(ui),
             node("plannerComposer", { text: ui.planText || "", disabled: planning })] });
       }
       case "profile": {
@@ -2148,9 +2148,9 @@ const Ahaarly = (() => {
       case "chatOptions": {
         const selected = s.chats.find(c => c.id === data.id);
         return modal("Options for " + (selected?.title || "chat"), [
-          button("Rename", ["renameFromMenu", data.id], "text"),
-          { ...button("Delete chat", ui.busy ? null : open("deleteChat", { id: data.id }, true), "danger"), name: "delete" }
-        ], "context", { position: data.position });
+          sheetAction("Rename", ["renameFromMenu", data.id], "edit"),
+          sheetAction("Delete chat", ui.busy ? null : open("deleteChat", { id: data.id }, true), "delete", { danger: true })
+        ], "sheet");
       }
       // LK-100: + offers both ways to add; Barcode keeps its own header button.
       case "addFoodOptions": return modal("Add food", [
@@ -2199,7 +2199,7 @@ const Ahaarly = (() => {
             t("Review the nutrition before saving. Nothing is logged yet.", "bodyMedium", "muted"),
             row("end", cancel(), button("Review nutrition", food ? ["reviewLocalLabel"] : null))
           ])
-        ]);
+        ], "sheet");
       }
       case "profilePhotoActions": {
         const photo=({...s.profile,...ui.fields}).photo;
@@ -2257,7 +2257,7 @@ const Ahaarly = (() => {
           data.targets.map(id => s.foodLog.find(food => food.id === id)).filter(Boolean)
             .map(food => link(food.name, food.date + " · " + portion(food), feedback.enabled ? ["chatAction", data.index, food.id] : null)),
           button("Cancel",feedback.pending ? null : ["close"],"text")
-        ]);
+        ], "sheet");
       }
       case "review": {
         const review = data.source === "chat" ? proposal : ui.review;
@@ -2319,7 +2319,7 @@ const Ahaarly = (() => {
       case "serving": {
         const f = s.foods.find(item => item.id === data.id) || product;
         return modal(f.name, [t("Saved per " + portion(f)), editAmount("Amount eaten", draft.amount ?? f.amount), field("Unit", "unit", draft.unit ?? f.unit),
-          node("drinkProposalFooter", {...savedServingFooter(f, draft), label:"Add to chat", action:["reviewServing", data.id]})]);
+          node("drinkProposalFooter", {...savedServingFooter(f, draft), label:"Add to chat", action:["reviewServing", data.id]})], "sheet");
       }
       case "logOptions": {
         const food = s.foodLog.find(item => item.id === data.id);
@@ -2410,7 +2410,7 @@ const Ahaarly = (() => {
             selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
             t("Changes update the proposal only. Review and save to log it.", "bodyMedium", "muted"),
             node("drinkProposalFooter", {reason, field:validation.field, busy, label:busy && selectedModal.pending === "apply" ? "Applying changes…" : "Apply"})
-          ], "alert", { bin: { label: "Remove " + (original?.name || "drink"), action: !busy && current ? ["applyDrinkProposal", "remove"] : null } });
+          ], "sheet", { bin: { label: "Remove " + (original?.name || "drink"), action: !busy && current ? ["applyDrinkProposal", "remove"] : null } });
         }
         const glass=D.glassSize(s.settings),glassLabel=glass+" mL";
         const newDate = draft.date ?? data.date ?? s.date;
@@ -2429,12 +2429,12 @@ const Ahaarly = (() => {
           data.was && t("Was: " + data.was, "bodyMedium", "muted"), s.settings.syncDrinks && t("Saves to Ahaarly and syncs to Health Connect.", "bodyMedium", "muted"),
           selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
           node("drinkProposalFooter", {...drinkEditorFooter(f, draft, s.bottleCapacity), label:"Save", action:["saveDrink"]})
-        ]);
+        ], "sheet");
       }
       case "removeChatDrink": return confirm("Remove this drink?", data.item + ". This removes the drink from the drink log and Health Connect.", "Remove drink", ["deleteDrink", data.id], "danger");
       case "deleteDrink": return confirm("Delete drink?", "This removes the drink from the drink log and Health Connect.", "Delete", ["deleteDrink", data.id], "danger");
       case "syncDrinks": return modal("Sync existing drinks", [s.drinks.filter(d => !d.synced).map(d => t("Write " + d.name + " · " + d.amount + " mL · " + d.date)),
-        s.drinks.every(d => d.synced) && t("All eligible drinks are already synced."), actionFooter("Sync", s.drinks.some(d => !d.synced) ? ["syncDrinks"] : null)]);
+        s.drinks.every(d => d.synced) && t("All eligible drinks are already synced."), actionFooter("Sync", s.drinks.some(d => !d.synced) ? ["syncDrinks"] : null)], "sheet");
       case "barcode": {
         if (ui.busy?.operation === "barcode") return modal("Looking up barcode…", [statusLine("Checking the catalog", "running"), cancel()]);
         const missing = "Not in Ahaarly yet.";
@@ -2553,7 +2553,7 @@ const Ahaarly = (() => {
           field("Meal", "meal", draft.meal ?? "Other", "select", meals),
           !data.saved && toggle("Save to My Foods", draft.add??D.packagedSaveDefault(s.settings), ["formToggle", "add"]),
           node("packagedReviewFooter", { reason })
-        ]);
+        ], "sheet");
       }
       case "foodSaveRecovery": {
         const recovery = s.foodSaveRecovery;
@@ -2656,7 +2656,7 @@ const Ahaarly = (() => {
           t(number(item.kcal * scale) + " kcal · " + number(item.p * scale) + " g protein", "bodyMedium"),
           row("end", button("Cancel", ["close"], "text"),
             button("Save", ["planItemSave", data.slot, data.index], "primary"))],
-          "alert", { bin: { label: "Remove " + item.name, action: ["planItemRemove", data.slot, data.index] } });
+          "sheet", { bin: { label: "Remove " + item.name, action: ["planItemRemove", data.slot, data.index] } });
       }
       case "clearPlan": return modal("Clear your meal plan?", [t("This empties every meal in the plan. Food you already logged stays. It can't be undone."),
         row("end", button("Keep plan", ["close"], "text"), button("Clear plan", ["planClear"], "danger"))]);

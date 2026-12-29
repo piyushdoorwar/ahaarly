@@ -22,7 +22,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 @Composable
 internal fun EditorTitle(
     title: String, removes: String?, onRemove: (() -> Unit)?, modifier: Modifier = Modifier,
-    enabled: Boolean = true, disabledReason: String? = null, style: TextStyle = MaterialTheme.typography.headlineSmall,
+    enabled: Boolean = true, disabledReason: String? = null, style: TextStyle = MaterialTheme.typography.titleLarge,
 ) {
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {

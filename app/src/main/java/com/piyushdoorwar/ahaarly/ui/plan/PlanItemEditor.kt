@@ -1,10 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui.plan
 
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -30,7 +31,7 @@ internal fun EditItemDialog(item: com.piyushdoorwar.ahaarly.core.chat.PlannedIte
     val colors = LocalAhaarlyColors.current
     var portion by rememberSaveable(item.name, item.portion) { mutableStateOf(item.portion) }
     var scale by rememberSaveable(item.name, item.portion) { mutableStateOf(1.0) }
-    AlertDialog(onDismissRequest = onDismiss, title = { com.piyushdoorwar.ahaarly.ui.components.EditorTitle(item.name, item.name, onRemove) },
+    FormSheet(onDismissRequest = onDismiss, title = { com.piyushdoorwar.ahaarly.ui.components.EditorTitle(item.name, item.name, onRemove) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 OutlinedTextField(portion, { portion = it.take(60) }, Modifier.fillMaxWidth(),
@@ -46,7 +47,7 @@ internal fun EditItemDialog(item: com.piyushdoorwar.ahaarly.core.chat.PlannedIte
                     style = MaterialTheme.typography.bodyMedium, color = colors.ink)
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(portion, scale) }) { Text("Save") } },
+        confirmButton = { PrimaryButton(onClick = { onSave(portion, scale) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 

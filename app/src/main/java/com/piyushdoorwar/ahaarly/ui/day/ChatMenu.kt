@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,8 +27,6 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -53,7 +54,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -239,20 +239,20 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                         IconButton(onClick = { options = true }, enabled = !action.busy) {
                             Icon(painterResource(AppIcons.more), "Options for ${chat.title}", Modifier.size(20.dp), tint = iconColor)
                         }
-                        DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = colors.surfaceRaised) {
-                            DropdownMenuItem(text = { Text("Rename") }, onClick = {
+                        // UC-25: the shared action sheet, as for any item.
+                        if (options) ActionSheet(onDismiss = { options = false }, title = chat.title) {
+                            ActionSheetRow("Rename", icon = AppIcons.edit) {
                                 renameFocus.capture(rowFocus, drawerFallback)
                                 options = false
                                 renaming = chat
-                            })
-                            DropdownMenuItem(text = { Text("Delete chat", color = colors.danger) },
-                                leadingIcon = { Icon(painterResource(AppIcons.delete), null, tint = colors.danger) }, enabled = !action.busy, onClick = {
+                            }
+                            ActionSheetRow("Delete chat", icon = AppIcons.delete, danger = true, enabled = !action.busy) {
                                 renameFocus.capture(rowFocus, drawerFallback)
                                 options = false
                                 deletable = null
                                 deleting = chat
                                 vm.chatDeletable(chat.id) { deletable = it }
-                            })
+                            }
                         }
                     }
                 }
@@ -305,7 +305,7 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
         var busy by remember(chat.id) { mutableStateOf(false) }
         var error by remember(chat.id) { mutableStateOf<String?>(null) }
         val dismiss = { if (!busy) { deleting = null } }
-        AlertDialog(
+        AskDialog(
             onDismissRequest = dismiss,
             title = { Text(if (deletable == false) "Keep ${chat.title}" else "Delete ${chat.title}?") },
             text = {
@@ -352,7 +352,7 @@ internal fun RenameChatDialog(
 ) {
     val colors = LocalAhaarlyColors.current
     val dismiss = { if (!state.saving) onDismiss() }
-    AlertDialog(onDismissRequest = dismiss, modifier = Modifier.modalEscape(dismiss), title = { Text("Rename chat") },
+    AskDialog(onDismissRequest = dismiss, modifier = Modifier.modalEscape(dismiss), title = { Text("Rename chat") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     OutlinedTextField(state.name, onEdit, colors = ahaarlyOutlinedFieldColors(), label = { Text("Title") },

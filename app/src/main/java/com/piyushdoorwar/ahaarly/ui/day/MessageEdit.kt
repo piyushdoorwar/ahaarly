@@ -1,6 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
-import androidx.compose.material3.AlertDialog
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,7 +52,7 @@ internal fun rememberMessageEdit(
     }
     val start: (String) -> Unit = { id -> stage(id) { staged++ } }
     asking?.let { id ->
-        AlertDialog(
+        AskDialog(
             onDismissRequest = { asking = null },
             title = { Text(REPLACE_DRAFT_TITLE) },
             confirmButton = { TextButton(onClick = { asking = null; start(id) }) { Text("Replace") } },

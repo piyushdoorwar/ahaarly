@@ -168,17 +168,18 @@ test("LK-101 after Undo (pending cleared) the card returns as it was", () => {
 
 // ---------- LK-102 ----------
 test("LK-102 chat options list Rename then Delete chat in the danger colour", () => {
-  const o = V.overlay(V.seed(), { page: "day", data: {}, fields: {}, modal: { id: "chatOptions", data: { id: 3, position: { x: 10, y: 10 } }, draft: {} } });
-  const b = buttons(o);
+  const o = V.overlay(V.seed(), { page: "day", data: {}, fields: {}, modal: { id: "chatOptions", data: { id: 3 }, draft: {} } });
+  const b = o.children.filter(n => n.type === "link");
+  assert.equal(o.kind, "sheet", "UC-25: the shared action sheet, not a floating menu");
   assert.deepEqual(b.map(n => n.label), ["Rename", "Delete chat"]);
-  assert.equal(b[1].variant, "danger");
-  assert.notEqual(b[0].variant, "danger");
+  assert.equal(b[1].danger, true);
+  assert.notEqual(b[0].danger, true);
   assert.deepEqual(b[1].action.slice(0, 3), ["open", "deleteChat", { id: 3 }]);
 });
 
 test("LK-102 Delete chat is off while a reply or another action runs", () => {
-  const o = V.overlay(V.seed(), { page: "day", data: {}, fields: {}, busy: true, modal: { id: "chatOptions", data: { id: 3, position: { x: 1, y: 1 } }, draft: {} } });
-  assert.equal(buttons(o).find(n => n.label === "Delete chat").action, null);
+  const o = V.overlay(V.seed(), { page: "day", data: {}, fields: {}, busy: true, modal: { id: "chatOptions", data: { id: 3 }, draft: {} } });
+  assert.equal(o.children.find(n => n.label === "Delete chat").action, null);
 });
 
 const DELETE_BODY = "This removes its messages and photos from this phone and from your next Drive backup. It can't be undone.";

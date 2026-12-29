@@ -1,11 +1,12 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,9 +16,6 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import com.piyushdoorwar.ahaarly.data.drive.BackupTransferProgress
 import com.piyushdoorwar.ahaarly.data.drive.BackupTransferPhase
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import com.piyushdoorwar.ahaarly.ui.components.SaveTick
@@ -34,7 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -272,7 +269,7 @@ fun BackupScreen(
             import.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
         },
     )
-    if (driveAction != null) AlertDialog(
+    if (driveAction != null) AskDialog(
         onDismissRequest = vm::dismissDriveAction,
         title = { Text(driveAction.action.title) },
         text = {
@@ -301,9 +298,9 @@ fun BackupScreen(
     )
     val restoreReason = restoreBlockReason(canRestore, state.busy)
     driveFiles?.let { files ->
-        AlertDialog(onDismissRequest = { if (!state.busy) vm.hideDriveBackups() }, title = { Text("Restore from Drive") },
+        FormSheet(ownScroll = true, onDismissRequest = { if (!state.busy) vm.hideDriveBackups() }, title = { Text("Restore from Drive") },
             text = {
-                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         ActivityProgress()
                         Text(state.progress ?: "Reading backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -333,10 +330,10 @@ fun BackupScreen(
                         }
                     }
                 }
-            }, confirmButton = { BackupDialogCancel(vm::hideDriveBackups, enabled = !state.busy) })
+            }, dismissButton = { BackupDialogCancel(vm::hideDriveBackups, enabled = !state.busy) })
     }
     state.counts?.let { counts ->
-        AlertDialog(onDismissRequest = { if (!state.busy) vm.cancelImport() }, title = { Text(if (state.undoing != null) "Undo last restore?" else "Replace local data?") },
+        AskDialog(onDismissRequest = { if (!state.busy) vm.cancelImport() }, title = { Text(if (state.undoing != null) "Undo last restore?" else "Replace local data?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text(stringResource(R.string.backup_counts,

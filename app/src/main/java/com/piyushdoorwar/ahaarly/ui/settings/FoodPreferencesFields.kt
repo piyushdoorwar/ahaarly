@@ -1,16 +1,15 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -25,13 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import com.piyushdoorwar.ahaarly.core.model.PreferenceCatalog
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
-import java.util.Locale
 import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 
@@ -126,10 +123,10 @@ private fun CountryPicker(current: String?, onDismiss: () -> Unit, onSelect: (St
     val filtered = countries.filter { (code, label) ->
         label.contains(query.trim(), ignoreCase = true) || code.equals(query.trim(), ignoreCase = true)
     }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Country") }, text = {
+    FormSheet(ownScroll = true, onDismissRequest = onDismiss, title = { Text("Country") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search countries") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
-            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+            LazyColumn(Modifier) {
                 item(key = "not-set") {
                     TextButton(onClick = { onSelect(null) }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (current == null) "Not set (selected)" else "Not set")
@@ -143,5 +140,5 @@ private fun CountryPicker(current: String?, onDismiss: () -> Unit, onSelect: (St
                 if (filtered.isEmpty()) item { Text("No matching countries.", Modifier.padding(AhaarlySpacing.s)) }
             }
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+    }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }

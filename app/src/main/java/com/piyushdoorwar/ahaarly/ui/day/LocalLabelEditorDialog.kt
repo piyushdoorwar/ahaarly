@@ -1,11 +1,12 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,8 +32,8 @@ internal fun LocalLabelEditorDialog(editor: DayViewModel.LabelEditorState, busy:
     val validation = LocalLabelEntry.validateReview(name, amount, editor.evidence.reading)
     val issue = validation.issue
     val food = validation.read?.items?.singleOrNull() as? QuickItem.Food
-    AlertDialog(
-        onDismissRequest = { if (!busy) onClose() },
+    FormSheet(
+        ownScroll = true, onDismissRequest = { if (!busy) onClose() },
         title = { Text("Read from label") },
         text = {
             // LK-47: long labels and enlarged text scroll inside the form, keeping
@@ -53,7 +54,7 @@ internal fun LocalLabelEditorDialog(editor: DayViewModel.LabelEditorState, busy:
                 Text("Review the nutrition before saving. Nothing is logged yet.")
             }
         },
-        confirmButton = { TextButton(enabled = !busy && validation.read != null,
+        confirmButton = { PrimaryButton(enabled = !busy && validation.read != null,
             modifier = Modifier.semantics { if (!busy && issue != null) stateDescription = issue.message },
             onClick = { onReview(name, amount) }) { Text(if (busy) "Preparing…" else "Review nutrition") } },
         dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Cancel") } },

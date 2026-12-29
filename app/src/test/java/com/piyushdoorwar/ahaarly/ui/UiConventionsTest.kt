@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -19,5 +20,42 @@ class UiConventionsTest {
         val amounts = Regex("OutlinedTextField\\((quantity|amount|portion|equivalent|bottle|glass|calories|protein|fluids|steps),")
         // A meal plan item's portion is words such as "2 small bowls".
         assertEquals(listOf("PlanItemEditor.kt"), sources.filterValues { amounts.containsMatchIn(it) }.keys.sorted())
+    }
+
+    /** The call's own text, from its name to the matching bracket. */
+    private fun calls(source: String, name: String): List<String> = Regex("(?<![A-Za-z])" + name + "\\(").findAll(source).map { match ->
+        var depth = 0
+        val end = (match.range.last until source.length).first { i ->
+            when (source[i]) { '(' -> depth++; ')' -> depth-- }
+            depth == 0
+        }
+        source.substring(match.range.first, end + 1)
+    }.toList()
+
+    @Test fun `UC-25 a dialog holds at most one text field, and item actions are never a floating menu`() {
+        val field = Regex("(OutlinedTextField|NumberField|PickedDateField|PickedTimeField|SelectField)\\(")
+        sources.forEach { (file, source) ->
+            calls(source, "AskDialog").forEach { assertTrue("$file: ${it.take(80)}", field.findAll(it).count() <= 1) }
+        }
+        // Dropdowns of a form field: the meal in the entry editor, and the shared select.
+        assertEquals(listOf("ProposalUi.kt", "SelectField.kt"), filesWith("DropdownMenu("))
+        val sheets = mapOf("DrinkLogScreen.kt" to "Add drink", "DrinkProposalEditor.kt" to "Amount drunk", "PackagedPortion.kt" to "Log packaged food",
+            "LocalLabelEditorDialog.kt" to "Read from label", "PlanItemEditor.kt" to "Portion", "ChosenFoodFlow.kt" to "Amount eaten",
+            "FoodPreferencesFields.kt" to "Search countries")
+        sheets.forEach { (file, text) -> assertTrue(file, calls(sources.getValue(file), "FormSheet").any { text in it }) }
+        listOf("MyFoodEditor.kt", "ProposalUi.kt").forEach { assertTrue(it, "FullHeightSheet(" in sources.getValue(it)) }
+    }
+
+    @Test fun `UC-30 every question uses the shared dialog, with a safe answer beside the act`() {
+        val main = File(root.parentFile, "MainActivity.kt").readText()
+        assertEquals(listOf("AskDialog.kt"), filesWith("AlertDialog("))
+        assertTrue("AlertDialog(" !in main)
+        (sources + ("MainActivity.kt" to main)).filterKeys { it != "AskDialog.kt" }.forEach { (file, source) ->
+            calls(source, "AskDialog").forEach { dialog ->
+                assertTrue("$file has no act: ${dialog.take(80)}", "confirmButton" in dialog)
+                // Only a notice with nothing to choose has a single button.
+                if ("dismissButton" !in dialog) assertTrue("$file: ${dialog.take(80)}", "Got it" in dialog || "\"OK\"" in dialog || "\"Close\"" in dialog)
+            }
+        }
     }
 }

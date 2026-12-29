@@ -1,8 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.barcode
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
@@ -62,7 +61,7 @@ internal fun WebContributionReview(food: MyFood, onBack: () -> Unit, busy: Boole
         attemptedSave = true
         onSave(if (choice == WebSaveChoice.SHARE) draft else null)
     }
-    AlertDialog(onDismissRequest = { if (feedback.enabled) onBack() }, title = { Text("Confirm web product") },
+    AskDialog(onDismissRequest = { if (feedback.enabled) onBack() }, title = { Text("Confirm web product") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Text("Check the source page shows the exact barcode, pack and nutrition values. Web results may be outdated or wrong.")
             WebSourceLink(food.sourceUrl, enabled = feedback.enabled)

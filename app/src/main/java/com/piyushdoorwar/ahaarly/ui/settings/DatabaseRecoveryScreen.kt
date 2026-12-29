@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import com.piyushdoorwar.ahaarly.core.storage.NotEnoughSpace
 import android.app.Application
 import android.net.Uri
@@ -12,13 +14,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -203,9 +203,9 @@ internal fun DatabaseRecoveryContent(
         }
     }
     state.points?.let { points ->
-        AlertDialog(onDismissRequest = onHidePoints, title = { Text("Restore from Google Drive") },
+        FormSheet(ownScroll = true, onDismissRequest = onHidePoints, title = { Text("Restore from Google Drive") },
             text = {
-                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (points.isEmpty()) Text("No Ahaarly backups found for this Google account.")
                     points.forEach { point ->
                         TextButton(onClick = { onPoint(point) }) {
@@ -214,10 +214,10 @@ internal fun DatabaseRecoveryContent(
                         }
                     }
                 }
-            }, confirmButton = { BackupDialogCancel(onHidePoints, enabled = true) })
+            }, dismissButton = { BackupDialogCancel(onHidePoints, enabled = true) })
     }
     state.counts?.let { counts ->
-        AlertDialog(onDismissRequest = onCancel, title = { Text("Restore this backup?") },
+        AskDialog(onDismissRequest = onCancel, title = { Text("Restore this backup?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text(stringResource(R.string.backup_counts,

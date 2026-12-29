@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.ui.components.keepsMessageAbove
 import com.piyushdoorwar.ahaarly.ui.components.growsIntoPage
 
@@ -37,7 +38,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -270,7 +270,7 @@ fun MyFoodsScreen(
                     item {
                         // LK-91: discarding the unfinished food asks first, as the draft page does.
                         var confirmPendingDiscard by remember { mutableStateOf(false) }
-                        if (confirmPendingDiscard) AlertDialog(onDismissRequest = { confirmPendingDiscard = false },
+                        if (confirmPendingDiscard) AskDialog(onDismissRequest = { confirmPendingDiscard = false },
                             title = { Text("Discard this draft?") },
                             text = { Text("This clears the temporary conversation and its photos.") },
                             confirmButton = { TextButton(onClick = { confirmPendingDiscard = false; vm.discardPending() }) {
@@ -303,7 +303,7 @@ fun MyFoodsScreen(
         }
     }
     }
-    if (checkRecovery && recovery != null) AlertDialog(
+    if (checkRecovery && recovery != null) AskDialog(
         onDismissRequest = { if (!storing) checkRecovery = false },
         title = { Text("Check reviewed save?") },
         text = { Text(recovery?.let { it.food.label + " · " + it.food.serving +
@@ -314,7 +314,7 @@ fun MyFoodsScreen(
         }) { Text("Check and retry") } },
         dismissButton = { TextButton(enabled = !storing, onClick = { checkRecovery = false }) { Text("Cancel") } },
     )
-    if (discardRecovery) AlertDialog(
+    if (discardRecovery) AskDialog(
         onDismissRequest = { if (!storing) discardRecovery = false },
         title = { Text("Discard interrupted review?") },
         text = { Text("This clears the pending review, not any saved food.") },
@@ -340,7 +340,7 @@ fun MyFoodsScreen(
     // Keep the dialog independent of the observed row: Room can emit its removal before
     // the delete coroutine returns, and the operation survives activity recreation.
     deletion?.takeUnless { it.deleted }?.let { attempt ->
-        AlertDialog(
+        AskDialog(
             onDismissRequest = { vm.dismissDeletion(attempt.id) },
             title = { Text("Delete saved food?") },
             text = {
@@ -772,7 +772,7 @@ fun FoodEditorChatScreen(
             sharing = null
             saveAttempt = saveAttempt.returnedToReview()
         }
-        AlertDialog(
+        AskDialog(
             onDismissRequest = ::returnToReview,
             title = { Text(when {
                 result !is CatalogDraftReview.Ready -> "Check the label before sharing"
@@ -825,7 +825,7 @@ fun FoodEditorChatScreen(
             },
         )
     }
-    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Discard this draft?") },
+    if (discard) AskDialog(onDismissRequest = { discard = false }, title = { Text("Discard this draft?") },
         text = { Text("This clears the temporary conversation and its photos.") },
         confirmButton = { TextButton(onClick = { vm.end(discarded = true); onBack() }) { Text("Discard", color = colors.danger) } },
         dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } })

@@ -1,8 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,7 +72,7 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
         else -> validation.issue?.message
     }
     val removeReason = if (busy || !canSubmit) reason else null
-    AlertDialog(
+    FormSheet(
         onDismissRequest = { if (!busy) onDismiss() }, title = {
             com.piyushdoorwar.ahaarly.ui.components.EditorTitle("Edit ${row.label}", row.label, onRemove.takeIf { !emptyVolume },
                 enabled = !busy && canSubmit, disabledReason = removeReason)
@@ -92,7 +93,7 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
                 if (reason != null && reason != saveError) Text(reason, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(enabled = reason == null && validation.entry != null,
+        confirmButton = { PrimaryButton(enabled = reason == null && validation.entry != null,
             modifier = Modifier.semantics { if (reason != null) stateDescription = reason },
             onClick = { if (reason == null) validation.entry?.let(onSave) }
         ) { Text(if (busy) progress ?: "Working…" else "Apply") } },

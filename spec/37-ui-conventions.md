@@ -231,7 +231,7 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
 
   A new action finds its row here before it is built. *(test: the table is checked by one test
   per row in the area that owns it)*
-- UC-25 **The container follows the job.**
+- UC-25 **The container follows the job** (built 2026-12-29).
   - A **dialog** asks one question, with at most one text field and two actions.
   - A **bottom sheet** holds the actions for an item, a list to pick from, or a form of up to
     four fields. Its primary action is pinned and stays above the keyboard.
@@ -241,7 +241,9 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   portion, the label review, the plan item editor, the amount of a chosen food and the Country
   list become sheets; the food editor becomes a full-height sheet. The chat list's Rename and
   Delete menu becomes the shared action sheet (DESIGN.md). Fields, checks and focus rules
-  (LK-21, LK-27) stay as they are. *(test: no dialog in `ui/` holds more than one text field;
+  (LK-21, LK-27) stay as they are. The lists behind "Which entry?", "Choose one product",
+  "Restore from Drive" and "Sync existing drinks" are sheets too. Pulling a sheet down while its
+  work runs brings it back up. *(test: no dialog in `ui/` holds more than one text field;
   no floating menu except a form dropdown)*
 - UC-26 **Loading keeps the shape of the page.**
   - Up to 400 ms: show nothing new (LK-19 still answers the tap).
@@ -299,17 +301,19 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
     date and time pickers only; **Yes**, **No** and **Submit** are not used.
   *(test: a string scan of the app and the preview for "Yes", "No", "Submit", "failed." and
   "Something went wrong" as button or status text)*
-- UC-30 **Dialogs are built alike.** The title is the question ("Delete drink?"). The body is one
+- UC-30 **Dialogs are built alike** (built 2026-12-29). The title is the question ("Delete drink?"). The body is one
   or two sentences on what happens, most important first. Cancel is on the left and the act on
   the right, both text buttons; a destructive act is in `danger` and keyboard focus starts on
   Cancel (LK-21). While it works, the act's button shows progress and both stay in place.
   Outside tap and Back mean Cancel, except while it works. *(test: the shared dialog component
   is the only one used)*
-- UC-31 **One number field.** Every amount, nutrient, target, volume and body measure uses one
+- UC-31 **One number field** (built 2026-12-29). Every amount, nutrient, target, volume and body measure uses one
   shared field: decimal keypad, unit shown at the end, the value selected on focus so typing
   replaces it, and the same reader. The reader accepts a decimal point or comma and the digits
   of Indian scripts, and refuses a value with both separators, more than one separator, a sign
   or letters, with the UC-13 text for its range. Spaces around the number are ignored.
+  Daily targets are whole numbers in the same field and digits. A barcode and a birth year are
+  digits, not amounts, and keep the plain digit keypad.
   *(test: "0,5", "0.5", "०.५", "1,234.5", "-2", "1.2.3"; every numeric field in `ui/` uses it)*
 - UC-32 **Same thing, same place on every list.** A list row reads, from the start: picture or
   tile, name (two lines, then ellipsis), detail line, and at the end the figure, then the

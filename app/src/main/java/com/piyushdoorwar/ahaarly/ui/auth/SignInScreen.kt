@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.auth
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -100,7 +100,7 @@ fun SignInScreen(
                 if (busy) Text("Wait for verification to finish.", color = colors.muted,
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 TextButton(onClick = onDismissGate, enabled = !busy) { Text("Sign out") }
-                if (confirm && !busy) AlertDialog(onDismissRequest = { confirm = false },
+                if (confirm && !busy) AskDialog(onDismissRequest = { confirm = false },
                     title = { Text("$action?") },
                     text = { Text(if (pending) "Withdraw the deletion request and restore account access?"
                         else if (rebind) "Reconnect this phone's data to the new account?"

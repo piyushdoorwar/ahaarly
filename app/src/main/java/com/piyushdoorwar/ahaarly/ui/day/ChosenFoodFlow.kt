@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,7 +32,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -85,7 +86,7 @@ private fun SavedServingDialog(
     var unit by remember(ref.id) { mutableStateOf(ref.food.unit.orEmpty()) }
     val quantity = amount.number()
     val issue = savedServingIssue(ref.food, quantity, unit)
-    AlertDialog(onDismissRequest = onDismiss, title = {
+    FormSheet(onDismissRequest = onDismiss, title = {
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
             FoodInitialTile(ref.food.name.orEmpty())
             Text(ref.food.label)
@@ -104,7 +105,7 @@ private fun SavedServingDialog(
             }
         }
     }, confirmButton = {
-        TextButton(enabled = issue == null && !busy, modifier = Modifier.semantics { issue?.let { stateDescription = it.message } },
+        PrimaryButton(enabled = issue == null && !busy, modifier = Modifier.semantics { issue?.let { stateDescription = it.message } },
             onClick = { if (issue == null) onAdd(requireNotNull(quantity), unit.trim()) }) { Text("Add to chat") }
     }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }

@@ -1,15 +1,14 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.core.allergen.AllergenCheck
 import com.piyushdoorwar.ahaarly.core.allergen.IngredientText
 import com.piyushdoorwar.ahaarly.core.allergen.asAllergenFood
-import com.piyushdoorwar.ahaarly.ui.components.dialogWidth
 import com.piyushdoorwar.ahaarly.ui.components.AllergenDishNote
 import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
 import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
-import com.piyushdoorwar.ahaarly.ui.components.modalEscape
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +38,6 @@ import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
@@ -48,6 +45,7 @@ import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.ui.components.DialogHeader
+import com.piyushdoorwar.ahaarly.ui.components.FullHeightSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -171,91 +169,87 @@ fun MyFoodEditor(
             if (hasUnsavedEdits(baseline, snapshot)) { confirmDiscard = true } else { onDismiss() }
         }
     }
-    if (confirmDiscard) androidx.compose.material3.AlertDialog(
+    if (confirmDiscard) AskDialog(
         onDismissRequest = { confirmDiscard = false },
         title = { Text(DISCARD_CHANGES_TITLE) },
         confirmButton = { androidx.compose.material3.TextButton({ confirmDiscard = false; onDismiss() }) {
             Text("Discard", color = colors.danger) } },
         dismissButton = { androidx.compose.material3.TextButton({ confirmDiscard = false }) { Text("Keep editing") } },
     )
-    Dialog(onDismissRequest = close) {
+    FullHeightSheet(close) {
         barcodeFocus.RestoreWhenClosed(scanningBarcode, preferFallback = barcode != null)
-        Surface(modifier = Modifier.dialogWidth(), shape = MaterialTheme.shapes.large, color = colors.surface) {
-            Column(Modifier.modalEscape(close).padding(start = AhaarlySpacing.s, end = AhaarlySpacing.s, top = AhaarlySpacing.s, bottom = AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                DialogHeader(title, close)
-                Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = AhaarlySpacing.s),
-                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                    catalogNote?.let { Text(it, color = colors.muted) }
-                    FoodLabelInsights(food, capture = captureDetails || (reviewingCapture && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO),
-                        printedServing = printedInsightServing.takeIf { food.sameProductValues(initial) },
-                        catalog = catalogInsightContext,
-                        catalogInsights = catalogInsights.takeIf { com.piyushdoorwar.ahaarly.ui.components.sameInsightValues(initial, food) })
-                    if (initial.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
-                        com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(initial.sourceUrl)
-                    barcode?.let { Text("Barcode $it", color = colors.muted) }
-                    if (captureDetails && barcode == null) TextButton(enabled = !busy,
-                        modifier = Modifier.focusRequester(scanOpener),
-                        onClick = { barcodeFocus.capture(scanOpener, nameFallback); scanningBarcode = true }) {
-                        Text("Scan barcode (optional)")
-                    }
-                    FoodChangeSummary(saved, food)
-                    val allergens = AllergenCheck.check(LocalFoodPreferences.current, food.asAllergenFood())
-                    AllergenLines(allergens, food.name.orEmpty())
-                    if (allergens.dishUnmatched) AllergenDishNote()
-                    if (food.needsEquivalent) Text("Add a weight or volume so other amounts can be logged.", color = colors.muted)
-                    if (onBarcode != null) TextButton(enabled = !busy, onClick = onBarcode) { Text("Scan barcode") }
-                    if (onEstimate != null) TextButton(enabled = !busy, onClick = onEstimate) { Text("Estimate from label photo with AI") }
-                    if (requestedEquivalent != null) {
-                        Text(initial.label, style = MaterialTheme.typography.titleSmall)
-                        Text("Reference portion: ${initial.serving}", color = colors.muted)
-                    } else {
-                        if (captureDetails && (missingNutrients.isNotEmpty() || missingIdentity.isNotEmpty() || missingReference)) {
-                            Text("Missing details", style = MaterialTheme.typography.titleSmall)
-                            if (missingReference) referenceFields()
-                            if (missingNutrients.isNotEmpty()) Text("Nutrition per reference portion", color = colors.muted)
-                            missingNutrients.forEach { nutrientField(it) }
-                            missingIdentity.forEach { identityField(it) }
-                            Text("Existing details (editable)", style = MaterialTheme.typography.titleSmall)
-                        }
-                        listOf("name", "brand", "size").filterNot { it in missingIdentity }.forEach { identityField(it) }
-                        OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Aliases, separated by commas") }, enabled = !busy)
-                        if (!missingReference) referenceFields()
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                        com.piyushdoorwar.ahaarly.ui.components.NumberField(equivalent, { equivalent = it }, "Equivalent", Modifier.weight(1f), enabled = !busy)
-                        OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Equivalent unit (g or mL)") }, singleLine = true, enabled = !busy)
-                    }
-                    if (requestedEquivalent == null) {
-                        val on = countsFluid == true
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = on, enabled = !busy, role = Role.Switch,
-                            onValueChange = { countsFluid = it }), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Count in hydration when logged", style = MaterialTheme.typography.bodyLarge)
-                                if (!food.hasVolumePortion) Text("Needs a portion in mL or L, or a volume equivalent",
-                                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                            }
-                            androidx.compose.material3.Switch(checked = on, onCheckedChange = null, enabled = !busy)
-                        }
-                        OutlinedTextField(ingredients, { ingredients = it.take(IngredientText.MAX) }, Modifier.fillMaxWidth(),
-                            colors = ahaarlyOutlinedFieldColors(), label = { Text("Ingredients") },
-                            placeholder = { Text("As printed on the pack, optional") }, minLines = 2, maxLines = 6, enabled = !busy)
-                        if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
-                        Text("Nutrition per reference portion", style = MaterialTheme.typography.titleSmall)
-                        fields.filterNot { it in missingNutrients }.forEach { nutrientField(it) }
-                        TextButton(onClick = { more = !more }) { Text(if (more) "Show fewer fields" else "More nutrients") }
-                    }
-                }
-                if ((attemptedSave || showSaveErrorOnOpen) && !busy && saveError != null) Text(saveError, color = colors.danger,
-                    modifier = Modifier.padding(horizontal = AhaarlySpacing.s), style = MaterialTheme.typography.bodySmall)
-                if (!busy && blockedReason != null) Text(blockedReason, color = colors.muted,
-                    modifier = Modifier.padding(horizontal = AhaarlySpacing.s), style = MaterialTheme.typography.bodySmall)
-                PrimaryButton(enabled = blockedReason == null,
-                    onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.s)
-                        .semantics { if (!busy && blockedReason != null) stateDescription = blockedReason }) {
-                    Text(if (busy) "Saving…" else "Save")
-                }
+        DialogHeader(title, close)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = AhaarlySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            catalogNote?.let { Text(it, color = colors.muted) }
+            FoodLabelInsights(food, capture = captureDetails || (reviewingCapture && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO),
+                printedServing = printedInsightServing.takeIf { food.sameProductValues(initial) },
+                catalog = catalogInsightContext,
+                catalogInsights = catalogInsights.takeIf { com.piyushdoorwar.ahaarly.ui.components.sameInsightValues(initial, food) })
+            if (initial.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
+                com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(initial.sourceUrl)
+            barcode?.let { Text("Barcode $it", color = colors.muted) }
+            if (captureDetails && barcode == null) TextButton(enabled = !busy,
+                modifier = Modifier.focusRequester(scanOpener),
+                onClick = { barcodeFocus.capture(scanOpener, nameFallback); scanningBarcode = true }) {
+                Text("Scan barcode (optional)")
             }
+            FoodChangeSummary(saved, food)
+            val allergens = AllergenCheck.check(LocalFoodPreferences.current, food.asAllergenFood())
+            AllergenLines(allergens, food.name.orEmpty())
+            if (allergens.dishUnmatched) AllergenDishNote()
+            if (food.needsEquivalent) Text("Add a weight or volume so other amounts can be logged.", color = colors.muted)
+            if (onBarcode != null) TextButton(enabled = !busy, onClick = onBarcode) { Text("Scan barcode") }
+            if (onEstimate != null) TextButton(enabled = !busy, onClick = onEstimate) { Text("Estimate from label photo with AI") }
+            if (requestedEquivalent != null) {
+                Text(initial.label, style = MaterialTheme.typography.titleSmall)
+                Text("Reference portion: ${initial.serving}", color = colors.muted)
+            } else {
+                if (captureDetails && (missingNutrients.isNotEmpty() || missingIdentity.isNotEmpty() || missingReference)) {
+                    Text("Missing details", style = MaterialTheme.typography.titleSmall)
+                    if (missingReference) referenceFields()
+                    if (missingNutrients.isNotEmpty()) Text("Nutrition per reference portion", color = colors.muted)
+                    missingNutrients.forEach { nutrientField(it) }
+                    missingIdentity.forEach { identityField(it) }
+                    Text("Existing details (editable)", style = MaterialTheme.typography.titleSmall)
+                }
+                listOf("name", "brand", "size").filterNot { it in missingIdentity }.forEach { identityField(it) }
+                OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Aliases, separated by commas") }, enabled = !busy)
+                if (!missingReference) referenceFields()
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                com.piyushdoorwar.ahaarly.ui.components.NumberField(equivalent, { equivalent = it }, "Equivalent", Modifier.weight(1f), enabled = !busy)
+                OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Equivalent unit (g or mL)") }, singleLine = true, enabled = !busy)
+            }
+            if (requestedEquivalent == null) {
+                val on = countsFluid == true
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = on, enabled = !busy, role = Role.Switch,
+                    onValueChange = { countsFluid = it }), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Count in hydration when logged", style = MaterialTheme.typography.bodyLarge)
+                        if (!food.hasVolumePortion) Text("Needs a portion in mL or L, or a volume equivalent",
+                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    androidx.compose.material3.Switch(checked = on, onCheckedChange = null, enabled = !busy)
+                }
+                OutlinedTextField(ingredients, { ingredients = it.take(IngredientText.MAX) }, Modifier.fillMaxWidth(),
+                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Ingredients") },
+                    placeholder = { Text("As printed on the pack, optional") }, minLines = 2, maxLines = 6, enabled = !busy)
+                if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
+                Text("Nutrition per reference portion", style = MaterialTheme.typography.titleSmall)
+                fields.filterNot { it in missingNutrients }.forEach { nutrientField(it) }
+                TextButton(onClick = { more = !more }) { Text(if (more) "Show fewer fields" else "More nutrients") }
+            }
+        }
+        if ((attemptedSave || showSaveErrorOnOpen) && !busy && saveError != null) Text(saveError, color = colors.danger,
+            modifier = Modifier.padding(horizontal = AhaarlySpacing.s), style = MaterialTheme.typography.bodySmall)
+        if (!busy && blockedReason != null) Text(blockedReason, color = colors.muted,
+            modifier = Modifier.padding(horizontal = AhaarlySpacing.s), style = MaterialTheme.typography.bodySmall)
+        PrimaryButton(enabled = blockedReason == null,
+            onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.s)
+                .semantics { if (!busy && blockedReason != null) stateDescription = blockedReason }) {
+            Text(if (busy) "Saving…" else "Save")
         }
     }
     if (scanningBarcode) com.piyushdoorwar.ahaarly.ui.barcode.BarcodeAssociationSheet(

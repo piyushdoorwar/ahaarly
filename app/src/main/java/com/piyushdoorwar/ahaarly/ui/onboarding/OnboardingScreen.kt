@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.onboarding
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,10 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,7 +33,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -159,7 +155,7 @@ fun OnboardingTermsStep(
             if (gate.reason.isNotEmpty()) StatusLine(gate.reason, warning = gate.error.isNotEmpty())
         }
     }
-    if (leave && !gate.pending) AlertDialog(
+    if (leave && !gate.pending) AskDialog(
         onDismissRequest = { leave = false },
         title = { Text("Leave setup?") },
         text = { Text("You'll be signed out. Nothing is saved until you agree to the Terms.") },
@@ -223,9 +219,8 @@ fun OnboardingScreen(
                 var more by remember { mutableStateOf(false) }
                 Box {
                     com.piyushdoorwar.ahaarly.ui.components.HeaderIcon(AppIcons.more, "More") { more = true }
-                    DropdownMenu(expanded = more, onDismissRequest = { more = false },
-                        containerColor = LocalAhaarlyColors.current.surfaceRaised) {
-                        DropdownMenuItem(text = { Text("Sign out") }, onClick = { more = false; onSignOut() })
+                    if (more) com.piyushdoorwar.ahaarly.ui.components.ActionSheet(onDismiss = { more = false }, title = "More") {
+                        com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow("Sign out", danger = true) { more = false; onSignOut() }
                     }
                 }
             }

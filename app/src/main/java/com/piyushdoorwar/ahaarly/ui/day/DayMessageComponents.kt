@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
+import com.piyushdoorwar.ahaarly.ui.components.FormSheet
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -328,7 +329,7 @@ internal fun FailedReply(
         }
     }
     // LK-91: discarding a failed reply deletes my message and its photos, so it asks first.
-    if (confirmDiscard) AlertDialog(
+    if (confirmDiscard) AskDialog(
         onDismissRequest = { confirmDiscard = false },
         title = { Text(DISCARD_FAILED_TITLE) },
         confirmButton = { TextButton({ confirmDiscard = false; onDiscard() }) {
@@ -359,8 +360,8 @@ internal fun ProductPhotoSelectionDialog(
     onDismiss: () -> Unit,
     onSelect: (List<Int>) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    FormSheet(
+        ownScroll = true, onDismissRequest = onDismiss,
         title = { Text("Choose one product") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()),
@@ -383,7 +384,7 @@ internal fun ProductPhotoSelectionDialog(
                 }
             }
         },
-        confirmButton = {
+        dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.focusRequester(rememberModalEntryFocus())) {
                 Text("Keep editing")
             }

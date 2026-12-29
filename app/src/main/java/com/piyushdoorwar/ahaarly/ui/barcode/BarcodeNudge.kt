@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.barcode
 
+import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
@@ -62,7 +61,7 @@ internal fun BarcodeAssociationSheet(label: String, onClose: () -> Unit,
     val code = canonicalBarcode(input)
     val entryIssue = barcodeEntryIssue(input)
     BackHandler(enabled = busy) {}
-    AlertDialog(onDismissRequest = { if (!busy) onClose() }, title = { Text(if (change) "Change barcode" else "Attach barcode") },
+    AskDialog(onDismissRequest = { if (!busy) onClose() }, title = { Text(if (change) "Change barcode" else "Attach barcode") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("Confirm that this barcode belongs to " + label + ". Existing nutrition values will not change.")
