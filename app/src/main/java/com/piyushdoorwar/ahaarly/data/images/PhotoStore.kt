@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.data.images
 
+import com.piyushdoorwar.ahaarly.core.chat.SharedIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -102,11 +103,18 @@ class PhotoStore(private val context: Context) {
     }
 
     /** DC-11: software decoder applies EXIF orientation, and a new JPEG keeps no metadata. */
-    suspend fun stage(uri: Uri): File = withContext(Dispatchers.IO) {
+    suspend fun stage(uri: Uri): File = stage(uri, shared = false)
+
+    /** SEC-17: from another app, so its size is checked before it is decoded. */
+    suspend fun stageShared(uri: Uri): File = stage(uri, shared = true)
+
+    private suspend fun stage(uri: Uri, shared: Boolean): File = withContext(Dispatchers.IO) {
         drafts.mkdirs()
+        val bytes = if (shared) context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0 else 0
         val target = File(drafts, "${UUID.randomUUID()}.jpg")
         val source = ImageDecoder.createSource(context.contentResolver, uri)
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            if (shared && !SharedIn.fits(bytes, info.size.width, info.size.height)) throw IOException("Too large")
             val (width, height) = PhotoPolicy.dimensions(info.size.width, info.size.height)
             decoder.setTargetSize(width, height)
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly approved 2026-12-25, not built; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
+Status: Approved (DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly built 2026-12-29, phone check pending; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
 
 ## Date
 
@@ -118,7 +118,7 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   Undo, since a deleted photo should be gone. Drive keeps the file only while one of the five
   restore points needs it (DS-12, DS-13), which is what the dialog says. *(test:
   file gone; message, entry and stored turn unchanged; a row falls back to its tile)*
-- DC-19 **Share a photo or text into Ahaarly** (approved 2026-12-25, not built). Ahaarly appears in
+- DC-19 **Share a photo or text into Ahaarly** (approved 2026-12-25, built 2026-12-29). Ahaarly appears in
   Android's share sheet for images (one or several) and plain text, so a photo taken in the
   camera app or a dish name from another app can be logged. Sharing opens today's chat with the
   photos staged and the text in the composer; **nothing is sent** until I tap **Send**.
@@ -129,6 +129,9 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
     staged. A failed read says "Couldn't open that photo. Try **Choose photos**."
   - What arrives is untrusted ([40](40-security.md) SEC-18): only `content://` images are read,
     copied at once and decoded by DC-11, which drops location data; everything else is ignored.
+    A share brought back from the recent apps list is not a new one.
+  - Shared text joins a draft on a new line. Android starts a share inside the other app, so the
+    items are copied there and then Ahaarly itself comes forward, with one copy of the app open.
   *(test: one, four and six photos; text; a draft kept; a file that is not an image; signed out)*
   Terms impact: none; the user chooses each item and sends it as any other message.
   Architecture impact (ARCH-01): a new way into the app from other apps, so the platform

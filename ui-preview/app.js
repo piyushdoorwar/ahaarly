@@ -24,6 +24,11 @@ const resetButton = document.querySelector("#preview-reset");
 // SEC-13: what coming back to the app does; with the app lock on it is locked and nothing under it is drawn.
 document.querySelector("#preview-reopen")?.addEventListener("click", () => { ui.locked = state.settings.appLock === true; if (ui.locked) ui.modal = null; draw(); });
 document.querySelector("#preview-water-tap")?.addEventListener("click", () => waterReminderTap());
+// NV-18, DC-19: outside the phone, like the launcher and the share sheet. Each choice acts once.
+const shortcutPicker = document.querySelector("#preview-shortcut"), sharePicker = document.querySelector("#preview-share");
+for (const name of V.SHORTCUTS) shortcutPicker?.append(new Option(name, name));
+shortcutPicker?.addEventListener("change", () => { const name = shortcutPicker.value; shortcutPicker.value = ""; openShortcut(name); });
+sharePicker?.addEventListener("change", () => { const what = sharePicker.value; sharePicker.value = ""; shareIn(what); });
 const reviewControls = ["size", "text"];
 
 function readStorage(key) {
@@ -1435,6 +1440,7 @@ function draw() {
   if (toastWait?.screen && toastWait.screen !== ui.page) endMessage(); // FL-19: leaving the screen ends the wait.
   if (!toastNode.hidden) requestAnimationFrame(placeMessage);
   if (waterTapPending && readyForWaterTap()) queueMicrotask(openPendingWaterTap);
+  if (sharePending.length && readyForWaterTap()) queueMicrotask(takeShare);
   const cache = V.rememberedCredits(readStorage(creditsCacheKey), state.signed ? "demo-account" : null, V.creditsFixture(ui.mode));
   ui.creditsSummary = B.withLocal(cache?.summary ?? null, ui.billingLocal);
   try {
@@ -2394,6 +2400,7 @@ function clockNow() { return new Date().toTimeString().slice(0, 5); }
 // DH-45: the water reminder tap lands in today's chat with the sheet over it, once I am signed in and
 // set up. A tap made before that waits.
 let waterTapPending = false;
+let sharePending = [];
 const readyForWaterTap = () => state.signed && !ui.termsGate && !state.previewRequiredTermsVersion
   && ui.page !== "signIn" && ui.page !== "onboarding" && (!state.onboarding || state.onboarding.finished);
 function waterReminderTap() {
@@ -2408,6 +2415,39 @@ function openPendingWaterTap() {
   switchTab("day", {}, true);
   open("editDrink", { date: V.today, chat: true });
   draw();
+}
+function openTodayChat() {
+  if (ui.modal) close(true);
+  state.dayChat = (state.chats.find(c => c.date === V.today) || newChat(V.today)).id;
+  switchTab("day", {}, true);
+}
+// NV-18: opens its screen and does nothing else; forgotten when the app can't open its chat.
+function openShortcut(name) {
+  if (!name || !readyForWaterTap() || ui.busy) return;
+  openTodayChat();
+  if (name === "Take photo") open("pickPhoto", { target: "composer", mode: "camera" });
+  if (name === "Scan barcode") open("scanner", { origin: "day" });
+  if (name === "Add water") open("editDrink", { date: V.today, chat: true });
+  draw();
+  if (name === "Log food") document.querySelector("#app .composer textarea")?.focus();
+}
+// DC-19: joins today's draft; nothing is sent.
+function shareIn(what) {
+  if (!what) return;
+  sharePending.push(what === "text" ? { text: "Paneer tikka from the canteen" } : what === "bad" ? { refused: true }
+    : { photos: Array(Number(what)).fill(samplePhoto) });
+  if (readyForWaterTap()) takeShare();
+}
+function takeShare() {
+  const items = sharePending;
+  if (!items.length || !readyForWaterTap() || ui.busy) return;
+  sharePending = [];
+  openTodayChat();
+  const joined = V.shareInto({ composer: ui.composer, photos: ui.photos, remainingPhotos: ui.remainingPhotos }, items);
+  ui.composer = joined.composer;
+  ui.photos = joined.photos;
+  draw();
+  if (joined.message) notify(joined.message);
 }
 // MP-73: Select food posts a local chat turn; the proposal card is the review.
 function chosenFoodTime(date) { return date === V.today ? new Date().toTimeString().slice(0, 5) : "12:00"; }

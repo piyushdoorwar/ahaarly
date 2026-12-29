@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NV-18: ic_chat on the brand green, because launchers draw shortcut icons on their own background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="1920" android:viewportHeight="1920">
+    <path android:fillColor="#0E7A43" android:pathData="M960,40a920,920 0 1,0 0.1,0z"/>
+    <group android:translateX="480" android:translateY="1440">
+        <path android:fillColor="#FFFFFF" android:pathData="M80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Zm126-240h594v-480H160v525l46-45Zm-46 0v-480 480Z"/>
+    </group>
+</vector>

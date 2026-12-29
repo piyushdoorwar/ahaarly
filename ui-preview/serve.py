@@ -91,6 +91,8 @@ def sprite():
         "xmlns": SVG, "class": "icon-sprite", "width": "0", "height": "0", "aria-hidden": "true",
     })
     for source in sorted(DRAWABLES.glob("ic_*.xml")):
+        if source.name.startswith("ic_shortcut_"):
+            continue  # NV-18: drawn by the launcher, not inside the app.
         name = source.stem.removeprefix("ic_")
         if name in {"launcher", "launcher_background"}:
             continue

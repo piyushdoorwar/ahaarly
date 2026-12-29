@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly
 
+import com.piyushdoorwar.ahaarly.ui.sharedItems
+import com.piyushdoorwar.ahaarly.ui.publishShortcuts
+import com.piyushdoorwar.ahaarly.core.chat.WayIn
 import com.piyushdoorwar.ahaarly.data.nextMinuteOrClockChange
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import android.content.Intent
@@ -108,12 +111,43 @@ class MainActivity : ComponentActivity() {
     private val onboarding: com.piyushdoorwar.ahaarly.ui.onboarding.OnboardingViewModel by viewModels()
     /** DH-31: a water reminder tap waits here until the signed-in app can open Add drink. */
     private val openAddDrink = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** NV-18: an app icon shortcut waits here only until the app has opened. */
+    private val shortcut = kotlinx.coroutines.flow.MutableStateFlow<WayIn?>(null)
     /** DH-28: the one in-context notification question, after a saved drink. */
     private val askWaterPermission = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** SEC-18: the closed list of ways in; anything else is ignored. */
+    private fun handleIntent(intent: Intent?) {
         handleReminderIntent(intent)
+        WayIn.of(intent?.action)?.let { way ->
+            intent?.action = null
+            shortcut.value = way
+        }
+        intent?.sharedItems(this)?.let { shared ->
+            intent.action = null
+            lifecycleScope.launch { (application as AhaarlyApp).container.sharedInbox.receive(shared) }
+        }
+    }
+
+    /**
+     * DC-19: the share sheet starts a second copy of the app inside the other app. That copy only takes the
+     * items, while it may still read them, then brings the app itself forward.
+     */
+    private fun passOnShare(): Boolean {
+        val shared = intent?.sharedItems(this) ?: return false
+        window.setBackgroundDrawableResource(R.color.background)
+        lifecycleScope.launch {
+            (application as AhaarlyApp).container.sharedInbox.receive(shared)
+            startActivity(Intent(this@MainActivity, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            finish()
+        }
+        return true
     }
 
     private fun handleReminderIntent(intent: Intent?) {
@@ -136,7 +170,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // ST-27 / SEC-03: hidden until the stored preference is read, then it follows the switch.
         setRecentsScreenshotEnabled(RecentsPreview.screenshotEnabled(RecentsPreview.HIDE_BY_DEFAULT))
-        if (savedInstanceState == null) handleReminderIntent(intent)
+        if (savedInstanceState == null && !isTaskRoot && passOnShare()) return
+        if (savedInstanceState == null) handleIntent(intent)
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) { publishShortcuts(applicationContext) } // NV-18
         // QR-03: nothing that reads the data starts until the database has opened.
         val gate = (application as AhaarlyApp).container.databaseGate
         if (gate.state.value == DatabaseState.Ready) start()
@@ -279,6 +315,7 @@ class MainActivity : ComponentActivity() {
                             )
                             return
                         }
+                        LaunchedEffect(Unit) { shortcut.value = null } // NV-18: forgotten when not signed in
                         LaunchedEffect(gate.waitlist?.accountId) { checkWaitlistWithActivity() }
                         SignInScreen(
                             busy = gate.busy,
@@ -382,6 +419,7 @@ class MainActivity : ComponentActivity() {
                     return
                 }
                 if (!onboardingProgress.finished) {
+                    LaunchedEffect(Unit) { shortcut.value = null } // NV-18
                     OnboardingScreen(
                         progress = onboardingProgress, account = signedIn.account, vm = onboarding,
                         settings = settings, backup = backup, buyCredits = buyCredits,
@@ -471,6 +509,18 @@ class MainActivity : ComponentActivity() {
                         day.requestAddWater()
                         goToTab(AppTab.CHAT)
                     }
+                }
+                // NV-18, DC-19: today's chat opens with the shortcut's screen, or with what was shared in its draft.
+                val shortcutWaiting by shortcut.collectAsStateWithLifecycle()
+                val shareWaiting by day.shareWaiting.collectAsStateWithLifecycle()
+                LaunchedEffect(shortcutWaiting, shareWaiting, dayAction.busy) {
+                    if (dayAction.busy || shortcutWaiting == null && !shareWaiting) return@LaunchedEffect
+                    val way = shortcutWaiting
+                    shortcut.value = null
+                    day.openToday()
+                    if (shareWaiting) day.takeShare()
+                    way?.let(day::requestWayIn)
+                    goToTab(AppTab.CHAT)
                 }
                 // DH-28: asked once, in context, after a saved drink; never at onboarding.
                 val askWater by askWaterPermission.collectAsStateWithLifecycle()

@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.chat.SharedIn
+import com.piyushdoorwar.ahaarly.core.chat.WayIn
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.RemovedLogEntry
 import com.piyushdoorwar.ahaarly.ui.components.AppMessage
@@ -141,6 +143,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
     private val _drafts = MutableStateFlow<Map<String, ChatDraft>>(emptyMap())
     val drafts = _drafts.asStateFlow()
+    private val draftsLoaded = MutableStateFlow(false)
     private val draftStore = DraftStore(app.filesDir)
     private val draftWrites = Dispatchers.IO.limitedParallelism(1)
 
@@ -152,9 +155,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     draft.remainingPhotos.map(photos::draftPhoto).filter(File::isFile), draft.referenceText, draft.replaces)
             }
             _drafts.value = saved + _drafts.value
+            draftsLoaded.value = true
             // The My Foods session (MF-Q11) shares the staging folder; keep its photos too.
             val session = FoodSessionStore(app.filesDir).load()?.photoNames.orEmpty()
-            photos.pruneDraftPhotos(_drafts.value.values.flatMap { it.allPhotos }.map(File::getName).toSet() + session)
+            container.sharedInbox.keepWhile { waiting -> photos.pruneDraftPhotos(_drafts.value.values.flatMap { it.allPhotos }.map(File::getName).toSet() + session + waiting) }
         }
     }
 
@@ -336,10 +340,31 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     /** DH-45: a water reminder tap waits here until today's chat is showing. */
-    private val _addWaterRequest = MutableStateFlow(false)
-    val addWaterRequest = _addWaterRequest.asStateFlow()
-    fun requestAddWater() { _addWaterRequest.value = true }
-    fun consumeAddWaterRequest() { _addWaterRequest.value = false }
+    private val _wayIn = MutableStateFlow<WayIn?>(null)
+    internal val wayIn = _wayIn.asStateFlow()
+    fun requestAddWater() { _wayIn.value = WayIn.ADD_WATER }
+    /** NV-18 */
+    internal fun requestWayIn(way: WayIn) { _wayIn.value = way }
+    internal fun consumeWayIn() { _wayIn.value = null }
+
+    /** DC-19: not before the saved drafts are back, because the shared items join them. */
+    internal val shareWaiting = combine(container.sharedInbox.waiting, draftsLoaded) { waiting, loaded -> waiting && loaded }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** DC-19: joins the draft that is already there; nothing is sent. */
+    internal fun takeShare() {
+        val waiting = container.sharedInbox.take()
+        if (waiting.isEmpty()) return
+        val id = _selected.value.id
+        val files = waiting.flatMap { it.photos }
+        val slots = (PhotoPolicy.MAX_ATTACHMENTS - (_drafts.value[id]?.allPhotos?.size ?: 0)).coerceAtLeast(0)
+        updateDraft(id) { draft -> draft.copy(text = waiting.fold(draft.text) { text, item -> SharedIn.text(text, item.text) }, photos = draft.photos + files.take(slots)) }
+        files.drop(slots).forEach(File::delete)
+        when {
+            waiting.any { it.leftOut } || files.size > slots -> container.messages.show(SharedIn.TOO_MANY)
+            waiting.any { it.unreadable } -> container.messages.show(SharedIn.UNREADABLE)
+        }
+    }
 
     fun openToday() {
         if (_action.value.busy) return

@@ -92,6 +92,20 @@ const Ahaarly = (() => {
   // QR-07: the limit of each free text field, by its label; a counter shows for the last tenth.
   const TEXT_LIMITS = { "Food name": 120, Name: 120, Brand: 120, "Product name": 120, "Product size": 80, "Pack size": 80, Size: 80, "Drink name": 80,
     Title: 80, Unit: 30, "Equivalent unit (g or mL)": 30, Portion: 60, "Anything else": 300, "Add a food": 40, "Other allergy": 80, "Other cuisine": 80, Ingredients: 5000 };
+  // NV-18: long-pressing the app icon, in this order.
+  const SHORTCUTS = ["Log food", "Take photo", "Scan barcode", "Add water"];
+  // DC-19: what the draft holds after shared items join it.
+  function shareInto(draft, items) {
+    const photos = items.flatMap(item => item.photos || []), kept = draft.remainingPhotos?.length || 0;
+    const slots = Math.max(0, MAX_ATTACHMENTS - draft.photos.length - kept);
+    const composer = items.reduce((text, item) => {
+      const more = String(item.text || "").trim();
+      return !more ? text : (text.trim() ? text.trimEnd() + "\n" + more : more).slice(0, COMPOSER_LIMIT);
+    }, draft.composer || "");
+    const message = photos.length > slots ? "Only 4 photos fit in one message."
+      : items.some(item => item.refused) ? "Couldn't open that photo. Try Choose photos." : "";
+    return { composer, photos: [...draft.photos, ...photos.slice(0, slots)], message };
+  }
   const COMPOSER_LIMIT = 4000, PLANNER_LIMIT = 600, SHORTENED = "Shortened to fit.";
   const textLimit = label => TEXT_LIMITS[label] || 0;
   const limitCounter = (length, limit) => limit && length * 10 >= limit * 9 ? length.toLocaleString("en-US") + " of " + limit.toLocaleString("en-US") : "";
@@ -2971,7 +2985,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, textLimit, limitCounter, COMPOSER_LIMIT, PLANNER_LIMIT, SHORTENED, OFFLINE_LINE, OFFLINE_AFTER_MS, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, hasDataToKeep, undoableRestore, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, REMOVAL_MILLIS, undoDeletedFood, changeFoodBarcode, removeFoodBarcode, number, chatStatus, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, textLimit, limitCounter, COMPOSER_LIMIT, PLANNER_LIMIT, SHORTENED, OFFLINE_LINE, OFFLINE_AFTER_MS, attachmentCapacity, SHORTCUTS, shareInto, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, hasDataToKeep, undoableRestore, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, REMOVAL_MILLIS, undoDeletedFood, changeFoodBarcode, removeFoodBarcode, number, chatStatus, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

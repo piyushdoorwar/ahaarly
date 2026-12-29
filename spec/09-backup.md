@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Approved (BK-29 spreadsheet export approved 2026-12-25, not built; BK-30 export before restore built 2026-12-26 in the app and preview, phone check pending; BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore blocker feedback implemented; CI/device/browser acceptance pending)
+Status: Approved (BK-29 spreadsheet export built 2026-12-29, phone check pending; BK-30 export before restore built 2026-12-26 in the app and preview, phone check pending; BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore blocker feedback implemented; CI/device/browser acceptance pending)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.

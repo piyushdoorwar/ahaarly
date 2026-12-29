@@ -102,6 +102,8 @@ class AppContainer internal constructor(
     val database: AhaarlyDatabase get() = databaseGate.database
     internal val databaseRecovery by lazy { DatabaseRecovery(app, databaseGate, settings, photos, versionName.orEmpty()) }
     val photos by lazy { PhotoStore(app) }
+    /** DC-19 */
+    internal val sharedInbox by lazy { com.piyushdoorwar.ahaarly.data.SharedInbox(photos::stageShared) }
     val sessions by lazy { sessionStore ?: SessionStore(app) }
     val versionName by lazy { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() }
     val backendVersion by lazy { BackendVersionGate(versionName) }

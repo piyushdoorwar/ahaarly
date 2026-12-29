@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: NV-17 (large screens, landscape and split screen) Approved 2026-12-25, built in Android and the preview 2026-12-27 (device acceptance pending). NV-18 (app icon shortcuts) Approved 2026-12-25, not built. Personal information additions for spec 41 (CG-23..CG-27) Approved and built 2026-12-22 (device acceptance pending). PR-17 additions for spec 44 Approved and built 2026-12-22. PR-16/PR-17/PR-19 amended for the automatic calorie goal (spec 41: Automatic or Fixed, Weight and Height fields, Add your details) Approved and built in Android and the preview 2026-12-21 (device acceptance pending). NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17. NV-03 and NV-04 revised and NV-12..13 added on 2026-12-17 (Menu drawer from the left and the credits ring, requested by the owner; built in the preview and Android on 2026-12-17) (device acceptance pending: the drawer's swipe from the start edge, the ring at large text, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13). PR-21: Sign out relocation implemented in Android and preview; CI/device acceptance pending. NV-16 (one centred header with 48dp side slots for Chat, Meal plan and Profile) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: NV-17 (large screens, landscape and split screen) Approved 2026-12-25, built in Android and the preview 2026-12-27 (device acceptance pending). NV-18 (app icon shortcuts) Approved 2026-12-25, built 2026-12-29 (phone check pending). Personal information additions for spec 41 (CG-23..CG-27) Approved and built 2026-12-22 (device acceptance pending). PR-17 additions for spec 44 Approved and built 2026-12-22. PR-16/PR-17/PR-19 amended for the automatic calorie goal (spec 41: Automatic or Fixed, Weight and Height fields, Add your details) Approved and built in Android and the preview 2026-12-21 (device acceptance pending). NV-01..11 bottom tabs and chat header approved for the UI preview on 2026-12-16 and built in Android on 2026-12-17. NV-03 and NV-04 revised and NV-12..13 added on 2026-12-17 (Menu drawer from the left and the credits ring, requested by the owner; built in the preview and Android on 2026-12-17) (device acceptance pending: the drawer's swipe from the start edge, the ring at large text, the bar above the keyboard and large text are checked on a phone before release). PR-01..04 and PR-09 describe the earlier chat-menu footer and are superseded where NV says so. PR-05..08, PR-10..15 and NB-01..12 are unchanged; NB-01..12 are Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13). PR-21: Sign out relocation implemented in Android and preview; CI/device acceptance pending. NV-16 (one centred header with 48dp side slots for Chat, Meal plan and Profile) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 These requirements govern navigation where they overlap [04 Settings](04-settings.md),
 [13 My Foods](13-my-foods.md), [14 Chat interaction](14-chat-interaction.md),
@@ -494,7 +494,7 @@ PR-14 / LK-21 Profile discard focus slice: safe keyboard entry on Keep editing; 
 
 PR-15 / LK-21 photo focus slice: retain the avatar edit opener across photo actions, the selection sheet, external picker result (including cancellation), and any immediate photo write. The shared sheets stage keyboard focus on Close; restore the avatar action when the chain is settled, with the Profile Back control as fallback. Preview already preserves opener ownership across replaced sheets; regression coverage now checks cancellation, selection and removal. Native test simulates activity-result and write completion; physical system-picker/TalkBack acceptance and CI pending. Existing picker, permission and native-immediate/preview-staged persistence contracts unchanged.
 
-## Large screens and shortcuts (NV-17..NV-18, approved 2026-12-25; NV-17 built 2026-12-27)
+## Large screens and shortcuts (NV-17..NV-18, approved 2026-12-25; NV-17 built 2026-12-27, NV-18 2026-12-29)
 
 - NV-17 **Every window size works.** Ahaarly targets Android 17 (API 37). On screens 600dp or
   wider Android now ignores an app's orientation and resizing limits, and there is no opt-out
@@ -521,11 +521,13 @@ PR-15 / LK-21 photo focus slice: retain the avatar edit opener across photo acti
   *(test: rail or bar by width; typed values and an open sheet survive a size change. Device or
   emulator check at 360 x 640, 640 x 360, 600 x 960, 960 x 600 and 840 x 1180dp and in a
   half-height split: no clipped text, no unreachable action, 48dp targets)*
-- NV-18 **Shortcuts on the app icon.** Long-pressing the launcher icon offers **Log food** (today's
+- NV-18 **Shortcuts on the app icon** (built 2026-12-29). Long-pressing the launcher icon offers **Log food** (today's
   chat with the keyboard open), **Take photo** (today's chat with the camera sheet), **Scan
   barcode** and **Add water** (the DH-44 sheet), in that order, with the app's own icons
   (IC-03). Each opens its screen and does nothing else; nothing is logged or sent. Not signed in
   or setup unfinished: the app opens where it would anyway, and the shortcut is forgotten.
+  The app sets them when it starts, so they show from the first time it is opened. Android would
+  close the running app, and an open editor, for shortcuts listed in the manifest.
   Home screen widgets stay out of scope ([00](00-product.md)). *(test: each shortcut's
   destination, signed in and signed out; Back goes to Chat)*
 - NV-17..NV-18 Terms impact: none. Architecture impact (ARCH-01): none; the shortcuts open

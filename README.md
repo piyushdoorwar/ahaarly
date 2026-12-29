@@ -62,6 +62,7 @@ flowchart TB
         Keys["DataStore · Tink / Android Keystore · scoped credits display cache"]
         Sync["WorkManager · incremental Drive backup · local water reminder check (DH-30)"]
         UI <--> Core
+        OtherApps["Other apps on the phone"] -->|"share sheet · content:// images and plain text only · size checked · joins today's draft, nothing sent (DC-19)"| UI
         Core <-->|"Local proposals, including no-AI barcode scans"| Data
         UI --> Keys
         Data <--> Sync

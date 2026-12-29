@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.chat.WayIn
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.ui.components.keepsMessageAbove
 import com.piyushdoorwar.ahaarly.core.credits.CreditsRing
@@ -194,16 +195,22 @@ fun DayScreen(
         mutableStateOf<Triple<ChatActionRow, DrinkEntry, com.piyushdoorwar.ahaarly.core.chat.DrinkChange>?>(null)
     }
     var addingWater by rememberSaveable(chat.id) { mutableStateOf(false) }
-    val waterRequested by vm.addWaterRequest.collectAsStateWithLifecycle()
+    val wayIn by vm.wayIn.collectAsStateWithLifecycle()
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
     var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
     val barcodeReviews = remember(chat.id) { mutableStateMapOf<String, BarcodeReviewDraft>() }
     var webContributionReview by remember(chat.id) { mutableStateOf(false) }
     // DH-45: a reminder tap opens the sheet over today's default chat.
-    LaunchedEffect(waterRequested, chat.id, today) {
-        if (waterRequested && chat.daily == today) {
-            vm.consumeAddWaterRequest()
-            addingWater = true
+    // NV-18: so do the app icon shortcuts, each with its own screen; nothing is logged or sent.
+    LaunchedEffect(wayIn, chat.id, today) {
+        val way = wayIn ?: return@LaunchedEffect
+        if (chat.daily != today) return@LaunchedEffect
+        vm.consumeWayIn()
+        when (way) {
+            WayIn.ADD_WATER -> addingWater = true
+            WayIn.LOG_FOOD -> { runCatching { composerFocus.requestFocus() }; keyboard?.show() }
+            WayIn.TAKE_PHOTO -> labelPhoto = true
+            WayIn.SCAN_BARCODE -> barcodeOpen = true
         }
     }
     LifecycleResumeEffect(today) {
