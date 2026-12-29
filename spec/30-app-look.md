@@ -1157,7 +1157,7 @@ overrule them.)*
   `accent` bar across its top edge, inside a 16dp inset on each side, with its icon and label
   in `accent` and the label in weight 600. The navigation rail (NV-17) has the same bar on its
   start edge. No pill behind the icon. *(test)*
-- LK-113 **The proposal card reads as one receipt.** On the proposal card (CF-01):
+- LK-113 **The proposal card reads as one receipt.** *(Rows and the total label replaced by 48 DX-20, approved 2026-12-29, not built.)* On the proposal card (CF-01):
   - A 1dp `border` line sits under the meal control and between items; the card has no
     box inside it.
   - When every new row has the card's meal, an item does not repeat the meal's name or icon
