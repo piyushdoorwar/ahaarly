@@ -152,7 +152,7 @@ class BackendAuthClientHttpTest {
         assertEquals("/api/v1/auth/logout-all", request().path)
         replies.add(Response(503, "{}"))
         assertEquals(503, failure { client.logoutEverywhere(session) }.statusCode)
-        request()
+        assertEquals("POST", request().method)
     }
 
     @Test fun `HA-15 credits summary uses authenticated read-only endpoint`() = runBlocking {
