@@ -745,9 +745,8 @@ fun FoodEditor(
                 TextButton(enabled = !busy, onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }
             }
             if (!busy && saveError != null) Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            if (actionReason != null && actionReason != saveError)
-                Text(actionReason, color = if (validationReason != null && !busy && canSubmit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall)
+            com.piyushdoorwar.ahaarly.ui.components.ReasonLine(actionReason?.takeUnless { it == saveError },
+                color = if (validationReason != null && !busy && canSubmit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 PrimaryButton(enabled = actionReason == null,
                     modifier = Modifier.semantics { actionReason?.let { stateDescription = it } }, onClick = {

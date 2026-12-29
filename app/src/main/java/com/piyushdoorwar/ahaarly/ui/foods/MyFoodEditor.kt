@@ -244,8 +244,7 @@ fun MyFoodEditor(
         }
         if ((attemptedSave || showSaveErrorOnOpen) && !busy && saveError != null) Text(saveError, color = colors.danger,
             modifier = Modifier.padding(horizontal = AhaarlySpacing.s), style = MaterialTheme.typography.bodySmall)
-        if (!busy && blockedReason != null) Text(blockedReason, color = colors.muted,
-            modifier = Modifier.padding(horizontal = AhaarlySpacing.s), style = MaterialTheme.typography.bodySmall)
+        com.piyushdoorwar.ahaarly.ui.components.ReasonLine(blockedReason.takeUnless { busy }, Modifier.padding(horizontal = AhaarlySpacing.s))
         PrimaryButton(enabled = blockedReason == null,
             onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.s)
                 .semantics { if (!busy && blockedReason != null) stateDescription = blockedReason }) {

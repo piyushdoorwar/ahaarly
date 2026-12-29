@@ -44,8 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -99,10 +97,7 @@ private fun SavedServingDialog(
             OutlinedTextField(unit, { unit = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") },
                 singleLine = true, isError = issue == SavedServingIssue.UNIT || issue == SavedServingIssue.MEASURE)
             // LK-27: the first blocker sits beside the action, from the same check that gates it.
-            issue?.let {
-                Text(it.message, color = colors.warning, style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            }
+            com.piyushdoorwar.ahaarly.ui.components.ReasonLine(issue?.message, color = colors.warning)
         }
     }, confirmButton = {
         PrimaryButton(enabled = issue == null && !busy, modifier = Modifier.semantics { issue?.let { stateDescription = it.message } },

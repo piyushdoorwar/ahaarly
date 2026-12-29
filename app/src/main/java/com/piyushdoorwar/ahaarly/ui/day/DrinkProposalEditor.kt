@@ -91,7 +91,7 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
                         isError = validation.issue == DrinkProposalIssue.TIME || validation.issue == DrinkProposalIssue.FUTURE)
                 } else Text("The drink uses the linked food entry's date and time.")
                 if (!busy && saveError != null) Text(saveError, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-                if (reason != null && reason != saveError) Text(reason, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                com.piyushdoorwar.ahaarly.ui.components.ReasonLine(reason?.takeUnless { it == saveError })
             }
         },
         confirmButton = { PrimaryButton(enabled = reason == null && validation.entry != null,

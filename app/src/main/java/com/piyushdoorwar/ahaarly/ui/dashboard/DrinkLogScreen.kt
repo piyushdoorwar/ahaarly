@@ -43,8 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -330,8 +328,7 @@ private fun DrinkEditor(
                 ) Text("This also updates the linked Food log entry's date and time.")
                 if (settings?.hydrationSync == true) Text("Saves to Ahaarly and syncs to Health Connect.")
                 if (attemptedSave && !action.busy) action.error?.let { Text(it, color = LocalAhaarlyColors.current.warning) }
-                if (issue != null && !action.busy) Text(issue.message, color = LocalAhaarlyColors.current.muted,
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                com.piyushdoorwar.ahaarly.ui.components.ReasonLine(issue?.message?.takeUnless { action.busy })
             }
         },
         confirmButton = {

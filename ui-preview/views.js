@@ -2266,7 +2266,7 @@ const Ahaarly = (() => {
           row("end", button("Zoom out", ui.zoom > 1 ? ["zoom", -1] : null, "text"), button("Zoom in", ui.zoom < 3 ? ["zoom", 1] : null, "text"))
         ], "photo-view");
       }
-      case "dictation": return modal("Dictation", [t("Listening…", "title"), t("Use sample speech to insert a transcript.", "bodyMedium", "muted"),
+      case "dictation": return modal("Dictation", [row("", node("listening"), t("Listening…", "title")), t("Use sample speech to insert a transcript.", "bodyMedium", "muted"),
         button("Use sample transcript", ["dictate"]), button("Stop", ["close"], "text")], "sheet");
       case "messageActions": return modal("", [sheetAction("Copy", ["copyMessage", data.index], "copy"),
         sheetAction("Share", ["shareMessage"], "share"),

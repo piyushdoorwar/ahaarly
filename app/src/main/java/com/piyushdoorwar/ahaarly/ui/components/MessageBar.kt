@@ -1,5 +1,14 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion
+import androidx.compose.runtime.mutableStateOf
 import android.content.Context
 import android.graphics.Rect as AndroidRect
 import android.os.SystemClock
@@ -142,10 +151,20 @@ internal fun MessageHost(messages: Messages, modifier: Modifier = Modifier, onVi
         Box(modifier.onGloballyPositioned { bottom = it.boundsInRoot().bottom }) {
             content()
             val message by messages.current.collectAsStateWithLifecycle()
-            message?.let { shown ->
-                MessageTimer(messages, shown)
+            message?.let { MessageTimer(messages, it) }
+            // LK-104: it rises from 16dp below and leaves faster; the last message stays drawn while it leaves.
+            val showing = message?.takeIf { it.inPlace == null }
+            var drawn by remember { mutableStateOf(showing) }
+            if (showing != null) drawn = showing
+            val rise = with(LocalDensity.current) { AhaarlySpacing.l.roundToPx() }
+            val motion = appMotionEnabled()
+            AnimatedVisibility(showing != null, Modifier.align(Alignment.BottomCenter),
+                enter = if (motion) slideInVertically(AhaarlyMotion.enter(AhaarlyMotion.CARD)) { rise } + fadeIn(AhaarlyMotion.enter(AhaarlyMotion.CARD)) else EnterTransition.None,
+                exit = if (motion) slideOutVertically(AhaarlyMotion.exit(AhaarlyMotion.QUICK)) { rise } + fadeOut(AhaarlyMotion.exit(AhaarlyMotion.QUICK)) else ExitTransition.None,
+            ) {
+                val shown = drawn ?: return@AnimatedVisibility
                 val above = anchors.values.filter { it > 0f && it < bottom }.minOrNull()?.let { bottom - it } ?: 0f
-                if (shown.inPlace == null) MessageBar(shown, { messages.act(shown) }, onView, Modifier.align(Alignment.BottomCenter)
+                MessageBar(shown, { messages.act(shown) }, onView, Modifier
                     .then(if (above == 0f) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier)
                     .padding(bottom = with(LocalDensity.current) { above.toDp() } + AhaarlySpacing.s)
                     .padding(horizontal = AhaarlySpacing.l))
@@ -199,8 +218,9 @@ private fun MessageBar(message: AppMessage, onAction: () -> Unit, onView: (() ->
         .padding(start = AhaarlySpacing.l, end = AhaarlySpacing.s),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         if (message.saved != null) SaveConfirmationRow(message.text, message.saved, Modifier.weight(1f).padding(vertical = AhaarlySpacing.m))
-        else Text(message.text, Modifier.weight(1f).padding(vertical = AhaarlySpacing.m).semantics { liveRegion = LiveRegionMode.Polite },
-            color = colors.ink, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        else SwapInPlace(message.text, Modifier.weight(1f).padding(vertical = AhaarlySpacing.m).semantics { liveRegion = LiveRegionMode.Polite }) {
+            Text(it, color = colors.ink, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         if (message.opensMyFoods && onView != null) TextButton({ onAction(); onView() }, Modifier.heightIn(min = 48.dp)) { Text("View") }
         message.action?.let { TextButton(onAction, Modifier.heightIn(min = 48.dp)) { Text(it) } }
     }

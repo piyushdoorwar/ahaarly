@@ -1,5 +1,10 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import com.piyushdoorwar.ahaarly.ui.components.SwapInPlace
+import com.piyushdoorwar.ahaarly.ui.components.inPlaceMotion
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -151,11 +155,10 @@ private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalD
     val placeholder = com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder(metric.source, state, actual)
     CompactInfoGroup(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
         Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall, textAlign = align)
-        Text(
-            if (placeholder) "—" else point.actualLabel(metric),
-            color = if (placeholder) colors.muted else colors.ink,
-            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), textAlign = align,
-        )
+        SwapInPlace(if (placeholder) "—" else point.actualLabel(metric)) { figure ->
+            Text(figure, color = if (figure == "—") colors.muted else colors.ink,
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), textAlign = align)
+        }
         // DH-25: the target line wraps inside the space it is given.
         DashboardNote(point.targetLabel(metric) +
             if (target != null && actual != null) " · " + metric.difference(actual, target) else "", textAlign = align)
@@ -186,9 +189,13 @@ private fun WeekChart(
             ) {
                 points.forEach { point ->
                     val selected = point.date == date
+                    // LK-108: the highlight moves and the bars grow from their old heights; the axis stays still.
+                    val fill by animateColorAsState(if (selected) colors.primaryTint else Color.Transparent, inPlaceMotion(AhaarlyMotion.SMALL), label = "Chart highlight")
+                    val bar by animateColorAsState(if (selected) color else color.copy(alpha = 0.68f), inPlaceMotion(AhaarlyMotion.SMALL), label = "Chart bar")
+                    val share by animateFloatAsState(((point.actual ?: 0.0) / max).toFloat(), inPlaceMotion(AhaarlyMotion.CARD), label = "Bar height")
                     Column(
                         Modifier.weight(1f).clip(shape)
-                            .background(if (selected) colors.primaryTint else Color.Transparent)
+                            .background(fill)
                             .selectable(selected, role = Role.RadioButton, onClick = { select(point.date) })
                             .semantics {
                                 contentDescription = "${point.dayLabel(today)}, ${metric.label}, " +
@@ -204,9 +211,9 @@ private fun WeekChart(
                             val barLeft = (size.width - barWidth) / 2
                             val actual = point.actual
                             if (actual != null) {
-                                val barHeight = (plotHeight * (actual / max).toFloat()).coerceAtLeast(3.dp.toPx())
+                                val barHeight = (plotHeight * share).coerceAtLeast(3.dp.toPx())
                                 drawRoundRect(
-                                    color = if (selected) color else color.copy(alpha = 0.68f),
+                                    color = bar,
                                     topLeft = Offset(barLeft, baseline - barHeight),
                                     size = Size(barWidth, barHeight),
                                     cornerRadius = CornerRadius(6.dp.toPx().coerceAtMost(barHeight / 2).coerceAtMost(barWidth / 2)),

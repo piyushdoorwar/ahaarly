@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -29,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import androidx.compose.foundation.layout.padding
 
 /** Dictation state shared by the mic button and the status line above the composer row. */
 @Stable
@@ -39,6 +42,9 @@ internal class DictationStatus {
     var finishing by mutableStateOf(false)
         internal set
     var error by mutableStateOf<String?>(null)
+        internal set
+    /** LK-109: the microphone's level while listening; drawn only, never stored or sent. */
+    var level by mutableFloatStateOf(0f)
         internal set
     internal var stop: () -> Unit = {}
     internal var cancel: () -> Unit = {}
@@ -63,6 +69,7 @@ internal fun DictationControls(
         status.finishing = false
         active?.destroy()
         status.listening = false
+        status.level = 0f
     }
 
     fun start(onDevice: Boolean) {
@@ -101,7 +108,7 @@ internal fun DictationControls(
 
                 override fun onReadyForSpeech(params: Bundle?) = Unit
                 override fun onBeginningOfSpeech() = Unit
-                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onRmsChanged(rmsdB: Float) { if (recognizer === active) status.level = com.piyushdoorwar.ahaarly.ui.components.listeningLevel(rmsdB) }
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEndOfSpeech() { if (recognizer === active) status.finishing = true }
                 override fun onPartialResults(partialResults: Bundle?) = Unit
@@ -160,6 +167,7 @@ internal fun DictationStatusLine(status: DictationStatus, modifier: Modifier = M
     Column(modifier) {
         // LK-84: listening and errors are read once without moving focus.
         if (status.listening) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!status.finishing) com.piyushdoorwar.ahaarly.ui.components.ListeningMark({ status.level }, Modifier.padding(end = AhaarlySpacing.s))
             Text(if (status.finishing) "Transcribing…" else "Listening…", Modifier.weight(1f)
                 .semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
             if (!status.finishing) TextButton(onClick = { status.stop() }) { Text("Stop") }

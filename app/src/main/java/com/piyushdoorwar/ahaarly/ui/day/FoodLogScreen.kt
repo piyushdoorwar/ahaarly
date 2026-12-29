@@ -4,6 +4,7 @@ import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.components.LoadingBlocks
+import com.piyushdoorwar.ahaarly.ui.components.settlesIn
 import com.piyushdoorwar.ahaarly.ui.components.LoadingRows
 import kotlinx.coroutines.flow.Flow
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
@@ -166,6 +167,8 @@ fun FoodLogScreen(
                 style = MaterialTheme.typography.bodyMedium)
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            // LK-103: the day fades in once, after its placeholder; a refresh changes it in place.
+            val settle = Modifier.settlesIn(read == null)
             LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().edgeBounce(), state = list,
                 // No list spacing: a meal card's entries touch (LK-115), so other items carry their own gap.
                 contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl)) {
@@ -190,16 +193,16 @@ fun FoodLogScreen(
                     }
                 }
                 if (read == null) item(key = "loading") { LoadingBlocks("Food log", listOf(112.dp) + LoadingRows, gap) }
-                else item(key = "day-totals") { Box(gap) { FoodLogTotals(logged) } }
+                else item(key = "day-totals") { Box(gap.then(settle)) { FoodLogTotals(logged) } }
                 // LK-61: one drawing above one line; FL-13 still holds, so no Add action.
                 if (read != null && logged.isEmpty()) item(key = "empty-log") {
-                    Box(gap) { EmptyState(EmptyDrawing.FOOD_LOG, "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.") }
+                    Box(gap.then(settle)) { EmptyState(EmptyDrawing.FOOD_LOG, "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.") }
                 }
                 val meals = foodLogMeals(logged)
                 meals.forEach { (meal, entries) ->
                     // LK-115: one ruled card per meal, drawn in slices so each entry stays a lazy item (LK-69).
                     item(key = "meal:${meal.key}") {
-                        Row(listRowMotion().then(gap).fillMaxWidth().mealCardSlice(first = true, last = false)
+                        Row(listRowMotion().then(gap).then(settle).fillMaxWidth().mealCardSlice(first = true, last = false)
                             .padding(start = AhaarlySpacing.m, end = AhaarlySpacing.xs, top = AhaarlySpacing.xs, bottom = AhaarlySpacing.xs),
                             horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                             IconTile(meal.icon()) // LK-59: a meal header leads with the tile
@@ -219,7 +222,7 @@ fun FoodLogScreen(
                         val writing = logSyncPending(entry.status, retry?.writing(entry.id) == true,
                             action.busy && action.status == "Syncing…")
                         // LK-69: rows open and close in place.
-                        Box(listRowMotion().fillMaxWidth().mealCardSlice(first = false, last = entry.id == entries.last().id)
+                        Box(listRowMotion().then(settle).fillMaxWidth().mealCardSlice(first = false, last = entry.id == entries.last().id)
                             .padding(start = AhaarlySpacing.m, end = AhaarlySpacing.xs, top = AhaarlySpacing.m, bottom = AhaarlySpacing.m)) {
                         LogEntryRow(entry, linked, clock, action.busy, writing, logIssues[entry.id], onEdit = { editing = entry },
                             onLogAgain = { vm.logAgainToday(listOf(entry.id), onLoggedAgain) },

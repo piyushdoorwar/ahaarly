@@ -1159,6 +1159,7 @@ function block(d) {
     }
     case "review": return reviewTable(d);
     case "composer": return composer(d);
+    case "listening": { const mark = el("span", "listening"); mark.setAttribute("aria-hidden", "true"); mark.append(el("i"), el("i"), el("i")); return mark; }
     case "plannerComposer": return plannerComposer(d);
     case "viewfinder": {
       const frame = el("div", "viewfinder " + (d.photo ? "camera-viewfinder" : "barcode-viewfinder"));

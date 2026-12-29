@@ -620,3 +620,15 @@ button.onb-row {cursor:pointer;}
 /* DX-04: the bin in an editor's header. */
 .dialog-header .header-bin {margin-inline-start:auto;flex:none;}
 .dialog-header .icon-button.danger, .icon-button.danger {color:var(--danger);}
+
+/* LK-104: the message bar rises from 16px below; LK-106: a reason opens in place; LK-108: the chart's highlight and bars move. */
+@media (prefers-reduced-motion: no-preference) {
+  #toast:not([hidden]) { animation: message-rise var(--motion-card) var(--ease-enter); }
+  #app .overlay .has-review-footer .review-action-footer > * > p.label:not([hidden]) { animation: reason-open var(--motion-small) var(--ease-standard); }
+}
+@keyframes message-rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes reason-open { from { opacity: 0; } }
+/* LK-109: three bars beside Listening; the preview has no microphone, so they stand still. */
+#app .listening { display: inline-flex; align-items: center; gap: 2px; height: 16px; margin-inline-end: 8px; }
+#app .listening > i { width: 3px; height: 40%; border-radius: 999px; background: var(--accent); }
+#app .listening > i:nth-child(2) { height: 100%; }

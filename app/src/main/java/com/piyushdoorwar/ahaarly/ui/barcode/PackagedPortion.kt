@@ -163,7 +163,7 @@ internal fun PackagedPortion(
                     Text("Save to My Foods")
                     Switch(checked = saveFood, onCheckedChange = { saveFood = it })
                 }
-                issue?.let { Text(it.message, style = androidx.compose.material3.MaterialTheme.typography.bodySmall) }
+                com.piyushdoorwar.ahaarly.ui.components.ReasonLine(issue?.message)
             }
         },
         confirmButton = {

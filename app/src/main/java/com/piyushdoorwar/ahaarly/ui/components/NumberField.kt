@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -16,6 +17,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion
 
 /**
  * UC-31: the one field for an amount, nutrient, target, volume or body measure. Decimal keypad, the
@@ -45,7 +47,8 @@ internal fun NumberField(
             field = next
             if (changed) onValueChange(next.text)
         },
-        modifier.onFocusChanged { focused = it.isFocused },
+        // LK-106: an error under the field opens in place.
+        modifier.animateContentSize(inPlaceMotion(AhaarlyMotion.SMALL)).onFocusChanged { focused = it.isFocused },
         label = { Text(label) }, placeholder = placeholder?.let { { Text(it) } }, singleLine = true,
         suffix = unit?.let { { Text(it) } }, enabled = enabled, isError = isError, supportingText = supportingText,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),

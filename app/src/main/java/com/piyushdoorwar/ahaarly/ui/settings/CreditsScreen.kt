@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import com.piyushdoorwar.ahaarly.ui.components.LoadingBlocks
 import com.piyushdoorwar.ahaarly.ui.components.LoadingRows
+import com.piyushdoorwar.ahaarly.ui.components.settlesIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,6 +69,8 @@ internal fun CreditsScreen(
         RefreshActionIcon("Refresh credits", "Refreshing credits", state.loading, tint = LocalHeaderIconColor.current ?: colors.ink, onClick = vm::refreshCredits)
     }) {
         item {
+            // LK-103: the first summary fades in where the rows stood; a refresh changes it in place.
+            val settle = Modifier.settlesIn(state.summary == null)
             when {
                 state.summary == null -> Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
                     // UC-26, UC-27: rows while the first summary loads, then the reason with Retry.
@@ -79,7 +82,7 @@ internal fun CreditsScreen(
                     }
                     PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
                 }
-                else -> CreditsSummaryContent(state, vm::refreshCredits, onRedeemVoucher, onRedeemWaiting, buyCredits)
+                else -> CreditsSummaryContent(state, vm::refreshCredits, onRedeemVoucher, onRedeemWaiting, buyCredits, settle)
             }
         }
         item { AppNavigationRow("Usage", onUsage, "AI requests and credits used", icon = AppIcons.dashboard) }
@@ -93,10 +96,11 @@ private fun CreditsSummaryContent(
     onRedeemVoucher: () -> Unit,
     onRedeemWaiting: (WaitingVoucher) -> Unit,
     onBuyCredits: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val summary = checkNotNull(state.summary)
     val colors = LocalAhaarlyColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
         SettingsStatusCard {
             Text("Available balance", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             Text("${summary.balanceCredits} credits", style = MaterialTheme.typography.headlineMedium)
