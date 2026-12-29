@@ -95,6 +95,39 @@ Terms impact: none unless a requirement says so. Architecture impact (ARCH-01): 
   Silent mode, Do Not Disturb and the channel settings apply. Changes DH-31. Before it ships:
   confirm the ElevenLabs plan allows commercial use in an app and record the licence.
 
+## Sign-in and setup
+
+The first minute decides whether someone carries on. Seen in the run: the sign-in screen, the
+Terms step and the Backup step. Welcome, Permissions, Credits and Done were skipped or not
+captured, so their proposals come from [39](39-onboarding.md) and need a look on screen.
+All **Draft**. Motion uses the LK motion tokens, animates only position, size, alpha and
+scale, never delays a tap, and is still when "Remove animations" is on.
+
+- DX-50 **One frame for every step.** A drawing in the top part, a short headline, one or two
+  lines, the filled button pinned at the bottom with the skip under it (DX-03). Text is
+  centred on these screens. *(The Backup step today is a paragraph over a blank page.)*
+- DX-51 **One drawing family.** Each step has its own flat drawing in the style of the sign-in
+  thali: bowl and sprout (Welcome), shield and camera (Permissions), bowl going to a cloud
+  (Backup), stacked tokens (Credits), full thali (Done). Original artwork in theme colours,
+  decorative for TalkBack; it shrinks away first on small screens or large text. Adds
+  exceptions to IC-06.
+- DX-52 **A quieter stepper.** A thin segmented progress bar in place of six numbered circles.
+  Done segments fill; a skipped one stays outlined. TalkBack keeps ON-03. Steps already
+  satisfied fill in visibly, so a jump from 1 to 4 is understood.
+- DX-53 **Motion between steps.** The next step slides in (LK-76), its drawing settles in with
+  a short rise and fade, then the text and button follow within 300 ms in total.
+- DX-54 **Welcome shows the app.** Three small frames that build up once: you type "2 roti aur
+  dal", an estimate card appears, a tick says it is saved. The estimates and not-medical-advice
+  line of ON-05 stays in words. Invented food only.
+- DX-55 **Terms reads kindly.** Above the reader, three plain lines: estimates can be wrong and
+  are not medical advice; you must be 18 or older; what stays on your phone and what is sent.
+  The full text, the scroll to the end and the tick stay (ON-04), since they are the proof of
+  agreement. The reader uses the app typeface (DX-32). **Terms impact:** the three lines must
+  match the Terms and Privacy Policy and say they do not replace them; review them with the
+  Terms before release (TM-04).
+- DX-56 **Permissions and Done answer back.** A granted row's mark draws a tick. Done lists
+  what is on and what was skipped, with the one celebration of LK-82.
+
 ## Checked in the run, not yet decided
 
 - Moving between days in the Food log: today it has no date control by design (FL-02). See
