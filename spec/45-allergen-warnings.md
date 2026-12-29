@@ -22,6 +22,7 @@ has it, Ahaarly tells me, and it never tells me a food is safe."
    no allergies set sees nothing.
 6. Typed meals and meal photos have no ingredient list: warn only when the food's name or a
    listed item plainly matches (paneer for milk). Never guess hidden ingredients of a dish.
+   *(Changed by the operator 2026-12-29 for wheat breads only: AW-10a asks the user to check.)*
 7. The Terms say the warning can miss things and the user must check the pack.
 
 ## Research
@@ -133,8 +134,18 @@ Read on 2026-12-22.
 
   **Default:** oils made from an allergen (groundnut, sesame, soy, mustard) still warn,
   although Indian law needs no statement for them. **Default:** the lists hold ingredients and
-  foods that are the allergen itself, not dishes that usually include it, so "roti", "naan",
-  "bread", "raita", "kheer" and "biryani" match nothing by name (AW-Q1). *(test: AW-22)*
+  foods that are the allergen itself, not dishes that usually include it, so "raita", "kheer"
+  and "biryani" match nothing by name. Breads usually made from wheat are the one exception,
+  with their own wording (AW-10a). *(test: AW-22)*
+- AW-10a **Breads usually made with wheat** *(added 2026-12-29, not built)*. Only for
+  **Wheat or gluten**, and only for a dish or typed food with no ingredients, a name holding
+  roti, chapati, chapatti, phulka, paratha, naan, kulcha, puri, bhatura, bread, रोटी, चपाती or
+  पराठा (plurals as AW-09) shows "Usually made with wheat. Check." It never says the food
+  contains wheat. It does not show when the name also says bajra, jowar, ragi, rice, maize,
+  makki, corn, kuttu, singhara or gluten-free, or when a list word already matched. It counts
+  in the AW-16 summary and replaces the AW-15 line for that row. It never blocks saving.
+  Terms impact: the allergen paragraph of `site/terms/` (AW-24) says that these breads get a
+  reminder by name; update it in the release that ships this. *(test: V19, V26)*
 - AW-11 **Other allergy.** The free text (MP-01) is split at commas, semicolons, "and" and
   "&". Each part of 3 letters or more is one term, at most 10 terms, matched as typed (whole
   word or phrase, plurals, AW-08 and AW-09), with no synonyms. Profile shows under the field:
@@ -174,6 +185,7 @@ Read on 2026-12-22.
   | Generic nut word only | "Contains nuts. {a} is one of your allergies; check which nut." |
   | May contain | "The pack says it may contain {w}. {a} is one of your allergies." |
   | Name | "Looks like {a}, one of your allergies (name: {w})" |
+  | Usually wheat (AW-10a) | "Usually made with wheat. Check." |
   | Packaged, checked, no allergy matched | "None of your allergies found in the ingredients we read. Check the pack." |
   | Packaged, not checked, no match | "Allergens not checked. Check the pack." |
   | Packaged, not checked, with a match | the match line, then "Ingredients not fully checked. Check the pack." |
@@ -242,13 +254,14 @@ Read on 2026-12-22.
   | V16 | sulphites | "Energy 223 kcal" in the name or list | none found |
   | V17 | milk | dish "Paneer tikka" | Name (paneer) |
   | V18 | milk | dish "Dal tadka" | footer line only |
-  | V19 | gluten | dish "2 rotis" | footer line only |
+  | V19 | gluten | dish "2 rotis" | "Usually made with wheat. Check." (AW-10a) |
   | V20 | milk | packaged "Toned Milk", no ingredients | Name (milk), plus "not fully checked" |
   | V21 | other "kiwi, ajinomoto" | ingredients "kiwi pulp" | Contains (kiwi) |
   | V22 | other, blank | packaged, any list | "not checked for your Other allergy" |
   | V23 | fish | ingredients "Fishless seasoning, salt" | none found |
   | V24 | milk | "Not suitable for people with milk allergy" | May contain |
   | V25 | none set | ingredients "milk" | nothing shown |
+  | V26 | gluten | dish "Bajra roti" | footer line only |
 
 ## Preview, Terms, privacy, architecture
 

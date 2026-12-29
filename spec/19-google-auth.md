@@ -186,6 +186,9 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   on foreground resume at most once every six hours; transient network failures
   preserve the local session, while an authoritative `401` or `403` clears the
   session token and returns to the sign-in screen without deleting local logs.
+  *(Amended 2026-12-29, not built:)* if reading the saved session fails with a security
+  error, the app tries once more after one second, and clears the session only if that also
+  fails. Terms impact: none. *(test: one failure then success keeps the session; two clear it)*
   Show the signed-in Google account and a confirmed **Sign out** action on the Profile overview (PR-21; supersedes the Settings location)
   that calls `POST /api/v1/auth/logout` (best-effort offline) and clears the local
   session. *(test)*

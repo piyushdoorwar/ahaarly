@@ -420,10 +420,14 @@ linked rows; planner chat absent from history and search; old plan cards read-on
   spread over up to 3 days. It says so once, plainly and without judgement (no words such
   as "junk", "cheat" or "bad"), and never suggests skipping meals or fasting. Under-eating
   is never "made up" by planning above target.
-- MP-31 Calorie floor: a planned day is never below the higher of 1,200 kcal and my
-  calorie target minus 500 kcal (MP-Q1). Enforced by the validator (MP-21).
-- MP-32 With no calorie target set, Claude does not plan lighter and the floor is 1,200
-  kcal.
+- MP-31 Calorie floor *(amended 2026-12-29, not built)*: a planned day is never below the
+  higher of the floor for my sex ([41](41-calorie-goal.md) CG-05: 1,200 kcal female, 1,500
+  kcal male; 1,200 when sex is not set) and my calorie target minus 500 kcal (MP-Q1). The
+  floor wins over a lower target. Enforced by the validator (MP-21). Terms impact: none; the
+  estimates and not-medical-advice clauses cover it. *(test: female, male and unset sex; a
+  target below the floor)*
+- MP-32 With no calorie target set, Claude does not plan lighter and the floor is the MP-31
+  floor for my sex.
   With the automatic calorie goal ([41](41-calorie-goal.md) CG-19), "my calorie target" in
   MP-21 and MP-30..32 is today's automatic goal, and a plan for a later day uses today's goal.
 

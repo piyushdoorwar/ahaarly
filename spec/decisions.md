@@ -3837,3 +3837,16 @@ the operator can overrule. "Matches the build" means the code already does it.
   "not yet". What stays open waits on the accountant, the operator, a measurement or a test.
 - Terms impact of this entry: none; it changes no shipped behaviour. Architecture impact
   (ARCH-01): none until the items are built.
+
+## 2026-12-29 Six answers improved on a second look
+
+- The operator asked for a second pass over the answers recorded the same day, then approved
+  these changes: the planner floor follows sex (MP-31); wheat breads ask the user to check
+  (45 AW-10a); one retry before a session is cleared (19 GA-06); a 7-day safety copy to undo
+  a restore (09 BK-31); no question when removing a single food, with Undo for 10 seconds
+  (26 FL-19); the chime belongs to water reminders, the only notification (SND-Q1).
+- FL-19 makes one exception to the review step (03 HC-12) and overrules CHAT-Q6 for that one
+  action. AW-10a narrows the operator's rule of 2026-12-22 never to guess a dish's contents.
+- None is built. Terms impact: AW-10a changes the allergen paragraph in its release; BK-31
+  needs the privacy wording checked; the rest none. Architecture impact (ARCH-01): BK-31 adds
+  a local store, drawn when it is built.

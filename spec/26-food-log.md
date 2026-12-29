@@ -125,10 +125,13 @@ entries at once
 [Cronometer help](https://support.cronometer.com/hc/en-us/articles/360018695932-Mobile-Copy-Paste)).
 Defaults are marked **Default** and the operator can overrule each.)*
 
-- FL-19 **A removed entry can be brought back.** The confirmation (FL-17) stays, because it
-  says what leaves Health Connect. After I confirm, the entry and its linked drink leave the
-  log and the totals at once and the message bar ([37](37-ui-conventions.md) UC-23) says
-  "Removed Dal" with **Undo** for 5 seconds (**Default**, as LK-101).
+- FL-19 **A removed entry can be brought back.** *(Amended 2026-12-29, the amendment not
+  built.)* **Remove** on a single food in the Food log asks no question. The entry and its
+  linked drink leave the log and the totals at once and the message bar
+  ([37](37-ui-conventions.md) UC-23) says "Removed Dal from your log and Health Connect" with
+  **Undo** for 10 seconds. The FL-17 rules on snapshots, stale entries and local failure
+  still apply, with the error shown in the message bar in place of the dialog. Removing a
+  whole meal (FL-20) or a drink (DH-51) is unchanged and still asks.
   - During those seconds the entry is `pending_delete` on the phone and nothing is sent to
     Health Connect. **Undo** puts the entry and its drink back exactly as they were (same ID,
     values, version and sync state) in one local transaction. Because nothing was deleted,
@@ -140,7 +143,7 @@ Defaults are marked **Default** and the operator can overrule each.)*
     count leaves it out. If the app is killed during the wait, the entry stays
     `pending_delete` and the HC-20 banner offers to finish the removal, as today.
   - A removal asked for in chat (SK-20) works the same way: its **Removed from Lunch** row
-    carries **Undo** for the same 5 seconds.
+    carries **Undo** for 5 seconds. What chat asks before removing is unchanged.
   *(test: Undo restores entry, linked drink, version and sync state and makes no Health
   Connect call; no delete is sent before the wait ends; leaving the screen ends it; an entry
   in its wait is not retried; a killed app leaves `pending_delete`)*

@@ -53,7 +53,9 @@ Status: Built except HC-21..22 (settling a difference, busy Health Connect; appr
   Nutrient catalog). An out-of-range value blocks Confirm and is highlighted in the review
   table; it is never silently clamped. *(test)*
 - HC-12 Nothing is written to Health Connect without the review step (CF-11): I see a table
-  of exactly what will be written, changed or deleted, and approve it.
+  of exactly what will be written, changed or deleted, and approve it. One exception (approved
+  2026-12-29, not built): my own **Remove** on a single food in the Food log, where the Undo
+  wait of FL-19 takes the place of the review.
 
 ## Editing and deleting after sync
 

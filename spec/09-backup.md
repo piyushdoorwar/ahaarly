@@ -218,6 +218,18 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   shown when the phone has any logged entry, chat or saved food, and is not the default button.
   *(Why: a restore is the one act that can remove months of logging in a tap.)* *(test: export, then the same question; a
   failed or cancelled export replaces nothing)*
+- BK-31 **Undo a restore** (approved 2026-12-29, not built). Before a file or Drive restore
+  replaces local data, the app writes a safety copy of the current data, without photos, to
+  its private storage. Settings > Backup shows **Undo last restore** with the date for 7
+  days. Undo asks first, naming what it replaces, and works like any restore; entries come
+  back without their photos, and the question says so. The copy is removed after 7 days, by
+  the next restore (which writes its own), and by erasing the phone or deleting the account.
+  It is never part of Android, Drive or file backups. If it cannot be written, the restore
+  question says there will be no undo and lets me go on or stop.
+  Terms impact: none expected (a local copy, no new data type or transfer); check the privacy
+  page's on-device storage wording at that release. Architecture impact (ARCH-01): a new
+  local store; update the diagrams with the implementation. *(test: undo brings entries back;
+  expiry; a failed write is said before anything is replaced)*
 - BK-29..BK-30 Terms impact: none; section 11 already leaves the care of exported files to the user.
   Architecture impact (ARCH-01): none; the same local file export as BK-01.
 

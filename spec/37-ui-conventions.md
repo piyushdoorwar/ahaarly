@@ -217,7 +217,8 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
 
   | What I do | Question first | Afterwards |
   |---|---|---|
-  | Remove a logged food, meal or drink | Yes, it says what leaves Health Connect | Undo, 5 s (FL-19, DH-51) |
+  | Remove a single logged food in the Food log | No | Undo, 10 s, naming Health Connect (FL-19) |
+  | Remove a logged meal or drink | Yes, it says what leaves Health Connect | Undo, 5 s (FL-19, DH-51) |
   | Delete a saved food | Yes (MF-16) | Undo, 5 s (MF-22) |
   | Discard an estimate; remove a plan item or a barcode link | No | Undo (LK-101, LK-91, MF-23) |
   | Leave typed work unsaved | Yes: Keep editing or Discard (NB-05) | Nothing |
