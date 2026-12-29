@@ -11,5 +11,7 @@ class MainThreadCheckTest {
         assertEquals("data.images.PhotoStore.read:7", MainThreadCheck.place(arrayOf(frame("java.io.File"),
             frame("com.piyushdoorwar.ahaarly.data.images.PhotoStore"), frame("com.piyushdoorwar.ahaarly.MainActivity"))))
         assertNull(MainThreadCheck.place(arrayOf(frame("java.io.File"), frame("android.app.Activity"))))
+        assertNull(MainThreadCheck.place(arrayOf(StackTraceElement("android.app.ContextImpl", "ensurePrivateDirExists", "ContextImpl.java", 9),
+            frame("com.piyushdoorwar.ahaarly.data.images.PhotoStore"))))
     }
 }

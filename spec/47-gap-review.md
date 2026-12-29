@@ -143,7 +143,7 @@ and writing to Health Connect from any undo.
   | Planner message | 600 |
   | Food name, brand | 120 |
   | Size, drink name, chat title, unit | 80, 80, 80, 30 |
-  | Other names for a saved food | 10 names of 80 |
+  | Other names for a saved food | 10 names of 80; on Save the rest is left out, with "Shortened to fit." |
   | Ingredients | 5,000 (AW-13) |
   | Anything else (Profile) | 300 (MP-01) |
   | A food I avoid; a plan item's portion | 40; 60 |
@@ -186,7 +186,9 @@ Ahaarly's own **Defaults** and have not been measured; QR-17's first run may mov
   the chat (1,000 messages with 100 photos), the Food log (60 entries), My Foods (500 foods), the
   chat menu (1,000 chats) and Last 7 days, and while a reply streams. No tap waits more than 400 ms
   for its first answer (LK-24), and no database, file or image work runs on the main thread.
-  *(test: strict-mode check in debug builds)*
+  Built 2026-12-29: the check, which
+  fails the emulator test when our own code reads or writes a file on the main thread; the frame
+  measurements wait for QR-17. *(test: strict-mode check in debug builds)*
 - QR-12 **Pictures cost what they show.** A thumbnail is decoded at the size it is drawn and kept in a
   bounded memory cache; the full photo is decoded only in the viewer. A photo is prepared for
   sending once and reused by Retry. *(test: the decoded size of a thumbnail; one encode for a send
@@ -204,7 +206,8 @@ Ahaarly's own **Defaults** and have not been measured; QR-17's first run may mov
   the shared cached block, so the measurement runs after them, not before.
 - QR-16 **The download stays small.** The Play download for an ordinary phone is recorded for each
   release, and a rise of more than 2 MB (**Default**) needs a reason in the release notes for the
-  operator (UP-11, UP-15).
+  operator (UP-11, UP-15). Built 2026-12-29: the release run writes the size, estimated from the
+  bundle, and the change since the last release in its summary; it never stops a release.
 - QR-17 **Measured, then guarded.** The operator names one low-end reference phone. A benchmark on it
   records QR-08 to QR-12 before a release that touches start-up, chat, lists or images. The first
   run sets the baseline; afterwards a result more than 20% worse (**Default**) stops the release

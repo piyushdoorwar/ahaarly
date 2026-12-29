@@ -421,6 +421,13 @@ function fieldControl(d) {
       refreshEntryEditReason();
     }
     if (ui.modal?.id === "foodEditor") refreshFoodChanges();
+    if (["editItem", "foodEditor"].includes(ui.modal?.id)) {
+      const slot = app.querySelector(".dialog .unlikely-slot"), find = nodes => (nodes || []).flat(9)
+        .reduce((hit, n) => hit || (n?.className === "col unlikely-slot" ? n : find(n?.children)), null);
+      const shown = slot && find(V.overlay(state, ui)?.children);
+      if (shown) slot.replaceWith(block(shown));
+    }
+    if (ui.modal?.id === "moveMeal") draw();
     if (ui.modal?.id === "redeemOnb") {
       const redeem = app.querySelector('.dialog button[aria-label="Redeem"]');
       // The button is rendered without an action while the field is empty, so bind it here.
@@ -4039,6 +4046,10 @@ function dispatch(action) {
         f.equivalent = amount(f.equivalent);
       }
       f.amount = amount(f.amount);
+      // QR-07: 10 other names of 80 characters.
+      const names = [...new Set(String(f.aliases || "").split(",").map(name => name.trim()).filter(Boolean))];
+      const keptNames = names.slice(0, 10).map(name => name.slice(0, 80));
+      if ("aliases" in draft && keptNames.join() !== names.join()) { f.aliases = keptNames.join(", "); setTimeout(() => notify(V.SHORTENED)); }
       if (data.equivalentFor) {
         if (!source || V.needsSavedEquivalent(f, data.equivalentFor)) {
           notify("Enter an equivalent in the requested measure."); break;

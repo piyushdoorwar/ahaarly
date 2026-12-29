@@ -495,7 +495,8 @@ class AppTelemetry(
         }
     }
 
-    private fun syncDisabledMarker(isOn: Boolean) {
+    /** Off the main thread (QR-11), and finished once begun: it is what stops a crash report after an opt-out. */
+    private suspend fun syncDisabledMarker(isOn: Boolean) = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
         try {
             dir.mkdirs()
             if (isOn) {
@@ -505,9 +506,10 @@ class AppTelemetry(
             }
         } catch (_: Exception) {
         }
+        Unit
     }
 
-    private suspend fun clearDiskState(requireDeleted: Boolean = false) = queueMutex.withLock {
+    private suspend fun clearDiskState(requireDeleted: Boolean = false) = queueMutex.withLock { withContext(Dispatchers.IO) {
         var failed = !learningReceipts.clear()
         if (!historicalExits.clear()) failed = true
         for (file in listOf(queueFile, crashFile)) {
@@ -519,7 +521,7 @@ class AppTelemetry(
         }
         if (failed && requireDeleted) throw java.io.IOException("Telemetry cleanup incomplete")
         Unit
-    }
+    } }
 
     private fun readQueueLocked(): List<TelemetryEvent> {
         if (!queueFile.isFile) return emptyList()

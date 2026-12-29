@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.LocalMessages
+import com.piyushdoorwar.ahaarly.ui.components.SHORTENED
 import com.piyushdoorwar.ahaarly.ui.components.rememberTypedValues
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
@@ -83,6 +85,7 @@ fun MyFoodEditor(
     var name by rememberSaveable(initial) { mutableStateOf(initial.name.orEmpty()) }
     var brand by rememberSaveable(initial) { mutableStateOf(initial.brand.orEmpty()) }
     var size by rememberSaveable(initial) { mutableStateOf(initial.size.orEmpty()) }
+    val messages = LocalMessages.current
     var aliases by rememberSaveable(initial) { mutableStateOf(initial.aliases.joinToString(", ")) }
     var portion by rememberSaveable(initial) { mutableStateOf(initial.portion?.let(::displayAmount).orEmpty()) }
     var unit by rememberSaveable(initial) { mutableStateOf(initial.unit.orEmpty()) }
@@ -99,8 +102,7 @@ fun MyFoodEditor(
         val edited = initial.copy(
             name = name.optional(), brand = brand.optional(), size = size.optional(), barcode = barcode,
             // QR-07: an older, longer list stays whole until it is edited.
-            aliases = if (aliases == initial.aliases.joinToString(", ")) initial.aliases
-                else TextLimit.aliases(aliases.split(',').mapNotNull { it.optional() }.distinct()),
+            aliases = if (aliases == initial.aliases.joinToString(", ")) initial.aliases else TextLimit.aliases(typedNames(aliases)),
             portion = initial.portion.takeIf { portion == it?.let(::displayAmount).orEmpty() } ?: portion.number(),
             unit = unit.optional(), equivalent_amount = equivalent.number(), equivalent_unit = equivalentUnit.optional(),
             nutrients = values.mapNotNull { (key, raw) ->
@@ -250,7 +252,11 @@ fun MyFoodEditor(
             modifier = Modifier.padding(horizontal = AhaarlySpacing.s), style = MaterialTheme.typography.bodySmall)
         com.piyushdoorwar.ahaarly.ui.components.ReasonLine(blockedReason.takeUnless { busy }, Modifier.padding(horizontal = AhaarlySpacing.s))
         PrimaryButton(enabled = blockedReason == null,
-            onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.s)
+            onClick = {
+                attemptedSave = true
+                if (aliases != initial.aliases.joinToString(", ") && food.aliases != typedNames(aliases)) messages?.show(SHORTENED)
+                onSave(food)
+            }, modifier = Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.s)
                 .semantics { if (!busy && blockedReason != null) stateDescription = blockedReason }) {
             Text(if (busy) "Saving…" else "Save")
         }
@@ -290,3 +296,6 @@ internal fun foodEditorSaveBlockReason(busy: Boolean, problems: List<String>, su
     !supportsEquivalent -> "Enter an equivalent in the requested measure."
     else -> null
 }
+
+/** The other names as typed, before QR-07 cuts them. */
+private fun typedNames(text: String): List<String> = text.split(',').map(String::trim).filter(String::isNotEmpty).distinct()

@@ -23,8 +23,11 @@ internal object MainThreadCheck {
             }.build())
     }
 
+    /** Asking Android for the app's own folder checks that it exists; that one lookup is not our file work. */
+    private const val FOLDER_LOOKUP = "ensurePrivateDirExists"
+
     /** The innermost of our own frames, or null when Android or a library did it by itself. */
     fun place(stack: Array<StackTraceElement>): String? =
-        stack.firstOrNull { it.className.startsWith(OURS) && !it.className.startsWith(javaClass.name) }
+        if (stack.any { it.methodName == FOLDER_LOOKUP }) null else stack.firstOrNull { it.className.startsWith(OURS) && !it.className.startsWith(javaClass.name) }
             ?.let { "${it.className.removePrefix(OURS)}.${it.methodName}:${it.lineNumber}" }
 }
