@@ -435,6 +435,29 @@ class RepositoryReliabilityTest {
         assertEquals(4, dao.messages("chat").size)
     }
 
+    @Test fun `DH-38 FU-04 a picked or copied saved drink that counts gets its linked drink`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val library = MyFoodRepository(db)
+        library.save(com.piyushdoorwar.ahaarly.core.model.MyFood(
+            name = "Invented milk drink", portion = 250.0, unit = "ml", counts_in_hydration = true,
+            nutrients = mapOf("kcal" to 150.0, "protein_g" to 20.0, "carbs_g" to 12.0, "fat_g" to 2.0)))
+        val id = library.snapshot().single().id
+        val chosen = row().copy(name = "Invented milk drink", quantity = 250.0, unit = "ml", source = "my_food",
+            my_food_id = id, proposal_message_id = null)
+        val picked = chat.saveChosenFood("chat", date, chosen, settings.value, now)
+        val drink = requireNotNull(db.drinkDao().linked(picked.id))
+        assertEquals(250.0, drink.volumeMl, 0.0)
+        assertEquals(picked.proposal_message_id, drink.proposalMessageId)
+
+        // An older entry saved without a drink still gets one when copied.
+        dao.insertEntries(listOf(chosen.copy(id = "00000000-0000-4000-8000-000000000009", status = "synced")))
+        val message = requireNotNull(chat.logAgainMessage("chat", date, listOf("00000000-0000-4000-8000-000000000009"), emptyList(), now))
+        val copy = dao.proposalEntries(message).single()
+        assertEquals(250.0, requireNotNull(db.drinkDao().linked(copy.id)).volumeMl, 0.0)
+    }
+
     @Test fun `DH-46 DH-47 DH-48 a sheet drink stores one drink and one local turn, once`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))

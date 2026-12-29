@@ -263,10 +263,10 @@ fun ProposalCard(
             val added = rows.filter { originals[it.id] == null }
             if (onChangeMeal != null && resolution == null && added.isNotEmpty()) {
                 val common = added.map { it.foodItem().mealType }.distinct().singleOrNull()
-                val label = common?.label ?: "Several meals"
+                val label = common?.let { "Meal: ${it.label}" } ?: "Several meals"
                 Row(Modifier.padding(horizontal = AhaarlySpacing.xs).heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
                     .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Change for all items") { choosingMeal = true }
-                    .semantics(mergeDescendants = true) { contentDescription = "Meal: $label. Change for all items" }
+                    .semantics(mergeDescendants = true) { contentDescription = "${if (common == null) "Meal: " else ""}$label. Change for all items" }
                     .padding(horizontal = AhaarlySpacing.s),
                     horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(common?.icon() ?: AppIcons.mealUnknown), null, Modifier.size(20.dp), tint = colors.muted)

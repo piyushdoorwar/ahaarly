@@ -152,14 +152,12 @@ class DayChatRepository internal constructor(
                 "Water", true, it.ml, null, assistant, DRINK_PROPOSED)
         } else emptyList()
         // DH-38, IR-15: only the saved On attribute adds a linked drink here; nothing is guessed from the text.
-        val fluidItems = if (read.complete && localProposalRows == null) read.items.filterIsInstance<QuickItem.Food>()
-            .mapIndexedNotNull { index, item ->
-                val food = item.saved?.food?.takeIf { it.counts_in_hydration == true } ?: return@mapIndexedNotNull null
-                val ml = food.volumeMl(item.amount, item.unit)?.takeIf(::validDrinkMl) ?: return@mapIndexedNotNull null
-                val row = rows[index]
-                index to DrinkEntry(RecordIds.new(), row.date, row.eaten_at, row.eaten_at_offset, row.name, false, ml,
-                    row.id, assistant, DRINK_PROPOSED)
-            } else emptyList()
+        val saved = when {
+            !read.complete -> emptyList()
+            localProposalRows != null -> foods.usable()
+            else -> read.items.filterIsInstance<QuickItem.Food>().mapNotNull { it.saved }
+        }
+        val fluidItems = savedFluidDrinks(rows, saved, assistant)
         val drinks = waterDrinks + fluidItems.map { it.second }
         db.withTransaction {
             val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
@@ -373,7 +371,9 @@ class DayChatRepository internal constructor(
         if (day > DayBoundary.dayOf(now.toInstant(), now.zone)) return@withTransaction null
         val at = now.toInstant().toEpochMilli()
         val assistant = RecordIds.new()
-        val copied = copyForReview(sourceFoods, sourceDrinks, assistant, day, now)
+        val copy = copyForReview(sourceFoods, sourceDrinks, assistant, day, now)
+        val without = copy.foods.filter { food -> copy.drinks.none { it.foodEntryId == food.id } }
+        val copied = copy.copy(drinks = copy.drinks + savedFluidDrinks(without, foods.usable(), assistant).map { it.second })
         val label = copiedFromLabel(sourceFoods.map { it.date } + sourceDrinks.map { it.date })
         val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
         val previous = history.lastOrNull()

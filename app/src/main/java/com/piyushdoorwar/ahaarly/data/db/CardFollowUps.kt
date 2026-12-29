@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.db
 
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import java.time.LocalDate
@@ -37,6 +39,15 @@ internal fun copyForReview(foods: List<FoodEntry>, drinks: List<DrinkEntry>, mes
             offsetSeconds = consumed.offset.totalSeconds, foodEntryId = row.foodEntryId?.let(ids::getValue),
             proposalMessageId = message, status = DRINK_PROPOSED, syncVersion = 1, mayBeSynced = false, syncError = null) },
     )
+}
+
+/** DH-38: the linked drink for each proposed food whose saved food counts in hydration, with the food's index. */
+internal fun savedFluidDrinks(rows: List<FoodEntry>, saved: List<FoodReference>, message: String,
+    newId: () -> String = RecordIds::new): List<Pair<Int, DrinkEntry>> = rows.mapIndexedNotNull { index, row ->
+    val food = saved.firstOrNull { it.id == row.my_food_id }?.food?.takeIf { it.counts_in_hydration == true }
+    val ml = food?.volumeMl(row.quantity, row.unit)?.takeIf(::validDrinkMl) ?: return@mapIndexedNotNull null
+    index to DrinkEntry(newId(), row.date, row.eaten_at, row.eaten_at_offset, row.name, false, ml,
+        row.id, message, DRINK_PROPOSED)
 }
 
 internal fun copiedFromLabel(dates: List<String>): String {

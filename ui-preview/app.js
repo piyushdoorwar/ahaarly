@@ -1063,7 +1063,7 @@ function block(d) {
     ]);
     case "cardMeal": {
       const button = act("card-meal", "Meal: " + d.meal + ". Change for all items", d.action, [
-        labelIcon(V.mealIcon(d.meal)), el("span", "t bodyMedium", d.meal), labelIcon("next")]);
+        labelIcon(V.mealIcon(d.meal)), el("span", "t bodyMedium", d.meal === "Several meals" ? d.meal : "Meal: " + d.meal), labelIcon("next")]);
       button.dataset.focusName = "card-meal";
       return button;
     }
@@ -2338,7 +2338,7 @@ function openPendingWaterTap() {
 function chosenFoodTime(date) { return date === V.today ? new Date().toTimeString().slice(0, 5) : "12:00"; }
 function addChosenFoodTurn(food) {
   const chat = day();
-  chat.messages.push(...V.chosenFoodChatTurn({ ...food, id: food.id ?? nextId() }, food.date, food.time));
+  chat.messages.push(...V.chosenFoodChatTurn({ ...food, id: food.id ?? nextId() }, food.date, food.time, state.foods));
   close(true);
   persist();
   draw();
@@ -3337,10 +3337,12 @@ function dispatch(action) {
       if (!m?.saved || ui.busy) break;
       const date = chat.date || V.today, time = chosenFoodTime(date);
       const strip = ({ synced, syncError, labelCapture, ...rest }) => rest;
-      const foods = state.foodLog.filter(food => m.saved.foods?.includes(food.id))
-        .map(food => ({ ...strip(food), id: nextId(), date, time }));
-      const drinks = state.drinks.filter(d => m.saved.drinks?.includes(d.id) && !d.foodEntryId)
-        .map(d => ({ ...strip(d), id: nextId(), date, time }));
+      const sources = state.foodLog.filter(food => m.saved.foods?.includes(food.id));
+      const foods = sources.map(food => ({ ...strip(food), id: nextId(), date, time }));
+      const drinks = state.drinks.filter(d => (m.saved.drinks?.includes(d.id) && !d.foodEntryId) || sources.some(f => f.id === d.foodEntryId))
+        .map(({ foodEntryId, ...d }) => ({ ...strip(d), id: nextId(), date, time,
+          foodIndex: foodEntryId ? sources.findIndex(f => f.id === foodEntryId) : undefined }));
+      drinks.push(...V.savedFluidDrinks(state.foods, foods, drinks));
       if (!foods.length && !drinks.length) break;
       chat.messages.push({ role: "assistant", text: "", date, time, proposal: { foods, drinks, copiedFrom: m.date || date } });
       persist();
@@ -3353,10 +3355,12 @@ function dispatch(action) {
       const { synced, syncError, labelCapture, ...rest } = food, time = chosenFoodTime(V.today);
       const drinks = state.drinks.filter(d => d.foodEntryId === food.id)
         .map(({ synced: _, foodEntryId, ...d }) => ({ ...d, id: nextId(), foodIndex: 0, date: V.today, time }));
+      const copy = { ...rest, id: nextId(), date: V.today, time };
+      drinks.push(...V.savedFluidDrinks(state.foods, [copy], drinks));
       const chat = state.chats.find(c => c.date === V.today) || newChat(V.today);
       chat.messages.push({ role: "user", text: "Log again: " + food.name, date: V.today, time });
       chat.messages.push({ role: "assistant", text: "", date: V.today, time,
-        proposal: { foods: [{ ...rest, id: nextId(), date: V.today, time }], drinks, copiedFrom: food.date } });
+        proposal: { foods: [copy], drinks, copiedFrom: food.date } });
       selectChat(chat);
       persist();
       open("review", { source: "chat", message: chat.messages.length - 1 });
