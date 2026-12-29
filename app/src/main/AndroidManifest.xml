@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- DH-28: local water reminders, asked once when the first drink is saved; no exact alarms (DH-32). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- SEC-13: Android's own unlock prompt for the app lock, off by default. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- HC-01: nutrition only, write and read. -->

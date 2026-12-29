@@ -940,9 +940,10 @@ const PreviewDemo = (() => {
   function validPreviewPreference(key,value) {
     if(key==="waterReminder")return validWaterReminder(value);
     if(key==="retention")return ["7 days","30 days","90 days","Keep forever"].includes(value);
+    if(key==="lockAfter")return ["Immediately","1 minute","5 minutes"].includes(value);
     if(key==="theme")return ["Device setting","Light","Dark"].includes(value);
     if(key==="quickGlassMl")return typeof value==="number"&&!glassSizeReason(value);
-    if(["savePackagedFoods","mealPlanSuggestion","showLabelInsights","shareCatalogProducts","diagnosticsEnabled","hideRecentsPreview"].includes(key))return typeof value==="boolean";
+    if(["savePackagedFoods","mealPlanSuggestion","showLabelInsights","shareCatalogProducts","diagnosticsEnabled","hideRecentsPreview","appLock"].includes(key))return typeof value==="boolean";
     return false;
   }
   function drinkEditorValidation(f, draft, bottleCapacity, now = new Date()) {

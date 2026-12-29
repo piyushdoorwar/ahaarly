@@ -21,6 +21,8 @@ const bodyControlSelect = document.querySelector("#preview-body");
 const proteinFixtureSelect = document.querySelector("#preview-protein");
 const allergenFixtureSelect = document.querySelector("#preview-allergen");
 const resetButton = document.querySelector("#preview-reset");
+// SEC-13: what coming back to the app does; with the app lock on it is locked and nothing under it is drawn.
+document.querySelector("#preview-reopen")?.addEventListener("click", () => { ui.locked = state.settings.appLock === true; if (ui.locked) ui.modal = null; draw(); });
 document.querySelector("#preview-water-tap")?.addEventListener("click", () => waterReminderTap());
 const reviewControls = ["size", "text"];
 
@@ -4034,11 +4036,14 @@ function dispatch(action) {
       });
       break;
     case "removeKey": startKeyRemovalFixture(m); return;
+    case "turnOffAppLock": close(); savePreference("appLock", false); break;
     case "setPreference": if(ui.page==="settings"&&V.validPreviewPreference(a,b))savePreference(a,b);break;
     // DH-28: Water reminders save at once on Daily targets, outside the profile draft.
     case "waterReminder": { const next = V.waterReminderPatch(state.settings, a || {}); if (ui.page === "profile" && next) savePreference("waterReminder", next); break; }
     case "toggle":
-      if (V.preferenceSwitches[a]) savePreference(a, !(state.settings[a] ?? true));
+      // SEC-13: On needs a screen lock on the phone; Off needs the phone's own prompt.
+      if (a === "appLock" && state.settings.appLock) { open("appLockOff"); break; }
+      if (V.preferenceSwitches[a]) savePreference(a, !(state.settings[a] ?? a !== "appLock"));
       else if (V.healthSwitches[a]) {
         // LK-31: turning on asks for the permission first; either way the value changes only once saved.
         if (ui.busy) break;
@@ -4153,6 +4158,7 @@ function dispatch(action) {
       else { exportBackup(); ui.exportNote = "Backup exported."; }
       break;
     // QR-03 fixtures: the real app opens the file again or writes it through the system picker.
+    case "unlock": ui.locked = false; break;
     case "dataRetry": ui.dataRecovery = { text: "Still can't open the data. It is unchanged on this phone.", failed: true }; break;
     case "dataSaveCopy": ui.dataRecovery = { text: "Copy saved." }; break;
     case "planSlot": ui.planSlot = a; break;

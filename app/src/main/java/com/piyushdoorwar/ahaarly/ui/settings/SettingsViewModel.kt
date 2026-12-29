@@ -417,6 +417,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTheme(value: com.piyushdoorwar.ahaarly.core.look.ThemeChoice) = writePreference(SettingsPreference.THEME) { container.settings.setTheme(value) }
 
+    fun setAppLock(on: Boolean) = writePreference(SettingsPreference.APP_LOCK) { container.settings.setAppLock(on) }
+
+    fun setLockAfter(value: com.piyushdoorwar.ahaarly.core.privacy.LockAfter) = writePreference(SettingsPreference.APP_LOCK) { container.settings.setLockAfter(value) }
+
+    internal val appLock get() = container.appLock
+
     fun setHideRecentsPreview(enabled: Boolean) = writePreference(SettingsPreference.RECENTS_PREVIEW) {
         container.settings.setHideRecentsPreview(enabled)
     }

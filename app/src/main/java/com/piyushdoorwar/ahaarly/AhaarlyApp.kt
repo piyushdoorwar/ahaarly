@@ -111,6 +111,8 @@ class AppContainer internal constructor(
     /** UC-23: the one passing message, across every screen. */
     internal val messages = com.piyushdoorwar.ahaarly.ui.components.Messages()
     val settings by lazy { SettingsStore(app) }
+    /** SEC-13 */
+    internal val appLock = com.piyushdoorwar.ahaarly.ui.lock.AppLockController(app, messages) { background.launch { settings.setAppLock(false) } }
     internal val mealPlanStore by lazy { com.piyushdoorwar.ahaarly.data.prefs.FixedMealPlanStore(app) }
     internal val syncSettings by lazy { SyncSettingsTracker(database, settings) }
     internal val syncSource by lazy { RoomSyncSource(database, syncSettings, photos, app.cacheDir) }
@@ -167,6 +169,10 @@ class AppContainer internal constructor(
                     false -> android.app.UiModeManager.MODE_NIGHT_NO
                 })
             }
+        }
+        app.registerActivityLifecycleCallbacks(appLock)
+        background.launch(Dispatchers.Main.immediate) {
+            settings.values.map { it.appLock to it.lockAfter }.distinctUntilChanged().collect { (on, after) -> appLock.setting(on, after) }
         }
         if (startBackground) {
             // DH-30, DH-32: the local water reminder check; it decides itself whether to post.

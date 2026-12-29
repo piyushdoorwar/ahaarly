@@ -72,6 +72,9 @@ data class Settings(
     /** DX-40 */
     val theme: com.piyushdoorwar.ahaarly.core.look.ThemeChoice = com.piyushdoorwar.ahaarly.core.look.ThemeChoice.DEVICE,
     val hideRecentsPreview: Boolean = com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview.HIDE_BY_DEFAULT,
+    /** SEC-13: stays on this phone; not in backups. */
+    val appLock: Boolean = false,
+    val lockAfter: com.piyushdoorwar.ahaarly.core.privacy.LockAfter = com.piyushdoorwar.ahaarly.core.privacy.LockAfter.ONE_MINUTE,
     /** DH-28..DH-33: device preferences, in the settings backup; the permission never is. */
     val waterReminder: com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings =
         com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings(),
@@ -150,6 +153,8 @@ class SettingsStore(private val context: Context) {
     private val savePackagedFoods = booleanPreferencesKey("save_packaged_foods")
     private val showLabelInsights = booleanPreferencesKey("show_label_insights")
     private val hideRecentsPreview = booleanPreferencesKey("hide_recents_preview")
+    private val appLock = booleanPreferencesKey("app_lock")
+    private val lockAfter = stringPreferencesKey("app_lock_after")
     private val theme = stringPreferencesKey("theme")
     private val waterReminder = stringPreferencesKey("water_reminder")
     private val waterReminderAsked = booleanPreferencesKey("water_reminder_permission_asked")
@@ -230,6 +235,7 @@ class SettingsStore(private val context: Context) {
             savePackagedFoods = it[savePackagedFoods] ?: true,
             showLabelInsights = it[showLabelInsights] ?: true,
             theme = com.piyushdoorwar.ahaarly.core.look.ThemeChoice.of(it[theme]),
+            appLock = it[appLock] == true, lockAfter = com.piyushdoorwar.ahaarly.core.privacy.LockAfter.of(it[lockAfter]),
             hideRecentsPreview = it[hideRecentsPreview] ?: com.piyushdoorwar.ahaarly.core.privacy.RecentsPreview.HIDE_BY_DEFAULT,
             waterReminder = it[waterReminder]?.let { saved ->
                 runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderSettings>(saved).orDefaults() }.getOrNull()
@@ -597,6 +603,10 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setTheme(value: com.piyushdoorwar.ahaarly.core.look.ThemeChoice) = context.settingsStore.edit { it[theme] = value.key }
+
+    suspend fun setAppLock(on: Boolean) = context.settingsStore.edit { it[appLock] = on }
+
+    suspend fun setLockAfter(value: com.piyushdoorwar.ahaarly.core.privacy.LockAfter) = context.settingsStore.edit { it[lockAfter] = value.key }
 
     suspend fun setHideRecentsPreview(enabled: Boolean) = context.settingsStore.edit {
         it[hideRecentsPreview] = enabled

@@ -163,13 +163,28 @@ class MainActivity : ComponentActivity() {
                 when (data) {
                     DatabaseState.Checking -> Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
                     is DatabaseState.Unusable -> if (!started) DatabaseRecoveryScreen(androidx.lifecycle.viewmodel.compose.viewModel())
-                    DatabaseState.Ready -> AppContent()
+                    DatabaseState.Ready -> {
+                        // SEC-13: locked, the app is not composed at all; its saved state waits for the unlock.
+                        val locked by appLock.locked.collectAsStateWithLifecycle()
+                        val kept = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+                        when (locked) {
+                            null -> Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
+                            true -> com.piyushdoorwar.ahaarly.ui.lock.AppLockScreen(onShown = {
+                                blank.show()
+                                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) appLock.offer(this)
+                            }) { appLock.ask(this, "Unlock Ahaarly") {} }
+                            false -> kept.SaveableStateProvider("app") { AppContent() }
+                        }
+                    }
                 }
             }
         }
     }
 
     private var started = false
+    private val appLock get() = (application as AhaarlyApp).container.appLock
+    private val blank by lazy { com.piyushdoorwar.ahaarly.ui.lock.BlankWhileAway(this) }
+    private var lockedBeforeStop: Boolean? = null
 
     /** The parts of start-up that read the data, once it is open (QR-03). */
     private fun start() {
@@ -194,7 +209,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             (application as AhaarlyApp).container.settings.values
-                .map { it.hideRecentsPreview }
+                .map { it.hideRecentsPreview || it.appLock }
                 .distinctUntilChanged()
                 .collect { hide -> setRecentsScreenshotEnabled(RecentsPreview.screenshotEnabled(hide)) }
         }
@@ -825,10 +840,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // SEC-13: newly locked, the windows stay blank until the lock screen has replaced the app.
+        if (appLock.locked.value != true || lockedBeforeStop == true) blank.show()
         if (started) driveForeground(true)
     }
 
     override fun onStop() {
+        lockedBeforeStop = appLock.locked.value
+        if (appLock.on && !isChangingConfigurations) blank.hide()
         if (started) driveForeground(false)
         // FL-19: in the background nobody can tap Undo, so the removal goes on.
         if (!isChangingConfigurations) (application as AhaarlyApp).container.messages.endWait()
@@ -855,6 +874,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         com.piyushdoorwar.ahaarly.ui.components.AppClock.is24Hour = android.text.format.DateFormat.is24HourFormat(this)
         if (started) resumed()
+        appLock.offer(this)
     }
 
     private fun resumed() {

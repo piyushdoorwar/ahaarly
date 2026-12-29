@@ -149,6 +149,7 @@
       "messageActions",
       "share",
       "chooseEntry",
+      "appLockOff",
       "discardChanges",
       "discardDraft",
       "discardFoodSession",

@@ -179,6 +179,7 @@ internal fun SettingsScreen(
                         description = "Shows a blank card instead of your food and health data. Screenshots still work.",
                         enabled = preferences.canEdit(SettingsPreference.RECENTS_PREVIEW))
                     PreferenceFeedbackRow(preferences, SettingsPreference.RECENTS_PREVIEW, vm::retryPreference)
+                    AppLockRows(value, vm, preferences)
                 }
             }
         }
@@ -390,3 +391,24 @@ internal fun SettingsRow(
     modifier: Modifier = Modifier,
 ) = AppNavigationRow(title, onClick, detail, enabled = enabled, modifier = modifier)
 
+/** SEC-13: Android's own prompt checks the lock; turning it off needs that prompt too. */
+@Composable
+private fun AppLockRows(value: com.piyushdoorwar.ahaarly.data.prefs.Settings, vm: SettingsViewModel, preferences: PreferenceWriteFeedback) {
+    val activity = androidx.activity.compose.LocalActivity.current
+    val enabled = preferences.canEdit(SettingsPreference.APP_LOCK)
+    var noScreenLock by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    SwitchRow("Lock Ahaarly", value.appLock, { on ->
+        noScreenLock = on && !vm.appLock.secured()
+        if (!on) activity?.let { vm.appLock.ask(it, "Turn off app lock") { vm.setAppLock(false) } }
+        else if (!noScreenLock) vm.setAppLock(true)
+    }, description = "Ask for your fingerprint, face or screen lock to open the app. Android checks it; Ahaarly never sees it.", enabled = enabled)
+    if (noScreenLock) Text("Set a screen lock on your phone first.",
+        Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        color = LocalAhaarlyColors.current.warning, style = MaterialTheme.typography.bodySmall)
+    if (value.appLock) {
+        Text("Ask again after", style = MaterialTheme.typography.labelLarge, color = LocalAhaarlyColors.current.body)
+        com.piyushdoorwar.ahaarly.ui.components.SegmentedControl(com.piyushdoorwar.ahaarly.core.privacy.LockAfter.entries, value.lockAfter,
+            vm::setLockAfter, { it.label }, role = androidx.compose.ui.semantics.Role.RadioButton, enabled = enabled)
+    }
+    PreferenceFeedbackRow(preferences, SettingsPreference.APP_LOCK, vm::retryPreference)
+}

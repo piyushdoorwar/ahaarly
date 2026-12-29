@@ -1,7 +1,7 @@
 # 40 Security decisions and gaps
 
 Status: Approved 2026-12-20. SEC-14..SEC-21 added 2026-12-25: SEC-14, SEC-15, SEC-17 (all but the shared image), SEC-18 and SEC-19
-are built, the rest is not built; SEC-13 app lock Approved 2026-12-29, not built.
+are built, SEC-13 app lock built 2026-12-29 with its phone check pending; the rest is not built.
 SEC-01, SEC-03 and SEC-04 built on 2026-12-20; SEC-02 (LT-14) built on 2026-12-22. The operator asked for a
 review of code against the specs for security gaps that were never decided. The review read the
 Android manifest, the backend's auth, limits and URL handling, and the AI paths. It was targeted,
@@ -65,7 +65,7 @@ redeemed" message. Revisit with a second origin.
 
 ## Not covered, to schedule
 
-- SEC-11 Biometric app lock: written out as SEC-13, approved 2026-12-29, not built.
+- SEC-11 Biometric app lock: written out as SEC-13, approved and built 2026-12-29.
 - SEC-12 A deeper pass: dependency vulnerabilities (Gradle and NuGet), Cloudflare and tunnel
   settings, the Drive backup and restore flow, and a review of the hosted AI proxy against
   abuse. Raise it before Play production (spec 23). *(2026-12-25: its scope and date are SEC-21.)* Play Integrity checks on hosted AI and
@@ -78,7 +78,7 @@ redeemed" message. Revisit with a second origin.
 chat renderer read against this spec and Android's security guidance. Defaults are marked
 **Default**.)*
 
-- SEC-13 **App lock (Approved 2026-12-29, not built).** Settings > Data sharing gets **Lock Ahaarly**, Off by
+- SEC-13 **App lock (Approved and built 2026-12-29, phone check pending).** Settings > Data sharing gets **Lock Ahaarly**, Off by
   default. On, the app asks for the phone's fingerprint, face or screen lock (Android's own
   prompt) at a cold start and after 1 minute in the background (**Default**; the choices are
   Immediately, 1 minute and 5 minutes).
@@ -91,6 +91,14 @@ chat renderer read against this spec and Android's security guidance. Defaults a
     one message saying why, so nobody is locked out of their own log.
   - Turning it off needs an unlock. The setting is not in backups. It guards the screen; it does
     not encrypt anything more (SEC-06).
+  - How it is built (2026-12-29): Android's `BiometricPrompt` with the screen lock allowed, which
+    needs the `USE_BIOMETRIC` permission (granted at install, no question); Ahaarly only learns
+    pass or fail. The time away counts all of the app's own screens as the app. While locked the
+    app is not composed, so an open sheet or menu is closed; the page, its scroll and typed text
+    that survives a restart are kept. Recent apps show the blank card while the lock is on, whatever
+    ST-27 says. Closing the app from recent apps counts as a cold start. Terms impact: none.
+    Architecture impact (ARCH-01): none. *(test: each time, the prompt's own trip to the
+    background, a cancelled prompt, a closed app)*
 - SEC-14 **Links in Claude's replies are inert until I agree** (built; written down now). Only
   `https://` links with a host are tappable; any other link shows as plain text. Tapping one
   asks first and names the site. The app never loads an image, preview or page named in a reply,

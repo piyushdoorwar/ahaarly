@@ -1464,6 +1464,8 @@ const Ahaarly = (() => {
   }
   function page(s, ui) {
     if (ui.mode === "database-damaged") return dataRecovery(s, ui);
+    // SEC-13: locked, this is all there is.
+    if (ui.locked && s.settings.appLock) return screen("", [center(mark(true), t("Ahaarly is locked", "headline"), button("Unlock", ["unlock"]))], { className: "app-lock", noTabs: true });
     if (s.update === "required" && !s.installed && s.signed) return requiredPlayUpdate(s, ui);
     const view = pageContent(s, ui);
     const profileChild = N.profileConnectionPage(ui);
@@ -1678,7 +1680,11 @@ const Ahaarly = (() => {
           ({ label, active: (sx.theme || "Device setting") === label, action: ui.busy ? null : ["setPreference", "theme", label] })) }), preferenceFeedback("theme", ui)),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui)),
         section("Packaged foods", preferenceSwitch("savePackagedFoods",sx,ui),preferenceSwitch("showLabelInsights", sx, ui)),
-        section("Data sharing", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui), preferenceSwitch("hideRecentsPreview", sx, ui)),
+        section("Data sharing", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui), preferenceSwitch("hideRecentsPreview", sx, ui),
+          node("structured", { className: "col" }, [preferenceSwitch("appLock", { appLock: sx.appLock === true }, ui),
+            sx.appLock && t("Ask again after", "label"),
+            sx.appLock && node("segmented", { label: "Ask again after", items: ["Immediately", "1 minute", "5 minutes"].map(label =>
+              ({ label, active: (sx.lockAfter || "1 minute") === label, action: ui.busy ? null : ["setPreference", "lockAfter", label] })) })].flat())),
         section("About",
           node("version", {
             label: s.installed ? "Version 0.5.0" : "Version 0.4.0",
@@ -2064,6 +2070,8 @@ const Ahaarly = (() => {
         button("Request account deletion",open("accountDeletion"),"danger",true),
         button("Back to agreement",["close"],"text",true)
       ]);
+      case "appLockOff": return modal("Turn off app lock", [t("Your phone asks for your fingerprint, face or screen lock here."),
+        row("end", button("Cancel", ["close"], "text"), button("Unlock", ["turnOffAppLock"]))]);
       case "discardChanges": return modal("Discard changes?",[t("Unsaved edits will be discarded. Saved data will not change."),row("end",button("Keep editing",["close"],"text"),button("Discard",["discardPageChanges"],"danger"))]);
       case "google": return modal("Choose an account", [t("Continue to Ahaarly", "bodyMedium", "muted"),
         link(demo.name, demo.email, ["signIn"], "", "person"), cancel()]);
@@ -2740,6 +2748,9 @@ const Ahaarly = (() => {
     diagnosticsEnabled: { label: "Diagnostics and usage", name: "diagnostics", cleanup: true,
       detail: "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys." },
     // ST-27 / SEC-03: On by default; the app blanks its recent-apps thumbnail.
+    // SEC-13: Off by default; stays on this phone.
+    appLock: { label: "Lock Ahaarly", name: "app lock",
+      detail: "Ask for your fingerprint, face or screen lock to open the app. Android checks it; Ahaarly never sees it." },
     hideRecentsPreview: { label: "Hide app preview in recent apps", name: "recent apps preview",
       detail: "Shows a blank card instead of your food and health data. Screenshots still work." },
   };
