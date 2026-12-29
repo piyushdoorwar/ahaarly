@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.day
 import androidx.health.connect.client.records.NutritionRecord
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.model.NutritionRules
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.DayDao
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
@@ -13,9 +14,27 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.serialization.json.Json
 
+/** HC-15, HC-21: how a synced entry differs from Health Connect. [held] are the values it has there, or null when it is missing. */
+internal data class LogDifference(val held: Map<String, Double>?, val version: Long = 0) {
+    val missing get() = held == null
+    val mark get() = if (missing) "Not in Health Connect" else "Changed in Health Connect"
+
+    /** HC-21: [entry] with the energy and nutrients Health Connect holds. Name, amount, meal and time stay as logged. */
+    fun heldEntry(entry: FoodEntry): FoodEntry? {
+        val values = held ?: return null
+        if (NutrientCatalog.required.any { it.key !in values }) return null
+        return entry.copy(
+            kcal = values.getValue("kcal"), protein_g = values.getValue("protein_g"), carbs_g = values.getValue("carbs_g"),
+            fat_g = values.getValue("fat_g"), fiber_g = values["fiber_g"],
+            nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
+            hc_version = maxOf(entry.hc_version, version),
+        ).takeIf { NutritionRules.violations(it.foodItem()).isEmpty() }
+    }
+}
+
 internal data class DayHealthSnapshot(
     val orphans: List<OrphanRecord>,
-    val logIssues: Map<String, String>,
+    val logIssues: Map<String, LogDifference>,
     val otherNutrition: List<OtherNutrition>,
 )
 
@@ -46,8 +65,9 @@ internal class DayHealthConnectHelper(
         val logIssues = local.mapNotNull { entry ->
             val stored = own[entry.id]
             when {
-                stored == null -> entry.id to "Missing from Health Connect"
-                !NutritionRecordMapper.coreMatches(entry.foodItem(), stored) -> entry.id to "Changed in Health Connect"
+                stored == null -> entry.id to LogDifference(null)
+                !NutritionRecordMapper.coreMatches(entry.foodItem(), stored) -> entry.id to
+                    LogDifference(NutritionRecordMapper.readNutrients(stored), stored.metadata.clientRecordVersion)
                 else -> null
             }
         }.toMap()

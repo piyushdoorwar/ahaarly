@@ -120,16 +120,17 @@ class DrinkRepository internal constructor(
     private val waiting = MutableStateFlow<Set<String>>(emptySet())
     internal val waitingForUndo = waiting.asStateFlow()
 
-    /** FL-19: the food's drink goes with it in one transaction; nothing is sent until [finishRemoval]. */
-    internal suspend fun removeFoodLocally(original: FoodEntry, reviewed: DrinkEntry?, commitFood: suspend () -> Unit): RemovedDrink? =
+    /** FL-19, FL-20: each food's drink goes with it, all in one transaction; nothing is sent until [finishRemoval]. */
+    internal suspend fun removeFoodsLocally(foods: List<Pair<FoodEntry, DrinkEntry?>>, commitFoods: suspend () -> Unit): List<RemovedDrink?> =
         mutex.withLock {
             val removed = database.withTransaction {
-                val linked = dao.linked(original.id)?.takeUnless { it.status == DRINK_DELETING }
-                if (linked != reviewed) throw StaleLogRemoval()
-                commitFood()
-                linked?.let { RemovedDrink(it, removeLocal(it)) }
+                val linked = foods.map { (original, reviewed) ->
+                    dao.linked(original.id)?.takeUnless { it.status == DRINK_DELETING }.also { if (it != reviewed) throw StaleLogRemoval() }
+                }
+                commitFoods()
+                linked.map { drink -> drink?.let { RemovedDrink(it, removeLocal(it)) } }
             }
-            removed?.pending?.let { row -> waiting.update { it + row.id } }
+            waiting.update { ids -> ids + removed.mapNotNull { it?.pending?.id } }
             removed
         }
 
@@ -141,18 +142,19 @@ class DrinkRepository internal constructor(
     }
 
     /** Puts the row back as it was, with [commitFood] in the same transaction. False when it changed meanwhile. */
-    internal suspend fun undoRemoval(removed: RemovedDrink?, commitFood: suspend () -> Boolean = { true }): Boolean = mutex.withLock {
+    internal suspend fun undoRemoval(removed: RemovedDrink): Boolean = undoRemovals(listOf(removed)) { true }
+
+    /** FL-20: every row of [removed] or none. */
+    internal suspend fun undoRemovals(removed: List<RemovedDrink>, commitFoods: suspend () -> Boolean): Boolean = mutex.withLock {
         val undone = database.withTransaction {
-            if (removed != null && dao.entry(removed.original.id) != removed.pending) return@withTransaction false
-            if (!commitFood()) return@withTransaction false
-            when {
-                removed == null -> Unit
-                removed.pending == null -> check(dao.insert(removed.original) != -1L)
-                else -> dao.update(removed.original)
+            if (removed.any { dao.entry(it.original.id) != it.pending }) return@withTransaction false
+            if (!commitFoods()) return@withTransaction false
+            removed.forEach {
+                if (it.pending == null) check(dao.insert(it.original) != -1L) else dao.update(it.original)
             }
             true
         }
-        removed?.let { done -> waiting.update { it - done.original.id } }
+        waiting.update { ids -> ids - removed.map { it.original.id }.toSet() }
         undone
     }
 

@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import com.piyushdoorwar.ahaarly.core.telemetry.WriteAuditSummary
+import com.piyushdoorwar.ahaarly.core.health.HealthConnectBusy
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetryOperation
 import com.piyushdoorwar.ahaarly.core.model.NutritionRules
@@ -87,7 +88,7 @@ class EntrySyncRepository internal constructor(
     }
 
     suspend fun approveNew(row: FoodEntry, zone: ZoneId, canRead: (LocalDate) -> Boolean,
-        onLocalSaved: suspend () -> Unit = {}) = mutex.withLock {
+        onLocalSaved: suspend () -> Unit = {}): Unit = mutex.withLock {
         check(NutritionRules.violations(row.foodItem()).isEmpty())
         val confirmed = row.copy(status = "confirmed", ingredients = null)
         dao.insertEntries(listOf(confirmed))
@@ -98,7 +99,7 @@ class EntrySyncRepository internal constructor(
     suspend fun approveEdit(
         original: FoodEntry, edited: FoodEntry, reviewedDrink: DrinkEntry?, zone: ZoneId, canRead: (LocalDate) -> Boolean,
         onLocalSaved: () -> Unit = {},
-    ) = mutex.withLock {
+    ): Unit = mutex.withLock {
         val confirmed = original.confirmedEdit(edited, System.currentTimeMillis())
         drinks.editWithFood(original, edited, reviewedDrink, onCommitted = onLocalSaved) {
             check(original.id == edited.id && dao.entry(original.id) == original && original.isLogged())
@@ -108,7 +109,17 @@ class EntrySyncRepository internal constructor(
         sync(listOf(confirmed), zone, canRead)
     }
 
-    suspend fun syncAfterDrink(row: FoodEntry, zone: ZoneId) = mutex.withLock {
+    /** HC-21: the entry takes the reviewed values Health Connect already has, so nothing is written there. False when it changed. */
+    internal suspend fun adoptHealthValues(original: FoodEntry, reviewed: FoodEntry): Boolean = mutex.withLock {
+        check(original.id == reviewed.id && NutritionRules.violations(reviewed.foodItem()).isEmpty())
+        if (dao.entry(original.id) != original || original.status != "synced") return@withLock false
+        val now = System.currentTimeMillis()
+        dao.updateEntries(listOf(original.applyLoggedEdit(reviewed).copy(status = "synced", basis = null, catalog_version = null,
+            hc_version = maxOf(original.hc_version, reviewed.hc_version), synced_at = now, sync_error = null, updated_at = now)))
+        true
+    }
+
+    suspend fun syncAfterDrink(row: FoodEntry, zone: ZoneId): Unit = mutex.withLock {
         if (dao.entry(row.id) == row && row.status == "confirmed") sync(listOf(row), zone, canRead = { false })
     }
 
@@ -120,32 +131,38 @@ class EntrySyncRepository internal constructor(
      * FL-19: the entry and its drink leave the log in one local transaction. Health Connect hears nothing until
      * [finishRemoval], so [undoRemoval] never has to write there (CF-11). Null when it was already gone.
      */
-    internal suspend fun removeLocally(reviewed: FoodEntry, linked: DrinkEntry?): RemovedLogEntry? = mutex.withLock {
-        val current = dao.entry(reviewed.id)
-        if (!validateLogRemovalSnapshot(reviewed, current)) return@withLock null
-        val original = requireNotNull(current)
-        val pending = original.copy(status = "pending_delete", sync_error = null)
-        // Before the row changes, so no list or retry sees it unprotected.
-        waiting.update { it + original.id }
+    internal suspend fun removeLocally(reviewed: FoodEntry, linked: DrinkEntry?): RemovedLogEntry? =
+        removeLocally(listOf(reviewed to linked)).firstOrNull()
+
+    /** FL-20: a whole meal the same way, all or nothing. Entries that were already gone are left out. */
+    internal suspend fun removeLocally(reviewed: List<Pair<FoodEntry, DrinkEntry?>>): List<RemovedLogEntry> = mutex.withLock {
+        val present = reviewed.filter { (row, _) -> validateLogRemovalSnapshot(row, dao.entry(row.id)) }
+        if (present.isEmpty()) return@withLock emptyList()
+        val pending = present.map { (row, _) -> row.copy(status = "pending_delete", sync_error = null) }
+        val ids = present.map { it.first.id }.toSet()
+        // Before the rows change, so no list or retry sees them unprotected.
+        waiting.update { it + ids }
         try {
-            val drink = drinks.removeFoodLocally(original, linked) {
-                if (dao.entry(original.id) != original) throw StaleLogRemoval()
-                dao.updateEntries(listOf(pending))
+            val drinkRows = drinks.removeFoodsLocally(present) {
+                if (present.any { (row, _) -> dao.entry(row.id) != row }) throw StaleLogRemoval()
+                dao.updateEntries(pending)
             }
-            RemovedLogEntry(original, pending, drink)
+            present.mapIndexed { index, (row, _) -> RemovedLogEntry(row, pending[index], drinkRows[index]) }
         } catch (e: Throwable) {
-            waiting.update { it - original.id }
+            waiting.update { it - ids }
             throw e
         }
     }
 
-    /** Same ID, values, version and sync state, in one local transaction. False when either row changed meanwhile. */
-    internal suspend fun undoRemoval(removed: RemovedLogEntry): Boolean = mutex.withLock {
+    internal suspend fun undoRemoval(removed: RemovedLogEntry): Boolean = undoRemoval(listOf(removed))
+
+    /** Same IDs, values, versions and sync states, in one local transaction. False, with nothing changed, when any row changed meanwhile. */
+    internal suspend fun undoRemoval(removed: List<RemovedLogEntry>): Boolean = mutex.withLock {
         try {
-            drinks.undoRemoval(removed.drink) {
-                (dao.entry(removed.original.id) == removed.pending).also { if (it) dao.updateEntries(listOf(removed.original)) }
+            drinks.undoRemovals(removed.mapNotNull { it.drink }) {
+                removed.all { dao.entry(it.original.id) == it.pending }.also { same -> if (same) dao.updateEntries(removed.map { it.original }) }
             }
-        } finally { waiting.update { it - removed.original.id } }
+        } finally { waiting.update { ids -> ids - removed.map { it.original.id }.toSet() } }
     }
 
     /** The wait is over: the reason Health Connect could not be told, or null. */
@@ -154,6 +171,24 @@ class EntrySyncRepository internal constructor(
             removed.drink?.let { drinks.finishRemoval(it) }
             if (dao.entry(removed.pending.id) == removed.pending) sendRemoval(removed.pending) else null
         } finally { waiting.update { it - removed.original.id } } // Last, so the row never flashes as pending.
+    }
+
+    /**
+     * FL-20: the reviewed move of a meal. All rows change on the phone or none does; then each is written on
+     * its own, so one that Health Connect refuses does not stop the others.
+     */
+    internal suspend fun approveMove(edits: List<ReviewedFoodEdit>, zone: ZoneId, canRead: (LocalDate) -> Boolean,
+        onLocalSaved: () -> Unit = {}): Unit = mutex.withLock {
+        val now = System.currentTimeMillis()
+        val rows = edits.map { it.original.confirmedEdit(it.proposed, now) }
+        drinks.approveWithFood(emptyList(), edits, onCommitted = { onLocalSaved() }) {
+            edits.forEach { edit ->
+                if (edit.original.id != edit.proposed.id || !edit.original.isLogged() || dao.entry(edit.original.id) != edit.original) throw StaleFoodEdit()
+                check(NutritionRules.violations(edit.proposed.foodItem()).isEmpty())
+            }
+            dao.updateEntries(rows)
+        }
+        rows.forEach { sync(listOf(it), zone, canRead) }
     }
 
     suspend fun delete(reviewed: FoodEntry, linked: DrinkEntry?, onLocalRemoved: () -> Unit = {}): String? =
@@ -188,21 +223,26 @@ class EntrySyncRepository internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val reason = if (e is SecurityException) "Health Connect permission not granted" else "Couldn't remove from Health Connect"
+            val reason = when (e) {
+                is SecurityException -> "Health Connect permission not granted"
+                is HealthConnectBusy -> HealthConnectBusy.MESSAGE
+                else -> "Couldn't remove from Health Connect"
+            }
             dao.updateEntries(listOf(pending.copy(sync_error = reason)))
             reason
         }
     }
 
+    /** HC-22: throws [HealthConnectBusy] once the rows say so, so nothing more is asked of Health Connect. */
     suspend fun retry(day: LocalDate, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
         val rows = dao.entries(day.toString()).filter { it.id !in waiting.value }
         val pending = rows.filter { NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.WRITE }
-        if (pending.isNotEmpty()) sync(pending, zone, canRead, reconcileFirst = true)
+        if (pending.isNotEmpty() && !sync(pending, zone, canRead, reconcileFirst = true)) throw HealthConnectBusy()
         rows.filter { NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.DELETE }
-            .forEach { deleteReviewed(it, null) }
+            .forEach { if (deleteReviewed(it, null) == HealthConnectBusy.MESSAGE) throw HealthConnectBusy() }
     }
 
-    suspend fun retryEntry(id: String, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
+    suspend fun retryEntry(id: String, zone: ZoneId, canRead: (LocalDate) -> Boolean): Unit = mutex.withLock {
         val entry = dao.entry(id)?.takeIf {
             NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.WRITE
         } ?: return@withLock
@@ -211,12 +251,13 @@ class EntrySyncRepository internal constructor(
         sync(listOf(confirmed), zone, canRead, reconcileFirst = true)
     }
 
+    /** False when Health Connect said it is busy. */
     private suspend fun sync(
         entries: List<FoodEntry>,
         zone: ZoneId,
         canRead: (LocalDate) -> Boolean,
         reconcileFirst: Boolean = false,
-    ) {
+    ): Boolean {
         val items = entries.map(FoodEntry::foodItem)
         val publishAudit = startWriteAudit()
         val targetIds = entries.map { it.id }.toSet()
@@ -229,7 +270,7 @@ class EntrySyncRepository internal constructor(
         if (gateway.availability() != HealthConnectGateway.Availability.AVAILABLE) {
             applyIfCurrent(entries, entries.map { it.failed("Health Connect is unavailable") })
             reportAudit()
-            return
+            return true
         }
         var reconciled = emptyMap<String, FoodEntry>()
         val updated = try {
@@ -262,6 +303,7 @@ class EntrySyncRepository internal constructor(
                 val existing = if (reconcileFirst && days.isNotEmpty()) {
                     try { ownRecords(days) }
                     catch (e: CancellationException) { throw e }
+                    catch (e: HealthConnectBusy) { throw e }
                     catch (_: Exception) { emptyMap() } // HC-06 permits replay with the same ID/version.
                 } else emptyMap()
                 reconciled = entries.mapNotNull { entry ->
@@ -304,6 +346,9 @@ class EntrySyncRepository internal constructor(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (_: HealthConnectBusy) {
+            // HC-22: not a failure of the entries; they wait as saved on this phone.
+            entries.map { reconciled[it.id] ?: it.copy(status = "confirmed", sync_error = HealthConnectBusy.MESSAGE, updated_at = now) }
         } catch (_: SecurityException) {
             entries.map { reconciled[it.id] ?: it.failed("Health Connect permission not granted") }
         } catch (_: Exception) {
@@ -311,6 +356,7 @@ class EntrySyncRepository internal constructor(
         }
         applyIfCurrent(entries, updated)
         reportAudit()
+        return updated.none { it.sync_error == HealthConnectBusy.MESSAGE }
     }
 
     private suspend fun applyIfCurrent(previous: List<FoodEntry>, updated: List<FoodEntry>) {

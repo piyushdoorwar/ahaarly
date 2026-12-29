@@ -247,8 +247,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private var readJob: Job? = null
     private val _otherNutrition = MutableStateFlow<List<OtherNutrition>>(emptyList())
     val otherNutrition = _otherNutrition.asStateFlow()
-    private val _logIssues = MutableStateFlow<Map<String, String>>(emptyMap())
-    val logIssues = _logIssues.asStateFlow()
+    private val _logIssues = MutableStateFlow<Map<String, LogDifference>>(emptyMap())
+    internal val logIssues = _logIssues.asStateFlow()
     private val _orphans = MutableStateFlow<List<OrphanRecord>>(emptyList())
     val orphans = _orphans.asStateFlow()
     /** HC-20: every entry, on any day, that is not in Health Connect. */
@@ -463,13 +463,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    /** FL-21: one entry of any day again, in today's chat and dated now, with its review open. No AI request. */
-    internal fun logAgainToday(foodId: String, onReady: () -> Unit) {
+    /** FL-20, FL-21: one entry or a whole meal of any day again, in today's chat and dated now, with its review open. No AI request. */
+    internal fun logAgainToday(foodIds: List<String>, onReady: () -> Unit) {
         runAction(status = "Adding to today's chat…") {
             val now = ZonedDateTime.now()
             val target = ChatSelection.today(actualToday())
-            val message = container.chat.logAgainMessage(target.id, target.daily, listOf(foodId), emptyList(), now)
-                ?: return@runAction showError("This entry is no longer available.")
+            val message = container.chat.logAgainMessage(target.id, target.daily, foodIds, emptyList(), now)
+                ?: return@runAction showError(if (foodIds.size == 1) "This entry is no longer available." else "One of these entries is no longer available.")
             _selected.value = target.copy(jump = message, openReview = message, openRevision = _selected.value.openRevision + 1)
             onReady()
         }
@@ -1095,24 +1095,59 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun removeFromLog(entry: FoodEntry, linked: DrinkEntry?) = runAction(status = "Removing on this device…") {
         var removed: RemovedLogEntry? = null
         executeLogRemoval({ container.messages.show(it) }) { removed = container.sync.removeLocally(entry, linked) }
-        removed?.let { offerUndo(it, FOOD_LOG_WAIT, "Removed ${it.original.name} from your log and Health Connect", MESSAGE_REMOVAL_MILLIS) }
+        removed?.let { offerUndo(listOf(it), FOOD_LOG_WAIT, "Removed ${it.original.name} from your log and Health Connect", MESSAGE_REMOVAL_MILLIS) }
     }
 
+    /** HC-21: the entry takes the reviewed values from Health Connect. They are read again first; nothing is written there. */
+    internal fun useHealthValues(day: LocalDate, original: FoodEntry, reviewed: FoodEntry, seen: LogDifference, onSaved: () -> Unit) =
+        runAction(status = "Checking Health Connect…") {
+            val now = healthHelper.loadDaySnapshot(day, actualToday(), ZoneId.systemDefault())?.logIssues?.get(original.id)
+            if (now != seen || !container.sync.adoptHealthValues(original, reviewed)) {
+                refreshOtherNutrition(day)
+                return@runAction showError("This entry changed again. Close this and look at the new values.")
+            }
+            onSaved()
+            refreshOtherNutrition(day)
+        }
+
+    /** FL-20: a whole meal, all or nothing on the phone, with one Undo for all of it. */
+    internal fun removeMeal(meal: com.piyushdoorwar.ahaarly.core.model.MealType, entries: List<Pair<FoodEntry, DrinkEntry?>>) =
+        runAction(status = "Removing on this device…") {
+            var removed = emptyList<RemovedLogEntry>()
+            executeLogRemoval({ container.messages.show(it) }) { removed = container.sync.removeLocally(entries) }
+            if (removed.isNotEmpty()) offerUndo(removed, FOOD_LOG_WAIT,
+                com.piyushdoorwar.ahaarly.data.db.MealMove.removedText(removed.map { it.original }, meal), MESSAGE_REMOVAL_MILLIS)
+        }
+
+    /** FL-20: the reviewed move, in place: same entries, higher version, linked drinks with them. */
+    internal fun moveMeal(edits: List<com.piyushdoorwar.ahaarly.data.db.ReviewedFoodEdit>, onLocalSaved: () -> Unit) =
+        runAction(status = "Saving on this device…") {
+            try {
+                container.sync.approveMove(edits, ZoneId.systemDefault(), ::canRead) {
+                    _action.value = _action.value.copy(status = "Syncing…")
+                    onLocalSaved()
+                }
+            } catch (_: com.piyushdoorwar.ahaarly.data.db.StaleFoodEdit) {
+                return@runAction showError("One of these entries changed. Close this and try again.")
+            }
+            visibleDay?.let(::refreshOtherNutrition)
+        }
+
     /** FL-19: nothing goes to Health Connect until the message's time is over; Undo only changes the phone. */
-    private fun offerUndo(removed: RemovedLogEntry, screen: String, text: String, millis: Int? = null, actionId: String? = null,
+    private fun offerUndo(removed: List<RemovedLogEntry>, screen: String, text: String, millis: Int? = null, actionId: String? = null,
         onUndone: suspend () -> Unit = {}, onFinished: suspend (String?) -> Unit = {}) {
         val refresh = { viewModelScope.launch { visibleDay?.let(::refreshOtherNutrition) }; Unit }
         container.messages.show(AppMessage(text, "Undo", screen, inPlace = actionId, millis = millis,
             onAction = {
                 container.launch {
                     if (container.sync.undoRemoval(removed)) onUndone()
-                    else container.messages.show("Couldn't undo. This entry changed.")
+                    else container.messages.show(if (removed.size == 1) "Couldn't undo. This entry changed." else "Couldn't undo. One of these entries changed.")
                     refresh()
                 }
             },
             onEnd = {
                 container.launch {
-                    onFinished(container.sync.finishRemoval(removed))
+                    onFinished(removed.map { container.sync.finishRemoval(it) }.firstOrNull { it != null })
                     refresh()
                 }
             }))
@@ -1125,7 +1160,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val removed = container.sync.removeLocally(reviewed, linked)
             val row = dao.action(actionId)
             val resolved = resolveAction(actionId, "confirmed")
-            if (removed != null) offerUndo(removed, CHAT_WAIT, "Removed ${removed.original.name}", actionId = actionId,
+            if (removed != null) offerUndo(listOf(removed), CHAT_WAIT, "Removed ${removed.original.name}", actionId = actionId,
                 onUndone = { dao.transitionAction(actionId, "confirmed", "offered") },
                 onFinished = { error -> if (error == null && resolved && row != null) recordExecutedAiAction(row, generation) })
             return@runAction

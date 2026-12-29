@@ -1191,7 +1191,7 @@ function reviewTable(d) {
   const columns = V.nutrients.filter(([key]) => d.foods.some(food => food[key] != null));
   const header = add(el("tr"), ["Item / meal", ...columns.map(([, name, unit]) => name + " (" + unit + ")")].map(label => el("th", "", label)));
   const rows = d.foods.map((f, index) => add(el("tr"), [
-    add(el("td"), [act("row nowrap", "Edit " + f.name, d.pending ? null : ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }],
+    add(el("td"), [act("row nowrap", "Edit " + f.name, d.pending || d.fixed ? null : ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }],
       [V.foodSourceIcon(f) && labelIcon(V.foodSourceIcon(f)), f.name]),
       add(el("div", "muted row nowrap"), [labelIcon(V.mealIcon(f.meal)), el("span", "", f.meal)]),
       V.sourceBadge(f) && el("div", "t label muted", V.sourceBadge(f)),
@@ -2289,10 +2289,12 @@ function saveReview(source, index, shareWeb = false) {
     ui.modal.error = ui.mode === "storage-full" ? V.storageFull.save : "Couldn’t save to Ahaarly. Your review is still open. Try again.";
     return;
   }
+  const healthValues = ui.review?.healthValues;
   ui.review = null;
   close(true);
   const drinkWrites = state.settings.syncDrinks ? saved.drinks : [];
-  if ((writesNutrition && written.length) || drinkWrites.length) syncLog(writesNutrition ? written : [], drinkWrites);
+  if (healthValues) state.foodLog.filter(f => written.includes(f.id)).forEach(f => { f.synced = true; delete f.syncError; }); // HC-21: nothing is written there.
+  else if ((writesNutrition && written.length) || drinkWrites.length) syncLog(writesNutrition ? written : [], drinkWrites);
   notify(shareWeb ? "Entry saved locally. Sample catalog review requested."
     : count === 1 ? "Entry saved locally" : count + " entries saved locally");
   return true;
@@ -2307,9 +2309,9 @@ function syncLog(ids, drinkIds = []) {
   ui.foodWrites = foods.map(food => food.id);
   ui.foodRemovals = removals.map(food => food.id);
   simulate("foodSync", (online, mode) => {
-    online = online && mode !== "health-unavailable";
+    online = online && mode !== "health-unavailable" && mode !== "health-busy";
     const canWrite = online && state.settings.nutrition;
-    const reason = !state.settings.nutrition ? "Health Connect permission not granted" : "Couldn't sync to Health Connect";
+    const reason = !state.settings.nutrition ? "Health Connect permission not granted" : mode === "health-busy" ? V.HEALTH_BUSY : "Couldn't sync to Health Connect";
     for (const food of foods) {
       food.synced = canWrite;
       if (canWrite) delete food.syncError; else food.syncError = reason;
@@ -2320,10 +2322,11 @@ function syncLog(ids, drinkIds = []) {
       else drink.syncError = "Couldn't sync to Health Connect";
     }
     if (canWrite) state.pendingRemovals = (state.pendingRemovals || []).filter(food => !ids.includes(food.id));
-    else removals.forEach(food => { food.syncError = !state.settings.nutrition ? reason : "Couldn't remove from Health Connect"; });
+    else removals.forEach(food => { food.syncError = !state.settings.nutrition || mode === "health-busy" ? reason : "Couldn't remove from Health Connect"; });
     delete ui.foodWrites;
     delete ui.foodRemovals;
     const result = V.foodLogRetryResult(targets, state.foodLog, state.pendingRemovals || []);
+    if (mode === "health-busy") result.message = V.HEALTH_BUSY + " " + result.remaining + (result.remaining === 1 ? " entry is left." : " entries are left.");
     if (logDate) ui.foodLogRetry = { date: logDate, ...result, pending: false };
     else {
       const drinkFailures = drinkIds.filter(id => !state.drinks.some(drink => drink.id === id && drink.synced)).length;
@@ -3388,18 +3391,18 @@ function dispatch(action) {
       break;
     }
     case "logEntryAgain": {
-      // FL-21: the entry again in today's chat, dated now, with its review open. No Claude call.
-      const food = state.foodLog.find(item => item.id === a);
-      if (!food || ui.busy) break;
-      const { synced, syncError, labelCapture, ...rest } = food, time = chosenFoodTime(V.today);
-      const drinks = state.drinks.filter(d => d.foodEntryId === food.id)
-        .map(({ synced: _, foodEntryId, ...d }) => ({ ...d, id: nextId(), foodIndex: 0, date: V.today, time }));
-      const copy = { ...rest, id: nextId(), date: V.today, time };
-      drinks.push(...V.savedFluidDrinks(state.foods, [copy], drinks));
+      // FL-20, FL-21: one entry or a whole meal again in today's chat, dated now, with its review open. No Claude call.
+      const foods = [a].flat().map(id => state.foodLog.find(item => item.id === id)), food = foods[0];
+      if (!foods.length || foods.includes(undefined) || ui.busy) break;
+      const time = chosenFoodTime(V.today);
+      const drinks = foods.flatMap((source, foodIndex) => state.drinks.filter(d => d.foodEntryId === source.id)
+        .map(({ synced: _, foodEntryId, ...d }) => ({ ...d, id: nextId(), foodIndex, date: V.today, time })));
+      const copies = foods.map(({ synced, syncError, labelCapture, healthSettled, ...rest }) => ({ ...rest, id: nextId(), date: V.today, time }));
+      drinks.push(...V.savedFluidDrinks(state.foods, copies, drinks));
       const chat = state.chats.find(c => c.date === V.today) || newChat(V.today);
-      chat.messages.push({ role: "user", text: "Log again: " + food.name, date: V.today, time });
+      chat.messages.push({ role: "user", text: "Log again: " + foods.map(f => f.name).join(", "), date: V.today, time });
       chat.messages.push({ role: "assistant", text: "", date: V.today, time,
-        proposal: { foods: [copy], drinks, copiedFrom: food.date } });
+        proposal: { foods: copies, drinks, copiedFrom: food.date } });
       selectChat(chat);
       persist();
       open("review", { source: "chat", message: chat.messages.length - 1 });
@@ -3567,6 +3570,36 @@ function dispatch(action) {
       if (checked.reason) break;
       const date = day().date || V.today;
       addChosenFoodTurn({ ...scaleFood(checked.basis, checked.amount, checked.unit), id: nextId(), myFoodId:f.id, source: "my_food", date, time: chosenFoodTime(date), meal: "Other" });
+      break;
+    }
+    case "setDraft": if (ui.modal) ui.modal.draft[a] = b; break;
+    case "reviewMealMove": {
+      const entries = state.foodLog.filter(f => f.date === state.date && f.meal === a);
+      if (entries.length && !V.mealMove.issue(entries, b.meal, b.date)) review(V.mealMove.move(entries, b.meal, b.date));
+      break;
+    }
+    case "removeMeal": {
+      // FL-20: all or nothing, one message and one Undo for the whole meal.
+      const entries = state.foodLog.filter(f => f.date === state.date && f.meal === a), ids = new Set(entries.map(f => f.id));
+      if (!entries.length || ui.busy) break;
+      const foodLog = state.foodLog, drinks = state.drinks;
+      state.foodLog = foodLog.filter(f => !ids.has(f.id));
+      state.drinks = drinks.filter(d => !ids.has(d.foodEntryId));
+      const removedDrinks = drinks.filter(d => ids.has(d.foodEntryId));
+      close(true);
+      waitWithUndo(V.mealMove.removed(entries, a), { millis: V.REMOVAL_MILLIS, screen: ui.page,
+        undo: () => { state.foodLog.push(...entries); state.drinks.push(...removedDrinks); },
+        onEnd: () => {
+          if (!state.settings.nutrition || ui.mode === "offline") (state.pendingRemovals ||= []).push(...entries.map(f => ({ ...f,
+            syncError: state.settings.nutrition ? "Couldn't remove from Health Connect" : "Health Connect permission not granted" })));
+          persist(); requestAnimationFrame(draw);
+        } });
+      break;
+    }
+    case "reviewHealthSave": { const food = state.foodLog.find(f => f.id === a); if (food) review([{ ...food, healthSettled: true, before: food }]); break; }
+    case "reviewHealthValues": {
+      const food = state.foodLog.find(f => f.id === a), held = V.healthDifference(food, state.foodLog, ui.mode)?.held;
+      if (held) { review([{ ...food, ...held, healthSettled: true, before: food }]); ui.review.healthValues = true; draw(); }
       break;
     }
     case "deleteLog": {

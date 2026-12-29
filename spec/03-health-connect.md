@@ -99,16 +99,20 @@ Status: Built except HC-21..22 (settling a difference, busy Health Connect; appr
 - HC-17 Reads only happen in the foreground (Health Connect rule) and only for the day on
   screen in the Food log. The dashboard reads its own range under DH-07. Without read permission the app still writes; HC-13..HC-16 are skipped.
 
-- HC-21 **A difference can be settled** (approved 2026-12-25, not built). HC-15 marks an entry
+- HC-21 **A difference can be settled** (approved 2026-12-25, built 2026-12-29, phone check pending). HC-15 marks an entry
   that is missing or changed in Health Connect but the app shows the words and no action. The
   mark becomes a 48dp row action that opens a sheet:
   - missing: **Save it again** (writes the entry through CF-12 with a higher version) or
     **Remove from my log** (FL-17, with nothing left to delete in Health Connect);
   - changed: **Keep Ahaarly's values** (writes them again through CF-12) or **Use Health
     Connect's values** (updates the entry after a before -> after review and writes nothing).
+  Health Connect's values are its energy and nutrients; the name, amount, meal and time stay as
+  logged, so a linked drink is not touched. They are read once more at **Save**. If it holds no
+  energy, protein, carbohydrate or fat for the entry, that row is off and says so. Writing
+  Ahaarly's values again uses a version above the one Health Connect holds.
   Closing the sheet changes nothing and the mark stays. *(test: each choice; no write for the
   last one; a record that changes again before Save needs a new review)*
-- HC-22 **When Health Connect is busy or being updated** (approved 2026-12-25, not built). A
+- HC-22 **When Health Connect is busy or being updated** (approved 2026-12-25, built 2026-12-29). A
   write or read that Health Connect refuses for its own request limit, or because it is
   updating, is not a failure of the entry: the status says "Health Connect is busy. Try again
   in a few minutes." **Retry all** (HC-20) stops at the first such answer instead of sending the

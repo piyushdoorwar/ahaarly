@@ -262,9 +262,18 @@ class HealthConnectGateway(
         throw e
     } catch (e: Exception) {
         telemetry?.recordError("hc_error", screen, e)
-        throw e
+        throw if (e.saysBusy()) com.piyushdoorwar.ahaarly.core.health.HealthConnectBusy(e) else e
     }
 }
+
+/** HC-22: the platform's two "not now" answers, in the exception itself or in what it wraps. */
+internal fun Throwable.saysBusy(): Boolean = generateSequence(this) { it.cause.takeIf { cause -> cause !== it } }.take(5)
+    .filterIsInstance<android.health.connect.HealthConnectException>().any {
+        it.errorCode == android.health.connect.HealthConnectException.ERROR_DATA_SYNC_IN_PROGRESS ||
+            it.errorCode == android.health.connect.HealthConnectException.ERROR_RATE_LIMIT_EXCEEDED &&
+            // The same code also means one request was too large, which waiting does not help.
+            it.message?.contains("size exceeded") != true
+    }
 
 // RSI-05 / DH-16: the retry comparator uses exactly the record sent by the write path.
 internal fun hydrationRecord(drink: DrinkEntry): HydrationRecord {

@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Approved (FL-19 undo built 2026-12-26 in the app and preview, phone check pending; FL-21 entry menu with Log again built 2026-12-27, phone check pending; FL-20 and FL-22 meal actions and differences approved 2026-12-25, not built; FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; LK-27 Log saved food Review reason implemented; regression CI/device acceptance pending)
+Status: Approved (FL-19 undo built 2026-12-26 in the app and preview, phone check pending; FL-21 entry menu with Log again built 2026-12-27, phone check pending; FL-20 and FL-22 meal actions and differences built 2026-12-29, phone check pending; FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; LK-27 Log saved food Review reason implemented; regression CI/device acceptance pending)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
@@ -164,7 +164,7 @@ Defaults are marked **Default** and the operator can overrule each.)*
   *(test: Undo restores entry, linked drink, version and sync state and makes no Health
   Connect call; no delete is sent before the wait ends; leaving the screen ends it; an entry
   in its wait is not retried; a killed app leaves `pending_delete`)*
-- FL-20 **A meal can be handled as one.** Each meal heading ends with a three-dot button
+- FL-20 **A meal can be handled as one.** *(Built 2026-12-29, phone check pending.)* Each meal heading ends with a three-dot button
   (48dp, labelled "Lunch options") that opens an action sheet with three rows:
   - **Log again** makes one proposal card from every entry of that meal, by the FU-04 rules
     (new IDs, linked drinks included, "Copied from Tue 8 Dec"), in today's chat, dated now, and
@@ -173,6 +173,8 @@ Defaults are marked **Default** and the operator can overrule each.)*
     day after today). Its review lists every entry before -> after (CF-12); **Save** updates
     the same entries in place (HC-09). Changing only the meal keeps the clock times; changing
     the day keeps each clock time on the new food day (DC-03). Linked drinks follow (DH-14).
+    A time that is still to come on the chosen day cannot be reviewed; the sheet says "Some of
+    these times are still to come on that day. Choose an earlier day."
   - **Remove meal** (danger, last) asks once, naming up to five entries and then "and 3
     more", and removes them all in one local transaction (FL-17). One message, "Removed 4
     items from Lunch", has one **Undo** for all of them (FL-19).
@@ -186,7 +188,7 @@ Defaults are marked **Default** and the operator can overrule each.)*
   **Retry sync** leaves the menu and sits beside the failed status on the row, as DESIGN.md
   says for sync recovery, so the fix is where the problem shows. *(test: a failed entry shows
   Retry beside its status and not in the menu)*
-- FL-22 **A row that differs from Health Connect says what I can do.** The "Changed in Health
+- FL-22 **A row that differs from Health Connect says what I can do.** *(Built 2026-12-29.)* The "Changed in Health
   Connect" and "Not in Health Connect" marks open the choices of HC-21.
 - FL-19..FL-22 Terms impact: none; they act on the user's own entries through the existing
   reviews. Architecture impact (ARCH-01): none.

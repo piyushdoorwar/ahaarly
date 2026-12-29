@@ -66,6 +66,28 @@ const PreviewDemo = (() => {
   // DX-20: the proposal card says what is there in words and leaves out what is zero.
   const shownMacros = f => [["p", "protein"], ["c", "carbs"], ["f", "fat"], ["fiber", "fiber"]]
     .filter(([key]) => number(f[key]) !== "0").map(([key, name]) => number(f[key]) + " g " + name).join(" \u00b7 ");
+  // FL-20: the entries of one meal in another meal or on another food day, each clock time kept (DC-03).
+  const mealMove = {
+    move: (entries, meal, date) => entries.map(({ before, ...f }) => ({ ...f, meal, date, before: f })),
+    issue: (entries, meal, date, now = new Date()) => {
+      if (entries.every(f => f.meal === meal && f.date === date)) return "Choose another meal or day.";
+      const clock = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+      const later = f => (f.time || "") > clock && !((f.time || "") >= "04:00" && clock < "04:00") || (f.time || "") < "04:00" && clock >= "04:00";
+      return date === today && entries.some(f => f.date !== date && later(f))
+        ? "Some of these times are still to come on that day. Choose an earlier day." : "";
+    },
+    names: entries => entries.slice(0, 5).map(f => f.name).join(", ") + (entries.length > 5 ? " and " + (entries.length - 5) + " more" : ""),
+    removed: (entries, meal) => "Removed " + entries.length + (entries.length === 1 ? " item" : " items") + " from " + meal
+  };
+  // HC-22
+  const HEALTH_BUSY = "Health Connect is busy. Try again in a few minutes.";
+  // HC-21 fixture: the first synced entry of the day was changed in Health Connect, the second one is missing there.
+  function healthDifference(food, rows, mode) {
+    if (mode !== "health-differs" || !food?.synced || food.healthSettled) return null;
+    const at = rows.filter(f => f.date === food.date && f.synced && (!f.healthSettled || f.id < food.id)).sort((a, b) => a.id - b.id).findIndex(f => f.id === food.id);
+    return at === 0 ? { mark: "Changed in Health Connect", held: { kcal: food.kcal + 60, p: food.p, c: food.c + 15, f: food.f, fiber: food.fiber } }
+      : at === 1 ? { mark: "Not in Health Connect", missing: true } : null;
+  }
   // DX-20: already in My Foods, by link or by the same name, brand and size.
   const inMyFoods = (food, foods) => food.source === "my_food" || foods.some(f => f.id != null && f.id === food.myFoodId ||
     ["name", "brand", "size"].every(key => (f[key] || "").trim().toLowerCase() === (food[key] || "").trim().toLowerCase()));
@@ -1148,7 +1170,7 @@ const PreviewDemo = (() => {
     return { text: "Not sent yet", action: "Send now" };
   };
   return { captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, shownMacros, inMyFoods, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
+    number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages };
 })();
 

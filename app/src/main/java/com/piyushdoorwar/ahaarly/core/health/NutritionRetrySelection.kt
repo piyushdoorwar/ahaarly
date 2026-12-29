@@ -29,11 +29,15 @@ internal object NutritionRetrySelection {
         retryDay: suspend (LocalDate) -> Unit,
     ): List<LocalDate> {
         val failed = mutableListOf<LocalDate>()
-        for (day in affectedDays(loadDates())) {
+        val loaded = affectedDays(loadDates())
+        for (day in loaded) {
             try {
                 retryDay(day)
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: HealthConnectBusy) {
+                // HC-22: the other days would only be refused too; the next retry starts again here.
+                return failed + loaded.dropWhile { it != day }
             } catch (_: Exception) {
                 failed += day
             }

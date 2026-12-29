@@ -56,12 +56,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.core.health.HealthConnectBusy
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
+import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.data.db.MealMove
+import com.piyushdoorwar.ahaarly.data.db.ReviewedFoodEdit
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
@@ -129,6 +134,14 @@ fun FoodLogScreen(
     val logged = rows.filter(FoodEntry::isLogged)
     val pending = rows.filter { it.status == "pending_delete" }
     var editing by remember(day) { mutableStateOf<FoodEntry?>(null) }
+    // FL-20: the meal whose options, move or removal is open.
+    var options by remember(day) { mutableStateOf<MealType?>(null) }
+    var moving by remember(day) { mutableStateOf<MealType?>(null) }
+    var removing by remember(day) { mutableStateOf<MealType?>(null) }
+    var moveReview by remember(day) { mutableStateOf<List<ReviewedFoodEdit>?>(null) }
+    var editingMove by remember(day) { mutableStateOf<ReviewedFoodEdit?>(null) }
+    // HC-21: an entry about to take the values Health Connect holds.
+    var adopting by remember(day) { mutableStateOf<Triple<FoodEntry, FoodEntry, LogDifference>?>(null) }
     var review by remember(day) { mutableStateOf<Pair<FoodEntry?, FoodEntry>?>(null) }
     // LK-92: shown times follow the phone's 12 or 24-hour setting.
     val clock = remember { com.piyushdoorwar.ahaarly.ui.components.AppClock.format }
@@ -187,12 +200,17 @@ fun FoodLogScreen(
                     // LK-115: one ruled card per meal, drawn in slices so each entry stays a lazy item (LK-69).
                     item(key = "meal:${meal.key}") {
                         Row(listRowMotion().then(gap).fillMaxWidth().mealCardSlice(first = true, last = false)
-                            .padding(start = AhaarlySpacing.m, end = AhaarlySpacing.xs + 48.dp, top = AhaarlySpacing.m, bottom = AhaarlySpacing.m),
+                            .padding(start = AhaarlySpacing.m, end = AhaarlySpacing.xs, top = AhaarlySpacing.xs, bottom = AhaarlySpacing.xs),
                             horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                             IconTile(meal.icon()) // LK-59: a meal header leads with the tile
                             Text(meal.label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                             Text("${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", color = colors.muted,
                                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                            val opener = remember { FocusRequester() }
+                            val focus = rememberModalFocusOwner()
+                            focus.RestoreWhenClosed(options == meal)
+                            HeaderIcon(AppIcons.more, "${meal.label} options", Modifier.focusRequester(opener),
+                                onClick = { focus.capture(opener); options = meal })
                         }
                     }
                     items(entries, key = { it.id }) { entry ->
@@ -204,10 +222,11 @@ fun FoodLogScreen(
                         Box(listRowMotion().fillMaxWidth().mealCardSlice(first = false, last = entry.id == entries.last().id)
                             .padding(start = AhaarlySpacing.m, end = AhaarlySpacing.xs, top = AhaarlySpacing.m, bottom = AhaarlySpacing.m)) {
                         LogEntryRow(entry, linked, clock, action.busy, writing, logIssues[entry.id], onEdit = { editing = entry },
-                            onLogAgain = { vm.logAgainToday(entry.id, onLoggedAgain) },
+                            onLogAgain = { vm.logAgainToday(listOf(entry.id), onLoggedAgain) },
                             onRemove = { vm.removeFromLog(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
                             onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(day, entry) },
                             onAllow = requestNutritionPermission, onReview = { review = entry to entry },
+                            onUseHealthValues = logIssues[entry.id]?.heldEntry(entry)?.let { held -> { adopting = Triple(entry, held, requireNotNull(logIssues[entry.id])) } },
                             insightFood = foods.firstOrNull { it.id == entry.my_food_id }?.food,
                             photo = entry.proposal_message_id?.let(photos::get))
                         }
@@ -275,6 +294,56 @@ fun FoodLogScreen(
             } },
             dismissButton = { TextButton(enabled = !attempt.busy,
                 onClick = { vm.dismissOrphanRemoval(day, attempt.record.recordId) }) { Text("Cancel") } })
+    }
+    fun linked(entry: FoodEntry) = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
+    fun entriesOf(meal: MealType?) = foodLogMeals(logged).firstOrNull { it.first == meal }?.second.orEmpty()
+    options?.let { meal ->
+        val entries = entriesOf(meal)
+        val writing = action.busy || entries.any { logSyncPending(it.status, retry?.writing(it.id) == true, false) }
+        val wait = "Wait for Health Connect to finish.".takeIf { writing }
+        fun select(act: () -> Unit): () -> Unit = { options = null; act() }
+        if (entries.isEmpty()) { options = null } else ActionSheet(onDismiss = { options = null }, title = meal.label) {
+            ActionSheetRow("Log again", detail = wait, enabled = !writing, onClick = select { vm.logAgainToday(entries.map(FoodEntry::id), onLoggedAgain) })
+            ActionSheetRow("Move meal", detail = wait, enabled = !writing, onClick = select { moving = meal })
+            ActionSheetRow("Remove meal", detail = wait, enabled = !writing, icon = AppIcons.delete, danger = true, onClick = select { removing = meal })
+        }
+    }
+    moving?.let { meal ->
+        val entries = entriesOf(meal)
+        if (entries.isEmpty()) { moving = null } else MoveMealSheet(meal, entries, today, onDismiss = { moving = null }) { moved ->
+            moving = null
+            moveReview = entries.zip(moved).map { (from, to) -> ReviewedFoodEdit(from, to, linked(from)) }
+        }
+    }
+    moveReview?.takeIf { editingMove == null }?.let { edits ->
+        ReviewSheet(edits.map { it.proposed }, onDismiss = { moveReview = null },
+            onEdit = { row -> editingMove = edits.first { it.proposed.id == row.id } },
+            onApprove = { vm.moveMeal(edits) { moveReview = null } }, enabled = !action.busy,
+            editOriginals = edits.associate { it.original.id to it.original },
+            revisedDrinks = edits.mapNotNull { edit -> edit.drink?.withFoodEdit(edit.original, edit.proposed)?.takeUnless { it == edit.drink } },
+            hydrationSync = hydrationSync, saving = action.savingLocally, saveError = action.error)
+    }
+    editingMove?.let { edit ->
+        FoodEditor(edit.proposed, onDismiss = { editingMove = null }, onSave = { row ->
+            moveReview = moveReview?.map { if (it.proposed.id == row.id) it.copy(proposed = row) else it }
+            editingMove = null
+        })
+    }
+    removing?.let { meal ->
+        val entries = entriesOf(meal)
+        if (entries.isEmpty()) { removing = null } else AlertDialog(onDismissRequest = { removing = null }, title = { Text("Remove ${meal.label}?") },
+            text = { Text("${MealMove.names(entries)} will leave your log and Health Connect.") },
+            confirmButton = { TextButton(enabled = !action.busy, onClick = {
+                removing = null
+                vm.removeMeal(meal, entries.map { it to linked(it) })
+            }) { Text("Remove", color = colors.danger) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } })
+    }
+    adopting?.let { (original, held, seen) ->
+        ReviewSheet(listOf(held), onDismiss = { adopting = null }, onEdit = {}, editable = false,
+            onApprove = { vm.useHealthValues(day, original, held, seen) { adopting = null } }, enabled = !action.busy,
+            editOriginals = mapOf(original.id to original), hydrationSync = hydrationSync,
+            saving = action.savingLocally, saveError = action.error)
     }
     editing?.let { original ->
         FoodEditor(original, onDismiss = { editing = null }, onSave = { edited ->
@@ -380,6 +449,30 @@ private fun Modifier.mealCardSlice(first: Boolean, last: Boolean): Modifier {
     }
 }
 
+/** FL-20: where the whole meal goes; the review with every entry before and after follows. */
+@Composable
+private fun MoveMealSheet(meal: MealType, entries: List<FoodEntry>, today: LocalDate, onDismiss: () -> Unit, onReview: (List<FoodEntry>) -> Unit) {
+    var target by remember { mutableStateOf(meal) }
+    var date by remember { mutableStateOf(entries.first().date) }
+    val zone = java.time.ZoneId.systemDefault()
+    val moved = remember(entries, target, date) { MealMove.move(entries, target, LocalDate.parse(date), zone) }
+    val issue = MealMove.issue(entries, moved, Instant.now())
+    ActionSheet(onDismiss = onDismiss, title = "Move ${meal.label}") {
+        Column(Modifier.padding(horizontal = AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                MealType.choices.forEach { type ->
+                    com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip(selected = target == type, onClick = { target = type },
+                        label = { com.piyushdoorwar.ahaarly.ui.components.ChipLabel(type.label) })
+                }
+            }
+            com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food date", date, { date = it }, max = today, modifier = Modifier.fillMaxWidth())
+            if (issue == MealMove.LATER) Text(issue, color = LocalAhaarlyColors.current.warning, style = MaterialTheme.typography.bodySmall)
+            com.piyushdoorwar.ahaarly.ui.components.PrimaryButton(onClick = { onReview(moved) }, enabled = issue == null,
+                modifier = Modifier.fillMaxWidth().semantics { issue?.let { stateDescription = it } }) { Text("Review") }
+        }
+    }
+}
+
 @Composable
 private fun LogGroupHeading(title: String, detail: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
@@ -390,9 +483,9 @@ private fun LogGroupHeading(title: String, detail: String? = null) {
 
 @Composable
 private fun LogEntryRow(
-    entry: FoodEntry, drink: DrinkEntry?, clock: DateTimeFormatter, busy: Boolean, writing: Boolean, issue: String?,
+    entry: FoodEntry, drink: DrinkEntry?, clock: DateTimeFormatter, busy: Boolean, writing: Boolean, issue: LogDifference?,
     onEdit: () -> Unit, onLogAgain: () -> Unit, onRemove: () -> Unit, onSaveFood: () -> Unit, onOpenChat: (() -> Unit)?,
-    onRetry: () -> Unit, onAllow: () -> Unit, onReview: () -> Unit,
+    onRetry: () -> Unit, onAllow: () -> Unit, onReview: () -> Unit, onUseHealthValues: (() -> Unit)? = null,
     insightFood: com.piyushdoorwar.ahaarly.core.model.MyFood? = null,
     photo: java.io.File? = null,
 ) {
@@ -432,6 +525,7 @@ private fun LogEntryRow(
                     }
                     when {
                         writing -> ActivityStatusLine("Saving to Health Connect", ActivityStatus.RUNNING)
+                        entry.sync_error == HealthConnectBusy.MESSAGE -> ActivityStatusLine(HealthConnectBusy.MESSAGE, ActivityStatus.WAITING)
                         entry.status == "confirmed" -> ActivityStatusLine("Saved locally · Sync pending", ActivityStatus.WAITING)
                         entry.status == "sync_failed" -> StatusBadge("Not in Health Connect", colors.danger)
                     }
@@ -439,7 +533,7 @@ private fun LogEntryRow(
                 Text(macros, Modifier.semantics { contentDescription = com.piyushdoorwar.ahaarly.core.format.Spoken.macros(
                     entry.protein_g, entry.carbs_g, entry.fat_g, showFiber = false) },
                     color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
-                if (!writing) entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                if (!writing) entry.sync_error?.takeIf { it != HealthConnectBusy.MESSAGE }?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
             }
             // LK-22: the info target must be a sibling, never nested inside Edit.
             insightFood?.let { FoodLabelInsights(it, compact = true) }
@@ -468,8 +562,25 @@ private fun LogEntryRow(
             }
         }
         if (issue != null) {
-            Text(issue, color = colors.warning)
-            TextButton(enabled = !busy, onClick = onReview) { Text("Review and re-save") }
+            // HC-21, FL-22: the mark opens what can be done about it; closing the sheet changes nothing.
+            var settling by remember(entry.id) { mutableStateOf(false) }
+            LaunchedEffect(busy) { if (busy) settling = false }
+            TextButton(enabled = !busy, onClick = { settling = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(issue.mark, color = colors.warning)
+                Icon(painterResource(AppIcons.next), null, Modifier.size(17.dp), tint = colors.warning)
+            }
+            if (settling && !busy) ActionSheet(onDismiss = { settling = false }, title = issue.mark) {
+                fun select(action: () -> Unit): () -> Unit = { settling = false; action() }
+                if (issue.missing) {
+                    ActionSheetRow("Save it again", "Writes ${entry.name} to Health Connect after a review.", onClick = select(onReview))
+                    ActionSheetRow("Remove from my log", icon = AppIcons.delete, danger = true, onClick = select(onRemove))
+                } else {
+                    ActionSheetRow("Keep Ahaarly's values", "Writes them to Health Connect again after a review.", onClick = select(onReview))
+                    ActionSheetRow("Use Health Connect's values", if (onUseHealthValues == null) "Health Connect's values are not complete enough to use."
+                        else "Changes this entry's nutrition after a review.", enabled = onUseHealthValues != null,
+                        onClick = select { onUseHealthValues?.invoke() })
+                }
+            }
         }
     }
 }

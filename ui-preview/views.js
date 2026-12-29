@@ -483,6 +483,7 @@ const Ahaarly = (() => {
     return button(label, busy ? null : open("foodEditor", { id: food.id, equivalentFor: offer.unit }), "text");
   });
   // DH-36, DH-39: one muted line under the item with a 48dp switch; Remember follows once a Not set food is turned On.
+  const mealEntries = (s, meal) => byDate(s.foodLog, s.date).filter(f => f.meal === meal).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
   function fluidLine(proposal, i, messageIndex, busy, s, compact) {
     const food = proposal.foods[i], saved = food.myFoodId == null ? null : s.foods.find(x => x.id === food.myFoodId);
     const drink = (proposal.drinks || []).find(d => d.foodIndex === i);
@@ -1567,8 +1568,10 @@ const Ahaarly = (() => {
           const entries = foodLog.filter(f => f.meal === meal).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
           if (!entries.length) return null;
           return node("structured", { className: "meal-group col" }, [
-            row("meal-heading", node("mealTile", { name: mealIcon(meal) }), t(meal, "title"), t(number(sum(entries, "kcal")) + " kcal", "label", "muted")),
+            row("meal-heading", node("mealTile", { name: mealIcon(meal) }), t(meal, "title"), t(number(sum(entries, "kcal")) + " kcal", "label", "muted"),
+              icon("more", meal + " options", open("mealOptions", { meal }))),
             entries.map(f => {
+            const difference = D.healthDifference(f, s.foodLog, ui.mode);
             const drink = s.drinks.find(d => d.foodEntryId === f.id);
             const writing = ui.foodWrites?.includes(f.id);
             const pcFat = ["P " + number(f.p) + " g", "C " + number(f.c) + " g", "F " + number(f.f) + " g"].join("  ");
@@ -1576,10 +1579,10 @@ const Ahaarly = (() => {
               row("entry-heading", t(f.name, "bodyLarge"), t(number(f.kcal) + " kcal", "label")),
               row("entry-meta", foodSourceIcon(f) && glyph(foodSourceIcon(f)),
                 t([portion(f), f.time, drink && number(drink.amount) + " mL"].filter(Boolean).join(" · "), "bodyMedium", "muted"),
-                writing ? statusLine("Saving to Health Connect", "running") : !f.synced && statusLine("Not in Health Connect", "failed")),
+                writing ? statusLine("Saving to Health Connect", "running") : !f.synced && (f.syncError === D.HEALTH_BUSY ? statusLine(D.HEALTH_BUSY, "waiting") : statusLine("Not in Health Connect", "failed"))),
               t(pcFat, "label", "muted"),
-              !writing && f.syncError && t(f.syncError, "label", "warning")
-            ]), !f.synced && row("", button("Retry sync", ui.busy ? null : ["retryFood", f.id], "text"),
+              !writing && f.syncError && f.syncError !== D.HEALTH_BUSY && t(f.syncError, "label", "warning")
+            ]), difference && row("", { ...button(difference.mark, ui.busy ? null : open("healthDifference", { id: f.id }), "text"), className: "difference" }), !f.synced && row("", button("Retry sync", ui.busy ? null : ["retryFood", f.id], "text"),
                 !writing && f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", ui.busy ? null : open("welcome"), "text")));
           })]);
         })) : node("emptyState", { kind: "food-log", text: "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu." })],
@@ -2234,8 +2237,8 @@ const Ahaarly = (() => {
           allergens.summary && node("allergenLine", { text: allergens.summary, warning: true, spoken: allergens.summary, live: true }),
           review?.planLink && t("Planned " + review.planLink.slot + " · " + dateLabel(review.planLink.date) + " · Preview only. Nothing is logged until Save.", "bodyMedium", "muted"),
           editing && foods.map(f => f.before ? t(f.name + " · Was: " + previousDetails(f) + " → " + portion(f) + " · " + number(f.kcal) + " kcal", "label") : t("Add " + f.name, "label")),
-          foods.length > 0 && t("Tap an item to edit it. Scroll across to see all nutrients.", "bodyMedium", "muted"),
-          foods.length > 0 && node("review", { foods, source: data.source, message: data.message, pending }),
+          foods.length > 0 && t((review.healthValues ? "" : "Tap an item to edit it. ") + "Scroll across to see all nutrients.", "bodyMedium", "muted"),
+          foods.length > 0 && node("review", { foods, source: data.source, message: data.message, pending, fixed: Boolean(review.healthValues) }),
           review && data.source === "chat" && foods.map((f, i) => fluidLine(review, i, data.message, pending, s)),
           drinks.filter(d => !(d.foodIndex != null && foods[d.foodIndex])).length > 0 && section(s.settings.syncDrinks ? "Drinks · Sync to Health Connect" : "Drinks · Save to Ahaarly",
             drinks.map((d, index) => d.foodIndex != null && foods[d.foodIndex] ? null : link(d.name, number(d.amount) + " mL", pending ? null : open("editDrink", { proposal: true, index, message: data.message }), "", "drink"))),
@@ -2296,6 +2299,42 @@ const Ahaarly = (() => {
           origin && sheetAction("Open in chat", ["selectChat", origin.chat, origin.index]),
           // Destructive action last, in danger colour, as in the app's entry sheet.
           sheetAction("Remove", ui.busy ? null : ["deleteLog", food.id], "delete", { danger: true })
+        ], "sheet");
+      }
+      // FL-20: the whole meal as one; off while any of its entries is being written.
+      case "mealOptions": {
+        const entries = mealEntries(s, data.meal), writing = Boolean(ui.busy) || entries.some(f => ui.foodWrites?.includes(f.id));
+        const detail = writing ? "Wait for Health Connect to finish." : "";
+        return modal(data.meal, [
+          sheetAction("Log again", writing ? null : ["logEntryAgain", entries.map(f => f.id)], "", { detail }),
+          sheetAction("Move meal", writing ? null : open("moveMeal", { meal: data.meal }, true), "", { detail }),
+          sheetAction("Remove meal", writing ? null : open("removeMeal", { meal: data.meal }, true), "delete", { detail, danger: true })
+        ], "sheet");
+      }
+      case "moveMeal": {
+        const entries = mealEntries(s, data.meal), to = { meal: draft.meal ?? data.meal, date: draft.date ?? s.date };
+        const reason = D.mealMove.issue(entries, to.meal, to.date);
+        return modal("Move " + data.meal, [
+          node("structured", { className: "row wrap" }, meals.filter(meal => meal !== "Other").map(meal => chip(meal, ["setDraft", "meal", meal], to.meal === meal))),
+          field("Food date", "date", to.date, "date"),
+          reason && to.date !== s.date && t(reason, "label", "warning"),
+          { ...button("Review", reason ? null : ["reviewMealMove", data.meal, to]), block: true, disabledReason: reason }], "sheet");
+      }
+      case "removeMeal": {
+        const entries = mealEntries(s, data.meal);
+        return modal("Remove " + data.meal + "?", [t(D.mealMove.names(entries) + " will leave your log and Health Connect."),
+          row("end", cancel(), button("Remove", ui.busy ? null : ["removeMeal", data.meal], "danger"))]);
+      }
+      // HC-21: closing this changes nothing.
+      case "healthDifference": {
+        const food = s.foodLog.find(item => item.id === data.id), difference = D.healthDifference(food, s.foodLog, ui.mode);
+        if (!difference) return null;
+        return modal(difference.mark, difference.missing ? [
+          sheetAction("Save it again", ["reviewHealthSave", food.id], "", { detail: "Writes " + food.name + " to Health Connect after a review." }),
+          sheetAction("Remove from my log", ["deleteLog", food.id], "delete", { danger: true })
+        ] : [
+          sheetAction("Keep Ahaarly's values", ["reviewHealthSave", food.id], "", { detail: "Writes them to Health Connect again after a review." }),
+          sheetAction("Use Health Connect's values", ["reviewHealthValues", food.id], "", { detail: "Changes this entry's nutrition after a review." })
         ], "sheet");
       }
       // SK-20: chat still asks before it removes an entry.

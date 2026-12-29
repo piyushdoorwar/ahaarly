@@ -417,6 +417,8 @@ fun ReviewSheet(
     saveError: String? = null,
     blockedReason: String? = null,
     fluid: FluidControls? = null,
+    /** HC-21: values that come from elsewhere are taken as they are or not at all. */
+    editable: Boolean = true,
 ) {
     var attemptedSave by remember { mutableStateOf(false) }
     val colors = LocalAhaarlyColors.current
@@ -460,7 +462,7 @@ fun ReviewSheet(
             previous?.let {
                 Text("Previously logged · ${it.summary()} · ${it.date}", color = colors.muted)
             }
-            if (records.isNotEmpty()) Text("Tap an item to edit it. Scroll across to see all nutrients.", color = colors.muted,
+            if (records.isNotEmpty()) Text(if (editable) "Tap an item to edit it. Scroll across to see all nutrients." else "Scroll across to see all nutrients.", color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 540.dp)) {
                 if (equivalentActions != null) item { equivalentActions() }
@@ -486,7 +488,7 @@ fun ReviewSheet(
                         }
                         records.forEachIndexed { i, record ->
                             HorizontalDivider(color = colors.border)
-                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !saving, role = Role.Button, onClickLabel = "Edit ${record.name}") { onEdit(rows[i]) }
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !saving && editable, role = Role.Button, onClickLabel = "Edit ${record.name}") { onEdit(rows[i]) }
                                 .padding(vertical = AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.width(152.dp).padding(end = AhaarlySpacing.s)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
