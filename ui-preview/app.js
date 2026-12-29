@@ -527,6 +527,11 @@ function block(d) {
       if (!d.text) { line.style.visibility = "hidden"; line.setAttribute("aria-hidden", "true"); }
       return line;
     }
+    case "loadingBlocks": {
+      const box = el("div", "loading-blocks");
+      box.setAttribute("role", "status"); box.setAttribute("aria-label", "Loading " + d.page);
+      return add(box, d.heights.map(height => { const row = el("span"); row.style.height = height + "px"; return row; }));
+    }
     case "mealTile": return add(el("span", "icon-tile"), [labelIcon(d.name)]);
     case "mealThumb": return mealThumb(d.src, d.size);
     case "emptyState": return add(el("div", "empty-state"), [emptyDrawing(d.kind, d.size || 96), el("p", "t bodyMedium muted", d.text)]);

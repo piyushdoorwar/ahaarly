@@ -2,6 +2,9 @@ package com.piyushdoorwar.ahaarly.ui.day
 
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.LoadingBlocks
+import com.piyushdoorwar.ahaarly.ui.components.LoadingRows
+import kotlinx.coroutines.flow.Flow
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.edgeBounce
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
@@ -106,7 +109,10 @@ fun FoodLogScreen(
     onLoggedAgain: () -> Unit,
 ) {
     val today by vm.today.collectAsStateWithLifecycle()
-    val rows by remember(day) { vm.log(day) }.collectAsStateWithLifecycle(emptyList())
+    // FL-23: null until the phone has read this day, so an unread day is never shown as an empty one.
+    val log: Flow<List<FoodEntry>?> = remember(day) { vm.log(day) }
+    val read by log.collectAsStateWithLifecycle(null)
+    val rows = read.orEmpty()
     val linkedDrinks by remember(day) { vm.linkedDrinks(day) }.collectAsStateWithLifecycle(emptyList())
     val origins by remember(day) { vm.logOrigins(day) }.collectAsStateWithLifecycle(emptyList())
     val photos by remember(day) { vm.logPhotos(day) }.collectAsStateWithLifecycle(emptyMap())
@@ -170,9 +176,10 @@ fun FoodLogScreen(
                         TextButton(enabled = !action.busy && unsynced.isNotEmpty(), onClick = { vm.retryAll(day) }) { Text("Retry all") }
                     }
                 }
-                item(key = "day-totals") { Box(gap) { FoodLogTotals(logged) } }
+                if (read == null) item(key = "loading") { LoadingBlocks("Food log", listOf(112.dp) + LoadingRows, gap) }
+                else item(key = "day-totals") { Box(gap) { FoodLogTotals(logged) } }
                 // LK-61: one drawing above one line; FL-13 still holds, so no Add action.
-                if (logged.isEmpty()) item(key = "empty-log") {
+                if (read != null && logged.isEmpty()) item(key = "empty-log") {
                     Box(gap) { EmptyState(EmptyDrawing.FOOD_LOG, "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.") }
                 }
                 val meals = foodLogMeals(logged)

@@ -1549,6 +1549,8 @@ const Ahaarly = (() => {
           days.length && row("", days.map(d => button(dateLabel(d), ui.busy ? null : ["openAffectedChat", d], "text"))),
           button("Retry all", ui.busy ? null : ["retryFood", unsynced.map(f => f.id)], "text"),
           ui.busy && !retrying && t("Wait for the current action to finish.", "label", "muted")),
+        // FL-23, UC-26: until the day is read, blocks the size of the page; never zeros or "Nothing logged".
+        ...ui.mode === "loading" ? [node("loadingBlocks", { page: "Food log", heights: [112, 72, 72, 72] })] : [
         node("structured", { className: "card food-log-totals" }, [
           // LK-114: the energy figure is read first; macros carry their chart series dot.
           row("baseline totals-energy", t(number(sum(foodLog, "kcal")), "headline"), t("kcal", "label", "muted")),
@@ -1573,7 +1575,7 @@ const Ahaarly = (() => {
             ]), !f.synced && row("", button("Retry sync", ui.busy ? null : ["retryFood", f.id], "text"),
                 !writing && f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", ui.busy ? null : open("welcome"), "text")));
           })]);
-        })) : node("emptyState", { kind: "food-log", text: "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu." }),
+        })) : node("emptyState", { kind: "food-log", text: "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu." })],
         byDate(pending, s.date).length > 0 && section("Removal pending", byDate(pending, s.date).map(f => col(
           t(f.name + " · " + number(f.kcal) + " kcal"),
           ui.foodRemovals?.includes(f.id) ? statusLine("Removing from Health Connect…", "running") : t(f.syncError, "label", "warning"),

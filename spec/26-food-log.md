@@ -116,13 +116,18 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
 
 ## Never say empty before looking (FL-23)
 
-- FL-23 **The empty state waits for the answer** (approved 2026-12-29, not built). "Nothing
+- FL-23 **The empty state waits for the answer** (approved and built 2026-12-29 in the app and
+  preview, phone check pending). "Nothing
   logged for this day" and zero totals show only after the phone has read that day's entries
   and found none. Until then the page follows [37](37-ui-conventions.md) UC-26: nothing new
   for 400 ms, then placeholders. An entry I have saved appears from the phone's own data at
   once and never waits for Health Connect. *(Why: in user testing the log showed 0 kcal and
-  "Nothing logged" for 20 to 30 seconds after a save, which reads as lost food. The cause of
-  that delay is not yet known; reproduce it before fixing, and check day selection too.)*
+  "Nothing logged" for 20 to 30 seconds after a save, which reads as lost food. Found while
+  building: the page drew an unread day as an empty one from its first frame, so any slow
+  first read of the phone's data looked like an empty day. The save was not waiting for Health
+  Connect, which a test with a stuck Health Connect now proves, and the day was the right one.
+  Why the first read took that long on the test emulator was not reproduced, so time it on a
+  phone.)*
   Terms impact: none. *(test: no empty text before the first read; a just-saved entry shows
   with Health Connect slow or off)*
 
