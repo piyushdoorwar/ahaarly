@@ -516,29 +516,34 @@ const Ahaarly = (() => {
         t(adds ? "Editing " + edits + (edits === 1 ? " entry" : " entries") + ", adding " + adds
           : "Editing " + edits + " logged " + (edits === 1 ? "entry" : "entries"), "title")])
         : t(proposal.copiedFrom ? "Copied entries to review" : "Nutrition estimate", "title");
-    return node("card", { className: "proposal-card" }, [
-      photo ? row("nowrap proposal-heading", node("mealThumb", { src: photo, size: 32 }), heading) : heading,
-      proposal.copiedFrom && row("nowrap copied-from", node("inlineIcon", { name: "copy" }), t("Copied from " + dateLabel(proposal.copiedFrom), "label", "muted")),
-      // CF-15: one meal for every new row; edit rows keep theirs.
-      !stale && !readonly && adds > proposal.drinks.length && (() => {
-        const meals = new Set(proposal.foods.filter(f => !f.before).map(f => f.meal)), meal = meals.size === 1 ? [...meals][0] : "Several meals";
-        return node("cardMeal", { meal, action: busy ? null : open("cardMeal", { message: index }) });
-      })(),
-      proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
+    // CF-15: one meal for every new row; edit rows keep theirs.
+    const mealControl = !stale && !readonly && adds > proposal.drinks.length;
+    const meals = new Set(proposal.foods.filter(f => !f.before).map(f => f.meal)), meal = meals.size === 1 ? [...meals][0] : "Several meals";
+    // LK-113: lines, not boxes, separate the meal control, each item and the total.
+    const rule = () => node("structured", { className: "rule" });
+    const items = [
+      ...proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, was: previousDetails(f), hideMeal: mealControl && f.meal === meal, action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
         !stale && !readonly && fluidLine(proposal, i, index, busy, s),
-        f.source !== "my_food" && !f.capture && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food"),
+        f.source !== "my_food" && !f.capture && !stale && !readonly && { ...button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text", false, "saved-food"), className: "start-text" },
         // PK-07, LT-12a: what saving will do, and the pack's barcode when the page showed none.
         f.capture && !stale && !readonly && col(t(D.captureStatus(f, s.foods, s.settings), "label", "muted"),
           !f.capture.skip && row("", f.capture.food.source === "web_search" && !f.capture.food.code &&
               button("Scan barcode", busy ? null : ["webBarcode", index, i], "text"),
             D.packagedSaveDefault(s.settings) && button("Don't save", busy ? null : ["skipCapture", index, i], "text")))]),
       // Spec 14: a proposed drink shows its date only when it differs from the chat's food day.
-      proposal.drinks.map((d, i) => d.foodIndex != null && proposal.foods[d.foodIndex] && !readonly ? null : link(d.name, [number(d.amount) + " mL", d.date && d.date !== (s.chats.find(c => c.id === s.dayChat)?.date || today) && dateLabel(d.date)].filter(Boolean).join(" · "),
-        busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }), "", "drink")),
-      row("between", t("Total", "title"), t(number(sum(proposal.foods, "kcal")) + " kcal", "title")),
+      ...proposal.drinks.map((d, i) => d.foodIndex != null && proposal.foods[d.foodIndex] && !readonly ? null : link(d.name, [number(d.amount) + " mL", d.date && d.date !== (s.chats.find(c => c.id === s.dayChat)?.date || today) && dateLabel(d.date)].filter(Boolean).join(" · "),
+        busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }), "", "drink"))
+    ].filter(Boolean);
+    return node("card", { className: "proposal-card" }, [
+      photo ? row("nowrap proposal-heading", node("mealThumb", { src: photo, size: 32 }), heading) : heading,
+      proposal.copiedFrom && row("nowrap copied-from", node("inlineIcon", { name: "copy" }), t("Copied from " + dateLabel(proposal.copiedFrom), "label", "muted")),
+      mealControl && node("cardMeal", { meal, action: busy ? null : open("cardMeal", { message: index }) }),
+      items.map((item, i) => [(i > 0 || mealControl) && rule(), item]),
+      rule(),
+      row("between proposal-total", t("Total", "titleSmall"), t(number(sum(proposal.foods, "kcal")) + " kcal", "large")),
       readonly ? t("Replaced by the proposal below", "label", "muted") : [
         stale && t("This entry changed since Claude proposed this", "label", "warning"),
-        row("", button(edits ? "Review changes" : "Review and save", busy || stale ? null : open("review", { source: "chat", message: index })),
+        row("proposal-actions", button(edits ? "Review changes" : "Review and save", busy || stale ? null : open("review", { source: "chat", message: index })),
           button("Discard", busy || stale ? null : ["pendingDiscard", index], "text"))
       ]
     ]);
@@ -1542,8 +1547,9 @@ const Ahaarly = (() => {
           button("Retry all", ui.busy ? null : ["retryFood", unsynced.map(f => f.id)], "text"),
           ui.busy && !retrying && t("Wait for the current action to finish.", "label", "muted")),
         node("structured", { className: "card food-log-totals" }, [
-          row("baseline", t(number(sum(foodLog, "kcal")), "large"), t("kcal", "label", "muted")),
-          metrics(...[["Protein", "p"], ["Carbs", "c"], ["Fat", "f"]].map(([label, key]) => [label, number(sum(foodLog, key)) + " g"]))
+          // LK-114: the energy figure is read first; macros carry their chart series dot.
+          row("baseline totals-energy", t(number(sum(foodLog, "kcal")), "headline"), t("kcal", "label", "muted")),
+          metrics(...[["Protein", "p", "series3"], ["Carbs", "c", "series1"], ["Fat", "f", "series2"]].map(([label, key, series]) => [label, number(sum(foodLog, key)) + " g", series]))
         ]),
         foodLog.length ? col(meals.map(meal => {
           const entries = foodLog.filter(f => f.meal === meal).sort((a, b) => (a.time || "").localeCompare(b.time || ""));

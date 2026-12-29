@@ -98,7 +98,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   (a 16dp track with 4dp padding holds 12dp segments).
 - Borders are purposeful, not universal: no resting border on navigation rows or simple filled actions; keep semantic field/focus/state boundaries and complex content separation.
 - Elevation (LK-58): cards, rows, bands, tabs and segments have no shadow (tonal elevation 0);
-  a selected segment shows with a `surface` fill. Only an element that floats over scrolling
+  a selected segment shows with a solid `primary` fill (LK-111). Only an element that floats over scrolling
   content has one shared shadow, 0 2dp 8dp in `scrim` at 16% (32% in dark): the
   jump-to-latest button and the message bar. Sheets and dialogs use the scrim, not a
   shadow.
@@ -140,8 +140,16 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   shown only after 400ms with nothing else to show. No shimmer.
 - **Container** (UC-25): a dialog asks one question; a bottom sheet holds actions, a pick list or
   a form of up to four fields; anything longer is a full-height sheet or a page.
+- **Segmented control** (LK-111): a `surfaceRaised` track with 4dp padding and 16dp corners;
+  12dp segments at least 48dp high. The selected segment is a `primary` fill with `onPrimary`
+  text in weight 600, the others `muted`. Every segmented control uses it: Food log and
+  My Foods, the Dashboard period (which keeps its 1.5dp `accent` border, LK-95), the Usage
+  period (which keeps its outlined track, LK-52) and Automatic or Fixed.
+- **Tab bar** (LK-112): the current tab has a 3dp `accent` bar across its top edge, 16dp in
+  from each side, with icon and label in `accent` and the label in weight 600. No pill behind
+  the icon.
 - **Navigation rail** (NV-17): in windows 600dp or wider it replaces the bottom bar, with the
-  same five destinations and labels.
+  same five destinations and labels, and the same bar on the current tab's start edge.
 - **Alerts**: use a centered Material alert that wraps its content with a quiet scrim,
   24dp corners, a title, and text actions at the bottom. Cancel and outside dismissal
   return without applying the action.
@@ -157,9 +165,18 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   `primary` text.
 - **User message**: right-aligned, `primaryTint` background, 16dp radius, max 85% width.
 - **Assistant message**: left-aligned, plain text on `background`, no bubble, `body` colour.
-- **Proposal card**: card with rows (name + quantity on the left, kcal on the right, P/C/F/Fi
-  line in `muted` below). Totals row at the bottom, then Confirm (primary) and Discard
-  (text button).
+- **Proposal card** (LK-113): reads as one receipt, with no box inside the card. A 1dp
+  `border` line sits under the meal control, between items and above **Total**. A row is name
+  and quantity on the left, kcal on the right, P/C/F/Fi in `muted` below; it repeats the meal
+  only when it differs from the card's meal control. **Save to My Foods** is a text button on
+  the item's text edge. The total is `titleLarge` with tabular figures. **Review and save**
+  fills the width beside **Discard**.
+- **Food log totals** (LK-114): one card with the kcal figure in `headlineMedium` and "kcal"
+  in `labelSmall` `muted`; protein, carbs and fat in equal columns, each with its series dot
+  (`series3`, `series1`, `series2`) before the label.
+- **Meal card** (LK-115): each Food log meal is one card (`surface`, 1dp `border`, 16dp
+  radius): the heading with its subtotal, then its entries, with a 1dp `border` line under
+  the heading and between entries, and 12dp between cards.
 - **Confidence tag**: low only, "check this" in `warning` text on 6dp outlined tag.
 - **Sync state**: small text + icon in `muted`; failed state in `warning` with Retry.
 - **Top bar**: one 64dp header for Chat, Meal plan and Profile (NV-16): a 48dp slot on each
@@ -203,8 +220,8 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   in the same 40dp alignment slot, with no fill (LK-43).
 - **Table cards**: a compact title and count, column labels in `labelMedium` `muted`
   sentence case on the card's own surface with a 1dp `border` line under them (no tinted
-  band, capitals or letter spacing, LK-59), and tabular figures. Food log meal entries use
-  spacing and dividers between meal groups.
+  band, capitals or letter spacing, LK-59), and tabular figures. Food log meals are meal
+  cards (below).
 - **Meal photo thumbnail** (LK-60): a Food log row and the proposal card show the user's own
   meal photo, when the entry came from a photo that is still kept, at 40dp (32dp in the
   proposal card's header, in place of its meal tile) with 6dp corners and centre crop.

@@ -215,6 +215,10 @@ img { max-width: 100%; display: block; }
 .mini-btn.primary:hover { background: var(--green-fill-hover); }
 .mini-btn.text { background: none; color: var(--green); }
 .mini-btn.outline { background: var(--surface); color: var(--ink); border-color: var(--border); }
+/* LK-113: the example proposal reads as one receipt. */
+.proposal .p-total { background: none; align-items: baseline; font-size: 14px; }
+.proposal .p-actions .mini-btn.primary { flex: 1; }
+
 /* WS-18: keep the rows in flow so the phone never collapses on completion. */
 .proposal { display: grid; grid-template-columns: minmax(0, 1fr); }
 .proposal .p-actions { grid-area: 4 / 1; }
@@ -583,7 +587,7 @@ html:not(.js) :is(.proposal .p-actions,.proposal .p-done,#mockAttach,.demo-contr
 .example-body{padding:var(--space-l);display:grid;gap:var(--space-m);}
 .example-period{display:flex;gap:var(--space-s);border-radius:var(--space-m);padding:var(--space-xs);background:var(--surface-raised);font-size:14px;}
 .example-period>*{flex:1;text-align:center;padding:var(--space-s);border-radius:var(--space-s);}
-.example-period b{background:var(--surface);color:var(--accent);}
+.example-period b{background:var(--primary);color:var(--on-primary);} /* LK-111 */
 .example-card{padding:var(--space-l);border:1px solid var(--border);border-radius:var(--space-l);display:grid;gap:var(--space-s);min-width:0;}
 .example-card h3{display:flex;align-items:center;gap:var(--space-s);font-size:16px;}
 .example-card h3 .ic{color:var(--accent);}
@@ -612,7 +616,9 @@ html:not(.js) :is(.proposal .p-actions,.proposal .p-done,#mockAttach,.demo-contr
 .mock-bottom-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--border); background: var(--surface); padding: 6px 2px 8px; }
 .mock-bottom-nav span { overflow-wrap: anywhere; text-align: center; display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 43px; color: var(--muted); font-size: 9px; line-height: 1.1; text-align: center; }
 .mock-bottom-nav .ic { width: 19px; height: 19px; }
-.mock-bottom-nav .selected { color: var(--accent); font-weight: 700; }
+.mock-bottom-nav .selected { position: relative; color: var(--accent); font-weight: 700; }
+/* LK-112 */
+.mock-bottom-nav .selected::before { content: ""; position: absolute; top: -6px; inset-inline: 16px; height: 3px; background: var(--accent); }
 
 /* WS-18: no scroll listeners, looping motion or delayed controls. */
 @media (prefers-reduced-motion: no-preference) {

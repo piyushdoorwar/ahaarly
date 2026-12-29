@@ -86,14 +86,13 @@
 :root #app .app-footer { padding-block: var(--space-s) var(--space-l); }
 
 /* LK-33/37/39: separate sibling groups by space rather than repeated edges. */
-:root #app :is(.section,.settings-screen .section,.meal-group + .meal-group) {
+:root #app :is(.section,.settings-screen .section) {
   border-block-start: 0;
   margin: 0;
   padding-block-start: 0;
   gap: var(--space-s);
 }
-:root #app .body > .section:not(:first-child),
-:root #app .meal-group + .meal-group {
+:root #app .body > .section:not(:first-child) {
   margin-block-start: var(--space-m);
 }
 :root #app .body > .section + .section { margin-block-start: var(--space-m); }
@@ -111,7 +110,7 @@
 :root #app :is(.field,.link-row .copy,.switch-row .copy,.receipt-row > .col,.food-detail-intro,.saved-food-copy) {
   gap: var(--space-xs);
 }
-:root #app :is(.meal-group,.dashboard-metrics) { gap: var(--space-m); }
+:root #app .dashboard-metrics { gap: var(--space-m); }
 :root #app :is(.card,.account-card) .card {
   border: 0;
   background: var(--surfaceSubtle);
@@ -348,10 +347,10 @@
 :root #app .settings-status-heading > .icon-button {flex:0 0 48px;width:48px;height:48px;}
 
 /* LK-52 / UL-06: retain proven segmented control and open analytics. */
-:root #app .usage-screen .usage-period {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;border:1px solid var(--borderStrong);border-radius:16px;overflow:hidden;flex:none;}
-:root #app .usage-period .chip {display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:0;min-height:48px;padding:6px 4px;color:var(--ink);background:transparent;white-space:nowrap;font-size:14px;line-height:1.43;}
-:root #app .usage-period .chip + .chip {border-inline-start:1px solid var(--borderStrong);}
-:root #app .usage-period .chip.selected {background:var(--primaryTint);color:var(--accent);}
+:root #app .usage-screen .usage-period {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;border:1px solid var(--borderStrong);border-radius:16px;overflow:hidden;flex:none;gap:4px;padding:4px;background:var(--surfaceRaised);}
+:root #app .usage-period .chip {display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:12px;min-height:48px;padding:6px 4px;color:var(--ink);background:transparent;white-space:nowrap;font-size:14px;line-height:1.43;}
+:root #app .usage-period .chip.selected {background:var(--primary);color:var(--onPrimary);font-weight:600;border-radius:12px;} /* LK-111 */
+:root #app .usage-period .chip.selected:focus-visible {outline-color:var(--onPrimary);}
 :root #app .usage-period .chip > .icon {width:18px;height:18px;flex:none;}
 :root #app .usage-period .chip:focus-visible {outline-offset:-3px;}
 :root #app .usage-feature-mix {display:flex;flex-direction:column;gap:8px;}
@@ -593,6 +592,8 @@ button.onb-row {cursor:pointer;}
     grid-template-columns: minmax(0, 1fr); align-content: safe center; overflow-y: auto; scrollbar-width: none;
     border-top: 0; border-inline-end: 1px solid var(--border);
   }
+  /* LK-112: on the rail the bar is on the start edge. */
+  :root #app .tab-bar .tab-item.active::before { inset-block: 16px; inset-inline: -4px auto; width: 3px; height: auto; }
   :root #app .app-footer:has(> .tab-bar:only-child) { padding: 0; }
   /* The rail is placed against the page, not its footer, so this button takes its place in the flow. */
   :root #app .app-footer:has(> .tab-bar) { position: static; }

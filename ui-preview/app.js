@@ -725,7 +725,7 @@ function block(d) {
       return control;
     }
     case "button": {
-      const button = act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action,
+      const button = act("button " + d.variant + (d.block ? " block" : "") + (d.className ? " " + d.className : ""), d.label, d.action,
         [d.name && labelIcon(d.name), d.label]);
       if (d.disabledReason && !d.action) button.setAttribute("aria-description", d.disabledReason);
       if (d.accessibleLabel) button.setAttribute("aria-label", d.accessibleLabel);
@@ -1071,13 +1071,19 @@ function block(d) {
       add(el("div", "row between"), [
         add(el("span", "row nowrap"), [V.foodSourceIcon(d.food) && labelIcon(V.foodSourceIcon(d.food)), el("strong", "bodyMedium", d.food.name)]),
         el("strong", "bodyMedium", V.number(d.food.kcal) + " kcal")]),
-      add(el("p", "t label muted row nowrap"), [labelIcon(V.mealIcon(d.food.meal)), el("span", "", V.portion(d.food) + " · " + d.food.meal)]),
+      // LK-113: the card's meal control already names the meal.
+      add(el("p", "t label muted row nowrap"), d.hideMeal ? [el("span", "", V.portion(d.food))]
+        : [labelIcon(V.mealIcon(d.food.meal)), el("span", "", V.portion(d.food) + " · " + d.food.meal)]),
       el("p", "t label muted", V.macros(d.food)),
       d.was && el("p", "t label muted", "Edit · Was: " + d.was),
       d.food.low && el("span", "label warning badge", "Check this")
     ]), d.row);
     case "usageSwatch": { const swatch=el("span","usage-swatch");swatch.style.background="var(--"+d.color+")";swatch.setAttribute("aria-hidden","true");return add(el("div","usage-mix-row"),[swatch,el("span","usage-mix-label",d.label),el("span","usage-mix-value",d.value),el("span","usage-mix-share",d.share)]); }
-    case "metrics": return add(el("div", "metrics"), d.items.map(([label, value]) => add(el("div", "metric"), [el("span", "label muted", label), el("strong", "", String(value))])));
+    case "metrics": return add(el("div", "metrics"), d.items.map(([label, value, series]) => {
+      const name = el("span", "label muted", label);
+      if (series) { const dot = el("span", "macro-dot " + series); dot.setAttribute("aria-hidden", "true"); name.classList.add("dotted"); name.prepend(dot); }
+      return add(el("div", "metric"), [name, el("strong", "", String(value))]);
+    }));
     case "meter": {
       const total = d.values.length === 1 ? 100 : d.values.reduce((sum, [value]) => sum + value, 0);
       if (d.segmented) {
