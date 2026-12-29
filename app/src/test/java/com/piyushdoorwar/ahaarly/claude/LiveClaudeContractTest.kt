@@ -302,6 +302,31 @@ class LiveClaudeContractTest {
         }
     }
 
+    @Test fun `SK-69 a drink correction edits that drink, a removal deletes it, and a question reads the log`() {
+        val key = live()
+        val route = routes.getValue("fast")
+        val meal = user("I drank 250 ml water")
+        val original = accepted("SK-69 original drink") { service.reply(key, route, listOf(meal)) }
+        val call = original.blocks.map { it.jsonObject }.single { it["name"]?.jsonPrimitive?.content == RequestPlan.PROPOSAL_TOOL }
+        val assistant = JsonObjectMessage("""{"role":"assistant","content":${original.blocks}}""")
+        val status = """{"status":"confirmed","drinks":[{"drink_id":"invented-water-id","name":"Water","volume_ml":250,"food_date":"2026-12-10"}],"items":[]}"""
+        val cases = listOf("actually that was 500 ml" to "edit_drink", "remove that water" to "delete_entry", "how much did I drink yesterday?" to null)
+        for ((text, type) in cases) {
+            val message = JsonObjectMessage("""{"role":"user","content":[{"type":"tool_result","tool_use_id":${call.getValue("id")},"content":${JsonPrimitive(status)}},{"type":"text","text":${JsonPrimitive(text)}}]}""")
+            val reply = accepted("SK-69 $type") { service.reply(key, route, listOf(meal, assistant, message)) }
+            val tool = reply.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
+            val name = tool["name"]?.jsonPrimitive?.content
+            if (type == null) assertEquals("SK-69 \"$text\"", "get_food_log", name)
+            else {
+                val input = tool.getValue("input").jsonObject
+                assertEquals("SK-69 \"$text\"", RequestPlan.APP_ACTION_TOOL, name)
+                assertEquals(type, input["type"]?.jsonPrimitive?.content)
+                assertEquals("invented-water-id", input["entry_id"]?.jsonPrimitive?.content)
+                if (type == "edit_drink") assertEquals(500.0, input.getValue("volume_ml").jsonPrimitive.content.toDouble(), 1e-9)
+            }
+        }
+    }
+
     @Test fun `SK-64 saved food question uses a card without duplicating protein numbers`() {
         val key = live()
         val reply = accepted("SK-64 unique oats") {

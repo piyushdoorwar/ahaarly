@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
+import com.piyushdoorwar.ahaarly.core.chat.DrinkChange
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
@@ -39,6 +41,8 @@ import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
+import com.piyushdoorwar.ahaarly.data.db.target
 import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
@@ -53,6 +57,8 @@ internal fun ChatActionCard(
     row: ChatActionRow, vm: DayViewModel, latest: Boolean, action: ChatAction,
     onOpenFoodEditor: (String, String?) -> Unit,
     cardFood: com.piyushdoorwar.ahaarly.core.model.FoodReference? = null,
+    /** SK-68: opens the drink editor over the chat with the new values filled in. */
+    onEditDrink: (ChatActionRow, DrinkEntry, DrinkChange) -> Unit = { _, _, _ -> },
     onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
     val busy = action.busy
@@ -75,12 +81,13 @@ internal fun ChatActionCard(
     val context = LocalContext.current
     var choose by remember(row.id) { mutableStateOf(false) }
     var review by remember(row.id) { mutableStateOf<FoodEntry?>(null) }
+    var reviewDrink by remember(row.id) { mutableStateOf<DrinkEntry?>(null) }
     var issue by remember(row.id) { mutableStateOf<String?>(null) }
     var pendingReview by remember(row.id) { mutableStateOf<FoodReviewOperation?>(null) }
     val feedback = foodReviewFeedback(pendingReview, busy)
 
     val copy = row.type.startsWith("copy_")
-    val canReview = row.type in setOf("save_food", "suggest_food", "delete_entry")
+    val canReview = row.type in setOf("save_food", "suggest_food", "delete_entry", "edit_drink")
     val open = row.state in setOf("ready", "offered") || (copy && row.state == COPY_FAILED)
 
     suspend fun handleCopy(id: String? = null) {
@@ -103,6 +110,13 @@ internal fun ChatActionCard(
             return
         }
         if (copy) handleCopy(id)
+        else if (details.targets.first { it.id == id }.drink) {
+            val drink = vm.loggedDrink(id)
+            val change = details.drinkChange
+            if (drink == null) issue = "This drink is no longer available."
+            else if (row.type == "delete_entry") reviewDrink = drink
+            else if (change != null) onEditDrink(row, drink, change)
+        }
         else {
             val entry = vm.entry(id)
             val available = entry?.takeIf {
@@ -169,10 +183,17 @@ internal fun ChatActionCard(
         }
     }
 
+    val drinkTarget = details.targets.singleOrNull()?.drink == true
+    // SK-68: the row names the drink as it is now, so a saved correction shows its new values.
+    val drinkNow by produceState(details.targets.singleOrNull()?.item, row.state) {
+        if (row.type == "edit_drink") vm.loggedDrink(details.targets.single().id)?.let { value = it.target().item }
+    }
     val savesFood = row.type in setOf("save_food", "suggest_food")
     val title = when {
         savesFood && row.state == "confirmed" -> "Saved to My Foods"
         savesFood && open -> "Save to My Foods?"
+        row.type == "edit_drink" && row.state == "confirmed" -> "Drink updated"
+        drinkTarget && row.state == "confirmed" -> "Removed from drink log"
         row.type == "delete_entry" && row.state == "confirmed" -> "Removed from ${details.targets.singleOrNull()?.meal ?: "Food log"}"
         copy && row.state == "confirmed" -> "Copied"
         copy && row.state == COPY_FAILED -> "Copy failed"
@@ -181,6 +202,7 @@ internal fun ChatActionCard(
     }
     val icon = when {
         savesFood -> AppIcons.savedFood
+        row.type == "edit_drink" -> AppIcons.drink
         row.type == "delete_entry" -> AppIcons.delete
         row.type == "open_screen" -> AppIcons.visibility
         copy -> AppIcons.copy
@@ -189,7 +211,10 @@ internal fun ChatActionCard(
     val removed = row.type == "delete_entry" && row.state == "confirmed"
     OutcomeRow(icon, title, amount = if (removed) details.targets.singleOrNull()?.energy else null,
         completed = row.state == "confirmed") {
-        if (savesFood || row.type == "delete_entry") {
+        if (row.type == "edit_drink") {
+            drinkNow?.let { OutcomeItem(it) }
+            details.drinkChange?.let { Text("Was: ${it.was}", color = colors.muted) }
+        } else if (savesFood || row.type == "delete_entry") {
             details.targets.forEach { OutcomeItem(it.item ?: it.label) }
         }
         if (row.type == "show_log" && details.targets.isNotEmpty()) {
@@ -198,6 +223,7 @@ internal fun ChatActionCard(
             }
             details.logTotal?.let { Text(it, color = colors.body) }
         } else details.text?.let { Text(it, color = colors.body) }
+        details.fluids?.let { Text(it, color = colors.body) }
         if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
     }
     if (canReview && open && !choose) {
@@ -233,6 +259,7 @@ internal fun ChatActionCard(
     fun dismiss() {
         if (canReview && (busy || pendingReview != null)) return
         review = null
+        reviewDrink = null
         choose = false
         if (canReview) dismissReview() else vm.dismissAction(row.id)
     }
@@ -248,6 +275,12 @@ internal fun ChatActionCard(
                 }) { Text(target.label) }
             }
         } }, confirmButton = { TextButton(enabled = if (copy) true else feedback.enabled, onClick = ::dismiss) { Text("Cancel") } })
+    reviewDrink?.takeIf { open }?.let { drink ->
+        DeleteDrinkDialog(drink, ::dismiss) {
+            reviewDrink = null
+            vm.removeLoggedDrink(drink, row.id)
+        }
+    }
     review?.takeIf { open }?.let { entry ->
         if (row.type == "delete_entry") {
             val linked by remember(entry.id) { vm.linkedDrink(entry.id) }.collectAsStateWithLifecycle(null)
@@ -258,6 +291,18 @@ internal fun ChatActionCard(
             }
         }
     }
+}
+
+/** SK-68: the same question for a drink; a linked food stays in the food log. */
+@Composable
+private fun DeleteDrinkDialog(drink: DrinkEntry, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Remove this drink?") },
+        text = {
+            Text("${drink.target().label}\n\nThis removes the drink from the drink log and Health Connect." +
+                if (drink.foodEntryId == null) "" else " Its food stays in the food log.")
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Remove drink", color = LocalAhaarlyColors.current.danger) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 /** SK-20: chat asks before removing; the Food log's own Remove doesn't (FL-19). */

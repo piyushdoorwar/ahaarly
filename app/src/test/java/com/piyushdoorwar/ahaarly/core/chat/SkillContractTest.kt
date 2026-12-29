@@ -44,7 +44,9 @@ class SkillContractTest {
     @Test
     fun `SK-60 show food reuses query without increasing strict parameter budget`() {
         val input = schema(RequestPlan.APP_ACTION_TOOL).getValue("input_schema").jsonObject
-        assertEquals(setOf("type", "date", "entry_id", "message_id", "query", "screen", "name"),
+        assertEquals(setOf("type", "date", "entry_id", "message_id", "query", "screen", "name",
+            // SK-68: edit_drink's own fields; the tool stays non-strict, so they cost no strict budget.
+            "volume_ml", "food_date", "consumed_at_local"),
             input.getValue("properties").jsonObject.keys)
         assertTrue(input.getValue("properties").jsonObject.getValue("type").jsonObject
             .getValue("enum").jsonArray.any { it.jsonPrimitive.content == "show_food" })

@@ -166,6 +166,7 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import java.io.File
 import java.time.Instant
 import androidx.compose.ui.text.style.TextOverflow
+import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -210,6 +211,9 @@ fun DayScreen(
     openCredits: () -> Unit = openAiSetup,
     /** DH-44: the Add drink sheet for the open chat. */
     drinkSheet: @Composable (chat: String, daily: LocalDate?, close: () -> Unit) -> Unit = { _, _, _ -> },
+    /** SK-68: the drink editor over the chat, with the corrected values filled in. */
+    drinkEditSheet: @Composable (drink: DrinkEntry, change: com.piyushdoorwar.ahaarly.core.chat.DrinkChange, saved: () -> Unit, close: () -> Unit) -> Unit =
+        { _, _, _, _ -> },
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
@@ -219,6 +223,9 @@ fun DayScreen(
     val openFoodLog = { openFoodLogFor((chat.daily ?: today).toString()) }
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
     var choosingFood by remember(chat.id) { mutableStateOf(false) }
+    var correctingDrink by remember(chat.id) {
+        mutableStateOf<Triple<ChatActionRow, DrinkEntry, com.piyushdoorwar.ahaarly.core.chat.DrinkChange>?>(null)
+    }
     var addingWater by rememberSaveable(chat.id) { mutableStateOf(false) }
     val waterRequested by vm.addWaterRequest.collectAsStateWithLifecycle()
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
@@ -730,6 +737,7 @@ fun DayScreen(
                                                  ?.targets?.singleOrNull()?.let { target ->
                                                      savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
                                                  },
+                                             onEditDrink = { edited, drink, change -> correctingDrink = Triple(edited, drink, change) },
                                              ) { details ->
                                                 // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
                                                 when (details.screen) {
@@ -894,6 +902,10 @@ fun DayScreen(
             }
             }
             if (choosingFood) ChosenFoodFlow(chat.daily ?: today, savedFoods, vm, action.busy) { choosingFood = false }
+            correctingDrink?.let { (row, drink, change) ->
+                drinkEditSheet(drink, change, { correctingDrink = null; vm.drinkCorrected(row) },
+                    { correctingDrink = null; vm.drinkCorrectionClosed(row) })
+            }
             if (addingWater) drinkSheet(chat.id, chat.daily) { addingWater = false }
             val labelEditor by vm.labelEditor.collectAsStateWithLifecycle()
             labelEditor?.takeIf { it.chatId == chat.id && it.draft == draft }?.let { editor ->

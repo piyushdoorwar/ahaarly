@@ -146,11 +146,12 @@ internal fun validateTerminalCalls(calls: List<JsonObject>, allowed: Set<String>
 }
 
 /** SK-20: never turn an ambiguous deletion into a multi-entry action. */
-internal fun validateDeleteTarget(matches: List<EntryTarget>, candidates: List<EntryTarget>): SkillValidation<EntryTarget> {
+internal fun validateDeleteTarget(matches: List<EntryTarget>, candidates: List<EntryTarget>,
+    action: String = "delete_entry", kind: String = "entry"): SkillValidation<EntryTarget> {
     if (matches.size == 1) return SkillValidation.Valid(matches.single())
     val choices = (matches.ifEmpty { candidates }).take(12).joinToString("; ") { "${it.id}: ${it.label}" }
     return SkillValidation.Invalid(listOf(SkillIssue(if (matches.isEmpty()) "missing_target" else "ambiguous_target",
-        "delete_entry.entry_id", "ask which logged entry with ask_choice" +
+        "$action.entry_id", "ask which logged $kind with ask_choice" +
             if (choices.isEmpty()) "" else ". Candidates: $choices")))
 }
 

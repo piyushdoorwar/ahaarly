@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.core.lookup
 
+import com.piyushdoorwar.ahaarly.core.model.claudeAmount
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeParseException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -60,6 +62,27 @@ object Lookups {
         val end = (parse(to) ?: start).coerceAtMost(today)
         if (start > end) return null
         return start.coerceAtLeast(end.minusDays(maxDays - 1))..end
+    }
+
+    /** SK-67: a food day as Claude reads it; [foods] is null when nothing was eaten. */
+    internal data class LogDay(val date: String, val foods: String?, val drinks: List<LogDrink>)
+    internal data class LogDrink(val id: String, val name: String, val volumeMl: Double, val time: LocalTime, val foodId: String?)
+
+    /** SK-67, LT-03: food rows come first in the limit; when it is reached, drinks fall back to their total. */
+    internal fun foodLog(days: List<LogDay>): String {
+        fun write(rows: Boolean) = days.joinToString("\n") { day ->
+            val lines = buildList {
+                day.foods?.let(::add)
+                if (rows) day.drinks.forEach {
+                    add("- drink: ${it.name} ${claudeAmount(it.volumeMl, "ml")} ml | ${it.time} [drink ${it.id}]" +
+                        it.foodId?.let { food -> " of [entry $food]" }.orEmpty())
+                }
+                if (day.drinks.isNotEmpty()) add("  fluids_ml ${claudeAmount(day.drinks.sumOf(LogDrink::volumeMl), "ml")}")
+            }
+            if (lines.isEmpty()) "${day.date}: nothing logged"
+            else day.date + (if (day.foods == null) ": no food logged\n" else ":\n") + lines.joinToString("\n")
+        }
+        return write(rows = true).takeIf { it.length <= RESULT_LIMIT } ?: write(rows = false)
     }
 
     /** LT-03: results are trimmed so a lookup cannot crowd the context. */

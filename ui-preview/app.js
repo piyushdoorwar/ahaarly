@@ -2572,6 +2572,13 @@ function handleChatAction(index, target) {
       .finally(() => copyingEntries.delete(entry));
     return;
   }
+  if (entry.drinkId != null) {
+    if (ui.busy) return;
+    if (!state.drinks.some(drink => drink.id === entry.drinkId)) { notify("This drink is no longer available."); return; }
+    if (entry.type === "drink-remove") open("removeChatDrink", { id: entry.drinkId, item: entry.item, actionIndex: index });
+    else { open("editDrink", { id: entry.drinkId, was: entry.was, actionIndex: index }); ui.modal.draft = { ...entry.change }; draw(); }
+    return;
+  }
   prepareFixtureFoodReview(index, null, false, target);
 }
 function prepareFixtureFoodReview(index, itemId, dismissing, target = null) {
@@ -3726,15 +3733,19 @@ function dispatch(action) {
         ui.modal.error = ui.mode === "storage-full" ? V.storageFull.save : "Couldn't update the drink log. Try again.";
         break;
       }
+      if (data.actionIndex != null) { day().messages[data.actionIndex].action.done = "Drink updated"; persist(); }
       close(); notify("Drink saved"); break;
     }
     case "deleteDrink": {
       const at = state.drinks.findIndex(drink => drink.id === a), drink = state.drinks[at];
       if (!drink) break;
       state.drinks = state.drinks.filter(row => row.id !== a);
+      const asked = data.actionIndex != null ? day().messages[data.actionIndex].action : null;
+      if (asked) Object.assign(asked, { done: "Removed from drink log", undo: true });
       close();
       waitWithUndo("Deleted " + V.number(drink.amount) + " mL " + drink.name,
-        { screen: ui.page, undo: () => { state.drinks.splice(at, 0, drink); } });
+        { screen: ui.page, inPlace: Boolean(asked), undo: () => { state.drinks.splice(at, 0, drink); if (asked) { delete asked.done; delete asked.undo; } },
+          ...(asked && { onEnd: () => { delete asked.undo; persist(); requestAnimationFrame(draw); } }) });
       break;
     }
     case "undoRemoval": undoRemoval(); return;

@@ -1,6 +1,6 @@
 {
   "name": "request_app_action",
-  "description": "Handle an explicit request to show a dated food log or saved food's nutrition (show_food with query set to saved ref or exact name), copy a message or food summary, delete a logged entry after review, save a logged or proposed item to My Foods after review, or open an app screen (open_screen with screen). Ask when the target is ambiguous. Do not report that a write has happened. For a lasting dislike only, offer add_avoided_food with name; explicit confirmation is required. Never change allergies or diet from chat.",
+  "description": "Handle an explicit request to show a dated food log or saved food's nutrition (show_food with query set to saved ref or exact name), copy a message or food summary, delete a logged entry or drink after review, correct a logged drink (edit_drink with its ID and only the values that change; the app opens the drink editor for the user to save), save a logged or proposed item to My Foods after review, or open an app screen (open_screen with screen). Ask when the target is ambiguous. Do not report that a write has happened. For a lasting dislike only, offer add_avoided_food with name; explicit confirmation is required. Never change allergies or diet from chat.",
   "strict": false,
   "input_schema": {
     "type": "object",
@@ -18,6 +18,7 @@
           "copy_entry",
           "copy_message",
           "delete_entry",
+          "edit_drink",
           "save_food",
           "open_screen",
           "add_avoided_food"
@@ -28,7 +29,20 @@
         "description": "Requested food day as YYYY-MM-DD. Omit if unspecified."
       },
       "entry_id": {
-        "type": "string"
+        "type": "string",
+        "description": "ID of a logged food, or the drink_id of a logged drink for edit_drink and delete_entry."
+      },
+      "volume_ml": {
+        "type": "number",
+        "description": "For edit_drink only: the corrected mL drunk. Omit when the volume does not change."
+      },
+      "food_date": {
+        "type": "string",
+        "description": "For edit_drink only: the corrected food day as YYYY-MM-DD. Omit when it does not change."
+      },
+      "consumed_at_local": {
+        "type": "string",
+        "description": "For edit_drink only: the corrected local time as HH:mm. Omit when it does not change."
       },
       "message_id": {
         "type": "string"

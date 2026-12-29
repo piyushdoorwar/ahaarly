@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 
 /** LT-01, LT-02, HX-02: runs Claude's read-only lookups on the device and returns plain text. */
 internal class ChatLookups(
-    private val dao: DayDao, private val health: HealthConnectGateway,
+    private val dao: DayDao, private val drinks: DrinkDao, private val health: HealthConnectGateway,
     /** LT-08: the catalog's first page for a query; null when it cannot be reached. */
     private val catalogSearch: suspend (String) -> List<CatalogDiscoveryHit>? = { null },
 ) {
@@ -75,16 +75,21 @@ internal class ChatLookups(
         if (from == null || to == null) return "Give both from and to as dates no later than $today."
         val range = Lookups.range(from, to, today, Lookups.FOOD_LOG_DAYS)
             ?: return "Give from and to as dates no later than $today."
-        return generateSequence(range.start) { it.plusDays(1) }.takeWhile { it <= range.endInclusive }.toList().map { day ->
+        return Lookups.foodLog(generateSequence(range.start) { it.plusDays(1) }.takeWhile { it <= range.endInclusive }.toList().map { day ->
             val rows = dao.entries(day.toString()).filter(FoodEntry::isLogged)
-            if (rows.isEmpty()) "$day: nothing logged"
-            else rows.joinToString("\n", prefix = "$day:\n") { row ->
+            val foods = if (rows.isEmpty()) null
+            else rows.joinToString("\n") { row ->
                 "- ${row.meal_type}: ${row.foodItem().recordName} ${claudeAmount(row.quantity, row.unit)} ${row.unit} | " +
                     "${row.foodItem().allValues().entries.joinToString { (key, value) -> "$key=$value" }} | " +
                     "${Instant.ofEpochMilli(row.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(row.eaten_at_offset)).toLocalTime()} [entry ${row.id}]"
             } + "\n  total ${claudeAmount(rows.sumOf { it.kcal }, "kcal")} kcal P${claudeAmount(rows.sumOf { it.protein_g }, "g")} " +
                 "C${claudeAmount(rows.sumOf { it.carbs_g }, "g")} F${claudeAmount(rows.sumOf { it.fat_g }, "g")}"
-        }.joinToString("\n")
+            // SK-67: the drink log holds Ahaarly's own drinks only; those of other apps are never here (HC-14).
+            Lookups.LogDay(day.toString(), foods, drinks.loggedOn(day.toString()).sortedBy(DrinkEntry::consumedAt).map { drink ->
+                Lookups.LogDrink(drink.id, drink.label, drink.volumeMl,
+                    Instant.ofEpochMilli(drink.consumedAt).atOffset(ZoneOffset.ofTotalSeconds(drink.offsetSeconds)).toLocalTime(), drink.foodEntryId)
+            })
+        })
     }
 
     private suspend fun healthData(

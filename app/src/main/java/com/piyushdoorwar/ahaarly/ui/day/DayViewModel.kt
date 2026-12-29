@@ -71,6 +71,8 @@ import java.time.ZonedDateTime
 import java.util.UUID
 import androidx.health.connect.client.records.NutritionRecord
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
+import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
+import com.piyushdoorwar.ahaarly.data.db.target
 import com.piyushdoorwar.ahaarly.data.prefs.DraftStore
 import com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore
 import com.piyushdoorwar.ahaarly.data.prefs.SavedDraft
@@ -132,7 +134,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val foodRepository = MyFoodRepository(container.database)
     private val targetedEdits = com.piyushdoorwar.ahaarly.data.db.TargetedFoodEditRecovery(
         foodRepository, FoodSessionStore(app.filesDir)) { container.settings.values.first().account?.id }
-    private val chatActions = ChatActions(dao)
+    private val chatActions = ChatActions(dao, container.database.drinkDao())
     val foods = foodRepository.foods
     val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
     internal val savePackagedFoods = container.settings.values.map { it.savePackagedFoods }
@@ -1204,6 +1206,46 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         visibleDay?.let(::refreshOtherNutrition)
     }
 
+    /** SK-68: null once the drink is gone or waits for its removal. */
+    internal suspend fun loggedDrink(id: String): DrinkEntry? = container.database.drinkDao().entry(id)?.takeIf(DrinkEntry::isLoggedDrink)
+
+    /** SK-68: the editor saved; closing it instead goes through [dismissFoodReview]. */
+    internal fun drinkCorrected(row: ChatActionRow) {
+        viewModelScope.launch {
+            val generation = container.telemetry.actionLearningGeneration()
+            if (resolveAction(row.id, "confirmed")) recordExecutedAiAction(row, generation)
+        }
+    }
+
+    internal fun drinkCorrectionClosed(row: ChatActionRow) {
+        viewModelScope.launch { dismissFoodReview(row) }
+    }
+
+    /** SK-68: a drink removed from chat waits with Undo exactly as DH-51 and FL-19 do. */
+    internal fun removeLoggedDrink(reviewed: DrinkEntry, actionId: String) = runAction(status = "Removing on this device…") {
+        val generation = container.telemetry.actionLearningGeneration()
+        val removed = container.drinks.removeLocally(reviewed)
+        if (removed == null) {
+            showError("This drink changed. Check it before removing it.")
+            return@runAction
+        }
+        val row = dao.action(actionId)
+        val resolved = resolveAction(actionId, "confirmed")
+        container.messages.show(AppMessage("Deleted ${reviewed.target().item}", "Undo", CHAT_WAIT, inPlace = actionId,
+            onAction = {
+                container.launch {
+                    if (container.drinks.undoRemoval(removed)) dao.transitionAction(actionId, "confirmed", "offered")
+                    else container.messages.show("Couldn't undo. This drink changed.")
+                }
+            },
+            onEnd = {
+                container.launch {
+                    container.drinks.finishRemoval(removed)
+                    if (resolved && row != null) recordExecutedAiAction(row, generation)
+                }
+            }))
+    }
+
     private fun canRead(day: LocalDate) = foreground && visibleDay == day
 
     /** HC-20: retry every day that has entries missing from Health Connect. */
@@ -1391,7 +1433,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val row = dao.action(reviewed.id) ?: return false
         val message = dao.message(row.message_id) ?: return false
         if (row.message_id != reviewed.message_id || row.type != reviewed.type ||
-            row.type !in setOf("save_food", "suggest_food", "delete_entry") ||
+            row.type !in setOf("save_food", "suggest_food", "delete_entry", "edit_drink") ||
             message.role != "assistant" || message.chat_id != chatId || _selected.value.id != chatId ||
             row.state !in setOf("ready", "offered")) return false
         return dao.transitionAction(row.id, row.state, "dismissed") == 1

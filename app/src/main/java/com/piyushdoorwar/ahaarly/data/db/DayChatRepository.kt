@@ -101,8 +101,8 @@ class DayChatRepository internal constructor(
     private val dao = db.dayDao()
     private val foods = MyFoodRepository(db)
     private val replayHelper = DayChatReplay(db, dao, photos, ::editTargetCurrent)
-    private val actions = ChatActions(dao)
-    private val lookups = ChatLookups(dao, health, catalogSearch)
+    private val actions = ChatActions(dao, db.drinkDao())
+    private val lookups = ChatLookups(dao, db.drinkDao(), health, catalogSearch)
     private val planning = MealPlanningContext(dao, health)
 
     /** QE-03/05: local-only help, or an atomic user turn and reviewable proposal. */

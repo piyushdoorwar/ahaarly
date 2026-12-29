@@ -17,11 +17,17 @@ data class RequestedAction(
     val query: String? = null,
     val screen: String? = null,
     val name: String? = null,
+    /** SK-68: edit_drink only. */
+    val volume_ml: Double? = null,
+    val food_date: String? = null,
+    val consumed_at_local: String? = null,
 )
 
 @Serializable
 data class EntryTarget(
     val id: String, val label: String, val item: String? = null, val meal: String? = null, val energy: String? = null,
+    /** SK-68: the target is a row of the drink log, not a food. */
+    val drink: Boolean = false,
 )
 
 @Serializable
@@ -35,6 +41,9 @@ data class ActionDetails(
     val screen: String? = null,
     val savedFood: MyFood? = null,
     val logTotal: String? = null,
+    /** SK-67: "Fluids 1,450 mL" under a day's foods. */
+    val fluids: String? = null,
+    val drinkChange: DrinkChange? = null,
 )
 
 object ChatPayload {

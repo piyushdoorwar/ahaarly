@@ -70,6 +70,8 @@ internal class DayChatReplay(
                     val confirmed = entries.takeIf { !isAction && outcome == "confirmed" }.orEmpty()
                     if (!isAction && outcome == "confirmed") put("drinks", JsonArray(drinks.filter(DrinkEntry::isLoggedDrink).map {
                         buildJsonObject {
+                            // SK-67: as SK-51 does for food, so a correction can name the drink.
+                            put("drink_id", it.id)
                             put("name", it.label)
                             put("volume_ml", it.volumeMl)
                             put("food_date", it.date)

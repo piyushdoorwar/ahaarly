@@ -551,6 +551,11 @@ class MainActivity : ComponentActivity() {
                                 com.piyushdoorwar.ahaarly.ui.dashboard.ChatDrinkSheet(dashboard, chatId, daily, today,
                                     java.time.ZoneId.systemDefault(), preferences, close)
                             },
+                            drinkEditSheet = { drink, change, saved, close ->
+                                val today by day.today.collectAsStateWithLifecycle()
+                                com.piyushdoorwar.ahaarly.ui.dashboard.ChatDrinkEditSheet(dashboard, drink, change, today,
+                                    java.time.ZoneId.systemDefault(), preferences, saved, close)
+                            },
                             openSettings = {
                                 // NV-06: Settings opened from chat sits inside the Profile tab.
                                 goToTab(AppTab.PROFILE)

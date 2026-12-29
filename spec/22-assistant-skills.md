@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (SK-67..69 drinks in lookups and corrections approved 2026-12-25, not built; SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
+Status: Approved (SK-67..69 drinks in lookups and corrections approved 2026-12-25, built 2026-12-29; the live check of the new prompt runs before the next tag; SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -393,7 +393,7 @@ any other write.
   its `pending` result has already been sent (CL-08). With no unsaved card the flag is
   rejected (`replaces_open_proposal: no open proposal`). *(test)*
 
-## SK-M Correct a drink and look drinks up (approved 2026-12-25, not built)
+## SK-M Correct a drink and look drinks up (approved 2026-12-25, built 2026-12-29)
 
 *(Observed in the code on 2026-12-25: `get_food_log` returns food only, so "how much water did I
 have yesterday?" cannot be answered from the log; `delete_entry` finds only food; and SK-L edits
@@ -407,7 +407,7 @@ only food. A drink logged in chat could be corrected only in **View drinks**.)*
   day has any. A confirmed result for a drink carries its `drink_id`, as SK-51 does for food.
   *(test: two drinks and a linked one; the limit; other apps' drinks absent)*
 - SK-68 **Correct or remove a drink from chat.** `request_app_action` (non-strict, CL-05e) gains
-  the type `edit_drink` with the drink's ID and any of `volume_ml`, `food_date` and
+  the type `edit_drink` with the drink's ID (in `entry_id`, as for food) and any of `volume_ml`, `food_date` and
   `consumed_at_local`. The app opens the drink editor over the chat with the new values filled
   in and "Was: 250 mL, 14:00" under them; **Save** there is the review (DH-46), and closing it
   changes nothing. `delete_entry` also accepts a drink's ID and shows the same confirmation,

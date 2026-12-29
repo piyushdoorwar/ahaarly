@@ -955,8 +955,10 @@ const Ahaarly = (() => {
     if (a) {
       const isReview = a.type !== "copy" && a.type !== "show";
       const feedback = foodReviewFeedback(ui, s.dayChat, index);
-      rows.push(receiptRow(a.type === "copy" ? "copy" : a.type === "delete" ? "delete" : "food-log", a.done || a.title,
-        null, col(a.text && t(a.text), isReview && !a.done && foodReviewStatus(feedback)),
+      const drink = a.drinkId != null && s.drinks.find(d => d.id === a.drinkId);
+      rows.push(receiptRow(a.type === "copy" ? "copy" : a.type === "delete" ? "delete" : a.drinkId != null ? "drink" : "food-log", a.done || a.title,
+        null, col(a.drinkId != null && receiptItem(drink ? drink.name + " · " + number(drink.amount) + " mL" : a.item),
+          a.was && t("Was: " + a.was, "bodyMedium", "muted"), a.text && t(a.text), a.fluids && t(a.fluids), isReview && !a.done && foodReviewStatus(feedback)),
         a.undo ? button("Undo", ["undoRemoval"], "text") : !a.done && a.type !== "show" && button(a.type === "copy" ? "Copy" : "Review",
           (isReview ? feedback.enabled : !busy) ? ["chatAction", index] : null, "text")));
     }
@@ -2395,12 +2397,15 @@ const Ahaarly = (() => {
           row("", [glassLabel, "My bottle", "Custom amount"].map(label => chip(label, ["drinkAmount", label], amount === label))),
           amount === "My bottle" && [field("Bottle capacity in mL", "bottle", draft.bottle ?? s.bottleCapacity ?? "", "decimal"),
             row("", ["Full bottle", "Half bottle"].map(label => chip(label, ["form", "bottleSize", label], (draft.bottleSize || "Full bottle") === label)))],
-          amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount), field("Food day", "date", f.date, "date"),
-          field("Time", "time", f.time, "time"), s.settings.syncDrinks && t("Saves to Ahaarly and syncs to Health Connect.", "bodyMedium", "muted"),
+          amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount),
+          // SK-68: from chat, a drink of a food takes a volume only; its time follows the food.
+          !(data.was && source?.foodEntryId) && [field("Food day", "date", f.date, "date"), field("Time", "time", f.time, "time")],
+          data.was && t("Was: " + data.was, "bodyMedium", "muted"), s.settings.syncDrinks && t("Saves to Ahaarly and syncs to Health Connect.", "bodyMedium", "muted"),
           selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
           node("drinkProposalFooter", {...drinkEditorFooter(f, draft, s.bottleCapacity), label:"Save", action:["saveDrink"]})
         ]);
       }
+      case "removeChatDrink": return confirm("Remove this drink?", data.item + ". This removes the drink from the drink log and Health Connect.", "Remove drink", ["deleteDrink", data.id], "danger");
       case "deleteDrink": return confirm("Delete drink?", "This removes the drink from the drink log and Health Connect.", "Delete", ["deleteDrink", data.id], "danger");
       case "syncDrinks": return modal("Sync existing drinks", [s.drinks.filter(d => !d.synced).map(d => t("Write " + d.name + " · " + d.amount + " mL · " + d.date)),
         s.drinks.every(d => d.synced) && t("All eligible drinks are already synced."), actionFooter("Sync", s.drinks.some(d => !d.synced) ? ["syncDrinks"] : null)]);

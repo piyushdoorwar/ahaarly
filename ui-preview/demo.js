@@ -468,6 +468,8 @@ const PreviewDemo = (() => {
   // DH-10: a new drink's time starts as now on today; an earlier day asks for it.
   const newDrinkTime = (date, today, now) => date === today ? now : "";
   const drinkTurnText = (drink, chosenTime) => number(drink.amount) + " mL " + drink.name + (chosenTime ? " at " + chosenTime : "");
+  const drinkAction = (type, drink, change) => ({ type, drinkId: drink.id, item: drink.name + " · " + number(drink.amount) + " mL",
+    title: type === "drink-edit" ? "Edit drink" : "Remove a drink", ...(change && { change, was: number(drink.amount) + " mL, " + drink.time }) });
   function drinkTurnMessages(drink, chosenTime, date, time) {
     return [
       { role: "user", text: drinkTurnText(drink, chosenTime), date, time },
@@ -1043,8 +1045,22 @@ const PreviewDemo = (() => {
       if (screen) return { opened: { label: screen[1], page: screen[2] } };
     }
     if (/^(show|copy) .*\b(log|entries|logged)\b/.test(input)) {
-      return { action: { type: /^(copy)/.test(input) ? "copy" : "show", title: "Food log", text: logSummary } };
+      // SK-67: the shown log counts Ahaarly's own drinks, never those of other apps.
+      const fluids = sum(state.drinks.filter(drink => drink.date === date), "amount");
+      return { action: /^copy/.test(input) ? { type: "copy", title: "Food log", text: logSummary }
+        : { type: "show", title: "Food log", text: logSummary, ...(fluids > 0 && { fluids: "Fluids " + Math.round(fluids).toLocaleString("en-US") + " mL" }) } };
     }
+    // SK-68, SK-69: a drink is corrected in its own editor or removed after one question, never logged twice.
+    const lastTurn = chat.messages.findLast(message => message.drinkTurn || message.saved);
+    const drinkNamed = [state.drinks.find(drink => drink.id === lastTurn?.drinkTurn?.id), ...state.drinks.filter(drink => drink.date === date)]
+      .find((drink, index) => drink && (index === 0 ? true : input.includes(drink.name.toLowerCase())));
+    const newVolume = input.match(/\b(\d+(?:\.\d+)?)\s*(ml|l|litres?|liters?)\b/);
+    if (drinkNamed && /^(remove|delete)\b/.test(input) && (/\bdrink\b/.test(input) || input.includes(drinkNamed.name.toLowerCase())) &&
+        !logged.some(row => input.includes(row.name.toLowerCase()))) return { action: drinkAction("drink-remove", drinkNamed) };
+    if (drinkNamed && /^(actually|make|change|correct)\b/.test(input) && (newVolume || lastTurn?.drinkTurn && /\d\d:\d\d/.test(input)))
+      return { action: drinkAction("drink-edit", drinkNamed, {
+        ...(newVolume && { amount: Number(newVolume[1]) * (newVolume[2] === "ml" ? 1 : 1000) }),
+        ...(!drinkNamed.foodEntryId && /\d\d:\d\d/.test(input) && { time }) }) };
     if (/^(remove|delete)\b/.test(input) || /^save .*\bmy foods\b/.test(input)) {
       const named = logged.filter(row => input.includes(row.name.toLowerCase()));
       const targets = named.length ? named : logged;
