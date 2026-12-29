@@ -48,7 +48,7 @@ object BodyField {
 
     /** A weight or height typed with at most one decimal, with either decimal mark. */
     fun parse(text: String): Double? =
-        text.trim().replace(',', '.').takeIf { it.matches(Regex("[0-9]{1,3}(\\.[0-9])?")) }?.toDouble()
+        com.piyushdoorwar.ahaarly.core.format.IndianDigits.toLatin(text.trim()).replace(',', '.').takeIf { it.matches(Regex("[0-9]{1,3}(\\.[0-9])?")) }?.toDouble()
 
     private fun inForce(kind: BodyKind, saved: Reading?, readings: List<Reading>): MeasureChoice? =
         CalorieGoal.chooseMeasure(readings, saved, kind::valid)

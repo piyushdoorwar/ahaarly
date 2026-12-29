@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
@@ -47,7 +46,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,7 +82,6 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.UUID
 import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
 /** LK-92: drink times follow the phone's 12 or 24-hour setting. */
@@ -281,7 +278,6 @@ private fun DrinkEditor(
         time.isBlank() && parsedDate == today -> now.atZone(zone).toOffsetDateTime()
         else -> null
     }
-    val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     val issue = drinkEditorIssue(choosingBottle, parsedBottle, volume, parsedDate, consumed, now)
     val valid = issue == null
     AlertDialog(
@@ -308,16 +304,16 @@ private fun DrinkEditor(
                     AhaarlyFilterChip(!choosingBottle && !glassChosen, { choosingBottle = false; custom = true }, { ChipLabel("Custom amount") }, enabled = !action.busy)
                 }
                 if (choosingBottle) {
-                    OutlinedTextField(bottle, { bottle = it; rememberBottle = true }, singleLine = true,
-                        colors = ahaarlyOutlinedFieldColors(), label = { Text("Bottle capacity in mL") }, keyboardOptions = decimal, enabled = !action.busy,
+                    com.piyushdoorwar.ahaarly.ui.components.NumberField(bottle, { bottle = it; rememberBottle = true }, "Bottle capacity in mL",
+                        Modifier.fillMaxWidth(), unit = "mL", enabled = !action.busy,
                         isError = bottle.isNotBlank() && issue == DrinkEditorIssue.BOTTLE)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         AhaarlyFilterChip(!half, { half = false }, { ChipLabel("Full bottle") }, enabled = !action.busy)
                         AhaarlyFilterChip(half, { half = true }, { ChipLabel("Half bottle") }, enabled = !action.busy)
                     }
                 } else {
-                    OutlinedTextField(amount, { chosenAmount = it }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") },
-                        keyboardOptions = decimal, enabled = !action.busy, isError = amount.isNotBlank() && issue == DrinkEditorIssue.AMOUNT)
+                    com.piyushdoorwar.ahaarly.ui.components.NumberField(amount, { chosenAmount = it }, "Amount drunk in mL", Modifier.fillMaxWidth(),
+                        unit = "mL", enabled = !action.busy, isError = amount.isNotBlank() && issue == DrinkEditorIssue.AMOUNT)
                 }
                 // LK-99: the day and time are picked; an empty time means now.
                 if (original != null && change?.volumeOnly != true) com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food day", drinkDate, { drinkDate = it },

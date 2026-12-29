@@ -5,19 +5,16 @@ import com.piyushdoorwar.ahaarly.core.allergen.asAllergenFood
 import com.piyushdoorwar.ahaarly.ui.components.AllergenLines
 import com.piyushdoorwar.ahaarly.ui.components.LocalFoodPreferences
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.barcode.defaultBarcodeAmount
 import com.piyushdoorwar.ahaarly.core.model.MealType
@@ -151,8 +147,8 @@ internal fun PackagedPortion(
                     TextButton(onClick = { editing = true }) { Text("Enter missing details") }
                     TextButton(onClick = onCamera) { Text("Photograph the label") }
                 }
-                OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount eaten (${food.unit.orEmpty()})") },
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                com.piyushdoorwar.ahaarly.ui.components.NumberField(amount, { amount = it }, "Amount eaten (${food.unit.orEmpty()})", Modifier.fillMaxWidth(),
+                    unit = food.unit,
                     isError = issue == PackagedReviewIssue.AMOUNT || issue == PackagedReviewIssue.NUTRITION)
                 FoodDatePicker(day, today, enabled = true) { day = it }
                 // LK-99: an optional picked time; empty reads "Not set".

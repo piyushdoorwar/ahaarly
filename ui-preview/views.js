@@ -135,8 +135,8 @@ const Ahaarly = (() => {
       ["fluids",1,2147483647,"Enter a positive whole-number fluid target"],
       ["steps",1,2147483647,"Enter a positive whole-number step target"]];
     for (const [key,min,max,message] of ranges) {
-      const raw = String(p[key] ?? "").trim();
-      if (raw && (!/^[+-]?\d+$/.test(raw) || Number(raw) < min || Number(raw) > max)) return message;
+      const typed = D.wholeNumber(p[key]);
+      if (String(p[key] ?? "").trim() && (typed === null || typed < min || typed > max)) return message;
     }
     if (p.glassMl !== undefined) { const reason = D.glassSizeReason(p.glassMl); if (reason) return reason; }
     return "";
@@ -154,10 +154,10 @@ const Ahaarly = (() => {
     // CG-16a: optional, local, used only for the automatic calorie goal.
     weight: {...field("Weight (kg)", "weightKg", p.weightKg, "decimal"), suffix:"kg", invalid: !!CG.fieldReason("weight", p.weightKg)},
     height: {...field("Height (cm)", "heightCm", p.heightCm, "decimal"), suffix:"cm", invalid: !!CG.fieldReason("height", p.heightCm)},
-    calories: {...field("Calories per day", "calories", p.calories, "number"),suffix:"kcal"},
-    protein: {...field("Protein per day", "protein", p.protein, "number"),suffix:"g"},
+    calories: {...field("Calories per day", "calories", p.calories, "decimal"),suffix:"kcal"},
+    protein: {...field("Protein per day", "protein", p.protein, "decimal"),suffix:"g"},
     notes: field("Anything else", "notes", p.notes, "textarea"),
-    fluids: {...field("Fluids per day", "fluids", p.fluids, "number"),suffix:"mL"}, steps: field("Steps per day", "steps", p.steps, "number")
+    fluids: {...field("Fluids per day", "fluids", p.fluids, "decimal"),suffix:"mL"}, steps: field("Steps per day", "steps", p.steps, "decimal")
   });
   // 41 CG-02/CG-06: the preview's Health Connect readings for the goal. Offline or unavailable reads give none,
   // so the goal uses Profile values and no activity credit (CG-09a, HC-04). Fixtures are invented (CG-22).
@@ -292,7 +292,7 @@ const Ahaarly = (() => {
   }
   // PR-16: one-line summaries on the Profile overview, from the shared draft.
   const profileSummaries = (p, auto, protein) => {
-    const n = v => v === "" || v == null ? null : Number(v);
+    const n = D.wholeNumber;
     const automatic = CG.calorieMode(p) === "automatic";
     const catalog = D.preferenceCatalog;
     const allergies = (p.allergies || []).length;

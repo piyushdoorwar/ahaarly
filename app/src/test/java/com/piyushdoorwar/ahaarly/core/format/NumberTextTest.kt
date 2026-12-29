@@ -17,4 +17,9 @@ class NumberTextTest {
         listOf("1,234.5", "1.234,5", "1.2.3", "1,2,3", "-2", "+2", "1e5", "5f", "0x1F", "NaN", "Infinity", "2 5", "250 ml", ".", ",", "", "  ")
             .forEach { assertNull(it, NumberText.read(it)) }
     }
+
+    @Test fun `UC-31 a target is a whole number in any of the digits`() {
+        listOf("2000", " 2000 ", "२०००", "2000.0").forEach { assertEquals(it, 2000, NumberText.whole(it)) }
+        listOf("2000.5", "2,000,0", "-1", "99999999999", "").forEach { assertNull(it, NumberText.whole(it)) }
+    }
 }

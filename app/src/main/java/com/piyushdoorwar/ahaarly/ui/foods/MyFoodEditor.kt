@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -40,7 +39,6 @@ import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.piyushdoorwar.ahaarly.core.model.MyFood
@@ -129,7 +127,6 @@ fun MyFoodEditor(
     val blockedReason = foodEditorSaveBlockReason(busy, problems,
         requestedEquivalent == null || food.supportsEquivalent(requestedEquivalent))
     val colors = LocalAhaarlyColors.current
-    val decimals = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     val fields = NutrientCatalog.all.filter {
         it in NutrientCatalog.required || it.key in initial.nutrients || it.key in saved?.nutrients.orEmpty() || more
     }
@@ -139,10 +136,10 @@ fun MyFoodEditor(
         "brand".takeIf { initial.brand.isNullOrBlank() }, "size".takeIf { initial.size.isNullOrBlank() }) else emptyList()
     val missingReference = captureDetails && (initial.portion == null || initial.unit.isNullOrBlank())
     val nutrientField: @Composable (com.piyushdoorwar.ahaarly.core.model.Nutrient) -> Unit = { nutrient ->
-        OutlinedTextField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
-            colors = ahaarlyOutlinedFieldColors(), label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals, enabled = !busy,
+        com.piyushdoorwar.ahaarly.ui.components.NumberField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it },
+            "${nutrient.label} (${nutrient.unit.symbol})", Modifier.fillMaxWidth(), unit = nutrient.unit.symbol, enabled = !busy,
             isError = nutrient.key in invalid || ((catalogNote != null || captureDetails) &&
-                nutrient in NutrientCatalog.required && nutrient.key !in food.nutrients), singleLine = true,
+                nutrient in NutrientCatalog.required && nutrient.key !in food.nutrients),
             // LK-89: say what is wrong under the field itself.
             supportingText = if (nutrient.key in invalid) ({ Text(com.piyushdoorwar.ahaarly.core.model.nutrientRangeError(nutrient)) }) else null)
     }
@@ -158,7 +155,7 @@ fun MyFoodEditor(
     }
     val referenceFields: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-            OutlinedTextField(portion, { portion = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Portion") }, keyboardOptions = decimals, enabled = !busy,
+            com.piyushdoorwar.ahaarly.ui.components.NumberField(portion, { portion = it }, "Portion", Modifier.weight(1f), enabled = !busy,
                 isError = captureDetails && (portion.number() ?: 0.0) <= 0)
             OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") },
                 singleLine = true, enabled = !busy, isError = captureDetails && unit.isBlank())
@@ -225,7 +222,7 @@ fun MyFoodEditor(
                         if (!missingReference) referenceFields()
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                        OutlinedTextField(equivalent, { equivalent = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Equivalent") }, keyboardOptions = decimals, enabled = !busy)
+                        com.piyushdoorwar.ahaarly.ui.components.NumberField(equivalent, { equivalent = it }, "Equivalent", Modifier.weight(1f), enabled = !busy)
                         OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Equivalent unit (g or mL)") }, singleLine = true, enabled = !busy)
                     }
                     if (requestedEquivalent == null) {

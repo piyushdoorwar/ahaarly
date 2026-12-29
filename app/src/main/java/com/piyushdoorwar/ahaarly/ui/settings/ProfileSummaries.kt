@@ -25,7 +25,7 @@ internal fun profileSummaries(
     /** PT-12: the same for protein, with its own choice. */
     automaticProtein: Boolean = false, automaticGrams: Int? = null,
 ): ProfileSummaries {
-    fun number(text: String) = text.trim().toIntOrNull()?.takeIf { it > 0 }?.let { String.format(Locale.US, "%,d", it) }
+    fun number(text: String) = com.piyushdoorwar.ahaarly.core.format.NumberText.whole(text)?.takeIf { it > 0 }?.let { String.format(Locale.US, "%,d", it) }
     val allergyCount = food.allergies.size
     return ProfileSummaries(
         personal = listOfNotNull(

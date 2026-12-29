@@ -12,4 +12,7 @@ internal object NumberText {
         if (!shape.matches(typed)) return null
         return typed.replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)
     }
+
+    /** A target counts whole things: "2000" and "२०००", never "2000.5". */
+    fun whole(text: String): Int? = read(text)?.takeIf { it % 1.0 == 0.0 && it <= Int.MAX_VALUE }?.toInt()
 }

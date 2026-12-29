@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
@@ -56,7 +55,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import com.piyushdoorwar.ahaarly.core.format.NumberText
+import com.piyushdoorwar.ahaarly.ui.components.NumberField
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
@@ -68,7 +70,6 @@ import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.core.goal.BodyField
@@ -161,12 +162,12 @@ fun ProfileScreen(
         save = { Json.encodeToString(it) }, restore = { Json.decodeFromString<FoodPreferences>(it) },
     )) { mutableStateOf(saved.foodPreferences) }
     val thisYear = Year.now().value
-    val year = birthYear.trim().toIntOrNull()
+    val year = NumberText.whole(birthYear)
     val yearInvalid = birthYear.isNotBlank() && (year == null || year !in 1900..thisYear)
-    val caloriesInvalid = calories.isNotBlank() && calories.trim().toIntOrNull()?.let { it in 500..10000 } != true
-    val proteinInvalid = protein.isNotBlank() && protein.trim().toIntOrNull()?.let { it in 1..1000 } != true
-    val fluidsInvalid = fluids.isNotBlank() && (fluids.trim().toIntOrNull() ?: 0) <= 0
-    val stepsInvalid = steps.isNotBlank() && (steps.trim().toIntOrNull() ?: 0) <= 0
+    val caloriesInvalid = calories.isNotBlank() && NumberText.whole(calories)?.let { it in 500..10000 } != true
+    val proteinInvalid = protein.isNotBlank() && NumberText.whole(protein)?.let { it in 1..1000 } != true
+    val fluidsInvalid = fluids.isNotBlank() && (NumberText.whole(fluids) ?: 0) <= 0
+    val stepsInvalid = steps.isNotBlank() && (NumberText.whole(steps) ?: 0) <= 0
     val glassParsed = glassSizeInput(glass)
     val glassIssue = glassSizeIssue(glassParsed)
     val mode = modeDraft ?: saved.mode
@@ -183,10 +184,10 @@ fun ProfileScreen(
     val blockReason = profileBlockReason(birthYear, if (automatic) "" else calories, if (automatic) "" else protein, fluids, steps, thisYear)
         ?: weightReason ?: heightReason ?: glassIssue
     // CG-11: in Automatic mode the hidden field keeps the last Fixed number for the profile sync (CG-20).
-    val calorieTargetToSave = if (automatic) calories.trim().toIntOrNull()?.takeIf { it in 500..10000 } ?: saved.calorieTarget
-        else calories.trim().toIntOrNull()
-    val proteinTargetToSave = if (automatic) protein.trim().toIntOrNull()?.takeIf { it in 1..1000 } ?: saved.proteinTarget
-        else protein.trim().toIntOrNull()
+    val calorieTargetToSave = if (automatic) NumberText.whole(calories)?.takeIf { it in 500..10000 } ?: saved.calorieTarget
+        else NumberText.whole(calories)
+    val proteinTargetToSave = if (automatic) NumberText.whole(protein)?.takeIf { it in 1..1000 } ?: saved.proteinTarget
+        else NumberText.whole(protein)
     // CG-12: a tap chooses; so does typing a Fixed number. Otherwise the stored choice stays as it is.
     val chosenMode = modeDraft ?: CalorieGoal.FIXED.takeIf {
         !automatic && (calories.trim() != saved.calorieTarget?.toString().orEmpty() ||
@@ -197,7 +198,7 @@ fun ProfileScreen(
         weightSavedAt = RETYPED_MEASURE.takeIf { weightTyped.retyped }, heightSavedAt = RETYPED_MEASURE.takeIf { heightTyped.retyped },
         proteinMode = chosenMode ?: saved.proteinMode, strength = strength)
     // LK-90: Next moves to the following field; the last target field says Done.
-    val numbers = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Next)
+    val numbers = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
     // CG-13: the Automatic section follows the values on screen, with today's Health Connect readings.
     val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
     val goalReadings by vm.goalReadings.collectAsStateWithLifecycle()
@@ -291,7 +292,7 @@ fun ProfileScreen(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         PrimaryButton(
             onClick = {
-                vm.saveProfile(name, draftAbout, fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), glassParsed) {
+                vm.saveProfile(name, draftAbout, NumberText.whole(fluids), NumberText.whole(steps), glassParsed) {
                     detailReturn = null
                     weightDraft = null; heightDraft = null
                     // PR-18: after Save a page returns to the overview with its edits committed;
@@ -417,10 +418,10 @@ fun ProfileScreen(
                             // CG-12, PT-13: the last Fixed number, else today's automatic value, else empty.
                             val todayGoal = settings.automaticGoalFor(today)?.calories
                                 ?: (goalPreview as? GoalOutcome.Ready)?.goal?.calories
-                            calories = CalorieGoal.fixedValueOnSwitch(calories.trim().toIntOrNull(), todayGoal)?.toString().orEmpty()
+                            calories = CalorieGoal.fixedValueOnSwitch(NumberText.whole(calories), todayGoal)?.toString().orEmpty()
                             val todayGrams = settings.automaticProteinFor(today)?.grams
                                 ?: (proteinPreview as? ProteinOutcome.Ready)?.target?.grams
-                            protein = CalorieGoal.fixedValueOnSwitch(protein.trim().toIntOrNull(), todayGrams)?.toString().orEmpty()
+                            protein = CalorieGoal.fixedValueOnSwitch(NumberText.whole(protein), todayGrams)?.toString().orEmpty()
                         } else {
                             calories = saved.calorieTarget?.toString().orEmpty()
                             protein = saved.proteinTarget?.toString().orEmpty()
@@ -449,23 +450,23 @@ fun ProfileScreen(
                                 }
                             })
                     } else {
-                        OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Calories per day") },
-                            singleLine = true, keyboardOptions = numbers, isError = caloriesInvalid, enabled = !action.busy,
-                            colors = fieldColors, suffix = { Text("kcal") },
+                        NumberField(calories, { calories = it }, "Calories per day", Modifier.fillMaxWidth(),
+                            unit = "kcal", isError = caloriesInvalid, enabled = !action.busy,
+                            imeAction = ImeAction.Next,
                             supportingText = if (caloriesInvalid) ({ Text(CALORIES_TARGET_ERROR) }) else null)
                         CalorieGoal.lowFixedNote(calories, sex)?.let { SettingsInfoNote(it) }
-                        OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Protein per day") },
-                            singleLine = true, keyboardOptions = numbers, isError = proteinInvalid, enabled = !action.busy,
-                            colors = fieldColors, suffix = { Text("g") },
+                        NumberField(protein, { protein = it }, "Protein per day", Modifier.fillMaxWidth(),
+                            unit = "g", isError = proteinInvalid, enabled = !action.busy,
+                            imeAction = ImeAction.Next,
                             supportingText = if (proteinInvalid) ({ Text(PROTEIN_TARGET_ERROR) }) else null)
                     }
-                    OutlinedTextField(fluids, { fluids = it }, Modifier.fillMaxWidth(), label = { Text("Fluids per day") },
-                        singleLine = true, keyboardOptions = numbers, isError = fluidsInvalid, enabled = !action.busy,
-                        colors = fieldColors, suffix = { Text("mL") },
+                    NumberField(fluids, { fluids = it }, "Fluids per day", Modifier.fillMaxWidth(),
+                        unit = "mL", isError = fluidsInvalid, enabled = !action.busy,
+                        imeAction = ImeAction.Next,
                         supportingText = if (fluidsInvalid) ({ Text(FLUIDS_TARGET_ERROR) }) else null)
-                    OutlinedTextField(steps, { steps = it }, Modifier.fillMaxWidth(), label = { Text("Steps per day") },
-                        singleLine = true, keyboardOptions = numbers.copy(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                        isError = stepsInvalid, enabled = !action.busy, colors = fieldColors,
+                    NumberField(steps, { steps = it }, "Steps per day", Modifier.fillMaxWidth(),
+                        isError = stepsInvalid, enabled = !action.busy,
+                        imeAction = ImeAction.Done,
                         supportingText = if (stepsInvalid) ({ Text(STEPS_TARGET_ERROR) }) else null)
                     // PR-17 / ST-20: glass size for quick drink entries, saved with the other targets.
                     Text("Glass size for quick drink entries", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
@@ -475,9 +476,8 @@ fun ProfileScreen(
                                 label = { ChipLabel("${size.toInt()} mL") })
                         }
                     }
-                    OutlinedTextField(glass, { glass = it }, Modifier.fillMaxWidth(), label = { Text("Glass size") },
-                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        isError = glassIssue != null, enabled = !action.busy, colors = fieldColors, suffix = { Text("mL") },
+                    NumberField(glass, { glass = it }, "Glass size", Modifier.fillMaxWidth(), unit = "mL",
+                        isError = glassIssue != null, enabled = !action.busy,
                         supportingText = glassIssue?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } })
                 }
             }

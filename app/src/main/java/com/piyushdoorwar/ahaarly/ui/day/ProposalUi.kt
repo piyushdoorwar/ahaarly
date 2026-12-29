@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.em
 import com.piyushdoorwar.ahaarly.ui.components.listRowTextInset
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
@@ -46,7 +45,6 @@ import com.piyushdoorwar.ahaarly.ui.components.MealPhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.look.CardMealLine
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.layout.Column
@@ -60,7 +58,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
@@ -91,7 +88,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.piyushdoorwar.ahaarly.core.model.MealType
@@ -109,8 +105,6 @@ import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.data.db.withItem
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
-import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
-import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.FoodSourceIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.icon
@@ -700,8 +694,8 @@ fun FoodEditor(
                         max = com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone),
                         enabled = !busy, isError = currentDate == null)
                     Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                        OutlinedTextField(quantity, { quantity = it; chip = null }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Quantity") }, enabled = !busy,
-                            isError = currentQuantity == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        com.piyushdoorwar.ahaarly.ui.components.NumberField(quantity, { quantity = it; chip = null }, "Quantity", Modifier.weight(1f),
+                            enabled = !busy, isError = currentQuantity == null)
                         OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
                     }
                     if (!creating && row.quantity > 0) {
@@ -744,11 +738,10 @@ fun FoodEditor(
                     val nutrients = NutrientCatalog.all.filter { it.core } + if (showExtras) ordered else emptyList()
                     nutrients.forEach { nutrient ->
                         val raw = values[nutrient.key].orEmpty()
-                        OutlinedTextField(
-                            raw, { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
-                            colors = ahaarlyOutlinedFieldColors(), label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, enabled = !busy,
+                        com.piyushdoorwar.ahaarly.ui.components.NumberField(
+                            raw, { values[nutrient.key] = it }, "${nutrient.label} (${nutrient.unit.symbol})", Modifier.fillMaxWidth(),
+                            unit = nutrient.unit.symbol, enabled = !busy,
                             isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && fields[nutrient.key] == null,
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
                     }
                     TextButton(enabled = !busy, onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }

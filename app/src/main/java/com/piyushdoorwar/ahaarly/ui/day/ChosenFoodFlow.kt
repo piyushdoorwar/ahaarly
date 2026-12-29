@@ -93,8 +93,8 @@ private fun SavedServingDialog(
     }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Text("Saved per ${ref.food.serving}")
-            OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount eaten") },
-                singleLine = true, isError = issue == SavedServingIssue.AMOUNT || issue == SavedServingIssue.NUTRITION)
+            com.piyushdoorwar.ahaarly.ui.components.NumberField(amount, { amount = it }, "Amount eaten", Modifier.fillMaxWidth(),
+                isError = issue == SavedServingIssue.AMOUNT || issue == SavedServingIssue.NUTRITION)
             OutlinedTextField(unit, { unit = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") },
                 singleLine = true, isError = issue == SavedServingIssue.UNIT || issue == SavedServingIssue.MEASURE)
             // LK-27: the first blocker sits beside the action, from the same check that gates it.

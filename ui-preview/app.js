@@ -372,6 +372,8 @@ function fieldControl(d) {
     }
   }
   if (d.input !== "file") input.value = d.value ?? "";
+  // UC-31: an amount is selected on focus, so typing replaces it.
+  if (["decimal", "numeric"].includes(d.input) && !d.body) input.addEventListener("focus", () => setTimeout(() => input.select()));
   if (d.body) bodyFieldBehaviour(label, input, d);
   if (d.disabled || ui.busy?.operation==="profileSave") input.disabled = true;
   if (d.invalid) input.setAttribute("aria-invalid", "true");
@@ -4072,7 +4074,7 @@ function dispatch(action) {
       const changed = Object.fromEntries(Object.entries(ui.fields).filter(([key]) => profileKeys.has(key)));
       const glass = ui.fields.glassMl === undefined ? null : V.amount(ui.fields.glassMl);
       for (const key of ["year","calories","protein","fluids","steps"]) if (changed[key] !== undefined)
-        changed[key] = String(changed[key]).trim() ? Number(changed[key]) : null;
+        changed[key] = V.wholeNumber(changed[key]);
       // CG-11: in Automatic mode the hidden fields keep the last Fixed numbers. CG-12: a typed number chooses Fixed.
       if (V.CalorieGoal.calorieMode({...state.profile, ...ui.fields}) === "automatic") { delete changed.calories; delete changed.protein; }
       else if (["calories","protein"].some(key => changed[key] !== undefined && String(changed[key] ?? "") !== String(state.profile[key] ?? "")))

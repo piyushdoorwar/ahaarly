@@ -5,20 +5,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
@@ -26,9 +22,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.goal.BodyField
@@ -36,7 +29,7 @@ import com.piyushdoorwar.ahaarly.core.goal.BodyKind
 import com.piyushdoorwar.ahaarly.core.goal.Reading
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.goal.BodyReadings
-import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
+import com.piyushdoorwar.ahaarly.ui.components.NumberField
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.Instant
@@ -99,34 +92,18 @@ private fun BodyMeasureField(kind: BodyKind, input: BodyInput, readings: List<Re
     val colors = LocalAhaarlyColors.current
     val zone = ZoneId.systemDefault()
     val view = BodyField.view(kind, input.draft, input.saved, readings, DayBoundary.dayOf(Instant.now(), zone), zone)
-    var value by remember { mutableStateOf(TextFieldValue(view.text)) }
-    if (value.text != view.text) value = TextFieldValue(view.text, TextRange(view.text.length))
     var focused by remember { mutableStateOf(false) }
-    // CG-25: typing replaces a shown reading. A frame later, so the tap's cursor does not undo it.
-    LaunchedEffect(focused, view.showsReading) {
-        if (focused && view.showsReading) {
-            withFrameNanos { }
-            value = value.copy(selection = TextRange(0, value.text.length))
-        }
-    }
     val lines = listOfNotNull(input.issue) + view.lines
-    OutlinedTextField(
-        value,
-        { next ->
-            val changed = next.text != value.text
-            value = next
-            if (changed) input.onDraft(next.text)
-        },
+    // CG-25: the shared field selects a shown reading, so typing replaces it.
+    NumberField(
+        view.text, { input.onDraft(it) }, "${kind.label} (${kind.unit})",
         Modifier.fillMaxWidth()
             .onFocusChanged {
                 if (focused && !it.isFocused && view.restoresOnBlur) input.onDraft(null)
                 focused = it.isFocused
             }
             .semantics { contentDescription = view.spoken },
-        label = { Text("${kind.label} (${kind.unit})") }, placeholder = { Text("Optional") }, singleLine = true,
-        suffix = { Text(kind.unit) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = input.issue != null,
-        enabled = enabled, colors = ahaarlyOutlinedFieldColors(),
+        unit = kind.unit, placeholder = "Optional", isError = input.issue != null, enabled = enabled,
         supportingText = if (lines.isEmpty()) null else ({
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 lines.forEach { Text(it, color = if (it == input.issue) colors.danger else colors.muted) }

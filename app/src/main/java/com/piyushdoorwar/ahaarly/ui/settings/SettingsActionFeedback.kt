@@ -10,7 +10,7 @@ internal const val STEPS_TARGET_ERROR = "Enter a positive whole-number step targ
 internal fun profileBlockReason(year: String, calories: String, protein: String, fluids: String, steps: String,
     currentYear: Int): String? {
     fun invalid(value: String, range: IntRange) =
-        value.isNotBlank() && value.trim().toIntOrNull()?.let { it in range } != true
+        value.isNotBlank() && com.piyushdoorwar.ahaarly.core.format.NumberText.whole(value)?.let { it in range } != true
     return when {
         invalid(year, 1900..currentYear) -> "Enter a birth year between 1900 and $currentYear"
         invalid(calories, 500..10000) -> CALORIES_TARGET_ERROR

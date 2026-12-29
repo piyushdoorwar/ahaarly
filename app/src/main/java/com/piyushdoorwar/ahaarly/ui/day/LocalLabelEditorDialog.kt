@@ -5,7 +5,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.KeyboardType
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry
@@ -46,9 +44,8 @@ internal fun LocalLabelEditorDialog(editor: DayViewModel.LabelEditorState, busy:
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = !busy,
                     colors = ahaarlyOutlinedFieldColors(), label = { Text("Product name") }, singleLine = true,
                     isError = issue == LocalLabelEntry.ReviewIssue.NAME_REQUIRED || issue == LocalLabelEntry.ReviewIssue.NAME_INVALID)
-                OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), enabled = !busy,
-                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount consumed (${editor.fields.unit})") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                com.piyushdoorwar.ahaarly.ui.components.NumberField(amount, { amount = it }, "Amount consumed (${editor.fields.unit})", Modifier.fillMaxWidth(),
+                    unit = editor.fields.unit, enabled = !busy,
                     isError = issue == LocalLabelEntry.ReviewIssue.AMOUNT_INVALID || issue == LocalLabelEntry.ReviewIssue.NUTRITION_RANGE)
                 if (food != null) Text("${com.piyushdoorwar.ahaarly.core.model.displayAmount(food.values.getValue("kcal"))} kcal for this amount")
                 else issue?.let { Text(it.message) }

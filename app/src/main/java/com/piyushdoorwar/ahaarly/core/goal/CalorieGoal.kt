@@ -169,7 +169,7 @@ object CalorieGoal {
 
     /** CG-29: [typed] is the field's text, [sex] the Profile value on screen; not set uses the 1,200 kcal floor. */
     fun lowFixedNote(typed: String, sex: String?): String? =
-        LOW_FIXED_NOTE.takeIf { typed.trim().toIntOrNull()?.let { it in MIN_FIXED until floorFor(sex.orEmpty()) } == true }
+        LOW_FIXED_NOTE.takeIf { com.piyushdoorwar.ahaarly.core.format.NumberText.whole(typed)?.let { it in MIN_FIXED until floorFor(sex.orEmpty()) } == true }
 
     /** CG-12: a stored mode wins; otherwise Fixed when a calorie target is set, else Automatic. */
     fun resolvedMode(storedMode: String?, calorieTarget: Int?): String =
