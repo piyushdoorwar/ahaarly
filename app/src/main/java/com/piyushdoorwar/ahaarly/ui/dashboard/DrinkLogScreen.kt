@@ -268,7 +268,9 @@ private fun DrinkEditor(
     val parsedBottle = NumberText.read(bottle)
     val volume = if (choosingBottle) parsedBottle?.let { if (half) it / 2 else it } else NumberText.read(amount)
     val parsedDate = runCatching { LocalDate.parse(drinkDate.trim()) }.getOrNull()
-    val parsedTime = runCatching { LocalTime.parse(time.trim()) }.getOrNull()
+    // The field holds a picked "14:00" or the logged time as the phone writes it, "2:00 pm".
+    val parsedTime = runCatching { LocalTime.parse(time.trim()) }
+        .recoverCatching { LocalTime.parse(time.trim(), drinkClock) }.getOrNull()
     val now = Instant.now()
     val consumed = when {
         original != null && time == original.loggedTime() && parsedDate?.toString() == original.date ->
