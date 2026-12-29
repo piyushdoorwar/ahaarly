@@ -104,16 +104,22 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         refreshCredits(force = true)
     }
 
+    /** QR-13 */
+    private val creditsPace = com.piyushdoorwar.ahaarly.core.time.RefreshPace()
+
     private fun startCreditsRefresh(force: Boolean): kotlinx.coroutines.Job? {
         if (credits.value.loading && !force) return null
         val requestId = ++creditsRefreshRequestId
         return viewModelScope.launch {
             var sessionToken: String? = null
+            var accountId: String? = null
             try {
                 val account = container.settings.values.first().account ?: return@launch
+                accountId = account.id
                 val scope = container.settings.prepareCreditsScope(account.id) ?: return@launch
                 val prefs = container.settings.values.first()
                 if (prefs.creditsScope != scope || requestId != creditsRefreshRequestId) return@launch
+                if (!force && !creditsPace.due(account.id)) return@launch
                 _credits.value = _credits.value.forScope(scope, prefs.cachedCredits, prefs.cachedCreditsAt).refreshing()
                 val session = container.sessions.useSaved()
                 sessionToken = session
@@ -125,6 +131,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val summary = container.authClient.fetchCreditsSummary(session)
                 if (requestId != creditsRefreshRequestId || container.settings.values.first().creditsScope != scope) return@launch
+                creditsPace.answered(account.id)
                 _credits.value = _credits.value.loaded(summary, System.currentTimeMillis())
                 try {
                     container.settings.rememberCredits(scope, summary)
@@ -139,6 +146,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
+                accountId?.let(creditsPace::failed)
                 sessionToken?.let { container.reportUnauthorizedSession(e.statusCode, it) }
                 if (requestId == creditsRefreshRequestId) {
                     _credits.value = _credits.value.failed(creditsLoadError(e.statusCode))
@@ -146,6 +154,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 // BL-19: ... or after its first failure.
                 if (!sessionToken.isNullOrBlank()) container.syncPlayPurchasesAtStart()
             } catch (_: Exception) {
+                accountId?.let(creditsPace::failed)
                 if (requestId == creditsRefreshRequestId) _credits.value = _credits.value.failed(creditsLoadError(null))
                 if (!sessionToken.isNullOrBlank()) container.syncPlayPurchasesAtStart()
             }

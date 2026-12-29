@@ -173,6 +173,10 @@ class AppContainer internal constructor(
         background.launch {
             runCatching { SessionStore.clearLegacyApiKey(app) }
             runCatching { photos.cleanupTempFiles() }
+            runCatching {
+                val started = System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime())
+                com.piyushdoorwar.ahaarly.data.TempFiles.clean(app.cacheDir, started)
+            }
             runCatching { RestoreUndoFile(java.io.File(app.noBackupFilesDir, "restore-undo")).current() } // BK-31: drops one past 7 days
         }
         // DX-40: Android itself keeps the choice, so the first frame, system bars, sheets and dialogs follow it too.

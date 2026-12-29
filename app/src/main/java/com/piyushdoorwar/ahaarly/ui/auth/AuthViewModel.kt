@@ -1,7 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.auth
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
@@ -374,16 +373,20 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** QR-13: a failed account check waits longer each time instead of running on every return to the app. */
+    private val accountPace = com.piyushdoorwar.ahaarly.core.time.RefreshPace()
+
     private suspend fun refreshIfDue() {
         if (!refreshMutex.tryLock()) return
         var requested: String? = null
         try {
             val prefs = container.settings.values.first()
             val now = System.currentTimeMillis()
-            if (!AuthPolicy.isRefreshDue(prefs.accountCheckedAt, now)) return
+            if (!AuthPolicy.isRefreshDue(prefs.accountCheckedAt, now) || !accountPace.due(ACCOUNT)) return
             val token = runCatching { container.sessions.useSaved() }.getOrNull() ?: return
             requested = token
             val remote = container.authClient.fetchMe(token)
+            accountPace.answered(ACCOUNT)
             sessionChanges.withLock {
                 val current = matchingSession(token) ?: return@withLock
                 val updatedAccount = SignedInAccount.from(remote)
@@ -396,12 +399,14 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: BackendAuthClient.AuthHttpException) {
+            accountPace.failed(ACCOUNT)
             if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
                 // Reject the token that was actually refused, so a newer session is never signed out by it.
                 requested?.let { rejectSession(e.statusCode, it) }
             }
         } catch (_: Exception) {
             // GA-06: offline or transient errors keep the user signed in.
+            accountPace.failed(ACCOUNT)
         } finally {
             refreshMutex.unlock()
         }
@@ -554,5 +559,6 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
+private const val ACCOUNT = "account"
 private const val ORIGINAL_ACCOUNT_REQUIRED = "Sign in with the Google account you first used on this device. " +
     "To use another account, sign in with the original one and erase this phone's data in Settings."

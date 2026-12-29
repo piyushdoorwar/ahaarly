@@ -342,6 +342,10 @@ interface DayDao {
     @Query("UPDATE usage_log SET credits_micro = :creditsMicro WHERE request_id = :requestId AND (credits_micro IS NULL OR credits_micro != :creditsMicro)")
     suspend fun updateUsageCredits(requestId: String, creditsMicro: Long): Int
 
+    /** QR-14: usage rows are bookkeeping; food, drinks, chats and saved foods are never removed by age. */
+    @Query("DELETE FROM usage_log WHERE created_at < :before")
+    suspend fun deleteUsageBefore(before: Long): Int
+
     @Query("DELETE FROM usage_log")
     suspend fun clearUsage()
 }

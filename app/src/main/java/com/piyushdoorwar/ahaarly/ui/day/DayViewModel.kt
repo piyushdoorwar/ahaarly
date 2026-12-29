@@ -401,6 +401,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val days = container.settings.values.first().photoDays
             if (actual != cleanupDay || days != cleanupSetting) {
                 photos.prune(actual, days)
+                // QR-14: once a day.
+                container.database.dayDao().deleteUsageBefore(usageKeptFrom(actual).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
                 cleanupDay = actual
                 cleanupSetting = days
             }
@@ -1619,3 +1621,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 /** FL-19: the screens whose closing ends a removal's Undo. */
 internal const val FOOD_LOG_WAIT = "food_log"
 internal const val CHAT_WAIT = "day_chat"
+
+/** QR-14: usage rows are kept for 13 months. */
+internal fun usageKeptFrom(today: LocalDate): LocalDate = today.minusMonths(13)

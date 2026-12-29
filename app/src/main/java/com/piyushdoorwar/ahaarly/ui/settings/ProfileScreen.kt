@@ -4,7 +4,6 @@ import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
 import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.ui.components.ScreenFade
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -33,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,8 +48,6 @@ import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -102,8 +98,6 @@ import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import java.time.Instant
 import java.time.ZoneId
 import java.time.Year
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 fun ProfileScreen(
@@ -603,12 +597,8 @@ internal fun ProfilePair(first: @Composable () -> Unit, second: @Composable () -
 @Composable
 internal fun ProfileAvatar(name: String, photo: File?, size: Dp) {
     val colors = LocalAhaarlyColors.current
-    val bitmap by produceState<ImageBitmap?>(null, photo) {
-        value = null
-        if (photo != null) value = withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(photo.path)?.asImageBitmap()
-        }
-    }
+    val px = with(LocalDensity.current) { size.roundToPx() }
+    val bitmap = photo?.let { com.piyushdoorwar.ahaarly.ui.components.rememberThumbnail(it, px).value }
     val initials = name.split(Regex("\\s+")).filter(String::isNotEmpty).take(2)
         .joinToString("") { it.first().uppercase() }
     // LK-78: a photo chosen while the screen is open fades and scales in from 0.9 over the initials.

@@ -145,4 +145,11 @@ class ChatPolicyTest {
         assertEquals(LocalTime.of(8, 30), EntryTime.resolve(day, null, MealType.BREAKFAST, now, zone).toLocalTime())
         assertEquals(now, EntryTime.resolve(day.plusDays(1), null, MealType.BREAKFAST, now, zone).toInstant())
     }
+
+    @Test fun `QR-12 a thumbnail is decoded at the size it is drawn`() {
+        assertEquals(400 to 300, PhotoPolicy.coverSize(1568, 1176, 300))
+        assertEquals(300 to 400, PhotoPolicy.coverSize(1176, 1568, 300))
+        assertEquals("never enlarged", 200 to 150, PhotoPolicy.coverSize(200, 150, 300))
+        assertEquals("a long strip still covers the square", 100 to 1568, PhotoPolicy.coverSize(100, 1568, 300))
+    }
 }

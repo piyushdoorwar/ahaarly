@@ -3,7 +3,6 @@ package com.piyushdoorwar.ahaarly.ui.day
 import com.piyushdoorwar.ahaarly.core.text.TextLimit
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,7 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,9 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -76,8 +74,6 @@ import androidx.compose.ui.graphics.Color
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 
 private enum class AttachmentSheet { Actions, Camera, Photos }
@@ -447,13 +443,10 @@ internal fun ComposerPhotoActions(file: File, number: Int, enabled: Boolean,
 @Composable
 fun PhotoThumbnail(file: File, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val colors = LocalAhaarlyColors.current
-    val image by produceState<ImageBitmap?>(null, file) {
-        value = withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap()
-        }
-    }
+    var side by remember { mutableIntStateOf(0) }
+    val image by com.piyushdoorwar.ahaarly.ui.components.rememberThumbnail(file, side)
     val open = onClick?.let { Modifier.clickable(role = Role.Image, onClickLabel = "Open photo", onClick = it) } ?: Modifier
-    Surface(modifier = modifier.clip(MaterialTheme.shapes.small).then(open), color = colors.surfaceSubtle,
+    Surface(modifier = modifier.onSizeChanged { side = maxOf(it.width, it.height) }.clip(MaterialTheme.shapes.small).then(open), color = colors.surfaceSubtle,
         shape = MaterialTheme.shapes.small) {
         image?.let {
             Image(
