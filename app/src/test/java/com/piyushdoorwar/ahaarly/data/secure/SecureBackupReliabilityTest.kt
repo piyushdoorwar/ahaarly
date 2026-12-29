@@ -99,6 +99,29 @@ class SecureBackupReliabilityTest {
     }
 
 
+    @Test fun `GA-06 one failed read is tried again and only a second failure clears the session`() = runBlocking {
+        val master = wrappingKey()
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val dir = File(context.cacheDir, "secure-test-" + UUID.randomUUID()).apply { mkdirs() }
+        val prefs = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "auth_session.preferences_pb") }
+        var failures = 0
+        var waits = 0
+        val session = SessionStore(prefs, { master }, {
+            if (failures > 0) { failures--; throw java.security.GeneralSecurityException("invented") }
+            master
+        }, beforeRetry = { waits++ })
+        try {
+            session.save(sessionValue)
+            failures = 1
+            assertEquals(sessionValue, session.useSaved())
+            assertEquals(1, waits)
+            assertEquals(sessionValue, session.useSaved())
+            failures = 2
+            assertNull(session.useSaved())
+            assertTrue(prefs.data.first().asMap().isEmpty())
+        } finally { scope.cancel(); dir.deleteRecursively() }
+    }
+
     @Test fun `RL-26 GA-03 authoritative sign out clears credentials but preserves actual local stores`() = runBlocking {
         val master = wrappingKey()
         val session = SessionStore(context, { master }, { master })

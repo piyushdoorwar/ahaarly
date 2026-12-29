@@ -18,6 +18,7 @@ import com.google.crypto.tink.integration.android.AndroidKeystoreKmsClient
 import java.security.GeneralSecurityException
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
@@ -37,6 +38,7 @@ class SessionStore internal constructor(
     private val preferences: DataStore<Preferences>,
     private val createWrappingKey: () -> Aead,
     private val readWrappingKey: () -> Aead,
+    private val beforeRetry: suspend () -> Unit = { delay(1_000) },
 ) {
     constructor(context: Context) : this(context.authSessionStore,
         { AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(MASTER_URI) },
@@ -56,8 +58,15 @@ class SessionStore internal constructor(
         val stored = preferences.data.first()
         val encrypted = stored[ciphertext] ?: return@withContext null
         val savedKeyset = stored[keyset] ?: return@withContext null
+        fun read() = primitive(savedKeyset).decrypt(Base64.getDecoder().decode(encrypted), aad).decodeToString()
         try {
-            primitive(savedKeyset).decrypt(Base64.getDecoder().decode(encrypted), aad).decodeToString()
+            try {
+                read()
+            } catch (_: GeneralSecurityException) {
+                // GA-06: the phone's key store can fail for a moment, such as right after a restart.
+                beforeRetry()
+                read()
+            }
         } catch (_: GeneralSecurityException) {
             clear()
             _sessionLost.tryEmit(Unit)
