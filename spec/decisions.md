@@ -3850,3 +3850,11 @@ the operator can overrule. "Matches the build" means the code already does it.
 - None is built. Terms impact: AW-10a changes the allergen paragraph in its release; BK-31
   needs the privacy wording checked; the rest none. Architecture impact (ARCH-01): BK-31 adds
   a local store, drawn when it is built.
+
+## 2026-12-29 Four fixes from the first user-testing run
+
+- A blind tester and the operator used the debug build on an emulator. Approved to specify:
+  CF-19 (stale assumption note), DH-53 (Add drink ignored the glass size), FL-23 (empty Food
+  log shown too early) and ON-04 (the Terms step moved on ticking).
+- Default chosen for DH-53: the saved "250 mL preference" is the ST-20 glass size.
+- Terms impact: none. Architecture impact (ARCH-01): none.

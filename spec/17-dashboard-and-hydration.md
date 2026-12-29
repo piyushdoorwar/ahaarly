@@ -651,3 +651,10 @@ leaves no trace in chat.)*
   shared number field ([37](37-ui-conventions.md) UC-31). *(test: "250,5" and "250.5" are the
   same amount)*
 - DH-51..52 Terms impact: none. Architecture impact (ARCH-01): none.
+- DH-53 **Add drink starts with my glass size** (approved 2026-12-29, not built). A new drink
+  opens with the amount chip for my glass size ([04](04-settings.md) ST-20, 250 mL unless I
+  change it) selected and its amount filled in, so **Save** works at once. The chip reads that
+  size, and replaces DH-10's fixed **250 mL**. **My bottle** and **Custom amount** stay one tap
+  away. **Edit drink** shows the logged amount. The range hint appears only for an amount I
+  typed that is out of range, not on opening. Terms impact: none. *(test: glass 250 and 300;
+  Save enabled on open; editing a 120 mL drink; in the app and preview)*

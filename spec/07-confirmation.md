@@ -108,3 +108,12 @@ CF-04a / LK-26/27 drink proposal follow-up: Apply explains the first blocker (vo
 CF-02/10 / LK-27 food entry editor slice: Apply and Review and save now expose the first actionable input blocker and accessible disabled-state explanation using the existing Android validation gate. The preview exposes and checks the same input categories before dispatch, and regression tests cover invalid values and valid zero. CI and device/browser acceptance pending; proposal persistence and final review behavior are unchanged.
 
 CF-11 / LK-24/26/27 final review slice: Android exposes a shared Save blocker with accessible disabled-state text for pending, stale, invalid and empty review states. Preview uses the same gate at rendering and dispatch, highlights invalid nutrient cells, locks repeated actions during local persistence, preserves the review on browser storage failure and reports local save separately from simulated sync. Regression tests added; CI and actual device/browser acceptance pending. Existing Health Connect and local transaction contracts remain unchanged.
+
+## Found in user testing (2026-12-29)
+
+- CF-19 **A note never contradicts the row** (approved 2026-12-29, not built). Claude's `note`
+  describes the amount it assumed. When I apply an edit that changes a row's quantity or unit,
+  by typing or by an amount chip, the note is removed from that row, on the card and on the
+  review sheet. Putting the quantity and unit back before **Apply** keeps it. Any other edit
+  keeps it. The "check this" tag is unchanged. Terms impact: none. *(test: 2 to 3 removes
+  the note; 2 to 3 to 2 keeps it; a name or calorie edit keeps it; in the app and preview)*
