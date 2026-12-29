@@ -617,6 +617,7 @@ button.day-totals { width: 100%; flex: none; text-align: start; border-width: 0 
 .estimate-note { justify-content: center; gap: 6px; margin-top: 8px; }
 .estimate-note .icon { width: 12px; height: 12px; color: var(--muted); }
 .estimate-note p { font-size: 11px; }
+.offline-line { justify-content: flex-start; margin: 0 0 4px; }
 .finished-steps summary { display: flex; align-items: center; gap: 6px; min-height: 48px; cursor: pointer; }
 .finished-steps summary span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .finished-steps :is(summary, p) .icon { width: 16px; height: 16px; }

@@ -1980,7 +1980,7 @@ function simulate(operation, complete, scope = null) {
     draw();
     if (operation === "chat" && ui.page === "foodChat") scrollToLatest();
     if (ui.modal) focusOverlay();
-  }, stuck ? 4000 : mode === "slow-response" ? 2000 : 550);
+  }, mode === "offline" && ["chat", "planner"].includes(operation) ? 0 : stuck ? 4000 : mode === "slow-response" ? 2000 : 550);
 }
 function scrollToLatest() {
   const body = app.querySelector(".body");
@@ -4375,8 +4375,12 @@ buildControl?.addEventListener("change", () => {
   ui.build = buildControl.value === "site" ? "site" : "play";
   draw();
 });
+let offlineTimer;
 connections.addEventListener("change", () => {
   ui.mode = connections.value;
+  clearTimeout(offlineTimer);
+  ui.offlineShown = false;
+  if (ui.mode === "offline") offlineTimer = setTimeout(() => { ui.offlineShown = ui.mode === "offline"; draw(); }, V.OFFLINE_AFTER_MS);
   if(ui.draftDesign&&ui.mode==="terms-updated"&&state.signed&&!ui.termsGate&&state.previewTermsVersion!==V.updatedVersion&&!ui.busy){
     state.previewRequiredTermsVersion=V.updatedVersion;persist();
     ui.page="signIn";ui.termsGate=V.termsGate(state,"updated");close(true);open("termsAcceptance");

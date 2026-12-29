@@ -373,6 +373,19 @@ class ClaudeServiceTest {
 
     private val hello = listOf(JsonObjectMessage("""{"role":"user","content":"Invented meal"}"""))
 
+    @Test fun `UC-28 with no network a message fails at once as network and sends nothing, then works again`() = runBlocking {
+        var online = false
+        var connected = 0
+        val service = ClaudeService(loadTool = { File("src/main/assets/$it.json").readText() },
+            connect = { _, _ -> connected++; error("connected") }, online = { online })
+        suspend fun failure() = runCatching { service.reply("token", ModelRouting.chat(newPhotos = false), hello) }.exceptionOrNull()!!
+        assertEquals("network", claudeFailure(failure()).reason)
+        assertEquals(0, connected)
+        online = true
+        assertEquals("other", claudeFailure(failure()).reason)
+        assertEquals(1, connected)
+    }
+
     @Test fun `CL-26 a reply that goes silent ends as network, keeps its text and is not sent again`() = runBlocking {
         val whole = streamFixture()
         val cut = whole.indexOf("event: content_block_stop")

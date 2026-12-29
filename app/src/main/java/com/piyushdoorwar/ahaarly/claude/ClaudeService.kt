@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.claude
 
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
+import com.piyushdoorwar.ahaarly.data.hasNetwork
 import android.content.Context
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
@@ -64,6 +65,8 @@ class ClaudeService internal constructor(
     private val closeStreamingClient: (AnthropicClient) -> Unit = { it.close() },
     /** PI-03, PI-13: integrity headers go on each request, never on the shared client. */
     private val integrity: IntegrityGate = IntegrityGate.None,
+    /** UC-28: with no network at all a call fails at once, before any request or integrity check. */
+    private val online: () -> Boolean = { true },
 ) {
     constructor(context: Context) : this(context, IntegrityGate.None)
 
@@ -74,6 +77,7 @@ class ClaudeService internal constructor(
             client(token, purpose, appVersion = version)
         },
         integrity = integrity,
+        online = { hasNetwork(context) },
     )
 
     internal constructor(
@@ -255,6 +259,7 @@ class ClaudeService internal constructor(
 
     /** OB-06a: failed calls carry the route's tier so telemetry can report it. */
     private suspend fun <T> tagged(route: Route, call: suspend () -> T): T = try {
+        if (!online()) throw AnthropicIoException("No network")
         call()
     } catch (e: CancellationException) {
         throw e

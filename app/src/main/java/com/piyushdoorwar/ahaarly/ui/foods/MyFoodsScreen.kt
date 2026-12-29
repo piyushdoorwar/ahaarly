@@ -721,6 +721,8 @@ fun FoodEditorChatScreen(
         if (session.draft.remainingPhotos.isNotEmpty()) Text(
             "${session.draft.remainingPhotos.size} photos kept for the next independent product",
             modifier = Modifier.padding(horizontal = AhaarlySpacing.l), style = MaterialTheme.typography.bodySmall)
+        com.piyushdoorwar.ahaarly.ui.components.OfflineLine(
+            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.xl))
         ChatComposer(if (pendingSend?.fromComposer == true) ChatDraft() else session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.keepsMessageAbove().widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
