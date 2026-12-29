@@ -63,7 +63,7 @@ Status: Approved (CF-15 whole-card meal and CF-16 amount chips built 2026-12-27,
 *(Source: the gap review, [47](47-gap-review.md). Defaults are marked **Default**.)*
 
 - CF-15 **Change the meal for the whole card.** On an unsaved proposal, the card header's meal
-  (icon and name, LK-09; "Several meals" when the new rows differ) is a button with a chevron, at least 48dp high, read as "Meal: Snack.
+  (icon and "Meal: Snack", LK-09; "Several meals" when the new rows differ) is a button with a chevron, at least 48dp high, read as "Meal: Snack.
   Change for all items". It opens a sheet with Breakfast, Lunch, Snack and Dinner; choosing
   one sets every new row of the card in one transaction (CF-04a) and leaves edit rows (SK-54)
   alone. Rows can still be changed one by one (CF-02). It is off while a save runs. *(Why: a

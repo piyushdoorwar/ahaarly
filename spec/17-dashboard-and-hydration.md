@@ -480,7 +480,8 @@ do not. These requirements make that happen in the first proposal. Sources:
   with three states: On, Off and Not set (MF-19). A saved food that is On and has a volume
   portion (reference portion in mL or L, or a stated volume equivalent, MF-14) logs with the
   linked drink row in the same review (DH-36), through Claude, the local intent router
-  (IR-15) and quick entry alike, with the volume scaled to the amount eaten. On with a
+  (IR-15), quick entry, the saved-food picker (MP-73) and **Log again** (FU-04) alike, with the
+  volume scaled to the amount eaten. On with a
   weight-only portion (g) and no volume equivalent adds no drink row and no guess; the My
   Foods editor says so. Off never adds a drink row. Not set behaves as in DH-39.
 - DH-39 **Foods saved before this change stay Not set; nothing is back-filled silently.**

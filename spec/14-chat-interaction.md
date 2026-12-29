@@ -531,7 +531,8 @@ labels and what they do are fixed app strings, never written by Claude.
   call, dated now on the open chat's food day, marked **Copied from Tue 8 Dec**. It goes
   through the usual review (CF-11) and its CL-08 result is sent with my next message like
   any other card. Copy the current logged rows by ID, including their linked fluid,
-  into fresh proposal IDs; never copy sync IDs or edit targets. If an original is no
+  into fresh proposal IDs; never copy sync IDs or edit targets. A copied food with no linked
+  fluid, whose saved food now counts in hydration, gets one by DH-38. If an original is no
   longer logged, ask the user to choose again. For an older open food day use the
   current local clock time on that food day, respecting the 04:00 boundary. Change
   prefixes include the selected entry reference as visible draft context so older
