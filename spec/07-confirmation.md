@@ -58,7 +58,7 @@ Status: Approved (CF-15 whole-card meal and CF-16 amount chips built 2026-12-27,
   the review to leave the log and Health Connect untouched. Use `source = manual` for a
   from-scratch entry and `my_food` for a saved food.
 
-## Faster and safer review (CF-15..CF-18, approved 2026-12-25, not built)
+## Faster and safer review (CF-15..CF-18, approved 2026-12-25; built 2026-12-27 and 2026-12-29)
 
 *(Source: the gap review, [47](47-gap-review.md). Defaults are marked **Default**.)*
 

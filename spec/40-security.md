@@ -1,7 +1,8 @@
 # 40 Security decisions and gaps
 
 Status: Approved 2026-12-20. SEC-14..SEC-21 added 2026-12-25: SEC-14, SEC-15, SEC-17, SEC-18 and SEC-19
-are built, SEC-13 app lock built 2026-12-29 with its phone check pending; the rest is not built.
+are built, SEC-13 app lock, SEC-16 and SEC-20 built 2026-12-29 with the phone check pending; SEC-21, the
+security pass before the open beta, is not done.
 SEC-01, SEC-03 and SEC-04 built on 2026-12-20; SEC-02 (LT-14) built on 2026-12-22. The operator asked for a
 review of code against the specs for security gaps that were never decided. The review read the
 Android manifest, the backend's auth, limits and URL handling, and the AI paths. It was targeted,

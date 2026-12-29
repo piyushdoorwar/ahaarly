@@ -2,6 +2,54 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-29 The rest of the gap round built: how the open details were settled
+
+The operator asked for everything in the spec since 2026-12-24 that needs no decision of theirs. Where
+the spec left a detail open, the build took these defaults; each is the operator's to overrule.
+
+- **Removing and moving (FL-19, FL-20, FL-23):** one message names the meal and the count; a move to today
+  is held back while a time is still to come. A failed save names its cause.
+- **Health Connect differences (HC-21)** compare energy and nutrients only, not names or notes.
+- **Chat (FU-07, FR-07, SK-67..SK-69):** editing a sent message fills the composer, and emptying it cancels
+  the edit. A drink correction names the entry by its ID; a drink that belongs to a food keeps the
+  food's day and time.
+- **Repeat and unlikely numbers (CF-17, CF-18):** calories are compared with protein, carbs and fat only
+  when all are known. The drink sheets say it too.
+- **My Foods (MF-20, MF-21):** Update keeps the saved food's other names, ingredients and hydration.
+  Recent lists the foods logged from My Foods.
+- **Photos (DC-18, ST-28)** covers photos in chats, not the open My Foods session. The place of a deleted
+  photo is kept as an empty marker.
+- **Spreadsheet (BK-29)** writes where each value came from in words. An empty range says so and saves
+  nothing. **Undo a restore (BK-31)** makes no copy when the phone holds nothing to keep.
+- **App lock (SEC-13):** while locked, the app is not drawn at all. Screens that the app itself opens, such
+  as the camera, do not count as leaving it.
+- **Covered taps (SEC-16)** are refused only when the button itself is covered.
+- **Sign out on all phones (GA-13)** also signs out here when the server says the session is already over.
+- **Erase this phone (ST-29)** clears Android's own storage for the app and closes it.
+- **Libraries (SEC-20):** checked against OSV.dev, shipped ones only, and a high finding fails the build. The
+  first run found one in Guava, updated the same day.
+- **Theme (DX-40)** uses Android's own night setting for the app, so system bars and dialogs follow.
+- **Back (NB-02..NB-11):** pages fade with the gesture; they do not shrink.
+- **Allergen names (AW-10a):** a name printed beside its allergen is split before the word lists are read.
+- **Clock (QR-01):** a phone date before the day the app was built is wrong. The newest entry counts meals
+  and drinks. **Limits (QR-07):** invisible characters are removed, but the joiners that Indian scripts
+  and emoji need stay. **Refreshing (QR-13):** 1, 2, 4, 8, then 15 minutes after failures, per account.
+  **Usage rows (QR-14):** older than 13 months are removed once a day. **Editors (QR-04)** come back with
+  their text after Android ends the app, unless another chat opens first.
+- **Sharing in and shortcuts (DC-19, NV-18):** the app sets its shortcuts itself, because Android would
+  close an open editor for listed ones. A share is copied by the copy of the app that Android starts,
+  then the app itself comes forward.
+- **Test round:** a separate tester, reading only the spec, found four differences, fixed the same day:
+  day-only moves and the new day in the preview's review, the unlikely-number line while typing in
+  the preview, and other names past the limit, which are now left out with a message in both.
+- **Not built, and why:** the Draft items of spec 48 wait for the operator's review; DX-41 for the sound
+  and its licence; QR-10 and QR-17 for the reference phone (QR-Q1); QR-08 and QR-09 are next; AW-Q3,
+  PK-Q6 and UP-Q3 need their requirements written first; DH-Q5 comes after the Play launch.
+- **Terms:** no material change. At TM-05 the operator approves the added sentence on allergen names and the
+  privacy wording for the kept copy of a restore, drinks in chat lookups and signing out everywhere.
+- **Architecture (ARCH-01):** the platform diagram names the copy kept after a restore and what other apps
+  can share in.
+
 ## 2026-12-27 Gap round: the items the Play release needs, and what was settled while building them
 
 - **Order.** The operator asked for the most important items first while the app goes into Play review,

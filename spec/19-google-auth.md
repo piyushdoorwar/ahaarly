@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (GA-13 sign out on all phones approved 2026-12-25, not built; GA-12 first-run setup replaced by spec 39, 2026-12-18; GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b..GA-05f sign-in screen and post-sign-in Terms acceptance revised 2026-12-13, Draft, not built; CI/device acceptance and publication pending, PL-28)
+Status: Approved (GA-13 sign out on all phones built 2026-12-29, phone check pending, needs the backend deploy; GA-12 first-run setup replaced by spec 39, 2026-12-18; GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b..GA-05f sign-in screen and post-sign-in Terms acceptance revised 2026-12-13, Draft, not built; CI/device acceptance and publication pending, PL-28)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,

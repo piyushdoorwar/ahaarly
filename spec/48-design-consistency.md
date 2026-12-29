@@ -1,7 +1,7 @@
 # 48 Design consistency and redesigns
 
-Status: Drafted 2026-12-29 from the first user-testing run; nothing here is built. Requirements
-marked **Approved** were decided by the operator. The rest are **Draft** defaults that the
+Status: Drafted 2026-12-29 from the first user-testing run. DX-04, DX-20 and DX-40 are built (phone
+check pending); DX-41 waits for the sound and its licence. Requirements marked **Approved** were decided by the operator. The rest are **Draft** defaults that the
 operator reviews before any code. Source: a blind tester and the operator on an emulator, 99
 screenshots and a screen recording. Where a rule here disagrees with an older requirement or
 with [DESIGN.md](../DESIGN.md), this spec wins once it is Approved, and the older text is

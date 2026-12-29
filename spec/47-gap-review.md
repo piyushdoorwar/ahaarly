@@ -4,8 +4,10 @@ Status: Approved 2026-12-25 (requirements and defaults from the operator's revie
 **Default** is his to overrule). Slice 1 of the build order (QR-02, QR-03, BK-30, UC-23, UC-24,
 FL-19, MF-22, DH-51) is built in the app and the preview (2026-12-26, tests on the JVM and an
 emulator; phone check pending). Built 2026-12-27, phone check pending: CL-22..CL-26, CG-29, TS-06,
-MN-05, DH-52, NV-17, FL-21, MF-23, CF-15, CF-16, SEC-14, SEC-15, SEC-17 (all but the shared image),
-SEC-18 and the differences 1, 2, 4 and 5 below. The rest is not built. QR-01..QR-17 live in this file; the
+MN-05, DH-52, NV-17, FL-21, MF-23, CF-15, CF-16, SEC-14, SEC-15, SEC-17, SEC-18 and the differences
+1, 2, 4 and 5 below. Built 2026-12-29, phone check pending: everything else in the round except
+QR-08 (paged chat), QR-09 (search index), QR-10 and QR-17 (they need the reference phone, QR-Q1) and
+SEC-21 (the security pass). QR-01..QR-17 live in this file; the
 other requirements of the round live in the specs that own them and are listed below.
 
 The operator asked on 2026-12-25 for one review of the spec before more building: things the app
