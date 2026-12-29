@@ -698,6 +698,11 @@ class MainActivity : ComponentActivity() {
                             onOpenDeletion = auth::openDeletionConfirmation,
                             onRequestDeletion = auth::requestDeletion,
                             onDismissDeletion = auth::dismissDeletionConfirmation,
+                            email = currentAccount.account.email,
+                            everywhere = currentAccount.everywhere,
+                            onOpenEverywhere = auth::openSignOutEverywhere,
+                            onSignOutEverywhere = auth::signOutEverywhere,
+                            onDismissEverywhere = auth::dismissSignOutEverywhere,
                             onBack = { nav.popFrom(entry) },
                             onCredits = { nav.navigate("credits") },
                             onHealthConnect = { nav.navigate("health_connect") },
@@ -795,7 +800,8 @@ class MainActivity : ComponentActivity() {
                         if (currentAccount != null) ProfileScreen(settings, currentAccount.account.email, onBack = { nav.popFrom(entry) },
                             openSettings = { nav.navigate("settings") },
                             signingOut = currentAccount.signingOut,
-                            accountActionBusy = currentAccount.deletionRequest.busy || currentAccount.deletionRequest.dialogOpen,
+                            accountActionBusy = currentAccount.deletionRequest.busy || currentAccount.deletionRequest.dialogOpen ||
+                                currentAccount.everywhere.dialogOpen,
                             onSignOut = auth::signOut,
                             leaveRequest = profileLeave, onLeaveHandled = { profileLeave = null },
                             updateNotice = updateRequired?.let { requirement ->

@@ -146,6 +146,13 @@ class BackendAuthClientHttpTest {
         replies.add(Response(204))
         client.logout(session)
         assertEquals("/api/v1/auth/logout", request().path)
+        // GA-13: a refusal or a server error reaches the caller, so the app never claims a sign-out.
+        replies.add(Response(204))
+        client.logoutEverywhere(session)
+        assertEquals("/api/v1/auth/logout-all", request().path)
+        replies.add(Response(503, "{}"))
+        assertEquals(503, failure { client.logoutEverywhere(session) }.statusCode)
+        request()
     }
 
     @Test fun `HA-15 credits summary uses authenticated read-only endpoint`() = runBlocking {

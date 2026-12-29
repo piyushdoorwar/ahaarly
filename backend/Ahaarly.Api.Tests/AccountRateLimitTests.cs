@@ -54,6 +54,7 @@ public sealed class AccountRateLimitTests
             (HttpMethod.Post, "/api/v1/catalog/local-match"),
             (HttpMethod.Post, "/api/v1/catalog/drafts"),
             (HttpMethod.Post, "/api/v1/auth/logout"),
+            (HttpMethod.Post, "/api/v1/auth/logout-all"),
         })
         {
             using var request = new HttpRequestMessage(method, path);

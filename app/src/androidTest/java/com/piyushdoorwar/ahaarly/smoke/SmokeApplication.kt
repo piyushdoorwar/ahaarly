@@ -82,7 +82,7 @@ class SmokeApplication : AhaarlyApp() {
         override fun getResponseCode(): Int = when (url.path) {
             "/api/v1/auth/google", "/api/v1/me", "/api/v1/me/profile", "/api/v1/catalog/capabilities",
             "/api/v1/me/deletion-request" -> 200
-            "/api/v1/auth/logout" -> 204
+            "/api/v1/auth/logout", "/api/v1/auth/logout-all" -> 204
             else -> error("Unexpected smoke backend path: ${url.path}")
         }
         override fun getInputStream() = when (url.path) {

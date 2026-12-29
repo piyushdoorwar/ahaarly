@@ -1705,7 +1705,8 @@ const Ahaarly = (() => {
           link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy"),
           link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
         ])),
-        section("Account management", t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
+        section("Account management", link("Sign out on all phones", "Use this if you lost a phone.", open("signOutEverywhere")),
+          t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
       case "credits": { const summary = visibleCredits(ui); const buy = canBuy(ui);
@@ -2657,6 +2658,13 @@ const Ahaarly = (() => {
             button(feedback.label,feedback.enabled ? ["demoAccountDeletion"] : null,"danger"))
         ]);
       }
+      // GA-13: a failure keeps this phone signed in and offers Retry; it never claims what did not happen.
+      case "signOutEverywhere": return modal("Sign out on all phones?", [
+        t("Every phone signed in to " + demo.email + " is signed out, including this one. A phone that is offline is signed out when it next goes online. Food logs stay on each phone."),
+        selectedModal.pending && node("status", { text: "Signing out…", state: "running", live: true }),
+        selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
+        row("end", button("Cancel", selectedModal.pending ? null : ["close"], "text"),
+          button(selectedModal.error ? "Retry" : "Sign out everywhere", selectedModal.pending ? null : ["signOutEverywhere"], "danger"))]);
       case "signOut": return confirm("Sign out of Ahaarly?", "Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue.", "Sign out", ["signOut"], "danger");
       case "driveAuth": return confirm("Connect Google Drive", "Allow Ahaarly to store its backups in Google Drive for " + demo.email + "?", ui.busy?.operation === "drive" ? "Connecting…" : "Allow", ui.busy ? null : ["connectDrive"]);
       case "driveAccount":

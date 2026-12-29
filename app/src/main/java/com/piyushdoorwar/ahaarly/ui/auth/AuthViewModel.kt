@@ -38,8 +38,9 @@ sealed interface AuthGateState {
         /** ON-04: set while the Terms step is open. The Google ID token waits in memory; no account exists yet. */
         val terms: TermsGate? = null) : AuthGateState
     data class SignedIn(val account: SignedInAccount, val signingOut: Boolean = false,
-        val deletionRequest: DeletionRequestFeedback = DeletionRequestFeedback()) : AuthGateState {
-        val accountActionBusy: Boolean get() = signingOut || deletionRequest.busy
+        val deletionRequest: DeletionRequestFeedback = DeletionRequestFeedback(),
+        val everywhere: SignOutEverywhereFeedback = SignOutEverywhereFeedback()) : AuthGateState {
+        val accountActionBusy: Boolean get() = signingOut || deletionRequest.busy || everywhere.busy
     }
 }
 
@@ -478,6 +479,43 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 saved
             }
             if (token != null) ignoreFailure { container.authClient.logout(token) }
+        }
+    }
+
+    fun openSignOutEverywhere() {
+        val current = _state.value as? AuthGateState.SignedIn ?: return
+        if (current.accountActionBusy) return
+        _state.value = current.copy(everywhere = current.everywhere.open())
+    }
+
+    fun dismissSignOutEverywhere() {
+        val current = _state.value as? AuthGateState.SignedIn ?: return
+        _state.value = current.copy(everywhere = current.everywhere.dismiss())
+    }
+
+    /** GA-13: this phone leaves only when the server has signed out all of them. */
+    fun signOutEverywhere() {
+        val current = _state.value as? AuthGateState.SignedIn ?: return
+        if (current.accountActionBusy) return
+        val started = current.everywhere.start()
+        if (started == current.everywhere) return
+        val asking = current.copy(everywhere = started)
+        _state.value = asking
+        viewModelScope.launch {
+            sessionChanges.withLock {
+                try {
+                    container.authClient.logoutEverywhere(container.sessions.useSaved() ?: error("No session"))
+                    clearLocalSession(error = null)
+                } catch (e: CancellationException) {
+                    _state.value = asking.copy(everywhere = started.fail())
+                    throw e
+                } catch (e: BackendAuthClient.AuthHttpException) {
+                    if (SignOutEverywhereFeedback.signsOutHere(e.statusCode)) clearLocalSession(null)
+                    else _state.value = asking.copy(everywhere = started.fail(e.retryMessage().takeIf { e.statusCode == 429 }))
+                } catch (_: Exception) {
+                    _state.value = asking.copy(everywhere = started.fail())
+                }
+            }
         }
     }
 

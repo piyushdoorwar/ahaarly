@@ -247,6 +247,11 @@ class BackendAuthClient internal constructor(
         )
     }
 
+    /** GA-13: revokes every session of the account; unlike [logout] the caller waits for the answer. */
+    suspend fun logoutEverywhere(sessionToken: String) = withContext(Dispatchers.IO) {
+        request(method = "POST", path = LOGOUT_ALL_PATH, bearerToken = sessionToken, jsonBody = null)
+    }
+
     private fun request(
         method: String,
         path: String,
@@ -258,7 +263,7 @@ class BackendAuthClient internal constructor(
         connectTimeoutMs: Int = 15_000,
         readTimeoutMs: Int = 20_000,
     ): String {
-        if (path != LOGOUT_PATH && path != DELETION_PATH && versionGate.currentRequirement() != null) {
+        if (path != LOGOUT_PATH && path != LOGOUT_ALL_PATH && path != DELETION_PATH && versionGate.currentRequirement() != null) {
             throw AuthHttpException(UPDATE_REQUIRED, "update_required")
         }
         val fullUrl = baseUrl.trimEnd('/') + path
@@ -341,6 +346,7 @@ class BackendAuthClient internal constructor(
     companion object {
         const val UPDATE_REQUIRED = 426
         private const val LOGOUT_PATH = "/api/v1/auth/logout"
+        private const val LOGOUT_ALL_PATH = "/api/v1/auth/logout-all"
         private const val DELETION_PATH = "/api/v1/me/deletion-request"
         private const val PLAY_PURCHASES_PATH = "/api/credits/play/purchases"
         // BL-17: a 30-second timeout for the whole send, split between connecting and reading.

@@ -3195,6 +3195,17 @@ function dispatch(action) {
     case "exitRecoveryFixture":
       if (!ui.busy) { delete ui.recoveryFixture; ui.error = ""; }
       break;
+    case "signOutEverywhere": {
+      const modal = ui.modal;
+      if (modal?.id !== "signOutEverywhere" || modal.pending) break;
+      Object.assign(modal, { pending: true, error: "" });
+      simulate("account", ok => {
+        modal.pending = false;
+        if (!ok) { modal.error = "Couldn't sign out your phones. Check your connection and try again."; return; }
+        dispatch(["signOut"]);
+      });
+      break;
+    }
     case "signOut":
       state.signed = false;
       clearTimeout(serviceTimer);

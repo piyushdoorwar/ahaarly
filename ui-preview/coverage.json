@@ -159,6 +159,7 @@
       "discardFoodSession",
       "discardFailedReply",
       "replaceDraft",
+      "signOutEverywhere",
       "removeChatDrink",
       "deleteChat",
       "addFoodOptions",

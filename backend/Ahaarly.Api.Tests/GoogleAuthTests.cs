@@ -150,6 +150,44 @@ public sealed class GoogleAuthTests
     }
 
     [Fact]
+    public async Task GA_13_logout_all_refuses_every_phone_of_this_account_and_no_other()
+    {
+        using var googleKeys = new TestGoogleIssuer();
+        await using var harness = await TestOrigin.CreateAsync(googleIssuer: googleKeys);
+
+        async Task<HttpClient> SignIn(string subject)
+        {
+            var client = harness.Factory.CreateClient();
+            using var response = await client.PostAsJsonAsync("/api/v1/auth/google",
+                new { idToken = googleKeys.MintIdToken(subject, subject + "@example.com") });
+            var login = await response.Content.ReadFromJsonAsync<JsonElement>();
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", login.GetProperty("sessionToken").GetString());
+            return client;
+        }
+
+        using var thisPhone = await SignIn("sub-phones");
+        using var lostPhone = await SignIn("sub-phones");
+        using var otherAccount = await SignIn("sub-other");
+
+        using var anonymous = harness.Factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync("/api/v1/auth/logout-all", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await lostPhone.GetAsync("/api/v1/me")).StatusCode);
+
+        using var done = await thisPhone.PostAsync("/api/v1/auth/logout-all", null);
+        Assert.Equal(HttpStatusCode.NoContent, done.StatusCode);
+        Assert.Equal("no-store", done.Headers.CacheControl?.ToString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await thisPhone.GetAsync("/api/v1/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await lostPhone.GetAsync("/api/v1/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await otherAccount.GetAsync("/api/v1/me")).StatusCode);
+
+        // Signing in again starts a new session as usual; the old ones stay refused.
+        using var again = await SignIn("sub-phones");
+        Assert.Equal(HttpStatusCode.OK, (await again.GetAsync("/api/v1/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await lostPhone.GetAsync("/api/v1/me")).StatusCode);
+    }
+
+    [Fact]
     public async Task GA_03_handles_sliding_session_expiry_validation_logout_and_disabled_accounts()
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero));

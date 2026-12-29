@@ -206,7 +206,7 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   original account. Reinstalling or clearing app storage starts with a new local
   library. An explicitly selected manual backup can be restored as before. *(test)*
 
-- GA-13 **Sign out on all phones** (SEC-07; approved 2026-12-25, not built). Settings > Account
+- GA-13 **Sign out on all phones** (SEC-07; approved 2026-12-25, built 2026-12-29; needs a backend deploy before the app release that offers it). Settings > Account
   management has **Sign out on all phones** above the erase and deletion actions, with the line
   "Use this if you lost a phone." It asks once: "Every phone signed in to <email> is signed out,
   including this one. A phone that is offline is signed out when it next goes online. Food logs

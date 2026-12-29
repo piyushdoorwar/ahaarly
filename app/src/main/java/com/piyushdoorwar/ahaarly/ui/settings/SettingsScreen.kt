@@ -75,6 +75,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.ui.auth.DeletionRequestFeedback
+import com.piyushdoorwar.ahaarly.ui.auth.SignOutEverywhereFeedback
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
@@ -99,6 +100,8 @@ internal fun SettingsScreen(
     signingOut: Boolean,
     deletionRequest: DeletionRequestFeedback, onOpenDeletion: () -> Unit,
     onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
+    email: String, everywhere: SignOutEverywhereFeedback, onOpenEverywhere: () -> Unit,
+    onSignOutEverywhere: () -> Unit, onDismissEverywhere: () -> Unit,
     onBack: () -> Unit,
     onCredits: () -> Unit, onHealthConnect: () -> Unit, onPermissions: () -> Unit, onBackup: () -> Unit,
     onPrivacy: () -> Unit, onTerms: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
@@ -107,10 +110,13 @@ internal fun SettingsScreen(
     val credits by vm.credits.collectAsStateWithLifecycle()
     val preferences by vm.preferenceWrites.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
-    val accountActionBusy = signingOut || deletionRequest.busy
+    val accountActionBusy = signingOut || deletionRequest.busy || everywhere.busy
     val deletionOpener = remember { FocusRequester() }
     val deletionFocus = rememberModalFocusOwner()
     deletionFocus.RestoreWhenClosed(deletionRequest.dialogOpen || deletionRequest.busy)
+    val everywhereOpener = remember { FocusRequester() }
+    val everywhereFocus = rememberModalFocusOwner()
+    everywhereFocus.RestoreWhenClosed(everywhere.dialogOpen)
     SettingsPage("Settings", onBack, band = "Manage your app and connections") {
         item {
             Column(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.m),
@@ -202,6 +208,10 @@ internal fun SettingsScreen(
         }
         item {
             SettingsControlCard("Account management") {
+                // GA-13: for a lost phone, so it needs no other phone and asks once.
+                SettingsRow("Sign out on all phones", detail = "Use this if you lost a phone.", enabled = !accountActionBusy,
+                    modifier = Modifier.focusRequester(everywhereOpener),
+                    onClick = { everywhereFocus.capture(everywhereOpener); onOpenEverywhere() })
                 Text("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.",
                     color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { deletionFocus.capture(deletionOpener); onOpenDeletion() }, enabled = !accountActionBusy,
@@ -213,6 +223,33 @@ internal fun SettingsScreen(
         }
     }
     if (deletionRequest.dialogOpen) AccountDeletionDialog(deletionRequest, accountActionBusy, onRequestDeletion, onDismissDeletion)
+    if (everywhere.dialogOpen) SignOutEverywhereDialog(email, everywhere, onSignOutEverywhere, onDismissEverywhere)
+}
+
+/** GA-13: the consequences by name, then one confirmation; a failure stays here with Retry. */
+@Composable
+internal fun SignOutEverywhereDialog(email: String, state: SignOutEverywhereFeedback, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sign out on all phones?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                Text("Every phone signed in to $email is signed out, including this one. A phone that is offline is signed out when it next goes online. Food logs stay on each phone.")
+                if (state.busy) Text("Signing out…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                state.error?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !state.busy) {
+                Text(if (state.error != null) "Retry" else "Sign out everywhere", color = colors.danger)
+            }
+        },
+        dismissButton = {
+            val modifier = if (state.busy) Modifier else Modifier.focusRequester(rememberModalEntryFocus())
+            TextButton(onClick = onDismiss, enabled = !state.busy, modifier = modifier) { Text("Cancel") }
+        },
+    )
 }
 
 /** GA-06 / LK-21: keyboard entry is the safe action; dismissal never signs out. */

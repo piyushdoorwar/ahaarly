@@ -195,6 +195,21 @@ internal static class UserAuthEndpoints
             await database.SaveChangesAsync(cancellation);
             return Results.NoContent();
         });
+
+        // GA-13: every session of this account, this phone's included. One UPDATE, so all or none.
+        authenticated.MapPost("/auth/logout-all", async (
+            CatalogDb database,
+            TimeProvider time,
+            HttpContext http,
+            CancellationToken cancellation) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var userId = SessionAuthFilter.Require(http).User.Id;
+            var now = TruncateToMicroseconds(time.GetUtcNow());
+            await database.Sessions.Where(row => row.UserId == userId && row.RevokedAt == null)
+                .ExecuteUpdateAsync(update => update.SetProperty(row => row.RevokedAt, now), cancellation);
+            return Results.NoContent();
+        });
     }
 
     private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value) =>
