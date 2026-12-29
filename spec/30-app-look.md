@@ -802,7 +802,10 @@ My Foods
   its photo or lettered tile (LK-60, IC-07), name, serving and kcal, 56dp rows. On first
   open the visible rows fade in 20ms apart (at most eight). Choosing a food highlights its
   row, the sheet leaves (200ms, accelerate) and the proposal card grows in (LK-68). Search,
-  selection and focus rules stay as they are.
+  selection and focus rules stay as they are. When the keyboard opens for the search field,
+  the sheet rises to full height and the list ends above the keyboard, so matching foods are
+  visible while I type and I can scroll to the last one without closing it. Closing the
+  keyboard leaves the sheet at full height. *(test)*
 - LK-73 **Save to My Foods.** The bookmark glyph changes from outlined to filled (IC-01's
   fill 1, 150ms cross-fade), the confirm haptic plays, and a snackbar says "Saved to My
   Foods" with View. This is one of LK-63's moments.
