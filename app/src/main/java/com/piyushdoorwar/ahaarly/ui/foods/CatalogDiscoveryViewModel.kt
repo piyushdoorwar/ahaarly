@@ -9,6 +9,7 @@ import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryPage
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryRequest
 import com.piyushdoorwar.ahaarly.core.barcode.parsePackMeasure
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
+import com.piyushdoorwar.ahaarly.data.hasNetwork
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -101,11 +102,11 @@ internal class CatalogDiscoveryViewModel(app: Application) : AndroidViewModel(ap
                     401, 403 -> "Sign in again to search the catalog."
                     429 -> e.retryMessage()
                     BackendAuthClient.UPDATE_REQUIRED -> "Update Ahaarly to search the catalog."
-                    else -> "Catalog search unavailable. Try again."
+                    else -> CATALOG_SEARCH_FAILED
                 }
                 _state.update { it.copy(error = msg) }
             } catch (_: Exception) {
-                _state.update { it.copy(error = "Could not search the catalog. Check your connection and retry.") }
+                _state.update { it.copy(error = if (hasNetwork(getApplication())) CATALOG_SEARCH_FAILED else CATALOG_SEARCH_OFFLINE) }
             } finally {
                 _state.update { it.copy(busy = false) }
             }
@@ -137,10 +138,14 @@ internal class CatalogDiscoveryViewModel(app: Application) : AndroidViewModel(ap
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _state.update { it.copy(error = "Could not open the current product. It may have changed; search again.") }
+                _state.update { it.copy(error = "Couldn't open this product. It may have changed. Search again.") }
             } finally {
                 _state.update { it.copy(opening = null) }
             }
         }
     }
 }
+
+/** UC-27: the catalog search's error and offline states. */
+internal const val CATALOG_SEARCH_FAILED = "Couldn't search the catalog. Try again."
+internal const val CATALOG_SEARCH_OFFLINE = "No connection. Saved foods still work."

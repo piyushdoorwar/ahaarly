@@ -38,6 +38,20 @@ class CreditsLoadStateTest {
     }
 
     @Test
+    fun `UC-27 a remembered balance says when it was read, and an answer resets it`() {
+        val now = java.time.ZonedDateTime.parse("2026-12-29T18:00:00+05:30[Asia/Kolkata]")
+        fun at(text: String) = java.time.ZonedDateTime.parse(text).toInstant().toEpochMilli()
+        assertEquals("Last updated 14:05", lastUpdated(at("2026-12-29T14:05:00+05:30"), now))
+        assertEquals("Last updated 28 Dec, 23:50", lastUpdated(at("2026-12-28T23:50:00+05:30"), now))
+        assertEquals(null, lastUpdated(null, now))
+        val scope = com.piyushdoorwar.ahaarly.core.credits.CreditsCacheScope("account-a", "generation-1")
+        val remembered = CreditsLoadState().forScope(scope, summary, 5L)
+        assertEquals(5L, remembered.updatedAt)
+        assertEquals(5L, remembered.refreshing().failed("No").updatedAt)
+        assertEquals(9L, remembered.loaded(summary, 9L).forScope(scope, summary, 5L).updatedAt)
+    }
+
+    @Test
     fun `HA-15 refresh failure preserves the last summary and exposes retryable error`() {
         val failed = CreditsLoadState(summary = summary).refreshing().failed("Connection failed")
 

@@ -1,10 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.LoadingBlocks
+import com.piyushdoorwar.ahaarly.ui.components.LoadingRows
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -69,14 +70,12 @@ internal fun CreditsScreen(
         item {
             when {
                 state.summary == null -> Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
-                    SettingsStatusCard {
-                        Text(
-                            if (state.loading) "Loading credits…" else state.error ?: "Credits are unavailable.",
-                            color = if (state.error == null) colors.muted else colors.warning,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                        if (!state.loading) TextButton(onClick = vm::refreshCredits) { Text("Retry") }
+                    // UC-26, UC-27: rows while the first summary loads, then the reason with Retry.
+                    if (state.loading) LoadingBlocks("credits", LoadingRows, onRetry = vm::refreshCredits)
+                    else SettingsStatusCard {
+                        Text(state.error ?: creditsLoadError(null), color = colors.warning, style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        TextButton(onClick = vm::refreshCredits) { Text("Retry") }
                     }
                     PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
                 }
@@ -106,7 +105,10 @@ private fun CreditsSummaryContent(
                 Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             }
             if (state.error != null) {
-                Text(state.error, color = colors.warning, style = MaterialTheme.typography.bodyMedium)
+                // UC-27: the remembered balance says how old it is; offline that is all there is to say.
+                val updated = lastUpdated(state.updatedAt, java.time.ZonedDateTime.now())
+                updated?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
+                if (updated == null || com.piyushdoorwar.ahaarly.ui.components.rememberOnline()) Text(state.error, color = colors.warning, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Retry") }
             }
         }

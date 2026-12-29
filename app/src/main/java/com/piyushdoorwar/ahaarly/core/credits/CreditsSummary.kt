@@ -133,12 +133,16 @@ fun formatCreditAmount(microCredits: Long): String =
 data class CreditsCacheScope(val accountId: String, val generation: String)
 
 @Serializable
-data class RememberedCredits(val scope: CreditsCacheScope, val summary: CreditsSummary) {
+data class RememberedCredits(
+    val scope: CreditsCacheScope, val summary: CreditsSummary,
+    /** UC-27: when the server gave it, for "Last updated"; null in a copy saved by an older version. */
+    val savedAt: Long? = null,
+) {
     fun forScope(current: CreditsCacheScope?): CreditsSummary? =
         summary.takeIf { current == scope }
 
     companion object {
-        fun from(scope: CreditsCacheScope, summary: CreditsSummary) =
-            RememberedCredits(scope, summary.copy(recentRequests = emptyList()))
+        fun from(scope: CreditsCacheScope, summary: CreditsSummary, savedAt: Long? = null) =
+            RememberedCredits(scope, summary.copy(recentRequests = emptyList()), savedAt)
     }
 }

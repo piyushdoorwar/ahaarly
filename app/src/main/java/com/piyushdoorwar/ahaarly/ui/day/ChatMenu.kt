@@ -257,6 +257,10 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                     }
                 }
             }
+            // UC-27: nothing to show yet, on a phone with no chats.
+            if (search.isEmpty() && chats.isEmpty()) item {
+                Text("No chats yet. Your days appear here.", Modifier.padding(AhaarlySpacing.m), color = colors.muted)
+            }
             if (search.isNotEmpty()) {
                 items(hits, key = { it.message_id }) { hit ->
                     val from = (hit.excerpt.indexOf(search, ignoreCase = true) - 28).coerceAtLeast(0)

@@ -361,7 +361,7 @@ class MainActivity : ComponentActivity() {
                 )
                 val preferences by settings.settings.collectAsStateWithLifecycle()
                 val creditState by settings.credits.collectAsStateWithLifecycle()
-                val credits = creditState.forScope(preferences?.creditsScope, preferences?.cachedCredits)
+                val credits = creditState.forScope(preferences?.creditsScope, preferences?.cachedCredits, preferences?.cachedCreditsAt)
                 if (preferences?.account?.id != signedIn.account.id || preferences == null) {
                     Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
                     return

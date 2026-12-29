@@ -13,7 +13,7 @@ internal fun backupStatusText(status: DriveStatus, pending: PendingSyncChanges?,
     if (pending == null) return "Checking backup status…"
     if (pending.count == 1) return "1 change waiting to back up"
     if (pending.count > 1) return "${pending.count} changes waiting to back up"
-    val last = status.lastTime?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return "No backups yet"
+    val last = status.lastTime?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return "Not backed up yet"
     val minutes = Duration.between(last, now).toMinutes().coerceAtLeast(0)
     val hours = minutes / 60
     val days = hours / 24

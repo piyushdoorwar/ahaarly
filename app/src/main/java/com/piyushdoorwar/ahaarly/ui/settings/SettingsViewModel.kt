@@ -36,7 +36,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _credits = MutableStateFlow(CreditsLoadState())
     val credits = combine(settings, _credits) { prefs, state ->
-        state.forScope(prefs?.creditsScope, prefs?.cachedCredits)
+        state.forScope(prefs?.creditsScope, prefs?.cachedCredits, prefs?.cachedCreditsAt)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, CreditsLoadState())
     private val _voucherRedemption = MutableStateFlow(VoucherRedemptionState())
     val voucherRedemption = _voucherRedemption.asStateFlow()
@@ -114,7 +114,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 val scope = container.settings.prepareCreditsScope(account.id) ?: return@launch
                 val prefs = container.settings.values.first()
                 if (prefs.creditsScope != scope || requestId != creditsRefreshRequestId) return@launch
-                _credits.value = _credits.value.forScope(scope, prefs.cachedCredits).refreshing()
+                _credits.value = _credits.value.forScope(scope, prefs.cachedCredits, prefs.cachedCreditsAt).refreshing()
                 val session = container.sessions.useSaved()
                 sessionToken = session
                 if (session.isNullOrBlank()) {
@@ -125,7 +125,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val summary = container.authClient.fetchCreditsSummary(session)
                 if (requestId != creditsRefreshRequestId || container.settings.values.first().creditsScope != scope) return@launch
-                _credits.value = _credits.value.loaded(summary)
+                _credits.value = _credits.value.loaded(summary, System.currentTimeMillis())
                 try {
                     container.settings.rememberCredits(scope, summary)
                 } catch (e: CancellationException) {

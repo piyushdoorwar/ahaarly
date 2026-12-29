@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -34,6 +33,8 @@ import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryRequest
 import com.piyushdoorwar.ahaarly.core.insight.LabelInsightsV2
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.LoadingBlocks
+import com.piyushdoorwar.ahaarly.ui.components.LoadingRows
 import com.piyushdoorwar.ahaarly.ui.components.CatalogCompactInsights
 import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
@@ -88,8 +89,9 @@ internal fun CatalogDiscovery(
                 TextButton(onClick = { vm.submit(CatalogDiscoveryRequest(state.query.trim(), state.selected.sorted())) },
                     modifier = Modifier.heightIn(min = 48.dp), enabled = !state.busy && state.opening == null) { Text("Search catalog") }
                 if (state.busy || state.opening != null) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(if (state.busy) "Searching catalog…" else "Opening current product…", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
+                    // UC-26: rows where the results will stand; results already here stay, with one quiet line.
+                    if (state.busy && state.results.isEmpty()) LoadingBlocks("catalog results", LoadingRows)
+                    else Text(if (state.busy) "Searching catalog…" else "Opening current product…", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
                 }
                 val changed = state.request?.let { it.query != state.query.trim() || it.labelIds.toSet() != state.selected } == true
                 if (changed) Text("Showing previous search results. Search again to apply your changes.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning)
@@ -98,7 +100,7 @@ internal fun CatalogDiscovery(
                 if (!state.busy && state.page != null && state.results.isEmpty()) Text(
                     if (state.page?.nextOffset != null) "No matches in the batches checked so far. More products remain."
                     else if (state.incomplete > 0) "No verified matches. Some products could not be checked."
-                    else "No matching products.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
+                    else "No products match. Try the brand name, or scan the barcode.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
             }
             if (state.results.isNotEmpty()) item {
                 Text("${state.results.size} matching products loaded", Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall)
@@ -121,7 +123,7 @@ internal fun CatalogDiscovery(
                 val current = state.request
                 val unchanged = current != null && current.query == state.query.trim() && current.labelIds.toSet() == state.selected
                 if (state.error != null && unchanged && current != null)
-                    TextButton(onClick = { vm.submit(current) }, modifier = Modifier.heightIn(min = 48.dp), enabled = !state.busy && state.opening == null) { Text("Retry search") }
+                    TextButton(onClick = { vm.submit(current) }, modifier = Modifier.heightIn(min = 48.dp), enabled = !state.busy && state.opening == null) { Text("Retry") }
                 val next = state.page?.nextOffset
                 if (next != null && unchanged && current != null && state.error == null)
                     TextButton(onClick = { vm.submit(current.copy(offset = next)) }, modifier = Modifier.heightIn(min = 48.dp), enabled = !state.busy && state.opening == null) {

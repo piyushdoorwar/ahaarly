@@ -9,19 +9,30 @@ data class CreditsLoadState(
     val summary: CreditsSummary? = null,
     val error: String? = null,
     val scope: CreditsCacheScope? = null,
+    /** UC-27: when the shown summary came from the server. */
+    val updatedAt: Long? = null,
 ) {
-    fun forScope(current: CreditsCacheScope?, cached: CreditsSummary?): CreditsLoadState =
+    fun forScope(current: CreditsCacheScope?, cached: CreditsSummary?, cachedAt: Long? = null): CreditsLoadState =
         if (current == null) CreditsLoadState()
-        else if (current != scope) CreditsLoadState(summary = cached, scope = current)
-        else copy(summary = summary ?: cached)
+        else if (current != scope) CreditsLoadState(summary = cached, scope = current, updatedAt = cachedAt)
+        else if (summary == null) copy(summary = cached, updatedAt = cachedAt)
+        else this
 
     fun refreshing(): CreditsLoadState = copy(loading = true, error = null)
 
-    fun loaded(summary: CreditsSummary): CreditsLoadState =
-        CreditsLoadState(summary = summary, scope = scope)
+    fun loaded(summary: CreditsSummary, at: Long? = null): CreditsLoadState =
+        CreditsLoadState(summary = summary, scope = scope, updatedAt = at)
 
     fun failed(message: String): CreditsLoadState =
         copy(loading = false, error = message)
+}
+
+/** UC-27: "Last updated 14:05", with the day when it was not today; null when the time is unknown. */
+internal fun lastUpdated(at: Long?, now: java.time.ZonedDateTime): String? {
+    val time = java.time.Instant.ofEpochMilli(at ?: return null).atZone(now.zone)
+    val clock = time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+    return if (time.toLocalDate() == now.toLocalDate()) "Last updated $clock"
+        else "Last updated ${time.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH))}, $clock"
 }
 
 internal fun creditsLoadError(statusCode: Int?): String =

@@ -77,6 +77,18 @@ const Ahaarly = (() => {
     const reason = count >= MAX_ATTACHMENTS ? `Maximum ${MAX_ATTACHMENTS} photos per message. Remove a photo to add another.` : "";
     return {reason, canAddPhoto: enabled && !reason, canOpen: enabled && (!reason || hasBarcode)};
   }
+  /** UC-26: still blocks where the rows will stand, drawn after a quiet 400 ms. */
+  const loadingRows = page => node("loadingBlocks", { page, heights: [72, 72, 72] });
+  const CATALOG_HITS = [{ name: "Vegetable upma mix", brand: "Example Foods", quantity: "200 g" }, { name: "Oat upma mix", brand: "Example Foods", quantity: "400 g" }];
+  // UC-27: catalog search, one fixture for each of its states.
+  const catalogSearch = (ui, draft) => {
+    const asked = draft.asked, hits = asked === undefined ? [] : CATALOG_HITS.filter(h => h.name.toLowerCase().includes(asked.trim().toLowerCase()));
+    return asked === undefined ? null : ui.mode === "loading" ? loadingRows("catalog results")
+      : ui.mode === "offline" ? t("No connection. Saved foods still work.", "bodyMedium", "warning")
+      : ui.mode === "catalog-unavailable" ? col(t("Couldn't search the catalog. Try again.", "bodyMedium", "warning"), button("Retry", ["form", "asked", asked], "text"))
+      : hits.length ? hits.map(h => card(t(h.name, "title"), t(h.brand + " · " + h.quantity, "bodyMedium", "muted")))
+      : t("No products match. Try the brand name, or scan the barcode.", "bodyMedium", "muted");
+  };
   // UC-28: said once above a composer, two seconds after the connection went.
   const OFFLINE_LINE = "No connection. Plain entries, saved foods and drinks still work.", OFFLINE_AFTER_MS = 2000;
   const offlineLine = ui => ui.offlineShown && ui.mode === "offline" ? [row("estimate-note offline-line", glyph("info"), t(OFFLINE_LINE, "label", "muted"))] : [];
@@ -1631,6 +1643,7 @@ const Ahaarly = (() => {
             row("", button("Check save", open("foodSaveRecovery"), "text"), button("Discard review", open("discardFoodSaveRecovery"), "danger"))),
           s.foodSession && card(t("Unfinished food", "title"), t(s.foodSession.draft?.name || "A food you were adding with AI", "bodyMedium", "muted"),
             row("", button("Resume", ["resumeFoodChat"], "text"), button("Discard", open("discardFoodSession"), "danger"))),
+          button("Discover catalog", open("discoverCatalog"), "text"),
           node("filter", { key: "query" }, [
             foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }),sx)) : search ? t("No saved food matches \u201c" + (ui.query || "").trim() + "\u201d. Tap + to add it.", "bodyMedium", "muted")
               : node("emptyState", { kind: "my-foods", text: "No saved foods yet. Tap + to add one." })
@@ -1715,7 +1728,11 @@ const Ahaarly = (() => {
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
       case "credits": { const summary = visibleCredits(ui); const buy = canBuy(ui);
         const pending = B.pendingRows(summary, B.config(summary).packs); return screen("Credits", [
-        statusCard(statusHeading("Available balance", summary ? Math.max(0, Math.floor(summary.balanceMicro / 1e6)) + " credits" : "Not loaded"),
+        // UC-26, UC-27: rows while the first summary loads, the reason with Retry, or the remembered balance and its age.
+        ui.mode === "loading" ? loadingRows("credits") : ui.mode === "credits-unknown" ?
+          statusCard(t("Couldn't load credits. Check your connection and retry.", "bodyMedium", "warning"), button("Retry", ["retryCredits"], "text"))
+        : ui.mode === "offline" ? statusCard(statusHeading("Available balance", "125 credits"), t("Last updated 14:05", "bodyMedium", "muted"), button("Retry", ["retryCredits"], "text"))
+        : statusCard(statusHeading("Available balance", summary ? Math.max(0, Math.floor(summary.balanceMicro / 1e6)) + " credits" : "Not loaded"),
           // BL-22: debt from a refund (or HA-33) is one line in the balance card, in both builds.
           B.debtLine(summary?.debtMicro) && t(B.debtLine(summary.debtMicro), "bodyMedium", "muted")),
         // BL-11: in the play build, while packs are offered, Buy credits sits directly below the balance card.
@@ -1952,7 +1969,7 @@ const Ahaarly = (() => {
           section("What goes", t(goes[0].toUpperCase() + goes.slice(1) + "."),
             lost > 0 && t(lost === 1 ? "1 entry is not in Health Connect and will be lost." : lost + " entries are not in Health Connect and will be lost.", "bodyMedium", "warning")),
           section("What stays", t("Your Ahaarly account and credits, records in Health Connect, and backups in Google Drive.")),
-          section("Last backup", t(s.drive ? s.driveFiles.length || ui.backupChecked ? "Backed up " + (ui.backupChecked ? "just now" : "2 hours ago") : "No backups yet" : "Google Drive backup is off.", "bodyMedium", "muted"),
+          section("Last backup", t(s.drive ? s.driveFiles.length || ui.backupChecked ? "Backed up " + (ui.backupChecked ? "just now" : "2 hours ago") : "Not backed up yet" : "Google Drive backup is off.", "bodyMedium", "muted"),
             ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
               : button(s.drive ? "Back up now" : "Export a file", ui.busy ? null : [s.drive ? "backupDrive" : "exportBackup"], "text")),
           t("This phone is signed out and Ahaarly closes. Open it again to start as new.", "bodyMedium", "muted"),
@@ -2153,6 +2170,9 @@ const Ahaarly = (() => {
         ], "sheet");
       }
       // LK-100: + offers both ways to add; Barcode keeps its own header button.
+      case "discoverCatalog": return modal("Discover catalog", [t("Search approved products.", "bodyMedium", "muted"),
+        field("Product, brand or barcode", "query", draft.query || "", "text"), button("Search catalog", ["form", "asked", draft.query || ""], "text"),
+        catalogSearch(ui, draft)], "sheet");
       case "addFoodOptions": return modal("Add food", [
         sheetAction("Describe with AI", ["draftFood"], "chat"),
         sheetAction("Enter manually", open("foodEditor", { manual: true }, true), "edit")

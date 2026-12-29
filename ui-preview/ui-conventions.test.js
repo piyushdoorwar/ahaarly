@@ -13,6 +13,25 @@ test("UC-31 one reader for every amount, and whole numbers for targets", () => {
   assert.match(reason("8000.5"), /whole-number step target/);
 });
 
+const flat = n => Array.isArray(n) ? n.flatMap(flat) : n && typeof n === "object" ? [n, ...flat(n.children)] : [];
+const view = (page, mode, extra = {}) => ({ page, mode, data: {}, fields: {}, photos: [], composer: "", ...extra });
+const words = n => flat(n).map(x => x.text || x.label || "").join(" | ");
+test("UC-26 UC-27 credits: rows, the reason with Retry, or the remembered balance with its age", () => {
+  const credits = mode => V.page(V.seed(), view("credits", mode));
+  assert.ok(flat(credits("loading")).some(n => n.type === "loadingBlocks" && n.heights.length === 3));
+  assert.match(words(credits("credits-unknown")), /Couldn't load credits\. Check your connection and retry\..*Retry/);
+  assert.match(words(credits("offline")), /125 credits.*Last updated 14:05/);
+  assert.match(words(credits("credits-none")), /0 credits.*Redeem voucher/);
+});
+test("UC-27 catalog search: rows, no match, failure and offline", () => {
+  const search = (mode, asked) => V.overlay(V.seed(), view("foods", mode, { modal: { id: "discoverCatalog", data: {}, draft: { asked } } }));
+  assert.ok(flat(search("loading", "oat")).some(n => n.type === "loadingBlocks"));
+  assert.match(words(search("working", "oat")), /Oat upma mix/);
+  assert.match(words(search("working", "zzz")), /No products match\. Try the brand name, or scan the barcode\./);
+  assert.match(words(search("catalog-unavailable", "oat")), /Couldn't search the catalog\. Try again\..*Retry/);
+  assert.match(words(search("offline", "oat")), /No connection\. Saved foods still work\./);
+});
+
 test("UC-25 a dialog asks one question: forms, lists and item actions are sheets", () => {
   const source = require("node:fs").readFileSync(require.resolve("./views.js"), "utf8");
   assert.ok(!source.includes('"context"'), "no floating menu");

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.barcode
 
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
+import com.piyushdoorwar.ahaarly.ui.components.SlowLoading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -132,6 +133,7 @@ internal fun BarcodeLookup(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 if (state.lookingUp || state.searching) {
                     LinearProgressIndicator()
+                    SlowLoading("Cancel", dismissAndReset)
                 } else {
                     val entryFocus = rememberModalEntryFocus()
                     val focusSearch = state.returnToSearch && state.missing && updateRequired == null && onSeedMiss == null && code != null && recheck == null

@@ -245,7 +245,7 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   "Restore from Drive" and "Sync existing drinks" are sheets too. Pulling a sheet down while its
   work runs brings it back up. *(test: no dialog in `ui/` holds more than one text field;
   no floating menu except a form dropdown)*
-- UC-26 **Loading keeps the shape of the page.**
+- UC-26 **Loading keeps the shape of the page** (built 2026-12-29).
   - Up to 400 ms: show nothing new (LK-19 still answers the tap).
   - After 400 ms with nothing to show: placeholder blocks in `surfaceRaised`, the size and place
     of the real rows (three rows for a list), still, with no shimmer. TalkBack hears "Loading
@@ -259,7 +259,7 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   [progress indicators](https://www.nngroup.com/articles/progress-indicators/): none under a
   second, placeholders for a whole page, a percentage past ten.) *(test: the four time
   windows; content is never replaced by a placeholder)*
-- UC-27 **Every screen has its five states written down**: loading, empty, content, error and
+- UC-27 **Every screen has its five states written down** (built 2026-12-29): loading, empty, content, error and
   offline. Local means the phone already has the data, so there is no loading or offline state.
 
   | Screen | Loading | Empty | Error | Offline |

@@ -179,7 +179,7 @@ fun BackupScreen(
                         } else {
                             if (!backingUp) Text(current?.lastTime?.let { time ->
                                 "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, current.lastSize)}"
-                            } ?: "No backups yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                            } ?: "Not backed up yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                             current?.error?.let { Text(it, color = colors.warning) }
                             current?.overdueSince(now)?.let { since ->
                                 val date = since.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))

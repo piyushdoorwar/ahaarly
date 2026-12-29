@@ -28,7 +28,7 @@ class BackupStatusTextTest {
         assertEquals("Backup is up to date · Backed up just now", backupDriveSummary(status, clean, now))
         assertEquals("1 change waiting to back up", backupDriveSummary(status, PendingSyncChanges(1, 100, 100), now))
         assertEquals("Checking backup status…", backupDriveSummary(status, null, now))
-        assertEquals("No backups yet", backupDriveSummary(status.copy(lastTime = "invalid"), clean, now))
+        assertEquals("Not backed up yet", backupDriveSummary(status.copy(lastTime = "invalid"), clean, now))
         assertEquals("Drive is full.", backupDriveSummary(status.copy(error = "Drive is full."), clean, now))
     }
 

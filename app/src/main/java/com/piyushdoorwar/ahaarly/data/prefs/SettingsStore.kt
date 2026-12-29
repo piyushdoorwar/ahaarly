@@ -33,7 +33,6 @@ import com.piyushdoorwar.ahaarly.data.backup.BackupProfile
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 private val Context.settingsStore by preferencesDataStore(
@@ -55,6 +54,8 @@ data class Settings(
     val accountCheckedAt: Long? = null,
     val creditsScope: CreditsCacheScope? = null,
     val cachedCredits: CreditsSummary? = null,
+    /** UC-27: when [cachedCredits] was read from the server. */
+    val cachedCreditsAt: Long? = null,
     val waitlist: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt? = null,
     val profileSyncVersion: String? = null,
     val diagnosticsEnabled: Boolean = true,
@@ -195,7 +196,7 @@ class SettingsStore(private val context: Context) {
     suspend fun rememberCredits(scope: CreditsCacheScope, summary: CreditsSummary): Boolean {
         val prefs = context.settingsStore.edit {
             if (scopeIn(it) == scope) {
-                it[creditsCache] = Json.encodeToString(RememberedCredits.from(scope, summary))
+                it[creditsCache] = Json.encodeToString(RememberedCredits.from(scope, summary, System.currentTimeMillis()))
             }
         }
         return scopeIn(prefs) == scope
@@ -225,6 +226,7 @@ class SettingsStore(private val context: Context) {
             cachedCredits = it[creditsCache]?.let { raw ->
                 runCatching { Json.decodeFromString<RememberedCredits>(raw).forScope(scopeIn(it)) }.getOrNull()
             },
+            cachedCreditsAt = it[creditsCache]?.let { raw -> runCatching { Json.decodeFromString<RememberedCredits>(raw).savedAt }.getOrNull() },
             deletionCheckRequired = it[deletionCheckRequired] ?: false,
             waitlist = it[waitlistReceipt]?.let { value -> runCatching {
                 Json.decodeFromString<com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt>(value).takeIf { receipt -> receipt.valid() }

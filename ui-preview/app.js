@@ -3121,6 +3121,9 @@ function dispatch(action) {
     case "restartAuthFixture": if(ui.authFixture==="deleted"){delete ui.authFixture;ui.error="";ui.termsGate=V.termsGate({...state,previewTermsVersion:null});open("termsAcceptance");}break;
     case "confirmRebindFixture": if(ui.authFixture==="rebind"){delete ui.authFixture;finishPreviewSignIn();}break;
     case "open": open(a, b, replace); break;
+    case "retryCredits":
+      if (["credits-unknown", "offline"].includes(ui.mode)) notify("Couldn't load credits. Check your connection and retry.");
+      break;
     case "openChatOptions":
       ui.chatActionId = a.id;
       open("chatOptions", a);
