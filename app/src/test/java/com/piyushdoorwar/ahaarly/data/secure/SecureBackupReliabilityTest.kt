@@ -254,4 +254,56 @@ class SecureBackupReliabilityTest {
             file.delete(); db.close(); session.clear()
         }
     }
+
+    @Test fun `BK-31 a restore can be undone, without photos, and only the last one`() = runBlocking {
+        val settings = SettingsStore(context)
+        val photos = PhotoStore(context)
+        val db = Room.inMemoryDatabaseBuilder(context, AhaarlyDatabase::class.java).build()
+        db.openHelper.writableDatabase.execSQL("INSERT INTO sync_clock (id, last_change) VALUES (1, 0)")
+        val dao = db.dayDao()
+        val date = "2026-12-10"
+        val path = "$date/${UUID.randomUUID()}.jpg"
+        val file = File.createTempFile("undo-", ".json", context.cacheDir)
+        val chat = Conversation("undo-chat", date, 1, 2, "Invented chat")
+        val message = ChatMessage("undo-message", date, "user", "Invented lunch", api_content = "[]", created_at = 1,
+            chat_id = chat.id, image_paths = Json.encodeToString(listOf(path)))
+        fun food(id: String) = FoodEntry(id, date, 1, 0, "lunch", "Invented $id", null, 100.0, "g", 100.0, 5.0, 11.0, 4.0, null, "{}",
+            "high", null, proposal_message_id = null, status = "synced", hc_record_id = "hc-$id", hc_version = 2, created_at = 1, updated_at = 2)
+        val backup = BackupRepository(context, db, settings, photos)
+        try {
+            backup.clearUndo()
+            photos.file(path).also { it.parentFile?.mkdirs() }.writeText("an invented photo")
+            dao.insertConversation(chat); dao.insert(message)
+            dao.insertEntries(listOf(food("before")))
+            assertNull(backup.undoableRestore())
+            // The other phone's backup, without the photo.
+            photos.file(path).delete()
+            backup.export(file)
+            file.writeText(file.readText().replace("before", "after"))
+            photos.file(path).writeText("an invented photo")
+
+            // A copy that no restore used leaves nothing to undo.
+            assertTrue(backup.prepareUndo())
+            backup.abandonUndo()
+            assertNull(backup.undoableRestore())
+
+            assertTrue(backup.prepareUndo())
+            backup.restore(backup.inspect(file))
+            assertEquals(listOf("after"), db.backupDao().entries().map { it.id })
+            assertNotNull(backup.undoableRestore())
+
+            // Undoing works like any restore, so it can itself be undone.
+            val copy = backup.inspectUndo()
+            assertTrue(copy.data.images.isEmpty())
+            assertTrue(backup.prepareUndo())
+            backup.restore(copy)
+            assertEquals(listOf(food("before")), db.backupDao().entries())
+            assertEquals(listOf("undo-message"), db.backupDao().messages().map { it.id })
+            assertEquals(listOf("after"), backup.inspectUndo().also { backup.discard(it) }.data.entries.map { it.id })
+
+            // One that wrote no copy leaves no undo, rather than an older one.
+            backup.restore(backup.inspect(file))
+            assertNull(backup.undoableRestore())
+        } finally { backup.clearUndo(); file.delete(); db.close() }
+    }
 }

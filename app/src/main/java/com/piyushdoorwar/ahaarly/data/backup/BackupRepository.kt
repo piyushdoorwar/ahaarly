@@ -73,6 +73,28 @@ internal class BackupRepository(
     private val backup = database.backupDao()
     private val day = database.dayDao()
     private val operation = Mutex()
+    internal val undo = RestoreUndoFile(File(context.noBackupFilesDir, "restore-undo"))
+
+    /** BK-31: before a restore. False when this phone holds nothing to bring back. */
+    suspend fun prepareUndo(): Boolean = withContext(Dispatchers.IO) {
+        undo.abandon()
+        if (!hasDataToExport()) return@withContext false
+        try {
+            val target = undo.next()
+            write(target::outputStream, withPhotos = false)
+            true
+        } catch (e: Throwable) {
+            undo.abandon()
+            throw e
+        }
+    }
+
+    /** BK-31: when the last restore ran, while it can still be undone. */
+    suspend fun undoableRestore(): java.time.Instant? = withContext(Dispatchers.IO) { undo.current()?.second }
+    suspend fun inspectUndo(): BackupPreview = inspect(withContext(Dispatchers.IO) { undo.current()?.first }
+        ?: throw InvalidBackup("The copy from before the restore is no longer on this phone."))
+    suspend fun abandonUndo() = withContext(Dispatchers.IO) { undo.abandon() }
+    suspend fun clearUndo() = withContext(Dispatchers.IO) { undo.clear() }
 
     /** QR-02: a half-written backup must not look like a good one. */
     suspend fun export(uri: Uri) = writePickedDocument(context, uri) { open -> write(open) }
@@ -87,16 +109,17 @@ internal class BackupRepository(
 
     suspend fun hasDataToExport() = backup.hasDataToExport()
 
-    private suspend fun write(outputStream: () -> OutputStream, digest: MessageDigest? = null) = withContext(Dispatchers.IO) {
+    private suspend fun write(outputStream: () -> OutputStream, digest: MessageDigest? = null,
+        withPhotos: Boolean = true) = withContext(Dispatchers.IO) {
         operation.withLock {
             photos.keepRetainedPhotos {
                 val preferences = settings.values.first()
                 val plan = com.piyushdoorwar.ahaarly.data.prefs.FixedMealPlanStore(context).current()
                 val snapshot = database.withTransaction {
                     val messages = backup.messages()
-                    val images = messages.asSequence().flatMap { it.imagePaths().asSequence() }.distinct()
+                    val images = if (!withPhotos) mutableMapOf<String, File>() else messages.asSequence().flatMap { it.imagePaths().asSequence() }.distinct()
                         .filter(::isChatImagePath).map { it to photos.file(it) }.filter { it.second.isFile }.toMap().toMutableMap()
-                    preferences.profilePhoto?.let(photos::profilePhoto)?.takeIf(File::isFile)?.let {
+                    preferences.profilePhoto?.takeIf { withPhotos }?.let(photos::profilePhoto)?.takeIf(File::isFile)?.let {
                         images[BackupCodec.PROFILE_IMAGE] = it
                     }
                     BackupSnapshot(backup.entries(), backup.conversations(), messages, day.foods(),
@@ -236,12 +259,16 @@ internal class BackupRepository(
                         backup.insertRestore(PendingBackupRestore(data = Json.encodeToString(restore)))
                     }
                 }
+                runCatching { undo.commit() }
             }
         }
     }
 
     suspend fun recover(): Boolean = withContext(Dispatchers.IO + NonCancellable) {
-        operation.withLock { photos.keepRetainedPhotos { applyPendingRestore() } }
+        operation.withLock { photos.keepRetainedPhotos {
+            // BK-31: a restore finished here after an interruption keeps the copy it wrote.
+            applyPendingRestore().also { restored -> runCatching { if (restored) undo.commit() else undo.abandon() } }
+        } }
     }
     suspend fun hasPendingRestore() = backup.pendingRestore() != null
 

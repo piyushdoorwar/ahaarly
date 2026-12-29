@@ -26,7 +26,7 @@ class MessageBarTest {
             "day/ChatMenu.kt" to "your next Drive backup. It can't be undone.",
             "plan/MealPlanScreen.kt" to "Food you already logged stays. It can't be undone.",
             "settings/UsageScreen.kt" to "stay as they are. It can't be undone.",
-            "settings/BackupScreen.kt" to "with the contents of the backup. It can't be undone.",
+            "settings/BackupViewModel.kt" to "for 7 days in Settings > Backup, without photos.",
             "settings/BackupScreen.kt" to "copies from Google Drive. It can't be undone.",
             "day/ChatActionCard.kt" to "removes the entry from the food log and Health Connect.",
             "dashboard/DrinkLogScreen.kt" to "removes the drink from the drink log and Health Connect.",

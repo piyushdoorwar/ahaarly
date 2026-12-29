@@ -120,6 +120,9 @@ fun BackupScreen(
     val driveOpener = remember(account.id) { FocusRequester() }
     val fileOpener = remember(account.id) { FocusRequester() }
     val restoreOpener = remember(account.id) { FocusRequester() }
+    val undoOpener = remember(account.id) { FocusRequester() }
+    val undoable by vm.undoable.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshUndo() }
     val exportOpener = remember(account.id) { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
     modalFocus.RestoreWhenClosed(driveOptions || fileOptions || driveAction != null || driveFiles != null ||
@@ -232,6 +235,12 @@ fun BackupScreen(
                     detail = "Save a copy of your data", icon = AppIcons.backup, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(exportOpener))
                 AppNavigationRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                     detail = "Restore from a file", icon = AppIcons.backup, enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
+                // BK-31: offered for 7 days after a restore.
+                undoable?.let { made ->
+                    AppNavigationRow("Undo last restore", onClick = { modalFocus.capture(undoOpener, exportOpener); vm.inspectUndo() },
+                        detail = "Go back to your data from before ${restoreTime(made)}", icon = AppIcons.backup,
+                        enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(undoOpener))
+                }
                 if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -328,7 +337,7 @@ fun BackupScreen(
             }, confirmButton = { BackupDialogCancel(vm::hideDriveBackups, enabled = !state.busy) })
     }
     state.counts?.let { counts ->
-        AlertDialog(onDismissRequest = { if (!state.busy) vm.cancelImport() }, title = { Text("Replace local data?") },
+        AlertDialog(onDismissRequest = { if (!state.busy) vm.cancelImport() }, title = { Text(if (state.undoing != null) "Undo last restore?" else "Replace local data?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text(stringResource(R.string.backup_counts,
@@ -336,7 +345,8 @@ fun BackupScreen(
                         pluralStringResource(R.plurals.backup_days, counts.days, counts.days),
                         pluralStringResource(R.plurals.backup_saved_foods, counts.foods, counts.foods),
                         pluralStringResource(R.plurals.backup_chats, counts.chats, counts.chats)))
-                    Text("This replaces the data currently on this device with the contents of the backup. It can't be undone.")
+                    Text(restoreQuestion(state, state.undoing?.let(::restoreTime)))
+                    if (state.noUndo) Text(NO_UNDO, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     if (state.olderDrivePoint) Text("Later changes in Drive will stay there but this phone will not show them. Back up from this phone from now on?", color = colors.warning)
                     val missing = counts.missingLogEntries
                     if (missing > 0) {
@@ -364,11 +374,16 @@ fun BackupScreen(
                 TextButton(onClick = { if (restoreReason == null) vm.restore(onRestored) },
                     enabled = restoreReason == null,
                     modifier = Modifier.semantics { restoreReason?.let { stateDescription = it } }) {
-                    Text(if (state.busy && !state.exportingFirst) "Restoring…" else if (state.failed) "Review and retry" else "Replace and restore", color = colors.danger)
+                    Text(if (state.busy && !state.exportingFirst) "Restoring…" else if (state.failed) "Review and retry" else if (state.noUndo) "Go on without undo"
+                        else if (state.undoing != null) "Undo restore" else "Replace and restore", color = colors.danger)
                 }
             },
             dismissButton = { BackupDialogCancel(vm::cancelImport, enabled = !state.busy) })
     }
+}
+
+private fun restoreTime(at: Instant): String = at.atZone(ZoneId.systemDefault()).let {
+    it.format(DateTimeFormatter.ofPattern("EEE, d MMM")) + ", " + it.toLocalTime().format(com.piyushdoorwar.ahaarly.ui.components.AppClock.format)
 }
 
 /** LK-21: stage keyboard focus on the safe, non-destructive action in the modal window. */

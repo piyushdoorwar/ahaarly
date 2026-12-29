@@ -1933,7 +1933,9 @@ const Ahaarly = (() => {
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
         section("Backup files", s.drive && link("Restore from Drive","Replace this phone's data with a Drive backup",ui.busy?null:open("driveList"),"","backup"),
           link("Export backup file","Save a copy of your data",ui.busy?null:["exportBackup"],"","backup"),
-          link("Import backup file","Restore from a file",ui.busy?null:open("importBackup"),"","backup"))
+          link("Import backup file","Restore from a file",ui.busy?null:open("importBackup"),"","backup"),
+          // BK-31: offered for 7 days after a restore.
+          undoableRestore(s) && link("Undo last restore","Go back to your data from before "+restoreTime(undoableRestore(s).at),ui.busy?null:["undoRestore"],"","backup"))
       ], {...opts,className:"settings-subpage"});
       case "usage": {
         // UL-09: credits only, never model names or tokens.
@@ -2632,20 +2634,24 @@ const Ahaarly = (() => {
           const ids = new Set(copy[key].map(entry => entry.id));
           return total + s[key].filter(entry => !ids.has(entry.id)).length;
         }, 0);
-        return modal(damaged ? "Restore this backup?" : "Replace local data?", [
+        const undoing = ui.restoreUndoing, keepable = hasDataToKeep(s);
+        return modal(damaged ? "Restore this backup?" : undoing ? "Undo last restore?" : "Replace local data?", [
           t(number(entries.length) + (entries.length === 1 ? " entry" : " entries") + " across " +
             [count(days.size, "day"), count(copy.foods.length, "saved food"), count(copy.chats.length, "chat")].join(", ") + "."),
           t(damaged ? "The data that can't be opened is kept on this phone for 30 days, then deleted."
-            : "This replaces the data currently on this device with the contents of the backup. It can't be undone."),
+            : [undoing ? "This replaces the data currently on this device with your data from before the restore on " + restoreTime(undoing) + ". Photos don't come back."
+              : "This replaces the data currently on this device with the contents of the backup.",
+              !keepable ? "" : ui.restoreNoUndo ? "It can't be undone." : "You can undo it for 7 days in Settings > Backup, without photos."].filter(Boolean).join(" ")),
+          ui.restoreNoUndo && t("Couldn't keep a copy of your current data, so there will be no undo. Free some space, or go on without it.", "bodyMedium", "warning"),
           !damaged && t(missing === 1 ? "1 local entry is missing from this backup and will be removed from your Ahaarly log."
             : missing ? number(missing) + " local entries are missing from this backup and will be removed from your Ahaarly log."
               : "All current log entries are included in this backup.", "bodyMedium", missing ? "warning" : "muted"),
           t("Records already saved to Health Connect stay there."),
-          !damaged && (s.foodLog.length || s.drinks.length || s.foods.length || s.chats.some(chat => chat.messages.length))
+          !damaged && keepable
             && button("Export current data first", ui.busy ? null : ["exportBeforeRestore"], "text"),
           ui.exportNote && t(ui.exportNote, "bodyMedium", "muted"),
           reason && t(reason, "bodyMedium", "muted"),
-          row("end", cancel(), {...button(damaged ? "Restore" : "Replace and restore", reason ? null : ["restore"], "danger"), disabledReason: reason})
+          row("end", cancel(), {...button(damaged ? "Restore" : ui.restoreNoUndo ? "Go on without undo" : undoing ? "Undo restore" : "Replace and restore", reason ? null : ["restore"], "danger"), disabledReason: reason})
         ]);
       }
       case "removeHealthRecord": {
@@ -2789,6 +2795,10 @@ const Ahaarly = (() => {
     return {reason, field};
   }
   // BK-05a / LK-27: use the same gate for the reviewed backup's controls and dispatch.
+  // BK-30, BK-31: a phone with nothing on it has nothing to export or bring back.
+  const hasDataToKeep = s => Boolean(s.foodLog.length || s.drinks.length || s.foods.length || s.chats.some(chat => chat.messages.length));
+  const undoableRestore = (s, now = Date.now()) => s.undoRestore && now >= s.undoRestore.at && now - s.undoRestore.at < 7 * 864e5 ? s.undoRestore : null;
+  const restoreTime = at => { const time = new Date(at); return time.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + ", " + time.toTimeString().slice(0, 5); };
   function restoreBlockReason(ui) {
     if (ui.busy) return "Wait for the backup operation to finish.";
     if (ui.mode === "restore-blocked") return "Wait for the current chat or save to finish before restoring.";
@@ -2806,7 +2816,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, REMOVAL_MILLIS, undoDeletedFood, changeFoodBarcode, removeFoodBarcode, number, chatStatus, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, hasDataToKeep, undoableRestore, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, REMOVAL_MILLIS, undoDeletedFood, changeFoodBarcode, removeFoodBarcode, number, chatStatus, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

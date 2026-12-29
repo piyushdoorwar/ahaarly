@@ -373,7 +373,7 @@ private fun BackupStep(progress: OnboardingProgress, account: SignedInAccount, v
         actions = {
             when {
                 counts != null -> {
-                    Primary("Replace with this backup", enabled = !state.busy) {
+                    Primary(if (state.noUndo) "Go on without undo" else "Replace with this backup", enabled = !state.busy) {
                         backup.restore { vm.markBackup(BackupResult.RESTORED); onRestored() }
                     }
                     // BK-30: setup can be run again on a phone that already has data.
@@ -403,7 +403,8 @@ private fun BackupStep(progress: OnboardingProgress, account: SignedInAccount, v
         if (counts != null) {
             InfoRow(AppIcons.backup, "Backup found",
                 "${counts.entries} entries, ${counts.days} days, ${counts.foods} saved foods, ${counts.chats} chats", "", null)
-            Hint("Restoring replaces this phone's data with this backup.")
+            Hint(com.piyushdoorwar.ahaarly.ui.settings.restoreQuestion(state, null))
+            if (state.noUndo) StatusLine(com.piyushdoorwar.ahaarly.ui.settings.NO_UNDO, warning = true)
         } else if (found) {
             InfoRow(AppIcons.backup, "Backup found", "Restore it to this phone, or start fresh. " +
                 "Starting fresh keeps the backup in Drive.", "", null)

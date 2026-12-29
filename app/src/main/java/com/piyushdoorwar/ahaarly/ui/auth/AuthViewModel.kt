@@ -339,6 +339,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                         submit = { container.authClient.requestDeletion(session) },
                     )) {
                         is DeletionSubmission.Accepted -> {
+                            runCatching { container.backup.clearUndo() } // BK-31
                             clearLocalSession(null)
                             _state.value = AuthGateState.SignedOut(deletion = DeletionNotice(
                                 error = "deletion_pending", reference = result.receipt.reference,

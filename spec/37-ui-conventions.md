@@ -226,7 +226,8 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   | Discard an estimate; remove a plan item or a barcode link | No | Undo (LK-101, LK-91, MF-23) |
   | Leave typed work unsaved | Yes: Keep editing or Discard (NB-05) | Nothing |
   | Delete a chat or a photo; clear the plan or the usage log | Yes, with "can't be undone" | Nothing |
-  | Restore, delete Drive backups, erase this phone, delete the account | Yes, naming what goes, with "can't be undone" | Nothing |
+  | Restore a backup | Yes, naming what goes and that it can be undone for 7 days | Undo last restore in Settings > Backup (BK-31) |
+  | Delete Drive backups, erase this phone, delete the account | Yes, naming what goes, with "can't be undone" | Nothing |
 
   A new action finds its row here before it is built. *(test: the table is checked by one test
   per row in the area that owns it)*

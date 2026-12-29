@@ -58,7 +58,7 @@ flowchart TB
     subgraph Device["Android · local-first trust boundary"]
         UI["Compose UI · chat, My Foods, dashboard, meal planner"]
         Core["Kotlin skills · OCR / barcode, local chat proposals, tool validation and review"]
-        Data["Room · private log, chats, foods, plans / preferences, usage · damaged database kept aside 30 days after a restore (QR-03)"]
+        Data["Room · private log, chats, foods, plans / preferences, usage · damaged database kept aside 30 days after a restore (QR-03) · copy from before a restore kept 7 days (BK-31)"]
         Keys["DataStore · Tink / Android Keystore · scoped credits display cache"]
         Sync["WorkManager · incremental Drive backup · local water reminder check (DH-30)"]
         UI <--> Core
@@ -194,6 +194,11 @@ flowchart TB
 upgrade step fails, the app leaves the file as it is and shows a recovery screen. A restore from Drive or a
 file is built in a second database; only when it is complete does the damaged file move to app-private
 storage that Android backup never copies, where it is deleted after 30 days.
+
+**Undo a restore (BK-31).** Before a file or Drive restore replaces anything, the app writes one ordinary
+backup of the current data, without photos, to the same kind of private storage. Settings > Backup offers
+**Undo last restore** for 7 days; the copy then goes, as it does when the next restore writes its own or the
+account is deleted. It is never uploaded.
 
 **Data and security boundaries.** Room, app-private images, permissioned Health Connect
 records and opt-in Drive backups are personal data stores, not the shared catalog. The

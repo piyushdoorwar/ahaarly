@@ -57,12 +57,18 @@ data class BackupUiState(
     val canExportFirst: Boolean = false,
     val exportNote: String? = null,
     val exportFailed: Boolean = false,
+    /** BK-31: this question takes back the restore that ran then. */
+    val undoing: java.time.Instant? = null,
+    /** BK-31: the safety copy could not be written, so this restore would have no undo. */
+    val noUndo: Boolean = false,
 ) {
     val exportingFirst get() = busy && progress == EXPORT_PROGRESS
     internal fun exportFirst() = copy(busy = true, progress = EXPORT_PROGRESS, message = null, failed = false, exportNote = null, exportFailed = false)
     internal fun exportFirstDone(problem: String? = null) = copy(busy = false, progress = null,
         exportNote = problem ?: "Backup exported.", exportFailed = problem != null)
     internal fun restoring() = copy(busy = true, message = null, failed = false, progress = "Restoring backup…", exportNote = null)
+    /** BK-31: said before anything is replaced; the same button then goes on without a copy. */
+    internal fun withoutUndo() = copy(busy = false, progress = null, message = null, failed = false, noUndo = true)
     internal fun retryableFailure(reason: String) = copy(busy = false, message = reason, failed = true, progress = null)
 }
 
@@ -86,6 +92,9 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     val startup = _startup.asStateFlow()
     private val _state = MutableStateFlow(BackupUiState())
     val state = _state.asStateFlow()
+    private val _undoable = MutableStateFlow<java.time.Instant?>(null)
+    /** BK-31: when the last restore ran, while Undo last restore is offered. */
+    internal val undoable = _undoable.asStateFlow()
     private var preview: BackupPreview? = null
     private var previewFromDrive: Boolean = false
     private var recoveryJob: Job? = null
@@ -114,6 +123,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
                 _offerDriveRestore.value = try {
                     driveAvailable && !drive.restoreOffered.first() && !repository.hasLocalData()
                 } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+                bestEffort { _undoable.value = repository.undoableRestore() }
                 BackupStartup.READY
             } catch (e: CancellationException) {
                 throw e
@@ -152,9 +162,22 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun showPreview(inspected: BackupPreview, olderDrivePoint: Boolean = false) {
+    /** BK-31: the 7 days can end while the app stays open. */
+    internal fun refreshUndo() { viewModelScope.launch { bestEffort { _undoable.value = repository.undoableRestore() } } }
+
+    internal fun inspectUndo() {
+        val made = _undoable.value ?: return
+        runBackup("Reading backup…", "Couldn't read the copy from before the restore.") {
+            val inspected = repository.inspectUndo()
+            previewFromDrive = false
+            showPreview(inspected, undoing = made)
+        }
+    }
+
+    private suspend fun showPreview(inspected: BackupPreview, olderDrivePoint: Boolean = false,
+        undoing: java.time.Instant? = null, noUndo: Boolean = false) {
         preview = inspected
-        _state.value = BackupUiState(counts = inspected.counts(), olderDrivePoint = olderDrivePoint,
+        _state.value = BackupUiState(counts = inspected.counts(), olderDrivePoint = olderDrivePoint, undoing = undoing, noUndo = noUndo,
             canExportFirst = repository.hasDataToExport())
     }
 
@@ -271,7 +294,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         val inspected = preview ?: return
         preview = null
         _state.value = BackupUiState()
-        viewModelScope.launch { bestEffort { repository.discard(inspected) } }
+        viewModelScope.launch { bestEffort { repository.discard(inspected) }; bestEffort { repository.abandonUndo() } }
     }
 
     fun restore(onRestored: () -> Unit) {
@@ -282,10 +305,22 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         container.messages.endWait()
         _state.value = before.restoring()
         viewModelScope.launch {
+            // BK-31: my own copy comes first, so nothing is replaced before I know there is no undo.
+            if (before.noUndo) bestEffort { repository.abandonUndo() }
+            else {
+                try {
+                    repository.prepareUndo()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    _state.value = before.withoutUndo()
+                    return@launch
+                }
+            }
             val scheduled = try {
                 drive.restore(inspected)
             } catch (e: RestoreReviewChanged) {
-                showPreview(e.preview, olderDrivePoint = before.olderDrivePoint)
+                showPreview(e.preview, olderDrivePoint = before.olderDrivePoint, undoing = before.undoing, noUndo = before.noUndo)
                 _state.value = _state.value.retryableFailure(requireNotNull(e.message))
                 return@launch
             } catch (e: RestorePreviewExpired) {
@@ -312,7 +347,9 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Local restore succeeded. Analytics, scheduling and navigation are not commit steps.
             preview = null
-            _state.value = BackupUiState(message = if (scheduled) "Backup restored."
+            bestEffort { _undoable.value = repository.undoableRestore() }
+            _state.value = BackupUiState(message = if (before.undoing != null) "Your data from before the restore is back."
+                else if (scheduled) "Backup restored."
                 else "Backup restored. Drive scheduling couldn't finish; open Backup to back up again.")
             _offerDriveRestore.value = false
             onRestored()
@@ -352,3 +389,16 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+/** BK-31, UC-24: what the question says is replaced, and whether it can be taken back. [at] is the restore being undone. */
+internal fun restoreQuestion(state: BackupUiState, at: String?): String = listOfNotNull(
+    if (state.undoing != null) "This replaces the data currently on this device with your data from before the restore on $at. Photos don't come back."
+    else "This replaces the data currently on this device with the contents of the backup.",
+    when {
+        !state.canExportFirst -> null
+        state.noUndo -> "It can't be undone."
+        else -> "You can undo it for 7 days in Settings > Backup, without photos."
+    },
+).joinToString(" ")
+
+internal const val NO_UNDO = "Couldn't keep a copy of your current data, so there will be no undo. Free some space, or go on without it."

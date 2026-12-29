@@ -71,7 +71,7 @@
 <text x="122" y="448" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="start">Room DB</text>
 <text x="76" y="473" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Private log / chats</text>
 <text x="76" y="489" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">My Foods / plans</text>
-<text x="76" y="505" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Damaged copy, 30 days</text>
+<text x="76" y="505" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Safety copies, 7-30 days</text>
 <rect x="271" y="414" width="185" height="108" rx="10" fill="#FFFFFF" stroke="#16803D" stroke-width="1.5" /><rect x="283" y="426" width="38" height="38" rx="7" fill="#EAF7EF"/>
 <g transform="translate(290 433)"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#16803D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v4"/></g></svg></g>
 <text x="329" y="448" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="start">Secure storage</text>

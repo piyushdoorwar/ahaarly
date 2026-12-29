@@ -2410,14 +2410,21 @@ function snapshot() {
   const preferences = Object.fromEntries(["retention","quickGlassMl","savePackagedFoods","mealPlanSuggestion"].filter(key=>V.validPreviewPreference(key,state.settings[key])).map(key=>[key,state.settings[key]]));
   return { version: 1, chats, foodLog, foods, drinks, profile, calls, bottleCapacity, preferences };
 }
-function prepareRestore(copy) {
+// BK-31: the safety copy a restore leaves for 7 days. It holds no photos.
+function undoCopy() {
+  const copy = structuredClone(snapshot());
+  copy.profile.photo = "";
+  copy.chats.forEach(chat => chat.messages.forEach(message => { delete message.photo; delete message.photos; }));
+  return { at: Date.now(), copy };
+}
+function prepareRestore(copy, undoing = null) {
   if (V.restoreBlockReason(ui)) { notify(V.restoreBlockReason(ui)); return; }
   if (ui.mode === "storage-full") { notify(V.storageFull.space); return; }
   const records = (rows, valid) => Array.isArray(rows) && rows.every(row => row && Number.isSafeInteger(row.id) && row.id > 0 && valid(row));
-  const photo = url => typeof url === "string" && (!url || url === samplePhoto || url === "assets/mark.svg" || /^data:image\/(?:webp|jpeg|png|gif);base64,/.test(url));
+  const photo = url => typeof url === "string" && (!url || url === samplePhoto || url === "assets/mark.svg" || url === "assets/demo-meal.webp" || /^data:image\/(?:webp|jpeg|png|gif);base64,/.test(url));
   const food = row => typeof row.name === "string" && typeof row.unit === "string" && isPositive(row.amount)
     && V.nutrients.every(([key]) => row[key] == null || (typeof row[key] === "number" && Number.isFinite(row[key])));
-  const message = row => row && ["user", "assistant"].includes(row.role) && (typeof row.text === "string" || row.action || row.choice)
+  const message = row => row && ["user", "assistant"].includes(row.role) && (row.text == null || typeof row.text === "string")
     && (row.photo == null || photo(row.photo)) && (row.photos == null || Array.isArray(row.photos) && row.photos.every(photo));
   const valid = copy && (copy.version == null || copy.version === 1)
     && records(copy.chats, chat => typeof chat.title === "string" && (!chat.date || validDate(chat.date))
@@ -2432,6 +2439,7 @@ function prepareRestore(copy) {
   }
   ui.restore = copy;
   ui.exportNote = "";
+  ui.restoreUndoing = undoing; ui.restoreNoUndo = false;
   open("restore", {}, true);
   draw();
   focusOverlay();
@@ -4085,6 +4093,11 @@ function dispatch(action) {
       break;
     }
     case "prepareRestore": prepareRestore(state.driveFiles.find(f => f.id === a)?.copy); return;
+    case "undoRestore": {
+      const undo = V.undoableRestore(state);
+      if (undo) prepareRestore(structuredClone(undo.copy), undo.at);
+      return;
+    }
     case "sampleBackup": {
       const sample = V.seed();
       sample.foodLog = sample.foodLog.filter(row => row.date !== V.today);
@@ -4093,6 +4106,10 @@ function dispatch(action) {
     }
     case "restore":
       if (ui.restore && !V.restoreBlockReason(ui)) {
+        const damaged = ui.mode === "database-damaged", keep = !damaged && !ui.restoreNoUndo && V.hasDataToKeep(state);
+        // BK-31: no room for the copy is said before anything is replaced.
+        if (keep && ui.mode === "restore-no-undo") { ui.restoreNoUndo = true; draw(); return; }
+        if (keep) state.undoRestore = undoCopy(); else delete state.undoRestore;
         const kept = new Set(ui.restore.foodLog.map(food => food.id));
         const records = new Map((state.healthOnly || []).concat(state.foodLog.filter(food => food.synced))
           .map(food => [food.id, food]));
@@ -4112,7 +4129,7 @@ function dispatch(action) {
         ui.photos = [];
         selectChat(state.chats.find(chat => chat.date === V.today) || newChat(V.today));
         if (ui.mode === "database-damaged") ui.mode = connections.value = "working";
-        notify("Backup restored");
+        notify(ui.restoreUndoing ? "Your data from before the restore is back." : "Backup restored");
       }
       break;
     case "deleteDrive": startDriveActionFixture(m,id); return;

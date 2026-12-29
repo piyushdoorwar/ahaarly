@@ -13,6 +13,7 @@ import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper
 import com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome
 import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
+import com.piyushdoorwar.ahaarly.data.backup.RestoreUndoFile
 import com.piyushdoorwar.ahaarly.data.backup.SyncSettingsTracker
 import com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker
 import com.piyushdoorwar.ahaarly.data.catalog.catalogDraftExpired
@@ -155,6 +156,7 @@ class AppContainer internal constructor(
         background.launch {
             runCatching { SessionStore.clearLegacyApiKey(app) }
             runCatching { photos.cleanupTempFiles() }
+            runCatching { RestoreUndoFile(java.io.File(app.noBackupFilesDir, "restore-undo")).current() } // BK-31: drops one past 7 days
         }
         if (startBackground) {
             // DH-30, DH-32: the local water reminder check; it decides itself whether to post.

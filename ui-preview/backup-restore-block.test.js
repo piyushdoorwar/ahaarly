@@ -41,3 +41,13 @@ test("BK-05a LK-27 Drive restore points show the same blocker", () => {
   const ready = controls(V.overlay(s,{...ui,mode:"working"})).find(node => node.label === row.label);
   assert.deepEqual(ready.action,["prepareRestore",1]);
 });
+test("BK-31 a restore can be undone for 7 days and says so, or says there is no undo", () => {
+  const s = V.seed(), text = (data, ui) => controls(V.overlay(data, { mode: "working", restore: V.seed(), modal: { id: "restore" }, ...ui })).map(n => n.text || n.label || "").join("\n");
+  assert.match(text(s), /contents of the backup\. You can undo it for 7 days in Settings > Backup, without photos\./);
+  assert.match(text(s, { restoreNoUndo: true }), /It can't be undone\.[\s\S]*there will be no undo[\s\S]*Go on without undo/);
+  assert.match(text(s, { restoreUndoing: Date.now() }), /Undo last restore\?|your data from before the restore on [^.]+\. Photos don't come back\. You can undo it/);
+  const at = 1e12, row = (data) => controls(V.page(data, { page: "backup", data: {}, fields: {} })).find(n => n.label === "Undo last restore");
+  assert.ok(V.undoableRestore({ undoRestore: { at } }, at + 7 * 864e5 - 1) && !V.undoableRestore({ undoRestore: { at } }, at + 7 * 864e5) && !V.undoableRestore({}, at));
+  assert.equal(row(s), undefined);
+  assert.deepEqual(row({ ...s, undoRestore: { at: Date.now(), copy: s } }).action, ["undoRestore"]);
+});
