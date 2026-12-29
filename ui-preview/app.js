@@ -3954,6 +3954,14 @@ function dispatch(action) {
       if (result === "saved") notify("Food was already saved."); else savedToMyFoods();
       break;
     }
+    case "keepBothFoods": close(); dispatch(["saveFood", null, true]); return;
+    case "updateSameFood": {
+      const { food, saved } = data;
+      close(true);
+      open("foodEditor", { id: saved.id, food: { ...food, id: saved.id, code: saved.code, aliases: food.aliases || saved.aliases,
+        ingredients: food.ingredients || saved.ingredients, countsInHydration: food.countsInHydration ?? saved.countsInHydration }, compare: true });
+      break;
+    }
     case "saveFood": {
       const source = data.food || (data.draft ? ui.draft : data.id ? state.foods.find(f => f.id === data.id) : state.foodLog.find(f => f.id === data.fromLog));
       const f = { amount: 1, unit: "serving", ...source, ...draft };
@@ -4006,6 +4014,10 @@ function dispatch(action) {
         close(true);
         if (result === "matched") notify("Already in My Foods"); else savedToMyFoods();
         break;
+      }
+      if (!b && !data.compare && !(f.id && state.foods.some(food => food.id === f.id)) && !(data.draft && ui.data.seeding)) {
+        const same = V.sameFood(f, state.foods);
+        if (same) { open("sameFood", { food: f, saved: same }); break; } // MF-20
       }
       if (data.compare) {
         const entry = state.foodLog.find(food => food.id === data.entryId);

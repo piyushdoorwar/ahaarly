@@ -170,6 +170,7 @@
       "addFoodOptions",
       "discoverCatalog",
       "savedFoodOptions",
+      "sameFood",
       "planOptions",
       "planItem",
       "clearPlan",

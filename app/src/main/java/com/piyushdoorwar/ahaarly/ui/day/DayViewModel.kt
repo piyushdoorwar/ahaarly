@@ -128,6 +128,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         foodRepository, FoodSessionStore(app.filesDir)) { container.settings.values.first().account?.id }
     private val chatActions = ChatActions(dao, container.database.drinkDao())
     val foods = foodRepository.foods
+    /** MF-21 */
+    val lastLoggedFoods = container.database.dayDao().observeLastLoggedFoods(System.currentTimeMillis() - com.piyushdoorwar.ahaarly.core.model.FoodShelf.RECENT_DAYS * 86_400_000L)
     val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
     internal val savePackagedFoods = container.settings.values.map { it.savePackagedFoods }
     internal val catalogSharePolicy = container.settings.values.map { it.shareCatalogProducts }

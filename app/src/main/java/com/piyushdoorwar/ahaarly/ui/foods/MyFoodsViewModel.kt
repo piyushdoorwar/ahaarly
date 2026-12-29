@@ -105,6 +105,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val targetedEdits = com.piyushdoorwar.ahaarly.data.db.TargetedFoodEditRecovery(
         repository, FoodSessionStore(app.filesDir)) { container.settings.values.first().account?.id }
     val foods = repository.foods
+    /** MF-21: saved foods logged in the last 30 days, newest first. */
+    val lastLoggedFoods = container.database.dayDao().observeLastLoggedFoods(System.currentTimeMillis() - com.piyushdoorwar.ahaarly.core.model.FoodShelf.RECENT_DAYS * 86_400_000L)
     internal val catalogReceipts = kotlinx.coroutines.flow.combine(
         container.database.myFoodCatalog().observe(), container.settings.values
     ) { rows, preferences -> rows.filter { it.owner == preferences.account?.id } }

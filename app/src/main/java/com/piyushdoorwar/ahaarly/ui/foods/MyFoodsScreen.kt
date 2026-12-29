@@ -68,9 +68,9 @@ import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.choiceState
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.FoodShelf
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
-import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
@@ -181,9 +181,9 @@ fun MyFoodsScreen(
         }, operationId = editorAttempt.operationId, original = foods.firstOrNull { it.id == id }?.food)
     }
     val editorBusy = storing || editorAttempt.saving
-    val q = folded(query)
-    val visible = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(q) }
-        .sortedBy { it.food.name?.lowercase() }
+    val sameFood = remember { SameFoodGate() } // MF-20
+    val lastLogged by vm.lastLoggedFoods.collectAsStateWithLifecycle(emptyList())
+    val shelf = remember(foods, lastLogged, query) { FoodShelf.arrange(foods, lastLogged, query) } // MF-21
     val selected = foods.firstOrNull { it.id == selectedId }
     // NB-10: back from a food, its row has focus again.
     val pageReturn = com.piyushdoorwar.ahaarly.ui.components.rememberPageReturn()
@@ -293,11 +293,20 @@ fun MyFoodsScreen(
                     }
                 }
                 // LK-61: an empty list gets the drawing; a search with no results does not.
-                if (visible.isEmpty()) item {
-                    if (q.isEmpty()) EmptyState(EmptyDrawing.MY_FOODS, "No saved foods yet. Tap + to add one.")
+                if (shelf.all.isEmpty()) item {
+                    if (query.isBlank()) EmptyState(EmptyDrawing.MY_FOODS, "No saved foods yet. Tap + to add one.")
                     else Text(noFoodMatch(query), color = colors.muted)
                 }
-                items(visible, key = { it.id }) { ref ->
+                if (shelf.recent.isNotEmpty()) {
+                    item(key = "recent") { ListGroupTitle("Recent") }
+                    items(shelf.recent, key = { "recent:" + it.id }) { ref ->
+                        SavedFoodRow(ref.food, Modifier.takesFocusBack("recent:" + ref.id, pageReturn), enabled = !editorBusy,
+                            onEdit = { pageReturn.opener = "recent:" + ref.id; selectedId = ref.id; edit = true }, onDelete = { vm.requestDeletion(ref) }) {
+                            pageReturn.opener = "recent:" + ref.id; selectedId = ref.id }
+                    }
+                    item(key = "all") { ListGroupTitle("All foods") }
+                }
+                items(shelf.all, key = { it.id }) { ref ->
                     Box(listRowMotion().growsIntoPage("food:" + ref.id)) { SavedFoodRow(ref.food, Modifier.takesFocusBack(ref.id, pageReturn), enabled = !editorBusy,
                         onEdit = { pageReturn.opener = ref.id; selectedId = ref.id; edit = true }, onDelete = { vm.requestDeletion(ref) }) {
                         pageReturn.opener = ref.id; selectedId = ref.id } } // LK-69, LK-75
@@ -329,7 +338,7 @@ fun MyFoodsScreen(
         dismissButton = { TextButton(enabled = !storing, onClick = { discardRecovery = false }) { Text("Cancel") } },
     )
     if (addManually) MyFoodEditor(MyFood(), title = "Add food manually", busy = editorBusy, onDismiss = { addManually = false },
-        saveError = editorAttempt.error, onSave = { saveEditor(it, null) { addManually = false } })
+        saveError = editorAttempt.error, onSave = { food -> sameFood.check(food, null, foods) { saveEditor(food, null) { addManually = false } } })
     selected?.let { selected ->
         when {
             edit && match == null -> MyFoodEditor(
@@ -454,14 +463,19 @@ fun MyFoodsScreen(
     match?.let { result ->
         if (webReview == null) MyFoodEditor(result.food, busy = editorBusy, saveError = editorAttempt.error,
             onDismiss = { match = null }, onSave = { food ->
-            if (result.webResult && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
-                webReview = result to food
-            else saveEditor(food, result.savedId) { match = null }
+            sameFood.check(food, result.savedId, foods) {
+                if (result.webResult && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
+                    webReview = result to food
+                else saveEditor(food, result.savedId) { match = null }
+            }
         }, catalogNote = result.catalogNote(), printedInsightServing = result.printedServing,
             catalogInsightContext = result.fromCatalog, catalogInsights = result.nutritionInsights,
             onBarcode = { match = null; barcodeOpen = true },
             onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true, false) },
             saved = foods.firstOrNull { it.id == result.savedId }?.food)
+    }
+    SameFoodQuestions(sameFood, editorBusy, editorAttempt.error) { food, saved ->
+        saveEditor(food, saved.id) { sameFood.updating = null; addManually = false; match = null }
     }
     webReview?.let { (result, food) ->
         com.piyushdoorwar.ahaarly.ui.barcode.WebContributionReview(food,
@@ -481,6 +495,11 @@ fun MyFoodsScreen(
             })
     }
 }
+
+/** MF-21 */
+@Composable
+internal fun ListGroupTitle(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = LocalAhaarlyColors.current.muted)
 
 /** UC-32: tile, name, detail, then the figure and the three-dot button, as on every list; a long press opens the same sheet. */
 @Composable
@@ -567,18 +586,19 @@ fun FoodEditorChatScreen(
         preferFallback = session.food.barcode != null)
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
 
-    fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null, turnOffSharing: Boolean = false) {
+    val sameFood = remember(session.id) { SameFoodGate() } // MF-20
+    fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null, turnOffSharing: Boolean = false, instead: FoodReference? = null) {
         if (savingConsent) return
         if (sharing != null) {
             savingConsent = true
             saveAttempt = saveAttempt.begin(food)
         }
-        vm.store(food, session.foodId, { onBack() }, {
+        vm.store(food, instead?.id ?: session.foodId, { onBack() }, {
             // The consent dialog (if present) and the reviewed input remain retryable.
             savingConsent = false
             saveAttempt = saveAttempt.failed(it)
         }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft, turnOffSharing = turnOffSharing,
-            operationId = session.id, sessionId = session.id, original = saved)
+            operationId = session.id, sessionId = session.id, original = instead?.food ?: saved)
     }
 
     var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }
@@ -760,7 +780,7 @@ fun FoodEditorChatScreen(
             saveAttempt = FoodSaveAttempt()
         }
     }, onSave = { food ->
-        if (!saving) {
+        if (!saving) sameFood.check(food, session.foodId, foods) {
             saveAttempt = saveAttempt.begin(food)
             vm.reviewCatalogSubmission(food) { draft ->
                 when {
@@ -777,6 +797,12 @@ fun FoodEditorChatScreen(
     }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = !session.captureMode,
         captureDetails = session.captureMode, busy = saving, saveError = saveAttempt.error,
         showSaveErrorOnOpen = true)
+    SameFoodQuestions(sameFood, saving, saveAttempt.error) { food, saved ->
+        if (!saving) {
+            saveAttempt = saveAttempt.begin(food)
+            saveFood(food, instead = saved)
+        }
+    }
     sharing?.let { (food, result) ->
         val consentBusy = submittingSeed || savingConsent || storing || session.action.busy
         fun returnToReview() {

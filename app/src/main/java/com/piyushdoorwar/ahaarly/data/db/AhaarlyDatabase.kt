@@ -336,6 +336,11 @@ interface DayDao {
     @Query("DELETE FROM conversation WHERE id = :chat")
     suspend fun deleteConversation(chat: String)
 
+    /** MF-21: saved foods by when they were last eaten. */
+    @Query("""SELECT my_food_id FROM food_entry WHERE my_food_id IS NOT NULL AND eaten_at >= :since
+        AND status IN ('confirmed', 'sync_failed', 'synced') GROUP BY my_food_id ORDER BY MAX(eaten_at) DESC""")
+    fun observeLastLoggedFoods(since: Long): Flow<List<String>>
+
     @Query("SELECT * FROM usage_log ORDER BY created_at DESC, id DESC")
     fun observeUsage(): Flow<List<UsageRow>>
 

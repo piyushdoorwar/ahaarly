@@ -40,7 +40,7 @@ async function open(t) {
     state: () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY),
     async removeFood() {
       await this.tab("Food log");
-      await app.getByRole("button", { name: /options|More|actions/i }).filter({ visible: true }).nth(0).click();
+      await app.getByRole("button", { name: /^Options for / }).filter({ visible: true }).nth(0).click();
       await app.getByRole("button", { name: "Remove", exact: true }).click();
       await app.getByRole("dialog").waitFor({ state: "detached" });
     } };

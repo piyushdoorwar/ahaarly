@@ -1182,6 +1182,29 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
+  // MF-21: recent foods above A to Z from ten foods on; a search ranks the start of the name, then any word, then the rest.
+  function foodShelf(foods, log, query, today) {
+    const key = text => foldIdentity(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim(), wanted = key(query || "");
+    const all = [...foods].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+    if (!wanted) {
+      const since = addDate(today, -30);
+      const ids = foods.length < 10 ? [] : [...log].filter(f => f.myFoodId != null && f.date >= since)
+        .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).map(f => f.myFoodId);
+      return { recent: [...new Set(ids)].map(id => foods.find(f => f.id === id)).filter(Boolean).slice(0, 5), all };
+    }
+    const rank = f => {
+      const texts = [f.name, f.brand, ...String(f.aliases || "").split(","), [f.name, f.brand, f.aliases].join(" ")].map(text => key(text || ""));
+      return texts[0].startsWith(wanted) ? 0 : texts.some(text => (" " + text).includes(" " + wanted)) ? 1 : texts.some(text => text.includes(wanted)) ? 2 : 3;
+    };
+    return { recent: [], all: all.map(f => [rank(f), f]).filter(([at]) => at < 3).sort((a, b) => a[0] - b[0]).map(([, f]) => f) };
+  }
+  // MF-20: the same name, brand and size; packaged items with a barcode keep PK-09.
+  function sameFood(food, foods) {
+    const key = f => [f.name, f.brand, f.size].map(text => foldIdentity(text).trim()).join("|");
+    return food.code || !String(food.name || "").trim() ? null : foods.find(f => f.id !== food.id && key(f) === key(food)) || null;
+  }
+  const sameFoodLine = (prefix, f) => prefix + ": " + portion(f) + (Number.isFinite(Number(f.kcal)) && f.kcal !== "" ? ", " + number(Number(f.kcal)) + " kcal" : "");
+
   // CF-18: numbers that are possible but unlikely; nothing is blocked or changed.
   const alcoholWords = new Set(["alcohol", "alcoholic", "beer", "beers", "wine", "wines", "rum", "vodka", "whisky", "whiskey", "brandy", "liqueur", "sake",
     "gin", "tequila", "sherry", "cider", "champagne", "prosecco", "cocktail", "cocktails", "mojito", "margarita", "scotch", "bourbon", "lager", "ale", "stout",
@@ -1219,7 +1242,7 @@ const PreviewDemo = (() => {
   };
   return { captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

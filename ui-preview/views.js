@@ -1639,9 +1639,8 @@ const Ahaarly = (() => {
       case "drinks": return dashboard(s, ui, opts);
       case "foods": {
         const search = folded(ui.query || "");
-        const foods = s.foods
-          .filter(f => folded([f.name, f.brand, f.aliases].join(" ")).includes(search))
-          .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+        const shelf = D.foodShelf(s.foods, s.foodLog, ui.query, today), foods = shelf.all;
+        const foodLine = f => foodRow(f, go("foodDetail", { id: f.id }), sx);
         return screen("My Foods", [
           node("field", { label: "Search saved foods", key: "query", value: ui.query || "", input: "search", outlined: true }),
           s.foodSaveRecovery && card(t("Interrupted save", "title"),
@@ -1653,7 +1652,7 @@ const Ahaarly = (() => {
             row("", button("Resume", ["resumeFoodChat"], "text"), button("Discard", open("discardFoodSession"), "danger"))),
           button("Discover catalog", open("discoverCatalog"), "text"),
           node("filter", { key: "query" }, [
-            foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }),sx)) : search ? t("No saved food matches \u201c" + (ui.query || "").trim() + "\u201d. Tap + to add it.", "bodyMedium", "muted")
+            foods.length ? [shelf.recent.length && [t("Recent", "titleSmall", "muted"), shelf.recent.map(f => ({ ...foodLine(f), rowId: undefined })), t("All foods", "titleSmall", "muted")], foods.map(foodLine)] : search ? t("No saved food matches \u201c" + (ui.query || "").trim() + "\u201d. Tap + to add it.", "bodyMedium", "muted")
               : node("emptyState", { kind: "my-foods", text: "No saved foods yet. Tap + to add one." })
           ])
         ], { back, className: "my-foods", band: "Find and manage your saved foods", actions: [
@@ -2343,12 +2342,14 @@ const Ahaarly = (() => {
           node("entryEditFooter", { label: "Apply", reason: source ? D.entryEditReason(f) : "This entry changed. Close and reopen it." })
         ], "sheet", { bin: data.proposal && source && { label: "Remove " + source.name, action: ["removeProposalItem", data.index] } });
       }
+      case "sameFood": return modal("You already have " + data.saved.name, [t(D.sameFoodLine("Saved", data.saved)), t(D.sameFoodLine("New", data.food)),
+        row("end", cancel(), button("Keep both", ["keepBothFoods"], "text"), button("Update saved food", ["updateSameFood"], "primary"))]);
       case "pickFood": {
-        const query = (draft.query || "").toLowerCase();
-        const list = s.foods.filter(f => [f.name, f.brand, f.aliases].join(" ").toLowerCase().includes(query));
+        const shelf = D.foodShelf(s.foods, s.foodLog, draft.query, today), list = shelf.all;
+        const pick = f => foodRow(f, open("serving", { id: f.id }), s.settings);
         // LK-72: a bottom sheet at half height that drags to full, with search pinned at the top.
         return modal("Choose a saved food", [field("Search My Foods", "query", draft.query || "", "search"), node("filter", { key: "query" },
-          [list.length ? list.map(f => foodRow(f, open("serving", { id: f.id }),s.settings)) : t("No matching saved foods.")]), cancel()], "sheet picker-sheet");
+          [list.length ? [shelf.recent.length && [t("Recent", "titleSmall", "muted"), shelf.recent.map(f => ({ ...pick(f), rowId: undefined })), t("All foods", "titleSmall", "muted")], list.map(pick)] : t("No matching saved foods.")]), cancel()], "sheet picker-sheet");
       }
       case "serving": {
         const f = s.foods.find(item => item.id === data.id) || product;

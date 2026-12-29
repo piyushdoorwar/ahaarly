@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -51,7 +52,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
-import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.foods.number
@@ -68,7 +68,8 @@ internal fun ChosenFoodFlow(
     day: LocalDate, foods: List<FoodReference>, vm: DayViewModel, busy: Boolean, onDone: () -> Unit,
 ) {
     var serving by remember { mutableStateOf<FoodReference?>(null) }
-    if (serving == null) SavedFoodPicker(foods, onDismiss = onDone, onPick = { serving = it })
+    val lastLogged by vm.lastLoggedFoods.collectAsStateWithLifecycle(emptyList())
+    if (serving == null) SavedFoodPicker(foods, lastLogged, onDismiss = onDone, onPick = { serving = it })
     else SavedServingDialog(requireNotNull(serving), busy, onDismiss = { serving = null }) { quantity, unit ->
         vm.manualFood(requireNotNull(serving), day, quantity, unit)?.let { row ->
             onDone()
@@ -116,7 +117,7 @@ private fun SavedServingDialog(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SavedFoodPicker(foods: List<FoodReference>, onDismiss: () -> Unit, onPick: (FoodReference) -> Unit) {
+internal fun SavedFoodPicker(foods: List<FoodReference>, lastLogged: List<String> = emptyList(), onDismiss: () -> Unit, onPick: (FoodReference) -> Unit) {
     val colors = LocalAhaarlyColors.current
     var query by remember { mutableStateOf("") }
     var chosen by remember { mutableStateOf<String?>(null) }
@@ -135,21 +136,30 @@ internal fun SavedFoodPicker(foods: List<FoodReference>, onDismiss: () -> Unit, 
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(),
                     label = { Text("Search My Foods") }, singleLine = true)
             }
-            val list = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(folded(query)) }
+            val shelf = remember(foods, lastLogged, query) { com.piyushdoorwar.ahaarly.core.model.FoodShelf.arrange(foods, lastLogged, query) } // MF-21
+            val list = shelf.all
             LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = AhaarlySpacing.s)) {
                 if (foods.isEmpty()) item { Text("No saved foods yet. Save one in My Foods first.", Modifier.padding(AhaarlySpacing.l)) }
                 else if (list.isEmpty()) item { Text("No matching saved foods.", Modifier.padding(AhaarlySpacing.l)) }
-                itemsIndexed(list, key = { _, ref -> ref.id }) { index, menu ->
-                    SavedFoodPickerRow(menu.food.label, food = menu.food, highlighted = chosen == menu.id,
+                fun rows(refs: List<FoodReference>, group: String, first: Int) = itemsIndexed(refs, key = { _, ref -> group + ref.id }) { place, menu ->
+                    val index = first + place
+                    SavedFoodPickerRow(menu.food.label, food = menu.food, highlighted = chosen == group + menu.id,
                         modifier = Modifier.staggerIn(query.isEmpty(), index, AhaarlyMotion.PICKER_STAGGER, 8)) {
                         if (chosen != null) return@SavedFoodPickerRow
-                        chosen = menu.id
+                        chosen = group + menu.id
                         scope.launch {
                             sheet.hide()
                             onPick(menu)
                         }
                     }
                 }
+                val title = Modifier.padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s)
+                if (shelf.recent.isNotEmpty()) {
+                    item(key = "recent") { com.piyushdoorwar.ahaarly.ui.foods.ListGroupTitle("Recent", title) }
+                    rows(shelf.recent, "recent:", 0)
+                    item(key = "all") { com.piyushdoorwar.ahaarly.ui.foods.ListGroupTitle("All foods", title) }
+                }
+                rows(list, "", shelf.recent.size)
             }
         }
     }
