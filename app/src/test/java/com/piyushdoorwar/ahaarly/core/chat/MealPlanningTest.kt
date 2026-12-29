@@ -125,6 +125,12 @@ class MealPlanningTest {
             "Eggplant curry" to "egg", "Kaju curry" to "gluten").forEach { (name, allergen) ->
             assertTrue(name, checked(changed(item.copy(name = name)), FoodPreferences(allergies = setOf(allergen))) is SkillValidation.Valid)
         }
+        val gluten = FoodPreferences(allergies = setOf("gluten"))
+        assertTrue(checked(changed(item.copy(name = "Jowar roti", portion = "2 rotis")), gluten) is SkillValidation.Valid)
+        listOf("Jowar roti" to "2 rotis, wheat atta", "Jowar roti" to "1 roti and 1 naan", "Rice and dal" to "2 rotis",
+            "Rice and roti" to "2 rotis").forEach { (name, portion) ->
+            bad(checked(changed(item.copy(name = name, portion = portion)), gluten))
+        }
         val others = FoodPreferences(allergies = setOf("other"), otherAllergy = "kiwi, banana")
         bad(checked(changed(item.copy(name = "Banana shake")), others))
         assertTrue(checked(changed(item.copy(name = "Plain rice")), others) is SkillValidation.Valid)

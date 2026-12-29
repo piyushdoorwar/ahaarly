@@ -152,6 +152,16 @@ object AllergenCheck {
         parts.any { part -> AllergenWords.wheatBreads.any { find(part, it) >= 0 } && AllergenWords.otherGrains.none { find(part, it) >= 0 } }
     }
 
+    /** MP-21a: the name gives the grain of every bread the portion counts, and nothing else matches. */
+    fun grainCovers(name: String, portion: String): Boolean {
+        val named = parse(name)
+        val breads = { text: Parsed -> AllergenWords.wheatBreads.filter { bread -> text.sentences.any { find(it, bread) >= 0 } } }
+        val inName = breads(named)
+        return inName.isNotEmpty() && !wheatBread(named) && inName.containsAll(breads(parse(portion))) &&
+            !check(setOf("gluten"), "", AllergenFood(name, listOf(portion))).lines
+                .any { it.warning && it.text != WHEAT_BREAD }
+    }
+
     /** AW-07: a listed phrase split over two lines, such as "sulphur\ndioxide". Only ever adds a match. */
     private fun wrapped(target: Target, text: Parsed): List<Match> = if ('\n' !in text.original) emptyList()
         else matches(target, parse(text.original.replace('\n', ' ')), name = false).filter { match ->

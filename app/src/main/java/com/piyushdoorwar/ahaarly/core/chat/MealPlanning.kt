@@ -199,7 +199,11 @@ internal object MealPlanning {
                     .values.flatten().toSet()
                 // AW-Q3: the same words and exceptions as the allergen warnings (spec 45).
                 val described = AllergenFood(normalized(item.name), listOf(normalized(item.portion)))
-                val namedAllergens = (preferences.allergies - "other").filter { AllergenCheck.check(setOf(it), "", described).warns }
+                // MP-21a: "Jowar roti" covers its own portion, "2 rotis".
+                val namedAllergens = (preferences.allergies - "other").filter {
+                    AllergenCheck.check(setOf(it), "", described).warns && !(it == "gluten" &&
+                        AllergenCheck.grainCovers(item.name, item.portion))
+                }
                 val allergens = item.allergens.toSet() + inferredAllergens + namedAllergens
                 if (allergens.any { it !in PreferenceCatalog.allergies || it in preferences.allergies })
                     reject("$itemPath.allergens", "allergen declaration, animal product or item description conflicts with Profile or is unknown")
