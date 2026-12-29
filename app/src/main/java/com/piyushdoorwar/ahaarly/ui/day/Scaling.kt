@@ -28,3 +28,7 @@ internal fun editedValues(
         else -> key to value
     }
 }.toMap()
+
+/** CF-19: Claude's note describes the amount it assumed, so another quantity or unit drops it. */
+internal fun noteAfterEdit(note: String?, oldQuantity: Double, oldUnit: String, quantity: Double, unit: String): String? =
+    note.takeIf { quantity == oldQuantity && unit.trim() == oldUnit.trim() }

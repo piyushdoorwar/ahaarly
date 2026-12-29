@@ -770,6 +770,7 @@ fun FoodEditor(
                         val newTime = if (time == initialTime && date == row.date) item.eatenAt.atOffset(item.eatenAtOffset) else
                             EntryTime.resolve(newDate, currentTime, meal, Instant.now(), zone).toOffsetDateTime()
                         val edited = row.copy(date = newDate.toString(),
+                            note = noteAfterEdit(row.note, row.quantity, row.unit, newQuantity, unit),
                             product_size = if (packagedReview) packSize.trim().takeIf(String::isNotBlank) else row.product_size).withItem(item.copy(
                             name = name.trim(), brand = if (packagedReview) brand.trim().takeIf(String::isNotBlank) else row.brand,
                             quantity = newQuantity, unit = unit.trim(), mealType = meal,

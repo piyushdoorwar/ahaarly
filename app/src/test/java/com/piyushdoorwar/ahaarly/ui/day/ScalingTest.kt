@@ -4,6 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScalingTest {
+    @Test fun `CF-19 a changed quantity or unit drops the note and putting it back keeps it`() {
+        val note = "Assumed 2 medium rotis"
+        assertEquals(null, noteAfterEdit(note, 2.0, "piece", 3.0, "piece"))
+        assertEquals(null, noteAfterEdit(note, 2.0, "piece", 2.0, "g"))
+        assertEquals(note, noteAfterEdit(note, 2.0, "piece", 2.0, " piece "))
+        assertEquals(null, noteAfterEdit(null, 2.0, "piece", 2.0, "piece"))
+    }
+
     @Test fun `CF-03 changing quantity scales unchanged nutrients and keeps manual input`() {
         val original = mapOf("kcal" to 100.0, "protein_g" to 3.0, "sodium" to 20.0)
         val edited = mapOf("kcal" to 100.0, "protein_g" to 9.0)

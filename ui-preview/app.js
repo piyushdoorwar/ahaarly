@@ -3523,6 +3523,8 @@ function dispatch(action) {
       if (data.id) {
         review([changed]);
       } else { rows[index] = changed; close(); }
+      // CF-19: a note about the amount Claude assumed goes when the quantity or unit changes.
+      if (changed.amount !== amount(old.amount) || String(changed.unit).trim() !== String(old.unit).trim()) delete changed.note;
       break;
     }
     case "reviewServing": {

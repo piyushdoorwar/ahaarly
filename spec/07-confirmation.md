@@ -111,7 +111,7 @@ CF-11 / LK-24/26/27 final review slice: Android exposes a shared Save blocker wi
 
 ## Found in user testing (2026-12-29)
 
-- CF-19 **A note never contradicts the row** (approved 2026-12-29, not built). Claude's `note`
+- CF-19 **A note never contradicts the row** (approved and built 2026-12-29 in the app and preview, phone check pending). Claude's `note`
   describes the amount it assumed. When I apply an edit that changes a row's quantity or unit,
   by typing or by an amount chip, the note is removed from that row, on the card and on the
   review sheet. Putting the quantity and unit back before **Apply** keeps it. Any other edit

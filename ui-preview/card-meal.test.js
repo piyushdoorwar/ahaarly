@@ -84,6 +84,29 @@ test("CF-16 typing a quantity clears the chip and the line follows every value",
   for (const chip of await app.locator(".item-amount .chip").all()) assert.ok((await chip.boundingBox()).width >= 48);
 });
 
+test("CF-19 a note goes when the quantity or unit changes and stays for any other edit", options, async t => {
+  const { page, app } = await open(t);
+  const editRice = async change => {
+    await seedCard(page);
+    await page.evaluate(key => {
+      const d = JSON.parse(localStorage.getItem(key));
+      d.chats.find(c => c.id === d.dayChat).messages[1].proposal.foods[1].note = "Assumed one invented bowl";
+      localStorage.setItem(key, JSON.stringify(d));
+    }, KEY);
+    await page.reload();
+    await app.getByRole("button", { name: "Edit Invented rice" }).click();
+    await change(label => app.getByRole("textbox", { name: label, exact: true }));
+    await app.getByRole("button", { name: "Apply" }).click();
+    await app.getByRole("dialog").waitFor({ state: "detached" });
+    return (await card(page))[1].note;
+  };
+  assert.equal(await editRice(field => field("Quantity").fill("3")), undefined);
+  assert.equal(await editRice(async () => { await app.getByRole("button", { name: "2×", exact: true }).click(); }), undefined);
+  assert.equal(await editRice(field => field("Unit").fill("cup")), undefined);
+  assert.equal(await editRice(async field => { await field("Quantity").fill("3"); await field("Quantity").fill("1"); }), "Assumed one invented bowl");
+  assert.equal(await editRice(field => field("Name").fill("Invented red rice")), "Assumed one invented bowl");
+});
+
 test("CF-15 focus returns to the meal button after a choice", options, async t => {
   const { page, app } = await open(t);
   await seedCard(page);
