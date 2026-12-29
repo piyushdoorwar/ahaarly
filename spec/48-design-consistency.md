@@ -48,11 +48,18 @@ Terms impact: none unless a requirement says so. Architecture impact (ARCH-01): 
 
 ## Screen changes
 
-- DX-20 **Proposal card: compact list (Approved).** Per item: name, then kcal and a bookmark
+- DX-20 **Proposal card: compact list (Approved; built 2026-12-29, phone check pending).** Per item: name, then kcal and a bookmark
   icon (Save to My Foods, with spoken label and saved state) on one line; portion and
   assumption on one line; non-zero nutrients in words; hydration as a small toggle chip. The
   "check this" tag, "+N more" and per-item meal (several meals only) stay. The footer says
   **This meal**, not Total. Replaces the row layout of CF-01 and LK-113.
+  Defaults (2026-12-29, the operator can overrule): the assumption is Claude's `note`; a food
+  already in My Foods, by link or by the same name, brand and size, shows the filled bookmark,
+  read "In My Foods", with nothing to press; the item and energy column heads go; the chip reads
+  "Hydration 250 mL" with a drop, and changing the volume and **Remember for this food** stay in
+  the review sheet (DH-36, DH-39), which still opens before anything is saved. A nutrient that is
+  zero is not shown and TalkBack still reads the four main ones. Terms impact: none. Architecture
+  impact (ARCH-01): none. *(test)*
 - DX-21 **Edit food is a full-height sheet.** Close, title, bin (DX-04). Name; quantity and
   unit with the amount chips; energy; protein, carbs, fat and fibre two per row; meal, date
   and time as three pickers that look alike; More nutrients folded. Apply pinned. At large
