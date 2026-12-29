@@ -1,7 +1,7 @@
 # 40 Security decisions and gaps
 
 Status: Approved 2026-12-20. SEC-14..SEC-21 added 2026-12-25: SEC-14, SEC-15, SEC-17 (all but the shared image), SEC-18 and SEC-19
-are built, the rest is not built; SEC-13 app lock is Draft (SEC-Q1).
+are built, the rest is not built; SEC-13 app lock Approved 2026-12-29, not built.
 SEC-01, SEC-03 and SEC-04 built on 2026-12-20; SEC-02 (LT-14) built on 2026-12-22. The operator asked for a
 review of code against the specs for security gaps that were never decided. The review read the
 Android manifest, the backend's auth, limits and URL handling, and the AI paths. It was targeted,
@@ -65,7 +65,7 @@ redeemed" message. Revisit with a second origin.
 
 ## Not covered, to schedule
 
-- SEC-11 Biometric app lock: written out as SEC-13 (Draft); whether to build it is SEC-Q1.
+- SEC-11 Biometric app lock: written out as SEC-13, approved 2026-12-29, not built.
 - SEC-12 A deeper pass: dependency vulnerabilities (Gradle and NuGet), Cloudflare and tunnel
   settings, the Drive backup and restore flow, and a review of the hosted AI proxy against
   abuse. Raise it before Play production (spec 23). *(2026-12-25: its scope and date are SEC-21.)* Play Integrity checks on hosted AI and
@@ -78,7 +78,7 @@ redeemed" message. Revisit with a second origin.
 chat renderer read against this spec and Android's security guidance. Defaults are marked
 **Default**.)*
 
-- SEC-13 **App lock (Draft; SEC-Q1).** Settings > Data sharing gets **Lock Ahaarly**, Off by
+- SEC-13 **App lock (Approved 2026-12-29, not built).** Settings > Data sharing gets **Lock Ahaarly**, Off by
   default. On, the app asks for the phone's fingerprint, face or screen lock (Android's own
   prompt) at a cold start and after 1 minute in the background (**Default**; the choices are
   Immediately, 1 minute and 5 minutes).

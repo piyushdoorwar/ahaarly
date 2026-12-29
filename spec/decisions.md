@@ -3821,3 +3821,19 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Rejected: full-colour screens, coins, torn ticket edges and a second typeface.
 - FL-15 is replaced: meals become ruled cards, with lines between entries.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-29 Open questions settled in one pass
+
+- The operator accepted the proposed default of every open question that did not wait on an
+  outside fact, a measurement or a test.
+- Approved to build: NB back navigation (16 NB-02..NB-12, NB-03 fade only), a theme setting
+  (TH-Q1), the app lock (40 SEC-13, before the open beta), ending the APK mirror on
+  ahaarly.com (UP-Q3), the planner using the spec 45 allergen words (AW-Q3, after spec 45),
+  sharing typed or estimated barcoded foods as drafts (PK-Q6, server first), a notification
+  chime (SND-Q1) and a 30-day Dashboard view (DH-Q5, after the Play launch).
+- TH-Q1, SND-Q1, DH-Q5, AW-Q3, UP-Q3 and PK-Q6 need requirements, with their Terms impact,
+  before any code. NB and SEC-13 already have requirements.
+- Everything else moved to "Defaults adopted" in open-questions.md as current behaviour or
+  "not yet". What stays open waits on the accountant, the operator, a measurement or a test.
+- Terms impact of this entry: none; it changes no shipped behaviour. Architecture impact
+  (ARCH-01): none until the items are built.

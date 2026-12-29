@@ -240,7 +240,7 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.
 
-## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14, then revised again the same day to a fade only, implemented; CI/device acceptance pending; the rest Draft 2026-12-13, not built)
+## Back navigation and screen transitions (NB-01..13; NB-01 and NB-13 revised 2026-12-17, built with NV-14, then revised again the same day to a fade only, implemented; CI/device acceptance pending; the rest, drafted 2026-12-13, Approved 2026-12-29, not built)
 
 The top-bar back arrow works through deep flows such as Settings, then Health Connect, but
 the system back gesture does not behave the same way: some pages slide, some fade, some
@@ -405,7 +405,7 @@ the "different place" report is most likely the double pop. Device check pending
 
 DESIGN.md Motion ("From Settings, AI setup, and Health Connect, the predictive back gesture
 slides the current page left...") is updated with the code to describe NB-01.
-Nothing here is built, and this Draft does not mark anything built.
+Nothing here is built, and this approval does not mark anything built.
 Terms: no change (navigation and motion only; no new feature, data flow, AI output or
 third-party service; TM-04).
 
