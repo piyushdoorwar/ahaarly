@@ -19,8 +19,8 @@ class MealPlanningTest {
         emptyList(), emptyList())
     private val plan = MealPlan(null, "full_day", listOf(PlannedMeal("lunch", "Dal and rice", listOf(item))), "")
     private fun checked(value: MealPlan = plan, preferences: FoodPreferences = FoodPreferences(),
-        target: Int? = 2000, consumed: Double? = null) =
-        MealPlanning.validate(value, today, today, preferences, target, consumed)
+        target: Int? = 2000, consumed: Double? = null, sex: String? = null) =
+        MealPlanning.validate(value, today, today, preferences, target, sex, consumed)
     private fun changed(value: PlannedItem) = plan.copy(meals = listOf(plan.meals.single().copy(items = listOf(value))))
     private fun bad(value: SkillValidation<MealPlan>) = assertTrue(value is SkillValidation.Invalid)
 
@@ -86,9 +86,18 @@ class MealPlanningTest {
         bad(checked(preferences = FoodPreferences(allergies = setOf("future_allergen"))))
     }
 
+    @Test fun MP_31_MP_32_the_floor_follows_my_sex_and_wins_over_a_lower_target() {
+        for ((sex, floor) in listOf("female" to 1200.0, "male" to 1500.0, null to 1200.0, "other" to 1200.0)) {
+            for (target in listOf(null, 1100, 1600)) assertEquals("$sex $target", floor, MealPlanning.floor(target, sex), 0.01)
+            bad(checked(changed(item.copy(calories = floor - 1)), target = 1300, sex = sex))
+            assertTrue(checked(changed(item.copy(calories = floor)), target = 1300, sex = sex) is SkillValidation.Valid)
+            assertEquals(2000.0, MealPlanning.floor(2500, sex), 0.01)
+        }
+    }
+
     @Test fun MP_31_MP_32_floor_and_rest_of_day_use_known_energy() {
-        assertEquals(1500.0, MealPlanning.floor(2000), 0.01)
-        assertEquals(1200.0, MealPlanning.floor(null), 0.01)
+        assertEquals(1500.0, MealPlanning.floor(2000, null), 0.01)
+        assertEquals(1200.0, MealPlanning.floor(null, null), 0.01)
         bad(checked(changed(item.copy(calories = 1499.0))))
         bad(checked(changed(item.copy(calories = 1199.0)), target = null))
         val rest = changed(item.copy(calories = 500.0)).copy(scope = "rest_of_day")
@@ -175,7 +184,7 @@ class MealPlanningTest {
         bad(checked(two(hugeProtein)))
         bad(checked(two(hugeEnergy)))
         bad(checked(changed(hugeEnergy).copy(scope = "rest_of_day"), consumed = Double.MAX_VALUE))
-        assertEquals(1200.0, MealPlanning.floor(Int.MIN_VALUE), 0.01)
+        assertEquals(1200.0, MealPlanning.floor(Int.MIN_VALUE, null), 0.01)
         bad(checked(changed(item.copy(calories = 1199.0)), target = Int.MIN_VALUE))
     }
 

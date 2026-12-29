@@ -117,7 +117,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
             }
             val today = DayBoundary.dayOf(now.toInstant(), zone)
             when (val applied = FixedMealPlanning.apply(change, current, chosen, today,
-                settings.aboutMe.foodPreferences, settings.calorieTargetOn(today))) { // CG-19
+                settings.aboutMe.foodPreferences, settings.calorieTargetOn(today), settings.aboutMe.sex)) { // CG-19
                 is SkillValidation.Invalid ->
                     fail("That plan didn't fit your profile: " + applied.errors.first().reason + ". Try asking differently.")
                 is SkillValidation.Valid -> {

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
 import com.piyushdoorwar.ahaarly.core.dashboard.DailyTargets
+import com.piyushdoorwar.ahaarly.core.goal.CalorieGoal
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import com.piyushdoorwar.ahaarly.core.model.PreferenceCatalog
 import java.time.LocalDate
@@ -130,7 +131,9 @@ internal object MealPlanning {
             .lowercase(Locale.ROOT).trim().replace(Regex("\\s+"), " ")
     private fun words(name: String): Set<String> =
         normalized(name).split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotBlank).toSet()
-    fun floor(target: Int?): Double = maxOf(1200.0, (target?.takeIf { it > 0 }?.toDouble() ?: 1200.0) - 500.0)
+    /** MP-31: the floor for my sex (CG-05), or 500 kcal under my target when that is higher. */
+    fun floor(target: Int?, sex: String?): Double =
+        maxOf(CalorieGoal.floorFor(sex.orEmpty()).toDouble(), (target?.takeIf { it > 0 }?.toDouble() ?: 0.0) - 500.0)
 
     fun parse(input: String): SkillValidation<MealPlan> = try {
         SkillValidation.Valid(Json.decodeFromString<MealPlan>(input))
@@ -141,7 +144,7 @@ internal object MealPlanning {
 
     /** MP-21: reject invalid plans before displaying or persisting anything. */
     fun validate(plan: MealPlan, today: LocalDate, defaultDay: LocalDate, preferences: FoodPreferences,
-        calorieTarget: Int?, loggedTodayKcal: Double?, enforceFloor: Boolean = true): SkillValidation<MealPlan> {
+        calorieTarget: Int?, sex: String?, loggedTodayKcal: Double?, enforceFloor: Boolean = true): SkillValidation<MealPlan> {
         val issues = mutableListOf<SkillIssue>()
         fun reject(path: String, reason: String) { issues += SkillIssue("invalid_plan", path, reason) }
         val date = if (plan.foodDate == null) defaultDay else runCatching { LocalDate.parse(plan.foodDate) }.getOrNull()
@@ -218,8 +221,8 @@ internal object MealPlanning {
         }
         val consumed = if (plan.scope == "rest_of_day") loggedTodayKcal?.takeIf { it.isFinite() && it >= 0 } else 0.0
         if (consumed == null) reject("scope", "today's consumed calories are unknown; ask or provide a full-day plan")
-        else if (!(plan.calories + consumed).isFinite() || (enforceFloor && plan.calories + consumed < floor(calorieTarget)))
-            reject("meals", "planned day must meet the calorie floor of ${floor(calorieTarget).toInt()} kcal with a finite total")
+        else if (!(plan.calories + consumed).isFinite() || (enforceFloor && plan.calories + consumed < floor(calorieTarget, sex)))
+            reject("meals", "planned day must meet the calorie floor of ${floor(calorieTarget, sex).toInt()} kcal with a finite total")
         val items = plan.meals.flatMap { it.items }
         if (listOf(plan.protein, items.sumOf { it.carbohydrate }, items.sumOf { it.fat },
                 items.sumOf { it.fiber }).any { !it.isFinite() })

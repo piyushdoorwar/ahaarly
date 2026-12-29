@@ -420,7 +420,7 @@ linked rows; planner chat absent from history and search; old plan cards read-on
   spread over up to 3 days. It says so once, plainly and without judgement (no words such
   as "junk", "cheat" or "bad"), and never suggests skipping meals or fasting. Under-eating
   is never "made up" by planning above target.
-- MP-31 Calorie floor *(amended 2026-12-29, not built)*: a planned day is never below the
+- MP-31 Calorie floor *(amended and built 2026-12-29)*: a planned day is never below the
   higher of the floor for my sex ([41](41-calorie-goal.md) CG-05: 1,200 kcal female, 1,500
   kcal male; 1,200 when sex is not set) and my calorie target minus 500 kcal (MP-Q1). The
   floor wins over a lower target. Enforced by the validator (MP-21). Terms impact: none; the

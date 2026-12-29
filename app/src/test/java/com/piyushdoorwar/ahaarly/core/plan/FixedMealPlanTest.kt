@@ -21,7 +21,7 @@ class FixedMealPlanTest {
     private val all = MealSlots.all
     private fun apply(change: List<PlannedMeal>, current: FixedMealPlan = FixedMealPlan(), chosen: List<String> = all,
         preferences: FoodPreferences = FoodPreferences()) =
-        FixedMealPlanning.apply(PlannerChange(change, ""), current, chosen, today, preferences, 2000)
+        FixedMealPlanning.apply(PlannerChange(change, ""), current, chosen, today, preferences, 2000, null)
 
     @Test fun MP_61_chosen_slots_follow_table_order_and_fall_back_to_every_slot() {
         assertEquals(listOf("lunch", "dinner"), MealSlots.chosen(setOf("dinner", "lunch")))

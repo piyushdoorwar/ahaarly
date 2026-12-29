@@ -163,7 +163,7 @@ internal object FixedMealPlanning {
      * (MP-31) applies only when every chosen slot has items.
      */
     fun apply(change: PlannerChange, current: FixedMealPlan, chosen: List<String>, today: LocalDate,
-        preferences: FoodPreferences, calorieTarget: Int?): SkillValidation<FixedMealPlan> {
+        preferences: FoodPreferences, calorieTarget: Int?, sex: String?): SkillValidation<FixedMealPlan> {
         val issues = mutableListOf<SkillIssue>()
         if (change.meals.size !in 1..4) issues += SkillIssue("invalid_plan", "meals", "provide 1 to 4 slots")
         if (change.meals.map { it.slot }.let { it.size != it.toSet().size })
@@ -178,7 +178,7 @@ internal object FixedMealPlanning {
         if (ordered.isEmpty()) return SkillValidation.Valid(merged)
         val checked = MealPlanning.validate(
             MealPlan(foodDate = null, scope = "full_day", meals = ordered, note = change.note.take(300)),
-            today, today, preferences, calorieTarget, loggedTodayKcal = null,
+            today, today, preferences, calorieTarget, sex, loggedTodayKcal = null,
             enforceFloor = chosen.all { merged.meal(it) != null })
         return when (checked) {
             is SkillValidation.Valid -> SkillValidation.Valid(merged)

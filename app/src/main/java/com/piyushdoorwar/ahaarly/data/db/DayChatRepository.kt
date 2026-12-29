@@ -849,7 +849,7 @@ class DayChatRepository internal constructor(
                     parsed is SkillValidation.Valid -> {
                         val requestedDay = parsed.payload.foodDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: planningToday
                         MealPlanning.validate(parsed.payload, planningToday, planningToday, settings.aboutMe.foodPreferences,
-                            settings.dashboard.targetsOn(requestedDay).calories, digest?.todayEnergy)
+                            settings.dashboard.targetsOn(requestedDay).calories, settings.aboutMe.sex, digest?.todayEnergy)
                     }
                     else -> error("Unreachable plan validation")
                 }
