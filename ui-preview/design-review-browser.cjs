@@ -169,7 +169,8 @@ async function run(){
     await app.getByRole("button",{name:"Back",exact:true}).click();
     await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Food log",exact:true}).click();
     await app.getByRole("group",{name:"Food"}).getByRole("button",{name:"My Foods",exact:true}).click();
-    await app.getByRole("button",{name:"Rolled oats",exact:true}).click();
+    // MF-21: a recent food is also in the A to Z list.
+    await app.getByRole("button",{name:"Rolled oats",exact:true}).first().click();
     await app.getByText("High in protein",{exact:true}).waitFor();
     await screenshot("label-insights-detail-360-light");
     await app.getByRole("button",{name:"About these labels",exact:true}).click();
@@ -184,7 +185,7 @@ async function run(){
     await sheet.getByRole("button",{name:"Close"}).click();
     await app.getByRole("button",{name:"Back",exact:true}).click();
     // Compact info is separate from the food-row action.
-    const compactInfo=app.locator(".saved-food-insight-row").filter({hasText:"Rolled oats"}).getByRole("button",{name:"About these labels"});
+    const compactInfo=app.locator(".saved-food-insight-row").filter({hasText:"Rolled oats"}).first().getByRole("button",{name:"About these labels"});
     const target=await compactInfo.boundingBox(),glyph=await compactInfo.locator(".icon").boundingBox();
     assert.ok(target.width>=48&&target.height>=48);
     assert.equal(glyph.width,16);assert.equal(glyph.height,16);
