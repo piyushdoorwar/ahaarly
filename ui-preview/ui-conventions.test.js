@@ -8,6 +8,7 @@ test("UC-31 one reader for every amount, and whole numbers for targets", () => {
   for (const text of ["1,234.5", "-2", "1.2.3", "5 g"]) assert.ok(Number.isNaN(D.amount(text)), text);
   assert.equal(D.wholeNumber("\u0968\u0966\u0966\u0966"), 2000);
   assert.equal(D.wholeNumber("2000.5"), null);
+  assert.equal(D.wholeNumber("10,000"), null);
   const reason = steps => V.profileBlockReason({ ...V.seed().profile, steps });
   assert.equal(reason("8000"), "");
   assert.match(reason("8000.5"), /whole-number step target/);

@@ -20,6 +20,6 @@ class NumberTextTest {
 
     @Test fun `UC-31 a target is a whole number in any of the digits`() {
         listOf("2000", " 2000 ", "२०००", "2000.0").forEach { assertEquals(it, 2000, NumberText.whole(it)) }
-        listOf("2000.5", "2,000,0", "-1", "99999999999", "").forEach { assertNull(it, NumberText.whole(it)) }
+        listOf("2000.5", "2,000,0", "10,000", "2,000", "1.000", "१०,०००", "-1", "99999999999", "").forEach { assertNull(it, NumberText.whole(it)) }
     }
 }

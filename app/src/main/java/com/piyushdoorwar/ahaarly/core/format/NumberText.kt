@@ -13,6 +13,9 @@ internal object NumberText {
         return typed.replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)
     }
 
-    /** A target counts whole things: "2000" and "२०००", never "2000.5". */
-    fun whole(text: String): Int? = read(text)?.takeIf { it % 1.0 == 0.0 && it <= Int.MAX_VALUE }?.toInt()
+    /** A target counts whole things: "2000" and "२०००", never "2000.5", nor "10,000" read as 10. */
+    fun whole(text: String): Int? = read(text)?.takeUnless { grouped.containsMatchIn(text.trim()) }
+        ?.takeIf { it % 1.0 == 0.0 && it <= Int.MAX_VALUE }?.toInt()
+
+    private val grouped = Regex("[.,]\\p{Nd}{3,}$")
 }

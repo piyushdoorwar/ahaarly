@@ -555,7 +555,10 @@ const PreviewDemo = (() => {
     return /^(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)$/.test(typed) ? Number(typed.replace(",", ".")) : NaN;
   };
   /** UC-31: a target counts whole things; null when the text is no whole number. */
-  const wholeNumber = input => { const n = value(input) ? amount(input) : NaN; return Number.isInteger(n) ? n : null; };
+  const wholeNumber = input => {
+    const n = value(input) && !/[.,][0-9]{3,}$/.test(latinDigits(value(input))) ? amount(input) : NaN;
+    return Number.isInteger(n) ? n : null;
+  };
   const isPositive = input => Number.isFinite(amount(input)) && amount(input) > 0;
   // BC-05 / LK-27: the same gate drives the preview button and dispatch.
   function packagedReviewReason(food, quantity, date, time) {
