@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.core.nutrition.RepeatLog
+import com.piyushdoorwar.ahaarly.core.nutrition.UnlikelyNumbers
 import com.piyushdoorwar.ahaarly.ui.components.rememberTypedValues
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.piyushdoorwar.ahaarly.ui.components.LimitedTextField
@@ -233,6 +236,8 @@ fun ProposalCard(
     entering: Boolean = false,
     fluid: FluidControls? = null,
     onChangeMeal: ((List<FoodEntry>, MealType) -> Unit)? = null,
+    /** CF-17: what is logged on the rows' food days, to point out a second log. */
+    logged: List<FoodEntry> = emptyList(),
 ) {
     val colors = LocalAhaarlyColors.current
     var choosingMeal by remember { mutableStateOf(false) }
@@ -336,8 +341,14 @@ fun ProposalCard(
                             val before = foodEditChanges(original, row).joinToString(", ") { it.first }
                             if (before.isNotEmpty()) Text("Was: $before", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (row.confidence == "low") {
-                            StatusBadge("Check this", colors.warning)
+                        // CF-18: the app's own check beside Claude's low confidence.
+                        val unlikely = if (resolution == null) row.unlikely() else null
+                        if (row.confidence == "low" || unlikely != null) StatusBadge("Check this", colors.warning)
+                        unlikely?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall) }
+                        if (resolution == null && !copiedLocally && originals[row.id] == null) {
+                            RepeatLog.find(row.repeatEntry(), logged.filter { it.id != row.id && it.isLogged() }.map { it.repeatEntry() })?.let {
+                                RepeatLine(RepeatLog.line(it, com.piyushdoorwar.ahaarly.ui.components.AppClock.format))
+                            }
                         }
                     }
                     // Every row keeps the bookmark's width, so the energy figures stay in one column.
@@ -368,6 +379,13 @@ fun ProposalCard(
                     Icon(painterResource(AppIcons.drink), null, Modifier.size(20.dp), tint = colors.muted)
                     Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     Text(drinkDetail(row, foodDay))
+                }
+                if (resolution == null) UnlikelyNumbers.drink(row.volumeMl)?.let {
+                    Column(Modifier.padding(start = AhaarlySpacing.m, end = AhaarlySpacing.m, bottom = AhaarlySpacing.m),
+                        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
+                        StatusBadge("Check this", colors.warning)
+                        Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 if (rows.isNotEmpty()) HorizontalDivider(color = colors.border)
             }
@@ -625,6 +643,19 @@ private fun ColumnLabel(label: String, modifier: Modifier = Modifier) {
     Text(label, modifier, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.labelMedium)
 }
 
+private fun FoodEntry.unlikely() = UnlikelyNumbers.food(name, kcal, protein_g, carbs_g, fat_g)
+private fun FoodEntry.repeatEntry() = RepeatLog.Entry(name, date, eaten_at, eaten_at_offset, quantity, unit)
+
+/** CF-17: one quiet line; nothing is blocked or asked. */
+@Composable
+private fun RepeatLine(text: String) {
+    val colors = LocalAhaarlyColors.current
+    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(AppIcons.info), null, Modifier.size(16.dp), tint = colors.muted)
+        Text(text, color = colors.muted, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
 @Composable
 fun FoodEditor(
     row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Unit,
@@ -738,6 +769,11 @@ fun FoodEditor(
                         unit = nutrient.unit.symbol, enabled = !busy,
                         isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && fields[nutrient.key] == null,
                     )
+                }
+                // CF-18: beside the values it speaks of; it never blocks Apply.
+                currentQuantity?.let { scaleValues(item.allValues(), editedValues(item.allValues(), values, fields), item.quantity, it, scale) }?.let {
+                    com.piyushdoorwar.ahaarly.ui.components.ReasonLine(
+                        UnlikelyNumbers.food(name, it["kcal"], it["protein_g"], it["carbs_g"], it["fat_g"]), color = LocalAhaarlyColors.current.warning)
                 }
                 TextButton(enabled = !busy, onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }
             }

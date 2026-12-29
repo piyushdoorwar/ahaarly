@@ -281,6 +281,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun log(day: LocalDate) = combine(dao.observeEntries(day.toString()), container.sync.waitingForUndo) { rows, waiting ->
         rows.filter { it.id !in waiting }
     }
+    /** CF-17 */
+    internal fun loggedOn(days: List<String>) = if (days.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+        else dao.observeRange(days.min(), days.max()).map { rows -> rows.filter { it.date in days && it.isLogged() } }
     fun starterHistory(day: LocalDate) = dao.observeStarterHistory(day.minusDays(29).toString(), day.toString())
 
     internal fun fillStarter(chatId: String, text: String): Boolean {

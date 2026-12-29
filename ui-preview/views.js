@@ -342,6 +342,7 @@ const Ahaarly = (() => {
       key==="allergies"&&selected.includes("other")&&[field("Other allergy","otherAllergy",p.otherAllergy),t(AL.HELPER,"label","muted")],
       key==="cuisines"&&selected.includes("other")&&field("Other cuisine","otherCuisine",p.otherCuisine));
   }
+  const unlikelyLine = text => text && t(text, "label", "warning");
   const nutrientFields = (f, extra = false) => (extra ? extraNutrients : coreNutrients)
     .map(([key, label, unit]) => field(label + " (" + unit + ")", key, f[key], "decimal"));
   const foodAmount = new Intl.NumberFormat("en", { useGrouping: false, maximumFractionDigits: 12 });
@@ -549,7 +550,7 @@ const Ahaarly = (() => {
     // LK-113: lines, not boxes, separate the meal control, each item and the total.
     const rule = () => node("structured", { className: "rule" });
     const items = [
-      ...proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, was: previousDetails(f), hideMeal: mealControl && f.meal === meal,
+      ...proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, unlikely: !proposal.resolution && D.unlikelyFood(f), repeat: !proposal.resolution && !f.before && !proposal.copiedFrom && D.repeatLine(f, s.foodLog), was: previousDetails(f), hideMeal: mealControl && f.meal === meal,
           save: !readonly && { saved: D.inMyFoods(f, s.foods) && !f.before && !f.capture, hidden: Boolean(f.before || f.capture || stale), action: busy ? null : ["saveProposedFood", index, i] },
           action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
         !stale && !readonly && fluidLine(proposal, i, index, busy, s, true),
@@ -2337,7 +2338,7 @@ const Ahaarly = (() => {
           })), t(number(f.kcal) + " kcal · " + number(f.p) + " g protein", "bodyMedium", "muted")]),
           toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
           row("split", field("Meal", "meal", f.meal, "select", meals), field("Time", "time", f.time, "time")),
-          nutrientFields(f), draft.more && nutrientFields(f, true),
+          nutrientFields(f), draft.more && nutrientFields(f, true), unlikelyLine(D.unlikelyFood(f)),
           button(draft.more ? "Hide extra nutrients" : "More nutrients", ["formToggle", "more"], "text"),
           node("entryEditFooter", { label: "Apply", reason: source ? D.entryEditReason(f) : "This entry changed. Close and reopen it." })
         ], "sheet", { bin: data.proposal && source && { label: "Remove " + source.name, action: ["removeProposalItem", data.index] } });
@@ -2456,7 +2457,7 @@ const Ahaarly = (() => {
           row("", [glassLabel, "My bottle", "Custom amount"].map(label => chip(label, ["drinkAmount", label], amount === label))),
           amount === "My bottle" && [field("Bottle capacity in mL", "bottle", draft.bottle ?? s.bottleCapacity ?? "", "decimal"),
             row("", ["Full bottle", "Half bottle"].map(label => chip(label, ["form", "bottleSize", label], (draft.bottleSize || "Full bottle") === label)))],
-          amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount),
+          amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount), unlikelyLine(D.unlikelyDrink(f.amount)),
           // SK-68: from chat, a drink of a food takes a volume only; its time follows the food.
           !(data.was && source?.foodEntryId) && [field("Food day", "date", f.date, "date"), field("Time", "time", f.time, "time")],
           data.was && t("Was: " + data.was, "bodyMedium", "muted"), s.settings.syncDrinks && t("Saves to Ahaarly and syncs to Health Connect.", "bodyMedium", "muted"),
@@ -2640,7 +2641,7 @@ const Ahaarly = (() => {
           // SK-27: a serving or piece without a weight or volume cannot convert g or mL amounts later.
           !/^(g|kg|ml|l)$/i.test(f.unit || "") && !(Number(f.equivalent) > 0) && t("Add a weight or volume so other amounts can be logged.", "label", "muted"),
           field("Ingredients", "ingredients", f.ingredients || "", "textarea"),
-          section("Nutrition per reference portion", nutrientFields(f), draft.more && nutrientFields(f, true)),
+          section("Nutrition per reference portion", nutrientFields(f), draft.more && nutrientFields(f, true), unlikelyLine(D.unlikelyFood(f))),
           button(draft.more ? "Show fewer fields" : "More nutrients", ["formToggle", "more"], "text"),
           selectedModal.error && node("status",{text:selectedModal.error,state:"failed",live:true}), save
         ], "sheet");

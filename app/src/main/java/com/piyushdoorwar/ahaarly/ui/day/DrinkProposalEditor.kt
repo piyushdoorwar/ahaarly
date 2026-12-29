@@ -83,6 +83,9 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 com.piyushdoorwar.ahaarly.ui.components.NumberField(amount, { amount = it }, "Amount drunk in mL", Modifier.fillMaxWidth(), unit = "mL",
                     enabled = !busy, isError = validation.issue == DrinkProposalIssue.AMOUNT)
+                com.piyushdoorwar.ahaarly.ui.components.ReasonLine(
+                    com.piyushdoorwar.ahaarly.core.nutrition.UnlikelyNumbers.drink(com.piyushdoorwar.ahaarly.core.format.NumberText.read(amount)), // CF-18
+                    color = com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors.current.warning)
                 if (row.foodEntryId == null) {
                     // LK-99: picked, not typed.
                     com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food day", date, { date = it },

@@ -269,6 +269,9 @@ fun DayScreen(
     }
     val entrances = remember(chat.id) { TurnEntrances(System.currentTimeMillis()) }
     val mealTurns = remember(messages) { messages.map { MealPhoto.Turn(it.role, it.imagePaths()) } }
+    // CF-17: a second log of the same thing is pointed out from what is already logged on that food day.
+    val proposedDays = remember(entries) { entries.filter { it.status == "proposed" }.map { it.date }.distinct() }
+    val loggedOnProposedDays by remember(proposedDays) { vm.loggedOn(proposedDays) }.collectAsStateWithLifecycle(emptyList())
     val receiptIds = remember(entries) { entries.filter { it.isLogged() || it.status == EDIT_APPLIED }
         .map { it.editOriginal()?.id ?: it.id }.distinct() }
     val editedIds = remember(entries) { entries.filter { it.status == EDIT_APPLIED }.mapNotNull { it.editOriginal()?.id }.distinct() }
@@ -778,6 +781,7 @@ fun DayScreen(
                                             MessageWithActions(message.created_at, proposalSummary.takeIf { active }, showTime = false, onReport = reportAction.takeIf { active }) {
                                                 if (pendingDiscard == message.id) DiscardedLine(onUndo = { pendingDiscard = null })
                                                 else ProposalCard(
+                                                    logged = if (active) loggedOnProposedDays else emptyList(),
                                                     rows = presentation.foods, enabled = active && !action.busy && resolution(message) == null &&
                                                         (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
                                                     onEdit = { openFoodEditor(it) },

@@ -1108,7 +1108,9 @@ function block(d) {
           el("span", "", [V.portion(f), !d.hideMeal && f.meal, f.note].filter(Boolean).join(" \u00b7 "))]),
         nutrients && el("p", "t label muted", nutrients),
         d.was && el("p", "t label muted", "Was: " + d.was),
-        f.low && el("span", "label warning badge", "Check this")
+        (f.low || d.unlikely) && el("span", "label warning badge", "Check this"),
+        d.unlikely && el("p", "t label warning", d.unlikely),
+        d.repeat && add(el("p", "t label muted row nowrap repeat-line"), [labelIcon("info"), el("span", "", d.repeat)])
       ]);
       // DX-20: every row keeps the bookmark's width, so the energy figures stay in one column.
       const mark = d.save && add(el("span", "proposal-save"), [
@@ -1721,6 +1723,9 @@ function placeMessage() {
   const frame = toastNode.parentElement.getBoundingClientRect();
   const tops = [...app.querySelectorAll(app.querySelector(".overlay.sheet") ? ".overlay.sheet:not([inert]) .review-action-footer" : ".app-footer")].map(node => node.getBoundingClientRect())
     .filter(box => box.height && box.top > frame.top + frame.height / 2).map(box => box.top);
+  // A short sheet without a pinned button, such as a menu, keeps its rows free: the message sits above it.
+  const sheet = tops.length ? null : app.querySelector(".overlay.sheet:not([inert]) .dialog")?.getBoundingClientRect();
+  if (sheet && sheet.top > frame.top + 72) tops.push(sheet.top);
   toastNode.style.bottom = (tops.length ? Math.max(8, frame.bottom - Math.min(...tops) + 8) : 16) + "px";
 }
 // FL-19, DH-51, MF-22: nothing leaves Health Connect until the wait ends, so Undo only puts the rows back.

@@ -328,6 +328,8 @@ private fun DrinkEditor(
                 ) Text("This also updates the linked Food log entry's date and time.")
                 if (settings?.hydrationSync == true) Text("Saves to Ahaarly and syncs to Health Connect.")
                 if (attemptedSave && !action.busy) action.error?.let { Text(it, color = LocalAhaarlyColors.current.warning) }
+                com.piyushdoorwar.ahaarly.ui.components.ReasonLine(
+                    com.piyushdoorwar.ahaarly.core.nutrition.UnlikelyNumbers.drink(volume), color = LocalAhaarlyColors.current.warning) // CF-18
                 com.piyushdoorwar.ahaarly.ui.components.ReasonLine(issue?.message?.takeUnless { action.busy })
             }
         },
