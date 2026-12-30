@@ -309,7 +309,9 @@ an operator decision that can be overruled (`decisions.md` 2026-12-19).
     shows the LK-80 progress, check and receipt. When Terms still need accepting, the
     subpage shows the HA-70b checkbox and **Redeem**, exactly as for a typed code. A failure
     shows the HA-70a message and **Redeem** to try again; nothing retries by itself. After a
-    success the summary refreshes and the row is gone.
+    success the summary refreshes and the row is gone. Only the row's **Redeem** redeems on
+    the tap: **Redeem voucher** on Buy credits or in setup opens the same subpage and waits
+    for **Redeem** there, so a different code can be entered first (2026-12-30).
   - **Where it is noticed.** The app loads waiting vouchers with the summary it already
     refreshes (on start, after each reply, on opening Credits or Usage, NV-12a), and
     remembers them with it. The chat header's credits ring (NV-12) shows a small `accent`

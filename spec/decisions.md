@@ -3995,3 +3995,11 @@ the operator can overrule. "Matches the build" means the code already does it.
   both of which are sent. Operator approved "Barcodes and product details. No photos or food
   log." What is sent is unchanged and already described on the privacy pages.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-30: Redeem voucher no longer redeems on opening (HA-48, UC-34)
+
+- Release review: from Buy credits and setup, a waiting voucher was redeemed as soon as the
+  page opened (with the Terms accepted), starting its validity and leaving no chance to enter
+  another code. Operator chose to fix it: only the Credits row's Redeem is one tap.
+- Terms impact: none; redemption, validity and the Terms gate are unchanged. Architecture
+  impact (ARCH-01): none.

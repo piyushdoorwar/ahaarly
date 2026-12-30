@@ -341,7 +341,7 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   - Credits: while a voucher waits, its own **Redeem** is the one redeem button, and **Have a
     code?** under it opens code entry. **Redeem voucher** elsewhere (Buy credits, setup) opens
     the soonest waiting voucher, and that page also offers **Have a code?**, so a code can
-    always be entered.
+    always be entered. Nothing is redeemed until **Redeem** is tapped on that page (HA-48).
   - View drinks: a card does not name Ahaarly as its source; Health Connect cards still do.
   - Health Connect: no "Read data locally for your dashboard." under **Dashboard data**.
   *(test)*
