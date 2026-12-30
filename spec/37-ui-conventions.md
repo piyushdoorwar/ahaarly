@@ -331,14 +331,17 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
     and fat, not its calories again.
   - Empty chat: "What did you eat?" with no second line and no note under the composer.
   - Proposal card and review: **This meal** and the table's **Total** row show only for two items
-    or more. "Estimates, not medical advice." is on the card, not again on the review sheet.
+    or more. "Estimates, not medical advice." is on the card, not again on the review sheet opened
+    from it. A review opened from the Food log has no card, so it keeps the line.
   - Saved food: **Calories from macros** shows shares; grams are in **Nutrition facts** only.
   - Daily targets: no "Worked out from your profile..." line; the protein note is "With kidney
     disease or in pregnancy, use Fixed."
   - Backup: the Restore from Drive, Export and Import rows have no detail line.
   - Read from label: no "Review the nutrition before saving..." line.
-  - Credits: while a voucher waits, the code entry is a text button **Have a code?** beside the
-    voucher's own **Redeem**.
+  - Credits: while a voucher waits, its own **Redeem** is the one redeem button, and **Have a
+    code?** under it opens code entry. **Redeem voucher** elsewhere (Buy credits, setup) opens
+    the soonest waiting voucher, and that page also offers **Have a code?**, so a code can
+    always be entered.
   - View drinks: a card does not name Ahaarly as its source; Health Connect cards still do.
   - Health Connect: no "Read data locally for your dashboard." under **Dashboard data**.
   *(test)*

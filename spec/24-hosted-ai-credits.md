@@ -299,7 +299,7 @@ an operator decision that can be overruled (`decisions.md` 2026-12-19).
   `voucherId` (both, or neither, is invalid); a `voucherId` redeems only a voucher waiting for
   the signed-in account, with the same Terms gate (HA-82), abuse limits (HA-42), transaction,
   idempotency (HA-84) and generic errors as HA-41. In the app and the preview:
-  - **Credits page.** Below the balance card and above **Redeem voucher**, a **Waiting for
+  - **Credits page.** Below the balance card, in place of the **Redeem voucher** button (UC-34), a **Waiting for
     you** section lists each waiting voucher as one row: "100 credits" as the title, a muted
     line "Lasts 60 days after you redeem it. Redeem by 19 Mar 2027.", and a **Redeem** button
     at the end. The section is absent when nothing waits.

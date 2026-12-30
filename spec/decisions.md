@@ -3931,7 +3931,10 @@ the operator can overrule. "Matches the build" means the code already does it.
 
 - Operator: no screen may show the same thing twice; keep one copy, reworded if that helps.
 - Kept the estimate notice on the proposal card, the first place estimates appear, and removed
-  it from the review sheet and the empty chat. Why: every review sheet opens from a card, and
-  Terms section on estimates is unchanged.
+  it from the review sheet and the empty chat. Why: the chat's review sheet opens from a
+  card. Food log reviews keep their line. The Terms section on estimates is unchanged.
+- Redeem: no way to redeem is removed. The Credits page could not redeem a waiting voucher
+  from **Redeem voucher** (it opened an empty code field), so that button gives way to the
+  voucher's **Redeem** and **Have a code?**.
 - Terms impact: none; section 8 and the privacy text do not promise where the notice appears.
   Architecture impact (ARCH-01): none.
