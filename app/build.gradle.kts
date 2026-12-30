@@ -251,6 +251,7 @@ dependencies {
     constraints {
         // SEC-20: only raises the version that other libraries bring in.
         implementation(libs.guava) { because("GHSA-xxph-c9ww-hj94 is fixed in 33.7.2") }
+        implementation(libs.opentelemetry.api) { because("SEC-22: brought in by the Anthropic SDK") }
     }
 
     debugImplementation(libs.compose.ui.tooling)
@@ -264,4 +265,11 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
     debugImplementation(libs.compose.ui.test.manifest)
+}
+
+// SEC-22: lint and the symbol processor run on their own classpaths, outside the app's.
+configurations.matching { it.name == "androidLintTool" || it.name.startsWith("ksp") }.configureEach {
+    val tool = name
+    listOf(libs.bouncycastle.bcprov, libs.bouncycastle.bcpkix, libs.commons.lang3, libs.httpclient, libs.guava.jre)
+        .forEach { project.dependencies.constraints.add(tool, it) }
 }
