@@ -103,6 +103,10 @@ Terms impact: none unless a requirement says so. Architecture impact (ARCH-01): 
   old channel is deleted and a choice to silence it is carried over where Android exposes it.
   Silent mode, Do Not Disturb and the channel settings apply. Changes DH-31. Before it ships:
   confirm the ElevenLabs plan allows commercial use in an app and record the licence.
+  Chosen 2026-12-30: 0.42 seconds, a glass filling that ends in a ping, the app resource
+  `water_chime`. The licence check is open for publishing the file itself (decisions
+  2026-12-30), so the file is not pushed to the public repository until it is settled. A
+  silenced or lowered old channel keeps that importance and silence on the new one.
 
 ## Sign-in and setup
 

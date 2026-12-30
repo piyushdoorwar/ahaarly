@@ -3965,3 +3965,17 @@ the operator can overrule. "Matches the build" means the code already does it.
   shortened, because it guards against logging twice; a discarded estimate leaves a lasting line.
 - The line reuses the message's `proposal_resolution = user_discarded`, already stored and
   backed up. No schema change. Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-30: reminder chime chosen, publishing the file is open (DX-41)
+
+- Operator picked a 0.42 second take made with ElevenLabs Sound Effects v3 on the paid
+  Creator plan, trimmed, sped up and made louder.
+- ElevenCreative Terms, Exhibit 4 section 2 (last updated 2026-12-18): output may be used in
+  applications, combined with other material, commercially where the plan permits; it may not
+  be made available as isolated audio files. Our reading, not legal advice: the chime inside
+  the app is within this; a raw file in a public repository may not be. No attribution is
+  required by the pages read.
+- Open: written permission from ElevenLabs, or the operator accepting the risk. The FSL
+  licence of this repository must not be read as covering the chime.
+- Terms impact: none, no new data flow or service at run time. Architecture impact (ARCH-01):
+  none.
