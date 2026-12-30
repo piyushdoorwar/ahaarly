@@ -3918,3 +3918,11 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Everything else in spec 48 is the agent's proposed default, kept Draft until the operator
   reviews it. Older requirements it would change stay as written until then.
 - Terms impact: none now. Architecture impact (ARCH-01): none.
+
+## 2026-12-30: Add drink drops the two lines above Save (DH-10)
+
+- Operator: the summary line ("Water · 250 mL · date at time") and "Saves to Ahaarly and syncs
+  to Health Connect." repeat what the sheet already shows and crowd it. Both are removed, in
+  the app and preview. An earlier day's sheet shows a **Food day** field, since the summary
+  line was the only place that named the day.
+- Terms impact: none. Architecture impact (ARCH-01): none.

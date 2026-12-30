@@ -165,9 +165,10 @@ against my own targets today and how those same measures changed over the past s
 - DH-10 **Add drink** opens a sheet with **Water** preselected, a beverage selector, and
   **250 mL**, **My bottle**, and **Custom amount**. The **My bottle** preset uses a single
   user-set capacity and offers to set it on first use. The sheet allows a full or half bottle,
-  or entry of the amount actually drunk in mL. Show the label, volume and food date/time in
-  the sheet before **Save**. Today defaults to now. On an earlier day's drink detail, use that
-  day and ask for the time. A drink can be logged at or before the current time. Manual and
+  or entry of the amount actually drunk in mL. The sheet's chips and fields show the drink,
+  volume, day and time before **Save**. No sentence under them repeats those values or says
+  where the drink is saved or synced (2026-12-30). Today defaults to now. On an earlier day's
+  drink detail, use that day, show it in a **Food day** field and ask for the time. A drink can be logged at or before the current time. Manual and
   chat entries require a finite volume above zero and within Health Connect's 100 L per-record
   limit. Flag out-of-range values in the review. [Health Connect hydration volume range](https://developer.android.com/reference/android/health/connect/datatypes/HydrationRecord.Builder)
 - DH-11 The hydration total counts the consumed volume of plain water and explicitly logged
