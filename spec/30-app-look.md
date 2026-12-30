@@ -709,12 +709,14 @@ title. Where an earlier requirement disagrees, these win and the earlier text is
   Add action). The three drawings are original, simple shapes in two or three theme colours
   (`primaryTint`, `accent`, `muted`), so they follow light and dark; TalkBack ignores them.
   They are listed in IC-06 as the only artwork besides the logo and the Food log plate,
-  and the preview uses matching SVG copies. No photos of food and no stock art. Only the Food log drawing moves (operator,
-  2026-12-30): a plate with a fork and a knife that slowly take table-manners positions in
+  and the preview uses matching SVG copies. No photos of food and no stock art. Two drawings move. The Food log's (operator,
+  2026-12-30) is a plate with a fork and a knife that slowly take table-manners positions in
   turn: set beside the plate, resting (angled towards each other), ready for the next course
   (crossed) and finished (side by side). Each position holds about 2s and takes 700ms to
   reach, then the round repeats. With system animations removed, or behind a sheet (LK-21),
-  it stays set beside the plate. It carries no text and TalkBack ignores it. The Food log
+  it stays set beside the plate. It carries no text and TalkBack ignores it. The Dashboard
+  bowl's steam moves too (2026-12-30): three curly wisps that drift up one after another,
+  swell and fade, 3.6s a round; still and fully drawn when animations are off. The Food log
   line reads "Nothing logged. Tell the chat what you ate." *(test)*
 
 Preview first (LK-25): apply LK-54..61 in `ui-preview/` and check light and dark, 360 and
