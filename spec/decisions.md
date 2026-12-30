@@ -4003,3 +4003,13 @@ the operator can overrule. "Matches the build" means the code already does it.
   another code. Operator chose to fix it: only the Credits row's Redeem is one tap.
 - Terms impact: none; redemption, validity and the Terms gate are unchanged. Architecture
   impact (ARCH-01): none.
+
+## 2026-12-30: closed test starts before the recorded Drive acceptance (DS-24a, PL-11)
+
+- Operator: Drive backup was tested several times, including uninstall, reinstall and restore,
+  and everything worked; start the closed test now. The individual checks (offline, older
+  restore point, interrupted upload, upgrade, account switch) have no recorded result, so
+  `drive-sync-acceptance.json` is unchanged and `enforced` stays `false`.
+- Risk accepted: a fault in one of those paths would reach testers' food logs.
+- Operator also reports the reviewer voucher created and entered in Play Console.
+- Terms impact: none. Architecture impact (ARCH-01): none.

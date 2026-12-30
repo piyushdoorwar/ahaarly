@@ -176,7 +176,10 @@ local storage, offline included. Drive holds the user's data; PostgreSQL never d
   is still `false`; the guard still warns about every missing item. Once `enforced` is
   `true` the flag has no effect. *(test: unenforced evidence warns and passes; enforced
   evidence blocks; the Play upload runs when enforced, or when unenforced with the internal
-  flag, and not otherwise)*
+  flag, and not otherwise)* *Overruled for closed testing 2026-12-30:* the operator starts the
+  closed test on their own repeated uninstall, reinstall and restore tests. The seven checks
+  below are not each recorded, so `enforced` stays `false`; it is still set to `true`, with
+  evidence, before open testing or production.
   - Connect Drive on a library with photos. Check the first upload sends every photo once.
     Log one meal with a photo and check the next upload is that photo plus one small
     segment, not the whole library.
