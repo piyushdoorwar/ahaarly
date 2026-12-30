@@ -880,6 +880,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (dao.message(messageId)?.isCopiedReply() == true) dao.resolveProposal(messageId, "user_discarded")
             dao.discardProposal(messageId)
             container.database.drinkDao().discard(messageId)
+            // LK-101: an estimate discarded whole keeps its "Discarded" line.
+            if (hadProposal && dao.proposalEntries(messageId).isEmpty() && container.database.drinkDao().proposal(messageId).isEmpty())
+                dao.resolveProposal(messageId, "user_discarded")
         }
         if (hadProposal && origin?.ai_model != null) container.telemetry.recordReview("discarded", origin.prompt_version, origin.ai_model, proposalId = messageId)
     }

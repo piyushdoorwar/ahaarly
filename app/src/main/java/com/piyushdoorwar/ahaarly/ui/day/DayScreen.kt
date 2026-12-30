@@ -780,6 +780,9 @@ fun DayScreen(
                                         time = message.created_at.takeIf { timeOnFollowUps })
                                 }
                             }
+                            // LK-101: a discarded estimate leaves one quiet line (a copy has its own, above).
+                            if (message.proposal_resolution == "user_discarded" && !message.isCopiedReply())
+                                Text("Discarded", color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.labelMedium)
                             val presentation = ReceiptPresentation(proposal, proposedDrinks,
                                 saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty() ||
                                     outcomes.drinks.isNotEmpty() || outcomes.other.isNotEmpty(), receipts.isNotEmpty() || packagedOutcomes.isNotEmpty())

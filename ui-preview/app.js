@@ -3617,8 +3617,8 @@ function dispatch(action) {
       proposal.discardPending = true;
       setTimeout(() => {
         if (!proposal.discardPending) return;
-        if (a == null) { if (chat.proposal === proposal) delete chat.proposal; }
-        else if (chat.messages[a]?.proposal === proposal) delete chat.messages[a].proposal;
+        if (a == null) { if (chat.proposal === proposal) { delete chat.proposal; chat.discarded = true; } }
+        else if (chat.messages[a]?.proposal === proposal) { delete chat.messages[a].proposal; chat.messages[a].discarded = true; }
         draw();
       }, 5000);
       break;

@@ -123,12 +123,12 @@ fun PhotoViewer(files: List<File>, start: Int, origin: Rect? = null, onDelete: (
                 }
             }
             Box(Modifier.fillMaxSize().safeDrawingPadding().graphicsLayer { alpha = shown.value }) {
-                IconButton(onClick = ::close, modifier = Modifier.align(Alignment.TopStart).padding(AhaarlySpacing.s)) {
+                IconButton(onClick = ::close, modifier = Modifier.align(Alignment.TopEnd).padding(AhaarlySpacing.s)) {
                     Icon(painterResource(AppIcons.close), "Close photo", Modifier.size(26.dp), tint = colors.onScrim)
                 }
                 // DC-18: for photos already sent; there is no Undo, since a deleted photo should be gone.
                 if (onDelete != null) IconButton(onClick = { deleting = files.getOrNull(pager.currentPage) },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(AhaarlySpacing.s)) {
+                    modifier = Modifier.align(Alignment.TopEnd).padding(AhaarlySpacing.s).padding(end = 48.dp)) {
                     Icon(painterResource(AppIcons.delete), "Delete photo", Modifier.size(26.dp), tint = colors.onScrim)
                 }
                 if (files.size > 1) Text(

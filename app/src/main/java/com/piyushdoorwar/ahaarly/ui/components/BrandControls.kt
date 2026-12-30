@@ -122,11 +122,12 @@ fun DialogHeader(title: String, onClose: () -> Unit, actions: @Composable RowSco
     val focus = rememberModalEntryFocus()
     Row(Modifier.fillMaxWidth().modalEscape(onClose), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-        HeaderIcon(AppIcons.close, "Close", Modifier.focusRequester(focus), onClick = onClose)
         Text(title, Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
             verticalAlignment = Alignment.CenterVertically, content = actions)
+        // UC-38: close is at the end of every header.
+        HeaderIcon(AppIcons.close, "Close", Modifier.focusRequester(focus), onClick = onClose)
     }
 }
 

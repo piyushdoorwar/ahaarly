@@ -1267,7 +1267,7 @@ const PreviewDemo = (() => {
     const at = f => new Date(f.date + "T" + (f.time || "12:00")).getTime();
     const same = log.filter(x => x.id !== food.id && x.date === food.date && foldIdentity(x.name).trim() === foldIdentity(food.name).trim() &&
       Math.abs(at(x) - at(food)) <= 7200000).sort((a, b) => Math.abs(at(a) - at(food)) - Math.abs(at(b) - at(food)))[0];
-    return same ? "You logged this at " + same.time + " (" + portion(same) + ")." : "";
+    return same ? "Already logged at " + same.time + "." : "";
   }
 
   // PK-17b: one small share status line for a saved food with a barcode.

@@ -41,6 +41,6 @@ class RowNotesTest {
         assertNull(RepeatLog.find(row, listOf(entry(at = noon - hour, day = "2026-12-26"))))
         assertNull(RepeatLog.find(row, listOf(entry("Idli sambar"))))
         assertEquals("the nearest one", noon + hour / 2, RepeatLog.find(row, listOf(entry(at = noon - hour), entry(at = noon + hour / 2)))!!.at)
-        assertEquals("You logged this at 12:05 (1 bowl).", RepeatLog.line(row, DateTimeFormatter.ofPattern("HH:mm")))
+        assertEquals("Already logged at 12:05.", RepeatLog.line(row, DateTimeFormatter.ofPattern("HH:mm")))
     }
 }

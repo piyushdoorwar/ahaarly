@@ -39,6 +39,6 @@ object RepeatLog {
 
     fun line(entry: Entry, clock: DateTimeFormatter): String {
         val time = LocalTime.ofSecondOfDay(Math.floorMod(entry.at / 1000 + entry.offsetSeconds, 86_400L)).format(clock)
-        return "You logged this at $time (${Numbers.text(entry.quantity, entry.unit)} ${entry.unit})."
+        return "Already logged at $time."
     }
 }

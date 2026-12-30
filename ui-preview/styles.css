@@ -69,8 +69,10 @@
 .photo-attachment .icon { width: 18px; height: 18px; }
 .photo-view.overlay { padding: 0; background: #000; }
 .photo-view .dialog { height: 100%; max-height: none; border-radius: 0; }
-.photo-view .dialog-header { justify-content: flex-start; padding: 4px 8px; }
-.photo-view .dialog-header button { order: -1; }
+.photo-view .dialog-header { justify-content: flex-end; padding: 4px 8px; }
+/* UC-38: close is at the end of every header, also one with no title. */
+.dialog-header > .icon-button:last-child { margin-inline-start: auto; }
+.dialog-header > .header-bin + .icon-button:last-child { margin-inline-start: 0; }
 .photo-view .dialog-body { flex: 1; justify-content: center; }
 .photo-viewport { overflow: auto; display: grid; place-items: center; }
 .photo-view .sample-photo { background: #000; transform-origin: center; }

@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.nutrition.OtherSources
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -270,11 +271,17 @@ fun FoodLogScreen(
                     }
                 }
                 if (others.isNotEmpty()) item(key = "other-heading") {
-                    Box(gap) { LogGroupHeading("Also in Health Connect", "${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps") }
+                    Box(gap) { LogGroupHeading("Also in Health Connect", OtherSources.line(
+                        "${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal", others.map { it.source })) }
                 }
+                // HC-14: the heading already says Health Connect and names the app.
                 items(others, key = { "other:${it.id}" }) { other ->
-                    Text("${other.name} · ${other.source} · ${other.time.format(clock)}" +
-                        (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""), gap)
+                    Row(gap.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(other.name + (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""), Modifier.weight(1f))
+                        Text(other.time.format(clock), color = colors.muted,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                    }
                 }
             }
             PinnedPageBar(dayLabel, list, onBack, subtitle = "Meals and totals for the day", modifier = Modifier.align(Alignment.TopCenter))

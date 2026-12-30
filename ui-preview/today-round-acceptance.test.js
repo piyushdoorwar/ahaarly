@@ -221,7 +221,7 @@ T("FL-20 Log again copies the meal under new IDs, only after Save, and shows no 
   await u.mealOption("Lunch", "Log again");
   await u.button("Save").waitFor();
   assert.match(await u.text(), /Copied from Tue/);
-  assert.doesNotMatch(await u.text(), /You logged this at/, "CF-17: copies show no line");
+  assert.doesNotMatch(await u.text(), /Already logged at/, "CF-17: copies show no line");
   assert.equal((await u.log("Dal tadka")).length, 1);
   await u.button("Save").click();
   const copies = await u.until(() => u.log("Dal tadka"), l => l.length > 1);
@@ -275,8 +275,8 @@ T("CF-17 a repeat within 2 hours is pointed out and blocks nothing", async t => 
   const u = await preview(t, GRANTED);
   await u.send("1 bowl dal tadka and 2 roti");
   const text = await u.text();
-  assert.match(text, /You logged this at 13:05 \(1 bowl\)\./);
-  assert.equal(text.match(/You logged this/g).length, 1, "Roti is new today");
+  assert.match(text, /Already logged at 13:05\./);
+  assert.equal(text.match(/Already logged/g).length, 1, "Roti is new today");
   assert.ok(await u.button("Review and save").isEnabled());
 });
 
@@ -284,7 +284,7 @@ T("CF-17 the same food more than 2 hours away, or on another day, shows no line"
   for (const change of ['e.time = "06:00"', 'e.date = "2026-12-20"']) {
     const u = await preview(t, `d.foodLog.filter(e => e.id === 11).forEach(e => { ${change}; });`);
     await u.send("1 bowl dal tadka and 2 roti");
-    assert.doesNotMatch(await u.text(), /You logged this/, change);
+    assert.doesNotMatch(await u.text(), /Already logged/, change);
   }
 });
 

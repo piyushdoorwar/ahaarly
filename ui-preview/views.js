@@ -565,7 +565,7 @@ const Ahaarly = (() => {
           : "Editing " + edits + " logged " + (edits === 1 ? "entry" : "entries"), "title")])
         : t(proposal.copiedFrom ? "Copied entries to review" : "Nutrition estimate", "title");
     // CF-15: one meal for every new row; edit rows keep theirs.
-    const mealControl = !stale && !readonly && adds > proposal.drinks.length;
+    const mealControl = !stale && !readonly && adds - proposal.drinks.length > 1;
     const meals = new Set(proposal.foods.filter(f => !f.before).map(f => f.meal)), meal = meals.size === 1 ? [...meals][0] : "Several meals";
     // LK-113: lines, not boxes, separate the meal control, each item and the total.
     const rule = () => node("structured", { className: "rule" });
@@ -1124,6 +1124,8 @@ const Ahaarly = (() => {
           button("Discard", busy ? null : open("discardFailedReply", { index, editor }), "text"),
           ["auth", "no_credits"].includes(m.failure) && button("Open Credits", busy ? null : go("credits"), "text"))),
       m.proposal && estimate(m.proposal, index, busy, s),
+      // LK-101: a discarded estimate leaves one quiet line in its place.
+      !m.proposal && m.discarded && t("Discarded", "label", "muted"),
       m.choice && choiceCard(m.choice, index, busy, editor),
       !editor && m.webSearch && webSearchPrompt(m.webSearch, index, busy, ui),
       !editor && m.mealPlanFixture && mealPlanFixture(m.mealPlanFixture),
@@ -1579,7 +1581,7 @@ const Ahaarly = (() => {
         return screen("Ahaarly", [
           current.messages.length ? [
             current.messages.map((m, i) => chatTurn(m, i, current.messages[i - 1]?.date, s, busy, false, ui.busy?.message, ui)),
-            current.proposal && estimate(current.proposal, null, busy, s), turnOutcomes(current, null, s, ui, busy)
+            current.proposal && estimate(current.proposal, null, busy, s), !current.proposal && current.discarded && t("Discarded", "label", "muted"), turnOutcomes(current, null, s, ui, busy)
           ] : center(mark(), t("What did you eat?", "headline"),
             !hasUsableCredits(ui) && button("Redeem voucher", go("credits"), "text"),
             current.date && !ui.composer && !ui.photos?.length && node("structured", { className: "starters col" },
@@ -1651,7 +1653,8 @@ const Ahaarly = (() => {
                 locked ? null : ["addBackHealthRecord",food.id],"text"),
                 button("Remove from Health Connect",locked ? null : open("removeHealthRecord",{id:food.id}),"text")));
           })),
-        sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from other apps", "bodyMedium", "muted"), t("Banana · Health Connect · 11:05 · 165 kcal"))
+        sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from Google Fit", "bodyMedium", "muted"),
+          row("between nowrap", t("Banana · 165 kcal"), t("11:05", "bodyMedium", "muted")))
       ], { ...opts, band: "Meals and totals for the day", preBody: [(retry || ui.foodWrites?.length > 0 || ui.foodRemovals?.length > 0) &&
         node("structured", { className: "fixed-date" }, [statusLine(retrying || !retry ? "Updating Health Connect…" : retry.message,
           retrying || !retry ? "running" : retry.remaining ? "failed" : "done")])] });

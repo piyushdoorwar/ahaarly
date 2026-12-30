@@ -273,11 +273,18 @@ test("LK-113 one row changed by hand brings back every item's meal, and changing
 });
 
 test("LK-113 a drink beside food rows does not make them repeat the meal", options, async t => {
-  const u = await open(t, { change: seeded(["Lunch"], "d.chats.find(c=>c.id===d.dayChat).messages[1].proposal.drinks=[{id:990,name:'Invented buttermilk',amount:200,date:Ahaarly.today,time:'13:05'}];") });
+  const u = await open(t, { change: seeded(["Lunch", "Lunch"], "d.chats.find(c=>c.id===d.dayChat).messages[1].proposal.drinks=[{id:990,name:'Invented buttermilk',amount:200,date:Ahaarly.today,time:'13:05'}];") });
   await proposal(u).getByText("Invented buttermilk").first().waitFor();
-  assert.doesNotMatch((await rowInfo(u))[0].text, /Lunch/);
+  for (const row of await rowInfo(u)) assert.doesNotMatch(row.text, /Lunch/);
   assert.deepEqual((await drawing(proposal(u))).boxes, []);
   assert.deepEqual(await audit(u.page, ".proposal-card"), []);
+});
+
+test("CF-15 a single new row carries its meal and the card has no meal control", options, async t => {
+  const u = await open(t, { change: seeded(["Lunch"]) });
+  await proposal(u).getByText("Invented dal").first().waitFor();
+  assert.match((await rowInfo(u))[0].text, /Lunch/);
+  assert.equal(await proposal(u).getByText(/^Meal: /).count(), 0);
 });
 
 test("LK-113 long name, huge numbers and a low confidence row stay inside the card at 360 large", options, async t => {

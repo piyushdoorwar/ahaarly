@@ -17,8 +17,8 @@ test("CF-18 energy, macros and drinks at, below and above their limits", () => {
 
 test("CF-17 the same name on the same food day within two hours is pointed out", () => {
   const row = { name: "Idli", date: "2026-12-27", time: "12:05" }, was = (time, extra = {}) => [{ id: 1, name: "idli", date: "2026-12-27", time, amount: 1, unit: "bowl", ...extra }];
-  assert.equal(D.repeatLine(row, was("13:05")), "You logged this at 13:05 (1 bowl).");
-  assert.equal(D.repeatLine(row, was("14:05")), "You logged this at 14:05 (1 bowl).");
+  assert.equal(D.repeatLine(row, was("13:05")), "Already logged at 13:05.");
+  assert.equal(D.repeatLine(row, was("14:05")), "Already logged at 14:05.");
   assert.equal(D.repeatLine(row, was("14:06")), "");
   assert.equal(D.repeatLine(row, was("12:05", { date: "2026-12-26" })), "");
   assert.equal(D.repeatLine(row, was("12:05", { name: "Idli sambar" })), "");
@@ -36,7 +36,7 @@ test("CF-17 CF-18 the estimate card carries the notes; edits and copies carry no
   };
   const [row] = rows({ foods: [food] });
   assert.match(row.unlikely, /a lot for one item/);
-  assert.match(row.repeat, /^You logged this at /);
+  assert.match(row.repeat, /^Already logged at /);
   assert.ok(!rows({ foods: [food], copiedFrom: "2026-12-20" })[0].repeat);
   assert.ok(!rows({ foods: [{ ...food, before: food }] })[0].repeat);
 });

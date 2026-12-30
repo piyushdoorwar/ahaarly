@@ -268,7 +268,8 @@ fun ProposalCard(
             // CF-15: one meal for every new row; edit rows keep theirs.
             val added = rows.filter { originals[it.id] == null }
             val addedMeals = added.map { it.foodItem().mealType }
-            val mealControl = onChangeMeal != null && resolution == null && added.isNotEmpty()
+            // CF-15: one new row carries its meal on its own line; the card control is for several.
+            val mealControl = onChangeMeal != null && resolution == null && added.size > 1
             if (onChangeMeal != null && mealControl) {
                 val common = addedMeals.distinct().singleOrNull()
                 val label = common?.let { "Meal: ${it.label}" } ?: "Several meals"
