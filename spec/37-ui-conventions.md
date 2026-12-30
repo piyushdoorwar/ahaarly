@@ -1,6 +1,6 @@
 # 37 UI conventions
 
-Status: Approved 2026-12-17 (UC-23..24 message bar and ask-or-undo rule built 2026-12-26 in the app and preview, phone and TalkBack check pending; UC-25..33 built 2026-12-29, phone check pending; UC-01..08 implemented on `main` for the Android app, the UI
+Status: Approved 2026-12-17 (UC-23..24 message bar and ask-or-undo rule built 2026-12-26 in the app and preview, phone and TalkBack check pending; UC-25..33 built 2026-12-29, phone check pending; UC-34..38 built 2026-12-30, phone check pending; UC-01..08 implemented on `main` for the Android app, the UI
 preview and `/admin`; CI pending; device and live browser acceptance pending)
 
 Short, shared rules for every screen in the Android app ([30](30-app-look.md),
