@@ -242,9 +242,9 @@ fun OnboardingScreen(
         OnboardingStep.PERMISSIONS -> PermissionsStep(progress, account, vm, signOutAction)
         OnboardingStep.BACKUP -> BackupStep(progress, account, vm, backup, signOutAction, onRestored)
         OnboardingStep.CREDITS -> CreditsStep(progress, vm, settings, signOutAction,
-            onBuy = { buy = true }.takeIf { buyCredits != null }) { waiting ->
+            onBuy = { buy = true }.takeIf { buyCredits != null }) {
             // HA-48: with a voucher waiting for this account, Redeem voucher opens the page for it.
-            if (waiting != null) settings.selectWaitingVoucher(waiting) else settings.clearVoucherRedemption()
+            settings.openRedeemVoucher()
             voucher = true
         }
         OnboardingStep.DONE -> {

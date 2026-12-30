@@ -204,7 +204,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** UC-34: Redeem voucher outside Credits opens the soonest waiting voucher, else code entry. */
     fun openRedeemVoucher() {
         val waiting = credits.value.summary?.waitingVouchers?.firstOrNull()
-        if (waiting != null) selectWaitingVoucher(waiting) else clearVoucherRedemption()
+        // HA-48: this opens the page only; nothing is redeemed until Redeem is tapped there.
+        if (waiting == null) clearVoucherRedemption()
+        else if (!_voucherRedemption.value.submitting) _voucherRedemption.value = VoucherRedemptionState().forVoucher(waiting)
     }
 
     fun updateVoucherCode(code: String) {

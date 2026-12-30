@@ -59,3 +59,10 @@ test("HA-48 ON-08 setup's Redeem voucher dialog shows the waiting voucher withou
  assert.ok(dialog.some(n=>n.text==="100 credits"));
  assert.deepEqual(dialog.find(n=>n.type==="button"&&n.label==="Redeem").action,["onbRedeem"]);
 });
+
+test("HA-48 Redeem voucher outside Credits opens the waiting voucher without redeeming it", () => {
+  const app = require("node:fs").readFileSync(require("node:path").join(__dirname, "app.js"), "utf8");
+  const block = app.slice(app.indexOf('case "billingRedeem"'), app.indexOf('case "voucherCode"'));
+  assert.match(block, /go\("redeemVoucher"/);
+  assert.doesNotMatch(block, /dispatch\(/);
+});

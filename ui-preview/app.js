@@ -3187,8 +3187,8 @@ function dispatch(action) {
       // UC-34: Redeem voucher outside Credits opens the soonest waiting voucher, else code entry.
       const summary=Object.hasOwn(ui,"creditsSummary")&&ui.creditsSummary?ui.creditsSummary:V.creditsFixture(ui.mode);
       const waiting=summary?.waitingVouchers?.[0];
-      if(waiting)dispatch(["redeemWaiting",waiting]);
-      else go("redeemVoucher",{termsAccepted:false,currentTermsVersion:"2026-12-16"});
+      // HA-48: a waiting voucher is shown, not redeemed, until Redeem is tapped on its page.
+      go("redeemVoucher",{termsAccepted:Boolean(waiting&&summary?.termsAccepted),currentTermsVersion:"2026-12-16",...(waiting&&{voucher:waiting})});
       break;
     }
     case "voucherCode": if(!ui.data?.voucherBusy){delete ui.data.voucher;draw();} break;
