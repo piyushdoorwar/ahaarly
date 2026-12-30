@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -82,7 +83,8 @@ fun Modifier.edgeBounce(): Modifier {
             }
         }
     }
-    return this.nestedScroll(connection).graphicsLayer { translationY = state.offset }
+    // Clip first, in the list's resting place: the moved list never draws over the header above it.
+    return this.nestedScroll(connection).clipToBounds().graphicsLayer { translationY = state.offset }
 }
 
 private class EdgeBounceState {

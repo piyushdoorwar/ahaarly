@@ -38,4 +38,11 @@ class EdgeBouncePolicyTest {
         }
         assertTrue(source("theme/Theme.kt").contains("LocalOverscrollFactory provides null"))
     }
+
+    @Test
+    fun `LK-53 a pulled list is clipped to its resting area`() {
+        val relative = "src/main/java/com/piyushdoorwar/ahaarly/ui/components/EdgeBounce.kt"
+        val source = listOf(java.io.File(relative), java.io.File("app", relative)).first { it.isFile }.readText()
+        assertTrue(source.contains(".clipToBounds().graphicsLayer { translationY"))
+    }
 }
