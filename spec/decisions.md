@@ -3938,3 +3938,10 @@ the operator can overrule. "Matches the build" means the code already does it.
   voucher's **Redeem** and **Have a code?**.
 - Terms impact: none; section 8 and the privacy text do not promise where the notice appears.
   Architecture impact (ARCH-01): none.
+
+## 2026-12-30: no "automatic" markers outside Daily targets (UC-35)
+
+- Operator: the choice is made once in Daily targets; repeating it on the Profile row and the
+  Dashboard is noise, and the Dashboard already holds a lot. Only the display changes; history
+  keeps the per-day marker.
+- Terms impact: none. Architecture impact (ARCH-01): none.

@@ -345,6 +345,12 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   - View drinks: a card does not name Ahaarly as its source; Health Connect cards still do.
   - Health Connect: no "Read data locally for your dashboard." under **Dashboard data**.
   *(test)*
+- UC-35 **Automatic is shown where it is chosen** (operator, 2026-12-30, built the same day in
+  the app and preview, phone check pending). Only **Profile > Daily targets** says Automatic or
+  Fixed. The Profile row reads "1,940 kcal · 120 g protein" with no "(auto)", and no Dashboard
+  target line, day value or screen-reader label says "(automatic)". This replaces the wording in
+  CG-16, PR-17, PT-12, PT-17 and spec 17. Target history still records which days were
+  automatic, and backups keep it. *(test)*
 - UC-33 **The rules are checked by the build, not by memory** (built 2026-12-29, `UiConventionsTest`
   and `ui-preview/ui-conventions.test.js`). The tests above run in CI with the
   existing scans (UC-09, LK-36, LK-55, LK-57). A screen that must break a rule says so in the
