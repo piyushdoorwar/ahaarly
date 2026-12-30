@@ -115,7 +115,7 @@ internal fun FoodDetailPage(
         Column(
             Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
-            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl),
         ) {
             FoodIdentity(food, onRecheck?.let { action ->
                 { modalFocus.capture(recheckOpener, editOpener); action() }

@@ -18,8 +18,7 @@ test("LK-94 Usage with no AI requests in the period hides the chart and Where cr
   const view = V.page(s, { page: "usage", fields: {}, data: {}, settingsDetails: { usageCalls: true } });
   const t = texts(view);
   assert.ok(t.includes("No AI requests in this period."));
-  assert.ok(t.includes("They appear here after you chat."));
-  assert.ok(t.indexOf("They appear here after you chat.") > t.indexOf("No AI requests in this period."), "hint sits under the empty line");
+  assert.ok(!t.includes("They appear here after you chat."), "UC-36");
   assert.ok(!t.includes("Where credits went"));
   assert.ok(!flat(view).some(n => n.type === "usageSwatch"), "no feature rows when empty");
 });
@@ -49,11 +48,11 @@ test("LK-94 My Foods search that matches shows no empty line", () => {
   assert.ok(!t.some(x => x.startsWith("No saved food matches")));
 });
 
-test("LK-97 Settings and Credits Usage rows read AI requests and credits used", () => {
+test("LK-97 Settings and Credits Usage rows read Credits used (UC-36)", () => {
   for (const page of ["settings", "credits"]) {
     const row = flat(V.page(V.seed(), { page, data: {}, fields: {} })).find(n => n.label === "Usage");
     assert.ok(row, page + " has a Usage row");
-    assert.equal(row.detail, "AI requests and credits used", page);
+    assert.equal(row.detail, "Credits used", page);
     assert.ok(!/token/i.test(row.detail));
   }
 });

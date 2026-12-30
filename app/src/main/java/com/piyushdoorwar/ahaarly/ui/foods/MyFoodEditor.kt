@@ -241,7 +241,8 @@ fun MyFoodEditor(
                     label = { Text("Ingredients") },
                     placeholder = { Text("As printed on the pack, optional") }, minLines = 2, maxLines = 6, enabled = !busy)
                 if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
-                Text("Nutrition per reference portion", style = MaterialTheme.typography.titleSmall)
+                // UC-37: 24dp with the column gap above a new group.
+                Text("Nutrition per reference portion", Modifier.padding(top = AhaarlySpacing.l), style = MaterialTheme.typography.titleMedium)
                 fields.filterNot { it in missingNutrients }.forEach { nutrientField(it) }
                 com.piyushdoorwar.ahaarly.ui.components.ReasonLine(com.piyushdoorwar.ahaarly.core.nutrition.UnlikelyNumbers.food(food.name,
                     food.nutrients["kcal"], food.nutrients["protein_g"], food.nutrients["carbs_g"], food.nutrients["fat_g"]), color = colors.warning) // CF-18

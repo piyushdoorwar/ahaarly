@@ -3,7 +3,7 @@
 const PreviewProteinGoal = (() => {
   const CG = typeof module === "object" ? require("./calorie-goal.js") : PreviewCalorieGoal;
   const STRENGTH = { none: "None", one: "1 day a week", two_plus: "2 or more days a week" };
-  const HELPER = "Exercises that work your muscles against weight or resistance, such as weights, bands or push-ups. Used for the automatic protein target.";
+  const HELPER = "Weights, bands, push-ups and the like.";
   const ESTIMATE = "An estimate from your weight, height, age, goal and training. It is not medical or dietary advice. If you have kidney disease, are pregnant or breastfeeding, have another medical condition or are on a supervised diet, use a Fixed target agreed with your doctor or dietitian.";
   const SHORT_NOTE = "With kidney disease or in pregnancy, use Fixed.";
   const RATES = { sedentary: { maintain: 1.0, lose: 1.2, gain: 1.2 }, active: { maintain: 1.2, lose: 1.4, gain: 1.4 },

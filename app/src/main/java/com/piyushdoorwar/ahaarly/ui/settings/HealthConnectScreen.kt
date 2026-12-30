@@ -135,7 +135,7 @@ internal fun HealthConnectScreen(
             }
         }
         item {
-            SettingsSection("Dashboard data", separated = false) {
+            SettingsSection("Dashboard data", description = "Shown on your Dashboard.") {
                 DashboardSource.entries.forEach { source ->
                     val (label, reconnectLabel) = when (source) {
                         DashboardSource.NUTRITION -> "Nutrition from other apps" to "Reconnect nutrition"
@@ -155,13 +155,13 @@ internal fun HealthConnectScreen(
                     }
                 }
                 // CG-17, PT-22: local reads for the automatic targets, On while either is Automatic.
-                SettingsRow("Automatic targets: weight, height, steps and active calories, read on this phone",
+                SettingsRow("Automatic targets",
                     onClick = openDailyTargets,
                     detail = if (settings?.aboutMe?.automaticTargets == true) "On · Daily targets" else "Off · Daily targets")
             }
         }
         item {
-            SettingsSection("Write to Health Connect", separated = false) {
+            SettingsSection("Write to Health Connect", description = "Writes your drinks to Health Connect.") {
                 val hasWriteAccess = gateway.hydrationWritePermission in permissions
                 val on = settings?.hydrationSync == true
                 val key = HealthSwitchPreference.DRINK_SYNC
@@ -179,9 +179,8 @@ internal fun HealthConnectScreen(
             }
         }
         item {
-            SettingsSection("Share with Claude", separated = false) {
+            SettingsSection("Share with Claude", description = "Read only when your question needs it.") {
                 // HX-01: each kind is off until I turn it on; Claude reads it only when it asks.
-                SettingsInfoNote("Optional health summaries may be sent to Anthropic (Claude) when your chat question needs them. Dashboard reads do not enable AI sharing.")
                 SettingsDisclosure("Manage AI health access", sharingExpanded) { sharingExpanded = !sharingExpanded }
                 if (sharingExpanded) HealthKind.entries.forEach { kind ->
                     val permission = gateway.permission(kind)
@@ -192,10 +191,6 @@ internal fun HealthConnectScreen(
                     }
                     PreferenceFeedbackRow(preferences, key, vm::retryPreference)
                 }
-                if (sharingExpanded && settings?.sharedKinds.orEmpty().isNotEmpty()) Text(
-                    "Turning a kind off stops new lookups for Claude. Use Health Connect to remove the read permission.",
-                    color = colors.muted, style = MaterialTheme.typography.bodySmall,
-                )
             }
         }
     }

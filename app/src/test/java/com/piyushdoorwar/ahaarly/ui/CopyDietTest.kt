@@ -51,8 +51,7 @@ class CopyDietTest {
 
     @Test fun `BK-28 one backup note and a plain export line`() {
         assertEquals(
-            "Changes back up automatically within minutes when online, on mobile data too after the first backup. " +
-                "Up to five restore points are kept. Ahaarly adds no encryption to backups.", BACKUP_NOTE)
+            "Backs up automatically. Keeps five restore points.", BACKUP_NOTE)
         assertEquals("Chats, saved foods, entries and profile in one JSON file.", BACKUP_FILE_NOTE)
     }
 

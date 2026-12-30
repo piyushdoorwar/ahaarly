@@ -85,7 +85,7 @@
 :root #app .body.chat-body { gap: var(--space-xl); }
 :root #app .app-footer { padding-block: var(--space-s) var(--space-l); }
 
-/* LK-33/37/39: separate sibling groups by space rather than repeated edges. */
+/* LK-33/37/39, UC-37: separate sibling groups by space (12px body gap plus 12px) rather than repeated edges. */
 :root #app :is(.section,.settings-screen .section) {
   border-block-start: 0;
   margin: 0;
@@ -96,6 +96,8 @@
   margin-block-start: var(--space-m);
 }
 :root #app .body > .section + .section { margin-block-start: var(--space-m); }
+/* UC-37: a labelled group inside one section is 24px from what is above it. */
+:root #app .body .form-group:not(:first-child) { margin-block-start: var(--space-m); }
 :root #app :is(.card,.dashboard-card,.sign-in .card,.starter,.account-card) {
   padding: var(--space-l);
   gap: var(--space-s);

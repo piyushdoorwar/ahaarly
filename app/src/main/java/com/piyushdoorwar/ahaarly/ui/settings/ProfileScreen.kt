@@ -364,12 +364,11 @@ fun ProfileScreen(
         }
         if (section == ProfileSection.PERSONAL) {
         item {
-            ProfileFormSection("Personal information") {
+            ProfileFormSection("About you") {
+                Text("Used for your estimates.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 LimitedTextField(name, { name = it }, Modifier.fillMaxWidth(), limit = TextLimit.SHORT_NAME, label = { Text("Name") },
                     singleLine = true, enabled = !action.busy,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
-                Text("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.",
-                    color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 ProfilePair(
                     first = {
                         OutlinedTextField(birthYear, { birthYear = it }, Modifier.fillMaxWidth(),
@@ -383,6 +382,10 @@ fun ProfileScreen(
                         }, enabled = !action.busy) { sex = it }
                     },
                 )
+            }
+        }
+        item {
+            ProfileFormSection("Body and goal") {
                 // CG-16a, CG-23..CG-27: optional weight and height, shown from Health Connect when it has them.
                 BodyMeasureFields(
                     vm = vm, readings = bodyReadings, enabled = !action.busy, automatic = automatic,
@@ -392,8 +395,11 @@ fun ProfileScreen(
                 SelectField("Goal", goal, listOf(null to "Optional") + AboutMe.GOALS.map { (key, label) ->
                     key to label.replaceFirstChar(Char::uppercase)
                 }, enabled = !action.busy) { goal = it }
-                // PT-01: one optional question; tapping the selected answer clears it.
-                Text("Strength training", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+            }
+        }
+        item {
+            // PT-01: one optional question; tapping the selected answer clears it.
+            ProfileFormSection("Strength training") {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     ProteinGoal.STRENGTH.forEach { (key, label) ->
                         AhaarlyFilterChip(selected = strength == key, onClick = { strength = key.takeUnless { it == strength } },
@@ -406,7 +412,7 @@ fun ProfileScreen(
         }
         if (section == ProfileSection.TARGETS) {
             item {
-                ProfileFormSection("Daily targets") {
+                ProfileFormSection("Calories and protein") {
                     // CG-11, PT-12: one Automatic or Fixed choice for calories and protein.
                     CalorieModeControl(mode, enabled = !action.busy, name = "Calories and protein") { chosen ->
                         if (chosen == mode) return@CalorieModeControl
@@ -456,14 +462,22 @@ fun ProfileScreen(
                             imeAction = ImeAction.Next,
                             supportingText = if (proteinInvalid) ({ Text(PROTEIN_TARGET_ERROR) }) else null)
                     }
-                    NumberField(fluids, { fluids = it }, "Fluids per day", Modifier.fillMaxWidth(),
-                        unit = "mL", isError = fluidsInvalid, enabled = !action.busy,
-                        imeAction = ImeAction.Next,
-                        supportingText = if (fluidsInvalid) ({ Text(FLUIDS_TARGET_ERROR) }) else null)
+                }
+            }
+            item {
+                ProfileFormSection("Activity") {
                     NumberField(steps, { steps = it }, "Steps per day", Modifier.fillMaxWidth(),
                         isError = stepsInvalid, enabled = !action.busy,
                         imeAction = ImeAction.Done,
                         supportingText = if (stepsInvalid) ({ Text(STEPS_TARGET_ERROR) }) else null)
+                }
+            }
+            item {
+                ProfileFormSection("Water") {
+                    NumberField(fluids, { fluids = it }, "Fluids per day", Modifier.fillMaxWidth(),
+                        unit = "mL", isError = fluidsInvalid, enabled = !action.busy,
+                        imeAction = ImeAction.Next,
+                        supportingText = if (fluidsInvalid) ({ Text(FLUIDS_TARGET_ERROR) }) else null)
                     // PR-17 / ST-20: glass size for quick drink entries, saved with the other targets.
                     Text("Glass size for quick drink entries", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -475,18 +489,16 @@ fun ProfileScreen(
                     NumberField(glass, { glass = it }, "Glass size", Modifier.fillMaxWidth(), unit = "mL",
                         isError = glassIssue != null, enabled = !action.busy,
                         supportingText = glassIssue?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } })
-                }
-            }
-            // DH-28 / PR-17: Water reminders follow Glass size; they save at once, outside this page's draft.
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                    WaterReminderSection(vm, settings)
+                    // DH-28 / PR-17: Water reminders follow Glass size; they save at once, outside this page's draft.
+                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                        WaterReminderSection(vm, settings)
+                    }
                 }
             }
         }
         if (section == ProfileSection.FOOD) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
                 FoodPreferencesFields(foodPreferences, enabled = !action.busy, showTitle = false, onChange = { foodPreferences = it })
                 LimitedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), limit = TextLimit.NOTES, label = { Text("Anything else") },
                     placeholder = { Text("Usual meal times, preferred portion sizes…") }, minLines = 3, enabled = !action.busy,

@@ -98,19 +98,19 @@ internal fun SettingsScreen(
         item {
             Column(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.m),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
-                SettingsSection("Connections", separated = false) {
+                SettingsSection("Connections") {
                     AppNavigationRow(
                         "Credits",
                         onCredits,
                         // HA-48: a voucher assigned to this account is named here until it is redeemed.
                         credits.summary?.waitingVouchers?.takeIf { it.isNotEmpty() }?.let { com.piyushdoorwar.ahaarly.core.credits.waitingVouchersLine(it.size) }
-                            ?: credits.summary?.let { "${it.balanceCredits} credits" } ?: credits.error ?: "Credits",
+                            ?: credits.summary?.let { "${it.balanceCredits} credits" } ?: credits.error ?: "Balance and vouchers",
                         icon = AppIcons.dashboard,
                     )
                     AppNavigationRow("Health Connect", onHealthConnect, "What Ahaarly reads and writes", icon = AppIcons.link)
-                    AppNavigationRow("Permissions", onPermissions, "Health Connect, camera and microphone", icon = AppIcons.privacy)
-                    AppNavigationRow("Backup", onBackup, "Google Drive and backup files", icon = AppIcons.backup)
-                    AppNavigationRow("Usage", onUsage, "AI requests and credits used", icon = AppIcons.dashboard)
+                    AppNavigationRow("Permissions", onPermissions, "Health Connect, camera, microphone", icon = AppIcons.privacy)
+                    AppNavigationRow("Backup", onBackup, "Google Drive and files", icon = AppIcons.backup)
+                    AppNavigationRow("Usage", onUsage, "Credits used", icon = AppIcons.dashboard)
                 }
             }
         }
@@ -137,12 +137,12 @@ internal fun SettingsScreen(
             item {
                 SettingsControlCard("Packaged foods") {
                     SwitchRow("Save packaged foods to My Foods", value.savePackagedFoods, vm::setSavePackagedFoods,
-                        description = "Save complete packaged products when you confirm a food log. When off, you can save them from the receipt.",
+                        description = "Saves complete products you log.",
                         enabled = preferences.canEdit(SettingsPreference.PACKAGED_FOODS))
                     PreferenceFeedbackRow(preferences, SettingsPreference.PACKAGED_FOODS, vm::retryPreference)
                     if (com.piyushdoorwar.ahaarly.BuildConfig.LABEL_INSIGHTS_AVAILABLE) {
                     SwitchRow("Show label insights", value.showLabelInsights, vm::setShowLabelInsights,
-                        description = "Show experimental nutrient labels for packaged foods. Changes only what you see.",
+                        description = "Experimental nutrient labels.",
                         enabled = preferences.canEdit(SettingsPreference.LABEL_INSIGHTS))
                     PreferenceFeedbackRow(preferences, SettingsPreference.LABEL_INSIGHTS, vm::retryPreference)
                     }
@@ -151,16 +151,16 @@ internal fun SettingsScreen(
             item {
                 SettingsSection("Data sharing") {
                     SwitchRow("Share new products with Ahaarly", value.shareCatalogProducts, vm::setShareCatalogProducts,
-                        description = "When you photograph or scan a packaged food Ahaarly does not know yet, its barcode, name, brand, pack size and label nutrition are sent for review. Never your photos or what you ate.",
+                        description = "Label details only. No photos or food log.",
                         enabled = preferences.canEdit(SettingsPreference.CATALOG_SHARING))
                     PreferenceFeedbackRow(preferences, SettingsPreference.CATALOG_SHARING, vm::retryPreference)
                     SwitchRow("Diagnostics and usage", value.diagnosticsEnabled, vm::setDiagnosticsEnabled,
-                        description = "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys.",
+                        description = "Anonymous counts and crash reports.",
                         enabled = preferences.canEdit(SettingsPreference.DIAGNOSTICS))
                     PreferenceFeedbackRow(preferences, SettingsPreference.DIAGNOSTICS, vm::retryPreference)
                     // ST-27 / SEC-03: one row in Data sharing, not a new group.
                     SwitchRow("Hide app preview in recent apps", value.hideRecentsPreview, vm::setHideRecentsPreview,
-                        description = "Shows a blank card instead of your food and health data. Screenshots still work.",
+                        description = "Blanks Ahaarly in recent apps.",
                         enabled = preferences.canEdit(SettingsPreference.RECENTS_PREVIEW))
                     PreferenceFeedbackRow(preferences, SettingsPreference.RECENTS_PREVIEW, vm::retryPreference)
                     AppLockRows(value, vm, preferences)
@@ -170,7 +170,7 @@ internal fun SettingsScreen(
         item {
             SettingsControlCard("About") {
                 AppUpdates(updates, openIntent)
-                SettingsRow("Source code and licence", onClick = {
+                SettingsRow("Source code and licence", detail = "On GitHub", onClick = {
                     openIntent(Intent(Intent.ACTION_VIEW, "https://github.com/piyushdoorwar/ahaarly".toUri()))
                 })
             }
@@ -178,23 +178,22 @@ internal fun SettingsScreen(
         // ST-25: Legal sits directly above Account management, after the preference groups and About.
         item {
             Column(Modifier.fillMaxWidth()) {
-                SettingsSection("Legal", separated = false) {
-                    AppNavigationRow("Privacy Policy", onPrivacy, "How Ahaarly handles your data", icon = AppIcons.privacy)
-                    AppNavigationRow("Terms of Service", onTerms, "Eligibility and conditions of use", icon = AppIcons.info)
+                SettingsSection("Legal") {
+                    AppNavigationRow("Privacy Policy", onPrivacy, "How your data is handled", icon = AppIcons.privacy)
+                    AppNavigationRow("Terms of Service", onTerms, "Conditions of use", icon = AppIcons.info)
                 }
             }
         }
         item {
             SettingsControlCard("Account management") {
                 // GA-13: for a lost phone, so it needs no other phone and asks once.
-                SettingsRow("Sign out on all phones", detail = "Use this if you lost a phone.", enabled = !accountActionBusy,
+                SettingsRow("Sign out on all phones", detail = "For a lost phone.", enabled = !accountActionBusy,
                     modifier = Modifier.focusRequester(everywhereOpener),
                     onClick = { everywhereFocus.capture(everywhereOpener); onOpenEverywhere() })
                 // ST-29: a page, not a dialog; it says what goes and what stays first.
-                SettingsRow("Erase data on this phone", detail = "Before you sell, share or return this phone.",
+                SettingsRow("Erase data on this phone", detail = "Before you give this phone away.",
                     enabled = !accountActionBusy, onClick = onErase)
-                Text("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.",
-                    color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                Text("Removes your Ahaarly account.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { deletionFocus.capture(deletionOpener); onOpenDeletion() }, enabled = !accountActionBusy,
                     modifier = Modifier.focusRequester(deletionOpener),
                     colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted)) {
@@ -309,7 +308,7 @@ internal fun PreferenceFeedbackRow(state: PreferenceWriteFeedback, key: Preferen
 @Composable
 internal fun SettingsPage(
     title: String, onBack: (() -> Unit)?, band: String? = null,
-    footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = AhaarlySpacing.m,
+    footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = AhaarlySpacing.xl,
     backModifier: Modifier = Modifier, actions: @Composable () -> Unit = {},
     /** MP-60: content that stays fixed under the header while the list below it scrolls. NV-17: where the
      *  page has no room for both, it scrolls with the list, so the footer is always in reach. */
@@ -387,15 +386,21 @@ private fun SettingsControlCard(title: String, content: @Composable ColumnScope.
 @Composable
 internal fun SettingsSection(
     title: String,
-    separated: Boolean = true,
     action: (@Composable () -> Unit)? = null,
+    /** UC-36: one small line under the heading. */
+    description: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(top = if (separated) AhaarlySpacing.m else 0.dp),
+    // UC-37: the page puts 24dp between groups; a section adds none of its own.
+    Column(Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            action?.invoke()
+        // LK-51: the heading and its line are one block.
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                action?.invoke()
+            }
+            description?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodyMedium) }
         }
         content()
     }
@@ -420,7 +425,7 @@ private fun AppLockRows(value: com.piyushdoorwar.ahaarly.data.prefs.Settings, vm
         noScreenLock = on && !vm.appLock.secured()
         if (!on) activity?.let { vm.appLock.ask(it, "Turn off app lock") { vm.setAppLock(false) } }
         else if (!noScreenLock) vm.setAppLock(true)
-    }, description = "Ask for your fingerprint, face or screen lock to open the app. Android checks it; Ahaarly never sees it.", enabled = enabled)
+    }, description = "Open with fingerprint, face or screen lock.", enabled = enabled)
     if (noScreenLock) Text("Set a screen lock on your phone first.",
         Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
         color = LocalAhaarlyColors.current.warning, style = MaterialTheme.typography.bodySmall)

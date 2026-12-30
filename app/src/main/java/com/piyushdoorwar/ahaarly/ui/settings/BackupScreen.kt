@@ -228,17 +228,17 @@ fun BackupScreen(
         }
         // BK-24: the file export and import sit one tap away.
         item {
-            SettingsSection("Backup files", separated = false) {
+            SettingsSection("Backup files") {
                 // Same rows as the preview: an icon and a one-line detail on each file action.
                 if (connected) AppNavigationRow("Restore from Drive", onClick = {
                     modalFocus.capture(restoreOpener, exportOpener)
                     vm.listDriveBackups(account)
-                }, icon = AppIcons.backup,
+                }, detail = "Replaces data on this phone", icon = AppIcons.backup,
                     enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(restoreOpener))
                 AppNavigationRow("Export backup file", onClick = { export.launch("ahaarly-backup-${LocalDate.now()}.json") },
-                    icon = AppIcons.backup, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(exportOpener))
+                    detail = "One JSON file", icon = AppIcons.backup, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(exportOpener))
                 AppNavigationRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
-                    icon = AppIcons.backup, enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
+                    detail = "Bring back an exported file", icon = AppIcons.backup, enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
                 // BK-31: offered for 7 days after a restore.
                 undoable?.let { made ->
                     AppNavigationRow("Undo last restore", onClick = { modalFocus.capture(undoOpener, exportOpener); vm.inspectUndo() },
@@ -501,8 +501,7 @@ private fun BackupProgressControl(progress: BackupTransferProgress, complete: Bo
 
 
 /** BK-28 / UC-22: the one note on the Backup screen; nothing about AI credentials (UC-09). */
-internal const val BACKUP_NOTE = "Changes back up automatically within minutes when online, on mobile data too after the " +
-    "first backup. Up to five restore points are kept. Ahaarly adds no encryption to backups."
+internal const val BACKUP_NOTE = "Backs up automatically. Keeps five restore points."
 
 /** BK-28: the manual export says only what the file holds. */
 internal const val BACKUP_FILE_NOTE = "Chats, saved foods, entries and profile in one JSON file."
@@ -534,4 +533,4 @@ private fun FoodLogSpreadsheet(onDismiss: () -> Unit, onPick: (FoodLogCsv.Range)
         FoodLogCsv.Range.entries.forEach { range -> com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow(range.label) { onPick(range) } }
     }
 
-internal const val SPREADSHEET_NOTE = "One row for each food and drink, for you or a dietitian to read. It can't be imported back, so it is not a backup."
+internal const val SPREADSHEET_NOTE = "For reading. Not a backup."

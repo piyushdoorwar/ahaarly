@@ -40,4 +40,16 @@ class AhaarlySpacingTest {
         }
         assertTrue(violations.joinToString("\n"), violations.isEmpty())
     }
+
+    @Test
+    fun `UC-37 pages keep 24dp between groups and Daily targets has three`() {
+        val relative = "src/main/java/com/piyushdoorwar/ahaarly/ui/settings"
+        val root = listOf(File(relative), File("app", relative)).firstOrNull { it.isDirectory }
+            ?: error("Cannot locate Android UI sources")
+        assertTrue(File(root, "SettingsScreen.kt").readText().contains("groupSpacing: Dp = AhaarlySpacing.xl"))
+        val profile = File(root, "ProfileScreen.kt").readText()
+        listOf("Calories and protein", "Activity", "Water").forEach {
+            assertTrue(it, profile.contains("ProfileFormSection(\"$it\")"))
+        }
+    }
 }

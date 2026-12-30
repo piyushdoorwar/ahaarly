@@ -44,7 +44,7 @@ const PreviewAllergen = (() => {
   const OTHER_NOT_CHECKED = "Allergens not checked for your Other allergy. Describe it in Food preferences.";
   const UNKNOWN_NOT_CHECKED = "Allergens not checked for your Other allergy.";
   const HELPER = "Ahaarly looks for these exact words only.";
-  const PREFERENCES_TEXT = "Optional. Used to warn you and to plan meals. Warnings can miss things, so always check the pack.";
+  const PREFERENCES_TEXT = "Warnings can miss things. Check the pack.";
   const summary = count => count <= 0 ? "" : count === 1 ? "1 item may have one of your allergies" : count + " items may have your allergies";
   const fold = word => word.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
   const WORD = /[\p{L}\p{M}\p{N}]+/gu;

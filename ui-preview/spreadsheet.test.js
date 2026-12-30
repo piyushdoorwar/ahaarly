@@ -21,8 +21,8 @@ test("BK-29 oldest first, unknown empty and zero kept, formulas and quotes safe,
   assert.ok(dal.startsWith(`2026-12-24,13:05,Lunch,food,"'=Dal, ""tadka""",,1,bowl,,210.5,0,27,7,,`));
 });
 
-test("BK-29 the sheet says it can't be imported back", () => {
+test("BK-29 the sheet says it is not a backup (UC-36)", () => {
   const text = JSON.stringify(V.overlay(V.seed(), { modal: { id: "spreadsheet", data: {}, draft: {} }, data: {}, photos: [] }));
-  assert.match(text, /can't be imported back/);
+  assert.match(text, /Not a backup/);
   for (const range of D.spreadsheetRanges) assert.ok(text.includes(range));
 });

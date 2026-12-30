@@ -40,8 +40,7 @@ class WaterReminderSectionTest {
         assertNull(json.decodeFromString(BackupPreferences.serializer(), "{}").waterReminder)
     }
 
-    @Test fun `DH-32 the best-effort line and the blocked line are plain`() {
+    @Test fun `DH-32 the blocked line is plain`() {
         assertEquals("Notifications are blocked. Allow them in the phone's settings.", WATER_REMINDER_BLOCKED)
-        assertFalse(WATER_REMINDER_BEST_EFFORT.any(Char::isDigit))
     }
 }

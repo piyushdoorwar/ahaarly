@@ -71,8 +71,7 @@ internal fun BodyMeasureFields(
             first = { BodyMeasureField(BodyKind.WEIGHT, weight, readings?.weights.orEmpty(), enabled) },
             second = { BodyMeasureField(BodyKind.HEIGHT, height, readings?.heights.orEmpty(), enabled) },
         )
-        Text("Used for automatic targets. A value you type stays on this phone.",
-            color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        Text("Used for automatic targets.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         if (readings?.failed == true) {
             Text("Couldn't read Health Connect.", color = colors.warning, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

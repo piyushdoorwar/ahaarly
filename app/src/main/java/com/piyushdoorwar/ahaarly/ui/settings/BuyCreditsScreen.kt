@@ -213,7 +213,7 @@ internal fun BuyCreditsScreen(
 @Composable
 private fun BuyTermsPanel(checked: Boolean, enabled: Boolean, onChecked: (Boolean) -> Unit, onRead: () -> Unit) {
     val colors = LocalAhaarlyColors.current
-    SettingsSection("Updated Terms of Service", separated = false) {
+    SettingsSection("Updated Terms of Service") {
         Column(
             Modifier.fillMaxWidth().background(colors.surfaceRaised, MaterialTheme.shapes.large).padding(AhaarlySpacing.l),
         ) {

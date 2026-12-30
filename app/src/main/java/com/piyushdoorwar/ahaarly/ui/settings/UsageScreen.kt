@@ -175,7 +175,6 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         else item {
             Column {
                 Text("No AI requests in this period.", color = colors.muted)
-                Text(USAGE_EMPTY_HINT, color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (showCalls) summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
@@ -238,8 +237,6 @@ internal fun UsageClearCancel(onClick: () -> Unit, enabled: Boolean) {
 }
 
 /** UL-09: one-colour columns of settled credits, recessive baseline, peak labelled, tap a column to read it. */
-internal const val USAGE_EMPTY_HINT = "They appear here after you chat."
-
 @Composable
 private fun CreditBars(buckets: List<UsageBucket>, period: UsagePeriod, zone: ZoneId) {
     val colors = LocalAhaarlyColors.current

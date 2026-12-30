@@ -60,7 +60,7 @@ object AllergenCheck {
     const val OTHER_NOT_CHECKED = "Allergens not checked for your Other allergy. Describe it in Food preferences."
     const val UNKNOWN_NOT_CHECKED = "Allergens not checked for your Other allergy."
     const val OTHER_HELPER = "Ahaarly looks for these exact words only."
-    const val PREFERENCES_TEXT = "Optional. Used to warn you and to plan meals. Warnings can miss things, so always check the pack."
+    const val PREFERENCES_TEXT = "Warnings can miss things. Check the pack."
 
     /** AW-16: null when no row warns. */
     fun summary(itemsWarned: Int): String? = when {

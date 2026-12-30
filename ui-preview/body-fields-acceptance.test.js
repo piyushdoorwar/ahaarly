@@ -102,7 +102,7 @@ test("CG-23..CG-28 browser preview, as a user", { skip: !chromium && "Playwright
     assert.equal(await weight(page).inputValue(), "72.4");
     assert.equal(await height(page).inputValue(), "172");
     assert.match(await app(page), /From Health Connect, 18 Dec/);
-    assert.match(await app(page), /Used for automatic targets\. A value you type stays on this phone\./);
+    assert.match(await app(page), /Used for automatic targets\./);
     assert.equal(await save(page).isDisabled(), true);
     await weight(page).focus(); await page.locator("#app input[name=name]").focus();
     assert.equal(await save(page).isDisabled(), true, "focus alone");

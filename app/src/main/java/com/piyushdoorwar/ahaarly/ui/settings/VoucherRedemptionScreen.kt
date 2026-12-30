@@ -144,7 +144,7 @@ internal fun VoucherRedemptionScreen(
                 // UC-34: a different code can always be entered, whichever button opened this page.
                 if (redemption.receipt == null) TextButton(enabled = !pending, onClick = vm::clearVoucherRedemption) { Text("Have a code?") }
             } else {
-                SettingsSection("Voucher code", separated = false) {
+                SettingsSection("Voucher code") {
                     UnlearnedInput {
                         OutlinedTextField(
                             value = code,
@@ -176,7 +176,7 @@ internal fun VoucherRedemptionScreen(
         }
         if (needsTerms) {
             item {
-                SettingsSection("Updated Terms of Service", separated = false) {
+                SettingsSection("Updated Terms of Service") {
                     // HA-70b: one quiet panel; the box, a 12dp gap, then the label, with the Read link under
                     // the label sharing its left edge.
                     Column(

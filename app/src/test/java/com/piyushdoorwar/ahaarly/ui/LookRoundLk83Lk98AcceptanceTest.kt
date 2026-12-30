@@ -10,7 +10,6 @@ import com.piyushdoorwar.ahaarly.ui.settings.CALORIES_TARGET_ERROR
 import com.piyushdoorwar.ahaarly.ui.settings.FLUIDS_TARGET_ERROR
 import com.piyushdoorwar.ahaarly.ui.settings.PROTEIN_TARGET_ERROR
 import com.piyushdoorwar.ahaarly.ui.settings.STEPS_TARGET_ERROR
-import com.piyushdoorwar.ahaarly.ui.settings.USAGE_EMPTY_HINT
 import com.piyushdoorwar.ahaarly.ui.settings.profileBlockReason
 import java.time.LocalDate
 import java.time.LocalTime
@@ -162,10 +161,6 @@ class LookRoundLk83Lk98AcceptanceTest {
     // LK-94
     @Test fun `LK-94 My Foods search with no match names the query`() {
         assertEquals("No saved food matches \u201cpaneer tikka\u201d. Tap + to add it.", noFoodMatch("paneer tikka"))
-    }
-
-    @Test fun `LK-94 Usage empty hint`() {
-        assertEquals("They appear here after you chat.", USAGE_EMPTY_HINT)
     }
 
     // LK-91

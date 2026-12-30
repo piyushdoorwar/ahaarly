@@ -58,8 +58,6 @@ internal fun withWaterReminderStart(current: WaterReminderSettings, start: Strin
 
 internal const val WATER_REMINDER_BLOCKED = "Notifications are blocked. Allow them in the phone's settings."
 internal const val OPEN_SETTINGS_FAILED = "Couldn't open settings. Open the phone's Settings app instead."
-internal const val WATER_REMINDER_BEST_EFFORT = "Reminders can arrive late when the phone is saving battery."
-
 /**
  * DH-28..DH-32 / PR-17: after Glass size in Daily targets. Saves at once, outside the Save
  * changes draft (PR-18). The window and interval rows show only while the switch is On.
@@ -85,7 +83,7 @@ internal fun WaterReminderSection(vm: SettingsViewModel, settings: Settings) {
             vm.markWaterReminderAsked()
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-    }, description = "A reminder to drink water when you have not logged a drink for a while.", enabled = editable)
+    }, description = "A nudge when you haven't logged a drink.", enabled = editable)
     PreferenceFeedbackRow(writes, SettingsPreference.WATER_REMINDER, vm::retryPreference)
     if (!value.on) return
     if (settings.waterReminderAsked && !granted) {
@@ -116,5 +114,4 @@ internal fun WaterReminderSection(vm: SettingsViewModel, settings: Settings) {
                 label = { ChipLabel(if (hours == 1) "1 hour" else "$hours hours") })
         }
     }
-    Text(WATER_REMINDER_BEST_EFFORT, style = MaterialTheme.typography.bodySmall, color = colors.muted)
 }

@@ -61,8 +61,7 @@ object ProteinGoal {
     const val STRENGTH_ONE = "one"
     const val STRENGTH_TWO_PLUS = "two_plus"
     val STRENGTH = linkedMapOf(STRENGTH_NONE to "None", STRENGTH_ONE to "1 day a week", STRENGTH_TWO_PLUS to "2 or more days a week")
-    const val STRENGTH_HELPER = "Exercises that work your muscles against weight or resistance, such as weights, " +
-        "bands or push-ups. Used for the automatic protein target."
+    const val STRENGTH_HELPER = "Weights, bands, push-ups and the like."
 
     const val UNDER_18 = "Automatic targets are for adults 18 and over."
     const val ESTIMATE_TEXT = "An estimate from your weight, height, age, goal and training. It is not medical or " +

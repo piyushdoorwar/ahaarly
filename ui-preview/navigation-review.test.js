@@ -65,7 +65,7 @@ test("LK-49 subpages show summaries first and retain advanced actions",()=>{
 test("BK-26 contextual backup explanation follows the action and never repeats connected status",()=>{
  const s=V.seed(),ui={page:"backup",fields:{},backupChecked:true};s.drive=true;
  const card=()=>V.page(s,ui).children[0].children;
- const note="Changes back up automatically within minutes when online, on mobile data too after the first backup. Up to five restore points are kept. Ahaarly adds no encryption to backups.";
+ const note="Backs up automatically. Keeps five restore points.";
  const initial=card();
  assert.equal(initial.some(n=>n.text==="Connected"),false);
  assert.equal(initial.findIndex(n=>n.type==="infoNote"&&n.text===note),initial.findIndex(n=>n.label==="Back up now")+1);
@@ -76,7 +76,7 @@ test("BK-26 contextual backup explanation follows the action and never repeats c
  assert.ok(!card().some(n=>n.text===note||n.text?.includes("Backup is up to date")));
  s.drive=false;s.drivePaused=false;
  const disconnected=nodes(V.page(s,ui));
- assert.equal(disconnected.filter(n=>n.text?.includes("Ahaarly adds no encryption")).length,1);
+ assert.equal(disconnected.filter(n=>n.text?.includes("Backs up automatically")).length,1);
 });
 
 test("LK-51 provider and account share one compact heading with its overflow",()=>{

@@ -120,17 +120,17 @@ internal fun EraseDataScreen(
             }
         }) {
         item {
-            SettingsSection("What goes", separated = false) {
+            SettingsSection("What goes") {
                 Text(counts?.let { it.list.replaceFirstChar(Char::uppercase) + "." } ?: "Counting what is on this phone…",
                     style = MaterialTheme.typography.bodyMedium)
                 counts?.unsaved?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodyMedium) }
             }
         }
         item {
-            SettingsSection("What stays", separated = false) { Text(ERASE_STAYS, style = MaterialTheme.typography.bodyMedium) }
+            SettingsSection("What stays") { Text(ERASE_STAYS, style = MaterialTheme.typography.bodyMedium) }
         }
         item {
-            SettingsSection("Last backup", separated = false) {
+            SettingsSection("Last backup") {
                 val current = drive
                 Text(if (connected && current != null) backupDriveSummary(current, pending, Instant.now())
                     else "Google Drive backup is off.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)

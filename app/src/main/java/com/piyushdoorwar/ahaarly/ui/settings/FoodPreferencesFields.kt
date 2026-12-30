@@ -39,7 +39,8 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
     val colors = LocalAhaarlyColors.current
     var countryOpen by rememberSaveable { mutableStateOf(false) }
     var avoided by rememberSaveable { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+    // UC-37: each labelled block is a group, 24dp from the next.
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
         if (showTitle) Text("Food preferences", style = MaterialTheme.typography.titleMedium)
         Text(AllergenCheck.PREFERENCES_TEXT,
             color = colors.muted, style = MaterialTheme.typography.bodyMedium)
@@ -54,13 +55,15 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
             { onChange(value.copy(otherAllergy = it)) }, Modifier.fillMaxWidth(),
             limit = TextLimit.SHORT_NAME, enabled = enabled, label = { Text("Other allergy") }, singleLine = true,
             supportingText = { Text(AllergenCheck.OTHER_HELPER) })
-        Text("Diet", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+        Column {
+        Text("Diet", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             val options = PreferenceCatalog.diets + listOfNotNull(value.diet?.takeUnless { it in PreferenceCatalog.diets }?.let { it to it })
             options.forEach { (id, label) ->
                 AhaarlyFilterChip(selected = value.diet == id, onClick = { onChange(value.copy(diet = id.takeUnless { it == value.diet })) },
                     label = { ChipLabel(label) }, enabled = enabled)
             }
+        }
         }
         PreferenceChips("Diet restrictions", PreferenceCatalog.addOns, value.addOns, enabled) {
             onChange(value.copy(addOns = it))
@@ -77,8 +80,11 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
         if ("other" in value.cuisines) LimitedTextField(value.otherCuisine,
             { onChange(value.copy(otherCuisine = it)) }, Modifier.fillMaxWidth(),
             limit = TextLimit.SHORT_NAME, enabled = enabled, label = { Text("Other cuisine") }, singleLine = true)
-        Text("Foods I avoid", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-        Text("Dislikes, not allergies. Tap a chip to remove it.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        Column {
+        Text("Foods I avoid", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Text("Dislikes, not allergies.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             value.avoidedFoods.forEach { food ->
                 AhaarlyFilterChip(selected = true, onClick = { onChange(value.copy(avoidedFoods = value.avoidedFoods - food)) },
@@ -97,6 +103,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
                 onChange(value.withAvoidedFood(avoided)); avoided = ""
             }) { Text("Add") }
         }
+        }
     }
     if (countryOpen) CountryPicker(value.country, { countryOpen = false }) {
         onChange(value.copy(country = it)); countryOpen = false
@@ -107,7 +114,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, sho
 private fun PreferenceChips(title: String, options: Map<String, String>, selected: Set<String>,
     enabled: Boolean, onChange: (Set<String>) -> Unit) {
     Column {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             (options + (selected - options.keys).associateWith { it }).forEach { (id, label) ->
                 AhaarlyFilterChip(selected = id in selected, onClick = {

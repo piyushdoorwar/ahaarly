@@ -5,7 +5,6 @@ import com.piyushdoorwar.ahaarly.ui.foods.editorSnapshot
 import com.piyushdoorwar.ahaarly.ui.foods.hasUnsavedEdits
 import com.piyushdoorwar.ahaarly.ui.foods.noFoodMatch
 import com.piyushdoorwar.ahaarly.ui.plan.removedNotice
-import com.piyushdoorwar.ahaarly.ui.settings.USAGE_EMPTY_HINT
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,6 +32,5 @@ class LookRoundLk91Lk98Test {
 
     @Test fun `LK-94 a My Foods search with no match says what to do next`() {
         assertEquals("No saved food matches \u201cragi\u201d. Tap + to add it.", noFoodMatch(" ragi "))
-        assertEquals("They appear here after you chat.", USAGE_EMPTY_HINT)
     }
 }

@@ -124,7 +124,7 @@ private fun CreditsSummaryContent(
         val pending = PendingPurchases.fromElement(summary.pendingPurchases)
         if (pending.isNotEmpty()) {
             val packs = (PlayBillingConfig.fromPlayBilling(summary.playBilling) as? PlayBillingConfig.Available)?.packs.orEmpty()
-            SettingsSection(PlayBillingText.PAYMENT_PENDING_SECTION, separated = false) {
+            SettingsSection(PlayBillingText.PAYMENT_PENDING_SECTION) {
                 pending.forEachIndexed { index, purchase ->
                     if (index > 0) BetweenRowsDivider(index)
                     CompactInfoGroup(Modifier.fillMaxWidth()) {
@@ -138,7 +138,7 @@ private fun CreditsSummaryContent(
         }
         // HA-48: vouchers assigned to this account wait below the balance, each with its own Redeem.
         if (summary.waitingVouchers.isNotEmpty()) {
-            SettingsSection("Waiting for you", separated = false) {
+            SettingsSection("Waiting for you") {
                 summary.waitingVouchers.forEachIndexed { index, voucher ->
                     if (index > 0) BetweenRowsDivider(index)
                     WaitingVoucherRow(voucher) { onRedeemWaiting(voucher) }
@@ -156,7 +156,7 @@ private fun CreditsSummaryContent(
         } else {
             PrimaryButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth()) { Text("Redeem voucher") }
         }
-        SettingsSection("Today's use", separated = false) {
+        SettingsSection("Today's use") {
             val used = summary.today.usedMicro
             val cap = summary.today.dailyCapMicro
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
@@ -175,7 +175,7 @@ private fun CreditsSummaryContent(
             )
             Text("Resets at ${resetTime(summary)} IST", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         }
-        SettingsSection("Approximate cost per action", separated = false) {
+        SettingsSection("Approximate cost per action") {
             val costs = summary.approximateCosts
             if (costs.available) {
                 CreditCostRow("Typed meal", costs.typedMealMicro)
@@ -185,7 +185,7 @@ private fun CreditsSummaryContent(
                 Text(costs.note ?: "Costs depend on use.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        SettingsSection("Credit lots", separated = false) {
+        SettingsSection("Credit lots") {
             if (summary.lots.isEmpty()) {
                 Text("No active credits.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             } else {

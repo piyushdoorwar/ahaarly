@@ -21,7 +21,7 @@ const Ahaarly = (() => {
   const card = (...children) => node("card", {}, children);
   const statusCard = (...children) => node("structured",{className:"settings-status-card"},children);
   // BK-28 / UC-22: the one note on the Backup screen, the same text as the app.
-  const BACKUP_NOTE = "Changes back up automatically within minutes when online, on mobile data too after the first backup. Up to five restore points are kept. Ahaarly adds no encryption to backups.";
+  const BACKUP_NOTE = "Backs up automatically. Keeps five restore points.";
   const statusHeading = (title,subtitle,action) => node("structured",{className:"settings-status-heading"},[node("structured",{className:"settings-heading-copy"},[t(title,"title"),subtitle&&t(subtitle,"bodyMedium","muted")]),action]);
   const infoNote = text => node("infoNote",{text});
   const disclosure = (label,ui,key,...children) => node("structured",{className:"settings-disclosure"},[
@@ -30,6 +30,8 @@ const Ahaarly = (() => {
   ]);
   const officialLink = (label,url) => node("officialLink",{label,url});
   const section = (title, ...children) => node("section", { title }, children);
+  // UC-36: one small line under a section heading.
+  const sectionNote = text => t(text, "bodyMedium", "muted");
   const center = (...children) => node("center", {}, children);
   const button = (label, action, variant = "primary", block = false, name) => node("button", { label, action, variant, block, name });
   const icon = (name, label, action, tooltip = false) => node("icon", { name, label, action, tooltip });
@@ -241,8 +243,7 @@ const Ahaarly = (() => {
   }
   // CG-26 / CG-27: the reasons there is no reading to show.
   function bodyNotes(s, ui, p) {
-    return [t("Used for automatic targets. A value you type stays on this phone.", "label", "muted"),
-      s.bodyFixture === "failed" && [t("Couldn't read Health Connect.", "bodyMedium", "warning"), button("Retry", ["bodyFixture", "reading"], "text")],
+    return [t("Used for automatic targets.", "label", "muted"), s.bodyFixture === "failed" && [t("Couldn't read Health Connect.", "bodyMedium", "warning"), button("Retry", ["bodyFixture", "reading"], "text")],
       s.bodyFixture === "denied" && (CG.calorieMode(p) === "automatic" || PG.mode(p) === "automatic") && button("Read from Health Connect", ["bodyFixture", "reading"], "text")];
   }
   // CG-08 / CG-13: today's goal from the given profile values (the draft on Daily targets, saved values elsewhere).
@@ -348,11 +349,11 @@ const Ahaarly = (() => {
   }
   function preferenceGroup(p,key,label,busy) {
     const selected=key==="diet"?[p.diet]:key==="mealSlots"?D.planSlots(p):p[key]||[];
-    return col(t(label,"titleSmall"),row("preference-chips",Object.entries(D.preferenceCatalog[key]).map(([id,name])=>
+    return node("structured", { className: "col form-group" }, [t(label,"title"),row("preference-chips",Object.entries(D.preferenceCatalog[key]).map(([id,name])=>
       chip(name,busy?null:["profileChoice",key,id],selected.includes(id)))),
       selected.filter(id=>id&&!Object.hasOwn(D.preferenceCatalog[key],id)).map(id=>t("Previously saved: "+id,"label","muted")),
       key==="allergies"&&selected.includes("other")&&[field("Other allergy","otherAllergy",p.otherAllergy),t(AL.HELPER,"label","muted")],
-      key==="cuisines"&&selected.includes("other")&&field("Other cuisine","otherCuisine",p.otherCuisine));
+      key==="cuisines"&&selected.includes("other")&&field("Other cuisine","otherCuisine",p.otherCuisine)]);
   }
   const unlikelyLine = text => text && t(text, "label", "warning");
   // CF-18: always there in an editor, so typing can fill or clear it in place.
@@ -1719,11 +1720,11 @@ const Ahaarly = (() => {
       }
       case "settings": return screen("Settings", [
         section("Connections", node("structured", { className: "settings-navigation" }, [
-          link("Credits", waitingVouchers(visibleCredits(ui)).length ? waitingCount(waitingVouchers(visibleCredits(ui)).length) : "Credits", go("credits"), "", "dashboard"),
+          link("Credits", waitingVouchers(visibleCredits(ui)).length ? waitingCount(waitingVouchers(visibleCredits(ui)).length) : visibleCredits(ui)?.balanceCredits != null ? visibleCredits(ui).balanceCredits + " credits" : "Balance and vouchers", go("credits"), "", "dashboard"),
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
-          link("Permissions", "Health Connect, camera and microphone", go("permissions"), "", "privacy"),
-          link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
-          link("Usage", "AI requests and credits used", go("usage"), "", "dashboard")
+          link("Permissions", "Health Connect, camera, microphone", go("permissions"), "", "privacy"),
+          link("Backup", "Google Drive and files", go("backup"), "", "backup"),
+          link("Usage", "Credits used", go("usage"), "", "dashboard")
         ])),
         // DX-40: applies at once, to the whole app.
         section("Theme", node("segmented", { label: "Theme", items: ["Device setting", "Light", "Dark"].map(label =>
@@ -1745,14 +1746,14 @@ const Ahaarly = (() => {
             action: ui.busy ? null : ["checkUpdates"]
           }),
           // UP-13 5: no automatic-check switch; the check reads Google Play on the phone.
-          link("Source code and licence", "", open("source"))),
+          link("Source code and licence", "On GitHub", open("source"))),
         section("Legal", node("structured", { className: "settings-navigation" }, [
-          link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy"),
-          link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
+          link("Privacy Policy", "How your data is handled", go("privacy"), "", "privacy"),
+          link("Terms of Service", "Conditions of use", open("terms"), "", "info")
         ])),
-        section("Account management", link("Sign out on all phones", "Use this if you lost a phone.", open("signOutEverywhere")),
-          link("Erase data on this phone", "Before you sell, share or return this phone.", go("eraseData")),
-          t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
+        section("Account management", link("Sign out on all phones", "For a lost phone.", open("signOutEverywhere")),
+          link("Erase data on this phone", "Before you give this phone away.", go("eraseData")),
+          t("Removes your Ahaarly account.", "bodyMedium", "muted"),
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
       case "credits": { const summary = visibleCredits(ui); const buy = canBuy(ui);
@@ -1792,7 +1793,7 @@ const Ahaarly = (() => {
             t("Expires " + (lot.expiresAt ? IST_DATE.format(new Date(lot.expiresAt)) : "15 Jan 2027"), "bodyMedium", "muted")),
             t((lot.remainingMicro / 1e6).toFixed(2) + " credits", "bodyMedium", "muted")))
             : t(summary ? "No credits left. Redeem a voucher to add some." : "Refresh to load your credit lots.", "bodyMedium", "muted")),
-        link("Usage", "AI requests and credits used", go("usage"), "", "dashboard")
+        link("Usage", "Credits used", go("usage"), "", "dashboard")
       ], {...opts, className:"settings-subpage", actions: [
         // UC-01 / UC-07: refresh is a header action, not a button in the balance card.
         // HA-70c: the icon keeps its slot and spins while refreshing; no text is added.
@@ -1862,12 +1863,11 @@ const Ahaarly = (() => {
       case "health": return screen("Health Connect", [
         statusCard(statusHeading("Nutrition access",sx.nutrition ? "Ahaarly can save and read nutrition records." : "Nutrition read and write access is off."),
           !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", go("healthPermissions"))),
-        section("Dashboard data",healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
-        section("Write to Health Connect", healthSwitch("syncDrinks", sx, ui)),
-        section("Share with Claude", infoNote("Optional health summaries may be sent to Anthropic (Claude) when your chat question needs them. Dashboard reads do not enable AI sharing."),
-          // HX-01: the four kinds the app shares; body fat, exercise and older history were removed (PL-Q7).
-          disclosure("Manage AI health access",ui,"healthAI",[...healthShareKinds.map(key => healthSwitch(key, sx, ui)),
-            healthShareKinds.some(key => sx[key]) && t("Turning a kind off stops new lookups for Claude. Use Health Connect to remove the read permission.","bodySmall","muted")]))
+        section("Dashboard data", sectionNote("Shown on your Dashboard."), healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
+        section("Write to Health Connect", sectionNote("Writes your drinks to Health Connect."), healthSwitch("syncDrinks", sx, ui)),
+        section("Share with Claude", // HX-01: the four kinds the app shares; body fat, exercise and older history were removed (PL-Q7).
+          sectionNote("Read only when your question needs it."),
+          disclosure("Manage AI health access",ui,"healthAI",[...healthShareKinds.map(key => healthSwitch(key, sx, ui))]))
       ], {...opts,className:"settings-subpage"});
       case "permissions": return screen("Permissions", [
         ...permissionRowNodes(ui.onboarding || O.start(), ui.mode !== "health-unavailable", !!ui.busy),
@@ -1952,35 +1952,38 @@ const Ahaarly = (() => {
         const glassChips = [200,250,300].map(ml => chip(ml + " mL", ui.busy ? null : ["profileGlass", ml], Number(p.glassMl) === ml));
         const pages = {
           personal: ["Personal information", [
-            fields.name, t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"),
-            node("structured",{className:"profile-pair"},[fields.year,fields.sex]),
+            section("About you", sectionNote("Used for your estimates."),
+            fields.name,
+            node("structured",{className:"profile-pair"},[fields.year,fields.sex])),
+            section("Body and goal",
             // CG-16a: Weight and Height follow Sex; they are not in the summary and not sent to Claude.
             node("structured",{className:"profile-pair"},[bodyControl(s, ui, "weightKg", fields.weight), bodyControl(s, ui, "heightCm", fields.height)]),
             bodyNotes(s, ui, p),
-            fields.goal,
+            fields.goal),
             // PT-01: one optional question; tapping the selected answer clears it.
-            t("Strength training", "titleSmall"),
+            section("Strength training",
             row("preference-chips", Object.entries(PG.STRENGTH).map(([id, name]) => chip(name, ui.busy ? null : ["profileStrength", id], p.strength === id))),
-            t(PG.HELPER, "label", "muted"),
+            t(PG.HELPER, "label", "muted")),
             fields.activity]],
           targets: ["Daily targets", [
-            targetModeControl(ui, p),
+            section("Calories and protein", targetModeControl(ui, p),
             calorieTargetSection(s, ui, p, fields),
-            proteinTargetSection(s, ui, p, fields),
-            fields.fluids, fields.steps,
+            proteinTargetSection(s, ui, p, fields)),
+            section("Activity", fields.steps),
+            section("Water", fields.fluids,
             // PR-17 / ST-20: glass size is edited here and saved with Save changes.
             t("Glass size for quick drink entries","titleSmall"),
             row("preference-chips", glassChips),
             {...field("Glass size", "glassMl", p.glassMl, "decimal"), suffix:"mL"},
-            ...waterReminderRows(sx, ui)]],
+            ...waterReminderRows(sx, ui))]],
           food: ["Food preferences", [
             t(AL.PREFERENCES_TEXT,"bodyMedium","muted"),
             preferenceGroup(p,"mealSlots","Meals I plan",ui.busy),
             preferenceGroup(p,"allergies","Allergies",ui.busy),preferenceGroup(p,"diet","Diet",ui.busy),
             preferenceGroup(p,"addOns","Diet restrictions",ui.busy),preferenceGroup(p,"focus","Focus",ui.busy),
-            link("Country",D.countryLabel(p.country),ui.busy?null:open("profileCountry")),
+            node("structured", { className: "form-group" }, [link("Country",D.countryLabel(p.country),ui.busy?null:open("profileCountry"))]),
             preferenceGroup(p,"cuisines","Cuisines I eat",ui.busy),
-            t("Foods I avoid","titleSmall"),t("Dislikes, not allergies. Tap a chip to remove it.","label","muted"),
+            node("structured", { className: "col form-group" }, [t("Foods I avoid","title"),t("Dislikes, not allergies.","label","muted")]),
             row("preference-chips",(p.avoidedFoods||[]).map(name=>button(name+" ×",ui.busy?null:["removeAvoided",name],"secondary"))),
             // Same as the app: an inline field with an Add button, no dialog.
             row("nowrap avoid-add",field("Add a food","avoidedDraft",p.avoidedDraft||""),button("Add",ui.busy?null:["addProfileAvoided"],"text")),fields.notes]]
@@ -2025,9 +2028,9 @@ const Ahaarly = (() => {
           !s.drivePaused && infoNote(BACKUP_NOTE)
         ] : [t(BACKUP_NOTE, "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
-        section("Backup files", s.drive && link("Restore from Drive","",ui.busy?null:open("driveList"),"","backup"),
-          link("Export backup file","",ui.busy?null:["exportBackup"],"","backup"),
-          link("Import backup file","",ui.busy?null:open("importBackup"),"","backup"),
+        section("Backup files", s.drive && link("Restore from Drive","Replaces data on this phone",ui.busy?null:open("driveList"),"","backup"),
+          link("Export backup file","One JSON file",ui.busy?null:["exportBackup"],"","backup"),
+          link("Import backup file","Bring back an exported file",ui.busy?null:open("importBackup"),"","backup"),
           // BK-31: offered for 7 days after a restore.
           undoableRestore(s) && link("Undo last restore","Go back to your data from before "+restoreTime(undoableRestore(s).at),ui.busy?null:["undoRestore"],"","backup"))
       ], {...opts,className:"settings-subpage"});
@@ -2072,7 +2075,6 @@ const Ahaarly = (() => {
             {...meter(...features.map((part,i)=>[part.value,"series"+(i+1)]).filter(([value])=>value>0)),segmented:true,decorative:true},
             features.map((part,i)=>node("usageSwatch",{label:part.label,color:"series"+(i+1),value:formatCredits(part.value),share:(totalCreditsMicro?Math.round(part.value/totalCreditsMicro*100):0)+"%"}))]),
           !calls.length&&t("No AI requests in this period.","bodyMedium","muted"),
-          !calls.length&&t("They appear here after you chat.","label","muted"),
           calls.length>0&&disclosure("Request history",ui,"usageCalls",daysWithCalls.map(day => col(t(day === today ? "Today" : dateLabel(day), "label", "muted"),
             calls.filter(c => c.date === day).map((c, index) => col(index > 0 && node("rule"),
               row("between", t(c.time + " · " + usageFeature(c.feature)),
@@ -2785,7 +2787,7 @@ const Ahaarly = (() => {
         button("Export backup", ["exportBackup"], "primary", true), button("Import backup", open("importBackup", {}, true), "secondary", true),
         button("Food log as a spreadsheet", open("spreadsheet", {}, true), "secondary", true)], "sheet");
       case "spreadsheet": return modal("Food log as a spreadsheet", [
-        t("One row for each food and drink, for you or a dietitian to read. It can't be imported back, so it is not a backup.", "bodyMedium", "muted"),
+        t("For reading. Not a backup.", "bodyMedium", "muted"),
         D.spreadsheetRanges.map(range => sheetAction(range, ["exportFoodLog", range]))], "sheet");
       case "importBackup": return modal("Import backup", [field("Backup file", "backupFile", "", "file"), button("Use sample backup", ["sampleBackup"]), cancel()]);
       case "driveList": {
@@ -2900,19 +2902,19 @@ const Ahaarly = (() => {
   // LK-31 / ST-21: Settings switches show the saved value. A sharing opt-out that saved but whose
   // cleanup failed stays off and locked until Retry finishes the cleanup.
   const preferenceSwitches = {
-    savePackagedFoods: {label:"Save packaged foods to My Foods",name:"packaged-food saving",detail:"Save complete packaged products when you confirm a food log. When off, choose to save them separately."},
+    savePackagedFoods: {label:"Save packaged foods to My Foods",name:"packaged-food saving",detail:"Saves complete products you log."},
     showLabelInsights: { label: "Show label insights", name: "label insights",
-      detail: "Show experimental nutrient labels for packaged foods. Changes only what you see." },
+      detail: "Experimental nutrient labels." },
     shareCatalogProducts: { label: "Share new products with Ahaarly", name: "catalog sharing", cleanup: true,
-      detail: "Send product details you confirm from a label for catalog review." },
+      detail: "Label details only. No photos or food log." },
     diagnosticsEnabled: { label: "Diagnostics and usage", name: "diagnostics", cleanup: true,
-      detail: "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys." },
+      detail: "Anonymous counts and crash reports." },
     // ST-27 / SEC-03: On by default; the app blanks its recent-apps thumbnail.
     // SEC-13: Off by default; stays on this phone.
     appLock: { label: "Lock Ahaarly", name: "app lock",
-      detail: "Ask for your fingerprint, face or screen lock to open the app. Android checks it; Ahaarly never sees it." },
+      detail: "Open with fingerprint, face or screen lock." },
     hideRecentsPreview: { label: "Hide app preview in recent apps", name: "recent apps preview",
-      detail: "Shows a blank card instead of your food and health data. Screenshots still work." },
+      detail: "Blanks Ahaarly in recent apps." },
   };
   const preferenceFailure = (key, cleanup) => cleanup
     ? "Turned off, but cleanup couldn't finish. Retry before turning it on again."
@@ -2932,14 +2934,13 @@ const Ahaarly = (() => {
     const startHour = Number(w.start.slice(0, 2));
     return [
       node("switch", { label: "Water reminders", checked: w.on, action: act({ on: !w.on }),
-        detail: "A reminder to drink water when you have not logged a drink for a while." }),
+        detail: "A nudge when you haven't logged a drink." }),
       ...preferenceFeedback("waterReminder", ui),
       w.on && row("profile-pair",
         {...field("From", "waterReminderStart", w.start, "select", hours([...Array(23).keys()])), waterReminder: "start", disabled: !!ui.busy},
         {...field("Until", "waterReminderEnd", w.end, "select", hours([...Array(23 - startHour).keys()].map(i => startHour + 1 + i))), waterReminder: "end", disabled: !!ui.busy}),
       w.on && t("Every", "titleSmall"),
       w.on && row("preference-chips", [1, 2, 3].map(h => chip(h === 1 ? "1 hour" : h + " hours", act({ intervalHours: h }), w.intervalHours === h))),
-      w.on && t("Reminders can arrive late when the phone is saving battery.", "label", "muted"),
     ];
   }
   function preferenceSwitch(key, sx, ui) {
