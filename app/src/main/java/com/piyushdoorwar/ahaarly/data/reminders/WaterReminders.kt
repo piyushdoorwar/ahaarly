@@ -8,9 +8,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -19,6 +21,7 @@ import androidx.work.WorkerParameters
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.MainActivity
 import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.core.dashboard.ReminderChannelPolicy
 import com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderInput
 import com.piyushdoorwar.ahaarly.core.dashboard.WaterReminderPolicy
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -34,7 +37,9 @@ import kotlinx.coroutines.flow.first
  * WorkManager check; no server, no push and no exact alarms (DH-32). Nothing leaves the phone.
  */
 internal object WaterReminders {
-    const val CHANNEL_ID = "water_reminders"
+    const val CHANNEL_ID = "water_reminders_chime"
+    /** The channel before DX-41, which played the phone's default sound. */
+    private const val OLD_CHANNEL_ID = "water_reminders"
     const val NOTIFICATION_ID = 4_017
     /** DH-31: the tap opens Add drink with Water preselected; it never logs anything itself. */
     const val ACTION_ADD_DRINK = "com.piyushdoorwar.ahaarly.action.ADD_DRINK"
@@ -44,11 +49,22 @@ internal object WaterReminders {
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    /** DH-31: one channel, default importance, no sound override. */
+    /** DH-31, DX-41: one channel with Ahaarly's chime, taking over a choice made on the old one. */
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, WaterReminderPolicy.CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_DEFAULT))
+        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            val old = manager.getNotificationChannel(OLD_CHANNEL_ID)
+            val setup = ReminderChannelPolicy.carryOver(old?.importance, old?.sound != null)
+            val channel = NotificationChannel(CHANNEL_ID, WaterReminderPolicy.CHANNEL_NAME, setup.importance)
+            // By name, not by id: resource ids can change between builds and the channel keeps the URI.
+            val chime = "android.resource://${context.packageName}/raw/water_chime".toUri()
+            channel.setSound(chime.takeIf { setup.chime }, AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build())
+            manager.createNotificationChannel(channel)
+        }
+        manager.deleteNotificationChannel(OLD_CHANNEL_ID)
     }
 
     /** DH-32: a periodic check (WorkManager's 15-minute minimum); it survives a phone restart. */

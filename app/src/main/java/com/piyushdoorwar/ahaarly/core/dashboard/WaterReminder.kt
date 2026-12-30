@@ -87,3 +87,19 @@ object WaterReminderPolicy {
     const val BODY = "Log a drink when you have had one."
     const val CHANNEL_NAME = "Water reminders"
 }
+
+/** DX-41: what the new reminder channel takes over from the one without the chime. */
+data class ReminderChannelSetup(val importance: Int, val chime: Boolean)
+
+object ReminderChannelPolicy {
+    /** NotificationManager.IMPORTANCE_DEFAULT; `core` has no Android imports. */
+    const val DEFAULT_IMPORTANCE = 3
+
+    /**
+     * Android keeps a channel's sound, so the chime needs a new channel. A lowered or raised
+     * importance is kept, and a channel the user silenced stays silent.
+     */
+    fun carryOver(oldImportance: Int?, oldHadSound: Boolean): ReminderChannelSetup =
+        if (oldImportance == null) ReminderChannelSetup(DEFAULT_IMPORTANCE, chime = true)
+        else ReminderChannelSetup(oldImportance, chime = oldHadSound)
+}

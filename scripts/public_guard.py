@@ -30,6 +30,8 @@ APPROVED_BINARY = {
     # The same preview assets under the folder's earlier name, present in history only.
     'figma-preview/assets/dm-sans.ttf': '8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d',
     'figma-preview/assets/demo-meal.webp': '59f9ecc0357acadd00e427b38cff09ccede0c1e885a272aefd3064b8ab1d9e32',
+    # DX-41: "Liquid Fill Glass" by Ezcah, CC0 1.0 (freesound.org/s/206016), trimmed and made louder.
+    'app/src/main/res/raw/water_chime.mp3': '4d824ca6d52d7fd6cf0b4ff2e6b39c4e66a2f169783b9c37f8881949935c4b13',
     # Site social card, rendered from site/assets/social-card.svg (invented content only).
     'site/assets/social-card.png': '38af6fcafa8844540daf57ee1023b9c7dece955f2a8eface1e1e804357e3f737',
 }

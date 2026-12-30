@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DX-41: the chime is named in a URI, which resource shrinking cannot see. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/water_chime" />

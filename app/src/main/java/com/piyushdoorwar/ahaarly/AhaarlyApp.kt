@@ -199,6 +199,8 @@ class AppContainer internal constructor(
         if (startBackground) {
             // DH-30, DH-32: the local water reminder check; it decides itself whether to post.
             runCatching { com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.schedule(app) }
+            // DX-41: an update moves to the chime's channel before the next reminder is due.
+            runCatching { com.piyushdoorwar.ahaarly.data.reminders.WaterReminders.ensureChannel(app) }
             background.launch { databaseGate.open() }
             background.launch { databaseGate.awaitReady(); syncSettings.observe() }
             // PI-06, PI-10: the remembered credits summary drives warm-up, at start and after each refresh.
