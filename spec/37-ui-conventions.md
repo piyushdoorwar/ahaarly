@@ -336,7 +336,7 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   - Saved food: **Calories from macros** shows shares; grams are in **Nutrition facts** only.
   - Daily targets: no "Worked out from your profile..." line; the protein note is "With kidney
     disease or in pregnancy, use Fixed."
-  - Backup: the Restore from Drive, Export and Import rows have no detail line.
+  - Backup: a row's line never repeats its title (wording in UC-36).
   - Read from label: no "Review the nutrition before saving..." line.
   - Credits: while a voucher waits, its own **Redeem** is the one redeem button, and **Have a
     code?** under it opens code entry. **Redeem voucher** elsewhere (Buy credits, setup) opens
@@ -351,22 +351,31 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   target line, day value or screen-reader label says "(automatic)". This replaces the wording in
   CG-16, PR-17, PT-12, PT-17 and spec 17. Target history still records which days were
   automatic, and backups keep it. *(test)*
-- UC-36 **Settings and Profile say the minimum** (operator, 2026-12-30, built the same day in
-  the app and preview, phone check pending). A row or switch has a second line only when it shows
-  a value or state, or says something needed to decide that the title does not. The privacy
-  policy carries the explanations. Where an older requirement fixes longer wording, this wins.
-  - No second line: the Settings page heading; Health Connect, Permissions, Backup, Usage,
-    Privacy Policy and Terms rows; Save packaged foods; Hide app preview; Lock Ahaarly; Sign out
-    on all phones; Erase data; account deletion (its dialog explains); Water reminders.
-  - One short line: Share new products, "Sends new products' label details for review. No photos
-    or food log."; Diagnostics, "Anonymous usage counts and crash reports."; label insights,
-    "Experimental."; Food preferences, "Warnings can miss things. Check the pack."; Foods I
-    avoid, "Dislikes, not allergies."; strength training, "Weights, bands, push-ups and the
-    like."; backup, "Backs up automatically. Keeps five restore points."; spreadsheet, "For
-    reading. Not a backup."
-  - Removed: the Profile note on details sent to Claude, the weight and height note, the Health
-    Connect sharing notes (each kind's own consent dialog still names Anthropic), the reminder
-    battery note and the empty Usage hint.
+- UC-36 **A title and one small line** (operator, 2026-12-30, built the same day in the app and
+  preview, phone check pending). Every row, switch and section under Settings and Profile has a
+  title and one short line under it, so they look alike. A row that shows a value or state uses
+  that as its line. Where many switches would repeat one line, the section carries it once
+  (UC-34). The privacy policy carries the explanations. Where an older requirement fixes longer
+  wording, this wins.
+  - Settings: heading "Manage your app and connections"; Health Connect "What Ahaarly reads and
+    writes"; Permissions "Health Connect, camera, microphone"; Backup "Google Drive and files";
+    Usage "Credits used"; Save packaged foods "Saves complete products you log."; label insights
+    "Experimental nutrient labels."; Share new products "Label details only. No photos or food
+    log."; Diagnostics "Anonymous counts and crash reports."; Hide app preview "Blanks Ahaarly in
+    recent apps."; Lock Ahaarly "Open with fingerprint, face or screen lock."; Water reminders
+    "A nudge when you haven't logged a drink."; Source code and licence "On GitHub"; Privacy
+    Policy "How your data is handled"; Terms "Conditions of use"; Sign out on all phones "For a
+    lost phone."; Erase data "Before you give this phone away."; account deletion "Removes your
+    Ahaarly account."
+  - Health Connect: Dashboard data "Shown on your Dashboard."; Sync logged drinks "Writes your
+    drinks to Health Connect."; Share with Claude "Read only when your question needs it."
+  - Profile: personal information "Used for your estimates."; weight and height "Used for
+    automatic targets."; Food preferences "Warnings can miss things. Check the pack."; Foods I
+    avoid "Dislikes, not allergies."; strength training "Weights, bands, push-ups and the like."
+  - Backup: "Backs up automatically. Keeps five restore points."; Restore from Drive "Replaces
+    data on this phone"; Export "One JSON file"; Import "Bring back an exported file";
+    spreadsheet "For reading. Not a backup."
+  - Still removed: the reminder battery note and the empty Usage hint.
   *(test)*
 - UC-33 **The rules are checked by the build, not by memory** (built 2026-12-29, `UiConventionsTest`
   and `ui-preview/ui-conventions.test.js`). The tests above run in CI with the

@@ -3946,7 +3946,7 @@ the operator can overrule. "Matches the build" means the code already does it.
   keeps the per-day marker.
 - Terms impact: none. Architecture impact (ARCH-01): none.
 
-## 2026-12-30: Settings and Profile say the minimum (UC-36)
+## 2026-12-30: Settings and Profile: a title and one small line (UC-36)
 
 - Operator: option subtexts were too wordy; the privacy policy covers the detail, and the app
   should not carry a disclaimer on every setting.
@@ -3955,3 +3955,5 @@ the operator can overrule. "Matches the build" means the code already does it.
   destructive confirmations and purchase wording, which are unchanged.
 - Terms impact: none; privacy policy and Terms text are unchanged. Architecture impact
   (ARCH-01): none.
+- Amended the same day: the operator wants every row to keep a small subtitle for a consistent
+  look, rather than none. Lines are shortened, not removed.
