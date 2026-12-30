@@ -35,6 +35,11 @@ object AhaarlyMotion {
     /** Progress spinner turn, and the sign-in artwork loop. */
     const val SPINNER = 900
     const val SIGN_IN_LOOP = 8000
+    /** LK-61: the empty Food log's cutlery holds each position, then moves to the next. */
+    const val CUTLERY_HOLD = 2000
+    const val CUTLERY_MOVE = 700
+    /** LK-61: one wisp of the Dashboard bowl's steam, from leaving the bowl to gone. */
+    const val STEAM_RISE = 3600
 
     /** Stagger between rows that fade in one after another (LK-68, LK-72). */
     const val PROPOSAL_STAGGER = 30
@@ -50,6 +55,8 @@ object AhaarlyMotion {
     val EmphasizedAccelerate: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
     val Standard: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val Linear: Easing = LinearEasing
+    /** One pass of a looping drawing, at a steady pace (LK-61). */
+    fun <T> steady(millis: Int): androidx.compose.animation.core.DurationBasedAnimationSpec<T> = tween(millis, easing = Linear)
 
     fun <T> enter(millis: Int, delay: Int = 0): TweenSpec<T> = tween(millis, delay, EmphasizedDecelerate)
     fun <T> exit(millis: Int, delay: Int = 0): TweenSpec<T> = tween(millis, delay, EmphasizedAccelerate)

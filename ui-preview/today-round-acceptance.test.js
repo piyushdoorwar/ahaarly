@@ -268,7 +268,7 @@ T("FL-23 a slow first read never says nothing logged or zero; a read empty day d
   }
   const e = await preview(t, `d.foodLog = d.foodLog.filter(x => x.date !== "${TODAY}");`);
   await e.tab("Food log");
-  assert.match(await e.text(), /Nothing logged for this day/);
+  assert.match(await e.text(), /Nothing logged\. Tell the chat/);
 });
 
 T("CF-17 a repeat within 2 hours is pointed out and blocks nothing", async t => {

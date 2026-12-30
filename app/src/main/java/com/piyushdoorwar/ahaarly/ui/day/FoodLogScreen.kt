@@ -196,7 +196,7 @@ fun FoodLogScreen(
                 else item(key = "day-totals") { Box(gap.then(settle)) { FoodLogTotals(logged) } }
                 // LK-61: one drawing above one line; FL-13 still holds, so no Add action.
                 if (read != null && logged.isEmpty()) item(key = "empty-log") {
-                    Box(gap.then(settle)) { EmptyState(EmptyDrawing.FOOD_LOG, "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu.") }
+                    Box(gap.then(settle)) { EmptyState(EmptyDrawing.FOOD_LOG, "Nothing logged. Tell the chat what you ate.") }
                 }
                 val meals = foodLogMeals(logged)
                 meals.forEach { (meal, entries) ->

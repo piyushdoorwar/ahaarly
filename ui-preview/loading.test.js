@@ -11,6 +11,6 @@ test("FL-23 the Food log says nothing about an empty day before the day is read"
   assert.equal(loading.filter(n => n.type === "loadingBlocks" && n.page === "Food log").length, 1);
   assert.ok(!/Nothing logged/.test(text(loading)) && !loading.some(n => /food-log-totals/.test(n.className)));
   const read = all(V.page(state, { page: "foodLog", data: {}, fields: {} }));
-  assert.match(text(read), /Nothing logged for this day/);
+  assert.match(text(read), /Nothing logged\. Tell the chat/);
   assert.ok(!read.some(n => n.type === "loadingBlocks"));
 });

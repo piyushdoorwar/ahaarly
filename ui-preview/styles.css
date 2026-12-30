@@ -109,6 +109,32 @@
 .empty-drawing .line-muted { stroke: var(--muted); }
 .empty-drawing .line-tint { stroke: var(--primaryTint); }
 .empty-drawing .half { opacity: .5; }
+/* LK-61: the bowl's steam drifts up, swells and fades, a third of a round apart. */
+.empty-drawing .steam { transform-box: fill-box; transform-origin: center bottom; animation: steam-rise 3.6s linear infinite; }
+.empty-drawing .steam:nth-of-type(2) { animation-delay: -2.4s; }
+.empty-drawing .steam:nth-of-type(3) { animation-delay: -1.2s; }
+@keyframes steam-rise {
+  0% { transform: translateY(5px) scale(.7); opacity: 0; }
+  50% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-5px) scale(.7); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .empty-drawing .steam { animation: none; } }
+/* LK-61: the empty Food log's cutlery takes table-manners positions; 2s held, .7s to move. */
+.empty-drawing .fork { transform: translate(8px, 50px); animation: cutlery-fork 10.8s cubic-bezier(.2, 0, 0, 1) infinite; }
+.empty-drawing .knife { transform: translate(88px, 50px); animation: cutlery-knife 10.8s cubic-bezier(.2, 0, 0, 1) infinite; }
+@keyframes cutlery-fork {
+  0%, 18.52%, 100% { transform: translate(8px, 50px) rotate(0deg); }
+  25%, 43.52% { transform: translate(39px, 53px) rotate(35deg); }
+  50%, 68.52% { transform: translate(48px, 50px) rotate(0deg); }
+  75%, 93.52% { transform: translate(43px, 50px) rotate(0deg); }
+}
+@keyframes cutlery-knife {
+  0%, 18.52%, 100% { transform: translate(88px, 50px) rotate(0deg); }
+  25%, 43.52% { transform: translate(57px, 53px) rotate(-35deg); }
+  50%, 68.52% { transform: translate(48px, 50px) rotate(90deg); }
+  75%, 93.52% { transform: translate(53px, 50px) rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) { .empty-drawing .cutlery { animation: none; } }
 .dashboard-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 16px; }
 /* DH-25: weekly average and the selected day share one row and wrap on narrow widths. */
 .week-summary { container-type: inline-size; }

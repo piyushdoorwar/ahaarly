@@ -86,7 +86,7 @@ class NavigationGuidanceTest {
     }
 
     @Test fun UC_18_empty_states_say_what_to_do_next() {
-        assertTrue(source("ui/day/FoodLogScreen.kt").contains("Tell the chat what you ate, or add food from its + menu."))
+        assertTrue(source("ui/day/FoodLogScreen.kt").contains("Nothing logged. Tell the chat what you ate."))
         assertTrue(source("ui/dashboard/DrinkLogScreen.kt").contains("No drinks logged. Tap + to add one."))
         assertTrue(source("ui/settings/UsageScreen.kt").contains("No AI requests yet"))
         // UL-09: Usage never shows a model name or token counts.

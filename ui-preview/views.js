@@ -1633,7 +1633,7 @@ const Ahaarly = (() => {
             ]), difference && row("", { ...button(difference.mark, ui.busy ? null : open("healthDifference", { id: f.id }), "text"), className: "difference" }), !f.synced && row("", button("Retry sync", ui.busy ? null : ["retryFood", f.id], "text"),
                 !writing && f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", ui.busy ? null : open("welcome"), "text")));
           })]);
-        })) : node("emptyState", { kind: "food-log", text: "Nothing logged for this day. Tell the chat what you ate, or add food from its + menu." })],
+        })) : node("emptyState", { kind: "food-log", text: "Nothing logged. Tell the chat what you ate." })],
         byDate(pending, s.date).length > 0 && section("Removal pending", byDate(pending, s.date).map(f => col(
           t(f.name + " · " + number(f.kcal) + " kcal"),
           ui.foodRemovals?.includes(f.id) ? statusLine("Removing from Health Connect…", "running") : t(f.syncError, "label", "warning"),
