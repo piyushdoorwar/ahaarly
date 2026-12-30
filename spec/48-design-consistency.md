@@ -59,7 +59,7 @@ Terms impact: none unless a requirement says so. Architecture impact (ARCH-01): 
   the review sheet (DH-36, DH-39), which still opens before anything is saved. A nutrient that is
   zero is not shown and TalkBack still reads the four main ones. Terms impact: none. Architecture
   impact (ARCH-01): none. *(test)*
-- DX-21 **Edit food is a full-height sheet.** Close, title, bin (DX-04). Name; quantity and
+- DX-21 **Edit food is a full-height sheet.** Title, bin (DX-04), close (UC-38). Name; quantity and
   unit with the amount chips; energy; protein, carbs, fat and fibre two per row; meal, date
   and time as three pickers that look alike; More nutrients folded. Apply pinned. At large
   text the pairs stack.

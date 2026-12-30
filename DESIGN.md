@@ -130,7 +130,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   keyboard and system navigation bar.
 - **Message actions**: long press opens a bottom sheet (Copy, Share) with icon rows; no
   inline action buttons under messages.
-- **Photo viewer**: full screen, dark backdrop, close X top left, pinch and double-tap
+- **Photo viewer**: full screen, dark backdrop, close X top right, pinch and double-tap
   zoom, swipe between a message's photos.
 - **Action hierarchy**: a screen or dialog has at most one full-width primary button.
   Frequent secondary actions are icons (pencil for edit, trash for delete, refresh for

@@ -384,6 +384,11 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   line have no gap. No group label repeats the page's title. Daily targets has three groups:
   **Calories and protein**, **Activity** (steps) and **Water** (fluids, glass size, water
   reminders). *(test)*
+- UC-38 **Close is at the end** (operator, 2026-12-30, built the same day in the app and
+  preview, phone check pending). Every sheet, full-height editor and the photo viewer puts its
+  close X at the far end of the header, after any other header action; the title starts at the
+  start edge. Rows inside a sheet keep their icon and text at the start. A page's back arrow is
+  not a close button and stays at the start. *(test)*
 - UC-33 **The rules are checked by the build, not by memory** (built 2026-12-29, `UiConventionsTest`
   and `ui-preview/ui-conventions.test.js`). The tests above run in CI with the
   existing scans (UC-09, LK-36, LK-55, LK-57). A screen that must break a rule says so in the
