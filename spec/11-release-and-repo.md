@@ -302,8 +302,9 @@ official release pages for the current stable version and pin it in
   secret assignments, unapproved binaries, and media other than approved assets. Runs in the
   pre-commit hook (staged), pre-push hook (full history) and CI.
 - RL-10 Approved binaries are listed with SHA-256 in the guard: the Gradle wrapper jar, the
-  DM Sans font files (OFL, licence text committed next to them) and the site's social card
-  PNG (rendered from its SVG, invented content only).
+  DM Sans font files (OFL, licence text committed next to them), the site's social card
+  PNG (rendered from its SVG, invented content only) and the water reminder chime (CC0, 48
+  DX-41).
 - RL-11 No real food logs, screenshots with my data, backups or API responses are committed.
   Test fixtures use invented foods.
 - RL-12 Community files: `SECURITY.md` (how to report), `CONTRIBUTING.md` (spec-first loop),
