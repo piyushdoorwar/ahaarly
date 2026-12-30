@@ -591,7 +591,8 @@ const Ahaarly = (() => {
       rule(),
       proposal.foods.length > 1 && row("between proposal-total", t("This meal", "titleSmall"), t(number(sum(proposal.foods, "kcal")) + " kcal", "large")),
       // CF-14, UC-34: the card carries the one estimate line; its review does not repeat it.
-      proposal.foods.some(f => !D.sourceBadge(f)) && t("Estimates, not medical advice.", "label", "muted"),
+      (proposal.foods.some(f => !["catalog", "my_food", "user"].includes(f.basis) && f.source !== "my_food" && f.myFoodId == null) ||
+        proposal.drinks.some(d => d.foodIndex == null)) && t("Estimates, not medical advice.", "label", "muted"),
       readonly ? t("Replaced by the proposal below", "label", "muted") : [
         stale && t("This entry changed since Claude proposed this", "label", "warning"),
         row("proposal-actions", button(edits ? "Review changes" : "Review and save", busy || stale ? null : open("review", { source: "chat", message: index })),
