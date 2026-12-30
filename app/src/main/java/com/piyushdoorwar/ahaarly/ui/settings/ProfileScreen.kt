@@ -468,7 +468,7 @@ fun ProfileScreen(
                 ProfileFormSection("Activity") {
                     NumberField(steps, { steps = it }, "Steps per day", Modifier.fillMaxWidth(),
                         isError = stepsInvalid, enabled = !action.busy,
-                        imeAction = ImeAction.Done,
+                        imeAction = ImeAction.Next,
                         supportingText = if (stepsInvalid) ({ Text(STEPS_TARGET_ERROR) }) else null)
                 }
             }
@@ -476,7 +476,7 @@ fun ProfileScreen(
                 ProfileFormSection("Water") {
                     NumberField(fluids, { fluids = it }, "Fluids per day", Modifier.fillMaxWidth(),
                         unit = "mL", isError = fluidsInvalid, enabled = !action.busy,
-                        imeAction = ImeAction.Next,
+                        imeAction = ImeAction.Done,
                         supportingText = if (fluidsInvalid) ({ Text(FLUIDS_TARGET_ERROR) }) else null)
                     // PR-17 / ST-20: glass size for quick drink entries, saved with the other targets.
                     Text("Glass size for quick drink entries", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)

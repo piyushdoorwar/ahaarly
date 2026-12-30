@@ -1,9 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui
 
+import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.ui.components.pickedDateText
 import com.piyushdoorwar.ahaarly.ui.components.pickedTimeText
 import com.piyushdoorwar.ahaarly.ui.day.DISCARDED_LINE
 import com.piyushdoorwar.ahaarly.ui.day.DISCARD_UNDO_MS
+import com.piyushdoorwar.ahaarly.ui.day.isDiscardedEstimate
 import com.piyushdoorwar.ahaarly.ui.day.CHAT_DELETE_BODY
 import com.piyushdoorwar.ahaarly.ui.day.CHAT_HAS_SAVED_ITEMS
 import java.time.LocalDate
@@ -32,6 +34,12 @@ class LookRoundLk99Lk101Test {
     @Test fun `LK-101 a discarded estimate can be brought back for five seconds`() {
         assertEquals(5_000L, DISCARD_UNDO_MS)
         assertEquals("Estimate discarded", DISCARDED_LINE)
+    }
+
+    @Test fun `LK-101 a reply with no words stays in the thread once its estimate is discarded`() {
+        val reply = ChatMessage("m", "2026-01-01", "assistant", text = null, api_content = "[]", created_at = 0)
+        assertFalse(reply.isDiscardedEstimate())
+        assertTrue(reply.copy(proposal_resolution = "user_discarded").isDiscardedEstimate())
     }
 
     @Test fun `LK-102 Delete chat explains both outcomes`() {

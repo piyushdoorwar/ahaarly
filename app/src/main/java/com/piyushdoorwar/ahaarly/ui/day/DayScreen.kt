@@ -272,7 +272,8 @@ fun DayScreen(
         message.id in choices || message.text != null || message.image_paths != null || message.awaiting_reply ||
             entries.any { it.proposal_message_id == message.id } || drinksByMessage[message.id].orEmpty().any {
                 it.status == DRINK_PROPOSED || it.isLoggedDrink() || it.status == DRINK_DELETING
-            } || content.actions.any { it.message_id == message.id } || message.isDrinkTurnReply()
+            } || content.actions.any { it.message_id == message.id } || message.isDrinkTurnReply() ||
+            message.isDiscardedEstimate()
     }
     val entrances = remember(chat.id) { TurnEntrances(System.currentTimeMillis()) }
     // DC-18: a deleted photo leaves its thumbnail and the card at once.
@@ -1087,3 +1088,7 @@ fun DayScreen(
         )
     }
 }
+
+/** LK-101: keeps a discarded estimate's turn in the thread, even when the reply had no words. */
+internal fun ChatMessage.isDiscardedEstimate(): Boolean =
+    role == "assistant" && proposal_resolution == "user_discarded"
