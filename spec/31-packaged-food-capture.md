@@ -233,10 +233,9 @@ and [28 Label reading](28-label-reading.md).
   if it is off; a user who had turned sharing off stays off. *(test: first save is queued and
   sent; switch off queues nothing; a waiting draft on update is sent, or deleted when off)*
 - PK-19 **Settings.** Settings has **Save packaged foods to My Foods**, on by default, which controls PK-08 and PK-09 (with it off, the receipt offers PK-10's **Save
-  to My Foods** instead). The SC-08 switch keeps its name with the subtitle "When you
-  photograph or scan a packaged food Ahaarly does not know yet, its barcode, name,
-  brand, pack size and label nutrition are sent for review. Never your photos or what
-  you ate." *(test)*
+  to My Foods** instead). The SC-08 switch keeps its name with the subtitle "Barcodes
+  and product details. No photos or food log." (37 UC-36; what is sent is set out on the
+  privacy pages, PK-20). *(test)*
 - PK-20 **Privacy.** The site and in-app privacy pages (RL-16) say that barcodes found in
   chat photos are looked up in the Ahaarly catalog, that a packaged food read from its
   label is saved to My Foods automatically, that a new product's data, including one found through a web search in chat (spec 15

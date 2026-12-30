@@ -3988,3 +3988,10 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Operator chose "Liquid Fill Glass" by Ezcah (Freesound 206016), CC0 1.0 on its page,
   checked 2026-12-30. Processed from the public MP3 preview: trimmed, sped up 15%, louder.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-30: the sharing switch names barcodes (UC-36, PK-19)
+
+- Release review: "Label details only" left out barcodes and products found by web search,
+  both of which are sent. Operator approved "Barcodes and product details. No photos or food
+  log." What is sent is unchanged and already described on the privacy pages.
+- Terms impact: none. Architecture impact (ARCH-01): none.
