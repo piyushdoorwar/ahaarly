@@ -359,7 +359,7 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   wording, this wins.
   - Settings: heading "Manage your app and connections"; Health Connect "What Ahaarly reads and
     writes"; Permissions "Health Connect, camera, microphone"; Backup "Google Drive and files";
-    Usage "Credits used"; Save packaged foods "Saves complete products you log."; label insights
+    Usage "Credits used"; Credits the balance, else "Balance and vouchers"; Save packaged foods "Saves complete products you log."; label insights
     "Experimental nutrient labels."; Share new products "Label details only. No photos or food
     log."; Diagnostics "Anonymous counts and crash reports."; Hide app preview "Blanks Ahaarly in
     recent apps."; Lock Ahaarly "Open with fingerprint, face or screen lock."; Water reminders
