@@ -151,7 +151,7 @@ internal fun SettingsScreen(
             item {
                 SettingsSection("Data sharing") {
                     SwitchRow("Share new products with Ahaarly", value.shareCatalogProducts, vm::setShareCatalogProducts,
-                        description = "Label details only. No photos or food log.",
+                        description = "Barcodes and product details. No photos or food log.",
                         enabled = preferences.canEdit(SettingsPreference.CATALOG_SHARING))
                     PreferenceFeedbackRow(preferences, SettingsPreference.CATALOG_SHARING, vm::retryPreference)
                     SwitchRow("Diagnostics and usage", value.diagnosticsEnabled, vm::setDiagnosticsEnabled,

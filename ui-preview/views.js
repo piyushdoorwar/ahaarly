@@ -2910,7 +2910,7 @@ const Ahaarly = (() => {
     showLabelInsights: { label: "Show label insights", name: "label insights",
       detail: "Experimental nutrient labels." },
     shareCatalogProducts: { label: "Share new products with Ahaarly", name: "catalog sharing", cleanup: true,
-      detail: "Label details only. No photos or food log." },
+      detail: "Barcodes and product details. No photos or food log." },
     diagnosticsEnabled: { label: "Diagnostics and usage", name: "diagnostics", cleanup: true,
       detail: "Anonymous counts and crash reports." },
     // ST-27 / SEC-03: On by default; the app blanks its recent-apps thumbnail.
