@@ -385,8 +385,8 @@ service, no account data leaves the phone. Meal reminders stay out of scope (MP-
   can make a reminder due again. The first reminder of a day is due at the window start or
   one interval after the last drink, whichever is later. *(test: a pure `core/` policy
   function over a fake clock, drinks and settings, with a case per condition)*
-- DH-31 **The notification.** *(Sound replaced by 48 DX-41, approved 2026-12-29, not built.)* One channel, **Water reminders**, default importance, no
-  sound override. Title "Time for some water", body "Log a drink when you have had one."
+- DH-31 **The notification.** One channel, **Water reminders**, default importance, Ahaarly's
+  own chime (48 DX-41). Title "Time for some water", body "Log a drink when you have had one."
   It carries no amount, total, name or food. Tapping it opens today's food chat with the
   **Add drink** sheet over it, Water preselected (DH-10, DH-45; before 2026-12-22 it opened
   on the Dashboard); it never logs anything itself and has no action buttons in v1
