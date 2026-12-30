@@ -68,8 +68,11 @@ Status: Built (HC-21..22 settling a difference and busy Health Connect built 202
 - HC-13 For the selected day (DC-03 bounds), the app reads all `NutritionRecord`s in Health
   Connect. Records from Ahaarly are matched to entries by client record id; records from
   other apps are "other sources".
-- HC-14 Other sources are shown under the day's log as "Also in Health Connect" (app name,
-  time, name, kcal) and counted in a separate total, so double logging is visible. They are
+- HC-14 Other sources are shown under the day's log as "Also in Health Connect", with their total on one line naming the first
+  app: "165 kcal from Google Fit", "from Google Fit +1" for more apps, or "from other apps"
+  when the phone gives no name (2026-12-30). Each record is one row, "Banana · 165 kcal" with
+  the time at the end; a row repeats neither "Health Connect" nor the app. The total is kept
+  apart from the day's, so double logging is visible. *(test)* They are
   never edited, deleted, copied into Ahaarly, or sent to Claude.
 - HC-15 A synced entry whose record is missing from Health Connect (deleted elsewhere) is
   marked "Not in Health Connect" with Re-save; one whose values differ (edited elsewhere)
