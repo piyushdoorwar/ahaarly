@@ -377,6 +377,13 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
     spreadsheet "For reading. Not a backup."
   - Still removed: the reminder battery note and the empty Usage hint.
   *(test)*
+- UC-37 **A section break reads at a glance** (operator, 2026-12-30, built the same day in the
+  app and preview, phone check pending). This applies LK-37 and LK-51 (spec 30), which the
+  screens did not follow. On every Settings and Profile page: groups are 24dp apart, each with
+  its own `titleMedium` label; items inside a group are 12dp apart or less; a heading and its
+  line have no gap. No group label repeats the page's title. Daily targets has three groups:
+  **Calories and protein**, **Activity** (steps) and **Water** (fluids, glass size, water
+  reminders). *(test)*
 - UC-33 **The rules are checked by the build, not by memory** (built 2026-12-29, `UiConventionsTest`
   and `ui-preview/ui-conventions.test.js`). The tests above run in CI with the
   existing scans (UC-09, LK-36, LK-55, LK-57). A screen that must break a rule says so in the
