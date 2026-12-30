@@ -1,5 +1,5 @@
 // AGP 9 compiles Kotlin itself (built-in Kotlin), so there is no kotlin-android plugin.
-// SEC-22: the build tools bring older libraries with known advisories; this only raises them.
+// SEC-20: the build tools bring older libraries with known advisories; this only raises them.
 buildscript {
     dependencies {
         constraints {
