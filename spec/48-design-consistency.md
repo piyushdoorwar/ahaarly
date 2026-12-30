@@ -51,8 +51,7 @@ Terms impact: none unless a requirement says so. Architecture impact (ARCH-01): 
 - DX-20 **Proposal card: compact list (Approved; built 2026-12-29, phone check pending).** Per item: name, then kcal and a bookmark
   icon (Save to My Foods, with spoken label and saved state) on one line; portion and
   assumption on one line; non-zero nutrients in words; hydration as a small toggle chip. The
-  "check this" tag, "+N more" and per-item meal (several meals only) stay. The footer says
-  **This meal**, not Total. Replaces the row layout of CF-01 and LK-113.
+  "check this" tag, "+N more" and per-item meal (several meals only) stay. The footer says **This meal**, not Total, and only for two items or more (UC-34). Replaces the row layout of CF-01 and LK-113.
   Defaults (2026-12-29, the operator can overrule): the assumption is Claude's `note`; a food
   already in My Foods, by link or by the same name, brand and size, shows the filled bookmark,
   read "In My Foods", with nothing to press; the item and energy column heads go; the chip reads

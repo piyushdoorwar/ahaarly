@@ -228,8 +228,8 @@ Missing data examples *(test)*:
   *(test)*
 - CG-13 **The Automatic section.** With Automatic selected, Daily targets shows, as plain
   read-only text (PR-13 convention), a summary card and, behind one button, the working. The
-  card reads "Today's goal", the number large ("1,940 kcal") and one line, "Worked out from
-  your profile and recent activity". Under it is an info-icon button **How it is worked out**
+  card reads "Today's goal", the number large ("1,940 kcal") with no support line under it (UC-34; before 2026-12-30 it read "Worked out from
+  your profile and recent activity".) Under it is an info-icon button **How it is worked out**
   (48dp, `aria-expanded`, a chevron that turns) and the short note "An estimate, not medical
   advice." **Default:** the working is collapsed each time Daily targets opens and is not
   remembered; opening it shows the breakdown, the "From:" line, any stale-weight line (CG-14)

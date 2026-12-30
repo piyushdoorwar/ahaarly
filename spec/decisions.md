@@ -3926,3 +3926,12 @@ the operator can overrule. "Matches the build" means the code already does it.
   the app and preview. An earlier day's sheet shows a **Food day** field, since the summary
   line was the only place that named the day.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-30: Say it once (UC-34)
+
+- Operator: no screen may show the same thing twice; keep one copy, reworded if that helps.
+- Kept the estimate notice on the proposal card, the first place estimates appear, and removed
+  it from the review sheet and the empty chat. Why: every review sheet opens from a card, and
+  Terms section on estimates is unchanged.
+- Terms impact: none; section 8 and the privacy text do not promise where the notice appears.
+  Architecture impact (ARCH-01): none.

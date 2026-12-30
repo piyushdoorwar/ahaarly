@@ -176,10 +176,9 @@ year in Personal information."
   can be worked out and the user has not chosen. Switching to Fixed fills the field with the last
   Fixed number, otherwise today's automatic target (the low end), otherwise empty. *(test)*
 - PT-14 **The Automatic section**, under the pattern of CG-13. Card: "Today's protein target",
-  the number large ("120 g"), "Range 120 to 165 g" only when there is one, "Worked out from
-  your profile and recent activity". Below it the info button **How it is worked out**
+  the number large ("120 g"), "Range 120 to 165 g" only when there is one, with no support line (UC-34). Below it the info button **How it is worked out**
   (TalkBack: "How the protein target is worked out"), collapsed on every visit, and, while it
-  is closed, the short note "An estimate. With kidney disease or in pregnancy, use Fixed."
+  is closed, the short note "With kidney disease or in pregnancy, use Fixed." (UC-34: the calorie card already says it is an estimate).
   The working follows unsaved edits. Missing inputs replace the card with one row each ("Add
   your birth year", "Add your weight", "Add your height"), opening Personal information, with
   the PT-16 wording below; a missing sex is never listed here. When the strength question is

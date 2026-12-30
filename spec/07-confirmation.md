@@ -30,8 +30,7 @@ Status: Approved (CF-15 whole-card meal and CF-16 amount chips built 2026-12-27,
   **Save** moves the items to `confirmed` and writes them (HC-07); **Back** returns to the
   card with nothing written. *(test: review rows omit date/time while row editors preserve
   them; the sheet's nutrients are built from the same mapper as NutritionRecords)*
-- CF-14 **Estimate note.** Every proposal card from Claude, and the review sheet (CF-11)
-  when it holds AI values, shows one quiet line in the secondary text style: "Estimates,
+- CF-14 **Estimate note.** Every proposal card from Claude shows one quiet line (the review sheet it opens does not repeat it, UC-34) in the secondary text style: "Estimates,
   not medical advice." It is not shown for rows typed by hand, saved foods, catalog
   products or quick entries (QE-05). *(test)* (PL-Q5)
 - CF-12 Edits and deletes of synced entries go through the same sheet, showing before ->

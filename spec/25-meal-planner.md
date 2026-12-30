@@ -358,17 +358,16 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
      thin bar in the accent colour that fills to the target and stays full past it, in spec
      17's neutral wording, never red. Without a target the meter shows the value alone and no
      bar. A muted line follows: "Carbs 300 g · Fat 61 g · Estimates, not medical advice."
-     With nothing planned the meters give way to "Nothing planned yet." and the same
-     disclaimer. *(Amended 2026-12-18: the "Your plan" heading, and the Clear plan button
+     With nothing planned the meters give way to the same disclaimer alone (UC-34). *(Amended 2026-12-18: the "Your plan" heading, and the Clear plan button
      under the chat before it, are gone; the options icon moved to the header.)*
   2. **Slot tabs.** Equal-width tabs, one per chosen meal (MP-61), each with the meal name
-     and a second line: its planned calories ("495 kcal"), "Empty", or, when its entries are
+     and a second line: its planned calories ("495 kcal"), nothing while the slot is empty (UC-34), or, when its entries are
      logged or pending (MP-66), a check icon with "Logged" or "Pending". The selected tab
      has the selected-chip border. TalkBack reads "Lunch, 495 kcal, logged". Targets stay
      48dp, and with large text the second line wraps instead of being cut.
   3. **Meal table.** The fixed-height table (MP-64) lists each item on two lines: the name,
      then its portion in muted text, with its calories on the right in tabular figures.
-     Its last line gives the meal's calories, protein, carbs and fat. The **Updated** mark
+     Its last line gives the meal's protein, carbs and fat; its calories are on the tab (UC-34). The **Updated** mark
      and **Add to today's log** with its states (MP-65, MP-66) are unchanged.
   4. **Prompt chips follow the selected meal.** With no plan: **Plan my day**. With the
      selected meal empty: **Plan my day** and **Plan lunch** (the meal's name). With it

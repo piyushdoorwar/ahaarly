@@ -323,6 +323,25 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   My Foods rows offer Edit and Delete. A drink card in View drinks keeps its Edit and Delete in
   sight (DH-40), and a request history row has no actions, so neither needs the button. *(test: Food log,
   My Foods, View drinks, chat list and request history rows use the shared row order)*
+- UC-34 **Say it once** (approved by the operator 2026-12-30, built the same day in the app and
+  preview, phone check pending). Nothing on a screen, sheet or card repeats what it already
+  shows. Where an older line differs, this one wins.
+  - Meal plan: an empty slot says **Nothing planned** once; no "Nothing planned yet.", "Empty",
+    "Ask below..." or "Ask for a whole day..." line. A planned meal's foot shows protein, carbs
+    and fat, not its calories again.
+  - Empty chat: "What did you eat?" with no second line and no note under the composer.
+  - Proposal card and review: **This meal** and the table's **Total** row show only for two items
+    or more. "Estimates, not medical advice." is on the card, not again on the review sheet.
+  - Saved food: **Calories from macros** shows shares; grams are in **Nutrition facts** only.
+  - Daily targets: no "Worked out from your profile..." line; the protein note is "With kidney
+    disease or in pregnancy, use Fixed."
+  - Backup: the Restore from Drive, Export and Import rows have no detail line.
+  - Read from label: no "Review the nutrition before saving..." line.
+  - Credits: while a voucher waits, the code entry is a text button **Have a code?** beside the
+    voucher's own **Redeem**.
+  - View drinks: a card does not name Ahaarly as its source; Health Connect cards still do.
+  - Health Connect: no "Read data locally for your dashboard." under **Dashboard data**.
+  *(test)*
 - UC-33 **The rules are checked by the build, not by memory** (built 2026-12-29, `UiConventionsTest`
   and `ui-preview/ui-conventions.test.js`). The tests above run in CI with the
   existing scans (UC-09, LK-36, LK-55, LK-57). A screen that must break a rule says so in the

@@ -116,8 +116,7 @@ These requirements govern navigation where they overlap [04 Settings](04-setting
   arrow. **Last 7 days** keeps its place in the screen.
 - NV-09 **Composer and totals on Chat.** The day totals stay on one row, laid out as four
   matching columns (TS-03 in [14](14-chat-interaction.md)). At large text the
-  row scrolls sideways rather than wrapping. The empty-chat note reads "Check estimates
-  before you save." on one line.
+  row scrolls sideways rather than wrapping. There is no note under the composer (UC-34).
 - NV-10 **Profile and Settings reuse.** Settings keeps the sections in [04 Settings](04-settings.md)
   and its back gesture (ST-13). Nothing in Settings changes for this pass.
 - NV-11 **Terms impact: none.** Navigation only. No data, consent or AI behaviour changes.
