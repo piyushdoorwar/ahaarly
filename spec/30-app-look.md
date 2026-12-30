@@ -1060,7 +1060,9 @@ overrule any of them.)*
   **Undo** button. The proposed rows are deleted only when that line has shown for 5 seconds
   (Default), when I leave the chat or when the screen closes; **Undo** before then brings
   the card back as it was. Nothing is written to Health Connect and no AI request is made
-  during the wait; the open tool call is closed when the discard is committed (CL-08).
+  during the wait; the open tool call is closed when the discard is committed (CL-08). After the
+  wait the card's place keeps one quiet line, "Discarded", with no button, also after the chat
+  is reopened or restored from a backup (2026-12-30). *(test)*
   Undo is a 48dp text button read as "Undo discard".
   *(test: the pending, undone and committed states)*
 - LK-102 **Every chat has a More button, and a chat can be deleted (LK-Q4).** Each row in the

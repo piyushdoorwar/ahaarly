@@ -3957,3 +3957,11 @@ the operator can overrule. "Matches the build" means the code already does it.
   (ARCH-01): none.
 - Amended the same day: the operator wants every row to keep a small subtitle for a consistent
   look, rather than none. Lines are shortened, not removed.
+
+## 2026-12-30: chat review card (CF-15, CF-17, LK-101)
+
+- Operator: a one-item card showed the meal as a second item and repeated the amount; a discard
+  left nothing behind. Agreed: one item carries its meal on its own line; the repeat note stays,
+  shortened, because it guards against logging twice; a discarded estimate leaves a lasting line.
+- The line reuses the message's `proposal_resolution = user_discarded`, already stored and
+  backed up. No schema change. Terms impact: none. Architecture impact (ARCH-01): none.

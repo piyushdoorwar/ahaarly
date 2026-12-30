@@ -61,7 +61,9 @@ Status: Approved (CF-15 whole-card meal and CF-16 amount chips built 2026-12-27,
 
 *(Source: the gap review, [47](47-gap-review.md). Defaults are marked **Default**.)*
 
-- CF-15 **Change the meal for the whole card.** On an unsaved proposal, the card header's meal
+- CF-15 **Change the meal for the whole card.** On an unsaved proposal with two or more new rows
+  (2026-12-30; one row shows its meal on its own line, "10 g · Other", and is changed by tapping
+  it), the card header's meal
   (icon and "Meal: Snack", LK-09; "Several meals" when the new rows differ) is a button with a chevron, at least 48dp high, read as "Meal: Snack.
   Change for all items". It opens a sheet with Breakfast, Lunch, Snack and Dinner; choosing
   one sets every new row of the card in one transaction (CF-04a) and leaves edit rows (SK-54)
@@ -76,8 +78,7 @@ Status: Approved (CF-15 whole-card meal and CF-16 amount chips built 2026-12-27,
   stay zero)*
 - CF-17 **A second log of the same thing is pointed out, not stopped.** When a new row has the
   same name (My Foods search normalisation) as an entry already logged for the same food day,
-  with times within 2 hours of each other (**Default**), one line under the row says "You logged
-  this at 13:05 (1 bowl)." in `labelMedium` `muted` with the info glyph. Nothing is blocked,
+  with times within 2 hours of each other (**Default**), one line under the row says "Already logged at 13:05." (no amount, 2026-12-30) in `labelMedium` `muted` with the info glyph. Nothing is blocked,
   asked or sent to Claude. Edit rows and **Log again** copies show no line. *(test: inside and
   outside 2 hours, another day, an edit row, a copy)*
 - CF-18 **Unlikely numbers get the "check this" tag from the app.** The app adds the CF-01 tag,
