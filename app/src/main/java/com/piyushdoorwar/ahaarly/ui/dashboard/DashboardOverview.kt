@@ -69,11 +69,9 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @Composable
 internal fun DashboardPeriodPicker(period: DashboardPeriod, select: (DashboardPeriod) -> Unit) {
-    val colors = LocalAhaarlyColors.current
     Box(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth()) {
-        // LK-95: the selected segment has an accent border as well as its fill (LK-111).
         SegmentedControl(DashboardPeriod.entries, selected = period, onSelect = select, label = { it.label },
-            textStyle = MaterialTheme.typography.titleSmall, selectedBorder = colors.accent)
+            textStyle = MaterialTheme.typography.titleSmall)
     }
 }
 

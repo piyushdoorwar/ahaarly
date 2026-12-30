@@ -84,7 +84,7 @@
 @media (prefers-reduced-motion: reduce) { .status.is-busy .icon { animation: none; } }
 .period-switch { display: flex; gap: 4px; padding: 4px; background: var(--surfaceRaised); border-radius: 16px; }
 .period-switch .chip { flex: 1; min-height: 48px; border: 0; border-radius: 12px; color: var(--muted); font-size: 14px; line-height: 20px; font-weight: 600; }
-.period-switch .chip.selected { background: var(--primary); color: var(--onPrimary); border: 1.5px solid var(--accent); } /* LK-111, LK-95 */
+.period-switch .chip.selected { background: var(--primaryTint); color: var(--accent); border-color: transparent; } /* LK-111 */
 .period-switch .chip.selected:focus-visible { outline-offset: 2px; }
 .dashboard-card { padding: 16px; gap: 12px; }
 .card-title { display: flex; align-items: center; gap: 10px; }
@@ -720,7 +720,7 @@ button.proposal-edit { min-height: 48px; }
 /* Food log / My Foods segmented control (preview). */
 .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: var(--surfaceRaised); margin: 0 0 12px; }
 .segmented button { min-height: 48px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-weight: 500; font-size: 14px; }
-.segmented button[aria-pressed="true"] { background: var(--primary); color: var(--onPrimary); font-weight: 600; } /* LK-111, no shadow */
+.segmented button[aria-pressed="true"] { background: var(--primaryTint); color: var(--accent); font-weight: 600; } /* LK-111, no shadow */
 .segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Text setting: tab labels grow; the chat totals stay on one scrollable row (preview). */

@@ -15,10 +15,10 @@ function card(meals){
   return walk(V.page(s,{page:"day",data:{},fields:{}}).children).find(n=>n.className==="proposal-card");
 }
 
-test("LK-111 every segmented control fills the selected segment with primary",()=>{
+test("LK-111 every segmented control tints the selected segment",()=>{
   for(const selector of ['.segmented button[aria-pressed="true"]',".period-switch .chip.selected",".usage-period .chip.selected"]){
-    assert.match(rule(selector),/background:\s*var\(--primary\)/,selector);
-    assert.match(rule(selector),/color:\s*var\(--onPrimary\)/,selector);
+    assert.match(rule(selector),/background:\s*var\(--primaryTint\)/,selector);
+    assert.match(rule(selector),/color:\s*var\(--accent\)/,selector);
   }
   assert.match(rule(".usage-screen .usage-period"),/background:\s*var\(--surfaceRaised\)/);
 });

@@ -16,8 +16,8 @@ const TABS = ["Dashboard", "Food log", "Chat", "Meal plan", "Profile"];
 const CLEAR = "rgba(0, 0, 0, 0)";
 const rgb = hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 const THEMES = Object.fromEntries(Object.entries({
-  light: { primary: "#0E7A43", onPrimary: "#FFFFFF", accent: "#0E7A43", muted: "#65736B", surface: "#FFFFFF", raised: "#F3F6F4", border: "#DDE5E0", s1: "#2A78D6", s2: "#EB6834", s3: "#1BAF7A" },
-  dark: { primary: "#0E7A43", onPrimary: "#FFFFFF", accent: "#3CC27A", muted: "#A1A7A3", surface: "#1E1E1E", raised: "#262727", border: "#303131", s1: "#3987E5", s2: "#D95926", s3: "#199E70" }
+  light: { tint: "#EEF7F1", primary: "#0E7A43", onPrimary: "#FFFFFF", accent: "#0E7A43", muted: "#65736B", surface: "#FFFFFF", raised: "#F3F6F4", border: "#DDE5E0", s1: "#2A78D6", s2: "#EB6834", s3: "#1BAF7A" },
+  dark: { tint: "#1B2A21", primary: "#0E7A43", onPrimary: "#FFFFFF", accent: "#3CC27A", muted: "#A1A7A3", surface: "#1E1E1E", raised: "#262727", border: "#303131", s1: "#3987E5", s2: "#D95926", s3: "#199E70" }
 }).map(([theme, set]) => [theme, Object.fromEntries(Object.entries(set).map(([k, v]) => [k, rgb(v)]))]));
 
 async function open(t, { change, theme = "light", size, text, motion = "reduce" } = {}) {
@@ -105,7 +105,7 @@ const SEGMENTS = [
   ["Automatic or Fixed", async u => { await u.tab("Profile"); await u.button("Daily targets").click(); }, ["Automatic", "Fixed"]]
 ];
 for (const theme of ["light", "dark"]) for (const [title, go, names] of SEGMENTS) {
-  test(`LK-111 ${title}, ${theme}: solid selected segment, muted others, raised track`, options, async t => {
+  test(`LK-111 ${title}, ${theme}: tinted selected segment, muted others, raised track`, options, async t => {
     const u = await open(t, { theme });
     await go(u);
     const wrong = [];
@@ -116,7 +116,7 @@ for (const theme of ["light", "dark"]) for (const [title, go, names] of SEGMENTS
         const segment = u.app.locator("[aria-pressed]").filter({ hasText: name }).first();
         const s = await style(segment), selected = name === pick;
         assert.equal(await segment.getAttribute("aria-pressed"), String(selected), `${name} announced state`);
-        const want = selected ? { bg: u.c.primary, color: u.c.onPrimary, weight: "600" } : { bg: CLEAR, color: u.c.muted };
+        const want = selected ? { bg: u.c.tint, color: u.c.accent, weight: "600" } : { bg: CLEAR, color: u.c.muted };
         for (const [key, value] of Object.entries(want)) if (s[key] !== value) wrong.push(`${name} ${selected ? "selected" : "unselected"} ${key}: expected ${value}, got ${s[key]}`);
         assert.ok(s.h >= 47.5, `${name} height ${s.h}`);
         const track = await style(segment.locator(".."));
@@ -126,16 +126,6 @@ for (const theme of ["light", "dark"]) for (const [title, go, names] of SEGMENTS
     assert.deepEqual([...new Set(wrong)], []);
   });
 }
-
-test("LK-95 the Dashboard period keeps its accent border on the solid segment", options, async t => {
-  for (const theme of ["light", "dark"]) {
-    const u = await open(t, { theme });
-    await u.tab("Dashboard");
-    const s = await style(u.app.locator("[aria-pressed=true]").first());
-    assert.equal(s.borderColor, u.c.accent, theme);
-    assert.ok(parseFloat(s.border) >= 1, `${theme} border ${s.border}`);
-  }
-});
 
 // ---------- LK-112, NV-17 ----------
 for (const [theme, size, text] of [["light", "412"], ["dark", "412"], ["light", "360", "large"], ["dark", "360", "large"]]) {

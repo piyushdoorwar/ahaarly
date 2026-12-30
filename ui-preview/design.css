@@ -351,7 +351,7 @@
 /* LK-52 / UL-06: retain proven segmented control and open analytics. */
 :root #app .usage-screen .usage-period {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;border:1px solid var(--borderStrong);border-radius:16px;overflow:hidden;flex:none;gap:4px;padding:4px;background:var(--surfaceRaised);}
 :root #app .usage-period .chip {display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:12px;min-height:48px;padding:6px 4px;color:var(--muted);background:transparent;white-space:nowrap;font-size:14px;line-height:1.43;}
-:root #app .usage-period .chip.selected {background:var(--primary);color:var(--onPrimary);font-weight:600;border-radius:12px;} /* LK-111 */
+:root #app .usage-period .chip.selected {background:var(--primaryTint);color:var(--accent);font-weight:600;border-radius:12px;} /* LK-111 */
 :root #app .usage-period .chip.selected:focus-visible {outline-color:var(--onPrimary);}
 :root #app .usage-period .chip > .icon {width:18px;height:18px;flex:none;}
 :root #app .usage-period .chip:focus-visible {outline-offset:-3px;}

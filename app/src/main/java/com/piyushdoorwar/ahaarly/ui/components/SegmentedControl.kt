@@ -40,7 +40,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 /**
  * LK-111: every segmented control. A `surfaceRaised` track with 16dp corners holds 12dp segments;
- * the selected one is a solid `primary` fill with `onPrimary` text in weight 600.
+ * the selected one is a soft `primaryTint` fill with `accent` text in weight 600.
  */
 @Composable
 internal fun <T> SegmentedControl(
@@ -55,7 +55,6 @@ internal fun <T> SegmentedControl(
     check: Boolean = false,
     textStyle: TextStyle = MaterialTheme.typography.labelLarge,
     outline: Color? = null,
-    selectedBorder: Color? = null,
     optionModifier: (T) -> Modifier = { Modifier },
 ) {
     val colors = LocalAhaarlyColors.current
@@ -71,17 +70,12 @@ internal fun <T> SegmentedControl(
             val chosen = option == selected
             val interaction = remember { MutableInteractionSource() }
             val focused by interaction.collectIsFocusedAsState()
-            val content = if (chosen) colors.onPrimary else colors.muted
-            // A focus ring in the accent would not show on the primary fill.
-            val ring = when {
-                focused -> if (chosen) colors.onPrimary else colors.accent
-                chosen -> selectedBorder
-                else -> null
-            }
+            val content = if (chosen) colors.accent else colors.muted
+            val ring = if (focused) colors.accent else null
             Row(
                 optionModifier(option).weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(segment)
-                    .then(if (chosen) Modifier.background(colors.primary) else Modifier)
-                    .then(if (ring != null) Modifier.border(if (focused) 2.dp else 1.5.dp, ring, segment) else Modifier)
+                    .then(if (chosen) Modifier.background(colors.primaryTint) else Modifier)
+                    .then(if (ring != null) Modifier.border(2.dp, ring, segment) else Modifier)
                     .selectable(chosen, enabled = enabled, role = role, interactionSource = interaction,
                         indication = LocalIndication.current, onClick = { onSelect(option) })
                     .alpha(if (enabled) 1f else .48f)

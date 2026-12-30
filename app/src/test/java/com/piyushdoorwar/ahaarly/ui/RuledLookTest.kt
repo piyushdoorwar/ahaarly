@@ -14,13 +14,13 @@ class RuledLookTest {
     }
     private fun source(path: String) = File(root, path).readText()
 
-    @Test fun `LK-111 every segmented control is the one with the solid selected segment`() {
+    @Test fun `LK-111 every segmented control is the one with the tinted selected segment`() {
         val material = root.walkTopDown().filter { it.isFile && "SegmentedButton" in it.readText() }.map { it.name }.toList()
         assertEquals(emptyList<String>(), material)
         val control = source("components/SegmentedControl.kt")
         assertTrue("background(colors.surfaceRaised)" in control)
-        assertTrue("if (chosen) Modifier.background(colors.primary)" in control)
-        assertTrue("if (chosen) colors.onPrimary else colors.muted" in control)
+        assertTrue("if (chosen) Modifier.background(colors.primaryTint)" in control)
+        assertTrue("if (chosen) colors.accent else colors.muted" in control)
         listOf("components/AppTabs.kt", "dashboard/DashboardOverview.kt", "settings/UsageScreen.kt",
             "settings/CalorieGoalFields.kt").forEach { assertTrue(it, "SegmentedControl(" in source(it)) }
     }
