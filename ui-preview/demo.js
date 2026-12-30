@@ -804,11 +804,11 @@ const PreviewDemo = (() => {
     return {meters:[meter("Calories",planDayTotal(plan,slots,"kcal"),Number(profile?.calories)||0,"kcal"),
       meter("Protein",planDayTotal(plan,slots,"p"),Number(profile?.protein)||0,"g")]};
   }
-  const planMacroLine=items=>planNumber(planItemsTotal(items,"kcal"))+" kcal · "+planNumber(planItemsTotal(items,"p"))+" g protein · "+
+  const planMacroLine=items=>planNumber(planItemsTotal(items,"p"))+" g protein · "+
     planNumber(planItemsTotal(items,"c"))+" g carbs · "+planNumber(planItemsTotal(items,"f"))+" g fat";
   function planTabDetail(state,plan,slot){
     const entry=plan.slots?.[slot];
-    if(!entry?.items?.length)return {detail:"Empty",state:"empty",spoken:"empty"};
+    if(!entry?.items?.length)return {detail:"",state:"empty",spoken:"empty"};
     const kcal=planNumber(planItemsTotal(entry.items,"kcal"))+" kcal";
     const projected=planSlotProjection(state,slot).state;
     if(projected==="logged")return {detail:"Logged",state:"logged",spoken:kcal+", logged"};

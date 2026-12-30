@@ -10,10 +10,10 @@ import org.junit.Test
 class CalorieGoalDashboardTest {
     private val day = LocalDate.parse("2026-12-21")
 
-    @Test fun `CG-16 Daily values marks a target that was automatic`() {
+    @Test fun `UC-35 Daily values does not mark an automatic target`() {
         val automatic = dashboardTargetLabel(MetricDay(day, 900.0, 1940, targetAutomatic = true), DashboardMetric.CALORIES)
         assertTrue(automatic, automatic.startsWith("Target 1"))
-        assertTrue(automatic, automatic.endsWith("kcal (automatic)"))
+        assertTrue(automatic, automatic.endsWith("kcal"))
         val fixed = dashboardTargetLabel(MetricDay(day, 900.0, 2000), DashboardMetric.CALORIES)
         assertFalse(fixed, fixed.contains("automatic"))
         assertEquals("No target recorded", dashboardTargetLabel(MetricDay(day, 900.0, null), DashboardMetric.CALORIES))

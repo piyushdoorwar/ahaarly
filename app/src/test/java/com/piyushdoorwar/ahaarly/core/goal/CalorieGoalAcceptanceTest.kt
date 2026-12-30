@@ -650,7 +650,6 @@ class CalorieGoalAcceptanceTest {
     @Test fun `CG-13 summary card number, label, support line and short note`() {
         assertEquals("1,940 kcal", CalorieGoal.summaryNumber(ready(e1), locale))
         assertEquals("Today's goal", CalorieGoal.SUMMARY_LABEL)
-        assertEquals("Worked out from your profile and recent activity", CalorieGoal.SUMMARY_SUPPORT)
         assertEquals("How it is worked out", CalorieGoal.HOW_LABEL)
         assertEquals("An estimate, not medical advice.", CalorieGoal.SHORT_NOTE)
     }

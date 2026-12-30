@@ -247,7 +247,7 @@ private fun MacroSplit(food: MyFood) {
         SegmentedBar(split.zip(swatches) { part, color -> color to part.kcal },
             split.joinToString { "${it.nutrient.label} ${(it.share * 100).roundToInt()} percent" })
         split.zip(swatches).forEach { (part, color) ->
-            SwatchRow(color, part.nutrient.label, "${displayAmount(part.grams, "g")} g", "${(part.share * 100).roundToInt()}%")
+            SwatchRow(color, part.nutrient.label, "${(part.share * 100).roundToInt()}%")
         }
     }
 }

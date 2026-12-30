@@ -188,7 +188,7 @@ fun OnboardingScreen(
             onBack = { buy = false },
             onOpenTerms = onOpenUrl,
             onRedeemVoucher = {
-                settings.clearVoucherRedemption()
+                settings.openRedeemVoucher()
                 buy = false
                 voucher = true
             },

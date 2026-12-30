@@ -81,7 +81,7 @@ test("MP-74 the plan reads at a glance: meters, tab lines, macro line, chips and
  const tabs=pre.filter(n=>n.type==="planTab");
  assert.deepEqual(tabs.map(n=>n.detail),["350 kcal","495 kcal","110 kcal","660 kcal"]);
  assert.equal(tabs.find(n=>n.selected).name,"Lunch, 495 kcal");
- assert.ok(texts(screen).includes("495 kcal · 21 g protein · 80 g carbs · 11 g fat"));
+ assert.ok(texts(screen).includes("21 g protein · 80 g carbs · 11 g fat"));
  assert.ok(texts(screen).includes("Rolled oats")===false&&texts(screen).includes("1 bowl, 250 g"));
  assert.ok(screen.actions.some(n=>n.label==="Plan options"));
  assert.ok(!pre.some(n=>n.label==="Plan options")&&!texts(screen).includes("Your plan"));
@@ -89,11 +89,11 @@ test("MP-74 the plan reads at a glance: meters, tab lines, macro line, chips and
  assert.deepEqual(V.planPrompts(state.mealPlan,V.planSlots(state.profile),"lunch"),["Swap lunch for something lighter","More protein at lunch"]);
  const emptySlot=V.mergePlan(state.mealPlan,{snack:{title:"",items:[]}});
  assert.deepEqual(V.planPrompts(emptySlot,V.planSlots(state.profile),"snack"),["Plan my day","Plan snack"]);
- assert.equal(V.planTabDetail(state,emptySlot,"snack").detail,"Empty");
+ assert.equal(V.planTabDetail(state,emptySlot,"snack").detail,"");
  const turn=V.plannerTurn("More protein at lunch",V.planSlots(state.profile));
  assert.deepEqual(Object.keys(turn.changes),["lunch"]);
  const none=V.page(V.seed(),{page:"mealPlan"});
- assert.ok(texts(none).includes("Nothing planned yet."));
+ assert.ok(!texts(none).includes("Nothing planned yet."), "UC-34");
  assert.equal(none.actions.length,0);
 });
 

@@ -68,9 +68,8 @@ object ProteinGoal {
     const val ESTIMATE_TEXT = "An estimate from your weight, height, age, goal and training. It is not medical or " +
         "dietary advice. If you have kidney disease, are pregnant or breastfeeding, have another medical condition " +
         "or are on a supervised diet, use a Fixed target agreed with your doctor or dietitian."
-    const val SHORT_NOTE = "An estimate. With kidney disease or in pregnancy, use Fixed."
+    const val SHORT_NOTE = "With kidney disease or in pregnancy, use Fixed."
     const val SUMMARY_LABEL = "Today's protein target"
-    const val SUMMARY_SUPPORT = "Worked out from your profile and recent activity"
     const val HOW_DESCRIPTION = "How the protein target is worked out"
     const val ADD_STRENGTH_ROW = "Add your strength training"
 

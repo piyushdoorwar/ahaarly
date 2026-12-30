@@ -146,7 +146,10 @@ private fun CreditsSummaryContent(
             }
         }
         // BL-11: Redeem voucher is primary unless Buy credits shows, then it takes the secondary style.
-        if (onBuyCredits != null) {
+        // UC-34: a waiting voucher has its own Redeem above; only a different code needs another way in.
+        if (summary.waitingVouchers.isNotEmpty()) {
+            TextButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Have a code?") }
+        } else if (onBuyCredits != null) {
             OutlinedButton(onClick = onRedeemVoucher, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("Redeem voucher")
             }

@@ -813,7 +813,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { nav.popFrom(entry) },
                             onOpenTerms = { safeOpenUrl(it) },
                             onRedeemVoucher = {
-                                settings.clearVoucherRedemption()
+                                settings.openRedeemVoucher()
                                 nav.navigate("voucher_redemption")
                             },
                         )

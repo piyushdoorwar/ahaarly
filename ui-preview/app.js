@@ -1102,7 +1102,7 @@ function block(d) {
       const swatch = el("span", "macro-swatch");
       swatch.style.setProperty("--series", "var(--" + d.color + ")");
       return add(el("div", "macro-legend"), [
-        swatch, el("span", "", d.label), el("strong", "", d.value), el("span", "muted", d.share + "%")
+        swatch, el("span", "", d.label), d.value && el("strong", "", d.value), el("span", "muted", d.share + "%")
       ]);
     }
     case "nutrientLine": return add(el("div", "facts-nutrient" + (d.indented ? " indented" : "") + (d.separateValue ? " separate-value" : "")), [
@@ -1241,7 +1241,7 @@ function reviewTable(d) {
       return cell;
     })
   ]));
-  const total = add(el("tr"), [el("th", "", "Total"), columns.map(([key]) => el("td", "", V.number(V.sum(d.foods, key))))]);
+  const total = d.foods.length > 1 && add(el("tr"), [el("th", "", "Total"), columns.map(([key]) => el("td", "", V.number(V.sum(d.foods, key))))]);
   return add(el("div", "review-table"), [
     block({ type: "tableHeading", label: "Nutrition", name: "meal-unknown", count: d.foods.length, children: [] }),
     add(el("div", "table"), [add(el("table"), [add(el("thead"), [header]), add(el("tbody"), [rows, total])])])
@@ -3178,7 +3178,15 @@ function dispatch(action) {
     case "billingCheckNow": billingCheckNow(a); break;
     case "billingRetryRow": if(ui.page==="buyCredits"&&!ui.data.locked){ui.data.rowState=null;billingBuy(a);} break;
     case "billingReload": if(ui.page==="buyCredits"&&!ui.data.locked)loadBillingPage(); break;
-    case "billingRedeem": go("redeemVoucher",{termsAccepted:false,currentTermsVersion:"2026-12-16"}); break;
+    case "billingRedeem": {
+      // UC-34: Redeem voucher outside Credits opens the soonest waiting voucher, else code entry.
+      const summary=Object.hasOwn(ui,"creditsSummary")&&ui.creditsSummary?ui.creditsSummary:V.creditsFixture(ui.mode);
+      const waiting=summary?.waitingVouchers?.[0];
+      if(waiting)dispatch(["redeemWaiting",waiting]);
+      else go("redeemVoucher",{termsAccepted:false,currentTermsVersion:"2026-12-16"});
+      break;
+    }
+    case "voucherCode": if(!ui.data?.voucherBusy){delete ui.data.voucher;draw();} break;
     case "tab": switchTab(a, b); break;
     case "toggleVoucherTerms":
       if(ui.page==="redeemVoucher"&&!ui.data?.voucherBusy){ui.data.voucherTermsChecked=!!a;draw();}

@@ -26,5 +26,7 @@ test("DX-20 hydration is one toggle chip on the card and the footer says This me
   assert.deepEqual([chip.label, chip.selected, chip.action], ["Hydration 250 mL", true, ["setFluid", 1, 0, false]]);
   assert.match(chip.accessibleLabel, /250 millilitres, on/);
   assert.ok(!nodes.some(n => n.type === "switch"));
-  assert.ok(nodes.some(n => n.text === "This meal") && !nodes.some(n => n.text === "Total"));
+  // UC-34: one item is its own total.
+  assert.ok(!nodes.some(n => n.text === "This meal" || n.text === "Total"));
+  assert.ok(card([food(1, "Invented lassi"), food(2, "Invented roll")], []).some(n => n.text === "This meal"));
 });

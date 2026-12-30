@@ -217,14 +217,14 @@ test("CG-16a Personal information has optional Weight and Height after Sex, not 
   assert.doesNotMatch(summary, /75|175|kg|cm/);
 });
 
-test("PR-17 CG-16 the summary reads (auto) and Daily values mark automatic targets", () => {
+test("PR-17 CG-16 neither the summary nor Daily values says automatic (UC-35)", () => {
   const s = withFixture("e1");
   const overview = V.page(s, { page: "profile", fields: {}, data: {}, mode: "working" });
-  assert.match(nodes({ children: overview.children }).find(n => n.label === "Daily targets").detail, /^1,940 kcal \(auto\)/);
+  assert.match(nodes({ children: overview.children }).find(n => n.label === "Daily targets").detail, /^1,940 kcal(?! \()/);
   const week = V.page(s, { page: "dashboard", period: "Last 7 days", weekDate: V.today, data: {}, mode: "working", fields: {}, dailyValues: { kcal: true } });
-  const values = nodes({ children: week.children }).filter(n => n.type === "link" && /target \(automatic\)/.test(n.detail || ""));
+  const values = nodes({ children: week.children }).filter(n => n.type === "link" && /1,940 kcal target/.test(n.detail || ""));
   assert.equal(values.length, 7);
-  assert.ok(values.every(n => n.detail.endsWith("1,940 kcal target (automatic)")));
+  assert.ok(values.every(n => n.detail.endsWith("1,940 kcal target")));
 });
 
 test("CG-09a HC-04 unavailable Health Connect gives the goal from Profile values and no credit", () => {

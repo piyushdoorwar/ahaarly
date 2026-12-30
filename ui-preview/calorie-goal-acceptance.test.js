@@ -380,7 +380,7 @@ test("CG-11 CG-13 Daily targets in Automatic: mode control, summary card, collap
   assert.deepEqual(mode.items.map(i => [i.label, i.active]), [["Automatic", true], ["Fixed", false]]);
   const s = strings(t);
   assert.ok(s.includes("Today's goal") && s.includes("1,940 kcal"));
-  assert.ok(s.includes("Worked out from your profile and recent activity"));
+  assert.ok(!s.includes("Worked out from your profile and recent activity"), "UC-34");
   assert.ok(s.includes("An estimate, not medical advice."));
   const how = nodes(t).find(n => n.label === "How it is worked out");
   assert.ok(how && how.expanded === false && how.name === "info");
@@ -409,9 +409,9 @@ test("CG-11 CG-12 the demo account with a calorie target is on Fixed with no Aut
   assert.ok(!strings(t).includes("Today's goal"));
 });
 
-test("CG-16 Last 7 days Daily values marks automatic targets", () => {
+test("CG-16 Last 7 days Daily values does not mark automatic targets (UC-35)", () => {
   const t = strings(dashboard(withFixture("e1"), { period: "Last 7 days", dailyValues: { kcal: true } }));
-  assert.ok(t.some(x => x.endsWith("1,940 kcal target (automatic)")), t.join(" | "));
+  assert.ok(t.some(x => x.endsWith("1,940 kcal target")), t.join(" | "));
   const fixed = strings(dashboard(V.seed(), { period: "Last 7 days", dailyValues: { kcal: true } }));
   assert.ok(!fixed.some(x => x.includes("(automatic)")));
 });

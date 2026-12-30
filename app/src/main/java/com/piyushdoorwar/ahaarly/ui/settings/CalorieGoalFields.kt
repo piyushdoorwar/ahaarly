@@ -112,7 +112,6 @@ internal fun ProteinSummary(target: AutomaticProtein) {
                     Text(range, Modifier.semantics { contentDescription = ProteinGoal.spoken(range) },
                         color = colors.body, style = MaterialTheme.typography.bodyMedium)
                 }
-                Text(ProteinGoal.SUMMARY_SUPPORT, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             }
         }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { open = !open }
@@ -176,7 +175,6 @@ internal fun CalorieGoalSummary(goal: com.piyushdoorwar.ahaarly.core.goal.Automa
             Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 Text(CalorieGoal.SUMMARY_LABEL, color = colors.muted, style = MaterialTheme.typography.labelMedium)
                 Text(CalorieGoal.summaryNumber(goal), color = colors.accent, style = MaterialTheme.typography.headlineMedium)
-                Text(CalorieGoal.SUMMARY_SUPPORT, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             }
         }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { open = !open }

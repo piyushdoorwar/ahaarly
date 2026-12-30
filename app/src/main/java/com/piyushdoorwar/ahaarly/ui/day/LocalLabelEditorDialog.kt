@@ -50,7 +50,6 @@ internal fun LocalLabelEditorDialog(editor: DayViewModel.LabelEditorState, busy:
                 if (food != null) Text("${com.piyushdoorwar.ahaarly.core.model.displayAmount(food.values.getValue("kcal"))} kcal for this amount")
                 else issue?.let { Text(it.message) }
                 error?.let { Text(it) }
-                Text("Review the nutrition before saving. Nothing is logged yet.")
             }
         },
         confirmButton = { PrimaryButton(enabled = !busy && validation.read != null,

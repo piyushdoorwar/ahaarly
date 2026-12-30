@@ -16,7 +16,7 @@ test("DH-40 DH-42 a synced unlinked card has name, volume, time and source, and 
   assert.equal(m.title, "Water");
   assert.equal(m.amount, "250");
   assert.equal(m.time, "09:15");
-  assert.equal(m.source, "Ahaarly");
+  assert.equal(m.source, undefined, "UC-34");
   assert.equal(m.synced, true);
   assert.equal(m.status, null);
   assert.deepEqual(m.chips, []);

@@ -440,7 +440,6 @@ internal fun DrinkCard(
                 verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("${displayAmount(row.volumeMl, "mL")} mL", color = colors.ink,
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
-                Text("Ahaarly", color = colors.muted, style = MaterialTheme.typography.labelMedium)
             }
             if (logged) Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 TooltipIconButton(AppIcons.edit, "Edit ${row.label}", tint = colors.ink, enabled = !busy, glyphSize = 20.dp, onClick = onEdit)

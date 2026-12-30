@@ -54,7 +54,7 @@ async function run(){
     assert.equal((await body()).paddingLeft,"16px");
     assert.equal((await body()).gap,"24px");
     assert.equal(await app.getByText("Type a message or attach a photo.",{exact:true}).count(),0);
-    assert.equal(await app.getByText("Check estimates before you save.",{exact:true}).isVisible(),true);
+    assert.equal(await app.getByText("Check estimates before you save.",{exact:true}).count(),0); // UC-34
     await screenshot("chat-approved-360-light");
     const polishPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
     try {

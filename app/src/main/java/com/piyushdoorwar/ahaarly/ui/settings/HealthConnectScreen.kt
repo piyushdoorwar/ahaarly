@@ -136,7 +136,6 @@ internal fun HealthConnectScreen(
         }
         item {
             SettingsSection("Dashboard data", separated = false) {
-                Text("Read data locally for your dashboard.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 DashboardSource.entries.forEach { source ->
                     val (label, reconnectLabel) = when (source) {
                         DashboardSource.NUTRITION -> "Nutrition from other apps" to "Reconnect nutrition"

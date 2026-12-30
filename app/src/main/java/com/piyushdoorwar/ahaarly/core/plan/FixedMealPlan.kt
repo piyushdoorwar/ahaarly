@@ -126,7 +126,7 @@ internal object PlanGlance {
             "Fat ${whole(dayTotal(plan, chosen, PlannedItem::fat))} g · Estimates, not medical advice."
 
     fun mealLine(items: List<PlannedItem>): String =
-        "${whole(items.sumOf { it.calories })} kcal · ${whole(items.sumOf { it.protein })} g protein · " +
+        "${whole(items.sumOf { it.protein })} g protein · " +
             "${whole(items.sumOf { it.carbohydrate })} g carbs · ${whole(items.sumOf { it.fat })} g fat"
 
     fun slotCalories(plan: FixedMealPlan, slot: String): String? =

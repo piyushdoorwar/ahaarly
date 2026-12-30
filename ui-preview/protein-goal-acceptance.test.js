@@ -133,9 +133,9 @@ test("PT-13 acceptance 3: an upgraded protein target stays Fixed", () => {
   assert.equal(P.mode({}), "automatic");
 });
 
-test("PT-17 Daily values marks the automatic protein target", () => {
+test("PT-17 Daily values does not mark the automatic protein target (UC-35)", () => {
   const t = all(V.page(fixture("p1"), { page: "dashboard", data: {}, fields: {}, period: "Last 7 days", dailyValues: { p: true } }));
-  assert.ok(t.includes("120 g target (automatic)"), t.match(/.{40}target.{20}/g)?.join(" | "));
+  assert.ok(t.includes("120 g target") && !t.includes("(automatic)"), t.match(/.{40}target.{20}/g)?.join(" | "));
 });
 
 test("PT-01 PT-18 the strength answer is not in the Profile overview", () => {

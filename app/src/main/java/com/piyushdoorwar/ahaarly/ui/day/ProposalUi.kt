@@ -389,7 +389,7 @@ fun ProposalCard(
                 }
                 if (rows.isNotEmpty()) HorizontalDivider(color = colors.border)
             }
-            if (rows.isNotEmpty()) Row(
+            if (rows.size > 1) Row(
                 Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
             ) {
@@ -431,6 +431,8 @@ fun ReviewSheet(
     fluid: FluidControls? = null,
     /** HC-21: values that come from elsewhere are taken as they are or not at all. */
     editable: Boolean = true,
+    /** UC-34: the card this review opened from already carries the estimate line. */
+    fromCard: Boolean = false,
 ) {
     var attemptedSave by remember { mutableStateOf(false) }
     val colors = LocalAhaarlyColors.current
@@ -469,7 +471,7 @@ fun ReviewSheet(
             if (readWithoutAi) {
                 Text("Read without AI", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 rows.mapNotNull { it.note }.distinct().forEach { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
-            } else if (needsEstimateNotice(rows, drinks)) EstimateNotice()
+            } else if (!fromCard && needsEstimateNotice(rows, drinks)) EstimateNotice()
             if (targetChanged) Text("This entry changed since Claude proposed this", color = colors.warning)
             previous?.let {
                 Text("Previously logged · ${it.summary()} · ${it.date}", color = colors.muted)
@@ -526,11 +528,13 @@ fun ReviewSheet(
                                 }
                             }
                         }
-                        HorizontalDivider(color = colors.border)
-                        Row(Modifier.padding(vertical = AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Total", Modifier.width(152.dp), style = MaterialTheme.typography.labelLarge)
-                            nutrients.forEach { Text(d(requireNotNull(totals[it]), it.unit.symbol), Modifier.width(102.dp).padding(end = AhaarlySpacing.s),
-                                style = MaterialTheme.typography.labelLarge) }
+                        if (records.size > 1) {
+                            HorizontalDivider(color = colors.border)
+                            Row(Modifier.padding(vertical = AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Total", Modifier.width(152.dp), style = MaterialTheme.typography.labelLarge)
+                                nutrients.forEach { Text(d(requireNotNull(totals[it]), it.unit.symbol), Modifier.width(102.dp).padding(end = AhaarlySpacing.s),
+                                    style = MaterialTheme.typography.labelLarge) }
+                            }
                         }
                     }
                 }

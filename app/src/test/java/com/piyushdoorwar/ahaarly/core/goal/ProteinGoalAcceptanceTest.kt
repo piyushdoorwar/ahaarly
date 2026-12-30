@@ -306,7 +306,7 @@ class ProteinGoalAcceptanceTest {
         assertEquals("An estimate from your weight, height, age, goal and training. It is not medical or dietary advice. " +
             "If you have kidney disease, are pregnant or breastfeeding, have another medical condition or are on a supervised " +
             "diet, use a Fixed target agreed with your doctor or dietitian.", ProteinGoal.ESTIMATE_TEXT)
-        assertEquals("An estimate. With kidney disease or in pregnancy, use Fixed.", ProteinGoal.SHORT_NOTE)
+        assertEquals("With kidney disease or in pregnancy, use Fixed.", ProteinGoal.SHORT_NOTE)
         assertEquals("Exercises that work your muscles against weight or resistance, such as weights, bands or push-ups. " +
             "Used for the automatic protein target.", ProteinGoal.STRENGTH_HELPER)
         assertEquals(listOf("None", "1 day a week", "2 or more days a week"), ProteinGoal.STRENGTH.values.toList())

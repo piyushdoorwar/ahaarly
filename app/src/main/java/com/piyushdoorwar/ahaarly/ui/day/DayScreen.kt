@@ -928,14 +928,6 @@ fun DayScreen(
                 onViewCredits = openAiSetup,
                 textEditable = composerTextEditable(action.busy, action.canStopReply, pendingSend != null),
             )
-            if (messages.isEmpty()) Row(
-                Modifier.widthIn(max = ScreenContentWidth).padding(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.s),
-                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(AppIcons.info), null, Modifier.size(12.dp), tint = colors.muted)
-                // LK-86: wraps at large text instead of being cut.
-                Text("Check estimates before you save.", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-            }
         }
     }
     }
@@ -998,6 +990,7 @@ fun DayScreen(
                 }
             })
     } else if (reviewRows.isNotEmpty() || reviewDrinks.isNotEmpty()) ReviewSheet(
+        fromCard = true,
         rows = reviewRows,
         onDismiss = { if (editing == null && editingDrink == null && !editFeedback.busy) reviewing = null },
         onEdit = { openFoodEditor(it) },

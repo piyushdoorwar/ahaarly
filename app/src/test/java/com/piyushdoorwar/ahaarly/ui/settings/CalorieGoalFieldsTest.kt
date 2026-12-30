@@ -36,9 +36,9 @@ class CalorieGoalFieldsTest {
         assertEquals("Born 1990 · Lose weight · Female", sums.personal)
     }
 
-    @Test fun `PR-17 CG-11 the Daily targets summary shows the automatic number as auto`() {
+    @Test fun `PR-17 CG-11 the Daily targets summary shows the automatic number unmarked (UC-35)`() {
         val auto = profileSummaries("", null, null, "2000", "90", "", "", FoodPreferences(), automatic = true, automaticKcal = 1940)
-        assertEquals("1,940 kcal (auto) · 90 g protein", auto.targets)
+        assertEquals("1,940 kcal · 90 g protein", auto.targets)
         val pending = profileSummaries("", null, null, "2000", "", "", "", FoodPreferences(), automatic = true)
         assertEquals("Not set", pending.targets)
     }

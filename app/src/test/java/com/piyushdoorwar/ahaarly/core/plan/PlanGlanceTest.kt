@@ -30,7 +30,7 @@ class PlanGlanceTest {
 
     @Test fun MP_74_day_macros_meal_line_and_tab_calories() {
         assertEquals("Carbs 120 g · Fat 17 g · Estimates, not medical advice.", PlanGlance.dayMacros(plan, all))
-        assertEquals("450 kcal · 19 g protein · 71 g carbs · 11 g fat", PlanGlance.mealLine(plan.meal("lunch")!!.items))
+        assertEquals("19 g protein · 71 g carbs · 11 g fat", PlanGlance.mealLine(plan.meal("lunch")!!.items))
         assertEquals("450 kcal", PlanGlance.slotCalories(plan, "lunch"))
         assertNull(PlanGlance.slotCalories(plan, "snack"))
     }

@@ -233,12 +233,12 @@ fun BackupScreen(
                 if (connected) AppNavigationRow("Restore from Drive", onClick = {
                     modalFocus.capture(restoreOpener, exportOpener)
                     vm.listDriveBackups(account)
-                }, detail = "Replace this phone's data with a Drive backup", icon = AppIcons.backup,
+                }, icon = AppIcons.backup,
                     enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(restoreOpener))
                 AppNavigationRow("Export backup file", onClick = { export.launch("ahaarly-backup-${LocalDate.now()}.json") },
-                    detail = "Save a copy of your data", icon = AppIcons.backup, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(exportOpener))
+                    icon = AppIcons.backup, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(exportOpener))
                 AppNavigationRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
-                    detail = "Restore from a file", icon = AppIcons.backup, enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
+                    icon = AppIcons.backup, enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
                 // BK-31: offered for 7 days after a restore.
                 undoable?.let { made ->
                     AppNavigationRow("Undo last restore", onClick = { modalFocus.capture(undoOpener, exportOpener); vm.inspectUndo() },

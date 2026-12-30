@@ -144,7 +144,6 @@ object CalorieGoal {
 
     /** CG-13: the Daily targets summary card's label, supporting line, button and short note. */
     const val SUMMARY_LABEL = "Today's goal"
-    const val SUMMARY_SUPPORT = "Worked out from your profile and recent activity"
     const val HOW_LABEL = "How it is worked out"
     const val SHORT_NOTE = "An estimate, not medical advice."
 

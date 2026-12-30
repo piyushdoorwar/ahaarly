@@ -141,6 +141,8 @@ internal fun VoucherRedemptionScreen(
                     Text(com.piyushdoorwar.ahaarly.core.credits.waitingVoucherLine(waiting), color = colors.muted,
                         style = MaterialTheme.typography.bodyMedium)
                 }
+                // UC-34: a different code can always be entered, whichever button opened this page.
+                if (redemption.receipt == null) TextButton(enabled = !pending, onClick = vm::clearVoucherRedemption) { Text("Have a code?") }
             } else {
                 SettingsSection("Voucher code", separated = false) {
                     UnlearnedInput {

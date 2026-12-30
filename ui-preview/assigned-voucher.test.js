@@ -14,9 +14,9 @@ test("HA-48 Credits lists a waiting voucher below the balance with its own Redee
  const redeem=inside.find(n=>n.type==="button"&&n.label==="Redeem");
  assert.equal(redeem.action[0],"redeemWaiting");
  assert.equal(redeem.action[1].id,"waiting-1");
- // The section sits between the balance card and the Redeem voucher button.
- const order=page.map(n=>n.type==="section"&&n.title==="Waiting for you"?"waiting":n.label==="Redeem voucher"?"redeem":n.text==="Available balance"?"balance":null).filter(Boolean);
- assert.deepEqual(order,["balance","waiting","redeem"]);
+ // UC-34: the section follows the balance card; only a different code needs another button.
+ const order=page.map(n=>n.type==="section"&&n.title==="Waiting for you"?"waiting":n.label==="Redeem voucher"?"redeem":n.label==="Have a code?"?"code":n.text==="Available balance"?"balance":null).filter(Boolean);
+ assert.deepEqual(order,["balance","waiting","code"]);
  // Nothing waits: no section.
  assert.equal(nodes(V.page(state,{page:"credits"})).find(n=>n.title==="Waiting for you"),undefined);
 });

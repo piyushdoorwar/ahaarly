@@ -283,8 +283,7 @@ const Ahaarly = (() => {
     return node("structured", { className: "calorie-summary" }, [
       node("structured", { className: "calorie-hero" }, [
         t("Today's goal", "label", "muted"),
-        t(number(result.goal) + " kcal", "headline"),
-        t("Worked out from your profile and recent activity", "bodyMedium", "muted")]),
+        t(number(result.goal) + " kcal", "headline")]),
       node("structured", { className: "settings-disclosure calorie-how" }, [
         { ...button("How it is worked out", ["toggleSettingsDetail", "calorieHow"], "text", true, "info"), expanded: open },
         open && [breakdownCard(rows), t(result.from, "label", "muted"), result.stale && t(result.stale, "label", "warning"),
@@ -310,8 +309,7 @@ const Ahaarly = (() => {
         node("structured", { className: "calorie-hero" }, [
           t("Today's protein target", "label", "muted"),
           t(number(result.grams) + " g", "headline"),
-          result.range && t(result.range, "bodyMedium"),
-          t("Worked out from your profile and recent activity", "bodyMedium", "muted")]),
+          result.range && t(result.range, "bodyMedium")]),
         node("structured", { className: "settings-disclosure calorie-how" }, [
           { ...button("How it is worked out", ["toggleSettingsDetail", "proteinHow"], "text", true, "info"), expanded: open,
             accessibleLabel: "How the protein target is worked out" },
@@ -330,8 +328,8 @@ const Ahaarly = (() => {
     const allergies = (p.allergies || []).length;
     return {
       personal: [p.year && "Born " + p.year, p.goal, p.activity, p.sex].filter(Boolean).join(" · ") || "Not set",
-      // PR-17 (spec 41): the automatic number reads "1,940 kcal (auto)".
-      targets: [automatic ? auto?.ok && number(auto.goal) + " kcal (auto)" : n(p.calories) && number(n(p.calories)) + " kcal", PG.mode(p) === "automatic" ? protein?.ok && number(protein.grams) + " g protein (auto)" : n(p.protein) && number(n(p.protein)) + " g protein",
+      // PR-17, UC-35: the automatic number is not marked.
+      targets: [automatic ? auto?.ok && number(auto.goal) + " kcal" : n(p.calories) && number(n(p.calories)) + " kcal", PG.mode(p) === "automatic" ? protein?.ok && number(protein.grams) + " g protein" : n(p.protein) && number(n(p.protein)) + " g protein",
         n(p.fluids) && number(n(p.fluids)) + " mL", n(p.steps) && number(n(p.steps)) + " steps"].filter(Boolean).join(" · ") || "Not set",
       food: [p.diet && catalog.diet[p.diet], allergies && allergies + (allergies === 1 ? " allergy" : " allergies")].filter(Boolean).join(" · ") || "Not set"
     };
@@ -455,7 +453,7 @@ const Ahaarly = (() => {
       t("Calories from macros", "macro-heading"),
       node("meter", { segmented: true, label: withShare.map(part => part.label + " " + part.share + " percent").join(", "),
         values: parts.filter(part => part.calories > 0).map(part => [part.calories, part.color]) }),
-      withShare.map(part => node("macroLegend", { ...part, value: foodAmount.format(part.grams) + " g" }))
+      withShare.map(part => node("macroLegend", { ...part, value: "" }))
     ]);
   }
   const savedFoodDetail = (f, separator = ", ") => [f.brand, f.size].filter(Boolean).join(separator);
@@ -590,7 +588,9 @@ const Ahaarly = (() => {
       mealControl && node("cardMeal", { meal, action: busy ? null : open("cardMeal", { message: index }) }),
       items.map((item, i) => [(i > 0 || mealControl) && rule(), item]),
       rule(),
-      row("between proposal-total", t("This meal", "titleSmall"), t(number(sum(proposal.foods, "kcal")) + " kcal", "large")),
+      proposal.foods.length > 1 && row("between proposal-total", t("This meal", "titleSmall"), t(number(sum(proposal.foods, "kcal")) + " kcal", "large")),
+      // CF-14, UC-34: the card carries the one estimate line; its review does not repeat it.
+      proposal.foods.some(f => !D.sourceBadge(f)) && t("Estimates, not medical advice.", "label", "muted"),
       readonly ? t("Replaced by the proposal below", "label", "muted") : [
         stale && t("This entry changed since Claude proposed this", "label", "warning"),
         row("proposal-actions", button(edits ? "Review changes" : "Review and save", busy || stale ? null : open("review", { source: "chat", message: index })),
@@ -910,7 +910,7 @@ const Ahaarly = (() => {
     const linked = Boolean(d.foodEntryId) && s.foodLog.some(food => food.id === d.foodEntryId);
     const words = [d.name, number(d.amount) + " millilitres", d.time, "Ahaarly", linked && "linked to Food log",
       sync.state === "synced" ? "synced to Health Connect" : sync.text].filter(Boolean).join(", ");
-    return { id: d.id, title: d.name, amount: number(d.amount), source: "Ahaarly", time: d.time, synced: sync.state === "synced",
+    return { id: d.id, title: d.name, amount: number(d.amount), time: d.time, synced: sync.state === "synced",
       chips: linked ? ["Food log"] : [], status: sync.text ? { text: sync.text, state: sync.state === "failed" ? "failed" : "waiting" } : null,
       retry: Boolean(sync.retry), description: words };
   }
@@ -1277,7 +1277,7 @@ const Ahaarly = (() => {
             note(completed.length ? completed.length + " of 6 days" : "No data on completed days")),
           node("structured", { className: "col week-selected" }, [compactGroup(note(dateLabel(date)),
             t(value == null ? "No data" : number(value) + " " + m.unit, "title"),
-            note(target ? "Target " + number(target) + " " + m.unit + (isAuto(m) ? " (automatic)" : "") + (value == null ? "" : " · " + targetDifference(m, value, target)) : "No target recorded"))])
+            note(target ? "Target " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)) : "No target recorded"))])
         ])]),
         m.key !== "kcal" && completed.length > 0 && target > 0 &&
           note("Target met on " + met + " of " + completed.length + " days with a target"),
@@ -1285,7 +1285,7 @@ const Ahaarly = (() => {
         node("rule"), button(showValues ? "Hide daily values" : "Daily values", ["dailyValues", m.key], "text"),
         showValues && recentDays.map((day, index) => link(dateLabel(day), [points[index] == null ? "No data" : number(points[index]) + " " + m.unit,
           // CG-16: a calorie target that was automatic is marked in Daily values.
-          isAuto(m) && target > 0 && number(target) + " " + m.unit + " target (automatic)"].filter(Boolean).join(" · "), ["weekDate", day]))
+          isAuto(m) && target > 0 && number(target) + " " + m.unit + " target"].filter(Boolean).join(" · "), ["weekDate", day]))
       );
     };
     const rows = nutrition(today);
@@ -1579,7 +1579,7 @@ const Ahaarly = (() => {
           current.messages.length ? [
             current.messages.map((m, i) => chatTurn(m, i, current.messages[i - 1]?.date, s, busy, false, ui.busy?.message, ui)),
             current.proposal && estimate(current.proposal, null, busy, s), turnOutcomes(current, null, s, ui, busy)
-          ] : center(mark(), t("What did you eat?", "headline"), t("Tell me what you ate, or send a photo.", "bodyMedium", "muted"),
+          ] : center(mark(), t("What did you eat?", "headline"),
             !hasUsableCredits(ui) && button("Redeem voucher", go("credits"), "text"),
             current.date && !ui.composer && !ui.photos?.length && node("structured", { className: "starters col" },
               ["250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal"].map(starter => button(starter, ["starter", starter], "starter", true)))),
@@ -1588,8 +1588,7 @@ const Ahaarly = (() => {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
           actions: [node("creditsRing", { ...creditsRing(visibleCredits(ui)), action: go("credits") })],
-          footer: [...offlineLine(ui), compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
-            t("Check estimates before you save.", "label", "muted"))]
+          footer: [...offlineLine(ui), compose(ui, false, busy)]
         });
       }
       case "foodLog": {
@@ -1776,9 +1775,10 @@ const Ahaarly = (() => {
             col(t(v.credits + " credits", "bodyMedium"), t(voucherLine(v), "bodyMedium", "muted")),
             button("Redeem", ["redeemWaiting", v], "secondary")]))),
         // BL-11 / UC-02: Buy credits is the page's primary button while it shows; Redeem voucher steps down.
-        button("Redeem voucher", ["go", "redeemVoucher", {
+        // UC-34: a waiting voucher has its own Redeem above; only a different code needs another way in.
+        button(summary?.waitingVouchers?.length ? "Have a code?" : "Redeem voucher", ["go", "redeemVoucher", {
           termsAccepted: false, currentTermsVersion: "2026-12-16"
-        }], buy ? "secondary" : "primary", true),
+        }], summary?.waitingVouchers?.length ? "text" : buy ? "secondary" : "primary", true),
         section("Today's use",
           row("between", t("Used today", "bodyMedium"), t("3.50 of 10.00 credits", "bodyMedium", "muted")),
           meter([35, "accent"]),
@@ -1840,6 +1840,8 @@ const Ahaarly = (() => {
             : t("Enter your voucher code.", "bodyMedium", "muted"),
           !waiting && {...field("Voucher code", "voucherCode", ui.fields?.voucherCode || ""),
             disabled: Boolean(data.voucherBusy)},
+          // UC-34: a different code can always be entered, whichever button opened this page.
+          waiting && !done && button("Have a code?", data.voucherBusy ? null : ["voucherCode"], "text"),
           // HA-70b: title, then one panel holding the checkbox row and the Read link under its label.
           needsTerms && node("structured", { className: "col terms-section" }, [
             t("Updated Terms of Service", "title"),
@@ -1860,7 +1862,7 @@ const Ahaarly = (() => {
       case "health": return screen("Health Connect", [
         statusCard(statusHeading("Nutrition access",sx.nutrition ? "Ahaarly can save and read nutrition records." : "Nutrition read and write access is off."),
           !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", go("healthPermissions"))),
-        section("Dashboard data",t("Read data locally for your dashboard.","bodyMedium","muted"), healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
+        section("Dashboard data",healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
         section("Write to Health Connect", healthSwitch("syncDrinks", sx, ui)),
         section("Share with Claude", infoNote("Optional health summaries may be sent to Anthropic (Claude) when your chat question needs them. Dashboard reads do not enable AI sharing."),
           // HX-01: the four kinds the app shares; body fat, exercise and older history were removed (PL-Q7).
@@ -1902,15 +1904,14 @@ const Ahaarly = (() => {
               [row("between nowrap plan-item", col(t(i.name, "bodyMedium"), t(i.portion, "label", "muted")),
                 t(number(i.kcal) + " kcal", "bodyMedium", "muted"))])),
             t(D.planMacroLine(entry.items), "label", "muted")
-          ] : [t("Nothing planned", "bodyMedium", "muted"), t("Ask below to plan this meal.", "label", "muted")]
+          ] : [t("Nothing planned", "bodyMedium", "muted")]
         ]);
         const meters = hasPlan ? node("structured", { className: "plan-meters" }, summary.meters.map(m =>
           node("structured", { className: "plan-meter col" }, [row("between nowrap", t(m.label, "label", "muted"), t(m.text, "label")),
             m.share != null && { ...meter([m.share, "accent"]), className: "plan-meter-bar" }])))
-          : t("Nothing planned yet.", "bodyMedium", "muted");
+          : null;
         return screen("Meal plan", [
-          plan.chat.length ? plan.chat.map(m => node("structured", { className: "planner-msg " + m.role }, [t(m.text, "bodyMedium", m.role === "user" ? "" : "muted")]))
-            : t("Ask for a whole day or one meal. Only the table above changes.", "bodyMedium", "muted"),
+          plan.chat.map(m => node("structured", { className: "planner-msg " + m.role }, [t(m.text, "bodyMedium", m.role === "user" ? "" : "muted")])),
           planning && statusLine("Updating your plan…", "running"),
           ui.planError && col(t(ui.planError, "bodyMedium", "warning"), button("Retry", ["planRetry"], "text"))
         ], { ...opts, className: "plan-screen", tabRoot: true,
@@ -2024,9 +2025,9 @@ const Ahaarly = (() => {
           !s.drivePaused && infoNote(BACKUP_NOTE)
         ] : [t(BACKUP_NOTE, "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
-        section("Backup files", s.drive && link("Restore from Drive","Replace this phone's data with a Drive backup",ui.busy?null:open("driveList"),"","backup"),
-          link("Export backup file","Save a copy of your data",ui.busy?null:["exportBackup"],"","backup"),
-          link("Import backup file","Restore from a file",ui.busy?null:open("importBackup"),"","backup"),
+        section("Backup files", s.drive && link("Restore from Drive","",ui.busy?null:open("driveList"),"","backup"),
+          link("Export backup file","",ui.busy?null:["exportBackup"],"","backup"),
+          link("Import backup file","",ui.busy?null:open("importBackup"),"","backup"),
           // BK-31: offered for 7 days after a restore.
           undoableRestore(s) && link("Undo last restore","Go back to your data from before "+restoreTime(undoableRestore(s).at),ui.busy?null:["undoRestore"],"","backup"))
       ], {...opts,className:"settings-subpage"});
@@ -2139,6 +2140,7 @@ const Ahaarly = (() => {
         row("end", button("Stay", ["close"], "text"), button("Leave", ["onbLeaveConfirm"], "danger"))]);
       case "redeemOnb": return data.voucher ? modal("Redeem voucher", [
           card(t(data.voucher.credits + " credits", "title"), t(voucherLine(data.voucher), "bodyMedium", "muted")),
+          button("Have a code?", open("redeemOnb"), "text"),
           row("end", button("Cancel", ["close"], "text"), button("Redeem", ["onbRedeem"]))])
         : modal("Redeem voucher", [field("Voucher code", "code", draft.code || "", "text"),
         t("Any code works in this preview.", "label", "muted"),
@@ -2252,7 +2254,6 @@ const Ahaarly = (() => {
           field("Amount consumed (g)", "amount", draft.amount, "decimal"),
           node("structured", {className:"col", localLabelFooter:true, localLabelReason:reason}, [
             food ? t(number(food.kcal) + " kcal for this amount") : t(reason, "bodyMedium", "muted"),
-            t("Review the nutrition before saving. Nothing is logged yet.", "bodyMedium", "muted"),
             row("end", cancel(), button("Review nutrition", food ? ["reviewLocalLabel"] : null))
           ])
         ], "sheet");

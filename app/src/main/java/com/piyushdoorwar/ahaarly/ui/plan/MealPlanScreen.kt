@@ -120,7 +120,7 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
                             settings?.calorieTargetOn(com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(java.time.Instant.now(), java.time.ZoneId.systemDefault())), "kcal"),
                         PlanGlance.meter("Protein", plan.protein(chosen), settings?.proteinTargetOn(com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(java.time.Instant.now(), java.time.ZoneId.systemDefault())), "g"),
                     ).forEach { PlanMeter(it, Modifier.weight(1f)) }
-                } else Text("Nothing planned yet.", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                }
                 Text(if (hasPlan) PlanGlance.dayMacros(plan, chosen) else "Estimates, not medical advice.",
                     style = MaterialTheme.typography.labelMedium, color = colors.muted)
             }
@@ -141,7 +141,6 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
                 }
                 if (meal == null) {
                     Text("Nothing planned", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                    Text("Ask below to plan this meal.", style = MaterialTheme.typography.labelMedium, color = colors.muted)
                 } else {
                     meal.items.forEachIndexed { index, it ->
                         // MP-76: tap an item to edit its portion and amount, or remove it.
@@ -187,10 +186,6 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
             com.piyushdoorwar.ahaarly.ui.components.OfflineLine(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.xs))
             PlannerComposer(text, com.piyushdoorwar.ahaarly.ui.components.limited(text, com.piyushdoorwar.ahaarly.core.text.TextLimit.PLANNER, lines = true) { text = it }, enabled = !ui.busy) { vm.ask(text); text = "" }
         }) {
-        item(key = "intro") {
-            if (plan.chat.isEmpty()) Text("Ask for a whole day or one meal. Only the table above changes.",
-                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-        }
         items(plan.chat.size, key = { "msg-$it" }) { index ->
             val message = plan.chat[index]
             val mine = message.role == "user"
@@ -265,7 +260,7 @@ private fun PlanTab(label: String, calories: String?, state: PlanMealState, sele
                     modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val detail = when {
-        calories == null -> "Empty"
+        calories == null -> null
         state == PlanMealState.LOGGED -> "Logged"
         state == PlanMealState.PENDING -> "Pending"
         else -> calories
@@ -287,7 +282,7 @@ private fun PlanTab(label: String, calories: String?, state: PlanMealState, sele
         val done = calories != null && state != PlanMealState.AVAILABLE
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
             if (done && state == PlanMealState.LOGGED) Icon(painterResource(AppIcons.check), null, Modifier.size(14.dp), tint = colors.accent)
-            Text(detail, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            if (detail != null) Text(detail, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = if (done) colors.accent else colors.muted, textAlign = TextAlign.Center)
         }
     }

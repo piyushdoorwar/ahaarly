@@ -204,8 +204,6 @@ internal fun ConversationPrompt(
         ) {
             AppMark(size = 60.dp, filled = false)
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
-            Text("Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
-                style = MaterialTheme.typography.bodyMedium)
             Column(
                 Modifier.widthIn(max = 372.dp).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
