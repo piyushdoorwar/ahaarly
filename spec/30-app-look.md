@@ -894,6 +894,8 @@ flat next to apps that let a list give a little and spring back.)*
   without overshoot (Material's medium-low stiffness, no bounce). Dragging back the other
   way first undoes the pull, then scrolls. A fling that reaches an end gives a small bump
   in the same spring, sized from the speed left over and capped, so it never travels far.
+  - The moving list is clipped to its own area: it never draws over the header or the status
+    bar (2026-12-30). *(test)*
   - It replaces Android's stretch overscroll in the app, so a list never stretches and
     bounces at once. Short sheets and dialogs have no edge effect.
   - It moves only the content's position, never its size or opacity, so text stays sharp
