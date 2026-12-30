@@ -994,8 +994,8 @@ this round names them so each can be tested. Defaults chosen by the product owne
   food matches “<query>”. Tap + to add it." An empty drink day shows only the UC-18 drinks
   line, not a second "0 mL" line. *(test: the strings shown)*
 - LK-95 **Selected is shown, not only tinted (UC-16 met).** A dropdown's open menu shows a
-  check mark beside the current option. The Dashboard period control's selected segment has
-  a 1.5dp `accent` border as well as its fill. *(device check)*
+  check mark beside the current option. The Dashboard period control's selected segment is marked like every other
+  (LK-111; its 1.5dp border went on 2026-12-30). *(device check)*
 - LK-96 **No dead ends.** When Health Connect is unavailable or needs an update, its
   Settings page offers **Get Health Connect** (the Play listing, as ON-09 does in
   onboarding). Opening the phone's notification settings from the water reminder never
@@ -1148,8 +1148,9 @@ torn ticket edges and its typeface, which belong to a game. Ahaarly's colours, i
 type scale, radii and shadow rules are unchanged. Sizes below are defaults; the operator may
 overrule them.)*
 
-- LK-111 **The selected segment is solid.** Every segmented control shows the selected segment
-  as a `primary` fill with `onPrimary` text in weight 600, on the existing `surfaceRaised`
+- LK-111 **The selected segment is a soft tint.** Every segmented control shows the selected segment
+  as a `primaryTint` fill with `accent` text in weight 600 and no border (changed 2026-12-30: the
+  solid `primary` fill stood out too much; the Dashboard period's LK-95 border goes with it), on the existing `surfaceRaised`
   track; the others stay `muted`. This replaces LK-58's `surface` fill. The selected state
   is still announced to TalkBack. *(test)*
 - LK-112 **The current tab carries a bar.** In the bottom bar the selected tab has a 3dp

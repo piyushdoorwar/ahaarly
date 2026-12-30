@@ -101,7 +101,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   (a 16dp track with 4dp padding holds 12dp segments).
 - Borders are purposeful, not universal: no resting border on navigation rows or simple filled actions; keep semantic field/focus/state boundaries and complex content separation.
 - Elevation (LK-58): cards, rows, bands, tabs and segments have no shadow (tonal elevation 0);
-  a selected segment shows with a solid `primary` fill (LK-111). Only an element that floats over scrolling
+  a selected segment shows with a `primaryTint` fill (LK-111). Only an element that floats over scrolling
   content has one shared shadow, 0 2dp 8dp in `scrim` at 16% (32% in dark): the
   jump-to-latest button and the message bar. Sheets and dialogs use the scrim, not a
   shadow.
@@ -144,9 +144,9 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Container** (UC-25): a dialog asks one question; a bottom sheet holds actions, a pick list or
   a form of up to four fields; anything longer is a full-height sheet or a page.
 - **Segmented control** (LK-111): a `surfaceRaised` track with 4dp padding and 16dp corners;
-  12dp segments at least 48dp high. The selected segment is a `primary` fill with `onPrimary`
-  text in weight 600, the others `muted`. Every segmented control uses it: Food log and
-  My Foods, the Dashboard period (which keeps its 1.5dp `accent` border, LK-95), the Usage
+  12dp segments at least 48dp high. The selected segment is a `primaryTint` fill with `accent`
+  text in weight 600 and no border, the others `muted`. Every segmented control uses it: Food log and
+  My Foods, the Dashboard period, the Usage
   period (which keeps its outlined track, LK-52) and Automatic or Fixed.
 - **Tab bar** (LK-112): the current tab has a 3dp `accent` bar across its top edge, 16dp in
   from each side, with icon and label in `accent` and the label in weight 600. No pill behind
