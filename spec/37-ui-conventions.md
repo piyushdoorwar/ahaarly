@@ -134,8 +134,8 @@ Android app, the UI preview, the site and `/admin` wherever the thing exists.
   Clear plan), and a one-way action names what it removes in its confirmation.
 - UC-18 **Empty states teach.** An empty page says what belongs there and offers the next
   step, not "No data". Copy: saved foods "No saved foods yet. Tap + to add one."; drinks "No
-  drinks logged. Tap + to add one."; a food log day "Nothing logged for this day. Tell the chat
-  what you ate, or add food from its + menu."; usage "No AI requests yet. They appear here after you
+  drinks logged. Tap + to add one."; a food log day "Nothing logged. Tell the chat
+  what you ate."; usage "No AI requests yet. They appear here after you
   chat." *(test: those strings are the ones shown)*
 - UC-19 **A disabled button says why.** A disabled primary action shows the unmet condition
   beside or under it (LK-27, PR-14, MP-65), read with the button. The one exception is a form
