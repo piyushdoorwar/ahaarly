@@ -3979,3 +3979,12 @@ the operator can overrule. "Matches the build" means the code already does it.
   licence of this repository must not be read as covering the chime.
 - Terms impact: none, no new data flow or service at run time. Architecture impact (ARCH-01):
   none.
+
+## 2026-12-30: the chime is a CC0 recording instead (DX-41, SND-Q1)
+
+- Replaces the ElevenLabs take chosen earlier the same day: its terms forbid making output
+  available as an isolated file, which a public repository would do. SND-Q1 said the chime
+  would be made with ElevenLabs; the operator changed that.
+- Operator chose "Liquid Fill Glass" by Ezcah (Freesound 206016), CC0 1.0 on its page,
+  checked 2026-12-30. Processed from the public MP3 preview: trimmed, sped up 15%, louder.
+- Terms impact: none. Architecture impact (ARCH-01): none.

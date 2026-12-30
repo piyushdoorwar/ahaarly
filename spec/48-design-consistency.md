@@ -98,15 +98,16 @@ Terms impact: none unless a requirement says so. Architecture impact (ARCH-01): 
   backups, and covers system bars and sheets. It is its own group directly under Connections,
   and changing it closes nothing. A backup without it follows the device. Terms impact: none.
   Architecture impact (ARCH-01): none, one more preference in the existing store. *(test: each choice against each device theme)*
-- DX-41 **Reminder chime (Approved, SND-Q1).** Water reminders play Ahaarly's own chime, under
+- DX-41 **Reminder chime (Approved, SND-Q1).** Water reminders play Ahaarly's chime, under
   1.5 seconds. It needs a new notification channel, since Android keeps a channel's sound; the
   old channel is deleted and a choice to silence it is carried over where Android exposes it.
   Silent mode, Do Not Disturb and the channel settings apply. Changes DH-31. Before it ships:
-  confirm the ElevenLabs plan allows commercial use in an app and record the licence.
-  Chosen 2026-12-30: 0.42 seconds, a glass filling that ends in a ping, the app resource
-  `water_chime`. The licence check is open for publishing the file itself (decisions
-  2026-12-30), so the file is not pushed to the public repository until it is settled. A
-  silenced or lowered old channel keeps that importance and silence on the new one.
+  confirm its licence allows use in the app and record it.
+  Chosen 2026-12-30: "Liquid Fill Glass" by Ezcah, from Freesound, marked CC0 1.0
+  (https://freesound.org/people/Ezcah/sounds/206016), trimmed to 0.7 seconds, sped up and made
+  louder; the app resource `water_chime`. CC0 needs no attribution and allows the file in the
+  app and in the public repository. A silenced or lowered old channel keeps that importance
+  and silence on the new one.
 
 ## Sign-in and setup
 
