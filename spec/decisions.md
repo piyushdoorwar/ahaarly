@@ -3945,3 +3945,13 @@ the operator can overrule. "Matches the build" means the code already does it.
   Dashboard is noise, and the Dashboard already holds a lot. Only the display changes; history
   keeps the per-day marker.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-30: Settings and Profile say the minimum (UC-36)
+
+- Operator: option subtexts were too wordy; the privacy policy covers the detail, and the app
+  should not carry a disclaimer on every setting.
+- Kept: one line on each sharing switch saying what is sent, because that is what the person
+  agrees to while it is on (default on); the allergy warning line, for safety; consent dialogs,
+  destructive confirmations and purchase wording, which are unchanged.
+- Terms impact: none; privacy policy and Terms text are unchanged. Architecture impact
+  (ARCH-01): none.

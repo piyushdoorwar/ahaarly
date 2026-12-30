@@ -351,6 +351,23 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   target line, day value or screen-reader label says "(automatic)". This replaces the wording in
   CG-16, PR-17, PT-12, PT-17 and spec 17. Target history still records which days were
   automatic, and backups keep it. *(test)*
+- UC-36 **Settings and Profile say the minimum** (operator, 2026-12-30, built the same day in
+  the app and preview, phone check pending). A row or switch has a second line only when it shows
+  a value or state, or says something needed to decide that the title does not. The privacy
+  policy carries the explanations. Where an older requirement fixes longer wording, this wins.
+  - No second line: the Settings page heading; Health Connect, Permissions, Backup, Usage,
+    Privacy Policy and Terms rows; Save packaged foods; Hide app preview; Lock Ahaarly; Sign out
+    on all phones; Erase data; account deletion (its dialog explains); Water reminders.
+  - One short line: Share new products, "Sends new products' label details for review. No photos
+    or food log."; Diagnostics, "Anonymous usage counts and crash reports."; label insights,
+    "Experimental."; Food preferences, "Warnings can miss things. Check the pack."; Foods I
+    avoid, "Dislikes, not allergies."; strength training, "Weights, bands, push-ups and the
+    like."; backup, "Backs up automatically. Keeps five restore points."; spreadsheet, "For
+    reading. Not a backup."
+  - Removed: the Profile note on details sent to Claude, the weight and height note, the Health
+    Connect sharing notes (each kind's own consent dialog still names Anthropic), the reminder
+    battery note and the empty Usage hint.
+  *(test)*
 - UC-33 **The rules are checked by the build, not by memory** (built 2026-12-29, `UiConventionsTest`
   and `ui-preview/ui-conventions.test.js`). The tests above run in CI with the
   existing scans (UC-09, LK-36, LK-55, LK-57). A screen that must break a rule says so in the
