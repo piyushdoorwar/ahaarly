@@ -2498,7 +2498,7 @@ const Ahaarly = (() => {
           amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount), unlikelyLine(D.unlikelyDrink(f.amount)),
           // SK-68: from chat, a drink of a food takes a volume only; its time follows the food.
           !(data.was && source?.foodEntryId) && [field("Food day", "date", f.date, "date"), field("Time", "time", f.time, "time")],
-          data.was && t("Was: " + data.was, "bodyMedium", "muted"), s.settings.syncDrinks && t("Saves to Ahaarly and syncs to Health Connect.", "bodyMedium", "muted"),
+          data.was && t("Was: " + data.was, "bodyMedium", "muted"),
           selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
           node("drinkProposalFooter", {...drinkEditorFooter(f, draft, s.bottleCapacity), label:"Save", action:["saveDrink"]})
         ], "sheet");

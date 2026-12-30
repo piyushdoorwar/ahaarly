@@ -317,18 +317,15 @@ private fun DrinkEditor(
                         unit = "mL", enabled = !action.busy, isError = amount.isNotBlank() && issue == DrinkEditorIssue.AMOUNT)
                 }
                 // LK-99: the day and time are picked; an empty time means now.
-                if (original != null && change?.volumeOnly != true) com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food day", drinkDate, { drinkDate = it },
+                if ((original != null || date != today) && change?.volumeOnly != true) com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food day", drinkDate, { drinkDate = it },
                     max = today, enabled = !action.busy, isError = parsedDate == null || parsedDate > today)
                 if (change?.volumeOnly != true) com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time", time, { time = it },
                     enabled = !action.busy, isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)),
                     emptyText = if (date == today) "Now" else "Not set")
                 change?.let { Text("Was: ${it.was}", color = LocalAhaarlyColors.current.muted) }
-                if (valid) Text("$displayName · ${displayAmount(requireNotNull(volume), "mL")} mL · $parsedDate at " +
-                    requireNotNull(consumed).toLocalTime().format(drinkClock))
                 if (original?.foodEntryId != null && valid &&
                     (parsedDate?.toString() != original.date || original.consumedAt != requireNotNull(consumed).toInstant().toEpochMilli())
                 ) Text("This also updates the linked Food log entry's date and time.")
-                if (settings?.hydrationSync == true) Text("Saves to Ahaarly and syncs to Health Connect.")
                 if (attemptedSave && !action.busy) action.error?.let { Text(it, color = LocalAhaarlyColors.current.warning) }
                 com.piyushdoorwar.ahaarly.ui.components.ReasonLine(
                     com.piyushdoorwar.ahaarly.core.nutrition.UnlikelyNumbers.drink(volume), color = LocalAhaarlyColors.current.warning) // CF-18
