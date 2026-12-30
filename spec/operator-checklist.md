@@ -17,7 +17,7 @@ secret is ever stored here.
 
 State on 2026-12-16: items 1, 4 and 5 done. Item 2 signing done (per-app trader
 confirmation and Terms link wait for the Terms page, item 13). Item 3 waits for Play to
-validate the new upload key on 18 Dec 2026 12:25. Item 6 is done; confirm the Cloudflare side after the first release (see its row). Before any release tag, re-check that `AHAARLY_ADMIN_ALLOWED_EMAILS` holds the real operator email (set 2026-12-16; once set wrongly to placeholders and corrected). Next suggested: item 7 (Play payments profile), the longest lead time. The
+validate the new upload key on 18 Dec 2026 12:25. Item 6 is done; confirm the Cloudflare side after the first release (see its row). `AHAARLY_ADMIN_ALLOWED_EMAILS` needs no re-check before a release (operator, 2026-12-30); look at it only if it changes. Next suggested: item 7 (Play payments profile), the longest lead time. The
 Play dormant-account notice (act by 11 Feb 2027) clears after the first Play upload; if the
 banner stays after an internal-track upload, ask Play support.
 

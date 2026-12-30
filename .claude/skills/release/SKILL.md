@@ -113,8 +113,7 @@ operator's answer, then the next.
    `<meta name="ahaarly-terms-reviewed" content="YYYY-MM-DD">` date to today in IST. Change
    the visible `Version:` date only if the Terms wording itself changed. Commit and push. Never set the date on your own.
 2. **Operator checklist** (`spec/operator-checklist.md`): read its state line and tables.
-   Report any item marked as a before-release check (for example that
-   `AHAARLY_ADMIN_ALLOWED_EMAILS` holds the operator email) and any release-path row this
+   Report any item marked as a before-release check, and any release-path row this
    release claims to ship but whose state is not done. **Ask** about each, one at a time.
    Update rows the operator confirms in a `spec:` commit.
 3. **Acceptance gates**: `python3 scripts/check_drive_acceptance.py` and
