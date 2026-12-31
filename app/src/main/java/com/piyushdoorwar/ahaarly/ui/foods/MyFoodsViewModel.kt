@@ -1092,8 +1092,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     food = fixed.applyTo(state.food), catalogBarcode = state.catalogBarcode ?: code.takeIf { withhold })
                 else state.copy(action = action, catalogLabelPhoto = labelPhoto)
             }
-            // MR-03: a turn that adds photos goes to the deep tier.
-            var route = ModelRouting.chat(newPhotos = turn.apiPhotos().isNotEmpty())
+            // MR-03, MR-12: a turn that adds photos goes to the tier of their kind.
+            var route = ModelRouting.chat(newPhotos = turn.apiPhotos().isNotEmpty(), kind = DayLabelRouting.kind(evidence))
             // SK-04, SK-05, SK-07a: a rejected draft goes back to Claude with the reasons.
             val correction = SkillLimits.CorrectionBudget()
             val requested = (completed + turn).toMutableList()
@@ -1195,7 +1195,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     update { state -> state.copy(turns = state.turns.map {
                         if (it.id == turn.id) it.copy(photoFallbackUsed = true) else it
                     }, action = state.action.copy(replyText = "", status = "Reading the original label…")) }
-                    route = ModelRouting.chat(newPhotos = true)
+                    route = ModelRouting.requestedLabel(route)
                     continue
                 }
                 // The image may have been withheld by LR-06; app-generated OCR text

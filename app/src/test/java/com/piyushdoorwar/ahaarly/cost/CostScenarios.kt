@@ -7,6 +7,8 @@ import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.barcode.LabelRules
 import com.piyushdoorwar.ahaarly.core.barcode.ScanFirstCapture
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.core.chat.PhotoKind
+import com.piyushdoorwar.ahaarly.core.chat.PhotoRouting
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
@@ -46,7 +48,9 @@ class Photos(private val dir: File, private val meal: File?, private val label: 
 }
 
 /** One scenario's fresh, in-memory app: its own database and chat. */
-internal class World(context: Context, meter: CostMeter, val heavy: Boolean) : AutoCloseable {
+internal class World(
+    context: Context, meter: CostMeter, val heavy: Boolean, photoRouting: PhotoRouting = PhotoRouting.SHIPPED,
+) : AutoCloseable {
     private val db = Room.inMemoryDatabaseBuilder(context, AhaarlyDatabase::class.java).build()
     val dao = db.dayDao()
     val claude = ClaudeService(
@@ -55,7 +59,8 @@ internal class World(context: Context, meter: CostMeter, val heavy: Boolean) : A
     )
     private val health = HealthConnectGateway(context)
     private val catalog = mutableMapOf<String, com.piyushdoorwar.ahaarly.core.model.MyFood>()
-    val chat = DayChatRepository(db, PhotoStore(context), claude, health, null, { catalog[it] }, { emptyList() }, { null })
+    val chat = DayChatRepository(db, PhotoStore(context), claude, health, null, { catalog[it] }, { emptyList() }, { null },
+        photoRouting)
     val foods = MyFoodRepository(db)
     val settings = Settings(photoDays = 7, aboutMe = if (heavy) CostData.heavyProfile else AboutMe())
     val now: ZonedDateTime = ZonedDateTime.now(ZONE)
@@ -103,6 +108,9 @@ internal class World(context: Context, meter: CostMeter, val heavy: Boolean) : A
     suspend fun hasProposal(): Boolean = dao.messages(chatId).lastOrNull { it.role == "assistant" }
         ?.let { dao.proposalEntries(it.id).isNotEmpty() } == true
 
+    /** MR-08: why each chat request went to its model, oldest first, without titles. */
+    suspend fun usageReasons(): List<String> = db.backupDao().usage().mapNotNull { it.route }.filter { it != "title" }
+
     suspend fun title() {
         chat.suggestTitle(chatId, KEY, settings)
     }
@@ -122,7 +130,7 @@ internal class World(context: Context, meter: CostMeter, val heavy: Boolean) : A
         val content = JsonArray(RequestPlan.textBlocks(text, ScanFirstCapture.from(null).context()) +
             listOfNotNull(photo?.let(::imageBlock)))
         val message = buildJsonObject { put("role", "user"); put("content", content) }
-        val route = ModelRouting.chat(newPhotos = photo != null)
+        val route = ModelRouting.chat(newPhotos = photo != null, kind = PhotoKind.LABEL)
         claude.foodReply(KEY, route, listOf(JsonObjectMessage(message.toString())), purpose = "my_food",
             onComplete = dao.recordUsage("my_food", route)) {}
     }

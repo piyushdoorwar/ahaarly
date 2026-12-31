@@ -22,6 +22,8 @@ import kotlinx.coroutines.withContext
 internal data class PhotoLabelRead(
     val barcodes: Set<String>, val text: String, val reading: LabelReading,
     val otherConflictingPanels: Boolean = false,
+    /** MR-12: false when a recognizer failed, so an empty [text] does not mean a photo without text. */
+    val textReadable: Boolean = true,
 ) {
     val hasConflictingPanels: Boolean get() = otherConflictingPanels || LabelRules.hasConflictingPanels(text)
 }
@@ -30,11 +32,13 @@ internal data class PhotoLabelRead(
 internal suspend fun readLabelPhoto(context: Context, file: File): PhotoLabelRead {
     val barcodes = labelPhotoBarcodes(context, file)
     val image = withContext(Dispatchers.IO) { InputImage.fromFilePath(context, Uri.fromFile(file)) }
+    var failed = false
     suspend fun safely(read: suspend () -> String): String = try {
         read()
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
+        failed = true
         ""
     }
     val latin = safely { recognize(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS), image) }
@@ -50,7 +54,8 @@ internal suspend fun readLabelPhoto(context: Context, file: File): PhotoLabelRea
         else -> selected?.second ?: LabelReading(false, null, "No readable text")
     }
     return PhotoLabelRead(barcodes, text, result,
-        otherConflictingPanels = candidates.any { (candidateText, _) -> LabelRules.hasConflictingPanels(candidateText) })
+        otherConflictingPanels = candidates.any { (candidateText, _) -> LabelRules.hasConflictingPanels(candidateText) },
+        textReadable = !failed)
 }
 
 private suspend fun recognize(recognizer: TextRecognizer, image: InputImage): String =

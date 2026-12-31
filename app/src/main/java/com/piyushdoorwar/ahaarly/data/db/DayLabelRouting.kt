@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.chat.PhotoKind
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.core.chat.SkillIssue
@@ -92,6 +93,21 @@ internal object DayLabelRouting {
                 decoded[index].mapNotNull(::canonicalBarcode).toSet() == setOf(canonicalBarcode(expected))
             }
         }
+    }
+
+    /**
+     * MR-12: the kind of the photos that are sent as images. A nutrition table is a label; a photo
+     * with no text and no barcode is a meal; anything else (a pack front, a bill, a photo that could
+     * not be read, or a mix) cannot be told apart.
+     */
+    fun kind(reads: List<PhotoLabelRead?>): PhotoKind {
+        fun one(read: PhotoLabelRead?) = when {
+            read == null -> PhotoKind.UNKNOWN
+            read.reading.isLabel -> PhotoKind.LABEL
+            read.textReadable && read.text.isBlank() && read.barcodes.isEmpty() -> PhotoKind.MEAL
+            else -> PhotoKind.UNKNOWN
+        }
+        return reads.map(::one).distinct().singleOrNull() ?: PhotoKind.UNKNOWN
     }
 
     fun blocks(reads: List<PhotoLabelRead?>): List<JsonObject> {

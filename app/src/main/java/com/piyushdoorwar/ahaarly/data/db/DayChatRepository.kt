@@ -26,6 +26,7 @@ import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
+import com.piyushdoorwar.ahaarly.core.chat.PhotoRouting
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.RouteReason
 import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
@@ -100,6 +101,8 @@ class DayChatRepository internal constructor(
     catalogSearch: suspend (String) -> List<CatalogDiscoveryHit>? = { null },
     /** LT-09: the full approved row by barcode (SC-14); null when it cannot be read. */
     private val catalogRow: suspend (String) -> BarcodeProduct? = { null },
+    /** MR-12: only a test passes anything else than what ships. */
+    private val photoRouting: PhotoRouting = PhotoRouting.SHIPPED,
 ) {
     private val dao = db.dayDao()
     private val foods = MyFoodRepository(db)
@@ -691,8 +694,10 @@ class DayChatRepository internal constructor(
         // CG-18: the calorie line follows the mode and, for an automatic goal, the Claude sharing choices.
         val profileText = settings.aboutMe.promptText(settings.claudeCalorieLine(planningToday), settings.claudeProteinLine(planningToday))
         val system = RequestPlan.system(profile = profileText, myFoods = savedContext, stableFoods = true)
-        // MR-03: photos in the new turn go to the deep tier; everything else to fast.
-        var route = ModelRouting.chat(newPhotos = waiting.apiImagePaths().isNotEmpty())
+        // MR-03, MR-12: photos in the new turn go to the tier of their kind; everything else to fast.
+        val sentPhotos = waiting.apiImagePaths()
+        var route = ModelRouting.chat(newPhotos = sentPhotos.isNotEmpty(),
+            kind = DayLabelRouting.kind(sentPhotos.map { reads[photos.file(it)] }), photos = photoRouting)
         var labelRequested = DayLabelRouting.attempted(pending)
         var releasedLabel = false
         val labelTool = withheld.isNotEmpty() || completed.any { RequestPlan.LABEL_PHOTO_TOOL in it.api_content }
@@ -802,7 +807,7 @@ class DayChatRepository internal constructor(
                         hidden += ChatMessage(RecordIds.new(), day.toString(), "user", null,
                             image_paths = Json.encodeToString(withheld), api_content = results.toString(),
                             created_at = System.currentTimeMillis(), chat_id = chat)
-                        route = ModelRouting.chat(newPhotos = true)
+                        route = ModelRouting.requestedLabel(route, photoRouting)
                         onStatus("Reading the original label…")
                         continue
                     }
