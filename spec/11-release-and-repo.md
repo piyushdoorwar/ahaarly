@@ -110,6 +110,12 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
      tests, or ran none, fails (06 CL-05f).
   It prints what it checked, never secret values. *(test: secret names parsed from the
   workflow)*
+- RL-21a **The preflight never takes the computer down** (operator, 2026-12-31). It runs in its own
+  systemd scope with a limit of 6 GB of memory and 1 GB of swap, so if it needs more it fails by
+  itself. It first stops idle Gradle daemons (never a busy one) and stops with a message when less
+  than 5 GB is free. Gradle and Kotlin share one JVM of 2.5 GB, and each test and lint task runs on
+  its own. Idle Gradle daemons end after 10 minutes (`gradle.properties`). Every check of RL-21 still
+  runs. Without systemd the other limits still apply.
 - RL-22 **A release is finished only when its run is green.** After pushing a tag, watch the
   run until the Verify job passes. A run that fails or never starts (a billing hold, a
   missing secret) is reported at once, not left. Why: v0.11.0's jobs never started

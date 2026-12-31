@@ -4141,3 +4141,13 @@ the operator can overrule. "Matches the build" means the code already does it.
   in the first run it did no better (2 of 6 answers failed).
 - Operator: use the fast model for everything. The deep retry becomes a second fast try at high effort.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: the preflight has a memory limit (RL-21a)
+
+- The developer machine has 12 GB. Its log shows 10 out-of-memory kills from 26 to 31 December, 7 of
+  them Java processes of 3 to 5.4 GB, and twice the whole desktop session was killed (30 and 31
+  December). On 31 December the preflight and an idle Gradle daemon of about 4 GB ran together.
+- Cause: up to 4 GB for Gradle, by default as much again for the Kotlin daemon, tests and lint of both
+  flavors in one process, and idle daemons kept for 3 hours.
+- Rejected: skipping checks; a bigger swap file (slower, and the desktop still suffers).
+- Terms impact: none. Architecture impact (ARCH-01): none.
