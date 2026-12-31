@@ -38,13 +38,17 @@ internal sealed record ValidatedMessagesPayload(
     string Model,
     int MaxTokens,
     bool IsStreaming,
-    long EstimatedInputTokens);
+    long EstimatedInputTokens,
+    bool HasImage);
 
 internal static partial class HostedAiProxyEndpoints
 {
     internal const string RequestIdHeader = "Ahaarly-Request-Id";
     internal const string PurposeHeader = "Ahaarly-Purpose";
     internal const int MaxTokensCap = 16_000;
+
+    /// <summary>HA-24a: recorded for a chat request with a photo, for the cost figures only. Never accepted from a client.</summary>
+    internal const string ChatPhotoPurpose = "chat_photo";
 
     internal static readonly IReadOnlySet<string> AllowedPurposes = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -218,7 +222,7 @@ internal static partial class HostedAiProxyEndpoints
         var estimatedHoldMicro = rateCard.EstimateHoldMicro(
             validated.Model, validated.EstimatedInputTokens, settings.OutputAllowanceTokens);
         var holdAttempt = await ledger.TryPlaceHoldAsync(
-            db, user.Id, clientRequestId, purpose, validated.Model,
+            db, user.Id, clientRequestId, RecordedPurpose(purpose, validated.HasImage), validated.Model,
             estimatedHoldMicro, rateCard, settings, cancellation);
 
         if (!holdAttempt.Succeeded)
@@ -546,6 +550,21 @@ internal static partial class HostedAiProxyEndpoints
         }
     }
 
+    private static string RecordedPurpose(string purpose, bool hasImage) =>
+        purpose == "chat" && hasImage ? ChatPhotoPurpose : purpose;
+
+    /// <summary>HA-24a: only whether a message carries an image block; nothing about the image is kept.</summary>
+    private static bool CarriesImage(JsonElement messages) =>
+        messages.EnumerateArray().Any(message => message.ValueKind == JsonValueKind.Object &&
+            message.TryGetProperty("content", out var content) && ContentHasImage(content));
+
+    private static bool ContentHasImage(JsonElement content) =>
+        content.ValueKind == JsonValueKind.Array && content.EnumerateArray().Any(block =>
+            block.ValueKind == JsonValueKind.Object &&
+            block.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String &&
+            (type.GetString() == "image" ||
+             type.GetString() == "tool_result" && block.TryGetProperty("content", out var nested) && ContentHasImage(nested)));
+
     internal static (ValidatedMessagesPayload? Payload, string? ErrorReason) ValidateRequestPayload(
         ReadOnlyMemory<byte> jsonBytes, string purpose, RateCardSnapshot rateCard)
     {
@@ -690,7 +709,7 @@ internal static partial class HostedAiProxyEndpoints
             }
 
             var estimatedInputTokens = EstimateInputTokens(root);
-            return (new ValidatedMessagesPayload(model, maxTokens, isStreaming, estimatedInputTokens), null);
+            return (new ValidatedMessagesPayload(model, maxTokens, isStreaming, estimatedInputTokens, CarriesImage(messagesEl)), null);
         }
     }
 

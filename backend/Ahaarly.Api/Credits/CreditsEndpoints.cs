@@ -439,8 +439,8 @@ internal static class CreditsEndpoints
             })
             .ToListAsync(cancellation);
 
-        var deepModels = rateCard.Models.Values
-            .Where(m => string.Equals(m.Tier, "deep", StringComparison.OrdinalIgnoreCase))
+        var fastModels = rateCard.Models.Values
+            .Where(m => string.Equals(m.Tier, "fast", StringComparison.OrdinalIgnoreCase))
             .Select(m => m.ModelId)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -456,12 +456,13 @@ internal static class CreditsEndpoints
             return count == 0 ? null : (long)Math.Round((double)total / count, MidpointRounding.AwayFromZero);
         }
 
+        // HA-24a: photos and typed meals can use the same model, so the recorded photo tells them apart. A chat on
+        // the deep model without one (an old row or a typed escalation) counts in neither.
         var typedMeal = WeightedAverageOrNull(grouped
-            .Where(r => r.Purpose == "chat" && !deepModels.Contains(r.Model))
+            .Where(r => r.Purpose == "chat" && fastModels.Contains(r.Model))
             .Select(r => (r.TotalMicro, r.Count)));
         var mealPhoto = WeightedAverageOrNull(grouped
-            .Where(r => (r.Purpose == "chat" && deepModels.Contains(r.Model)) ||
-                        r.Purpose is "chat_label_image" or "my_food_label_image")
+            .Where(r => r.Purpose is HostedAiProxyEndpoints.ChatPhotoPurpose or "chat_label_image" or "my_food_label_image")
             .Select(r => (r.TotalMicro, r.Count)));
         var barcodeSearch = WeightedAverageOrNull(grouped
             .Where(r => r.Purpose == "barcode_web_search")

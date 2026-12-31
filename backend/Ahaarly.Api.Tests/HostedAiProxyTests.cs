@@ -927,6 +927,66 @@ public sealed class HostedAiProxyTests
         }
     }
 
+    [Fact]
+    public async Task HA_24a_a_chat_with_a_photo_is_recorded_as_chat_photo_and_nothing_else_changes()
+    {
+        const string image = "UNIQUE_IMAGE_DATA_5512";
+        var (origin, transport, logs, bearer) = await CreateHarnessAsync();
+        await using var disposeOrigin = origin;
+        using var client = origin.Factory.CreateClient();
+        using (var scope = origin.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var ledger = scope.ServiceProvider.GetRequiredService<CreditsLedger>();
+            var userId = (await db.Users.SingleAsync()).Id;
+            await ledger.GrantCreditsAsync(db, userId, 20_000_000, 30, "voucher", "v-photo", null, null, "grant", default);
+        }
+
+        static string Body(string model, string content, string extra = "") =>
+            "{\"model\":\"" + model + "\",\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":" + content + "}]" + extra + "}";
+        const string photo = $$"""[{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"{{image}}"} },{"type":"text","text":"Lunch"}]""";
+        const string search = ""","tools":[{"type":"web_search_20250305","name":"web_search","max_uses":1}]""";
+        const string fast = "claude-haiku-5-5", deep = "claude-sonnet-5-5";
+        (string Label, string Body, string Purpose, string Recorded)[] accepted =
+        [
+            ("photo on fast", Body(fast, photo), "chat", "chat_photo"),
+            ("photo on deep", Body(deep, photo), "chat", "chat_photo"),
+            ("typed", Body(fast, "\"2 idlis\""), "chat", "chat"),
+            ("typed escalation", Body(deep, """[{"type":"text","text":"2 idlis"}]"""), "chat", "chat"),
+            ("replayed photo marker", Body(fast, """[{"type":"text","text":"[image: a photo was here]"}]"""), "chat", "chat"),
+            ("another purpose keeps its name", Body(fast, photo), "chat_label_image", "chat_label_image"),
+        ];
+        transport.Handler = (_, _) => Task.FromResult(new HostedUpstreamResponse
+        {
+            StatusCode = HttpStatusCode.OK,
+            ContentType = "application/json",
+            AnthropicRequestId = "req_photo",
+            BodyStream = new MemoryStream(Encoding.UTF8.GetBytes(
+                """{"id":"m","type":"message","model":"m","content":[],"usage":{"input_tokens":1000,"output_tokens":100}}""")),
+        });
+
+        foreach (var (label, body, purpose, recorded) in accepted)
+        {
+            var id = Guid.NewGuid();
+            using var response = await client.SendAsync(BuildProxyPost(bearer, body, id, purpose));
+            Assert.True(response.StatusCode == HttpStatusCode.OK, label);
+            Assert.True(transport.Received.TryDequeue(out _), label);
+            using var scope = origin.Factory.Services.CreateScope();
+            var row = await scope.ServiceProvider.GetRequiredService<CatalogDb>().HostedAiRequests.AsNoTracking()
+                .SingleAsync(r => r.ClientRequestId == id);
+            Assert.Equal((label, recorded, "completed"), (label, row.Purpose, row.Status));
+            Assert.DoesNotContain(image, JsonSerializer.Serialize(row), StringComparison.Ordinal);
+        }
+
+        // A photo message keeps the tool rules of chat, and the recorded name is the server's own.
+        using (var refused = await client.SendAsync(BuildProxyPost(bearer, Body(fast, photo, search), Guid.NewGuid())))
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        using (var refused = await client.SendAsync(BuildProxyPost(bearer, Body(fast, photo), Guid.NewGuid(), "chat_photo")))
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Empty(transport.Received);
+        Assert.All(logs.Messages, entry => Assert.DoesNotContain(image, entry, StringComparison.Ordinal));
+    }
+
     private sealed class HangingSseStream(
         string initialPayload,
         CancellationToken upstreamToken,

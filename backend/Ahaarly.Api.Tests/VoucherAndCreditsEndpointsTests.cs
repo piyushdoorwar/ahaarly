@@ -364,7 +364,7 @@ public sealed partial class VoucherAndCreditsEndpointsTests
                 {
                     UserId = userId,
                     ClientRequestId = Guid.NewGuid(),
-                    Purpose = "chat",
+                    Purpose = "chat_photo",
                     Model = "claude-sonnet-5-5",
                     Status = "completed",
                     RateCardVersion = 1,
@@ -402,5 +402,51 @@ public sealed partial class VoucherAndCreditsEndpointsTests
             r.GetProperty("requestId").GetGuid() == settledClientReqId &&
             r.GetProperty("anthropicRequestId").GetString() == "req_fixture_settled_01" &&
             r.GetProperty("chargedMicro").GetInt64() == 110_000L);
+    }
+
+    [Fact]
+    public async Task HA_24a_meal_photo_averages_recorded_photos_and_typed_meal_averages_chat_on_fast()
+    {
+        const string fast = "claude-haiku-5-5", deep = "claude-sonnet-5-5";
+        var (origin, issuer, clock) = await CreateHarnessAsync();
+        await using var disposeOrigin = origin;
+        using var authClient = origin.Factory.CreateClient();
+        var bearer = await origin.SignInAsync(authClient, issuer, "photo-costs", "photo-costs@example.com");
+        using var client = AuthenticatedClient(origin, bearer);
+
+        async Task Add(params (string Purpose, string Model, long Charged, int DaysAgo)[] rows)
+        {
+            using var scope = origin.Factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var userId = (await db.Users.SingleAsync()).Id;
+            db.HostedAiRequests.AddRange(rows.Select(row => new HostedAiRequest
+            {
+                UserId = userId,
+                ClientRequestId = Guid.NewGuid(),
+                Purpose = row.Purpose,
+                Model = row.Model,
+                Status = "completed",
+                RateCardVersion = 1,
+                ChargedMicro = row.Charged,
+                StartedAt = clock.Current.AddDays(-row.DaysAgo),
+            }));
+            await db.SaveChangesAsync();
+        }
+        async Task<JsonElement> Costs() =>
+            (await client.GetFromJsonAsync<JsonElement>("/api/credits")).GetProperty("approximateCosts");
+
+        // Old rows and a typed escalation on deep count in neither figure, so there is no photo figure yet.
+        await Add(("chat", fast, 1, 31), ("chat", fast, 100_000, 1), ("chat", deep, 900_000, 1));
+        var before = await Costs();
+        Assert.True(before.GetProperty("available").GetBoolean());
+        Assert.Equal(100_000L, before.GetProperty("typedMealMicro").GetInt64());
+        Assert.False(before.TryGetProperty("mealPhotoMicro", out _));
+
+        await Add(("chat_photo", fast, 200_000, 1), ("chat_photo", deep, 600_000, 1),
+            ("chat_label_image", fast, 300_000, 1), ("my_food_label_image", fast, 500_000, 1));
+        clock.Current = clock.Current.AddMinutes(11);
+        var after = await Costs();
+        Assert.Equal(100_000L, after.GetProperty("typedMealMicro").GetInt64());
+        Assert.Equal(400_000L, after.GetProperty("mealPhotoMicro").GetInt64());
     }
 }
