@@ -293,7 +293,7 @@ internal val scenarios = listOf(
         prepare = { makeHeavy() },
         action = { turn(HEAVY_MEAL) },
         more = { turn("For dinner I had a bowl of vegetable pulao and a cup of curd") },
-        happened = { calls -> calls.any { it.requestModel == SONNET } && calls.any { it.requestModel == HAIKU } }),
+        happened = { calls -> calls.any { it.effort == "high" } && calls.any { it.effort == "medium" } }),
     Scenario("S6", chat = true,
         action = { photos -> turn("I ate 40 g of this", photos.label(), ocrRead(CostData.UNCLEAR_LABEL)) },
         more = { photos -> turn("I ate 25 g more of this", photos.label(), ocrRead(CostData.UNCLEAR_LABEL)) }),

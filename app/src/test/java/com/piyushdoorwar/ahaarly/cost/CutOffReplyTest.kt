@@ -70,7 +70,8 @@ class CutOffReplyTest {
         val wrong = { count: Int -> proposal("""{"wrong":$count}""") }
         // One try dropped, then the same three rejected proposals as without it before the escalation (MR-05).
         world(cutOff, wrong(1), wrong(2), wrong(3), wrong(4), wrong(5)) { photoTurn("", photo()) }
-        assertEquals(listOf(HAIKU, HAIKU, HAIKU, HAIKU, SONNET, SONNET), sent.map { it.string("model") })
+        assertEquals(List(6) { HAIKU }, sent.map { it.string("model") })
+        assertEquals(List(4) { "medium" } + List(2) { "high" }, sent.map { it.getValue("output_config").jsonObject.string("effort") })
         sent.clear()
         world(cutOff, wrong(1), cutOff) { assertEquals(ReplyFailure.CUT_OFF, photoTurn("", photo())) }
         assertEquals(3, sent.size)

@@ -133,10 +133,19 @@ class PhotoTestRunFixtureTest {
         val (fast, deep) = rows()
         assertTrue(fast.getValue("failed").jsonPrimitive.boolean)
         assertTrue(deep.getValue("failed").jsonPrimitive.boolean)
-        // Fast stops where the app would escalate (MR-05): the deep model never helps it.
-        assertEquals("3", fast.getValue("requests").jsonPrimitive.content)
-        assertEquals(3, requests.count { it.string("model") == HAIKU })
-        assertEquals(requests.size - 3, deep.getValue("requests").jsonPrimitive.int)
+        // MR-13: fast has had its second try as well; the deep model never helps it.
+        assertEquals("5", fast.getValue("requests").jsonPrimitive.content)
+        assertEquals(5, requests.count { it.string("model") == HAIKU })
+        assertEquals(requests.size - 5, deep.getValue("requests").jsonPrimitive.int)
+    }
+
+    @Test fun `MR-11 MR-13 an answer that the second fast try gets right has not failed`() {
+        provider = { body, count -> 200 to if (count <= 3) rejected(body, count) else meal(body) }
+        run(models = listOf(HAIKU))
+        assertEquals("card", rows().single().string("ended"))
+        assertFalse(rows().single().getValue("failed").jsonPrimitive.boolean)
+        assertEquals("high", requests.last().getValue("output_config").jsonObject.string("effort"))
+        assertEquals(4, requests.size)
     }
 
     @Test fun `MR-11 a corrected answer has not failed`() {

@@ -13,7 +13,7 @@ import kotlinx.serialization.json.*
 /**
  * Spec 46: a loopback relay between the app's own Claude client and the upstream. The app builds
  * every request (CM-01); the relay only counts usage, holds the spend cap (CM-08), adds the cache
- * markers (CM-06) and, for S5, spoils a fast reply's tool input. Bodies stay in memory: nothing
+ * markers (CM-06) and, for S5, spoils a first try's tool input. Bodies stay in memory: nothing
  * here prints or writes a body, header, key or token (CM-02, CM-04).
  */
 class Upstream(
@@ -45,7 +45,7 @@ class Upstream(
 data class Call(
     val requestId: String?, val requestModel: String, val servedModel: String, val tokens: TokenCounts,
     val stopReason: String?, val elapsedMs: Long, val usd: BigDecimal?, val tools: List<String>,
-    var chargedMicro: Long? = null,
+    var chargedMicro: Long? = null, val effort: String? = null,
 )
 
 enum class Marker { NONE, INSTRUCTIONS, PROFILE }
@@ -67,7 +67,7 @@ class CostMeter(
 
     var marker = Marker.NONE
     var markerText = ""
-    /** S5: spoil the tool input of fast replies until the app escalates (MR-05). */
+    /** S5: spoil the tool input of replies until the app makes its second try, at high effort (MR-05, MR-13). */
     var forceRejections = false
     var spent: BigDecimal = BigDecimal.ZERO
         private set
@@ -141,10 +141,11 @@ class CostMeter(
         val requestModel = body["model"]!!.jsonPrimitive.content
         val requestId = exchange.requestHeaders.getFirst("Ahaarly-Request-Id")
         val call = read(text, requestId, requestModel, elapsed)
+            .copy(effort = (body["output_config"] as? JsonObject)?.string("effort"))
         calls += call
         val usd = call.usd
         if (usd == null) stopped = "cost_unknown" else spent += usd
-        if (forceRejections && requestModel == HAIKU && call.tools.isNotEmpty()) text = spoil(text)
+        if (forceRejections && call.effort != "high" && call.tools.isNotEmpty()) text = spoil(text)
         reply(exchange, status, connection.contentType ?: "text/event-stream", text.encodeToByteArray())
     }
 

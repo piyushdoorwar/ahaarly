@@ -22,10 +22,22 @@ class ModelRoutingTest {
     }
 
     @Test
-    fun `MR-05 escalation goes deep even without photos`() {
-        val route = ModelRouting.chat(newPhotos = false, escalation = true)
-        assertEquals(ModelTier.DEEP, route.tier)
-        assertEquals(RouteReason.ESCALATION, route.reason)
+    fun `MR-13 an escalation is the fast model at high effort for typed and photo messages`() {
+        val second = Route("claude-haiku-5-5", "high", ModelTier.FAST, RouteReason.ESCALATION)
+        for (photos in listOf(true, false)) assertEquals(second, ModelRouting.chat(newPhotos = photos, escalation = true))
+    }
+
+    @Test
+    fun `MR-13 no route the app ships names the deep model`() {
+        val chats = listOf(true, false).flatMap { photos -> listOf(true, false).flatMap { escalation ->
+            PhotoKind.entries.map { ModelRouting.chat(photos, escalation, it) } } }
+        val routes = chats + chats.map { ModelRouting.requestedLabel(it) } + ModelRouting.title()
+        routes.forEach { assertEquals(ModelRouting.FAST_FALLBACK, it.model); assertEquals(ModelTier.FAST, it.tier) }
+        // Nothing else in the app builds a route or picks the deep model for itself.
+        val named = java.io.File("src/main/java").walk().filter { it.extension == "kt" && it.name != "ModelRouting.kt" }
+            .filter { file -> file.readText().let { "DEEP_FALLBACK" in it || "ModelTier.DEEP" in it || Regex("\\bRoute\\(").containsMatchIn(it) } }
+            .map { it.name }.toList()
+        assertEquals(emptyList<String>(), named)
     }
 
     @Test
@@ -78,9 +90,9 @@ class ModelRoutingTest {
             assertEquals(RouteReason.TEXT, ModelRouting.chat(newPhotos = false, photos = photos).reason)
             assertEquals(fast, ModelRouting.chat(newPhotos = false, photos = photos).tier)
             val escalated = ModelRouting.chat(newPhotos = true, escalation = true, kind = PhotoKind.MEAL, photos = photos)
-            assertEquals(Route("claude-sonnet-5-5", "medium", deep, RouteReason.ESCALATION), escalated)
-            // MR-05: after an escalation a label photo cannot take the message back to fast.
-            assertEquals(deep, ModelRouting.requestedLabel(escalated, photos).tier)
+            assertEquals(Route("claude-haiku-5-5", "high", fast, RouteReason.ESCALATION), escalated)
+            // MR-05, MR-13: a label photo asked for on the second try stays part of it.
+            assertEquals(escalated, ModelRouting.requestedLabel(escalated, photos))
         }
     }
 
@@ -93,6 +105,10 @@ class ModelRoutingTest {
         val last = budget.reject(ModelRouting.chat(newPhotos = false, escalation = true))
         assertFalse(last.escalate)
         assertTrue(last.stop)
+        assertTrue(budget.reject(photo).fail)
+        // MR-13: also once when the route after the second try no longer says that it was one.
+        val lost = SkillLimits.CorrectionBudget()
+        assertEquals(listOf(false, false, true, false), (1..4).map { lost.reject(photo).escalate })
         val onDeep = ModelRouting.chat(newPhotos = true, photos = PhotoRouting(mealOnFast = false, labelOnFast = false))
         val deep = SkillLimits.CorrectionBudget()
         repeat(4) { assertFalse(deep.reject(onDeep).escalate) }

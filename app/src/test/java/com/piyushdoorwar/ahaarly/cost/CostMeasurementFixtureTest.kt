@@ -144,9 +144,10 @@ class CostMeasurementFixtureTest {
         assertEquals(setOf("quick entry", "label read by rules", "barcode in My Foods", "barcode in the catalog"),
             report.zeroCreditActions.keys)
         assertEquals(28, report.blocks.size)
-        // MR-05: the forced rejections take S5 from the fast model to the deep one.
+        // MR-05, MR-13: the forced rejections take S5 to its second try, which is on the fast model too.
         assertTrue(report.figures.any { it.scenario == "S5" })
-        assertTrue(File(out, "runs.jsonl").readLines().filter { "\"S5\"" in it }.all { "$HAIKU+$SONNET" in it })
+        assertTrue(File(out, "runs.jsonl").readLines().filter { "\"S5\"" in it }.all { "\"$HAIKU\"" in it })
+        assertTrue(File(out, "runs.jsonl").readLines().none { SONNET in it })
     }
 
     @Test fun `CM-04 a fixture run's output holds only counts`() {

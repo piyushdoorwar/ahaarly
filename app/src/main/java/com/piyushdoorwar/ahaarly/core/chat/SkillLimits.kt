@@ -39,6 +39,8 @@ object SkillLimits {
     internal class CorrectionBudget {
         private var failures = 0
         private var stopSent = false
+        /** MR-05, MR-13: the second try is on the same model, so the message remembers that it had it. */
+        private var escalated = false
         // Only turn-local, deterministic validation failures qualify. Never store these
         // arguments in diagnostics or persist them as learning evidence.
         private val rejectedInputs = mutableSetOf<List<JsonArray>>()
@@ -61,8 +63,10 @@ object SkillLimits {
                 stopSent = true
                 return Decision(fail = false, stop = true)
             }
-            val escalate = failures > MAX_CORRECTIONS && route.tier == ModelTier.FAST
-            val allowed = MAX_CORRECTIONS + if (escalate || route.reason == RouteReason.ESCALATION) 1 else 0
+            val escalate = failures > MAX_CORRECTIONS && !escalated && route.tier == ModelTier.FAST &&
+                route.reason != RouteReason.ESCALATION
+            if (escalate || route.reason == RouteReason.ESCALATION) escalated = true
+            val allowed = MAX_CORRECTIONS + if (escalated) 1 else 0
             stopSent = failures > allowed
             return Decision(false, escalate, stopSent)
         }

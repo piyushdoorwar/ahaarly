@@ -1969,7 +1969,7 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
 }
 function addUsage(feature) {
   ui.usageCleared = false;
-  // MR-03, MR-10: photo turns use the fast tier too; only an escalation (MR-05) uses the deep one.
+  // MR-13: every turn, photos and second tries included, uses the fast tier.
   const model = "Claude Haiku 5.5";
   state.calls.unshift({ id: nextId(), feature, input: 832, output: 247, write: 120, read: state.calls.length ? 512 : 0, date: V.today, time: "14:" + String(20 + state.calls.length % 35), model });
 }

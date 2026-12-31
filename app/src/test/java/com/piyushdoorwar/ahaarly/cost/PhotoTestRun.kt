@@ -198,7 +198,7 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
     /** What the app got for one message; null when the network, the provider or the cap ended it, not the model. */
     private class Sent(val calls: List<Call>, val ended: Ended, val completed: Boolean)
 
-    /** [model] is the one that may answer: for fast, wanting deep is an escalation (MR-05), so fast has failed. */
+    /** [model] is the only one that may answer. Its second try (MR-13) runs as in the app; asked for directly, deep has none. */
     private suspend fun send(meter: CostMeter, world: World, model: String, message: suspend () -> String?): Sent? {
         meter.begin()
         meter.onlyModel = model

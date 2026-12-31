@@ -26,6 +26,10 @@ class PhotoRoutingEscalationTest {
     private fun JsonObject.model() = string("model")
     private fun JsonObject.images() = Regex("\"type\":\"image\"").findAll(getValue("messages").toString()).count()
 
+    private fun JsonObject.effort() = getValue("output_config").jsonObject.string("effort")
+    /** MR-13: three first tries, then one second try with its last correction. */
+    private val second = List(3) { HAIKU to "medium" } + List(2) { HAIKU to "high" }
+
     /** Sends one photo message; every answer is [answer]. Returns the requests and the logged reasons. */
     private fun send(
         routing: PhotoRouting, text: String, answer: (JsonObject, Int) -> String,
@@ -47,9 +51,31 @@ class PhotoRoutingEscalationTest {
 
     @Test fun `MR-12 a photo message on fast escalates once with its photo`() {
         val (requests, reasons) = send(PhotoRouting(mealOnFast = true, labelOnFast = false), "", rejected)
-        assertEquals(listOf(HAIKU, HAIKU, HAIKU, SONNET, SONNET), requests.map { it.model() })
+        assertEquals(second, requests.map { it.model() to it.effort() })
         assertTrue(requests.all { it.images() == 1 })
         assertEquals(listOf("photo", "photo", "photo", "escalation", "escalation"), reasons)
+    }
+
+    @Test fun `MR-13 a typed message gets one second try on fast at high effort`() = runBlocking {
+        val sent = mutableListOf<JsonObject>()
+        CostMeter(null, table, canned = { body -> sent += body; rejected(body, sent.size) }).use { meter ->
+            World(context, meter, heavy = false).use { world ->
+                try { world.turn("Two invented rotis") } catch (_: ScenarioFailed) { }
+                assertEquals(second, sent.map { it.model() to it.effort() })
+                assertEquals(listOf("text", "text", "text", "escalation", "escalation"), world.usageReasons())
+            }
+        }
+    }
+
+    @Test fun `MR-13 a label photo asked for on the second try does not start another`() {
+        val ask = { body: JsonObject, count: Int ->
+            if (count == 4) CostFixtures.toolReply(body.model()!!, "request_label_photo", """{"reason":"columns unclear"}""")
+            else rejected(body, count)
+        }
+        val (requests, reasons) = send(PhotoRouting.SHIPPED, CostData.UNCLEAR_LABEL, ask)
+        assertEquals(List(3) { "medium" } + List(3) { "high" }, requests.map { it.effort() })
+        assertEquals(listOf(0, 0, 0, 0, 1, 1), requests.map { it.images() })
+        assertEquals(List(3) { "text" } + List(3) { "escalation" }, reasons)
     }
 
     @Test fun `MR-12 the first model of a photo message in the day chat for each result`() {
@@ -79,7 +105,7 @@ class PhotoRoutingEscalationTest {
     @Test fun `MR-10 the shipped day chat sends any photo to fast and escalates once`() {
         for (text in listOf("", "Invented pack front")) {
             val (requests, reasons) = send(PhotoRouting.SHIPPED, text, rejected)
-            assertEquals(listOf(HAIKU, HAIKU, HAIKU, SONNET, SONNET), requests.map { it.model() })
+            assertEquals(second, requests.map { it.model() to it.effort() })
             assertEquals(listOf("photo", "photo", "photo", "escalation", "escalation"), reasons)
         }
     }

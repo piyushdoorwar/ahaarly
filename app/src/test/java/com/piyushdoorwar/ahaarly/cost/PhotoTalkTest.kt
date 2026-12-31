@@ -174,7 +174,7 @@ class PhotoTalkTest {
         noWords()
     }
 
-    @Test fun `MR-11 a dropped follow-up is sent once more and an escalation counts as rejected`() {
+    @Test fun `MR-11 a dropped follow-up is sent once more and a failed second try counts as rejected`() {
         answers = listOf(asks, dropped, meal)
         run(Operator("mine"))
         assertEquals(3, requests.size)
