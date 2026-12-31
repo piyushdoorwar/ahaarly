@@ -54,7 +54,7 @@ Status: Built (HC-21..22 settling a difference and busy Health Connect built 202
   table; it is never silently clamped. *(test)*
 - HC-12 Nothing is written to Health Connect without the review step (CF-11): I see a table
   of exactly what will be written, changed or deleted, and approve it. For a food chosen with
-  Select food, its proposal card is that review step (CF-20, approved 2026-12-31, not built). One
+  Select food, its proposal card is that review step (CF-20, approved and built 2026-12-31, phone check pending). One
   exception (approved and built 2026-12-29): my own **Remove** on a single food in the Food log, where the Undo
   wait of FL-19 takes the place of the review.
 

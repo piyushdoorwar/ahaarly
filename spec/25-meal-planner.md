@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, not built). Preferences (MP-01..04), the digest, validator and easing-back guide
+Status: Approved. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, built 2026-12-31, phone check pending). Preferences (MP-01..04), the digest, validator and easing-back guide
 (MP-10..13, MP-21, MP-30..32), remembering a change (MP-35, MP-36) and the Meal plan tab
 (MP-60..79, approved 2026-12-17 and 2026-12-18) are live in the spec; the chat-card design
 is archived (see below). CI, live Claude and device acceptance are pending, with the

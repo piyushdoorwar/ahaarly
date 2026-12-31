@@ -166,7 +166,7 @@ Read on 2026-12-22.
   2. The review table (CF-11, and CF-12 for edits), food and drink rows, before Save.
   3. The saved food's detail page in My Foods, and the food editor of a saved food or draft.
   4. The card of a food chosen with Select food, which is saved without the review table
-     (CF-24, approved 2026-12-31, not built).
+     (CF-24, approved and built 2026-12-31, phone check pending).
   Nowhere else in this version: not any other chat proposal card, Food log, Dashboard, catalog
   search list or meal plan (the plan keeps its own rule, MP-21).
   **Default:** every other chat proposal reaches Health Connect only through the review table,

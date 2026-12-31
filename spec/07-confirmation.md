@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved (CF-20..CF-26 saved food saved from its card approved 2026-12-31, not built; CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
+Status: Approved (CF-20..CF-26 saved food saved from its card approved and built 2026-12-31, phone check pending; CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. *(Row layout replaced by [48](48-design-consistency.md) DX-20, built 2026-12-29.)* Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
@@ -109,7 +109,7 @@ CF-02/10 / LK-27 food entry editor slice: Apply and Review and save now expose t
 
 CF-11 / LK-24/26/27 final review slice: Android exposes a shared Save blocker with accessible disabled-state text for pending, stale, invalid and empty review states. Preview uses the same gate at rendering and dispatch, highlights invalid nutrient cells, locks repeated actions during local persistence, preserves the review on browser storage failure and reports local save separately from simulated sync. Regression tests added; CI and actual device/browser acceptance pending. Existing Health Connect and local transaction contracts remain unchanged.
 
-## Saved food saved from its card (CF-20..CF-26, approved 2026-12-31; not built)
+## Saved food saved from its card (CF-20..CF-26, approved and built 2026-12-31, phone check pending)
 
 *(Operator request: logging one saved food takes six taps: +, Select food, the food, Add to
 chat, Review and save, Save. It becomes four: +, Select food, the food, Save. Defaults are
