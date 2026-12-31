@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (DH-51 drink undo built 2026-12-26 in the app and preview, phone check pending; DH-52 number entry approved 2026-12-25, built 2026-12-27; DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-05a whole-day step reads approved 2026-12-31, not built; DH-51 drink undo built 2026-12-26 in the app and preview, phone check pending; DH-52 number entry approved 2026-12-25, built 2026-12-27; DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -38,11 +38,25 @@ against my own targets today and how those same measures changed over the past s
   target. With no eligible days, leave the count and mean unavailable as applicable. Today is
   visible in the chart and excluded from those calculations until the food day ends. Nutrition
   and hydration averages describe amounts logged. A day with a log can still be incomplete.
-- DH-05 Use the existing 04:00-to-04:00 local food day (DC-03) across all three groups. Group
-  locally logged entries by saved food date and query steps with that day's bounds in the
-  phone's current time zone, through the current time for today. Refresh the view after saves,
+- DH-05 Use the midnight-to-midnight local food day (DC-03, amended 2026-12-31) across all three groups. Group
+  locally logged entries by saved food date and query steps for the whole of that day in the
+  phone's current time zone (DH-05a). Refresh the view after saves,
   on return to the foreground, and when the food day or time zone changes. Navigating across
   time zones preserves the saved dates of local entries.
+
+- DH-05a **Steps are read for the whole day** (2026-12-31, not built). Every step and active
+  calorie read (Dashboard, refresh, the calorie goal, Claude's summaries) asks Health Connect for
+  local 00:00 to the next local 00:00, also for today: never from 04:00 and never only up to the
+  current time. *(Why: some apps save a day's steps as one record from 00:00 to 23:59; a
+  community report from about 2024 says Samsung Health does. Health Connect counts only the share
+  of a record inside the time asked for, so 8,000 such steps read at 18:00 from 04:00 came out as
+  about 4,667.)* Ahaarly shows Health Connect's own total and does not add up apps, choose a
+  source or scale the number. A count can still differ from another app's when Health Connect has
+  not received its latest steps, ranks another source higher, or has that source removed from its
+  list. *(test: the bounds for today and a past day, and on a DST change; a 00:00 to 23:59 record
+  counts in full at any hour)* *(device: with Samsung Health connected, today's steps equal
+  Health Connect's own total for the day at two different hours)* Terms impact: none.
+  Architecture impact (ARCH-01): none.
 
 ## Sources and targets
 
@@ -123,8 +137,8 @@ against my own targets today and how those same measures changed over the past s
   View drinks). Keep the existing source-state icon before it. Refresh is enabled when
   step reading is connected (including a recoverable read failure), disabled while
   checking/refreshing or disconnected. On tap immediately show in-place progress and
-  read only Health Connect's aggregate steps for the current food day (04:00 through
-  the current instant, current zone; DH-05). Do not request nutrition, hydration, AI or
+  read only Health Connect's aggregate steps for the whole current food day (current
+  zone; DH-05a). Do not request nutrition, hydration, AI or
   Health Connect writes. Preserve the last displayed count during a same-day refresh,
   update it and its target meter as soon as the read completes, and preserve previous
   days' step values. A successful empty result is no data, not zero. Recheck availability,
@@ -245,8 +259,8 @@ against my own targets today and how those same measures changed over the past s
   no card ends in blank space, the fiber tile has no "Logged" label, and the Hydration card
   has no plain-water line. Revoke a permission in Health Connect, return to the app, and
   check only that card's message changes.
-- For DH-04 to DH-06 *(test)*, log 500 mL water and 200 mL black coffee at 03:59, another drink at
-  04:00, and a zero-calorie food entry. Verify day assignment and distinguish a measured zero,
+- For DH-04 to DH-06 *(test)*, log 500 mL water and 200 mL black coffee at 23:59, another drink at
+  00:00, and a zero-calorie food entry. Verify day assignment and distinguish a measured zero,
   an empty day, a partial day, pending deletion, and a local save awaiting sync. Verify the
   seven dates, the completed-day denominator and the goal achievement count with gaps.
 - For DH-07, grant dashboard step access without turning on Claude sharing. Read steps with two
@@ -372,7 +386,7 @@ service, no account data leaves the phone. Meal reminders stay out of scope (MP-
 - DH-29 **Window and interval.** The user sets a window (default **08:00 to 22:00**, local
   clock, the start before the end and at least one hour wide) and an interval of **1, 2 or 3
   hours** (default **2**). The window follows the phone's clock and time zone, not the
-  04:00 food day (DC-03). *(test)*
+  food day (DC-03). *(test)*
 - DH-30 **When a reminder is posted.** At each check, a reminder is posted only when all of
   these hold: the switch is On and the permission is granted; the app is set up (onboarding
   finished); now is inside the window; no drink counted by DH-11 has a consumed instant

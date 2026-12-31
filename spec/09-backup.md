@@ -211,7 +211,7 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
     so a food name can never run as a formula.
   It works offline, cannot be imported back (the sheet says so) and changes nothing. *(test:
   columns match the catalog; unknown against zero; the formula rule; commas, quotes and line
-  breaks in names; the three ranges on the 04:00 day)*
+  breaks in names; the three ranges on the DC-03 day)*
 - BK-30 **A way back before replacing** (approved 2026-12-25, built 2026-12-26). The question before a file or
   Drive restore replaces local data (BK-05, BK-23) gains **Export current data first**, which
   writes the ordinary backup file (BK-01) and returns to the question with its counts kept. It is

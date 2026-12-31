@@ -126,7 +126,7 @@ unsafe level."
   credit, for every goal, so an active person at the floor still sees their activity credited
   and the final number can never be below the floor. *(test)*
 - CG-06 **Daily activity value (one source per day, no double counting).** For each of the 7
-  completed food days before today (DC-03 04:00 bounds, the phone's current zone, as DH-05):
+  completed food days before today (DC-03, the phone's current zone, whole days as DH-05a):
   if Health Connect's aggregate active calories for that day is above 0, use it; otherwise, if
   the aggregate step count is above 0, use `steps × weight ÷ 3,000` with today's weight (CG-02);
   otherwise the day has **no data**. Active calories and steps are never added together, because
@@ -183,7 +183,7 @@ Missing data examples *(test)*:
 ## When it is worked out and how it stays steady
 
 - CG-09 **Once per food day.** Today's goal is worked out the first time the app is in the
-  foreground after the food day starts (04:00) and is stored in target history (DH-09) for that
+  foreground after the food day starts (00:00, DC-03) and is stored in target history (DH-09) for that
   date. It does not change later that day when new steps, active calories or weight records
   arrive; those count from the next food day. It changes the same day only when the user saves
   a change to an input (birth year, sex, goal, Profile weight or height) or the mode (CG-11),

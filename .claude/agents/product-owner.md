@@ -16,7 +16,7 @@ For each feature:
    what users expect or complain about. Cite official sources for any formula, platform
    behaviour or limit. Do not use figures from memory.
 3. **Gaps and edge cases from the user's side.** Missing or partial data, first use, old
-   days and history, units, time zones and the 04:00 food day, offline, permissions refused
+   days and history, units, time zones and the midnight food day (new chat at 04:00), offline, permissions refused
    or revoked, large text and TalkBack, extreme values, changing a setting mid-day, backup
    and restore, what is sent to Claude, safety limits.
 4. **Write the spec.** New requirement IDs in the right file, each with acceptance criteria;

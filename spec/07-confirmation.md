@@ -166,10 +166,10 @@ marked **Default**.)*
   bands as the chat starters, EC-01). It is shown on the food's line as any meal is ("1 bowl ·
   Lunch"), with no extra text or question, and I change it in the row editor. Once the card
   exists its meal changes only when I change it: not as time passes, on reopening the app, or
-  when I edit the entry's time. In an earlier day's chat the meal stays Other at 12:00 (DC-13),
+  when I edit the entry's time. In an earlier day's chat (DC-03a) the meal stays Other at 12:00 (DC-13),
   because the current time says nothing about that meal (**Default**). Cards and entries made
   before this change keep their meal. Worked out on the phone. *(test: each boundary minute,
-  02:00 in today's food day is Dinner, an earlier day, a card left open into the next band)*
+  02:00 is Dinner on the new date, an earlier day, a card left open into the next band)*
 - CF-20..CF-26 Terms impact: no wording change. Terms section 6 says Ahaarly shows every proposed
   entry for review before anything is saved and that I decide what is saved; the card with its
   own Save does this. Confirm at the TM-05 review. Architecture impact (ARCH-01): none; no new

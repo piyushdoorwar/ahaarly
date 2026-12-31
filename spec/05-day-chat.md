@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly built 2026-12-29, phone check pending; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
+Status: Approved (DC-03..DC-03b midnight days approved 2026-12-31, not built; DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly built 2026-12-29, phone check pending; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
 
 ## Date
 
@@ -10,12 +10,34 @@ Status: Approved (DC-18 delete a photo built 2026-12-29, phone check pending; DC
   Settings gear left the chat header with the bottom tabs, 2026-12-17. Another day opens
   from the chat menu, MN-02 and MN-05.)*
 - DC-02 Future dates cannot be selected.
-- DC-03 A day runs from 04:00 to 04:00 local time in the phone's current zone. Between
-  00:00 and 03:59, "Today" is still the previous calendar date: the app opens on it, and
-  food logged then belongs to it. The entry's `eaten_at` (and the Health Connect record
-  time) is the real clock time; only the `date` it is filed under follows the cut-off.
-  The 04:00 cut-off is a constant, not a setting. *(test: 23:59, 00:00, 03:59, 04:00, and
-  a DST change night)*
+- DC-03 **A day is the calendar day** (amended 2026-12-31; not built; it was 04:00 to 04:00). A food
+  day runs from 00:00 to 24:00 local time in the phone's current zone. Wherever a spec says "food
+  day", "today", "yesterday" or a date for food, drinks, totals, goals, steps, activity, the meal
+  plan, the Food log, the Dashboard, usage or exports, it means this day. An entry is filed under
+  the local date of its own clock time, which is also its Health Connect time. *(test: 23:59,
+  00:00, 03:59, 04:00, and a DST change night)*
+- DC-03a **Only the new chat waits until 04:00** (2026-12-31, not built). Today's default chat
+  starts at 04:00, so a late evening stays in one conversation. Between 00:00 and 03:59 the app
+  opens on the chat that started the day before, and that is the current chat.
+  - Food and drinks added there with no date are filed under the new date, at the current time.
+  - Its header reads "Today" with the current date, and its totals line shows that date, so it
+    starts again at 00:00 like the Dashboard (**Default**).
+  - From 04:00 it is an earlier day's chat: its header shows the date it started on, and food
+    added with no date is filed under that date (DC-13).
+  04:00 is a constant, not a setting. *(test: opening at 23:59, 00:00, 03:59 and 04:00; an entry
+  at 01:00 is on the new date in the Food log and Dashboard and its message stays in the earlier
+  chat; the header and totals at each time)*
+- DC-03b **Earlier late-night entries move to their own date** (**Default**, 2026-12-31, not built).
+  On the first start after the update, saved food and drink entries timed 00:00 to 03:59, which
+  the old rule filed under the day before, are filed under the local date of their stored time
+  and offset. It runs once, on the phone, in one transaction; a failure changes nothing and is
+  tried again at the next start. Times, values, chats, saved targets and Health Connect are
+  unchanged and nothing is written to Health Connect. Restoring a backup made under the old rule
+  does the same. *(test: 00:00, 03:59 and 04:00; a linked drink; another time zone; run twice; an
+  old and a new backup)*
+- DC-03..DC-03b Terms impact: none. Architecture impact (ARCH-01): none; no new store, service or
+  data flow. Claude's instructions name the 04:00 boundary and must change with the build, with
+  the live check (CL-05f). The website's "A day runs from 4 am to 4 am" changes in the same release.
 - DC-04 Under the date, a quiet totals line: kcal and P/C/F for confirmed + synced entries.
   Its look is [14](14-chat-interaction.md) TS-01.
 
@@ -139,7 +161,7 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
 
 ## Default time for an entry
 
-- DC-13 If Claude or I give a time, use it; a time between 00:00 and 03:59 means the early
-  hours after that day's date (DC-03). Otherwise for today: now. For a past date:
+- DC-13 If Claude or I give a time, use it; it is the clock time on that
+  date, so 01:00 on 8 Dec is early on 8 Dec (amended 2026-12-31, DC-03). Otherwise for today: now. For a past date:
   breakfast 08:30, lunch 13:30, snack 17:00, dinner 20:30, unknown 12:00, local time.
   *(test)*

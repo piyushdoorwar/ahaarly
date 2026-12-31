@@ -96,7 +96,7 @@ section, validator, and tests.
 - SK-09 Dates in a call are resolved by the app. Claude passes a food date as
   `YYYY-MM-DD` computed from the turn's date line (CL-02), or `null` for the current food
   day. Relative words ("yesterday", "last night") are resolved against the time the
-  message was sent and the 04:00 boundary (spec 14). A date after today's food day is
+  message was sent and calendar days (DC-03; spec 14). A date after today's food day is
   rejected.
 
 ## SK-A Log food

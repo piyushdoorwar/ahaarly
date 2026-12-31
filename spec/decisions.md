@@ -4034,3 +4034,21 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Rejected: learning it from when I usually eat the food (tea is had at any time, and a new food
   has no history).
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: days are midnight to midnight; only the new chat waits until 04:00 (DC-03..DC-03b, DH-05a)
+
+- Operator reported fewer steps in Ahaarly than in Google Fit, Google Health and Samsung Health,
+  and had meant 04:00 for the new chat only. Decided: midnight to midnight for everything else.
+  This replaces "Day cut-off at 04:00" (2026-12-06, Q-05).
+- Accepted effect: food logged at 01:00 counts on the new date, though its message is in the
+  chat of the day before.
+- Fault found: steps were read from 04:00 to now. Health Connect's source
+  (`ValueColumnAggregationData`, AOSP main, read 2026-12-31) counts a record that is partly
+  outside the range by its share of time. A record for the whole day therefore came out low
+  until the day ended, and never complete. Midnight alone does not fix it; the read must also
+  run to the end of the day. Whether the operator's phone has such records is not yet checked.
+- Product owner defaults the operator can overrule: older 00:00 to 03:59 entries move to their own
+  date; the current chat's header and totals follow the new date from 00:00.
+- Rejected: midnight for steps only (two kinds of day on one Dashboard); choosing or adding up
+  step sources ourselves (double counting, and it would disagree with Health Connect).
+- Terms impact: none. Architecture impact (ARCH-01): none.

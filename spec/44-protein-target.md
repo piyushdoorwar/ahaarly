@@ -159,7 +159,7 @@ year in Personal information."
 ## When it is worked out
 
 - PT-11 **Once per food day**, under the rules of CG-09, CG-09a and CG-09b: worked out the
-  first time the app is in the foreground after 04:00, stored in target history, unchanged by
+  first time the app is in the foreground after 00:00 (DC-03), stored in target history, unchanged by
   new readings that day, changed at once by a saved edit (birth year, goal, weight, height,
   strength answer, or the protein mode), worked out once more after a read that failed is
   recovered, and never recomputed for past days. If the activity read failed, that attempt

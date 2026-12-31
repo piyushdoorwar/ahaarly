@@ -201,7 +201,7 @@ read from this machine; see PI-26 and the operator checklist.
      gives no lifetime); the old provider stays in use until the new one is ready;
   7. otherwise `Wait`.
   Every prepare attempt, whatever its result, counts toward rule 2 and sets the time of the
-  last attempt. The day count resets at midnight IST (the calendar day, not the 04:00 food
+  last attempt. The day count resets at midnight IST (the calendar day, not the phone's food
   day). *(test: one case per rule, including: 4.9 s after the 1st transient failure `Wait`
   and 5 s `Prepare`; 10 s after the 2nd; 20 s after the 3rd; after the 4th `Wait` at any
   later time; a transient retry at 5 s is allowed although less than 60 s have passed; the

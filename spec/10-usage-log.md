@@ -42,7 +42,7 @@ Status: Approved (UL-09 plain usage approved 2026-12-18; UL-07 implemented, UL-0
      and the balance, as "4 AI requests · Balance 82 credits". When some requests have not
      settled yet, a second muted line says "1 request is still being counted."
   3. "Credits per day" (per hour for Today): one-colour bars of settled credits on the
-     04:00 food-day boundary, peak labelled, tap a bar to read it ("Mon 14 Dec · 1.20
+     food day (midnight to midnight, DC-03), peak labelled, tap a bar to read it ("Mon 14 Dec · 1.20
      credits"). Unsettled requests add nothing to the bars.
   4. "Where credits went", always open: a thin segmented bar and four rows, each with a
      swatch, the feature, its credits and its share. The features group the purposes:

@@ -44,8 +44,8 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   the existing food logs, saved foods, and reviews associated with earlier conversations.
 - Food entries carry their own date and time. A new food gets the current local
   food day unless I specify a date or the current exchange establishes one. The
-  existing 04:00 cutoff determines the food day. Relative dates such as “yesterday”
-  use the time I sent the message, so a retry across the cutoff keeps its meaning.
+  food day is the calendar day (DC-03). Relative dates such as “yesterday”
+  use the time I sent the message, so a retry across midnight keeps its meaning.
   Follow-up questions and answers keep the date of the food being discussed.
 - “I had this yesterday” can create a proposal dated yesterday in the current
   chat using the text or photo already shared. Different entries in a proposal can
@@ -493,7 +493,7 @@ review steps.
 
 | Request | Behavior |
 |---|---|
-| “Show me yesterday” | Show yesterday's logged entries using Ahaarly's 04:00 day boundary. The current conversation stays active. |
+| “Show me yesterday” | Show yesterday's logged entries using the calendar day (DC-03). The current conversation stays active. |
 | “Log this for yesterday” | Show the usual editable nutrition proposal in the current chat with yesterday as the food date. Confirm it through the normal logging review. |
 | “Actually it was 2 rotis” or “Move that chai to yesterday” | Show the proposal card in edit mode: an **Editing** strip and the logged values beside the new ones. Saving through the review updates the same entry in the log and in Health Connect, never a second copy ([22](22-assistant-skills.md), SK-50 to SK-58). |
 | “Remove this from Health Connect” | Show a confirmation modal with the identified Ahaarly entry, its date, and where it will be removed. The existing review removes it from Health Connect and the day log after I confirm. |
@@ -536,7 +536,7 @@ labels and what they do are fixed app strings, never written by Claude.
   into fresh proposal IDs; never copy sync IDs or edit targets. A copied food with no linked
   fluid, whose saved food now counts in hydration, gets one by DH-38. If an original is no
   longer logged, ask the user to choose again. For an older open food day use the
-  current local clock time on that food day, respecting the 04:00 boundary. Change
+  current local clock time on that food day (DC-13). Change
   prefixes include the selected entry reference as visible draft context so older
   cards do not accidentally target the latest unrelated entry. *(test)*
 - FU-04a Display copied provenance with a 14dp copy icon and muted labelMedium text,
@@ -678,7 +678,7 @@ instant, free answer for plain entries (HA-10).
   Claude call was made (QE-01..QE-07).
 
 - Upgrade a database containing existing threads, photos, and Health Connect entries.
-  Verify history search, continuing an old chat, today's default at the 04:00 rollover,
+  Verify history search, continuing an old chat, today's default chat at the 04:00 rollover (DC-03a),
   and a mixed-date proposal in the same conversation.
 - Check a long streamed Markdown reply and a connection interruption. Retry the same
   turn and verify one completed reply, preserved formatting after reopen, and copy.
