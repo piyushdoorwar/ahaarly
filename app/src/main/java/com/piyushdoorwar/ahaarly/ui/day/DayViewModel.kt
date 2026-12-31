@@ -33,11 +33,12 @@ import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
-import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.data.db.isDrinkTurnReply
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.isCopiedReply
+import com.piyushdoorwar.ahaarly.data.db.isSelectFoodReply
+import com.piyushdoorwar.ahaarly.data.db.savedFoodEntry
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
 import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
@@ -532,15 +533,23 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    /** MP-73: Select food posts a local chat turn; the proposal card is the review. */
-    internal fun addChosenFood(row: FoodEntry, onSaved: () -> Unit) {
+    /** CF-20: Select food posts a local chat turn; its card is the review and has its own Save. */
+    internal fun chooseFood(ref: FoodReference, chosenAt: ZonedDateTime) {
         val chat = _selected.value
-        runAction(status = "Adding to chat…") {
-            container.chat.saveChosenFood(chat.id, chat.daily, row.copy(status = "proposed", proposal_message_id = null),
-                container.settings.values.first(), ZonedDateTime.now())
-            onSaved()
+        viewModelScope.launch {
+            // The picker has closed, so the choice waits for other work instead of being dropped.
+            while (_action.value.busy) _action.first { !it.busy }
+            runAction(status = "Adding to chat…") {
+                container.chat.chooseSavedFood(chat.id, chat.daily, ref, container.settings.values.first(), chosenAt)
+            }
         }
     }
+
+    /** CF-22: an amount chip on a Select food card. */
+    internal fun setChosenScale(row: FoodEntry, scale: Double) =
+        mutateProposal(ProposalEditOperation.APPLY, {}, { showError(it.message) }, changingAmount = true) {
+            container.drinks.setChosenScale(row, scale, System.currentTimeMillis())
+        }
 
     override fun appendDictation(draftId: String, transcript: String) {
         updateDraft(draftId) { draft ->
@@ -847,6 +856,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun edit(original: FoodEntry, row: FoodEntry, changedNutrients: Set<String>,
         onSaved: () -> Unit, onFailed: (ProposalEditFailure) -> Unit) =
         mutateProposal(ProposalEditOperation.APPLY, onSaved, onFailed) {
+            if (original.edit_snapshot == null && original.proposal_message_id?.let { dao.message(it) }?.isSelectFoodReply() == true) {
+                val food = original.my_food_id?.let { id -> foodRepository.snapshot().firstOrNull { it.id == id } }?.food
+                container.drinks.editChosenFood(original, row, changedNutrients, food?.takeIf { it.issues().isEmpty() }, System.currentTimeMillis())
+                return@mutateProposal
+            }
             container.drinks.editProposalFood(original, row) {
                 container.packaged.editReview(original, row, changedNutrients)
                 dao.updateEntries(listOf(row.copy(updated_at = System.currentTimeMillis())))
@@ -884,6 +898,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         container.database.withTransaction {
             if (dao.message(messageId)?.isCopiedReply() == true) dao.resolveProposal(messageId, "user_discarded")
             dao.discardProposal(messageId)
+            dao.clearChosenAmount(messageId)
             container.database.drinkDao().discard(messageId)
             // LK-101: an estimate discarded whole keeps its "Discarded" line.
             if (hadProposal && dao.proposalEntries(messageId).isEmpty() && container.database.drinkDao().proposal(messageId).isEmpty())
@@ -974,9 +989,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     private fun mutateProposal(operation: ProposalEditOperation, onSaved: () -> Unit,
-        onFailed: (ProposalEditFailure) -> Unit, mutate: suspend () -> Unit) {
+        onFailed: (ProposalEditFailure) -> Unit, changingAmount: Boolean = false, mutate: suspend () -> Unit) {
         if (_action.value.busy) { onFailed(ProposalEditFailure("Another action is in progress. Try again.")); return }
-        runAction(status = operation.progress) {
+        runAction(status = operation.progress, changingAmount = changingAmount) {
             try {
                 mutate()
             } catch (e: CancellationException) {
@@ -996,9 +1011,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>,
         saveFood: MyFood? = null,
         catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null,
+        cardMessageId: String? = null,
         onLocalSaved: () -> Unit = {}) {
         val chat = _selected.value.id
-        runAction(status = "Saving on this device…") {
+        runAction(status = "Saving on this device…", cardMessageId = cardMessageId) {
             var newlySaved = false
             var libraryFailed = false
             val messageId = entries.firstOrNull()?.proposal_message_id ?: drinkRows.firstOrNull()?.proposalMessageId
@@ -1583,45 +1599,20 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         return state in setOf("ready", "offered") && dao.transitionAction(id, state, result) == 1
     }
 
-    fun manualFood(ref: FoodReference, day: LocalDate, amount: Double, unit: String) =
-        manualEntry(ref.food, ref.id, day, amount, unit, MealType.UNKNOWN, null)
-
-
     fun manualEntry(
         food: MyFood, savedId: String?, day: LocalDate, amount: Double, unit: String, meal: MealType, time: LocalTime?,
-    ): FoodEntry? {
-        if (food.issues().isNotEmpty()) return null
-        val values = food.scale(amount, unit) ?: return null
-        return unreviewedEntry(day, amount, unit, meal, time).copy(
-            name = requireNotNull(food.name), brand = food.brand, product_size = food.size,
-            kcal = values.getValue("kcal"), protein_g = values.getValue("protein_g"),
-            carbs_g = values.getValue("carbs_g"), fat_g = values.getValue("fat_g"),
-            fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
-            source = if (savedId != null) "my_food" else "barcode", my_food_id = savedId,
-            ingredients = food.ingredients ?: "".takeIf { food.isPackaged },
-        )
-    }
-
-    private fun unreviewedEntry(day: LocalDate, amount: Double, unit: String, meal: MealType, time: LocalTime?): FoodEntry {
-        val now = ZonedDateTime.now()
-        val eaten = com.piyushdoorwar.ahaarly.core.time.EntryTime.resolve(day, time, meal, now.toInstant(), now.zone)
-        return FoodEntry(id = RecordIds.new(), date = day.toString(), eaten_at = eaten.toInstant().toEpochMilli(),
-            eaten_at_offset = eaten.offset.totalSeconds, meal_type = meal.key, name = "", brand = null,
-            quantity = amount, unit = unit, kcal = 0.0, protein_g = 0.0, carbs_g = 0.0, fat_g = 0.0, fiber_g = null, nutrients = "{}",
-            confidence = "high", note = null, source = "manual", proposal_message_id = null,
-            created_at = now.toInstant().toEpochMilli(), updated_at = now.toInstant().toEpochMilli())
-    }
+    ): FoodEntry? = savedFoodEntry(food, savedId, day, amount, unit, meal, time, ZonedDateTime.now())
 
     private fun runAction(sending: Boolean = false, status: String? = null, pendingSend: PendingSend? = null,
         keepLogRetry: Boolean = false, planActionId: String? = null, planMealIndex: Int? = null,
         planGenerationChatId: String? = null, preferenceActionId: String? = null,
-        preferenceDismissing: Boolean = false, block: suspend () -> Unit) {
+        preferenceDismissing: Boolean = false, cardMessageId: String? = null, changingAmount: Boolean = false, block: suspend () -> Unit) {
         if (_action.value.busy) return
         if (!keepLogRetry) _logRetry.value = null
         _action.value = ChatAction(busy = true, sending = sending, status = status ?: if (sending) null else "Working…",
             pendingSend = pendingSend, planActionId = planActionId, planMealIndex = planMealIndex,
             planGenerationChatId = planGenerationChatId, preferenceActionId = preferenceActionId,
-            preferenceDismissing = preferenceDismissing)
+            preferenceDismissing = preferenceDismissing, cardMessageId = cardMessageId, changingAmount = changingAmount)
         actionJob = viewModelScope.launch {
             try {
                 block()
@@ -1647,7 +1638,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 else if (_action.value.error != null) {
                     _action.value = _action.value.copy(planActionId = planActionId, planMealIndex = planMealIndex,
                         planGenerationChatId = planGenerationChatId, preferenceActionId = preferenceActionId,
-                        preferenceDismissing = preferenceDismissing)
+                        preferenceDismissing = preferenceDismissing, cardMessageId = cardMessageId)
                 }
             }
         }

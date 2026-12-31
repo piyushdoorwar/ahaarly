@@ -14,6 +14,10 @@ import java.time.ZoneOffset
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.piyushdoorwar.ahaarly.core.chat.ChosenAmount
+import com.piyushdoorwar.ahaarly.core.chat.LoggedAmount
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -233,19 +237,76 @@ class DrinkRepository internal constructor(
         }
     }
 
+    /**
+     * CF-22: an amount chip on a Select food card. The food, every nutrient and its linked drink change together,
+     * always from the stored 1x. An unsupported volume is kept so the card can say so; Save stays blocked.
+     */
+    internal suspend fun setChosenScale(original: FoodEntry, scale: Double, now: Long) = mutex.withLock {
+        database.withTransaction {
+            val day = database.dayDao()
+            val message = requireSelectFood(original)
+            val linked = openLinked(original)
+            val next = original.chosenAmount(day.action(chosenAmountId(original.id))).withDrink(linked?.volumeMl).copy(scale = scale)
+            day.updateEntries(listOf(original.withAmount(next, now)))
+            val volume = next.shownDrinkMl
+            if (linked != null && volume != null && volume != linked.volumeMl)
+                dao.update(linked.copy(volumeMl = volume, syncVersion = linked.syncVersion + 1))
+            day.saveChosenAmount(ChatActionRow(chosenAmountId(original.id), message, CHOSEN_AMOUNT,
+                Json.encodeToString(next)))
+        }
+    }
+
+    /**
+     * CF-22, CF-23: an edit applied to a Select food card becomes its new 1x. [typed] are the figures typed in this
+     * edit; they are remembered so a later change of amount scales them. [food] is null once the saved food was deleted.
+     */
+    internal suspend fun editChosenFood(original: FoodEntry, updated: FoodEntry, typed: Set<String>, food: MyFood?,
+        now: Long) = mutex.withLock {
+        database.withTransaction {
+            val day = database.dayDao()
+            val message = requireSelectFood(original)
+            check(updated.id == original.id && updated.status == "proposed" && updated.proposal_message_id == message)
+            val linked = openLinked(original)
+            val revised = linked?.withFoodEdit(original, updated)?.let { drink ->
+                ChosenAmount.drinkMl(food, linked.volumeMl, LoggedAmount(original.quantity, original.unit),
+                    LoggedAmount(updated.quantity, updated.unit))?.let { drink.copy(volumeMl = it) } ?: drink
+            }
+            if (revised != null && revised != linked) dao.update(revised.copy(syncVersion = linked.syncVersion + 1))
+            if (updated.copy(updated_at = original.updated_at) != original) {
+                val mine = original.chosenAmount(day.action(chosenAmountId(original.id))).typed + typed
+                day.clearChosenAmount(message)
+                if (mine.isNotEmpty()) day.saveChosenAmount(ChatActionRow(chosenAmountId(original.id), message, CHOSEN_AMOUNT,
+                    Json.encodeToString(ChosenAmount(updated.quantity, updated.foodItem().allValues(), typed = mine))))
+            }
+            day.updateEntries(listOf(updated.copy(updated_at = now)))
+        }
+    }
+
+    private suspend fun requireSelectFood(original: FoodEntry): String {
+        val message = original.proposal_message_id?.let { database.dayDao().message(it) }
+        requireCurrentProposal(original, database.dayDao().entry(original.id), message)
+        check(requireNotNull(message).isSelectFoodReply() && original.edit_snapshot == null)
+        return message.id
+    }
+
+    private suspend fun openLinked(original: FoodEntry): DrinkEntry? = dao.linked(original.id)?.also {
+        if (it.status != DRINK_PROPOSED || it.proposalMessageId != original.proposal_message_id) throw StaleProposalEdit()
+    }
+
     private suspend fun editOneProposalFood(original: FoodEntry, updated: FoodEntry?, commitFood: suspend () -> Unit) {
         val day = database.dayDao()
         requireCurrentProposal(original, day.entry(original.id), original.proposal_message_id?.let { day.message(it) })
-        val linked = dao.linked(original.id)
-        if (linked != null && (linked.status != DRINK_PROPOSED || linked.proposalMessageId != original.proposal_message_id))
-            throw StaleProposalEdit()
+        val linked = openLinked(original)
         if (updated != null) {
             check(updated.id == original.id && updated.status == "proposed" &&
                 updated.proposal_message_id == original.proposal_message_id)
             val revised = linked?.withFoodEdit(original, updated)
             if (linked != null && revised != null && revised != linked)
                 dao.update(editedDrink(linked, revised, false))
-        } else if (linked != null) dao.delete(linked.id)
+        } else {
+            original.proposal_message_id?.let { day.clearChosenAmount(it) }
+            if (linked != null) dao.delete(linked.id)
+        }
         commitFood()
     }
 

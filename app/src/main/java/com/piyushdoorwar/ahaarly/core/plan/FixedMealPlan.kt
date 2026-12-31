@@ -93,6 +93,12 @@ internal object PlanEdit {
         else -> String.format(java.util.Locale.US, "%.2f×", scale)
     }
 
+    /** CF-22: the chip as TalkBack reads it, before its selected state. */
+    fun spokenAmount(scale: Double): String = "Amount, " + when (scale) {
+        0.5 -> "half"; 0.75 -> "three quarters"; 1.0 -> "1 time"; 1.5 -> "1 and a half times"; 2.0 -> "2 times"
+        else -> scaleLabel(scale).removeSuffix("×") + " times"
+    }
+
     fun scaled(item: PlannedItem, scale: Double, portion: String?): PlannedItem {
         val text = portion?.trim()?.take(60)?.takeIf { it.isNotEmpty() && it != item.portion }
         val label = when {

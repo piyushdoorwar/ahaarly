@@ -88,7 +88,14 @@ data class ChatAction(
     val preferenceDismissing: Boolean = false,
     /** QR-02: the phone could not store a photo; the text can still go without it. */
     val photoNotStored: Boolean = false,
+    /** CF-24: the Select food card being saved; it shows the progress and the error itself. */
+    val cardMessageId: String? = null,
+    /** CF-22: an amount chip is being stored. The card itself shows the result, so the thread shows no status line. */
+    val changingAmount: Boolean = false,
 ) {
+    /** CF-24: the thread's own status line would repeat what that card says. Syncing afterwards is the thread's. */
+    internal val shownOnCard: Boolean get() = cardMessageId != null && (savingLocally || error != null)
+
     val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
     internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
     internal val waitingQuietly: Boolean get() = canStopReply && replyText.isEmpty() && status == null

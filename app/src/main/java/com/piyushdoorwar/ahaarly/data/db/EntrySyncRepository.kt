@@ -77,6 +77,7 @@ class EntrySyncRepository internal constructor(
                     }
                 }
                 dao.updateEntries(rows + withHistory)
+                dao.clearChosenAmount(messageId)
                 rows
             }
         } catch (_: StaleFoodEdit) {

@@ -13,6 +13,9 @@ import com.piyushdoorwar.ahaarly.core.allergen.AllergenFood
 import com.piyushdoorwar.ahaarly.core.allergen.allergenFood
 import com.piyushdoorwar.ahaarly.ui.components.pressFeel
 import com.piyushdoorwar.ahaarly.core.plan.PlanEdit
+import com.piyushdoorwar.ahaarly.core.chat.ChosenAmount
+import com.piyushdoorwar.ahaarly.core.chat.LoggedAmount
+import com.piyushdoorwar.ahaarly.core.model.SavedServingIssue
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.AhaarlyFilterChip
@@ -238,6 +241,8 @@ fun ProposalCard(
     onChangeMeal: ((List<FoodEntry>, MealType) -> Unit)? = null,
     /** CF-17: what is logged on the rows' food days, to point out a second log. */
     logged: List<FoodEntry> = emptyList(),
+    /** CF-20: set for a Select food card, which is its own review. */
+    chosen: ChosenCardControls? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     var choosingMeal by remember { mutableStateOf(false) }
@@ -293,7 +298,8 @@ fun ProposalCard(
                 // LK-113: lines, not boxes, separate the meal control, the items and the total.
                 HorizontalDivider(color = colors.border)
             }
-            if (readWithoutAi) Text("Read without AI", Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
+            // MP-73: the line above a Select food card already says "From My Foods".
+            if (readWithoutAi && chosen == null) Text("Read without AI", Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
             // DX-20: a compact list. Without the meal control a line still separates the heading from the items.
             if (rows.isNotEmpty() && !mealControl) HorizontalDivider(color = colors.border)
@@ -362,8 +368,10 @@ fun ProposalCard(
                         }
                     }
                 }
+                if (chosen != null && resolution == null) ChosenFoodReview(row, enabled, chosen)
+                // CF-24: without a review sheet to follow, the card carries the whole line and Remember.
                 if (fluid != null && resolution == null) FluidLine(row, drinks.firstOrNull { it.foodEntryId == row.id }, enabled, fluid,
-                    onEditDrink, Modifier.padding(horizontal = AhaarlySpacing.m), compact = true)
+                    onEditDrink, Modifier.padding(horizontal = AhaarlySpacing.m), compact = chosen == null)
                 val hasPackagedLine = if (resolution == null) packagedLine?.invoke(row, enabled) == true else false
                 if (resolution == null && !hasPackagedLine) barcodeNudge?.invoke(row, enabled)
                 HorizontalDivider(color = colors.border)
@@ -404,14 +412,63 @@ fun ProposalCard(
             } else {
                 if (resolution == PROPOSAL_TARGET_CHANGED) Text("This entry changed since Claude proposed this",
                     Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s), color = colors.warning)
+                val issue = if (chosen == null) null else chosenSaveIssue(rows, drinks)
+                if (chosen != null) com.piyushdoorwar.ahaarly.ui.components.ReasonLine(chosen.error?.takeUnless { chosen.saving } ?: issue,
+                    Modifier.padding(start = AhaarlySpacing.m, end = AhaarlySpacing.m, top = AhaarlySpacing.s), color = colors.danger)
                 Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                     horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     // LK-113: the main action fills what Discard leaves.
-                    PrimaryButton(enabled = enabled, onClick = onReview, modifier = Modifier.weight(1f)) { Text(if (editCount > 0) "Review changes" else "Review and save") }
+                    if (chosen != null) {
+                        val reason = reviewSaveBlockReason(chosen.saving, enabled, resolution != null, null, rows.size + drinks.size, issue, null)
+                        PrimaryButton(enabled = reason == null, onClick = chosen.onSave,
+                            modifier = Modifier.weight(1f).semantics { reason?.let { stateDescription = it } }) {
+                            Text(if (chosen.saving) "Saving…" else if (chosen.error != null) "Retry" else "Save")
+                        }
+                    } else PrimaryButton(enabled = enabled, onClick = onReview, modifier = Modifier.weight(1f)) { Text(if (editCount > 0) "Review changes" else "Review and save") }
                     TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
                 }
             }
         }
+    }
+}
+
+/** CF-20, CF-22, CF-24: what a Select food card can do because no review sheet follows it. */
+data class ChosenCardControls(
+    val scale: Double, val onScale: (Double) -> Unit, val onSave: () -> Unit,
+    val saving: Boolean = false, val error: String? = null,
+)
+
+/** HC-11, QR-07, DH-10: the first value that cannot be saved, in words. The food's name is already on its card. */
+internal fun chosenSaveIssue(rows: List<FoodEntry>, drinks: List<DrinkEntry>): String? {
+    if (rows.any { !TextLimit.validFoodAmount(it.quantity) }) return QUANTITY_ISSUE
+    val invalid = rows.flatMap { NutritionRules.violations(it.foodItem()) }
+    if (invalid.isNotEmpty()) return outOfRange(invalid.joinToString { it.nutrient.label })
+    return DRINK_VOLUME_ISSUE.takeIf { drinks.any { !validDrinkMl(it.volumeMl) } }
+}
+
+private const val QUANTITY_ISSUE = "Enter a quantity above 0, up to 100,000."
+private const val DRINK_VOLUME_ISSUE = "Drink volume is outside the supported range"
+private fun outOfRange(nutrients: String) = "$nutrients outside Health Connect's range"
+
+/** CF-22, CF-24: the amount chips and the allergen lines under the food. */
+@Composable
+private fun ChosenFoodReview(row: FoodEntry, enabled: Boolean, chosen: ChosenCardControls) {
+    val preferences = LocalFoodPreferences.current
+    val report = remember(row, preferences) {
+        AllergenCheck.check(preferences, allergenFood(row.name, row.brand, row.product_size, row.source, row.ingredients))
+    }
+    Column(Modifier.fillMaxWidth().padding(start = AhaarlySpacing.m, end = AhaarlySpacing.m, bottom = AhaarlySpacing.s),
+        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+            PlanEdit.scales.forEach { option ->
+                AhaarlyFilterChip(selected = chosen.scale == option, enabled = enabled,
+                    onClick = { if (chosen.scale != option) chosen.onScale(option) },
+                    label = { ChipLabel(PlanEdit.scaleLabel(option)) },
+                    modifier = Modifier.semantics { contentDescription = PlanEdit.spokenAmount(option) })
+            }
+        }
+        AllergenLines(report, row.name)
+        if (report.dishUnmatched) AllergenDishNote()
     }
 }
 
@@ -555,7 +612,7 @@ fun ReviewSheet(
                             if (onEditDrink == null || row in revisedDrinks) Text(summary, Modifier.padding(vertical = AhaarlySpacing.s))
                             else TextButton(enabled = !saving, onClick = { onEditDrink(row) }) { Text(summary) }
                         }
-                        if (!validDrinkMl(row.volumeMl)) Text("Drink volume is outside the supported range", color = colors.danger)
+                        if (!validDrinkMl(row.volumeMl)) Text(DRINK_VOLUME_ISSUE, color = colors.danger)
                     }
                 }
                 if (allergens.any { it.second.lines.isNotEmpty() || it.second.dishUnmatched }) item(key = "allergens") {
@@ -570,7 +627,7 @@ fun ReviewSheet(
                 items(rows) { row ->
                     val invalid = issues[rows.indexOf(row)]
                     if (invalid.isNotEmpty()) {
-                        Text("${row.name}: ${invalid.joinToString { it.nutrient.label }} outside Health Connect's range",
+                        Text("${row.name}: ${outOfRange(invalid.joinToString { it.nutrient.label })}",
                             color = colors.danger, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -668,6 +725,10 @@ fun FoodEditor(
     packagedReview: Boolean = false,
     onReviewSave: ((FoodEntry, Set<String>) -> Unit)? = null,
     busy: Boolean = false, canSubmit: Boolean = true, progress: String? = null, saveError: String? = null,
+    /** CF-23: the saved food behind a Select food card; null for every other row, and once it was deleted. */
+    savedFood: com.piyushdoorwar.ahaarly.core.model.MyFood? = null,
+    /** CF-23: figures typed in an earlier edit of the same card. */
+    typedBefore: Set<String> = emptySet(),
 ) {
     val item = remember(row) { row.foodItem() }
     val initialTime = remember(item) { item.eatenAt.atOffset(item.eatenAtOffset).format(clockFormat) }
@@ -703,7 +764,17 @@ fun FoodEditor(
     val fields = values.mapValues { (key, raw) ->
         raw.nonNegative()?.takeIf { Numbers.validNutrientInput(raw, NutrientCatalog[key]?.unit?.symbol) }
     }
-    val validationReason = foodEntryEditReason(name, unit, currentQuantity != null, currentDate != null, currentTime != null, values, fields)
+    // CF-23: the saved food converts the amount; without one the values follow the quantity alone (CF-03).
+    val unknownMeasure = savedFood != null && currentQuantity != null && unit.isNotBlank() &&
+        (currentQuantity != row.quantity || unit.trim() != row.unit.trim()) && savedFood.portionRatio(currentQuantity, unit.trim()) == null
+    fun valuesFor(amount: Double): Map<String, Double> {
+        val shown = editedValues(item.allValues(), values, fields)
+        return if (savedFood != null && scale) ChosenAmount.recalculated(savedFood, item.allValues(), shown, typedBefore,
+            LoggedAmount(row.quantity, row.unit), LoggedAmount(amount, unit))
+        else scaleValues(item.allValues(), shown, item.quantity, amount, scale)
+    }
+    val validationReason = foodEntryEditReason(name, unit, currentQuantity != null, currentDate != null, currentTime != null, values, fields,
+        measureValid = !unknownMeasure)
     val actionReason = when {
         busy -> progress ?: "Working…"
         !canSubmit -> saveError ?: "Another action is in progress. Try again when it finishes."
@@ -727,7 +798,7 @@ fun FoodEditor(
                 Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     com.piyushdoorwar.ahaarly.ui.components.NumberField(quantity, { quantity = it; chip = null }, "Quantity", Modifier.weight(1f),
                         enabled = !busy, isError = currentQuantity == null)
-                    LimitedTextField(unit, { unit = it }, Modifier.weight(1f), limit = TextLimit.UNIT, label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
+                    LimitedTextField(unit, { unit = it }, Modifier.weight(1f), limit = TextLimit.UNIT, label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank() || unknownMeasure, singleLine = true)
                 }
                 if (!creating && row.quantity > 0) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
@@ -741,9 +812,7 @@ fun FoodEditor(
                             }, label = { ChipLabel(PlanEdit.scaleLabel(option)) })
                         }
                     }
-                    val shown = currentQuantity?.let {
-                        scaleValues(item.allValues(), editedValues(item.allValues(), values, fields), item.quantity, it, scale)
-                    }
+                    val shown = currentQuantity?.let(::valuesFor)
                     val kcal = shown?.get("kcal")
                     val protein = shown?.get("protein_g")
                     if (kcal != null && protein != null) Text("${d(kcal, "kcal")} kcal · ${d(protein, "g")} g protein",
@@ -776,7 +845,7 @@ fun FoodEditor(
                     )
                 }
                 // CF-18: beside the values it speaks of; it never blocks Apply.
-                currentQuantity?.let { scaleValues(item.allValues(), editedValues(item.allValues(), values, fields), item.quantity, it, scale) }?.let {
+                currentQuantity?.let(::valuesFor)?.let {
                     com.piyushdoorwar.ahaarly.ui.components.ReasonLine(
                         UnlikelyNumbers.food(name, it["kcal"], it["protein_g"], it["carbs_g"], it["fat_g"]), color = LocalAhaarlyColors.current.warning)
                 }
@@ -789,8 +858,7 @@ fun FoodEditor(
                 PrimaryButton(enabled = actionReason == null,
                     modifier = Modifier.semantics { actionReason?.let { stateDescription = it } }, onClick = {
                     val newQuantity = requireNotNull(currentQuantity)
-                    val result = scaleValues(item.allValues(), editedValues(item.allValues(), values, fields),
-                        item.quantity, newQuantity, scale)
+                    val result = valuesFor(newQuantity)
                     val newDate = requireNotNull(currentDate)
                     val newTime = if (time == initialTime && date == row.date) item.eatenAt.atOffset(item.eatenAtOffset) else
                         EntryTime.resolve(newDate, currentTime, meal, Instant.now(), zone).toOffsetDateTime()
@@ -827,12 +895,13 @@ fun FoodEditor(
 /** CF-02/10 and LK-27: the same parsed input gate drives the action and its explanation. */
 internal fun foodEntryEditReason(
     name: String, unit: String, quantityValid: Boolean, dateValid: Boolean, timeValid: Boolean,
-    rawValues: Map<String, String>, parsedValues: Map<String, Double?>,
+    rawValues: Map<String, String>, parsedValues: Map<String, Double?>, measureValid: Boolean = true,
 ): String? {
     if (name.isBlank()) return "Enter a food name."
     if (!dateValid) return "Choose a valid food date today or earlier."
-    if (!quantityValid) return "Enter a quantity above 0, up to 100,000."
+    if (!quantityValid) return QUANTITY_ISSUE
     if (unit.isBlank()) return "Enter a unit."
+    if (!measureValid) return SavedServingIssue.MEASURE.message
     if (!timeValid) return "Enter a valid time (HH:mm)."
     for (nutrient in NutrientCatalog.all) {
         if (parsedValues[nutrient.key] != null) continue

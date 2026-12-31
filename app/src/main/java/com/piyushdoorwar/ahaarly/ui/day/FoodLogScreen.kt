@@ -69,8 +69,6 @@ import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.data.db.MealMove
 import com.piyushdoorwar.ahaarly.data.db.ReviewedFoodEdit
-import com.piyushdoorwar.ahaarly.core.model.MyFood
-import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
@@ -371,26 +369,6 @@ fun FoodLogScreen(
                 else vm.approveLogEdit(original, edited, linked) { review = null }
             }, enabled = !action.busy, previous = original, drinks = listOfNotNull(revised), hydrationSync = hydrationSync,
             saving = action.savingLocally, saveError = action.error)
-    }
-}
-
-internal enum class SavedServingIssue(val message: String) {
-    DETAILS("Complete this food's required details in My Foods."),
-    AMOUNT("Enter an amount eaten above 0, up to 100,000."),
-    UNIT("Enter a unit."),
-    MEASURE("Use the saved unit or its known weight or volume."),
-    NUTRITION("Nutrition exceeds supported limits. Check the amount eaten."),
-}
-
-/** LK-27: one check explains and gates Review for a saved food serving. */
-internal fun savedServingIssue(food: MyFood, amount: Double?, unit: String): SavedServingIssue? {
-    if (food.issues().isNotEmpty()) return SavedServingIssue.DETAILS
-    if (amount == null || !com.piyushdoorwar.ahaarly.core.text.TextLimit.validFoodAmount(amount)) return SavedServingIssue.AMOUNT
-    if (unit.isBlank()) return SavedServingIssue.UNIT
-    if (food.portionRatio(amount, unit.trim()) == null) return SavedServingIssue.MEASURE
-    val values = food.scale(amount, unit.trim()) ?: return SavedServingIssue.NUTRITION
-    return SavedServingIssue.NUTRITION.takeIf {
-        values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true }
     }
 }
 

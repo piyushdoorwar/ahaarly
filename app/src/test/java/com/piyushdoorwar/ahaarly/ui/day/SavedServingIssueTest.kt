@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.SavedServingIssue
+import com.piyushdoorwar.ahaarly.core.model.savedServingIssue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

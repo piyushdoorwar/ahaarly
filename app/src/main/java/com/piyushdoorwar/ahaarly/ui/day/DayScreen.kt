@@ -53,6 +53,12 @@ import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
 import com.piyushdoorwar.ahaarly.data.db.isQuickReply
 import com.piyushdoorwar.ahaarly.data.db.isDrinkTurnReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalProposalReply
+import com.piyushdoorwar.ahaarly.data.db.isSelectFoodReply
+import com.piyushdoorwar.ahaarly.data.db.CHOSEN_AMOUNT
+import com.piyushdoorwar.ahaarly.data.db.chosenAmount
+import com.piyushdoorwar.ahaarly.data.db.chosenAmountId
+import com.piyushdoorwar.ahaarly.core.chat.ChosenAmount
+import com.piyushdoorwar.ahaarly.core.chat.LoggedAmount
 import com.piyushdoorwar.ahaarly.data.db.localDoneLine
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalHelp
@@ -359,7 +365,21 @@ fun DayScreen(
             else food.volumeMl(row.quantity, row.unit)?.takeIf(::validDrinkMl)?.let { row.id to it }
         }.toMap()
     }
-    var offFluids by remember(chat.id) { mutableStateOf(emptyMap<String, Double>()) }
+    // CF-20: the unsaved rows of Select food cards; each card is its own review.
+    val selectFoodRows = remember(thread, entries) {
+        val cards = thread.filter(ChatMessage::isSelectFoodReply).map(ChatMessage::id).toSet()
+        entries.filter { it.status == "proposed" && it.edit_snapshot == null && it.proposal_message_id in cards }.associateBy(FoodEntry::id)
+    }
+    fun savedFoodOf(row: FoodEntry): MyFood? = savedFoods.firstOrNull { it.id == row.my_food_id }?.food?.takeIf { it.issues().isEmpty() }
+    // DH-36: a switched-off drink with the row it was switched off at, so it comes back at the amount now on the card (CF-22).
+    var offDrinks by remember(chat.id) { mutableStateOf(emptyMap<String, Pair<FoodEntry, Double>>()) }
+    val offFluids = remember(offDrinks, selectFoodRows, savedFoods) {
+        offDrinks.mapValues { (id, off) ->
+            val (then, ml) = off
+            val now = selectFoodRows[id] ?: return@mapValues ml
+            ChosenAmount.drinkMl(savedFoodOf(now), ml, LoggedAmount(then.quantity, then.unit), LoggedAmount(now.quantity, now.unit)) ?: ml
+        }
+    }
     var addingAmount by remember(chat.id) { mutableStateOf<FoodEntry?>(null) }
     // DH-35a: the on-device fluid test; a food switched Off in this review (offFluids) never shows the note.
     val noAmount = remember(entries, savedFoods, content.drinks, offFluids) {
@@ -374,10 +394,10 @@ fun DayScreen(
         noAmount = noAmount, onAddAmount = { addingAmount = it },
         onSet = { food, drink, on ->
             if (drink != null && !on) {
-                offFluids = offFluids + (food.id to drink.volumeMl)
+                offDrinks = offDrinks + (food.id to (food to drink.volumeMl))
                 vm.removeDrink(drink, {}, {})
             } else if (drink == null && on) (fluidCandidates[food.id] ?: offFluids[food.id])?.let {
-                offFluids = offFluids - food.id
+                offDrinks = offDrinks - food.id
                 vm.addFluid(food, it)
             }
         }, onRemember = { id, on -> rememberOff = if (on) rememberOff - id else rememberOff + id })
@@ -386,6 +406,17 @@ fun DayScreen(
             .mapNotNull { it.my_food_id }
         if (ids.isNotEmpty()) vm.rememberFluid(ids)
     }
+    /** CF-11, CF-20: the one Save of an unsaved proposal, from the review sheet or from a Select food card. */
+    fun saveProposal(messageId: String?, rows: List<FoodEntry>, drinks: List<DrinkEntry>, linkedDrinks: List<DrinkEntry> = emptyList(),
+        saveFood: MyFood? = null, onCard: Boolean = false, saved: () -> Unit = {}) =
+        vm.approve(rows, drinks, linkedDrinks, saveFood = saveFood, cardMessageId = messageId.takeIf { onCard }) {
+            rememberChosenFluids(rows, drinks)
+            saved()
+            if (messageId != null) {
+                barcodeReviews.remove(messageId)
+                saveFeedback = messageId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
+            }
+        }
     val autoSavePackaged by vm.savePackagedFoods.collectAsStateWithLifecycle(initialValue = true)
     val catalogSharePolicy by vm.catalogSharePolicy.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(chat.id, catalogSharePolicy, content.actions.map { it.id to it.state }) {
@@ -489,7 +520,9 @@ fun DayScreen(
             if (!content.loaded || content.chatId != chat.id) {
                 Spacer(Modifier.weight(1f))
             } else key(vm.viewportSession, chat.id, chat.openRevision) {
-            val showStatus = action.sending || action.status != null || action.error != null || action.labelHint != null
+            // CF-24: a Select food card says itself that it is saving or could not be saved.
+            val saidOnCard = action.shownOnCard && byMessage[action.cardMessageId].orEmpty().any { it.status == "proposed" }
+            val showStatus = !saidOnCard && !action.changingAmount && (action.sending || action.status != null || action.error != null || action.labelHint != null)
             val initialIndex = chatInitialListIndex(messages.size, pendingSend != null, showStatus,
                 messages.indexOfFirst { it.id == chat.jump })
             val list = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
@@ -601,7 +634,7 @@ fun DayScreen(
                             else MealPhoto.sourcePhoto(mealTurns, index) { vm.photos.file(it).isFile }?.let(vm.photos::file)
                         }
                         val receipts = messageActions.filter {
-                            it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE, PACKAGED_SHARE,
+                            it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, CHOSEN_AMOUNT, PACKAGED_SAVE, PACKAGED_SHARE,
                                 MEAL_PLAN, PLAN_MEAL_REQUEST, PLAN_MEAL_RESPONSE, PLAN_NUDGE) &&
                                 !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                         }
@@ -804,6 +837,17 @@ fun DayScreen(
                                                         (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
                                                     onEdit = { openFoodEditor(it) },
                                                     onReview = { reviewing = message.id },
+                                                    chosen = presentation.foods.singleOrNull()?.takeIf { message.isSelectFoodReply() && it.edit_snapshot == null }?.let { row ->
+                                                        val own = action.cardMessageId == message.id
+                                                        // The stored 1x leaves with a saved card; the card fading out keeps its chip.
+                                                        val chip = remember(row.id) { doubleArrayOf(1.0) }
+                                                        if (active) chip[0] = row.chosenAmount(messageActions.firstOrNull { it.id == chosenAmountId(row.id) }).scale
+                                                        ChosenCardControls(
+                                                            scale = chip[0],
+                                                            onScale = { vm.setChosenScale(row, it) },
+                                                            onSave = { saveProposal(message.id, listOf(row), presentation.drinks, onCard = true) },
+                                                            saving = own && action.savingLocally, error = action.error.takeIf { own })
+                                                    },
                                                     onChangeMeal = vm::changeMeal,
                                                     readWithoutAi = message.isQuickReply() || message.isLocalProposalReply(),
                                                     onDiscard = {
@@ -891,7 +935,7 @@ fun DayScreen(
                 }
             }
             }
-            if (choosingFood) ChosenFoodFlow(foodDay ?: today, savedFoods, vm, action.busy) { choosingFood = false }
+            if (choosingFood) ChosenFoodFlow(savedFoods, vm) { choosingFood = false }
             correctingDrink?.let { (row, drink, change) ->
                 drinkEditSheet(drink, change, { correctingDrink = null; vm.drinkCorrected(row) },
                     { correctingDrink = null; vm.drinkCorrectionClosed(row) })
@@ -1006,17 +1050,7 @@ fun DayScreen(
             val messageId = reviewing
             if (activeBarcodeReview?.needsWebConfirmation == true && activeBarcodeReview.saveFood != null) {
                 webContributionReview = true
-            } else {
-                val rowsNow = reviewRows; val drinksNow = reviewDrinks
-                vm.approve(reviewRows, reviewDrinks, reviewLinked, saveFood = activeBarcodeReview?.saveFood) {
-                    rememberChosenFluids(rowsNow, drinksNow)
-                    reviewing = null
-                    if (messageId != null) {
-                        barcodeReviews.remove(messageId)
-                        saveFeedback = messageId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
-                    }
-                }
-            }
+            } else saveProposal(messageId, reviewRows, reviewDrinks, reviewLinked, activeBarcodeReview?.saveFood) { reviewing = null }
         },
         enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null && selectedEquivalent == null &&
             (reviewOriginals.isEmpty() || targets != null && linked != null),
@@ -1086,6 +1120,9 @@ fun DayScreen(
                 vm.removeItem(row, saved, failed)
             } },
             packagedReview = content.actions.any { it.id == packagedSaveId(row.id) },
+            savedFood = row.takeIf { it.id in selectFoodRows }?.let(::savedFoodOf),
+            typedBefore = row.takeIf { it.id in selectFoodRows }
+                ?.chosenAmount(content.actions.firstOrNull { it.id == chosenAmountId(row.id) })?.typed.orEmpty(),
             onReviewSave = { edited, changed -> submitProposalEdit(ProposalEditOperation.APPLY) { saved, failed ->
                 vm.edit(row, edited, changed, saved, failed)
             } },

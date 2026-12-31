@@ -44,7 +44,7 @@ class RuledLookTest {
         assertTrue("\"This meal\"" in card && "\"Total\"" !in card)
         assertTrue("ColumnLabel(" !in card && "Text(\"Save to My Foods\")" !in card)
         assertTrue("\"In My Foods\"" in card && "to My Foods\"" in card)
-        assertTrue("compact = true" in card && "compact = true" !in file.substringAfter("fun ReviewSheet("))
+        assertTrue("compact = chosen == null" in card && "compact = " !in file.substringAfter("fun ReviewSheet("))
     }
 
     @Test fun `LK-114 the day's energy is the largest figure and macros carry series dots`() {

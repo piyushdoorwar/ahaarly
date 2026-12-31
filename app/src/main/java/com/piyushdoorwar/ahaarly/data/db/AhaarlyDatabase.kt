@@ -250,6 +250,10 @@ interface DayDao {
     @Insert suspend fun insertSlotLink(row: ChatActionRow)
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'stopped_reply'")
     suspend fun clearStoppedReply(message: String)
+    /** CF-22: the card's own 1x, replaced by each chip. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveChosenAmount(row: ChatActionRow)
+    @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'chosen_amount'")
+    suspend fun clearChosenAmount(message: String)
     @Query("UPDATE chat_action SET state = :state WHERE id = :id AND state = :previous")
     suspend fun transitionAction(id: String, previous: String, state: String): Int
 
@@ -340,6 +344,11 @@ interface DayDao {
     @Query("""SELECT my_food_id FROM food_entry WHERE my_food_id IS NOT NULL AND eaten_at >= :since
         AND status IN ('confirmed', 'sync_failed', 'synced') GROUP BY my_food_id ORDER BY MAX(eaten_at) DESC""")
     fun observeLastLoggedFoods(since: Long): Flow<List<String>>
+
+    /** CF-21: how much of a saved food I had last time, on any day, waiting to sync or not. */
+    @Query("""SELECT quantity, unit FROM food_entry WHERE my_food_id = :foodId
+        AND status IN ('confirmed', 'sync_failed', 'synced') ORDER BY eaten_at DESC, created_at DESC, rowid DESC LIMIT 1""")
+    suspend fun lastLoggedAmount(foodId: String): com.piyushdoorwar.ahaarly.core.chat.LoggedAmount?
 
     @Query("SELECT * FROM usage_log ORDER BY created_at DESC, id DESC")
     fun observeUsage(): Flow<List<UsageRow>>

@@ -49,6 +49,8 @@ import com.piyushdoorwar.ahaarly.core.model.rememberedSavedFoodContext
 import com.piyushdoorwar.ahaarly.core.model.savedFoodSelectionProblem
 import com.piyushdoorwar.ahaarly.core.time.ChatDay
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.core.time.MealTime
+import com.piyushdoorwar.ahaarly.core.chat.ChosenAmount
 import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
@@ -287,13 +289,26 @@ class DayChatRepository internal constructor(
         return saved.single()
     }
 
+    /**
+     * CF-20, CF-21, CF-26: a food picked with Select food goes straight to its card, at the amount I had last time
+     * and with the meal of the moment I chose it ([chosenAt]).
+     */
+    internal suspend fun chooseSavedFood(chat: String, daily: LocalDate?, ref: FoodReference, settings: Settings,
+        chosenAt: ZonedDateTime): FoodEntry = db.withTransaction {
+        val amount = requireNotNull(ChosenAmount.opening(ref.food, dao.lastLoggedAmount(ref.id))) { "This food cannot be logged yet." }
+        val day = ChatDay.foodDay(daily, chosenAt)
+        val row = requireNotNull(savedFoodEntry(ref.food, ref.id, day, amount.quantity, amount.unit,
+            MealTime.suggested(day, chosenAt), null, chosenAt))
+        saveChosenFood(chat, daily, row, settings, chosenAt)
+    }
+
     /** MP-73: a food from My Foods or typed by hand becomes a local turn with one proposal row, no AI. */
     internal suspend fun saveChosenFood(chat: String, daily: LocalDate?, row: FoodEntry,
         settings: Settings, now: ZonedDateTime): FoodEntry {
         require(row.status == "proposed" && row.proposal_message_id == null)
         require(row.source == "my_food" || row.source == "manual")
         check(dao.entry(row.id) == null) { "This food was already added to the chat." }
-        val text = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.text(row.quantity, row.unit, row.name)
+        val text = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.message(row.source, row.quantity, row.unit, row.name)
         val saved = saveLocalTurn(chat, daily, text, QuickRead(emptyList(), true), settings, now,
             localProposalRows = listOf(row),
             localReply = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.reply(row.source))

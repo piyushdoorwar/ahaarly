@@ -415,7 +415,7 @@ class RepositoryReliabilityTest {
         val messages = dao.messages("chat")
 
         assertEquals(listOf("user", "assistant"), messages.map { it.role })
-        assertEquals("1 bowl Invented dal", messages.first().text)
+        assertEquals("Invented dal", messages.first().text)
         assertEquals("From My Foods", messages.last().text)
         assertEquals("From My Foods", messages.last().localDoneLine())
         assertTrue(messages.last().isLocalProposalReply())

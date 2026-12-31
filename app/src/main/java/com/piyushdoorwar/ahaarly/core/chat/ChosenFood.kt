@@ -4,7 +4,7 @@ import com.piyushdoorwar.ahaarly.core.format.Numbers
 
 /**
  * MP-73: a food chosen from My Foods or entered by hand reads in the chat as a typed meal.
- * The user text is the amount, unit and name; the reply is local text with no AI, drawn as one
+ * The user text is the amount, unit and name, or the name alone for Select food; the reply is local text with no AI, drawn as one
  * quiet done-line like "Checked your saved foods" (LK-10). The proposal card below it is the review.
  */
 object ChosenFood {
@@ -31,6 +31,10 @@ object ChosenFood {
     fun text(quantity: Double, unit: String, name: String): String =
         listOf(Numbers.forClaude(quantity, unit), unit.trim(), name.trim()).filter { it.isNotBlank() }
             .joinToString(" ").take(200)
+
+    /** MP-73: Select food says the name only, because the amount can change on its card (CF-22). */
+    fun message(source: String, quantity: Double, unit: String, name: String): String =
+        if (source == "my_food") name.trim().take(200) else text(quantity, unit, name)
 
     fun reply(source: String): String = if (source == "my_food") SAVED_REPLY else MANUAL_REPLY
 

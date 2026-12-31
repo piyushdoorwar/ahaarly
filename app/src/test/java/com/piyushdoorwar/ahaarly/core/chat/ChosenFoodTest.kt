@@ -12,6 +12,11 @@ class ChosenFoodTest {
         assertEquals("120 g Invented oats", ChosenFood.text(120.0, "g", "Invented oats"))
     }
 
+    @Test fun `MP-73 CF-22 a Select food turn says the name only`() {
+        assertEquals("Homemade dal", ChosenFood.message("my_food", 1.0, "bowl", " Homemade dal "))
+        assertEquals("1 bowl Homemade dal", ChosenFood.message("manual", 1.0, "bowl", "Homemade dal"))
+    }
+
     @Test fun `MP-73 the local reply names where the food came from`() {
         assertEquals("From My Foods", ChosenFood.reply("my_food"))
         assertEquals("Entered by you", ChosenFood.reply("manual"))

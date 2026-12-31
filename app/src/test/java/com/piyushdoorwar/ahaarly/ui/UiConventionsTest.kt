@@ -40,7 +40,7 @@ class UiConventionsTest {
         // Dropdowns of a form field: the meal in the entry editor, and the shared select.
         assertEquals(listOf("ProposalUi.kt", "SelectField.kt"), filesWith("DropdownMenu("))
         val sheets = mapOf("DrinkLogScreen.kt" to "Add drink", "DrinkProposalEditor.kt" to "Amount drunk", "PackagedPortion.kt" to "Log packaged food",
-            "LocalLabelEditorDialog.kt" to "Read from label", "PlanItemEditor.kt" to "Portion", "ChosenFoodFlow.kt" to "Amount eaten",
+            "LocalLabelEditorDialog.kt" to "Read from label", "PlanItemEditor.kt" to "Portion",
             "FoodPreferencesFields.kt" to "Search countries")
         sheets.forEach { (file, text) -> assertTrue(file, calls(sources.getValue(file), "FormSheet").any { text in it }) }
         listOf("MyFoodEditor.kt", "ProposalUi.kt").forEach { assertTrue(it, "FullHeightSheet(" in sources.getValue(it)) }
