@@ -42,6 +42,10 @@ release, the in-app update downloads the APK from the GitHub release instead of 
     footer of every page, the sign-in screen (GA-05) and Settings. Live before the Play
     closed test (M10, PL-28); a lawyer reviews the Terms and Privacy Policy before open testing
     (M10c).
+  - The footers of Home, Releases, Privacy and Terms link with their logos (named for screen
+    readers) to Ahaarly on Instagram (`https://www.instagram.com/ahaarly/`) and LinkedIn
+    (`https://www.linkedin.com/company/ahaarly/`). Plain links only: no embeds, follow
+    widgets or third-party scripts (SU-04).
   - 404 (self-contained, works at any base path).
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
     Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,
