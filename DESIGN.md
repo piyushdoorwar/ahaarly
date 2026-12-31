@@ -174,7 +174,9 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   portion and Claude's assumption on the next; then its non-zero nutrients in words. It names
   the meal only when it differs from the card's meal control. A drink counted from a food is one
   "Hydration 250 mL" chip. The total is `titleLarge` with tabular figures. **Review and save**
-  fills the width beside **Discard**.
+  fills the width beside **Discard**. A Select food card (CF-20..CF-24) is saved from the card: the
+  amount chips, allergen lines and the full hydration line sit under the food, and **Save** takes
+  that place, with the reason it cannot save above it.
 - **Food log totals** (LK-114): one card with the kcal figure in `headlineMedium` and "kcal"
   in `labelSmall` `muted`; protein, carbs and fat in equal columns, each with its series dot
   (`series3`, `series1`, `series2`) before the label.
