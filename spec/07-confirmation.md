@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved (CF-20..CF-26 saved food saved from its card approved and built 2026-12-31, phone check pending; CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
+Status: Approved (CF-20..CF-26 saved food saved from its card approved and built 2026-12-31, CF-22 and CF-24 as amended the same day, phone check pending; CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. *(Row layout replaced by [48](48-design-consistency.md) DX-20, built 2026-12-29.)* Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
@@ -134,7 +134,7 @@ marked **Default**.)*
 - CF-22 **Amount chips on the card.** The card shows the CF-16 chips under the food: 1/2x, 3/4x,
   1x, 1 1/2x and 2x, with 1x selected. 1x is the amount the card opened with. A chip changes the
   amount, every nutrient and a linked drink's volume together, and never compounds: 2x then 1/2x
-  gives half. 1x never moves (amended 2026-12-31, not built; an edit used to make the current amount the
+  gives half. 1x never moves (amended and built 2026-12-31, phone check pending; an edit used to make the current amount the
   new 1x):
   - an edit of only the meal, date, time or name leaves the amount and the selected chip as they are;
   - a typed amount or unit that equals one of the chips selects that chip; any other selects none,
@@ -158,7 +158,7 @@ marked **Default**.)*
   - the full hydration line of DH-36 with its switch and editable volume in place of the
     DX-20 chip; when the volume is the same as the amount on the food's line ("500 ml") it reads only
     "Counts in hydration", and it shows the volume when that differs ("1 cup", or a changed volume);
-    TalkBack always reads the volume (amended 2026-12-31, not built); and **Remember for this food** by DH-39;
+    TalkBack always reads the volume (amended and built 2026-12-31, phone check pending); and **Remember for this food** by DH-39;
   - the repeat line (CF-17) and "check this" (CF-18), as on every card;
   - an out-of-range value (HC-11) in words beside a disabled Save, naming the nutrient;
   - saving, failed and already-changed states of the review sheet's Save (LK-24/26/27, CF-04a):
