@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (DC-03..DC-03b midnight days approved 2026-12-31, not built; DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly built 2026-12-29, phone check pending; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
+Status: Approved (DC-03..DC-03b midnight days approved and built 2026-12-31, phone check and live check (CL-05f) pending; DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly built 2026-12-29, phone check pending; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
 
 ## Date
 
@@ -10,13 +10,13 @@ Status: Approved (DC-03..DC-03b midnight days approved 2026-12-31, not built; DC
   Settings gear left the chat header with the bottom tabs, 2026-12-17. Another day opens
   from the chat menu, MN-02 and MN-05.)*
 - DC-02 Future dates cannot be selected.
-- DC-03 **A day is the calendar day** (amended 2026-12-31; not built; it was 04:00 to 04:00). A food
+- DC-03 **A day is the calendar day** (amended and built 2026-12-31, phone check pending; it was 04:00 to 04:00). A food
   day runs from 00:00 to 24:00 local time in the phone's current zone. Wherever a spec says "food
   day", "today", "yesterday" or a date for food, drinks, totals, goals, steps, activity, the meal
   plan, the Food log, the Dashboard, usage or exports, it means this day. An entry is filed under
   the local date of its own clock time, which is also its Health Connect time. *(test: 23:59,
   00:00, 03:59, 04:00, and a DST change night)*
-- DC-03a **Only the new chat waits until 04:00** (2026-12-31, not built). Today's default chat
+- DC-03a **Only the new chat waits until 04:00** (built 2026-12-31, phone check pending). Today's default chat
   starts at 04:00, so a late evening stays in one conversation. Between 00:00 and 03:59 the app
   opens on the chat that started the day before, and that is the current chat.
   - Food and drinks added there with no date are filed under the new date, at the current time.
@@ -27,7 +27,7 @@ Status: Approved (DC-03..DC-03b midnight days approved 2026-12-31, not built; DC
   04:00 is a constant, not a setting. *(test: opening at 23:59, 00:00, 03:59 and 04:00; an entry
   at 01:00 is on the new date in the Food log and Dashboard and its message stays in the earlier
   chat; the header and totals at each time)*
-- DC-03b **Earlier late-night entries move to their own date** (**Default**, 2026-12-31, not built).
+- DC-03b **Earlier late-night entries move to their own date** (**Default**, built 2026-12-31, phone check pending).
   On the first start after the update, saved food and drink entries timed 00:00 to 03:59, which
   the old rule filed under the day before, are filed under the local date of their stored time
   and offset. It runs once, on the phone, in one transaction; a failure changes nothing and is
