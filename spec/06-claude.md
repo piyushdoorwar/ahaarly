@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Approved (MR-13 everything on the fast model approved 2026-12-31, not built; CL-04a runaway photo reply and CL-24a a photo alone built 2026-12-31, live check pending; MR-10 and MR-12 photos on the fast model: built and on 2026-12-31 by the operator's decision, live check (CL-05f) pending; MR-11 photo test: tool built 2026-12-31, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
+Status: Approved (MR-13 everything on the fast model built 2026-12-31, live check pending; CL-04a runaway photo reply and CL-24a a photo alone built 2026-12-31, live check pending; MR-10 and MR-12 photos on the fast model: built and on 2026-12-31 by the operator's decision, live check (CL-05f) pending; MR-11 photo test: tool built 2026-12-31, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
 answers built 2026-12-27, live check (CL-05f) pending; CL-26 what happens when it is slow built 2026-12-27, device
 acceptance pending)
 
@@ -444,7 +444,7 @@ fast. Defaults are marked **Default**.)*
   changes on the screen except the model named in Usage. The change ships in an app release after
   the live check (CL-05f), and spec 46 is measured with the new routes. *(test: the routing table
   for each constant; both ship on; a photo message escalates once with its photo)*
-- MR-13 **Everything runs on fast** (operator, 2026-12-31; not built; replaces the deep model in MR-03,
+- MR-13 **Everything runs on fast** (operator; built 2026-12-31, live check pending; replaces the deep model in MR-03,
   MR-05 and MR-12). When a message ends with failed corrections (SK-05), the app runs it once more on
   the **fast** model at effort `high` instead of on deep, with its photos, for typed and photo
   messages in the food chat, My Foods chat and planner. All other MR-05 rules stay: once per
