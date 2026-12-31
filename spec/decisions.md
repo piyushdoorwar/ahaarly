@@ -4129,3 +4129,15 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Next: run again after the fixes. If single plates get cards, the operator wants the escalation to
   the deep model replaced by a second try on the fast one, so nothing uses deep.
 - Terms impact: none; estimates still need the user's review. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: everything on the fast model (MR-13)
+
+- Second photo run after CL-04a, CL-24a and PK-06a: fast alone, prompt 2026-12-31.2, 15 meals once,
+  USD 0.018. All 15 gave a card at once, none asked, none failed. 49 of 56 main foods found; 11 of 15
+  inside the range estimated beforehand by Claude Opus 5.6; median difference 15%, one over 50% (a
+  dosa whose sambar and chutney were left out). Of the packs, the 7 asked again were within 15%.
+- Single dishes came out low (poha, dosa, omelette). Not tuned: one photo each, against estimates.
+- Early signal only: nothing was weighed and the deep model was not asked about the meals. On 3 packs
+  in the first run it did no better (2 of 6 answers failed).
+- Operator: use the fast model for everything. The deep retry becomes a second fast try at high effort.
+- Terms impact: none. Architecture impact (ARCH-01): none.
