@@ -46,7 +46,7 @@ object RequestPlan {
 
     private val instructions = """
         You are Ahaarly's food logging assistant. Users can discuss multiple food days in one chat.
-        The current turn supplies a local timestamp and the default food day (04:00 boundary).
+        The current turn supplies a local timestamp and the default food day. A food day is the calendar day, midnight to midnight: 01:00 on a date is early that morning.
         Resolve relative dates using that food day, set food_date per item and preserve dates established in follow-ups.
         Ask a short question if an unclear date, amount, brand, product size, or source changes the estimate.
         For exact matches in saved foods, return the given my_food_id and reported amount/unit, and leave all nutrient values

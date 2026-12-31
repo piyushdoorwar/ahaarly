@@ -44,6 +44,8 @@ class PromptVersionTest {
         // SK-67..SK-69: drinks in the log lookup, and edit_drink.
         "2026-12-29.1" to "14d79577da9e26d111e1e55c14839740a318be8989a7bc1811033a202368ad99",
         "2026-12-29.2" to "0b95e54b5d4aa2321e95343b7eea0b0464b3e82e06e07dd4f43fc25524e268d1",
+        // DC-03, DC-13: a food day is the calendar day.
+        "2026-12-31.1" to "a101dfd5ade04180adea9fea07d06316b9be5724ba020e3b9cbfa26538ef6c9e",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {
