@@ -72,9 +72,38 @@ internal fun activeLabelProblems(label: ProposalLabel, barcode: String?, selecte
     }
 }.distinct()
 
-/** PK-06: an invalid block is rejected before any proposal reaches the review card. */
+/** PK-06a: what the label gives for the eaten amount, or null when it cannot be scaled to it. */
+internal fun labelEaten(label: ProposalLabel, quantity: Double, unit: String): Map<String, Double>? {
+    val basis = label.basis?.takeIf { it == "g" || it == "ml" } ?: return null
+    if (label.per_100.isNullOrEmpty()) return null
+    val reference = MyFood(portion = 100.0, unit = basis, nutrients = label.values())
+    val equivalent = when (unit.trim().lowercase(java.util.Locale.ROOT)) {
+        "serving", "servings", "portion", "portions" -> measure(label.serving_size, basis)
+        "pack", "packs", "packet", "packets", "bottle", "bottles", "can", "cans" -> measure(label.pack_size, basis)
+        else -> null
+    }
+    return if (equivalent != null) reference.scale(quantity * equivalent, basis) else reference.scale(quantity, unit)
+}
+
+/**
+ * PK-06a: the app does the label arithmetic. A value that is missing or within the limits becomes the
+ * label's own; one further off is kept, so that [labelProblems] rejects it.
+ */
+internal fun EstimatedFood.withLabelValues(eaten: Map<String, Double>): EstimatedFood {
+    fun own(key: String, value: Double?) = eaten[key]?.takeIf { value == null || withinSlip(key, it, value) } ?: value
+    return copy(kcal = own("kcal", kcal), protein = own("protein_g", protein), carbs = own("carbs_g", carbs),
+        fat = own("fat_g", fat), fibre = own("fiber_g", fibre),
+        extras = extras + eaten.filterKeys { NutrientCatalog[it]?.core == false }.mapNotNull { (key, _) ->
+            own(key, extras[key])?.let { key to it }
+        })
+}
+
+/**
+ * PK-06: an invalid block is rejected before any proposal reaches the review card. [estimated] is false when
+ * [eaten] holds the app's stored values (a saved food or a catalog row), which must match within rounding.
+ */
 internal fun labelProblems(label: ProposalLabel, quantity: Double, unit: String, eaten: Map<String, Double>,
-    fixed: MyFood?, hasPhoto: Boolean): List<Pair<String, String>> = buildList {
+    fixed: MyFood?, hasPhoto: Boolean, estimated: Boolean = true): List<Pair<String, String>> = buildList {
     fun issue(field: String, reason: String) { add(field to reason) }
     if (!hasPhoto) issue("label", "only supply label facts read from an available pack photo; otherwise omit label")
     val identity = listOf("name" to label.name, "brand" to label.brand, "pack_size" to label.pack_size,
@@ -99,18 +128,12 @@ internal fun labelProblems(label: ProposalLabel, quantity: Double, unit: String,
     }
     if (basis in setOf("g", "ml") && seen.isNotEmpty()) {
         val dimension = requireNotNull(basis)
-        val reference = MyFood(portion = 100.0, unit = dimension, nutrients = label.values())
-        val equivalent = when (unit.trim().lowercase(java.util.Locale.ROOT)) {
-            "serving", "servings", "portion", "portions" -> measure(label.serving_size, dimension)
-            "pack", "packs", "packet", "packets", "bottle", "bottles", "can", "cans" -> measure(label.pack_size, dimension)
-            else -> null
-        }
-        val scaled = if (equivalent != null) reference.scale(quantity * equivalent, dimension)
-            else reference.scale(quantity, unit)
+        val scaled = labelEaten(label, quantity, unit)
         if (scaled == null) issue("label.per_100", "cannot scale to the eaten amount; provide a readable serving or pack measure, or use g/ml")
         else scaled.forEach { (key, expected) ->
-            val actual = eaten[key]
-            if (actual == null || !withinRounding(key, expected, actual))
+            // PK-06a: a nutrient left out of the item is filled from the label, so it is not a problem.
+            val actual = eaten[key] ?: return@forEach
+            if (!(if (estimated) withinSlip(key, expected, actual) else withinRounding(key, expected, actual)))
                 issue("label.per_100.$key", "does not scale to the proposed eaten value; correct the amount or nutrition")
         }
         if (fixed != null) {
@@ -121,6 +144,12 @@ internal fun labelProblems(label: ProposalLabel, quantity: Double, unit: String,
             }
         }
     }
+}
+
+/** PK-06a, Default: within 10% of the label's value, or 1 kcal or 0.5 of the unit when that is larger. */
+private fun withinSlip(key: String, expected: Double, actual: Double): Boolean {
+    val least = if (NutrientCatalog[key]?.unit?.symbol == "kcal") 1.0 else 0.5
+    return expected.isFinite() && actual.isFinite() && abs(expected - actual) <= maxOf(expected * 0.10, least) + 1e-9
 }
 
 private fun withinRounding(key: String, expected: Double, actual: Double): Boolean {

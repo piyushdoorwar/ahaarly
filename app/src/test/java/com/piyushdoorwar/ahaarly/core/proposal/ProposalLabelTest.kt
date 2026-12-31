@@ -65,11 +65,44 @@ class ProposalLabelTest {
         assertEquals(setOf("label.brand", "label.per_100.kcal"), errors.map { it.first }.toSet())
     }
 
-    @Test fun `PK-06 allows rounding but not unsupported nutrients`() {
+    @Test fun `PK-06a accepts a slip and rejects a wrong amount`() {
         val partial = label.copy(per_100 = listOf(LabelNutrient("protein_g", 2.34)))
         assertTrue(labelProblems(partial, 100.0, "ml", mapOf("protein_g" to 2.3), null, true).isEmpty())
-        assertFalse(labelProblems(partial, 100.0, "ml", mapOf("protein_g" to 2.2), null, true).isEmpty())
-        assertFalse(labelProblems(partial, 100.0, "ml", emptyMap(), null, true).isEmpty())
+        assertFalse(labelProblems(partial, 100.0, "ml", mapOf("protein_g" to 2.9), null, true).isEmpty())
+        // A nutrient left out of the item is filled, not refused.
+        assertTrue(labelProblems(partial, 100.0, "ml", emptyMap(), null, true).isEmpty())
+        // Stored values are not Claude's arithmetic, so they still match within rounding.
+        assertFalse(labelProblems(partial, 100.0, "ml", mapOf("protein_g" to 2.5), null, true, estimated = false).isEmpty())
+    }
+
+    @Test fun `PK-06a each limit is the larger of 10 percent and 1 kcal or half a unit`() {
+        fun accepted(key: String, per100: Double, eaten: Double) = labelProblems(
+            label.copy(per_100 = listOf(LabelNutrient(key, per100))), 100.0, "ml", mapOf(key to eaten), null, true).isEmpty()
+        for ((key, value, limit) in listOf(Triple("kcal", 400.0, 40.0), Triple("kcal", 5.0, 1.0), Triple("kcal", 0.0, 1.0),
+            Triple("protein_g", 20.0, 2.0), Triple("protein_g", 2.0, 0.5), Triple("sodium", 300.0, 30.0), Triple("sodium", 0.0, 0.5))) {
+            assertTrue("$key $value", accepted(key, value, value + limit))
+            assertFalse("$key $value", accepted(key, value, value + limit + 0.01))
+            if (value >= limit) {
+                assertTrue("$key $value", accepted(key, value, value - limit))
+                assertFalse("$key $value", accepted(key, value, value - limit - 0.01))
+            }
+        }
+    }
+
+    @Test fun `PK-06a the label's own scaled values replace a slip and fill what is missing`() {
+        val printed = label.copy(per_100 = listOf(LabelNutrient("kcal", 402.0), LabelNutrient("protein_g", 7.3),
+            LabelNutrient("fiber_g", 3.0), LabelNutrient("sodium", 310.0), LabelNutrient("sugar", 0.0)))
+        val item = ProposalParser.parse("""{"items":[{"name":"Invented puffs","quantity":40,"unit":"ml","meal_type":"snack",
+            "kcal":165,"protein_g":9,"carbs_g":22,"fat_g":6,"extra_nutrients":[{"nutrient":"sugar","amount":0.4},
+            {"nutrient":"iron","amount":1.2}],"confidence":"high"}]}""").single()
+        val eaten = requireNotNull(labelEaten(printed, item.quantity, item.unit))
+        val used = item.withLabelValues(eaten)
+        assertEquals(160.8, used.kcal!!, 1e-9)
+        assertEquals(9.0, used.protein!!, 1e-9) // too far off: kept, so that the check refuses it
+        assertEquals(22.0, used.carbs!!, 1e-9) // not on the label
+        assertEquals(1.2, used.fibre!!, 1e-9)
+        assertEquals(mapOf("sugar" to 0.0, "iron" to 1.2, "sodium" to 124.0), used.extras)
+        assertNull(labelEaten(printed, 2.0, "bowl"))
     }
 
     @Test fun `PK-06 rejects duplicate unknown negative or nonfinite nutrients`() {

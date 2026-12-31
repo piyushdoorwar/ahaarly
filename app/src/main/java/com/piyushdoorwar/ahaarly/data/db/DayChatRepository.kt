@@ -61,7 +61,9 @@ import com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryHit
 import com.piyushdoorwar.ahaarly.core.lookup.CatalogChat
 import com.piyushdoorwar.ahaarly.core.allergen.isPackaged
 import com.piyushdoorwar.ahaarly.core.proposal.activeLabelProblems
+import com.piyushdoorwar.ahaarly.core.proposal.labelEaten
 import com.piyushdoorwar.ahaarly.core.proposal.labelProblems
+import com.piyushdoorwar.ahaarly.core.proposal.withLabelValues
 import com.piyushdoorwar.ahaarly.core.proposal.labelAssociationIssue
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import com.piyushdoorwar.ahaarly.core.dashboard.DrinkTurn
@@ -1096,11 +1098,16 @@ class DayChatRepository internal constructor(
                     extras = values.filterKeys { NutrientCatalog[it]?.core == false },
                 )
             }
+            // PK-06a: a saved food or a catalog row keeps its stored values; Claude's own come from the label.
+            val label = item.label
+            val labelValues = label?.let { labelEaten(it, item.quantity, item.unit) }
+            val estimated = item.myFoodId == null && row == null
+            if (labelValues != null && estimated) filled = filled.withLabelValues(labelValues)
             val resolvedEntry = if (item.replacesEntryId == null) filled.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
                 else resolveEdit(filled, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
             // AW-05: the photo's own text counts only for the one product it can be assigned to.
             val catalogFood = row
-            val entry = resolvedEntry.first?.let { found ->
+            var entry = resolvedEntry.first?.let { found ->
                 if (found.basis == "web") found.copy(source_url = item.sourceUrl) else found
             }?.let {
                 if (catalogFood == null) it else it.copy(basis = "catalog", catalog_version = catalogFood.version,
@@ -1116,7 +1123,6 @@ class DayChatRepository internal constructor(
                     PackagedSave.fromWeb(found, scanned)?.let { packaged += packagedSaveAction(entry.id, assistantId, it) }
                 }
             }
-            val label = item.label
             // LT-09, PK-19: the same Save to My Foods choice as a scan.
             if (entry != null && catalogFood != null && item.replacesEntryId == null) {
                 val saved = catalogFood.asFood()
@@ -1133,12 +1139,13 @@ class DayChatRepository internal constructor(
                     }
                 }
                 val rejected = (labelProblems(label, entry.quantity, entry.unit, entry.foodItem().allValues(),
-                    fixed, hasLabelPhoto) + activeLabelProblems(label, photoProduct?.barcode?.value,
+                    fixed, hasLabelPhoto, estimated) + activeLabelProblems(label, photoProduct?.barcode?.value,
                     MyFoodMatcher.resolve(library, item.myFoodId)?.food, activeCaptures)).distinct().map { (field, reason) -> SkillIssue("invalid_label", "items[$index].$field", reason) }
                 if (rejected.isNotEmpty()) {
                     issues += rejected
                     return@mapIndexed null to rejected.joinToString("; ") { it.readable() }
                 }
+                if (labelValues != null) entry = entry.withMissing(labelValues)
                 if (item.replacesEntryId == null) {
                     // Never assign one turn's barcode to multiple items.
                     val barcode = photoProduct?.barcode?.value?.takeIf { items.size == 1 }
@@ -1393,6 +1400,16 @@ class DayChatRepository internal constructor(
                 ?: "".takeIf { label != null || saved?.isPackaged == true || basis == "web" },
         ) to null
     }
+}
+
+/** PK-06a: adds the label's nutrients that this entry has no value for. */
+private fun FoodEntry.withMissing(label: Map<String, Double>): FoodEntry {
+    val missing = label - foodItem().allValues().keys
+    if (missing.isEmpty()) return this
+    val extras = missing.filterKeys { NutrientCatalog[it]?.core == false }
+    return copy(fiber_g = fiber_g ?: missing["fiber_g"],
+        nutrients = if (extras.isEmpty()) nutrients
+            else Json.encodeToString(Json.decodeFromString<Map<String, Double>>(nutrients) + extras))
 }
 
 /** SK-02: what one reply would save, and every reason it cannot. */
