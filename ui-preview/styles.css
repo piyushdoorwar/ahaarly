@@ -852,3 +852,7 @@ button.proposal-edit { min-height: 48px; }
 .proposal-save > .icon { width: 20px; height: 20px; }
 .fluid-line > .chip { min-height: 48px; display: inline-flex; align-items: center; gap: 4px; }
 .button.text.difference { color: var(--warning); }
+/* CF-24: the hydration text opens the volume; the switch keeps its own 48px target. */
+.switch-row > .look.copy { min-height: 48px; align-content: center; }
+.switch-only { flex: none; min-width: 48px; min-height: 48px; padding: 0; border: 0; background: none; display: grid; place-items: center end; }
+.item-amount .chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }

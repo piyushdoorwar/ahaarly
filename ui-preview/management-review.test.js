@@ -25,7 +25,7 @@ test("DH-25 weekly nutrition cards open the food log from a header icon and keep
 test("MP-73 a chosen food is a local chat turn with a proposal card and no AI",()=>{
  const food={...V.dal,amount:1,unit:"bowl",source:"my_food",meal:"Lunch",date:V.today,time:"13:00",id:91};
  const [user,reply]=V.chosenFoodChatTurn(food,V.today,"13:00");
- assert.equal(user.role,"user");assert.equal(user.text,"1 bowl "+V.dal.name);
+ assert.equal(user.role,"user");assert.equal(user.text,V.dal.name,"CF-22: the amount can change on the card");
  assert.equal(reply.text,"From My Foods");
  assert.equal(reply.proposal.foods.length,1);assert.equal(reply.proposal.foods[0].source,"my_food");
  const milk={id:7,countsInHydration:true};

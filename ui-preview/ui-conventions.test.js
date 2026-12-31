@@ -74,6 +74,6 @@ test("UC-25 a dialog asks one question: forms, lists and item actions are sheets
     assert.ok(inputs.length <= 1, id + " holds " + inputs.map(n => n.label).join(", "));
   }
   assert.ok(seen > 20, "read " + seen + " dialogs");
-  for (const [id, data] of [["editDrink", { id: drink?.id }], ["serving", { id: food.id }], ["chatOptions", { id: s.dayChat }], ["profileCountry", {}], ["foodEditor", { manual: true }]])
+  for (const [id, data] of [["editDrink", { id: drink?.id }], ["chatOptions", { id: s.dayChat }], ["profileCountry", {}], ["foodEditor", { manual: true }]])
     assert.equal(V.overlay(s, { page: "day", data: {}, fields: {}, photos: [], modal: { id, data, draft: {} } }).kind, "sheet", id);
 });

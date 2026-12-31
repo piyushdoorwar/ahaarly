@@ -465,7 +465,7 @@ function fieldControl(d) {
         else review.removeAttribute("aria-describedby");
       }
     }
-    if (["editDrink", "serving", "rename", "barcode"].includes(ui.modal?.id)) {
+    if (["editDrink", "rename", "barcode"].includes(ui.modal?.id)) {
       const footer = app.querySelector(".dialog [data-drink-proposal-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.type === "drinkProposalFooter");
       if (footer && updated) {
@@ -662,6 +662,19 @@ function block(d) {
       const save = act("button primary block", d.pending ? "Saving…" : "Save", d.reason ? null : ["saveReview", d.source, d.message]);
       if (d.reason) save.setAttribute("aria-describedby", reason.id);
       return add(el("div", "col"), [reason, save, act("button text", "Back", d.pending ? null : ["close"])]);
+    }
+    case "chosenSave": {
+      // CF-20, CF-24: the card's own Save, with the reason it cannot save in words.
+      const text = d.saving ? "" : d.error || d.issue;
+      const reason = el("p", "t bodyMedium danger", text);
+      reason.id = "chosen-save-reason-" + d.message;
+      reason.hidden = !text;
+      reason.setAttribute("role", "status");
+      const save = act("button primary", d.saving ? "Saving…" : d.error ? "Retry" : "Save", ["saveChosen", d.message]);
+      save.disabled = Boolean(d.saving || d.busy || d.issue);
+      if (text) save.setAttribute("aria-describedby", reason.id);
+      return add(el("div", "col chosen-save"), [reason, add(el("div", "row proposal-actions"), [save,
+        act("button text", "Discard", d.saving || d.busy ? null : d.discard)])]);
     }
     case "entryEditFooter": {
       const reason = el("p", "t bodyMedium muted", d.reason);
@@ -989,6 +1002,13 @@ function block(d) {
       button.setAttribute("role", "switch");
       button.setAttribute("aria-checked", Boolean(d.checked));
       if (d.pending) { button.disabled = true; button.setAttribute("aria-busy", "true"); }
+      // DH-36: a row whose text opens the volume keeps the switch as its own target.
+      if (d.edit) {
+        button.className = "switch-only";
+        button.setAttribute("aria-label", d.accessibleLabel || d.label);
+        button.querySelector(".copy").remove();
+        return add(el("div", "switch-row"), [act("look copy", d.edit.label, d.edit.action, [el("span", "label muted", d.label)]), button]);
+      }
       return button;
     }
     case "profileSave": {
@@ -2274,12 +2294,12 @@ function upsert(list, item) {
 function proposalAt(chat, index) {
   return index == null ? chat.proposal : chat.messages[index]?.proposal;
 }
-function saveReview(source, index, shareWeb = false) {
+function saveReview(source, index, shareWeb = false, onCard = null) {
   const chat = day();
   const message = index == null ? chat : chat.messages[index];
   const pending = source === "chat" ? proposalAt(chat, index) : ui.review;
   const blocked = V.reviewSaveReason(pending, state.foodLog, Boolean(ui.busy), day());
-  if (blocked) { ui.modal.error = blocked; return; }
+  if (blocked) { if (onCard) onCard(blocked); else ui.modal.error = blocked; return; }
   const previous = structuredClone(state);
   const writesNutrition = state.settings.nutrition && !ui.busy;
   const saved = { foods: [], drinks: [], edits: [] };
@@ -2353,7 +2373,9 @@ function saveReview(source, index, shareWeb = false) {
     ui.storageWarning = false;
   } catch {
     state = previous;
-    ui.modal.error = ui.mode === "storage-full" ? V.storageFull.save : "Couldn’t save to Ahaarly. Your review is still open. Try again.";
+    const full = ui.mode === "storage-full" && V.storageFull.save;
+    if (onCard) onCard(full || "Couldn't complete that action. Try again.");
+    else ui.modal.error = full || "Couldn’t save to Ahaarly. Your review is still open. Try again.";
     return;
   }
   const healthValues = ui.review?.healthValues;
@@ -3157,7 +3179,9 @@ function dispatch(action) {
   // BL-25: Escape on the simulated Google Play sheet is its Close.
   if (id === "close" && ui.modal?.id === "playSheet") { billingSheet("close"); draw(); return; }
   // LK-72: choosing a saved food highlights its row and the sheet leaves before the next step.
-  if (id === "open" && a === "serving" && ui.modal?.id === "pickFood" && leaveSheet(action, true)) return;
+  // CF-26: the meal follows the moment of the tap, not of the closed sheet.
+  if (id === "chooseFood" && ui.modal?.id === "pickFood" && V.canChooseFood(state.foods.find(f => f.id === a)) &&
+    leaveSheet([id, a, b, replace || clockNow()], true)) return;
   // LK-77: a sheet closes faster than it opened (200ms, accelerate).
   if (id === "close" && leaveSheet(action)) return;
   if (id === "togglePickerHeight") { ui.pickerExpanded = !ui.pickerExpanded; draw(); return; }
@@ -3698,7 +3722,10 @@ function dispatch(action) {
       const changed = { ...old, ...draft };
       const blocked = V.overlay(state, ui)?.children.find(node => node.type === "entryEditFooter")?.reason;
       if (blocked) { notify(blocked); break; }
-      const scaled = changed.scale === false ? old : scaleFood(old, amount(changed.amount), changed.unit);
+      const card = data.proposal && proposalAt(day(), data.message), chosen = card && V.isSelectFoodCard(day().messages[data.message], card);
+      const saved = chosen && state.foods.find(food => food.id === old.myFoodId);
+      const scaled = changed.scale === false ? old : chosen ? V.chosenValues(old, saved, card.oneX?.typed, changed.amount, changed.unit)
+        : scaleFood(old, amount(changed.amount), changed.unit);
       if (!setNutrients(changed, scaled, draft)) break;
       delete changed.more; delete changed.chip;
       changed.amount = amount(changed.amount);
@@ -3708,17 +3735,43 @@ function dispatch(action) {
       if (finalReason) { notify(finalReason); break; }
       if (data.id) {
         review([changed]);
+      } else if (chosen) {
+        delete changed.scale;
+        const typed = V.nutrients.map(([key]) => key).filter(key => key in draft && Number(draft[key]) !== Number(old[key]));
+        const next = V.applyChosenEdit(card, changed, saved, typed);
+        if (next !== card) delete card.oneX;
+        Object.assign(card, next); close();
       } else { rows[index] = changed; close(); }
       break;
     }
-    case "reviewServing": {
-      const f = state.foods.find(food => food.id === a);
-      if (!f) break;
-      const checked = V.savedServingValidation(f, draft);
-      if (checked.reason) break;
-      const date = V.chatFoodDay(day());
-      addChosenFoodTurn({ ...scaleFood(checked.basis, checked.amount, checked.unit), id: nextId(), myFoodId:f.id, source: "my_food", date, time: chosenFoodTime(date), meal: "Other" });
+    case "chooseFood": {
+      const f = state.foods.find(food => food.id === a), chat = day(), now = replace || clockNow();
+      if (!f || ui.busy) break;
+      const row = V.chosenFoodRow(f, state.foodLog, V.chatFoodDay(chat), now, nextId());
+      if (!row) { draft.incomplete = b + ":" + a; break; }
+      addChosenFoodTurn(row);
+      return;
+    }
+    case "chosenScale": {
+      const proposal = proposalAt(day(), a);
+      if (!proposal || ui.busy || ui.cardSave?.pending) break;
+      Object.assign(proposal, V.setChosenScale(proposal, b));
+      delete ui.cardSave;
       break;
+    }
+    case "saveChosen": {
+      const chat = day(), proposal = proposalAt(chat, a);
+      // CF-24: one write however often it is tapped.
+      if (!proposal || ui.busy || ui.cardSave?.pending || V.chosenSaveIssue(proposal)) break;
+      const pending = ui.cardSave = { chat: chat.id, message: a, pending: true };
+      draw();
+      setTimeout(() => {
+        if (ui.cardSave !== pending) return;
+        delete ui.cardSave;
+        saveReview("chat", a, false, error => { ui.cardSave = { chat: chat.id, message: a, error }; });
+        draw();
+      }, ui.mode === "slow-response" ? 2000 : 650);
+      return;
     }
     case "setDraft": if (ui.modal) ui.modal.draft[a] = b; break;
     case "reviewMealMove": {
