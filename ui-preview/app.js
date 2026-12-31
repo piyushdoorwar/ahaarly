@@ -1141,11 +1141,11 @@ function block(d) {
       return button;
     }
     case "proposal": {
-      const f = d.food, source = V.foodSourceIcon(f), nutrients = V.shownMacros(f);
+      const f = d.food, source = V.foodSourceIcon(f), more = V.moreNutrients(f), nutrients = [V.shownMacros(f), more && "+" + more + " more"].filter(Boolean).join(" \u00b7 ");
       const edit = act("look proposal-edit", "Edit " + f.name, d.action, [
         d.was && el("span", "label accent", "Edit"),
         add(el("div", "row between nowrap"), [
-          add(el("span", "row nowrap"), [source && !(d.save && f.source === "my_food") && labelIcon(source), el("strong", "bodyMedium", f.name)]),
+          add(el("span", "row nowrap"), [source && !((d.save || d.plain) && f.source === "my_food") && labelIcon(source), el("strong", "bodyMedium", f.name)]),
           el("strong", "bodyMedium proposal-kcal", V.number(f.kcal) + " kcal")]),
         // LK-113: the card's meal control already names the meal.
         add(el("p", "t label muted row nowrap"), [!d.hideMeal && labelIcon(V.mealIcon(f.meal)),
@@ -3172,7 +3172,27 @@ function billingSend(owner, purchase) {
     draw();
   }, billingDelay());
 }
+// DC-03, DC-03a: the page follows the clock while it stays open. The dates move at once; the open default chat
+// gives way to the new one at 04:00 when nothing is under way in it, and never in the middle of an action.
+function followClock(moveChat) {
+  const before = V.today, beforeChat = V.chatDay, moved = V.refreshDay();
+  if (moved) {
+    if (state.date === before) state.date = V.today;
+    if (ui.weekDate === before) ui.weekDate = V.today;
+    if (V.chatDay !== beforeChat && day()?.date === beforeChat) ui.leavingChat = state.dayChat;
+  }
+  if (ui.leavingChat != null && (ui.leavingChat !== state.dayChat || day()?.date === V.chatDay)) delete ui.leavingChat;
+  const draft = ui.page === "day" ? ui : ui.chatDrafts[state.dayChat];
+  if (!moveChat || !state.signed || ui.leavingChat == null || ui.modal || ui.busy || ui.cardSave?.pending ||
+    draft?.composer || draft?.photos?.length || draft?.remainingPhotos?.length || draft?.referenceText) return moved;
+  delete ui.leavingChat;
+  if (ui.page === "day") selectChat(todayChat()); else state.dayChat = todayChat().id;
+  return true;
+}
+setInterval(() => { if (followClock(true)) { persist(); draw(); } }, 15_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && followClock(true)) { persist(); draw(); } });
 function dispatch(action) {
+  followClock(false);
   const [id, a, b, replace] = action;
   // LK-71: the viewer shrinks back into its thumbnail before it closes; nothing redraws meanwhile.
   if (id === "close" && ui.modal?.id === "photo" && shrinkPhoto()) return;
@@ -3398,7 +3418,7 @@ function dispatch(action) {
       close(); break;
     }
     case "form": draft[a] = b; break;
-    case "itemAmount": draft.amount = String(b); draft.chip = a; draft.scale = true; break;
+    case "itemAmount": draft.amount = String(b); draft.chip = a; draft.scale = true; if (replace) draft.unit = replace; break;
     case "setCardMeal": {
       const card = proposalAt(day(), data.message);
       if (!card || ui.busy) break;
@@ -3424,7 +3444,8 @@ function dispatch(action) {
       const foodIndex = b, saved = state.foods.find(food => food.id === target.foods[foodIndex]?.myFoodId);
       if (id === "rememberFluid") { const drink = target.drinks.find(d => d.foodIndex === foodIndex); if (drink) drink.remember = replace; break; }
       const next = V.setProposalFluid(target, foodIndex, replace, saved);
-      target.drinks = next.drinks;
+      // CF-24b: the Off choice and its volume stay with the card.
+      target.drinks = next.drinks; target.removedFluids = next.removedFluids;
       break;
     }
     case "drinkAmount": draft.amountMode = a; if (a === V.glassSize(state.settings)+" mL") draft.amount = V.glassSize(state.settings); break;
@@ -3663,6 +3684,10 @@ function dispatch(action) {
       const proposal = proposalAt(day(), data.message);
       if (proposal) {
         proposal.foods.splice(a, 1);
+        // Each drink, On or Off, stays with its own food; the removed food's drink goes with it.
+        const at = i => i > a ? i - 1 : i;
+        proposal.drinks = proposal.drinks.filter(d => d.foodIndex !== a).map(d => d.foodIndex == null ? d : { ...d, foodIndex: at(d.foodIndex) });
+        if (proposal.removedFluids) proposal.removedFluids = Object.fromEntries(Object.entries(proposal.removedFluids).filter(([i]) => Number(i) !== a).map(([i, d]) => [at(Number(i)), { ...d, foodIndex: at(Number(i)) }]));
         if (!proposal.foods.length && !proposal.drinks.length) {
           if (data.message == null) delete day().proposal;
           else delete day().messages[data.message].proposal;
@@ -3737,7 +3762,9 @@ function dispatch(action) {
         review([changed]);
       } else if (chosen) {
         delete changed.scale;
-        const typed = V.nutrients.map(([key]) => key).filter(key => key in draft && Number(draft[key]) !== Number(old[key]));
+        // CF-24b: figures left alone with scaling off belong to the new amount, so they are mine as well.
+        const moved = changed.amount !== amount(old.amount) || value(changed.unit) !== value(old.unit), kept = draft.scale === false && moved;
+        const typed = V.nutrients.map(([key]) => key).filter(key => kept ? changed[key] != null && changed[key] !== "" : key in draft && Number(draft[key]) !== Number(old[key]));
         Object.assign(card, V.applyChosenEdit(card, changed, saved, typed)); close();
       } else { rows[index] = changed; close(); }
       break;
@@ -3853,11 +3880,13 @@ function dispatch(action) {
         if (ui.modal !== m) return;
         if (!current()) { m.error = "This proposal changed. Close and reopen it."; draw(); return; }
         const proposal = holder.proposal;
-        const previousRows = proposal.drinks;
+        const previousRows = proposal.drinks, previousOff = proposal.removedFluids, removed = a === "remove" && previousRows[data.index];
         const nextRows = [...previousRows];
         if (a === "remove") nextRows.splice(data.index, 1);
         else nextRows[data.index] = validated.drink;
         proposal.drinks = nextRows;
+        // DH-36: removing a food's drink is switching its hydration Off.
+        if (removed?.foodIndex != null) proposal.removedFluids = { ...previousOff, [removed.foodIndex]: removed };
         const empty = !nextRows.length && !proposal.foods.length;
         if (empty) delete holder.proposal;
         try {
@@ -3865,7 +3894,7 @@ function dispatch(action) {
           ui.storageWarning = false;
         } catch {
           holder.proposal = proposal;
-          proposal.drinks = previousRows;
+          proposal.drinks = previousRows; proposal.removedFluids = previousOff;
           m.error = "Couldn’t save the proposal changes. Try again.";
           draw();
           return;

@@ -2,12 +2,13 @@
 
 const PreviewDemo = (() => {
   // DC-03: a food day is the calendar day. DC-03a: only the default chat waits until 04:00.
-  const localDate = new Date();
   const dateText = day => [day.getFullYear(), day.getMonth() + 1, day.getDate()]
     .map(value => String(value).padStart(2, "0")).join("-");
-  const today = dateText(localDate);
-  const chatDay = localDate.getHours() < 4
-    ? dateText(new Date(localDate.getFullYear(), localDate.getMonth(), localDate.getDate() - 1)) : today;
+  const daysAt = now => {
+    const date = dateText(now);
+    return [date, now.getHours() < 4 ? dateText(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)) : date];
+  };
+  let [today, chatDay] = daysAt(new Date());
   // The food day a chat stands for now, and the chat a food day belongs to.
   const chatFoodDay = chat => !chat?.date ? today : chat.date === chatDay ? today : chat.date;
   const chatDateFor = date => date === today ? chatDay : date;
@@ -64,6 +65,15 @@ const PreviewDemo = (() => {
   const dal = { ...roti, name: "Dal tadka", amount: 1, unit: "bowl", kcal: 210, p: 11, c: 27, f: 7, fiber: 7 };
   const curd = { ...dal, name: "Curd", kcal: 95, p: 5, c: 7, f: 5, fiber: 0 };
   const product = { name: "Rolled oats", brand: "Harvest Mill", nutritionClassification: "food", nutritionClassificationEvidence: "Synthetic pack identifies rolled oats", size: "500 g", amount: 100, unit: "g", kcal: 375, p: 13, c: 60, f: 7, fiber: 10, code: "8901234567890" };
+  // DC-03: the page stays open past midnight, so the date is read again. True when a date changed.
+  function refreshDay(now = new Date()) {
+    const next = daysAt(now);
+    if (next[0] === today && next[1] === chatDay) return false;
+    [today, chatDay] = next;
+    for (const sample of [roti, dal, curd]) sample.date = today;
+    Object.assign(api, { today, chatDay });
+    return true;
+  }
   const dateLabel = date => new Date(date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(/^(\w{3}) /, "$1, ");
   const addDate = (date, offset) => { const day = new Date(date + "T12:00:00Z"); day.setUTCDate(day.getUTCDate() + offset); return day.toISOString().slice(0, 10); };
   const number = value => new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value || 0);
@@ -71,6 +81,8 @@ const PreviewDemo = (() => {
   // DX-20: the proposal card says what is there in words and leaves out what is zero.
   const shownMacros = f => [["p", "protein"], ["c", "carbs"], ["f", "fat"], ["fiber", "fiber"]]
     .filter(([key]) => number(f[key]) !== "0").map(([key, name]) => number(f[key]) + " g " + name).join(" \u00b7 ");
+  // CF-01, DX-20: how many more nutrients the entry has than the card names.
+  const moreNutrients = f => extraNutrients.filter(([key]) => f[key] != null && f[key] !== "").length;
   // FL-20: the entries of one meal in another meal or on another food day, each clock time kept (DC-03).
   const mealMove = {
     move: (entries, meal, date) => entries.map(({ before, ...f }) => ({ ...f, meal, date, before: f })),
@@ -1049,10 +1061,7 @@ const PreviewDemo = (() => {
   const sameUnit = (a, b) => value(a).toLowerCase() === value(b).toLowerCase();
   const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
   // The selected chip, or null when the amount on the card equals none of them.
-  function chosenScale(proposal) {
-    const base = chosenBase(proposal);
-    return base.incomparable ? null : planScales.find(v => close(v, base.scale)) ?? null;
-  }
+  const chosenScale = proposal => chipOf(chosenBase(proposal));
   // The 1x of the linked drink. It can be switched off or its volume edited on the card, so it follows what is there now.
   function chosenDrinkBase(proposal, base) {
     const ml = ((proposal.drinks || []).find(d => d.foodIndex === 0) || proposal.removedFluids?.[0])?.amount;
@@ -1092,6 +1101,22 @@ const PreviewDemo = (() => {
     if (amount(quantity) === Number(source.amount) && value(unit) === value(source.unit)) return "";
     return savedRatio(saved, quantity, unit) == null ? MEASURE_REASON : "";
   }
+  // CF-22: how many times the opening amount this one is, and whether the two can be compared at all.
+  function chosenMultiple(base, saved, old, quantity, unit) {
+    const was = { scale: base.scale, incomparable: Boolean(base.incomparable) };
+    if (Number(quantity) === Number(old.amount) && sameUnit(unit, old.unit)) return was;
+    if (sameUnit(unit, base.unit)) return { scale: Number(quantity) / base.amount, incomparable: false };
+    const one = saved && savedRatio(saved, base.amount, base.unit), now = saved && savedRatio(saved, quantity, unit);
+    if (one && now) return { scale: now / one, incomparable: false };
+    // CF-23: without the saved food the amount alone scales.
+    return { scale: base.scale * Number(quantity) / Number(old.amount), incomparable: was.incomparable || !sameUnit(unit, old.unit) };
+  }
+  const chipOf = ({ scale, incomparable }) => incomparable ? null : planScales.find(v => close(v, scale)) ?? null;
+  // CF-24b: the row editor shows the card's own 1x and the chip that the typed amount equals.
+  function chosenEditorAmount(proposal, saved, quantity, unit) {
+    const base = chosenBase(proposal);
+    return { amount: base.amount, unit: base.unit, chip: isPositive(quantity) ? chipOf(chosenMultiple(base, saved, proposal.foods[0], amount(quantity), unit)) : null };
+  }
   // CF-22: an applied edit keeps the card's opening amount as its 1x, and its linked drink follows the amount.
   function applyChosenEdit(proposal, food, saved, typedNow) {
     const old = proposal.foods[0];
@@ -1099,14 +1124,7 @@ const PreviewDemo = (() => {
     const before = saved && savedRatio(saved, old.amount, old.unit), after = saved && savedRatio(saved, food.amount, food.unit);
     const change = before && after ? after / before : value(old.unit) === value(food.unit) ? Number(food.amount) / Number(old.amount) : 1;
     const base = chosenBase(proposal), typed = [...new Set([...(base.typed || []), ...typedNow])];
-    const one = saved && savedRatio(saved, base.amount, base.unit);
-    let scale = base.scale, incomparable = Boolean(base.incomparable);
-    if (Number(food.amount) !== Number(old.amount) || !sameUnit(food.unit, old.unit)) {
-      if (sameUnit(food.unit, base.unit)) { scale = Number(food.amount) / base.amount; incomparable = false; }
-      else if (one && after) { scale = after / one; incomparable = false; }
-      // CF-23: without the saved food the amount alone scales.
-      else { scale = base.scale * Number(food.amount) / Number(old.amount); incomparable = incomparable || !sameUnit(food.unit, old.unit); }
-    }
+    const { scale, incomparable } = chosenMultiple(base, saved, old, food.amount, food.unit);
     const values = Object.fromEntries(Object.entries(nutrientValues(food)).map(([key, n]) => {
       const was = base.values[key];
       return [key, was != null && (rounded(was * scale) === n || incomparable && !typed.includes(key)) ? was : n / scale];
@@ -1120,7 +1138,7 @@ const PreviewDemo = (() => {
   }
   // CF-24, HC-11: the first value that cannot be saved, in words. The food's name is already on its card.
   function chosenSaveIssue(proposal) {
-    if (!isPositive(proposal.foods[0].amount)) return "Enter a quantity above 0, up to 100,000.";
+    if (!isPositive(proposal.foods[0].amount) || amount(proposal.foods[0].amount) > 100000) return "Enter a quantity above 0, up to 100,000.";
     const invalid = nutrients.filter(([key,,, max]) => reviewNutrientInvalid(proposal.foods[0], key, max));
     if (invalid.length) return invalid.map(([, label]) => label).join(", ") + " outside Health Connect's range";
     return (proposal.drinks || []).some(d => !validDrink(d.amount)) ? "Drink volume is outside the supported range" : "";
@@ -1401,9 +1419,10 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { chatDay, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  const api = { chatDay, refreshDay, moreNutrients, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, chosenEditorAmount, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
+  return api;
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

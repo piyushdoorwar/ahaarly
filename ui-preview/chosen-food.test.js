@@ -195,6 +195,32 @@ async function pick(app, name) {
   await app.locator(".dialog .saved-food", { hasText: name }).first().click();
 }
 
+test("CF-24b the card has no bookmark, and Discard speaks of a food", () => {
+  assert.equal(cardNodes(chosen()).find(n => n.type === "proposal").save, false);
+  const text = card => cardNodes(card).map(n => n.text).filter(Boolean);
+  assert.ok(text({ ...chosen(), discardPending: true }).includes("Food discarded"));
+  const estimate = cardNodes({ ...chosen(), discardPending: true }, (_, chat) => { chat.messages[1].text = "Here is your lunch."; });
+  assert.ok(estimate.some(n => n.text === "Estimate discarded"));
+});
+
+test("CF-24b figures left with scaling off belong to the new amount, and later chips scale from them", () => {
+  const card = chosen(), next = V.applyChosenEdit(card, { ...card.foods[0], amount: 2 }, dal, ["kcal", "p", "c", "f", "sodium"]);
+  assert.deepEqual(chosenAmountOf(next), [2, "cup", 162.75, 2]);
+  assert.deepEqual(chosenAmountOf(V.setChosenScale(next, 1)), [1, "cup", 81.375, 1]);
+});
+
+test("DC-03 the same page reads the date again after midnight and the default chat's at 04:00", () => {
+  const start = new Date(), later = (days, hour) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + days, hour, 0);
+  const date = V.today;
+  try {
+    V.refreshDay(later(1, 3));
+    assert.deepEqual([V.today, V.chatDay], [V.addDate(date, 1), date]);
+    assert.ok(V.refreshDay(later(1, 4)));
+    assert.equal(V.chatDay, V.today);
+    assert.equal(V.refreshDay(later(1, 5)), false);
+  } finally { V.refreshDay(start); }
+});
+
 test("CF-20 four taps from + to saved, and nothing is logged before Save", options, async t => {
   const { app, stored } = await openChat(t);
   await pick(app, "Invented dal");
@@ -253,4 +279,54 @@ test("CF-25 in the picker the reason shows under the food and no turn is added",
   await app.locator(".dialog").getByText("Complete this food's required details in My Foods.").waitFor();
   const s = await stored();
   assert.equal(s.chats.find(c => c.id === s.dayChat).messages.length, 0);
+});
+
+const HYDRATION_NOTE = "Not counted in hydration: no amount given";
+test("CF-24b DH-36 on an estimate's card and its review sheet Off keeps the switch, also after a reload", options, async t => {
+  const { page, app } = await openChat(t);
+  await app.getByRole("textbox", { name: "Message Ahaarly" }).fill("250 ml Invented milk");
+  await app.getByRole("button", { name: "Send", exact: true }).click();
+  await app.getByRole("button", { name: "Count in hydration, 250 millilitres, on" }).click();
+  const off = app.getByRole("button", { name: "Count in hydration, 250 millilitres, off" });
+  await off.waitFor();
+  await page.reload();
+  await off.waitFor();
+  await app.getByRole("button", { name: "Review and save" }).click();
+  const sheet = app.locator(".dialog");
+  await sheet.getByText("Counts in hydration: 250 mL").waitFor();
+  assert.equal(await app.getByText(HYDRATION_NOTE).count(), 0);
+  await sheet.getByRole("switch").click();
+  assert.equal(await sheet.getByRole("switch").getAttribute("aria-checked"), "true");
+  await sheet.getByRole("switch").click();
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).foodLog.length > 0, KEY);
+  assert.equal((await page.evaluate(key => JSON.parse(localStorage.getItem(key)).drinks.filter(d => d.foodEntryId), KEY)).length, 0);
+});
+
+test("CF-24b Off follows the chips and survives a reload on the Select food card", options, async t => {
+  const { page, app, stored } = await openChat(t);
+  await pick(app, "Invented milk");
+  await app.getByRole("switch").click();
+  await app.getByRole("button", { name: "Amount, 2 times" }).click();
+  await page.reload();
+  await app.getByRole("switch", { name: "Count in hydration, 500 millilitres, off" }).click();
+  await app.getByRole("switch", { name: "Count in hydration, 500 millilitres, on" }).waitFor();
+  const s = await stored();
+  assert.equal(s.chats.find(c => c.id === s.dayChat).messages.at(-1).proposal.drinks[0].amount, 500);
+});
+
+test("CF-24b the row editor shows the card's 1x and chip, and a chip there goes back to the opening unit", options, async t => {
+  const { app } = await openChat(t);
+  await pick(app, "Invented dal");
+  await app.getByRole("button", { name: "Amount, 2 times" }).click();
+  await app.getByRole("button", { name: "Edit Invented dal" }).click();
+  const sheet = app.locator(".dialog"), chosenChip = async () => (await sheet.locator('.item-amount [aria-pressed="true"]').allInnerTexts()).map(x => x.trim());
+  assert.deepEqual(await chosenChip(), ["2\u00d7"]);
+  await sheet.locator('input[name="amount"]').fill("100");
+  await sheet.locator('input[name="unit"]').fill("g");
+  assert.deepEqual(await chosenChip(), []);
+  await sheet.locator(".item-amount").getByRole("button", { name: "1\u00d7", exact: true }).click();
+  assert.deepEqual([await sheet.locator('input[name="amount"]').inputValue(), await sheet.locator('input[name="unit"]').inputValue()], ["1", "cup"]);
+  await sheet.getByRole("button", { name: "Apply" }).click();
+  await app.locator('[aria-label="Amount, 1 time"][aria-pressed="true"]').waitFor();
 });

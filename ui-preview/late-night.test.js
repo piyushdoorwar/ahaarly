@@ -110,3 +110,30 @@ test("DC-03a the late chat stays open, its header and totals turn at midnight, a
   assert.doesNotMatch(await u.header(), /Today/);
   assert.match(await u.strip(), /Mon 21 Dec/);
 });
+
+test("DC-03 DC-03a QR-01 a page left open turns its date at midnight and moves to the new chat at 04:00", options, async t => {
+  const u = await preview(t, "2026-12-21T23:59");
+  // What the page does when I look at it again; its own timer does the same.
+  const look = async clock => {
+    await u.page.context().clock.setFixedTime(new Date(clock + ":00+05:30"));
+    await u.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  };
+  const tab = name => u.app.getByRole("button", { name, exact: true }).click();
+  const openChat = async () => { const s = await u.state(); return s.chats.find(c => c.id === s.dayChat).date; };
+  await look("2026-12-22T00:00");
+  assert.match(await u.header(), /Today · Tue, 22 Dec/);
+  assert.match(await u.strip(), /^Calories 0 kcal.*Tue 22 Dec$/);
+  assert.equal(await openChat(), "2026-12-21");
+  await tab("Food log");
+  assert.equal((await u.state()).date, "2026-12-22");
+  assert.equal(await u.app.getByText("Dal tadka").count(), 0, "yesterday's food is not today's");
+  await tab("Chat");
+  await u.app.getByRole("textbox", { name: "Message Ahaarly" }).fill("half a thought");
+  await look("2026-12-22T04:00");
+  assert.match(await u.header(), /Mon, 21 Dec/);
+  assert.equal(await openChat(), "2026-12-21", "an unsent message is not left behind");
+  await u.app.getByRole("textbox", { name: "Message Ahaarly" }).fill("");
+  await look("2026-12-22T04:01");
+  assert.match(await u.header(), /Today · Tue, 22 Dec/);
+  assert.equal(await openChat(), "2026-12-22");
+});

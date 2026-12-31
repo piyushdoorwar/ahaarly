@@ -8,7 +8,8 @@ const Ahaarly = (() => {
   const CG = typeof module === "object" ? require("./calorie-goal.js") : PreviewCalorieGoal;
   const PG = typeof module === "object" ? require("./protein-goal.js") : PreviewProteinGoal;
   const B = typeof module === "object" ? require("./billing.js") : PreviewBilling;
-  const { today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, product, dateLabel, addDate,
+  let today = D.today;
+  const { demo, meals, nutrients, coreNutrients, extraNutrients, roti, product, dateLabel, addDate,
     number, portion, macros, sum, packagedAmount } = D;
 
   // View descriptions are rendered as interactive HTML.
@@ -150,7 +151,15 @@ const Ahaarly = (() => {
     { label: "Fluids", unit: "mL", key: "amount", target: "fluids", source: "otherDrinks", color: "series1" },
     { label: "Steps", unit: "steps", key: "steps", target: "steps", source: "steps", color: "series3" }
   ];
-  const recentDays = Array.from({ length: 7 }, (_, i) => addDate(today, i - 6));
+  const lastSeven = () => Array.from({ length: 7 }, (_, i) => addDate(today, i - 6));
+  let recentDays = lastSeven();
+  // DC-03: the date moves on while the page stays open.
+  function refreshDay(now) {
+    if (!D.refreshDay(now)) return false;
+    today = D.today; recentDays = lastSeven();
+    Object.assign(api, { today, chatDay: D.chatDay });
+    return true;
+  }
   const byDate = (rows, date) => rows.filter(x => x.date === date);
   // LK-102: a chat holding saved food or drinks stays.
   const chatDeletable = chat => !(chat?.messages || []).some(m => m.saved?.foods?.length || m.saved?.drinks?.length);
@@ -567,7 +576,7 @@ const Ahaarly = (() => {
     busy = busy || save.pending;
     // LK-101: a discarded estimate keeps its place for a few seconds with Undo.
     if (proposal.discardPending) return node("structured", { className: "row discarded-line", live: true }, [
-      t("Estimate discarded", "bodyMedium", "muted"),
+      t(chosen ? "Food discarded" : "Estimate discarded", "bodyMedium", "muted"),
       { ...button("Undo", ["undoDiscard", index], "text"), accessibleLabel: "Undo discard" }]);
     const edits = proposal.foods.filter(f => f.before).length;
     const adds = proposal.foods.length - edits + proposal.drinks.length;
@@ -586,7 +595,8 @@ const Ahaarly = (() => {
     const rule = () => node("structured", { className: "rule" });
     const items = [
       ...proposal.foods.map((f, i) => [node("proposal", { food: f, row: i, unlikely: !proposal.resolution && D.unlikelyFood(f), repeat: !proposal.resolution && !f.before && !proposal.copiedFrom && D.repeatLine(f, s.foodLog), was: previousDetails(f), hideMeal: mealControl && f.meal === meal,
-          save: !readonly && { saved: D.inMyFoods(f, s.foods) && !f.before && !f.capture, hidden: Boolean(f.before || f.capture || stale), action: busy ? null : ["saveProposedFood", index, i] },
+          // CF-24b: "From My Foods" above a Select food card already says what the bookmark would.
+          plain: chosen, save: !readonly && !chosen && { saved: D.inMyFoods(f, s.foods) && !f.before && !f.capture, hidden: Boolean(f.before || f.capture || stale), action: busy ? null : ["saveProposedFood", index, i] },
           action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
         !stale && !readonly && (chosen ? chosenReview(proposal, index, busy, s) : fluidLine(proposal, i, index, busy, s, true)),
         // PK-07, LT-12a: what saving will do, and the pack's barcode when the page showed none.
@@ -2388,19 +2398,22 @@ const Ahaarly = (() => {
         const source = (data.proposal ? proposal?.foods[data.index] : data.review ? ui.review?.foods[data.index] : s.foodLog.find(f => f.id === data.id));
         const f = { ...(source || roti), ...draft };
         // CF-23: on a Select food card the saved food converts the amount and unit.
-        const chosen = data.proposal && D.isSelectFoodCard(chat.messages[data.message], proposal);
+        const chosen = Boolean(data.proposal && D.isSelectFoodCard(chat.messages[data.message], proposal));
         const saved = chosen && s.foods.find(item => item.id === source?.myFoodId);
         const unitReason = chosen ? D.chosenUnitReason(source, saved, f.amount, f.unit) : "";
         if (source && f.scale !== false && D.isPositive(f.amount)) {
           const scaled = chosen ? D.chosenValues(source, saved, proposal.oneX?.typed, f.amount, f.unit) : D.scaleFood(source, D.amount(f.amount), f.unit);
           for (const [key] of nutrients) if (!(key in draft)) f[key] = scaled[key];
         }
+        const own = chosen && source && D.chosenEditorAmount(proposal, saved, f.amount, f.unit);
         return modal("Edit item", [field("Name", "name", f.name), field("Food date", "date", f.date, "date"),
           row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)),
           // CF-16: always from the amount the editor opened with, so taps never compound.
           source && D.isPositive(source.amount) && node("structured", { className: "col item-amount" }, [node("structured", { className: "row wrap" }, D.planScales.map(v => {
-            const next = Number((Number(source.amount) * v).toFixed(4));
-            return chip(D.planScaleLabel(v), ["itemAmount", v, next], (draft.chip === undefined ? 1 : draft.chip) === v);
+            // CF-24b: a Select food card's editor has the card's own chips, from the amount and unit it opened with.
+            const next = Number(((chosen ? own.amount : Number(source.amount)) * v).toFixed(4));
+            return chosen ? chip(D.planScaleLabel(v), ["itemAmount", v, next, own.unit], own.chip === v)
+              : chip(D.planScaleLabel(v), ["itemAmount", v, next], (draft.chip === undefined ? 1 : draft.chip) === v);
           })), t(number(f.kcal) + " kcal · " + number(f.p) + " g protein", "bodyMedium", "muted")]),
           toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
           row("split", field("Meal", "meal", f.meal, "select", meals), field("Time", "time", f.time, "time")),
@@ -3016,7 +3029,8 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, ...N, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, textLimit, limitCounter, COMPOSER_LIMIT, PLANNER_LIMIT, SHORTENED, OFFLINE_LINE, OFFLINE_AFTER_MS, attachmentCapacity, SHORTCUTS, shareInto, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, hasDataToKeep, undoableRestore, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, REMOVAL_MILLIS, undoDeletedFood, changeFoodBarcode, removeFoodBarcode, number, chatStatus, drinkEditorFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  const api = { ...D, ...N, refreshDay, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, textLimit, limitCounter, COMPOSER_LIMIT, PLANNER_LIMIT, SHORTENED, OFFLINE_LINE, OFFLINE_AFTER_MS, attachmentCapacity, SHORTCUTS, shareInto, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, hasDataToKeep, undoableRestore, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, REMOVAL_MILLIS, undoDeletedFood, changeFoodBarcode, removeFoodBarcode, number, chatStatus, drinkEditorFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return api;
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
