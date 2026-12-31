@@ -3,13 +3,14 @@
 # Paid, opt-in, local only; never in CI. Photos already go to the fast model (MR-10); this checks that choice.
 # The operator decides on the result: ModelRouting.kt has one constant for meals and one for labels.
 #
-# Usage: scripts/photo_model_test.sh [--once] [--cap USD] KEY_VAR PHOTO_FOLDER [SESSION_VAR]
-#        scripts/photo_model_test.sh --dry-run [--once] [--cap USD] PHOTO_FOLDER
+# Usage: scripts/photo_model_test.sh [--fast-only] [--once] [--cap USD] KEY_VAR PHOTO_FOLDER [SESSION_VAR]
+#        scripts/photo_model_test.sh --dry-run [--fast-only] [--once] [--cap USD] PHOTO_FOLDER
 #   KEY_VAR       NAME of the variable holding your Anthropic key, never the key itself.
 #   PHOTO_FOLDER  a folder outside this repository with manifest.json and the photos.
 #   SESSION_VAR   optional NAME of the variable holding a test account session. With it the requests go
 #                 through the hosted service, which spends that account's credits, and the key is not used.
 #   --dry-run     checks the folder and prints the photo count and an estimated cost. No key, no request.
+#   --fast-only   ask only the fast model: far cheaper, scored against the listed values, never a pass.
 #   --once        one answer a photo from each model instead of two; never a pass.
 #   --cap USD     stop before a request that could take the computed cost over this (default 4).
 #
@@ -45,11 +46,12 @@ set -euo pipefail
 here="$(pwd)"
 cd "$(dirname "$0")/.."
 usage() { sed -n '6,7p' "scripts/photo_model_test.sh" | sed 's/^# //' >&2; exit 2; }
-dry="" runs=2 cap=4
+dry="" runs=2 cap=4 fast=""
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --dry-run) dry=1; shift ;;
     --once) runs=1; shift ;;
+    --fast-only) fast=1; shift ;;
     --cap) cap="${2:-}"; [[ "$cap" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "--cap needs an amount in USD." >&2; exit 2; }; shift 2 ;;
     *) usage ;;
   esac
@@ -82,7 +84,7 @@ if [[ -z "$dry" ]]; then
 fi
 set +e
 AHAARLY_PHOTO_TEST="$mode" AHAARLY_PHOTO_KEY="$key" AHAARLY_PHOTO_SESSION="$session" AHAARLY_PHOTO_FOLDER="$folder" \
-  AHAARLY_PHOTO_OUT="$out" AHAARLY_PHOTO_RUNS="$runs" AHAARLY_PHOTO_CAP="$cap" ./gradlew --no-daemon testSiteDebugUnitTest \
+  AHAARLY_PHOTO_OUT="$out" AHAARLY_PHOTO_RUNS="$runs" AHAARLY_PHOTO_CAP="$cap" AHAARLY_PHOTO_FAST_ONLY="$fast" ./gradlew --no-daemon testSiteDebugUnitTest \
   --tests 'com.piyushdoorwar.ahaarly.cost.PhotoModelTest' --rerun -i \
   | grep -E '^ *MR |PASSED|FAILED|SKIPPED|BUILD'
 status="${PIPESTATUS[0]}"

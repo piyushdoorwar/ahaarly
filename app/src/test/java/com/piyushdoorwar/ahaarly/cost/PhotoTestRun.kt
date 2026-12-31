@@ -36,6 +36,8 @@ internal class PhotoTestConfig(
     val runs: Int = PhotoScore.RUNS,
     val capUsd: BigDecimal = BigDecimal("4"),
     val minIntervalMs: Long = 0,
+    /** MR-11: fast alone is an early signal; a pass needs both. */
+    val models: List<String> = PhotoScore.BOTH,
     val log: (String) -> Unit = ::println,
 )
 
@@ -103,7 +105,7 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
             val shared = promptTokens(JsonObject(body - "messages"), 3.5)
             val turn = promptTokens(JsonObject(mapOf("messages" to body.getValue("messages"))), 3.5)
             repeat(config.runs) {
-                for (model in listOf(HAIKU, SONNET)) {
+                for (model in config.models) {
                     fun usd(tokens: TokenCounts) = CostMath.usd(model, tokens, PRICES).toDouble()
                     typical += usd(if (warm) TokenCounts(cacheWrite5m = turn, cacheRead = shared, output = TYPICAL_OUTPUT)
                         else TokenCounts(cacheWrite5m = shared + turn, output = TYPICAL_OUTPUT))
@@ -114,7 +116,7 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
                 warm = true
             }
         }
-        PhotoEstimate(photos.size * config.runs * 2, typical, high).also { describe(it) }
+        PhotoEstimate(photos.size * config.runs * config.models.size, typical, high).also { describe(it) }
     }
 
     private fun describe(estimate: PhotoEstimate) {
@@ -133,8 +135,8 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
             "(nothing cached and one correction for every answer); cap USD ${num(config.capUsd.toDouble())}")
         if (estimate.highUsd > config.capUsd.toDouble()) say("the high estimate is over the cap: such a run would stop INCOMPLETE")
         // What a finished run could be called, from the photo list alone.
-        PhotoScore.verdicts(photos, photos.flatMap { photo -> listOf(HAIKU, SONNET).flatMap { model -> (1..config.runs).map { run ->
-            PhotoScore.score(photo, PhotoAnswer(photo.id, model, run, emptyList())) } } }, config.runs, null).forEach {
+        PhotoScore.verdicts(photos, photos.flatMap { photo -> config.models.flatMap { model -> (1..config.runs).map { run ->
+            PhotoScore.score(photo, PhotoAnswer(photo.id, model, run, emptyList())) } } }, config.runs, null, config.models).forEach {
             if (it.verdict == PhotoScore.EARLY_SIGNAL) say("${it.kind}: will be an ${it.verdict}, never a pass (${it.reasons.joinToString("; ")})")
             else if (it.verdict == PhotoScore.INCOMPLETE) say("${it.kind}: cannot pass (${it.reasons.joinToString("; ")})")
             else say("${it.kind}: can pass or fail")
@@ -149,7 +151,7 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
         var stopped: String? = null
         var spent = BigDecimal.ZERO
         CostMeter(upstream, PRICES, config.capUsd, config.minIntervalMs, reserve = ::reserve).use { meter ->
-            run@ for (photo in photos) for (run in 1..config.runs) for (model in listOf(HAIKU, SONNET)) {
+            run@ for (photo in photos) for (run in 1..config.runs) for (model in config.models) {
                 var answer: PhotoAnswer? = null
                 // A request that the provider dropped is tried once more; a wrong answer never is.
                 repeat(2) { if (answer == null && stopped == null) {
@@ -161,9 +163,9 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
             }
             spent = meter.spent
         }
-        val report = PhotoReport(date.toString(), HAIKU, SONNET, PROMPT_VERSION, config.runs, config.capUsd.toDouble(),
-            spent.toDouble(), stopped, PhotoScore.verdicts(photos, rows, config.runs, stopped),
-            PhotoScore.groups(photos, rows, config.runs))
+        val report = PhotoReport(date.toString(), HAIKU, if (SONNET in config.models) SONNET else "not asked", PROMPT_VERSION, config.runs, config.capUsd.toDouble(),
+            spent.toDouble(), stopped, PhotoScore.verdicts(photos, rows, config.runs, stopped, config.models),
+            PhotoScore.groups(photos, rows, config.runs, config.models))
         config.out?.let { File(it, "report.json").writeText(pretty.encodeToString(report)) }
         print(report)
         report

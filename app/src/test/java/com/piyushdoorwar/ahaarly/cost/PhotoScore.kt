@@ -213,16 +213,18 @@ object PhotoScore {
 
     private fun share(part: Int, whole: Int) = if (whole == 0) 0.0 else part.toDouble() / whole
 
-    /** Photos both models answered as often as asked; a comparison on anything else would be lopsided. */
-    fun complete(photos: List<TestPhoto>, rows: List<AnswerScore>, runs: Int): Set<String> = photos.map { it.id }.filter { id ->
-        listOf(HAIKU, SONNET).all { model ->
+    val BOTH = listOf(HAIKU, SONNET)
+
+    /** Photos every model asked answered as often as asked; a comparison on anything else would be lopsided. */
+    fun complete(photos: List<TestPhoto>, rows: List<AnswerScore>, runs: Int, models: List<String> = BOTH): Set<String> = photos.map { it.id }.filter { id ->
+        models.all { model ->
             (1..runs).all { run -> rows.any { it.photo == id && it.model == model && it.run == run } }
         }
     }.toSet()
 
     /** Every group as a whole, then by source, for both models; counted and other photos never mix. */
-    fun groups(photos: List<TestPhoto>, rows: List<AnswerScore>, runs: Int): List<GroupScore> {
-        val usable = complete(photos, rows, runs)
+    fun groups(photos: List<TestPhoto>, rows: List<AnswerScore>, runs: Int, models: List<String> = BOTH): List<GroupScore> {
+        val usable = complete(photos, rows, runs, models)
         return PhotoGroup.entries.flatMap { group -> listOf(true, false).flatMap { counts ->
             val chosen = photos.filter { it.group == group && it.counts == counts && it.id in usable }
             val sets = listOf("all" to chosen) +
@@ -230,7 +232,7 @@ object PhotoScore {
                 chosen.groupBy { "source:${it.source}" }.toSortedMap().toList()
             sets.filter { it.second.isNotEmpty() }.flatMap { (name, set) ->
                 val ids = set.map { it.id }.toSet()
-                listOf(HAIKU, SONNET).map { model ->
+                models.map { model ->
                     group(group.key, counts, name, model, rows.filter { it.photo in ids && it.model == model })
                 }
             }
@@ -250,9 +252,10 @@ object PhotoScore {
      * Meals and labels are judged separately. [stopped] is a fixed category when the run ended early.
      * A pack front belongs to neither: it has no printed panel to read, so it is an early signal.
      */
-    fun verdicts(photos: List<TestPhoto>, rows: List<AnswerScore>, runs: Int, stopped: String?): List<KindVerdict> {
-        val usable = complete(photos, rows, runs)
-        val groups = groups(photos, rows, runs)
+    fun verdicts(photos: List<TestPhoto>, rows: List<AnswerScore>, runs: Int, stopped: String?,
+        models: List<String> = BOTH): List<KindVerdict> {
+        val usable = complete(photos, rows, runs, models)
+        val groups = groups(photos, rows, runs, models)
         fun of(group: PhotoGroup, source: String, model: String) =
             groups.single { it.group == group.key && it.counts && it.source == source && it.model == model }
         return PhotoGroup.entries.mapNotNull { group ->
@@ -261,6 +264,7 @@ object PhotoScore {
             val missing = all.count { it.id !in usable }
             val counted = all.filter { it.counts }
             val short = buildList {
+                if (models != BOTH) add("only the fast model was asked, so nothing is compared")
                 if (counted.isEmpty()) add("no photo of this kind has a weighed or printed true value")
                 else if (group == PhotoGroup.MEALS) {
                     if (counted.none { it.indian }) add("no weighed Indian plate")

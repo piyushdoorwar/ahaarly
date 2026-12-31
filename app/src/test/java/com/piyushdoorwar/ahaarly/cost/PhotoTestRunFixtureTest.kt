@@ -68,9 +68,9 @@ class PhotoTestRunFixtureTest {
     private val photo = TestPhoto("p1", "secretplate.jpg", "meal", "inventedset", "estimate", "Secret Dhaba menu", false,
         listOf(listOf("glim roti", "hidden synonym"), listOf("zorb dal")), kcal = 400.0, message = "My invented lunch")
 
-    private fun run(cap: String = "4", runs: Int = 1, vararg photos: TestPhoto = arrayOf(photo)): PhotoReport =
+    private fun run(cap: String = "4", runs: Int = 1, models: List<String> = PhotoScore.BOTH, vararg photos: TestPhoto = arrayOf(photo)): PhotoReport =
         PhotoTestRun(PhotoTestConfig(RuntimeEnvironment.getApplication(), folder, PhotoManifest(1, photos = photos.toList()),
-            Upstream.direct("inventedkey", "http://127.0.0.1:${server.address.port}"), out, runs, BigDecimal(cap), log = { log += it }))
+            Upstream.direct("inventedkey", "http://127.0.0.1:${server.address.port}"), out, runs, BigDecimal(cap), log = { log += it }, models = models))
             .execute(LocalDate.parse("2026-12-31"))
 
     private fun rows() = File(out, "answers.jsonl").readLines().map { Json.parseToJsonElement(it).jsonObject }
@@ -115,6 +115,16 @@ class PhotoTestRunFixtureTest {
         listOf("inventedkey", "x-api-key", "secretplate", "roti", "dal", "lunch", "Secret", "base64", "toolu_", "400.0")
             .forEach { assertFalse(it, it in written) }
         assertEquals(setOf("answers.jsonl", "report.json"), out.list()!!.toSet())
+    }
+
+    @Test fun `MR-11 fast only asks just the fast model, scores it and is never a pass`() {
+        val report = run(runs = 2, models = listOf(HAIKU))
+        assertEquals(setOf(HAIKU), requests.map { it.string("model") }.toSet())
+        assertEquals(2, rows().size)
+        assertEquals(setOf(HAIKU), report.groups.map { it.model }.toSet())
+        assertEquals(0.2, report.groups.first().medianKcalError, 1e-9)
+        assertEquals(listOf(PhotoScore.EARLY_SIGNAL), report.verdicts.map { it.verdict })
+        assertTrue(report.verdicts.single().reasons.any { "only the fast model" in it })
     }
 
     @Test fun `MR-11 an answer still rejected after the corrections has failed on either model`() {

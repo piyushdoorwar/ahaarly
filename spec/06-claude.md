@@ -384,6 +384,8 @@ fast. Defaults are marked **Default**.)*
     A photo from an ordinary web search has no true weight and never counts towards a pass.
     The same tool may run on other photos (packs with printed values, web photos with a written
     estimate) as an **early signal**, labelled so and never as a pass.
+    `--fast-only` asks only the fast model and scores it against the listed values: cheap, and also
+    only an early signal (operator, 2026-12-31).
   - **Before the run:** the set's licence allows this use, and the operator approves the exact files,
     source and size before any download. The photos are picked by a fixed rule (**Default**: a
     seeded random pick within the mixed and single-dish groups), not by looking at either model's
