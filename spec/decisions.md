@@ -4025,3 +4025,12 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Product owner defaults the operator can overrule: Select food cards only; start at the last
   logged amount; the row editor's five chips; the chat message is the food's name only.
 - Terms impact: no wording change. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: a Select food card suggests the meal from the time (CF-26, CF-Q1)
+
+- Operator: suggest the meal. Before this, every food logged with Select food was "Other".
+- Product owner defaults: the four time bands the chat starters already use, so the app has one
+  idea of meal times; an earlier day stays Other, since the clock says nothing about that meal.
+- Rejected: learning it from when I usually eat the food (tea is had at any time, and a new food
+  has no history).
+- Terms impact: none. Architecture impact (ARCH-01): none.

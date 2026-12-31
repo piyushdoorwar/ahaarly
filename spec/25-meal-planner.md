@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..25, not built). Preferences (MP-01..04), the digest, validator and easing-back guide
+Status: Approved. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, not built). Preferences (MP-01..04), the digest, validator and easing-back guide
 (MP-10..13, MP-21, MP-30..32), remembering a change (MP-35, MP-36) and the Meal plan tab
 (MP-60..79, approved 2026-12-17 and 2026-12-18) are live in the spec; the chat-card design
 is archived (see below). CI, live Claude and device acceptance are pending, with the
@@ -324,7 +324,7 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   below the line, which only Confirm turns into a write (CF-11). A chat saved earlier with
   an old sentence shows the new line (display only, no migration of stored text). The proposal card is the same card a Claude
   reply gets (CF-01..CF-04, CF-11), except that a Select food card is saved from the card
-  itself (CF-20..CF-25): I can edit, remove or confirm rows, and only Confirm
+  itself (CF-20..CF-26): I can edit, remove or confirm rows, and only Confirm
   writes to Health Connect with `source = my_food` or `manual`. The turn is a local turn,
   so it is never sent to Claude as a request, never counted in usage and never reported
   (LG-05); later typed messages in the chat still carry it as history like the barcode

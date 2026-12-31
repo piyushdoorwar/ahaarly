@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved (CF-20..CF-25 saved food saved from its card approved 2026-12-31, not built; CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
+Status: Approved (CF-20..CF-26 saved food saved from its card approved 2026-12-31, not built; CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. *(Row layout replaced by [48](48-design-consistency.md) DX-20, built 2026-12-29.)* Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
@@ -109,7 +109,7 @@ CF-02/10 / LK-27 food entry editor slice: Apply and Review and save now expose t
 
 CF-11 / LK-24/26/27 final review slice: Android exposes a shared Save blocker with accessible disabled-state text for pending, stale, invalid and empty review states. Preview uses the same gate at rendering and dispatch, highlights invalid nutrient cells, locks repeated actions during local persistence, preserves the review on browser storage failure and reports local save separately from simulated sync. Regression tests added; CI and actual device/browser acceptance pending. Existing Health Connect and local transaction contracts remain unchanged.
 
-## Saved food saved from its card (CF-20..CF-25, approved 2026-12-31; not built)
+## Saved food saved from its card (CF-20..CF-26, approved 2026-12-31; not built)
 
 *(Operator request: logging one saved food takes six taps: +, Select food, the food, Add to
 chat, Review and save, Save. It becomes four: +, Select food, the food, Save. Defaults are
@@ -160,7 +160,17 @@ marked **Default**.)*
 - CF-25 **Foods that cannot be logged yet.** Choosing a food marked **Needs review** (BK-20) keeps
   the picker open and shows "Complete this food's required details in My Foods." under that food.
   No turn is added. *(test)*
-- CF-20..CF-25 Terms impact: no wording change. Terms section 6 says Ahaarly shows every proposed
+- CF-26 **The meal is suggested from the time.** On today's food day, a new Select food card opens
+  with the meal for the phone's local time when I chose the food: Breakfast 04:00 to 10:59,
+  Lunch 11:00 to 14:59, Snack 15:00 to 17:59, Dinner 18:00 to 03:59 (**Default**: the same four
+  bands as the chat starters, EC-01). It is shown on the food's line as any meal is ("1 bowl ·
+  Lunch"), with no extra text or question, and I change it in the row editor. Once the card
+  exists its meal changes only when I change it: not as time passes, on reopening the app, or
+  when I edit the entry's time. In an earlier day's chat the meal stays Other at 12:00 (DC-13),
+  because the current time says nothing about that meal (**Default**). Cards and entries made
+  before this change keep their meal. Worked out on the phone. *(test: each boundary minute,
+  02:00 in today's food day is Dinner, an earlier day, a card left open into the next band)*
+- CF-20..CF-26 Terms impact: no wording change. Terms section 6 says Ahaarly shows every proposed
   entry for review before anything is saved and that I decide what is saved; the card with its
   own Save does this. Confirm at the TM-05 review. Architecture impact (ARCH-01): none; no new
   service, store, data flow or trust boundary.
