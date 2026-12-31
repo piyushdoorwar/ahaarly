@@ -36,7 +36,7 @@ class PhotoScoreTest {
         assertEquals(2, row.mainFoods)
         assertEquals(1, row.found)
         assertEquals(2, row.invented) // the soup once and the drink; the pickle is known to be there
-        assertEquals(0.0, row.kcalError, 1e-9)
+        assertEquals(0.0, row.kcalError!!, 1e-9)
         // Whole words only, and one item may name two foods.
         assertEquals(0, PhotoScore.score(photo, answer(photo, HAIKU, 1, names = listOf("Zorb dalia"))).found)
         assertEquals(2, PhotoScore.score(photo, answer(photo, HAIKU, 1, names = listOf("Zorb dal with glim bread"))).found)
@@ -44,19 +44,42 @@ class PhotoScoreTest {
 
     @Test fun `MR-11 calorie error is a share of the true value and an answer without a proposal misses all of it`() {
         val photo = meal("a").copy(kcalLow = 300.0, kcalHigh = 500.0, known = mapOf("protein_g" to 10.0))
-        assertEquals(0.25, PhotoScore.score(photo, answer(photo, HAIKU, 1, kcal = 500.0)).kcalError, 1e-9)
+        assertEquals(0.25, PhotoScore.score(photo, answer(photo, HAIKU, 1, kcal = 500.0)).kcalError!!, 1e-9)
         assertEquals(true, PhotoScore.score(photo, answer(photo, HAIKU, 1, kcal = 500.0)).inRange)
         assertEquals(false, PhotoScore.score(photo, answer(photo, HAIKU, 1, kcal = 501.0)).inRange)
         val macro = PhotoScore.score(photo, PhotoAnswer("a", HAIKU, 1, listOf(food("Zorb dal", 1.0, "protein_g" to 12.0))))
         assertEquals(0.2, macro.knownErrors.getValue("protein_g"), 1e-9)
         val none = PhotoScore.score(photo, PhotoAnswer("a", HAIKU, 1, emptyList()))
         assertFalse(none.proposed)
-        assertEquals(1.0, none.kcalError, 1e-9)
+        assertEquals(1.0, none.kcalError!!, 1e-9)
         // A failed answer earns nothing, whatever it held.
         val failed = PhotoScore.score(photo, answer(photo, HAIKU, 1, failed = true))
         assertTrue(failed.failed)
         assertEquals(0, failed.found)
-        assertEquals(1.0, failed.kcalError, 1e-9)
+        assertEquals(1.0, failed.kcalError!!, 1e-9)
+    }
+
+    @Test fun `MR-11 how answers ended and the three reply groups are counted, and other replies are not scored`() {
+        val photo = meal("a").copy(kcalLow = 300.0, kcalHigh = 500.0, known = mapOf("protein_g" to 10.0))
+        fun row(run: Int, names: List<String>, first: Ended, ended: Ended, replies: Int = 0, asListed: Boolean = true, mark: String? = null) =
+            PhotoScore.score(photo, answer(photo, HAIKU, run, kcal = 2_000.0, names = names).copy(first = first, ended = ended,
+                replies = replies, asListed = asListed, mark = mark))
+        val rows = listOf(row(1, both, Ended.card, Ended.card, mark = PhotoScore.WRONG),
+            row(2, both, Ended.question, Ended.card, 1, false, PhotoScore.RIGHT), row(3, both, Ended.text, Ended.card, 2),
+            row(4, emptyList(), Ended.question, Ended.text, 3), row(5, emptyList(), Ended.cut_off, Ended.cut_off))
+        assertNull(rows[1].kcalError)
+        assertNull(rows[1].inRange)
+        assertTrue(rows[1].knownErrors.isEmpty())
+        assertEquals(0 to 0, rows[1].mainFoods to rows[1].found)
+        assertEquals(4.0, rows[2].kcalError!!, 1e-9)
+        val group = PhotoScore.group("meals", false, "all", HAIKU, rows)
+        assertEquals(mapOf(Ended.card to 1, Ended.question to 2, Ended.text to 1, Ended.cut_off to 1), group.ended)
+        assertEquals(listOf(1, 2, 2), listOf(group.cardAtOnce, group.cardAfterReply, group.noCard))
+        assertEquals(listOf(1, 1, 4), listOf(group.markedRight, group.markedWrong, group.kcalScored))
+        assertEquals(8, group.mainFoods)
+        // Every row unscored: no average of nothing.
+        assertEquals(0, PhotoScore.group("meals", false, "all", HAIKU, listOf(rows[1])).over50)
+        assertEquals(PhotoScore.EARLY_SIGNAL, PhotoScore.verdicts(set, rows(), 2, null, replying = true).single().verdict)
     }
 
     @Test fun `MR-11 a photo is over 50 percent wrong by the mean of its answers`() {

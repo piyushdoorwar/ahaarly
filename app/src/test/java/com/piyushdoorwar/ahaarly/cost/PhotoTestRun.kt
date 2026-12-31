@@ -1,8 +1,10 @@
 package com.piyushdoorwar.ahaarly.cost
 
 import android.content.Context
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
 import com.piyushdoorwar.ahaarly.core.chat.PhotoRouting
+import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -38,6 +40,9 @@ internal class PhotoTestConfig(
     val minIntervalMs: Long = 0,
     /** MR-11: fast alone is an early signal; a pass needs both. */
     val models: List<String> = PhotoScore.BOTH,
+    /** `--reply`: the operator answers what is asked. A dry run needs only [replying]. */
+    val talk: PhotoTalk? = null,
+    val replying: Boolean = talk != null,
     val log: (String) -> Unit = ::println,
 )
 
@@ -56,6 +61,7 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
         ))
         private const val TYPICAL_OUTPUT = 1_500L
         private const val HIGH_OUTPUT = 3_000L
+        private const val OPERATOR = "operator"
         /** Refusals that a second try cannot change. */
         private val FINAL = setOf(400, 401, 403, 404, 413)
 
@@ -112,6 +118,9 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
                     // Nothing shared is cached, and every answer needs one correction round.
                     high += usd(TokenCounts(cacheWrite5m = shared + turn, output = HIGH_OUTPUT)) +
                         usd(TokenCounts(cacheWrite5m = HIGH_OUTPUT, cacheRead = shared + turn, output = HIGH_OUTPUT))
+                    // Three replies, each writing the whole chat again, on fast.
+                    if (config.replying) high += PhotoTalk.MOST * CostMath.usd(HAIKU,
+                        TokenCounts(cacheWrite5m = shared + turn + PhotoTalk.MOST * HIGH_OUTPUT, output = HIGH_OUTPUT), PRICES).toDouble()
                 }
                 warm = true
             }
@@ -132,11 +141,11 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
             .count { it.canonicalFile !in used }
         if (unused > 0) say("photos in the folder but not in the list, so not used: $unused")
         say("estimate, not a measurement: typical USD ${num(estimate.typicalUsd)}, high USD ${num(estimate.highUsd)} " +
-            "(nothing cached and one correction for every answer); cap USD ${num(config.capUsd.toDouble())}")
+            "(nothing cached and one correction for every answer${if (config.replying) ", and 3 replies for every photo" else ""}); cap USD ${num(config.capUsd.toDouble())}")
         if (estimate.highUsd > config.capUsd.toDouble()) say("the high estimate is over the cap: such a run would stop INCOMPLETE")
         // What a finished run could be called, from the photo list alone.
         PhotoScore.verdicts(photos, photos.flatMap { photo -> config.models.flatMap { model -> (1..config.runs).map { run ->
-            PhotoScore.score(photo, PhotoAnswer(photo.id, model, run, emptyList())) } } }, config.runs, null, config.models).forEach {
+            PhotoScore.score(photo, PhotoAnswer(photo.id, model, run, emptyList())) } } }, config.runs, null, config.models, config.replying).forEach {
             if (it.verdict == PhotoScore.EARLY_SIGNAL) say("${it.kind}: will be an ${it.verdict}, never a pass (${it.reasons.joinToString("; ")})")
             else if (it.verdict == PhotoScore.INCOMPLETE) say("${it.kind}: cannot pass (${it.reasons.joinToString("; ")})")
             else say("${it.kind}: can pass or fail")
@@ -151,12 +160,14 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
         var stopped: String? = null
         var spent = BigDecimal.ZERO
         CostMeter(upstream, PRICES, config.capUsd, config.minIntervalMs, reserve = ::reserve).use { meter ->
-            run@ for (photo in photos) for (run in 1..config.runs) for (model in config.models) {
+            run@ for ((index, photo) in photos.withIndex()) for (run in 1..config.runs) for (model in config.models) {
+                if (config.talk?.stopped == true) { stopped = OPERATOR; break@run }
                 var answer: PhotoAnswer? = null
+                talked = false
                 // A request that the provider dropped is tried once more; a wrong answer never is.
-                repeat(2) { if (answer == null && stopped == null) {
-                    answer = ask(meter, photo, model, run)
-                    stopped = meter.stopped ?: "request_refused".takeIf { answer == null && meter.lastErrorStatus in FINAL }
+                repeat(2) { if (answer == null && stopped == null && !talked) {
+                    answer = ask(meter, index + 1, photo, model, run)
+                    stopped = meter.stopped ?: OPERATOR.takeIf { config.talk?.stopped == true } ?: "request_refused".takeIf { answer == null && meter.lastErrorStatus in FINAL }
                 } }
                 answer?.let { record(PhotoScore.score(photo, it)) } ?: say("${photo.id} ${label(model)} run=$run no answer")
                 if (stopped != null) break@run
@@ -164,7 +175,7 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
             spent = meter.spent
         }
         val report = PhotoReport(date.toString(), HAIKU, if (SONNET in config.models) SONNET else "not asked", PROMPT_VERSION, config.runs, config.capUsd.toDouble(),
-            spent.toDouble(), stopped, PhotoScore.verdicts(photos, rows, config.runs, stopped, config.models),
+            spent.toDouble(), stopped, PhotoScore.verdicts(photos, rows, config.runs, stopped, config.models, config.replying),
             PhotoScore.groups(photos, rows, config.runs, config.models))
         config.out?.let { File(it, "report.json").writeText(pretty.encodeToString(report)) }
         print(report)
@@ -173,32 +184,80 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
 
     private val pretty = Json { prettyPrint = true; encodeDefaults = true }
 
-    /** Null when no usable answer came back because of the network, the provider or the cap. */
-    private suspend fun ask(meter: CostMeter, photo: TestPhoto, model: String, run: Int): PhotoAnswer? =
+    /** What the app got for one message; null when the network, the provider or the cap ended it, not the model. */
+    private class Sent(val calls: List<Call>, val ended: Ended, val completed: Boolean)
+
+    /** [model] is the one that may answer: for fast, wanting deep is an escalation (MR-05), so fast has failed. */
+    private suspend fun send(meter: CostMeter, world: World, model: String, message: suspend () -> String?): Sent? {
+        meter.begin()
+        meter.onlyModel = model
+        meter.refusedModel = false
+        val errorsBefore = meter.errorCount
+        var completed = false
+        val failure = try {
+            message().also { completed = it == null }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null // Never the message: it can carry provider text (CL-15).
+        }
+        val calls = meter.end()
+        // An answer that the provider let another model write says nothing about this one.
+        if (calls.isEmpty() || calls.any { it.usd == null || it.servedModel != model }) return null
+        if (!meter.refusedModel && (meter.stopped != null || meter.errorCount > errorsBefore)) return null
+        return Sent(calls, when {
+            meter.refusedModel || failure == ReplyFailure.CORRECTION_LIMIT || meter.lastBody?.let(::toldToStop) == true -> Ended.rejected
+            failure == ReplyFailure.CUT_OFF -> Ended.cut_off
+            !completed -> Ended.other
+            else -> world.proposal().let { (foods, drinks) -> when {
+                foods.isNotEmpty() || drinks.isNotEmpty() -> Ended.card
+                asked(world) != null -> Ended.question
+                !world.lastReply()?.text.isNullOrBlank() -> Ended.text
+                else -> Ended.other
+            } }
+        }, completed)
+    }
+
+    private suspend fun asked(world: World) =
+        world.lastReply()?.let { ChoiceQuestion.fromBlocks(Json.parseToJsonElement(it.api_content).jsonArray) }
+
+    /** The operator has replied about this photo or marked it, so it is not asked again from the start. */
+    private var talked = false
+
+    /** Null when there is no answer to score: see [send], or the operator stopped. */
+    private suspend fun ask(meter: CostMeter, number: Int, photo: TestPhoto, model: String, run: Int): PhotoAnswer? =
         World(config.context, meter, heavy = false, photoRouting = routing(model)).use { world ->
-            meter.begin()
-            // The other model may not help: for fast, wanting deep is an escalation (MR-05), so fast has failed.
-            meter.onlyModel = model
-            meter.refusedModel = false
-            val errorsBefore = meter.errorCount
-            val completed = try {
-                world.photoTurn(photo.message, File(config.folder, photo.file))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false // Never the message: it can carry provider text (CL-15).
+            val talk = config.talk
+            val file = File(config.folder, photo.file)
+            talk?.photo(number, photos.size, file, label(model))
+            val sent = mutableListOf(send(meter, world, model) { world.photoTurn(photo.message, file) } ?: return null)
+            var replies = 0
+            var asListed = true
+            while (talk != null && replies < PhotoTalk.MOST && sent.last().ended in setOf(Ended.question, Ended.text)) {
+                val reply = talk.reply(world.lastReply()?.text, asked(world)) ?: return null
+                talked = true
+                replies++
+                asListed = asListed && reply.asListed
+                talk.note("Sending your reply...")
+                // MR-03: a typed message goes to fast, whichever model read the photo.
+                sent += send(meter, world, HAIKU) { world.followUp(reply.text, reply.choice) }
+                    ?: (if (meter.stopped == null) send(meter, world, HAIKU) { world.followUpAgain() } else null)
+                    ?: return null.also { talk.note("No answer came back. This photo is not scored.") }
             }
-            val calls = meter.end()
-            // The cap or a dropped request ended this answer, not the model.
-            // An answer that the provider let another model write says nothing about this one.
-            if (calls.isEmpty() || calls.any { it.usd == null || it.servedModel != model }) return null
-            if (!meter.refusedModel && (meter.stopped != null || meter.errorCount > errorsBefore)) return null
-            val (foods, drinks) = if (completed) world.proposal() else emptyList<ProposedFood>() to emptyList()
-            val failed = meter.refusedModel || !completed || meter.lastBody?.let(::toldToStop) == true
+            val ended = sent.last().ended
+            val (foods, drinks) = if (ended == Ended.card) world.proposal() else emptyList<ProposedFood>() to emptyList()
+            var mark: String? = null
+            if (talk != null && ended == Ended.card) {
+                talked = true
+                talk.card(foods, drinks)
+                mark = talk.mark()
+            } else talk?.note("No card. The last answer ended as: ${ended.name}")
+            val calls = sent.flatMap { it.calls }
             meter.charges(calls)
-            PhotoAnswer(photo.id, model, run, foods, drinks, failed, calls.size,
-                calls.fold(TokenCounts()) { sum, call -> sum + call.tokens }, calls.sumOf { it.usd!! }.toDouble(),
-                calls.sumOf { it.elapsedMs }, calls.map { it.chargedMicro }.takeIf { null !in it }?.sumOf { it!! })
+            PhotoAnswer(photo.id, model, run, foods, drinks, ended == Ended.rejected || !sent.last().completed,
+                calls.size, calls.fold(TokenCounts()) { sum, call -> sum + call.tokens }, calls.sumOf { it.usd!! }.toDouble(),
+                calls.sumOf { it.elapsedMs }, calls.map { it.chargedMicro }.takeIf { null !in it }?.sumOf { it!! },
+                sent.first().ended, ended, replies, asListed, mark)
         }
 
     /** SK-05: the app has answered a rejected call with its stop instruction, so the corrections are used up. */
@@ -218,8 +277,9 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
         rows += row
         config.out?.let { File(it, "answers.jsonl").appendText(Json.encodeToString(row) + "\n") }
         say("${row.photo} ${label(row.model)} run=${row.run} found=${row.found}/${row.mainFoods} invented=${row.invented} " +
-            "kcalError=${percent(row.kcalError)}" + (if (row.printedValues > 0) " printed=${row.printedRight}/${row.printedValues}" else "") +
-            (if (row.failed) " failed" else if (!row.proposed) " noProposal" else "") +
+            "kcalError=${row.kcalError?.let(::percent) ?: "notScored"}" + (if (row.printedValues > 0) " printed=${row.printedRight}/${row.printedValues}" else "") +
+            " ended=${row.ended.name}" + (if (row.replies > 0) " replies=${row.replies} first=${row.first.name}" else "") +
+            (row.mark?.let { " marked=$it" } ?: "") + (if (row.failed) " failed" else if (!row.proposed) " noProposal" else "") +
             " requests=${row.requests} usd=${num(row.usd, 4)} ms=${row.elapsedMs}")
     }
 
@@ -233,6 +293,9 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
                 (g.inRange?.let { " inRange=$it" } ?: "") +
                 g.medianKnownErrors.entries.joinToString("") { (key, error) -> " ${key}Error=${percent(error)}" } +
                 (if (g.printedValues > 0) " printed=${g.printedRight}/${g.printedValues}" else "") +
+                " ended=" + g.ended.entries.joinToString(",") { (word, count) -> "${word.name}:$count" } +
+                (if (config.replying) " cardAtOnce=${g.cardAtOnce} cardAfterReply=${g.cardAfterReply} noCard=${g.noCard} " +
+                    "markedRight=${g.markedRight} markedWrong=${g.markedWrong} kcalScored=${g.kcalScored}" else "") +
                 " failed=${g.failed} noProposal=${g.noProposal} usd=${num(g.usd, 4)} medianMs=${num(g.medianMs, 0)} " +
                 "promptTokens=${g.promptTokens} outputTokens=${g.outputTokens}")
         }

@@ -108,7 +108,7 @@ class PhotoTestRunFixtureTest {
     @Test fun `MR-11 CM-04 the output holds only ids, scores, token counts, cost and time`() {
         run()
         val fields = setOf("photo", "group", "source", "counts", "model", "run", "mainFoods", "found", "invented", "proposed",
-            "failed", "kcalError", "inRange", "knownErrors", "printedValues", "printedRight", "requests", "input", "cacheWrite",
+            "failed", "first", "ended", "replies", "mark", "kcalError", "inRange", "knownErrors", "printedValues", "printedRight", "requests", "input", "cacheWrite",
             "cacheRead", "output", "usd", "elapsedMs", "chargedMicro")
         rows().forEach { assertEquals(fields, it.keys) }
         val written = out.walk().filter { it.isFile }.joinToString("\n") { it.readText() } + log.joinToString("\n")
@@ -148,8 +148,37 @@ class PhotoTestRunFixtureTest {
         assertEquals("1", fast.getValue("found").jsonPrimitive.content)
     }
 
+    @Test fun `MR-11 each answer records how it ended as one fixed word and the report counts them`() {
+        val answers = listOf<(JsonObject) -> String>(
+            { meal(it) },
+            { CostFixtures.toolReply(HAIKU, "ask_choice", """{"question":"Glim?","multi":false,"options":[{"label":"A","value":"a"},{"label":"B","value":"b"}]}""") },
+            { CostFixtures.textReply(HAIKU) },
+            // CL-04a: the app's own second try is part of the answer.
+            { CostFixtures.textReply(HAIKU, stop = "max_tokens") }, { CostFixtures.textReply(HAIKU, stop = "max_tokens") },
+            { CostFixtures.textReply(HAIKU, stop = "refusal") })
+        provider = { body, count -> 200 to answers[count - 1](body) }
+        val files = (1..5).map { photo.copy(id = "p$it", file = "p$it.jpg").also { p ->
+            File(folder, "secretplate.jpg").copyTo(File(folder, p.file)) } }
+        val report = run(models = listOf(HAIKU), photos = files.toTypedArray())
+        assertEquals(listOf("card", "question", "text", "cut_off", "other"), rows().map { it.string("ended") })
+        assertEquals(listOf(1, 1, 1, 2, 1), rows().map { it.getValue("requests").jsonPrimitive.int })
+        assertEquals(mapOf(Ended.card to 1, Ended.question to 1, Ended.text to 1, Ended.cut_off to 1, Ended.other to 1),
+            report.groups.first().ended)
+        assertTrue(log.any { "ended=card:1,question:1,text:1,cut_off:1,other:1" in it })
+        requests.clear()
+        provider = { body, count -> 200 to rejected(body, count) }
+        assertEquals(mapOf(Ended.rejected to 1), run(models = listOf(HAIKU)).groups.first().ended)
+    }
+
+    @Test fun `MR-11 CL-04a the reserve follows the request's own limit`() {
+        fun body(max: Int) = buildJsonObject { put("model", HAIKU); put("max_tokens", max) }
+        assertEquals(0.004, PhotoTestRun.reserve(body(16_000)).subtract(PhotoTestRun.reserve(body(8_000))).toDouble(), 1e-6)
+        run(models = listOf(HAIKU))
+        assertEquals(8_000, requests.single().getValue("max_tokens").jsonPrimitive.int)
+    }
+
     @Test fun `MR-11 the cap stops the run before a request that could pass it`() {
-        // Above one fast request's reserve, below a deep one's 16,000 output tokens at USD 10 a million.
+        // Above one fast request's reserve, below a deep one's 8,000 output tokens at USD 10 a million.
         val report = run(cap = "0.10")
         assertEquals("spend_cap", report.stopped)
         assertEquals(listOf(HAIKU), requests.map { it.string("model") })

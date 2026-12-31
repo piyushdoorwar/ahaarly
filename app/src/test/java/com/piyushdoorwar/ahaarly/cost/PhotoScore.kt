@@ -56,13 +56,18 @@ data class PhotoManifest(val version: Int, val note: String = "", val photos: Li
 enum class PhotoGroup(val key: String) { MEALS("meals"), LABELS("labels"), PACK_FRONTS("pack_fronts") }
 
 /** One proposed food as the review card would show it: totals for what was eaten. */
-data class ProposedFood(val name: String, val amounts: Map<String, Double>)
+data class ProposedFood(val name: String, val amounts: Map<String, Double>, val portion: String = "")
+
+/** MR-11: how an answer ended, as one fixed word and never its text. */
+enum class Ended { card, question, text, cut_off, rejected, other }
 
 /** What one model did with one photo message. [failed]: still rejected after the app's corrections (SK-05). */
 data class PhotoAnswer(
     val photo: String, val model: String, val run: Int, val foods: List<ProposedFood>, val drinks: List<String> = emptyList(),
     val failed: Boolean = false, val requests: Int = 1, val tokens: TokenCounts = TokenCounts(), val usd: Double = 0.0,
-    val elapsedMs: Long = 0, val chargedMicro: Long? = null,
+    val elapsedMs: Long = 0, val chargedMicro: Long? = null, val first: Ended? = null, val ended: Ended? = null,
+    /** `--reply`: messages sent after the photo; [asListed] when each was the Enter text; [mark] is the operator's. */
+    val replies: Int = 0, val asListed: Boolean = true, val mark: String? = null,
 )
 
 /** CM-04: one written row. Ids, scores, token counts, cost and time only. */
@@ -70,7 +75,10 @@ data class PhotoAnswer(
 data class AnswerScore(
     val photo: String, val group: String, val source: String, val counts: Boolean, val model: String, val run: Int,
     val mainFoods: Int, val found: Int, val invented: Int, val proposed: Boolean, val failed: Boolean,
-    val kcalError: Double, val inRange: Boolean?, val knownErrors: Map<String, Double>,
+    /** [first] is how the photo's own answer ended, [ended] the last one: the same unless there were replies. */
+    val first: Ended, val ended: Ended, val replies: Int, val mark: String?,
+    /** Null when a reply changed what was eaten: then only the operator's mark counts. */
+    val kcalError: Double?, val inRange: Boolean?, val knownErrors: Map<String, Double>,
     val printedValues: Int, val printedRight: Int, val requests: Int,
     val input: Long, val cacheWrite: Long, val cacheRead: Long, val output: Long, val usd: Double, val elapsedMs: Long,
     val chargedMicro: Long?,
@@ -81,6 +89,9 @@ data class AnswerScore(
 data class GroupScore(
     val group: String, val counts: Boolean, val source: String, val model: String, val photos: Int, val answers: Int,
     val mainFoods: Int, val found: Int, val foundShare: Double, val invented: Int, val medianKcalError: Double,
+    /** How the first answers ended. */
+    val ended: Map<Ended, Int>,
+    val cardAtOnce: Int, val cardAfterReply: Int, val noCard: Int, val markedRight: Int, val markedWrong: Int, val kcalScored: Int,
     val over50: Int, val inRange: Int?, val medianKnownErrors: Map<String, Double>,
     val printedValues: Int, val printedRight: Int, val failed: Int, val failedShare: Double, val noProposal: Int,
     val usd: Double, val medianMs: Double, val promptTokens: Long, val outputTokens: Long,
@@ -94,6 +105,8 @@ object PhotoScore {
     const val FAIL = "FAIL"
     const val EARLY_SIGNAL = "EARLY SIGNAL"
     const val INCOMPLETE = "INCOMPLETE"
+    const val RIGHT = "right"
+    const val WRONG = "wrong"
 
     // MR-11, Default: the photo set and the pass limits.
     const val RUNS = 2
@@ -171,21 +184,24 @@ object PhotoScore {
     }
 
     fun score(photo: TestPhoto, answer: PhotoAnswer): AnswerScore {
+        val scored = answer.asListed
         val foods = if (answer.failed) emptyList() else answer.foods
         val names = foods.map { it.name } + if (answer.failed) emptyList() else answer.drinks
         fun total(key: String): Double? = foods.mapNotNull { it.amounts[key] }.takeIf { it.isNotEmpty() }?.sum()
         // An answer without a proposal gives no calories, so all of them are missing: a 100% error.
         val kcal = total("kcal") ?: 0.0
-        val printed = photo.printed?.values.orEmpty()
+        val printed = photo.printed?.values.orEmpty().takeIf { scored }.orEmpty()
+        val ended = answer.ended ?: if (answer.failed) Ended.rejected else if (names.isNotEmpty()) Ended.card else Ended.other
         val share = photo.printed?.let { it.eaten / it.per } ?: 1.0
         return AnswerScore(photo.id, photo.group.key, photo.source, photo.counts, answer.model, answer.run,
-            mainFoods = photo.foods.size,
-            found = photo.foods.count { food -> names.any { named(it, food) } },
-            invented = names.filter { name -> (photo.foods + photo.others).none { named(name, it) } }.map(::fold).distinct().size,
+            mainFoods = if (scored) photo.foods.size else 0,
+            found = if (!scored) 0 else photo.foods.count { food -> names.any { named(it, food) } },
+            invented = if (!scored) 0 else names.filter { name -> (photo.foods + photo.others).none { named(name, it) } }.map(::fold).distinct().size,
             proposed = names.isNotEmpty(), failed = answer.failed,
-            kcalError = abs(kcal - photo.kcal) / photo.kcal,
-            inRange = photo.kcalLow?.let { kcal >= it && kcal <= photo.kcalHigh!! },
-            knownErrors = photo.known.filterValues { it > 0 }.mapValues { (key, value) -> abs((total(key) ?: 0.0) - value) / value },
+            first = answer.first ?: ended, ended = ended, replies = answer.replies, mark = answer.mark,
+            kcalError = (abs(kcal - photo.kcal) / photo.kcal).takeIf { scored },
+            inRange = photo.kcalLow?.takeIf { scored }?.let { kcal >= it && kcal <= photo.kcalHigh!! },
+            knownErrors = photo.known.filterValues { scored && it > 0 }.mapValues { (key, value) -> abs((total(key) ?: 0.0) - value) / value },
             printedValues = printed.size,
             printedRight = printed.count { (key, value) -> printedRight(key, value * share, total(key)) },
             requests = answer.requests, input = answer.tokens.input,
@@ -202,7 +218,11 @@ object PhotoScore {
         val main = rows.sumOf { it.mainFoods }
         return GroupScore(name, counts, source, model, photos.size, rows.size, main, rows.sumOf { it.found },
             share(rows.sumOf { it.found }, main), rows.sumOf { it.invented }, median { it.kcalError } ?: 0.0,
-            photos.count { photo -> photo.map { it.kcalError }.average() > FAR_OFF + EPS },
+            Ended.entries.associateWith { word -> rows.count { it.first == word } }.filterValues { it > 0 },
+            rows.count { it.ended == Ended.card && it.replies == 0 }, rows.count { it.ended == Ended.card && it.replies > 0 },
+            rows.count { it.ended != Ended.card }, rows.count { it.mark == RIGHT }, rows.count { it.mark == WRONG },
+            rows.count { it.kcalError != null },
+            photos.count { photo -> photo.mapNotNull { it.kcalError }.let { it.isNotEmpty() && it.average() > FAR_OFF + EPS } },
             rows.mapNotNull { it.inRange }.takeIf { it.isNotEmpty() }?.count { it },
             rows.flatMap { it.knownErrors.keys }.distinct().sorted().associateWith { key -> median { it.knownErrors[key] } ?: 0.0 },
             rows.sumOf { it.printedValues }, rows.sumOf { it.printedRight },
@@ -253,7 +273,7 @@ object PhotoScore {
      * A pack front belongs to neither: it has no printed panel to read, so it is an early signal.
      */
     fun verdicts(photos: List<TestPhoto>, rows: List<AnswerScore>, runs: Int, stopped: String?,
-        models: List<String> = BOTH): List<KindVerdict> {
+        models: List<String> = BOTH, replying: Boolean = false): List<KindVerdict> {
         val usable = complete(photos, rows, runs, models)
         val groups = groups(photos, rows, runs, models)
         fun of(group: PhotoGroup, source: String, model: String) =
@@ -264,6 +284,7 @@ object PhotoScore {
             val missing = all.count { it.id !in usable }
             val counted = all.filter { it.counts }
             val short = buildList {
+                if (replying) add("its questions were answered by hand")
                 if (models != BOTH) add("only the fast model was asked, so nothing is compared")
                 if (counted.isEmpty()) add("no photo of this kind has a weighed or printed true value")
                 else if (group == PhotoGroup.MEALS) {

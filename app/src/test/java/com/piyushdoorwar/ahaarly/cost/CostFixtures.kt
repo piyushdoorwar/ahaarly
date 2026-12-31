@@ -7,8 +7,9 @@ object CostFixtures {
     fun usage(input: Long = 1000, write: Long = 0, read: Long = 0, output: Long = 100, searches: Long = 0) =
         TokenCounts(input = input, cacheWrite5m = write, cacheRead = read, output = output, searches = searches)
 
-    fun textReply(model: String, text: String = "Invented reply.", tokens: TokenCounts = usage()) = stream(model, tokens,
-        "end_turn", buildJsonObject { put("type", "text"); put("text", "") },
+    fun textReply(model: String, text: String = "Invented reply.", tokens: TokenCounts = usage(),
+        stop: String = "end_turn") = stream(model, tokens, stop,
+        buildJsonObject { put("type", "text"); put("text", "") },
         buildJsonObject { put("type", "text_delta"); put("text", text) })
 
     fun toolReply(model: String, name: String, input: String, tokens: TokenCounts = usage()) = stream(model, tokens,

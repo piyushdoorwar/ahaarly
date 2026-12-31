@@ -18,6 +18,8 @@ import org.robolectric.annotation.GraphicsMode
 class PhotoTestOptions(
     val dryRun: Boolean, val folder: File, val key: String?, val session: String?, val out: File?, val runs: Int,
     val cap: BigDecimal, val fastOnly: Boolean = false,
+    /** The private folder with the two pipes of `--reply`. */
+    val talk: File? = null, val replying: Boolean = false,
 ) {
     companion object {
         const val OPT_IN = "AHAARLY_PHOTO_TEST"
@@ -30,7 +32,8 @@ class PhotoTestOptions(
                 value("AHAARLY_PHOTO_KEY"), value("AHAARLY_PHOTO_SESSION"), value("AHAARLY_PHOTO_OUT")?.let(::File),
                 (value("AHAARLY_PHOTO_RUNS") ?: "${PhotoScore.RUNS}").toInt().also { require(it in 1..PhotoScore.RUNS) },
                 BigDecimal(value("AHAARLY_PHOTO_CAP") ?: "4").also { require(it.signum() > 0) },
-                value("AHAARLY_PHOTO_FAST_ONLY") == "1")
+                value("AHAARLY_PHOTO_FAST_ONLY") == "1", value("AHAARLY_PHOTO_TALK")?.let(::File),
+                value("AHAARLY_PHOTO_REPLY") == "1")
         }
     }
 }
@@ -60,11 +63,12 @@ class PhotoModelTest {
             options.session != null -> Upstream.proxy(AuthConfig.BASE_URL, options.session)
             else -> Upstream.direct(requireNotNull(options.key) { "no key" })
         }
+        val terminal = options.talk?.takeUnless { options.dryRun }?.let(::PipeTerminal)
         val run = PhotoTestRun(PhotoTestConfig(RuntimeEnvironment.getApplication(), options.folder, requireNotNull(manifest),
             upstream, options.out.takeUnless { options.dryRun }, options.runs, options.cap,
             // HA-17 allows 20 AI requests a minute for one account.
             minIntervalMs = if (options.session != null) 3_100 else 0,
-            models = if (options.fastOnly) listOf(HAIKU) else PhotoScore.BOTH))
-        if (options.dryRun) run.dryRun() else run.execute()
+            models = if (options.fastOnly) listOf(HAIKU) else PhotoScore.BOTH, talk = terminal?.let(::PhotoTalk), replying = options.replying))
+        terminal.use { if (options.dryRun) run.dryRun() else run.execute() }
     }
 }

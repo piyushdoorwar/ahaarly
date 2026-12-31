@@ -10,7 +10,9 @@ import com.piyushdoorwar.ahaarly.core.barcode.ScanFirstCapture
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.PhotoKind
 import com.piyushdoorwar.ahaarly.core.chat.PhotoRouting
+import com.piyushdoorwar.ahaarly.core.chat.ReplyLimit
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
 import com.piyushdoorwar.ahaarly.core.lookup.WebSearchCard
@@ -109,14 +111,30 @@ internal class World(
 
     /**
      * MR-11: one photo message in an empty chat, prepared by the app's own code (DC-11 size, JPEG
-     * quality and no metadata) and sent as an image. True when the app got a reply it could use.
+     * quality and no metadata) and sent as an image. Null when the app got a reply it could use, else why not.
      */
-    suspend fun photoTurn(text: String, photo: File): Boolean {
+    suspend fun photoTurn(text: String, photo: File, onText: (String) -> Unit = {}, onStatus: (String) -> Unit = {}): String? {
         val read = noText()
         val id = chat.startTurn(chatId, day, text, listOf(photos.stage(Uri.fromFile(photo))), now, labelReads = listOf(read))
-        return chat.complete(chatId, id, KEY, settings, now, onText = {}, preflightReads = listOf(read),
-            preflightDecoded = listOf(emptySet())) == null
+        return chat.complete(chatId, id, KEY, settings, now, onText, onStatus, preflightReads = listOf(read),
+            preflightDecoded = listOf(emptySet()))
     }
+
+    private var said: String? = null
+
+    /** MR-11: the next message in the same chat; [choice] answers an open choice card as a tap does (SK-44). */
+    suspend fun followUp(text: String, choice: List<String>?): String? {
+        said = chat.startTurn(chatId, day, text, emptyList(), now, choice)
+        return followUpAgain(retry = false)
+    }
+
+    /** The app's Retry of that message. */
+    suspend fun followUpAgain(retry: Boolean = true): String? =
+        chat.complete(chatId, requireNotNull(said), KEY, settings, now, onText = {}, explicitRetry = retry)
+
+    suspend fun lastReply(): ChatMessage? = dao.messages(chatId).lastOrNull { it.role == "assistant" }
+    suspend fun messages(): List<ChatMessage> = dao.messages(chatId)
+    suspend fun usage(): List<UsageRow> = db.backupDao().usage()
 
     /** What the review card shows: foods with their totals, and drinks that belong to no food. */
     suspend fun proposal(): Pair<List<ProposedFood>, List<String>> {
@@ -125,7 +143,8 @@ internal class World(
             ProposedFood(listOfNotNull(entry.brand, entry.name).joinToString(" "),
                 Json.decodeFromString<Map<String, Double>>(entry.nutrients) + mapOf("kcal" to entry.kcal,
                     "protein_g" to entry.protein_g, "carbs_g" to entry.carbs_g, "fat_g" to entry.fat_g) +
-                    listOfNotNull(entry.fiber_g?.let { "fiber_g" to it }))
+                    listOfNotNull(entry.fiber_g?.let { "fiber_g" to it }),
+                "${Numbers.text(entry.quantity, entry.unit)} ${entry.unit}")
         }
         return foods to db.drinkDao().proposal(reply).filter { it.foodEntryId == null }.map { it.label }
     }
@@ -157,6 +176,7 @@ internal class World(
         val message = buildJsonObject { put("role", "user"); put("content", content) }
         val route = ModelRouting.chat(newPhotos = photo != null, kind = PhotoKind.LABEL)
         claude.foodReply(KEY, route, listOf(JsonObjectMessage(message.toString())), purpose = "my_food",
+            maxTokens = ReplyLimit.tokens(photo != null),
             onComplete = dao.recordUsage("my_food", route)) {}
     }
 

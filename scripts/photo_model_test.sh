@@ -3,8 +3,8 @@
 # Paid, opt-in, local only; never in CI. Photos already go to the fast model (MR-10); this checks that choice.
 # The operator decides on the result: ModelRouting.kt has one constant for meals and one for labels.
 #
-# Usage: scripts/photo_model_test.sh [--fast-only] [--once] [--cap USD] KEY_VAR PHOTO_FOLDER [SESSION_VAR]
-#        scripts/photo_model_test.sh --dry-run [--fast-only] [--once] [--cap USD] PHOTO_FOLDER
+# Usage: scripts/photo_model_test.sh [--fast-only] [--once | --runs N] [--reply] [--cap USD] KEY_VAR PHOTO_FOLDER [SESSION_VAR]
+#        scripts/photo_model_test.sh --dry-run [--fast-only] [--once | --runs N] [--reply] [--cap USD] PHOTO_FOLDER
 #   KEY_VAR       NAME of the variable holding your Anthropic key, never the key itself.
 #   PHOTO_FOLDER  a folder outside this repository with manifest.json and the photos.
 #   SESSION_VAR   optional NAME of the variable holding a test account session. With it the requests go
@@ -12,10 +12,16 @@
 #   --dry-run     checks the folder and prints the photo count and an estimated cost. No key, no request.
 #   --fast-only   ask only the fast model: far cheaper, scored against the listed values, never a pass.
 #   --once        one answer a photo from each model instead of two; never a pass.
+#   --runs N      answers a photo from each model, 1 or 2 (default 2, or 1 with --reply).
+#   --reply       you answer what Claude asks: a photo without a card shows its path, Claude's words and
+#                 any choices here. Type a reply or a choice number; Enter alone sends "I ate all of it.";
+#                 up to 3 replies a photo. Then mark the card right or wrong. "stop" or Ctrl-C ends the
+#                 run with a report; a second Ctrl-C quits at once. Needs a terminal; never a pass.
 #   --cap USD     stop before a request that could take the computed cost over this (default 4).
 #
 # Prints only ids, scores, token counts, cost and time, and writes the same to
-# PHOTO_FOLDER/results/DATE-TIME/{answers.jsonl,report.json}. Results: PASS, FAIL, EARLY SIGNAL (the
+# PHOTO_FOLDER/results/DATE-TIME/{answers.jsonl,report.json}. With --reply, the words that Claude and you
+# write are on this screen only, never in a file. Results: PASS, FAIL, EARLY SIGNAL (the
 # photos are not a weighed or printed set, so it is never a pass) or INCOMPLETE. Exit 0 for PASS and
 # EARLY SIGNAL, 1 for the others.
 #
@@ -46,16 +52,22 @@ set -euo pipefail
 here="$(pwd)"
 cd "$(dirname "$0")/.."
 usage() { sed -n '6,7p' "scripts/photo_model_test.sh" | sed 's/^# //' >&2; exit 2; }
-dry="" runs=2 cap=4 fast=""
+dry="" runs="" cap=4 fast="" reply=""
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --dry-run) dry=1; shift ;;
     --once) runs=1; shift ;;
+    --runs) runs="${2:-}"; [[ "$runs" =~ ^[12]$ ]] || { echo "--runs needs 1 or 2." >&2; exit 2; }; shift 2 ;;
+    --reply) reply=1; shift ;;
     --fast-only) fast=1; shift ;;
     --cap) cap="${2:-}"; [[ "$cap" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "--cap needs an amount in USD." >&2; exit 2; }; shift 2 ;;
     *) usage ;;
   esac
 done
+[[ -n "$runs" ]] || runs=$([[ -n "$reply" ]] && echo 1 || echo 2)
+if [[ -n "$reply" && -z "$dry" ]] && ! { : </dev/tty; } 2>/dev/null; then
+  echo "--reply needs a terminal to type in." >&2; exit 2
+fi
 key="" session=""
 if [[ -n "$dry" ]]; then
   [[ $# -eq 1 ]] || usage
@@ -82,13 +94,62 @@ if [[ -z "$dry" ]]; then
   mode=run
   out="$folder/results/$(date +%Y%m%d-%H%M%S)"
 fi
-set +e
-AHAARLY_PHOTO_TEST="$mode" AHAARLY_PHOTO_KEY="$key" AHAARLY_PHOTO_SESSION="$session" AHAARLY_PHOTO_FOLDER="$folder" \
-  AHAARLY_PHOTO_OUT="$out" AHAARLY_PHOTO_RUNS="$runs" AHAARLY_PHOTO_CAP="$cap" AHAARLY_PHOTO_FAST_ONLY="$fast" ./gradlew --no-daemon testSiteDebugUnitTest \
-  --tests 'com.piyushdoorwar.ahaarly.cost.PhotoModelTest' --rerun -i \
-  | grep -E '^ *MR |PASSED|FAILED|SKIPPED|BUILD'
-status="${PIPESTATUS[0]}"
-set -e
+run_test() {
+  AHAARLY_PHOTO_TEST="$mode" AHAARLY_PHOTO_KEY="$key" AHAARLY_PHOTO_SESSION="$session" AHAARLY_PHOTO_FOLDER="$folder" \
+    AHAARLY_PHOTO_OUT="$out" AHAARLY_PHOTO_RUNS="$runs" AHAARLY_PHOTO_CAP="$cap" AHAARLY_PHOTO_FAST_ONLY="$fast" \
+    AHAARLY_PHOTO_REPLY="$reply" AHAARLY_PHOTO_TALK="$talk" ./gradlew --no-daemon testSiteDebugUnitTest \
+    --tests 'com.piyushdoorwar.ahaarly.cost.PhotoModelTest' --rerun -i \
+    | grep -E '^ *MR |PASSED|FAILED|SKIPPED|BUILD'
+  return "${PIPESTATUS[0]}"
+}
+talk=""
+if [[ -z "$reply" || -n "$dry" ]]; then
+  set +e
+  run_test
+  status=$?
+  set -e
+else
+  # Gradle does not pass the terminal on, and it keeps what the test prints. So Claude's words and the
+  # replies go through two named pipes, which hold nothing on disk, in a folder only this user can open.
+  talk="$(mktemp -d "${TMPDIR:-/tmp}/ahaarly-photo.XXXXXXXX")"
+  chmod 700 "$talk"
+  mkfifo -m 600 "$talk/screen" "$talk/keys"
+  # Open both ways, so neither side waits for the other to open its end.
+  exec 3<>"$talk/screen" 4<>"$talk/keys"
+  jobs=() asked=0
+  clean_up() {
+    trap - EXIT INT TERM HUP
+    [[ ${#jobs[@]} -eq 0 ]] || kill "${jobs[@]}" 2>/dev/null || true
+    rm -rf "$talk"
+  }
+  stop_run() {
+    asked=$((asked + 1))
+    if [[ $asked -gt 1 ]]; then pkill -TERM -P "${jobs[0]}" 2>/dev/null || true; exit 130; fi
+    echo "Stopping after the current request. Ctrl-C again quits at once." >&2
+    : >"$talk/stop"
+    echo stop >&4
+  }
+  trap clean_up EXIT
+  trap stop_run INT
+  trap 'exit 143' TERM HUP
+  run_test 3>&- 4>&- </dev/null &
+  jobs+=($!)
+  cat <&3 >/dev/tty 4>&- &
+  jobs+=($!)
+  # Ctrl-D counts as stop.
+  { while IFS= read -r line; do printf '%s\n' "$line"; done </dev/tty; echo stop; } >&4 3>&- &
+  jobs+=($!)
+  set +e
+  while :; do
+    wait "${jobs[0]}"
+    status=$?
+    # A trapped Ctrl-C ends the wait early; the test is still writing its report.
+    kill -0 "${jobs[0]}" 2>/dev/null || break
+  done
+  set -e
+  trap '' INT
+  clean_up
+fi
 [[ "$status" -eq 0 ]] || exit "$status"
 [[ -z "$dry" ]] || exit 0
 # A skipped test still ends BUILD SUCCESSFUL: without a report there was no run.
