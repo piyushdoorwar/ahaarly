@@ -70,7 +70,7 @@ and [28 Label reading](28-label-reading.md).
   that contradicts a fixed field (PK-02), with an SK-02 error for Claude. Only items with
   a valid label block count as read from a label. This changes the tool schema, so
   `PROMPT_VERSION` is bumped (CL-18). *(test)*
-- PK-06a **The app does the label arithmetic** (built 2026-12-31, live check pending; amends PK-06's scaling check).
+- PK-06a **The app does the label arithmetic** (built 2026-12-31, live check passed 2026-12-31; amends PK-06's scaling check).
   For each nutrient in `per_100` that can be scaled to the eaten amount, the app compares Claude's
   eaten value with label value x amount. Within 10%, or within 1 kcal or 0.5 of the nutrient's unit
   when that is larger (**Default**), it accepts the item and uses the label's own scaled value. A
