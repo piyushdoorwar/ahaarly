@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Approved (CL-04a runaway photo reply and CL-24a a photo alone approved 2026-12-31, not built; MR-10 and MR-12 photos on the fast model: built and on 2026-12-31 by the operator's decision, live check (CL-05f) pending; MR-11 photo test: tool built 2026-12-31, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
+Status: Approved (CL-04a runaway photo reply and CL-24a a photo alone built 2026-12-31, live check pending; MR-10 and MR-12 photos on the fast model: built and on 2026-12-31 by the operator's decision, live check (CL-05f) pending; MR-11 photo test: tool built 2026-12-31, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
 answers built 2026-12-27, live check (CL-05f) pending; CL-26 what happens when it is slow built 2026-12-27, device
 acceptance pending)
 
@@ -33,7 +33,7 @@ unchanged.
 
 ## The tool
 
-- CL-04a **A runaway photo reply is stopped and tried once more** (2026-12-31, not built). A request whose
+- CL-04a **A runaway photo reply is stopped and tried once more** (built 2026-12-31, live check pending). A request whose
   new turn carries photos, in the food chat or My Foods chat, has `max_tokens` 8000 (**Default**: the
   longest good answer in the photo test used about 4,000). If the reply stops at the limit, the app
   drops it, stores nothing from it and sends the same request once more, on the same model; the
@@ -395,8 +395,8 @@ fast. Defaults are marked **Default**.)*
     `--fast-only` asks only the fast model and scores it against the listed values: cheap, and also
     only an early signal (operator, 2026-12-31).
     Each answer also records how it ended, as one fixed word and never its text: `card`, `question`
-    (a choice card), `text`, `cut_off`, `rejected` or `other` (2026-12-31, not built).
-  - **Answering its questions** (operator, 2026-12-31; not built). `--reply` runs the test as a
+    (a choice card), `text`, `cut_off`, `rejected` or `other` (built 2026-12-31, live check pending).
+  - **Answering its questions** (operator; built 2026-12-31, live check pending). `--reply` runs the test as a
     conversation. When an answer has no card but asks something, the terminal shows the photo's path,
     Claude's words and any choices. The operator types a reply or a choice number; Enter alone sends
     "I ate all of it.". The reply goes through the app's own chat as the next message, up to 3 times
@@ -538,7 +538,7 @@ calorie apps warn that number-heavy, unquestioning trackers can feed disordered 
   shared table: it asks what the user's share was, once. A person in the photo is never
   described. None of these makes a proposal with invented food. *(test: live scenarios with
   invented images for each)*
-- CL-24a **A photo alone means "I ate this"** (operator, 2026-12-31; not built). When a message has a food
+- CL-24a **A photo alone means "I ate this"** (operator; built 2026-12-31, live check pending). When a message has a food
   photo and no text, or text that does not ask for something else, Claude proposes what is on the
   plate at once: every visible food, eaten in full, in the amounts it can see, with the assumption
   that moves the number most in one short sentence ("Assumed you ate the whole plate."). A large or
