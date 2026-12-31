@@ -57,10 +57,13 @@ internal data class StepsReadState(
         else StepsReadState(generation + 1, range)
 }
 
-/** Null aggregate means no data; query the current food day only for a manual refresh. */
-internal suspend fun readStepCounts(range: StepsRange, now: Instant, dates: List<LocalDate>,
+/**
+ * DH-05a: each day is asked for whole, today included, because Health Connect counts only the share of a
+ * record that lies inside the time asked for. Null aggregate means no data.
+ */
+internal suspend fun readStepCounts(range: StepsRange, dates: List<LocalDate>,
     query: suspend (Instant, Instant) -> Long?): Map<LocalDate, Long?> = dates.associateWith { day ->
-    query(DayBoundary.startOf(day, range.zone).toInstant(), minOf(now, DayBoundary.endExclusive(day, range.zone).toInstant()))
+    query(DayBoundary.startOf(day, range.zone).toInstant(), DayBoundary.endExclusive(day, range.zone).toInstant())
 }
 
 internal fun stepRefreshNotice(before: Long?, after: Long?): String = when {

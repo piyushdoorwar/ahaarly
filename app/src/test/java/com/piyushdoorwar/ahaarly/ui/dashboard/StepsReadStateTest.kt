@@ -1,7 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
 import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
-import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -17,15 +16,34 @@ class StepsReadStateTest {
         mapOf(today.minusDays(1) to 8000L, today to 4000L))
     private val access = SourceStatus.LOADING
 
-    @Test fun DH_20_manual_read_queries_only_today_to_now() = runBlocking {
-        val now = Instant.parse("2026-12-11T11:00:00Z")
+    @Test fun DH_20_DH_05a_manual_read_queries_only_today_and_the_whole_of_it() = runBlocking {
         val queries = mutableListOf<Pair<Instant, Instant>>()
-        val result = readStepCounts(range, now, listOf(today)) { from, to ->
+        val result = readStepCounts(range, listOf(today)) { from, to ->
             queries += from to to
             4500L
         }
-        assertEquals(listOf(DayBoundary.startOf(today, zone).toInstant() to now), queries)
+        assertEquals(listOf(Instant.parse("2026-12-10T18:30:00Z") to Instant.parse("2026-12-11T18:30:00Z")), queries)
         assertEquals(mapOf(today to 4500L), result)
+    }
+
+    @Test fun DH_05a_a_record_for_the_whole_day_counts_in_full_at_any_hour() = runBlocking {
+        // As Health Connect does it: a record counts by the share of its time that lies inside the range.
+        val from = Instant.parse("2026-12-10T18:30:00Z")
+        val to = Instant.parse("2026-12-11T18:29:00Z")
+        val counts = readStepCounts(range, listOf(today)) { start, end ->
+            val inside = java.time.Duration.between(maxOf(start, from), minOf(end, to)).toMillis()
+            8000 * inside / java.time.Duration.between(from, to).toMillis()
+        }
+        assertEquals(8000L, counts[today])
+    }
+
+    @Test fun DH_05a_past_days_and_a_clock_change_are_read_from_midnight_to_midnight() = runBlocking {
+        val london = ZoneId.of("Europe/London")
+        val changed = LocalDate.parse("2026-10-25") // 25 hours
+        val queries = mutableListOf<Pair<Instant, Instant>>()
+        readStepCounts(StepsRange(changed, london), listOf(changed.minusDays(1), changed)) { a, b -> queries += a to b; null }
+        assertEquals(listOf(Instant.parse("2026-10-23T23:00:00Z") to Instant.parse("2026-10-24T23:00:00Z"),
+            Instant.parse("2026-10-24T23:00:00Z") to Instant.parse("2026-10-26T00:00:00Z")), queries)
     }
 
     @Test fun DH_20_manual_read_keeps_old_count_and_other_days_then_replaces_today() {

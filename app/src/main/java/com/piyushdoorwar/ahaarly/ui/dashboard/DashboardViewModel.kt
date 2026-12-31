@@ -148,7 +148,7 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             previous.nutrition.takeIf { keep(DashboardSource.NUTRITION) }.orEmpty(),
             previous.drinks.takeIf { keep(DashboardSource.HYDRATION) }.orEmpty(),
         )
-        val steps = async { refreshStepRange(StepsRange(today, zone), now, status.getValue(DashboardSource.STEPS), manual = false) }
+        val steps = async { refreshStepRange(StepsRange(today, zone), status.getValue(DashboardSource.STEPS), manual = false) }
         val meals = async(Dispatchers.IO) {
             if (status[DashboardSource.NUTRITION] != SourceStatus.LOADING) return@async null
             read {
@@ -188,12 +188,12 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** DH-20: do not wait on the nutrition/hydration requests, or trigger another one. */
-    suspend fun refreshTodaySteps(today: LocalDate, zone: ZoneId, now: Instant) = withContext(Dispatchers.Main.immediate) {
+    suspend fun refreshTodaySteps(today: LocalDate, zone: ZoneId) = withContext(Dispatchers.Main.immediate) {
         val access = dashboardSourceStatus(DashboardSource.STEPS, settings.value?.dashboardSources, connection.value)
-        refreshStepRange(StepsRange(today, zone), now, access, manual = true)
+        refreshStepRange(StepsRange(today, zone), access, manual = true)
     }
 
-    private suspend fun refreshStepRange(range: StepsRange, now: Instant, access: SourceStatus, manual: Boolean) {
+    private suspend fun refreshStepRange(range: StepsRange, access: SourceStatus, manual: Boolean) {
         val previous = _steps.value
         val started = previous.begin(range, access, manual)
         if (started == previous) return
@@ -218,7 +218,7 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                 if (checked != SourceStatus.LOADING) StepsReadResult(checked)
                 else {
                     val dates = if (manual) listOf(range.today) else dashboardDates(range.today)
-                    val counts = read { readStepCounts(range, now, dates, gateway::steps) }
+                    val counts = read { readStepCounts(range, dates, gateway::steps) }
                     if (counts != null) StepsReadResult(SourceStatus.READY, counts)
                     else {
                         // A permission may have been revoked while the aggregate was in flight.

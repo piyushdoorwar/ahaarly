@@ -173,8 +173,7 @@ class HealthConnectGateway(
             HealthKind.HEIGHT -> records(HeightRecord::class, start, end).groupBy { day(it.time) }.toSortedMap()
                 .map { (date, rows) -> "$date: ${round(rows.maxBy(HeightRecord::time).height.inMeters * 100)} cm" }
             HealthKind.STEPS, HealthKind.ACTIVE_CALORIES -> {
-                val startLocal = DayBoundary.startOf(days.start, zone).toLocalDateTime()
-                val endLocal = DayBoundary.endExclusive(days.endInclusive, zone).toLocalDateTime()
+                val (startLocal, endLocal) = DayBoundary.localBounds(days)
                 val metric = if (kind == HealthKind.STEPS) StepsRecord.COUNT_TOTAL else ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
                 val buckets = client.aggregateGroupByPeriod(
                     AggregateGroupByPeriodRequest(
@@ -213,23 +212,21 @@ class HealthConnectGateway(
         }
 
     /**
-     * CG-06: Health Connect's per-food-day aggregate (DC-03 04:00 bounds, its overlap handling across apps)
+     * CG-06: Health Connect's per-food-day aggregate (DC-03, whole days as DH-05a, its overlap handling across apps)
      * of active kilocalories or steps for [days]. A day with no bucket or no value is left out. Foreground only.
      */
-    suspend fun dailyActivity(kind: HealthKind, days: ClosedRange<LocalDate>, zone: ZoneId): Map<LocalDate, Double> =
+    suspend fun dailyActivity(kind: HealthKind, days: ClosedRange<LocalDate>): Map<LocalDate, Double> =
         observeHc(write = false, kind = kind.key) {
             val metric = when (kind) {
                 HealthKind.STEPS -> StepsRecord.COUNT_TOTAL
                 HealthKind.ACTIVE_CALORIES -> ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
                 HealthKind.WEIGHT, HealthKind.HEIGHT -> throw IllegalArgumentException("Not an activity aggregate")
             }
+            val (startLocal, endLocal) = DayBoundary.localBounds(days)
             client.aggregateGroupByPeriod(
                 AggregateGroupByPeriodRequest(
                     metrics = setOf(metric),
-                    timeRangeFilter = TimeRangeFilter.between(
-                        DayBoundary.startOf(days.start, zone).toLocalDateTime(),
-                        DayBoundary.endExclusive(days.endInclusive, zone).toLocalDateTime(),
-                    ),
+                    timeRangeFilter = TimeRangeFilter.between(startLocal, endLocal),
                     timeRangeSlicer = Period.ofDays(1),
                 ),
             ).mapNotNull { bucket ->

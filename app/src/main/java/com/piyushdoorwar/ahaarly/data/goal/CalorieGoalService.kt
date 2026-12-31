@@ -204,8 +204,8 @@ class CalorieGoalService(
         val range = dates.first()..dates.last()
         val weights = attempt(HealthKind.WEIGHT) { health.recentReadings(HealthKind.WEIGHT, now) }.orEmpty()
         val heights = attempt(HealthKind.HEIGHT) { health.recentReadings(HealthKind.HEIGHT, now) }.orEmpty()
-        val active = attempt(HealthKind.ACTIVE_CALORIES) { health.dailyActivity(HealthKind.ACTIVE_CALORIES, range, zone) }.orEmpty()
-        val steps = attempt(HealthKind.STEPS) { health.dailyActivity(HealthKind.STEPS, range, zone) }.orEmpty()
+        val active = attempt(HealthKind.ACTIVE_CALORIES) { health.dailyActivity(HealthKind.ACTIVE_CALORIES, range) }.orEmpty()
+        val steps = attempt(HealthKind.STEPS) { health.dailyActivity(HealthKind.STEPS, range) }.orEmpty()
         GoalReadings(
             day, weights, heights,
             dates.map { ActivityDay(it, active[it], steps[it]?.toLong()) },

@@ -334,12 +334,11 @@ internal fun DashboardScreen(
                                 canRefresh = dashboardSourceStatus(DashboardSource.STEPS, sourceChoices, connection) == SourceStatus.LOADING &&
                                     status in setOf(SourceStatus.READY, SourceStatus.FAILED),
                                 onRefresh = {
-                                    val now = Instant.now()
                                     val currentZone = ZoneId.systemDefault()
-                                    val currentDay = DayBoundary.dayOf(now, currentZone)
+                                    val currentDay = DayBoundary.dayOf(Instant.now(), currentZone)
                                     zone = currentZone
                                     today = currentDay
-                                    scope.launch { vm.refreshTodaySteps(currentDay, currentZone, now) }
+                                    scope.launch { vm.refreshTodaySteps(currentDay, currentZone) }
                                 }) {
                                 connectionIcon(DashboardSource.STEPS)
                             }
