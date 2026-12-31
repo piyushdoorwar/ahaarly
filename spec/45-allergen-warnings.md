@@ -165,10 +165,12 @@ Read on 2026-12-22.
      and from Day Chat.
   2. The review table (CF-11, and CF-12 for edits), food and drink rows, before Save.
   3. The saved food's detail page in My Foods, and the food editor of a saved food or draft.
-  Nowhere else in this version: not the chat proposal card, Food log, Dashboard, catalog
+  4. The card of a food chosen with Select food, which is saved without the review table
+     (CF-24, approved 2026-12-31, not built).
+  Nowhere else in this version: not any other chat proposal card, Food log, Dashboard, catalog
   search list or meal plan (the plan keeps its own rule, MP-21).
-  **Default:** a chat proposal reaches Health Connect only through the review table, so the
-  card carries no warning. *(test)*
+  **Default:** every other chat proposal reaches Health Connect only through the review table,
+  so its card carries no warning. *(test)*
 - AW-13 **Stored.** A saved food gains **Ingredients** (up to 5,000 characters, optional,
   multi-line, editable in the food editor, filled from the capture or catalog row). A pending
   proposal row keeps the ingredient text it was made with, across restart, until saved or

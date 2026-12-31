@@ -9,7 +9,8 @@ first for users in India. Health Connect is the target; Samsung Health (and any 
 reading Health Connect) picks it up from there. Each food day has a default chat: the user
 describes or photographs food, Claude estimates it ([spec 06](06-claude.md)), the user
 reviews every figure, and Confirm writes `NutritionRecord`s (and optional
-`HydrationRecord`s). Nothing reaches Health Connect without that review (CF-11).
+`HydrationRecord`s). Nothing reaches Health Connect without that review (CF-11; for a saved food
+I pick myself, its card is the review, CF-20).
 
 Users need no Anthropic account. The app builds every Claude request on the phone and
 sends it through a thin Ahaarly proxy, which charges the user's credits and forwards it to

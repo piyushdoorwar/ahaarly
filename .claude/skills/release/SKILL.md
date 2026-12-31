@@ -71,7 +71,7 @@ Look for:
 - **CLAUDE.md hard rules**: no logged/printed request or response bodies, images or keys
   (CL-15); no hard-coded colours, type or shapes outside `ui/theme`; no emojis; nutrient
   lists only via `NutrientCatalog`; nothing reaches Health Connect without the review table
-  (CF-11); tool schemas hand-written JSON; stored Claude turns append-only; no real personal
+  (CF-11; a Select food card is its own review, CF-20); tool schemas hand-written JSON; stored Claude turns append-only; no real personal
   data, keystores or secrets in the repo; dependencies pinned in `gradle/libs.versions.toml`.
 - **ARCH-01**: any changed service, store, dependency, data flow, trust boundary or deploy
   path has its draw.io, SVG and README diagram text updated.

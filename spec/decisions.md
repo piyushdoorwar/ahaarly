@@ -4013,3 +4013,15 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Risk accepted: a fault in one of those paths would reach testers' food logs.
 - Operator also reports the reviewer voucher created and entered in Play Console.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: a saved food is saved from its card (CF-20..CF-25, HC-12, MP-70, MP-73, AW-12)
+
+- Operator: six taps to log one saved food is too many. Decided: choosing the food puts its card
+  in the chat at once, and **Save** on that card writes it, without the review sheet.
+- Why it is safe: the user picked the food and already checked its values when saving it, and
+  the card shows everything the sheet warned about (allergens, hydration, range limits).
+- Rejected: only removing the amount dialog (five taps); saving on choosing the food (three taps,
+  but a wrong tap or amount goes straight to Health Connect).
+- Product owner defaults the operator can overrule: Select food cards only; start at the last
+  logged amount; the row editor's five chips; the chat message is the food's name only.
+- Terms impact: no wording change. Architecture impact (ARCH-01): none.

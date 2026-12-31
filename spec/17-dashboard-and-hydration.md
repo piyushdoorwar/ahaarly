@@ -463,7 +463,7 @@ do not. These requirements make that happen in the first proposal. Sources:
   without the review (CF-11). In the proposal and in the final review, a food with a
   linked drink shows one extra line under the item *(on the proposal card a "Hydration 250 mL"
   chip since [48](48-design-consistency.md) DX-20; the volume and Remember are in the review
-  sheet)* in `labelMedium` `muted`, "Counts in
+  sheet, except on a Select food card, which shows the full line, CF-24)* in `labelMedium` `muted`, "Counts in
   hydration: 250 mL", with a **Count in hydration** switch (48dp target, On). Turning it
   Off removes only the drink row from the proposal (DH-12a); the food entry is unchanged
   and the proposal never needs a second review. The switch label and state are read by

@@ -20,7 +20,8 @@ Drive backup flow were not covered (SEC-12). Each item below has an owning spec 
   Claude, which holds tools that can act; spec 35 AV-20 covered only the admin check. The chat
   now treats tool results and web text as data, validates the web-search query (product name only,
   at most 100 characters, no email, phone or URL, shown in the card before it runs), keeps every
-  app action behind its visible card and tap, and keeps every write behind the review table.
+  app action behind its visible card and tap, and keeps every write behind the review table
+  (a food the user picks with Select food is reviewed on its card, CF-20; Claude cannot create that card).
   Detail and tests: [15](15-lookup-tools-and-health-context.md) LT-14, LT-12.
 - SEC-03 **Blank recents thumbnail.** Food and health data showed in the recent-apps preview.
   A Settings switch, On by default, hides it with `setRecentsScreenshotEnabled(false)`

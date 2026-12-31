@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved. Preferences (MP-01..04), the digest, validator and easing-back guide
+Status: Approved. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..25, not built). Preferences (MP-01..04), the digest, validator and easing-back guide
 (MP-10..13, MP-21, MP-30..32), remembering a change (MP-35, MP-36) and the Meal plan tab
 (MP-60..79, approved 2026-12-17 and 2026-12-18) are live in the spec; the chat-card design
 is archived (see below). CI, live Claude and device acceptance are pending, with the
@@ -298,11 +298,11 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   planning lives in the Meal plan tab (MP-60, MP-67), and no planning chip sits above the
   composer.
   **Select food** opens the saved-food picker from My Foods (search there is local), then
-  the amount dialog with its LK-27 checks. Finishing it adds a turn to the chat, as if I
-  had typed it, instead of opening the review table on its own (MP-73). **Add water** is
+  adds it to the chat at once (CF-20, amended 2026-12-31; the amount dialog between them goes,
+  and its LK-27 checks move to the card and row editor, CF-23). It is a turn, as if I had typed it, instead of opening the review table on its own (MP-73). **Add water** is
   DH-44..47; its sheet is the review, so it has no proposal card. Neither makes a Claude
   request, spends credits or sends a digest. A chosen food is not written to Health Connect
-  until I confirm its proposal card (CF-11). An empty My Foods shows the
+  until I press **Save** on its proposal card (CF-20). An empty My Foods shows the
   picker's normal empty state (spec 13). Opening the menu costs nothing, and the camera,
   photos and barcode actions keep their capacity and focus behaviour and 48dp targets.
   *(tests: the menu lists the five actions, no planning action and no Enter manually;
@@ -311,7 +311,9 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
 - MP-73 **A chosen food is a chat turn (approved 2026-12-18).** Logging from the + menu
   reads in the chat like any other meal: my message, then Ahaarly's reply with a proposal
   card, saved in the chat's history and its backups like a barcode turn (BC-09). My message
-  is the amount, unit and name, for example "1 bowl Homemade dal". The reply is local text
+  is the amount, unit and name, for example "1 bowl Homemade dal"; for Select food it is the
+  name only, "Homemade dal", because the amount can change on the card (amended 2026-12-31;
+  messages already stored keep their text). The reply is local text
   with no AI, and it is always one quiet line with the done glyph, drawn exactly like
   "Checked your saved foods" (30 LK-10: `labelMedium`, `muted`, IC-05 done glyph, no sentence
   under it): "From My Foods" for Select food, "Entered by you" for a food typed into the editor (old
@@ -321,7 +323,8 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   sentences ending "Review before saving." are gone; the review is still the proposal card
   below the line, which only Confirm turns into a write (CF-11). A chat saved earlier with
   an old sentence shows the new line (display only, no migration of stored text). The proposal card is the same card a Claude
-  reply gets (CF-01..CF-04, CF-11): I can edit, remove or confirm rows, and only Confirm
+  reply gets (CF-01..CF-04, CF-11), except that a Select food card is saved from the card
+  itself (CF-20..CF-25): I can edit, remove or confirm rows, and only Confirm
   writes to Health Connect with `source = my_food` or `manual`. The turn is a local turn,
   so it is never sent to Claude as a request, never counted in usage and never reported
   (LG-05); later typed messages in the chat still carry it as history like the barcode

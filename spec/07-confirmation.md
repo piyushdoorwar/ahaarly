@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved (CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
+Status: Approved (CF-20..CF-25 saved food saved from its card approved 2026-12-31, not built; CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. *(Row layout replaced by [48](48-design-consistency.md) DX-20, built 2026-12-29.)* Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
@@ -18,7 +18,7 @@ Status: Approved (CF-15 whole-card meal and CF-16 amount chips built 2026-12-27,
 - CF-04 Each row has Remove. A card totals line updates live.
 - CF-04a **Reliable proposal edits and removal** (approved 2026-12-12; LK-19, CF-02/04/11, DH-12/13). From the card or review sheet, Apply and Remove show immediate local progress, lock fields and duplicate actions, and prevent dismissal during persistence. Keep the opened snapshot and entered values on failure, with an inline retryable error; if the proposal is resolved, removed or changed since opening, explain that it is stale and require reopening rather than overwriting newer data. Compare the original row and unresolved message in the same local transaction as the mutation, including linked hydration and packaged-capture updates. Close only after local commit; review stays available with updated totals (or closes when nothing remains). Do not log, call AI, or write Health Connect for an unconfirmed edit or removal. Existing manual/barcode editors keep their review-only flow. *(tests: stale/missing/resolved rows, feedback transitions, linked transaction, duplicate submission; device acceptance: both editors from both entry points)*
 - CF-05 Buttons: **Review and save** (primary) and **Discard**. Review opens the review
-  sheet (CF-11). Discard deletes the proposed rows after a 5-second Undo window
+  sheet (CF-11). A Select food card has **Save** instead (CF-20). Discard deletes the proposed rows after a 5-second Undo window
   ([30](30-app-look.md) LK-101, 2026-12-23). Both close the open `tool_use` with the
   right `tool_result` on the next call (CL-08).
 - CF-11 **Review sheet: confirm before saving.** A full-height sheet titled "Save to Health
@@ -48,7 +48,7 @@ Status: Approved (CF-15 whole-card meal and CF-16 amount chips built 2026-12-27,
   (HC-09, HC-10).
 - CF-10 The day chat's + menu offers **Select food**, with no Claude
   call (MP-70; **Enter manually** left the menu on 2026-12-22; before 2026-12-18 these were the Food log's **Log manually** and **Log saved
-  food**). Finishing it adds a chat turn whose proposal card is the review (MP-73).
+  food**). Choosing a food adds a chat turn whose proposal card is the review (MP-73, CF-20).
   The food editor, still reached through **Enter manually** after a failed barcode or catalog
   lookup (specs 20, 27), opens on the selected food day with blank nutrition
   fields and the default time for that day (DC-13). Enter a name, positive quantity, unit,
@@ -108,6 +108,62 @@ CF-04a / LK-26/27 drink proposal follow-up: Apply explains the first blocker (vo
 CF-02/10 / LK-27 food entry editor slice: Apply and Review and save now expose the first actionable input blocker and accessible disabled-state explanation using the existing Android validation gate. The preview exposes and checks the same input categories before dispatch, and regression tests cover invalid values and valid zero. CI and device/browser acceptance pending; proposal persistence and final review behavior are unchanged.
 
 CF-11 / LK-24/26/27 final review slice: Android exposes a shared Save blocker with accessible disabled-state text for pending, stale, invalid and empty review states. Preview uses the same gate at rendering and dispatch, highlights invalid nutrient cells, locks repeated actions during local persistence, preserves the review on browser storage failure and reports local save separately from simulated sync. Regression tests added; CI and actual device/browser acceptance pending. Existing Health Connect and local transaction contracts remain unchanged.
+
+## Saved food saved from its card (CF-20..CF-25, approved 2026-12-31; not built)
+
+*(Operator request: logging one saved food takes six taps: +, Select food, the food, Add to
+chat, Review and save, Save. It becomes four: +, Select food, the food, Save. Defaults are
+marked **Default**.)*
+
+- CF-20 **The card is the review.** Choosing a food in Select food (MP-70) closes the picker and
+  adds its card to the chat at once, with no amount dialog. The card's main button is **Save**,
+  beside **Discard**. Save writes the entry as the review sheet's Save does (HC-07, CF-06); the
+  review sheet does not open. Nothing is written before Save. This applies only to the card of a
+  Select food turn, including one still unsaved from an older version. Every other card (Claude,
+  barcode, label, meal plan, **Log again**, quick entry, edits) keeps **Review and save** and
+  CF-11 (**Default**). *(Why: I checked a saved food's values when I saved it; an estimate is new
+  to me.)* *(test: four taps from + to saved; no write before Save; each other kind of card still
+  opens the review sheet)*
+- CF-21 **It starts at the amount I had last time.** The card opens with the amount and unit of my
+  latest logged entry of that saved food, matched by saved food ID, on any day, including
+  entries waiting to sync (**Default**). With no such entry, or if that amount no longer passes
+  the CF-23 checks, it opens at the saved serving. Values come from the saved food as it is now,
+  scaled to that amount, never from the old entry. Worked out on the phone; nothing is sent.
+  *(test: last amount, first use, deleted entry, a changed saved food, a unit that no longer
+  converts)*
+- CF-22 **Amount chips on the card.** The card shows the CF-16 chips under the food: 1/2x, 3/4x,
+  1x, 1 1/2x and 2x, with 1x selected. 1x is the amount the card opened with. A chip changes the
+  amount, every nutrient and a linked drink's volume together, and never compounds: 2x then 1/2x
+  gives half. After I apply a change in the row editor, the applied amount and values become the
+  new 1x. The amount and chip survive leaving the chat and restarting the app. Chips are at least
+  48dp to touch, wrap at large text and are read as "Amount, 2 times, selected". The new amount is
+  shown only on the food's own line, not again beside the chips. *(test: no compounding, all
+  nutrients, linked drink, after an edit, restart)*
+- CF-23 **Everything else is one tap away.** Tapping the food opens the row editor (CF-02) with
+  every nutrient, meal, date and time. There, a change of amount or unit recalculates from the
+  saved food, using its known weight or volume: a food saved as 1 cup = 85 g can be entered as
+  170 g and gives two cups. A nutrient I typed keeps my figure (CF-03). A unit the food cannot
+  convert shows "Use the saved unit or its known weight or volume." and blocks Apply. If the
+  saved food was deleted meanwhile, the card keeps its values and scales by amount only.
+  *(test: 170 g, unknown unit, typed nutrient, deleted food)*
+- CF-24 **What the review sheet showed is on this card.** Because no sheet follows, the card shows:
+  - allergen lines and the not-checked notes under the food, by the AW-14..AW-17 wording and
+    rules; like today, they never disable or delay Save;
+  - the full hydration line of DH-36 with its switch and editable volume in place of the
+    DX-20 chip, and **Remember for this food** by DH-39;
+  - the repeat line (CF-17) and "check this" (CF-18), as on every card;
+  - an out-of-range value (HC-11) in words beside a disabled Save, naming the nutrient;
+  - saving, failed and already-changed states of the review sheet's Save (LK-24/26/27, CF-04a):
+    one write however often I tap, and a failure keeps the card with Retry.
+  "+N more" stays and opens the row editor, where all nutrients are listed. *(test: each line;
+  out of range blocks; double tap writes once; failure keeps the card)*
+- CF-25 **Foods that cannot be logged yet.** Choosing a food marked **Needs review** (BK-20) keeps
+  the picker open and shows "Complete this food's required details in My Foods." under that food.
+  No turn is added. *(test)*
+- CF-20..CF-25 Terms impact: no wording change. Terms section 6 says Ahaarly shows every proposed
+  entry for review before anything is saved and that I decide what is saved; the card with its
+  own Save does this. Confirm at the TM-05 review. Architecture impact (ARCH-01): none; no new
+  service, store, data flow or trust boundary.
 
 ## Found in user testing (2026-12-29)
 

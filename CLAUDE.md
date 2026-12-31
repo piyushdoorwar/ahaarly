@@ -91,7 +91,8 @@ keeps the heavy gate: RL-21 preflight, the live Claude check and the Terms revie
   all changes since the last tag and set the `ahaarly-terms-reviewed` date;
   `scripts/check_terms_review.py` enforces it. No clause that Indian law voids (no-suit,
   shortened claim periods); keep arbitration, the cap and severability intact.
-- **Nothing reaches Health Connect without the review table** (CF-11). Nutrients go through
+- **Nothing reaches Health Connect without the review table** (CF-11), except a food picked
+  with Select food, whose card is the review (CF-20). Nutrients go through
   `NutrientCatalog`; never hard-code a nutrient list anywhere else.
 
 ## Commands
