@@ -4080,3 +4080,14 @@ the operator can overrule. "Matches the build" means the code already does it.
   CC BY 4.0; it is not focused on Indian food.
 - Kept: a few operator photos, since research photos can be easier than real ones.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: photos go to the fast model without waiting for the test (MR-10, MR-12)
+
+- Operator: move photos to Haiku now. This replaces the same day's rule that a photo test must pass
+  first. Reasons: about 20 times less per token, and one model keeps one cache.
+- Accepted risk: wrong but believable portions may reach testers, with only the user's review to
+  catch them. No accuracy result exists for either model on our photos.
+- Kept: deep as the one escalation retry, one constant per photo kind for a quick way back, and the
+  test tool for later.
+- Terms impact: none; section 6 already says estimates can be wrong and must be checked. Same
+  provider, same photos. Architecture impact (ARCH-01): none.

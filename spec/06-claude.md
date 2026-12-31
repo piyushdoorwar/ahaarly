@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Approved (MR-10..MR-12 photos on the fast model after a photo test approved 2026-12-31, not built, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
+Status: Approved (MR-10..MR-12 photos on the fast model: switched on by the operator 2026-12-31 without waiting for the photo test, not built, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
 answers built 2026-12-27, live check (CL-05f) pending; CL-26 what happens when it is slow built 2026-12-27, device
 acceptance pending)
 
@@ -330,8 +330,8 @@ unchanged.
   `output_config.effort` (read from `capabilities`). Without a usable list, fast is
   `claude-haiku-5-5` and deep is `claude-sonnet-5-5`. The fallback ids are checked against
   Anthropic's model list whenever they are changed.
-- MR-03 Rules, decided once at the start of each user message (MR-12 changes the photo rule once the
-  MR-11 test passes):
+- MR-03 Rules, decided once at the start of each user message (MR-10 and MR-12 replace the
+  photo rule: photos go to fast):
   - **deep** when the new user turn carries photos (meal, label, packaging, screenshot) in
     the food chat or the My Foods chat, or on escalation (MR-05);
   - **fast** for everything else: typed meals and drinks, saved-food logging, edits,
@@ -367,9 +367,12 @@ each model has its own cache, so a photo message usually writes the whole prompt
 Estimate, not a measurement: 6 to 7 credits for a cold photo message on deep, 0.3 to 0.4 on
 fast. Defaults are marked **Default**.)*
 
-- MR-10 **Test before the switch.** Photos stay on deep (MR-03) until MR-11 passes and the operator
-  accepts the result. The app's checks catch a malformed answer, not a believable wrong portion,
-  so nothing else would show a loss of quality.
+- MR-10 **Photos go to fast now** (operator, 2026-12-31; replaces "test before the switch"). Meal and
+  label photos both go to the fast model in the next release. The MR-11 test is no longer a
+  condition; it stays as a check to run when a key and photos are ready. Known risk, accepted: the
+  app's checks catch a malformed answer, not a believable wrong portion. The review before saving
+  (CF-11) and the estimate line (CF-14) are unchanged. Each kind has its own constant, so either can
+  go back to deep in the next release if results are poor.
 - MR-11 **The photo test.** A local, opt-in run in test code, under the CM-01, CM-02 and CM-04 rules: the
   app's own request code, never in CI, counts and scores only in its output. It sends the same
   photo message to both models at the shipped effort (MR-06), twice each, with no earlier chat.
@@ -405,13 +408,13 @@ fast. Defaults are marked **Default**.)*
   - The date, models, prompt version and scores go in `decisions.md`, numbers only. Changing either
     model means running it again. *(test: the scoring on an invented fixture; a plain unit test
     run makes no network call)*
-- MR-12 **After a pass.** A message with photos of the kind that passed goes to fast at `medium`, with
+- MR-12 **How it routes.** A message with photos goes to fast at `medium`, with
   the usage reason still `photo` (MR-08). Deep is used only for escalation (MR-05), which sends
   the same message, photos included, once more. A requested label photo (LR-08) follows the label
-  result. If only one kind passes, a photo the phone cannot tell apart stays on deep. Nothing
+  constant. If only one constant is on, a photo the phone cannot tell apart goes to deep. Nothing
   changes on the screen except the model named in Usage. The change ships in an app release after
   the live check (CL-05f), and spec 46 is measured with the new routes. *(test: the routing table
-  for each result; a photo message escalates once with its photo)*
+  for each constant; both ship on; a photo message escalates once with its photo)*
 - MR-10..MR-12 Terms impact: none; the same photos go to the same provider for the same purpose, and
   the estimate wording stands. Architecture impact (ARCH-01): none.
 
