@@ -4091,3 +4091,11 @@ the operator can overrule. "Matches the build" means the code already does it.
   test tool for later.
 - Terms impact: none; section 6 already says estimates can be wrong and must be checked. Same
   provider, same photos. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: the Select food card says things once and 1x never moves (CF-22, CF-24)
+
+- Operator, on the built card: do not show the volume twice, and an edit must not be confusing.
+- 1x is always the opening amount. Resetting it on any edit made 2 bowls read as 1x after only the
+  meal was changed. Rejected: resetting only when the amount changes (the chips would still change
+  meaning).
+- Terms impact: none. Architecture impact (ARCH-01): none.

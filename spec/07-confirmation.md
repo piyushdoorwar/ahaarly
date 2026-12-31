@@ -134,11 +134,17 @@ marked **Default**.)*
 - CF-22 **Amount chips on the card.** The card shows the CF-16 chips under the food: 1/2x, 3/4x,
   1x, 1 1/2x and 2x, with 1x selected. 1x is the amount the card opened with. A chip changes the
   amount, every nutrient and a linked drink's volume together, and never compounds: 2x then 1/2x
-  gives half. After I apply any change in the row editor, the applied amount and values become the
-  new 1x. The amount and chip survive leaving the chat and restarting the app. Chips are at least
+  gives half. 1x never moves (amended 2026-12-31, not built; an edit used to make the current amount the
+  new 1x):
+  - an edit of only the meal, date, time or name leaves the amount and the selected chip as they are;
+  - a typed amount or unit that equals one of the chips selects that chip; any other selects none,
+    and tapping a chip then goes to that multiple of the opening amount, in its opening unit;
+  - a nutrient I typed keeps my figure at the current amount and scales with later chips (CF-03).
+  The amount and chip survive leaving the chat and restarting the app. Chips are at least
   48dp to touch, wrap at large text and are read as "Amount, 2 times, selected". The new amount is
   shown only on the food's own line, not again beside the chips. *(test: no compounding, all
-  nutrients, linked drink, after an edit, restart)*
+  nutrients, linked drink, a meal edit at 2x stays 2x, a typed amount on and off a chip, a typed
+  nutrient then a chip, restart)*
 - CF-23 **Everything else is one tap away.** Tapping the food opens the row editor (CF-02) with
   every nutrient, meal, date and time. There, a change of amount or unit recalculates from the
   saved food, using its known weight or volume: a food saved as 1 cup = 85 g can be entered as
@@ -150,7 +156,9 @@ marked **Default**.)*
   - allergen lines and the not-checked notes under the food, by the AW-14..AW-17 wording and
     rules; like today, they never disable or delay Save;
   - the full hydration line of DH-36 with its switch and editable volume in place of the
-    DX-20 chip, and **Remember for this food** by DH-39;
+    DX-20 chip; when the volume is the same as the amount on the food's line ("500 ml") it reads only
+    "Counts in hydration", and it shows the volume when that differs ("1 cup", or a changed volume);
+    TalkBack always reads the volume (amended 2026-12-31, not built); and **Remember for this food** by DH-39;
   - the repeat line (CF-17) and "check this" (CF-18), as on every card;
   - an out-of-range value (HC-11) in words beside a disabled Save, naming the nutrient;
   - saving, failed and already-changed states of the review sheet's Save (LK-24/26/27, CF-04a):
