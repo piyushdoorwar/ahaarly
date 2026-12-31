@@ -47,6 +47,7 @@ import com.piyushdoorwar.ahaarly.core.model.SavedFoodEvidence
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.core.model.rememberedSavedFoodContext
 import com.piyushdoorwar.ahaarly.core.model.savedFoodSelectionProblem
+import com.piyushdoorwar.ahaarly.core.time.ChatDay
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
@@ -108,7 +109,7 @@ class DayChatRepository internal constructor(
     /** QE-03/05: local-only help, or an atomic user turn and reviewable proposal. */
     internal suspend fun quickRead(text: String, settings: Settings, daily: LocalDate?, now: ZonedDateTime): QuickRead {
         val result = QuickEntry.read(text, foods.usable(), settings.dashboard.quickGlassMl, settings.dashboard.bottleMl)
-        val day = daily ?: DayBoundary.dayOf(now.toInstant(), now.zone)
+        val day = ChatDay.foodDay(daily, now)
         return if (result.items.any { it.loggedAt(day, now).isAfter(now) }) result.copy(complete = false) else result
     }
 
@@ -118,7 +119,7 @@ class DayChatRepository internal constructor(
         localReply: String? = null): List<FoodEntry> {
         val at = now.toInstant().toEpochMilli()
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
-        val foodDay = daily ?: day
+        val foodDay = ChatDay.foodDay(daily, now)
         val assistant = RecordIds.new()
         val library = if (read.complete) emptyList() else foods.usable()
         val label = localLabelPaths.isNotEmpty()
@@ -214,13 +215,13 @@ class DayChatRepository internal constructor(
 
     /**
      * DH-46, DH-47: the local turn for a drink saved in the Add drink sheet. [chat] is the open chat
-     * for the + menu; null uses the default chat of the drink's food day. Call it inside the drink's
+     * for the + menu; null uses the default chat of the drink's food day (DC-03a). Call it inside the drink's
      * transaction. Returns the reply's message id, which links the drink to the turn (DH-48).
      */
     internal suspend fun writeDrinkTurn(chat: String?, daily: LocalDate?, drink: DrinkEntry,
         chosenTime: LocalTime?, now: ZonedDateTime): String = db.withTransaction {
-        val chatId = chat ?: "day:${drink.date}"
-        val chatDay = if (chat == null) LocalDate.parse(drink.date) else daily
+        val chatDay = if (chat == null) ChatDay.chatFor(LocalDate.parse(drink.date), now) else daily
+        val chatId = chat ?: "day:$chatDay"
         val at = now.toInstant().toEpochMilli()
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val history = dao.messages(chatId).filterNot { it.awaiting_reply || it.api_content == "[]" }
@@ -267,7 +268,8 @@ class DayChatRepository internal constructor(
             val key = planSlotKey(slot, day.toString())
             if (slotState(slot, day.toString(), dao.slotLinks(key), dao.slotEntries(key)) != PlanMealState.AVAILABLE)
                 return@withTransaction null
-            val saved = saveLocalTurn("day:$day", day, text.take(200), QuickRead(emptyList(), true), settings, now,
+            val chatDay = ChatDay.of(now)
+            val saved = saveLocalTurn("day:$chatDay", chatDay, text.take(200), QuickRead(emptyList(), true), settings, now,
                 localProposalRows = rows, localReply = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.PLAN_REPLY)
             val message = requireNotNull(saved.firstOrNull()?.proposal_message_id)
             dao.insertSlotLink(planSlotLink(message, slot, day.toString()))
@@ -335,7 +337,7 @@ class DayChatRepository internal constructor(
     private suspend fun persistLocalLabel(chat: String, daily: LocalDate?, text: String, staged: List<File>,
         evidence: PhotoLabelRead, read: QuickRead, settings: Settings, now: ZonedDateTime, userId: String): Boolean {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
-        val foodDay = daily ?: day
+        val foodDay = ChatDay.foodDay(daily, now)
         if (foodDay > day || read.items.any { it.loggedAt(foodDay, now).isAfter(now) }) return false
         // Do not bypass an existing saved product's identity/portion authority.
         val item = read.items.single() as QuickItem.Food
@@ -367,7 +369,7 @@ class DayChatRepository internal constructor(
         }
         val linked = sourceFoods.mapNotNull { db.drinkDao().linked(it.id)?.takeIf(DrinkEntry::isLoggedDrink) }
         val sourceDrinks = (standalone + linked).distinctBy(DrinkEntry::id)
-        val day = daily ?: DayBoundary.dayOf(now.toInstant(), now.zone)
+        val day = ChatDay.foodDay(daily, now)
         if (day > DayBoundary.dayOf(now.toInstant(), now.zone)) return@withTransaction null
         val at = now.toInstant().toEpochMilli()
         val assistant = RecordIds.new()
@@ -417,7 +419,7 @@ class DayChatRepository internal constructor(
                 dao.touchConversation(chat, at)
                 val planActions = dao.mealPlanActions()
                 if (nudge) {
-                    check(daily == day)
+                    check(daily == ChatDay.of(now))
                     val projection = MealPlanProjection(planActions)
                     check(projection.active(day.toString()) == null && !projection.planningStarted(day.toString()))
                 }

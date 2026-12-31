@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.piyushdoorwar.ahaarly.core.time.ChatDay
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.ADD_SERVING_EQUIVALENT
@@ -188,7 +189,10 @@ fun DayScreen(
     val composerFocus = remember(chat.id) { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val today by vm.today.collectAsStateWithLifecycle()
-    val openFoodLog = { openFoodLogFor((chat.daily ?: today).toString()) }
+    val chatDay by vm.chatDay.collectAsStateWithLifecycle()
+    // DC-03a: the current chat stands for the new date from 00:00; an earlier chat for the date it started on.
+    val foodDay = ChatDay.foodDay(chat.daily, chatDay, today)
+    val openFoodLog = { openFoodLogFor((foodDay ?: today).toString()) }
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
     var choosingFood by remember(chat.id) { mutableStateOf(false) }
     var correctingDrink by remember(chat.id) {
@@ -202,9 +206,9 @@ fun DayScreen(
     var webContributionReview by remember(chat.id) { mutableStateOf(false) }
     // DH-45: a reminder tap opens the sheet over today's default chat.
     // NV-18: so do the app icon shortcuts, each with its own screen; nothing is logged or sent.
-    LaunchedEffect(wayIn, chat.id, today) {
+    LaunchedEffect(wayIn, chat.id, chatDay) {
         val way = wayIn ?: return@LaunchedEffect
-        if (chat.daily != today) return@LaunchedEffect
+        if (chat.daily != chatDay) return@LaunchedEffect
         vm.consumeWayIn()
         when (way) {
             WayIn.ADD_WATER -> addingWater = true
@@ -219,8 +223,8 @@ fun DayScreen(
     }
     val content by vm.content.collectAsStateWithLifecycle()
     val mealPlans by vm.mealPlans.collectAsStateWithLifecycle()
-    // Spec 14: the totals strip follows the open default chat's day; a manual chat has none.
-    val dayLog by remember(chat.daily) { chat.daily?.let(vm::log) ?: flowOf(emptyList()) }
+    // Spec 14: the totals strip follows the open default chat's food day; a manual chat has none.
+    val dayLog by remember(foodDay) { foodDay?.let(vm::log) ?: flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
     val conversations by vm.conversations.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -306,7 +310,7 @@ fun DayScreen(
     fun resolution(message: ChatMessage): String? = message.proposal_resolution ?: PROPOSAL_TARGET_CHANGED.takeIf { message.id in changedProposals }
     val logged = remember(dayLog) { dayLog.filter(FoodEntry::isLogged) }
     val dateLabel = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
-    val subtitle = when (val day = chat.daily) {
+    val subtitle = when (val day = foodDay) {
         today -> "Today · ${today.format(dateLabel)}"
         null -> conversations.find { it.id == chat.id }?.title ?: "New chat"
         else -> day.format(dateLabel)
@@ -475,7 +479,7 @@ fun DayScreen(
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             // NV-17: in a short window the keyboard takes the strip's place.
-            if (!com.piyushdoorwar.ahaarly.ui.components.typingInShortWindow()) chat.daily?.let { day ->
+            if (!com.piyushdoorwar.ahaarly.ui.components.typingInShortWindow()) foodDay?.let { day ->
                 DayTotals(logged, Modifier.widthIn(max = ScreenContentWidth), day) {
                     focusManager.clearFocus(force = true)
                     openFoodLogFor(day.toString())
@@ -572,7 +576,7 @@ fun DayScreen(
                     if (messages.isEmpty() && pendingSend == null) item {
                         val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
                         ConversationPrompt(openAiSetup, empty,
-                            showDriveRestore = showDriveRestore && chat.daily == today,
+                            showDriveRestore = showDriveRestore && chat.daily == chatDay,
                             onDriveRestore = onDriveRestore,
                             onDismissDriveRestore = onDismissDriveRestore,
                             starters = if (chat.daily != null && thread.isEmpty() && !action.busy &&
@@ -699,7 +703,7 @@ fun DayScreen(
                                 TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, { id -> entries.firstOrNull { it.id == id } }, action.busy, vm::retryTurnSync,
                                     requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second,
                                     photo = mealPhoto,
-                                    chatDay = if (drinkTurn) chat.daily ?: LocalDate.parse(message.date) else null) { receiptIndex ->
+                                    chatDay = if (drinkTurn) foodDay ?: DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault()) else null) { receiptIndex ->
                                     if (receiptIndex >= receipts.size) {
                                         val product = packagedOutcomes[receiptIndex - receipts.size]
                                         val row = product.entry
@@ -812,7 +816,7 @@ fun DayScreen(
                                                     resolution = resolution(message),
                                                     onSaveFood = { openFoodFromEntry(it.id, null) },
                                                     copiedLocally = message.isCopiedReply(),
-                                                    foodDay = chat.daily ?: today,
+                                                    foodDay = foodDay ?: today,
                                                     photo = mealPhoto,
                                                     entering = entrances.claim("proposal:" + message.id, message.created_at),
                                                     isPackaged = { row -> messageActions.any { it.id == packagedSaveId(row.id) && it.packagedSave() != null } },
@@ -887,7 +891,7 @@ fun DayScreen(
                 }
             }
             }
-            if (choosingFood) ChosenFoodFlow(chat.daily ?: today, savedFoods, vm, action.busy) { choosingFood = false }
+            if (choosingFood) ChosenFoodFlow(foodDay ?: today, savedFoods, vm, action.busy) { choosingFood = false }
             correctingDrink?.let { (row, drink, change) ->
                 drinkEditSheet(drink, change, { correctingDrink = null; vm.drinkCorrected(row) },
                     { correctingDrink = null; vm.drinkCorrectionClosed(row) })
@@ -960,7 +964,7 @@ fun DayScreen(
         onUnauthorized = onUnauthorized,
     )
     barcodeMatch?.let { product ->
-        PackagedPortion(product, chat.daily ?: today, today,
+        PackagedPortion(product, foodDay ?: today, today,
             onDismiss = { barcodeMatch = null },
             onCamera = { barcodeMatch = null; labelPhoto = true },
             onReview = { match, amount, date, time, meal, save ->

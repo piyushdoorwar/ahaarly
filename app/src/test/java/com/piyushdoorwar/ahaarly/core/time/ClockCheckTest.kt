@@ -29,10 +29,10 @@ class ClockCheckTest {
         assertTrue(ClockCheck.looksWrong(at("2027-02-09T08:59"), mumbai, built, newest))
     }
 
-    @Test fun `QR-01 Mumbai to London at one in the morning stays in one food day and is not a wrong clock`() {
+    @Test fun `QR-01 Mumbai to London at one in the morning changes the food day and is not a wrong clock`() {
         val now = at("2027-02-11T01:00")
-        assertEquals(LocalDate.of(2027, 2, 10), DayBoundary.dayOf(now, mumbai))
-        assertEquals("the same date, twice, is one food day", LocalDate.of(2027, 2, 10), DayBoundary.dayOf(now, london))
+        assertEquals(LocalDate.of(2027, 2, 11), DayBoundary.dayOf(now, mumbai))
+        assertEquals("19:30 the evening before in London", LocalDate.of(2027, 2, 10), DayBoundary.dayOf(now, london))
         assertFalse(ClockCheck.looksWrong(now, london, built, now))
     }
 
@@ -40,8 +40,8 @@ class ClockCheckTest {
         // London goes from 02:00 back to 01:00 on 31 October 2027.
         val before = Instant.parse("2027-10-31T00:30:00Z")
         val after = Instant.parse("2027-10-31T01:30:00Z")
-        assertEquals(LocalDate.of(2027, 10, 30), DayBoundary.dayOf(before, london))
-        assertEquals(LocalDate.of(2027, 10, 30), DayBoundary.dayOf(after, london))
+        assertEquals(LocalDate.of(2027, 10, 31), DayBoundary.dayOf(before, london))
+        assertEquals(LocalDate.of(2027, 10, 31), DayBoundary.dayOf(after, london))
         assertFalse(ClockCheck.looksWrong(after, london, built, before))
     }
 }

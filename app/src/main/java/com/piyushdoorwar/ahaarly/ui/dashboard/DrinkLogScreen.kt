@@ -133,11 +133,11 @@ internal fun DrinkQuickAdd(
 /** DH-44, DH-45: the Add drink sheet over a food chat; the drink's turn goes into that chat. */
 @Composable
 internal fun ChatDrinkSheet(
-    vm: DashboardViewModel, chat: String, daily: LocalDate?, today: LocalDate, zone: ZoneId, settings: Settings?,
+    vm: DashboardViewModel, chat: String, daily: LocalDate?, chatDay: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
     close: () -> Unit,
 ) {
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.clearError() }
-    DrinkEditor(vm, daily ?: today, today, zone, settings, null, chat = chat, daily = daily, close = close)
+    DrinkEditor(vm, com.piyushdoorwar.ahaarly.core.time.ChatDay.foodDay(daily, chatDay, today) ?: today, today, zone, settings, null, chat = chat, daily = daily, close = close)
 }
 
 /** SK-68: the drink editor over a chat, opened by a correction; Save there is the review (DH-46). */
@@ -252,7 +252,9 @@ private fun DrinkEditor(
     var chosenAmount by rememberSaveable(original) { mutableStateOf((change?.volumeMl ?: original?.volumeMl)?.let(::plainMl)) }
     val amount = chosenAmount ?: glass
     var custom by rememberSaveable(original) { mutableStateOf(original != null && amount != glass) }
-    var drinkDate by rememberSaveable(original) { mutableStateOf(date.toString()) }
+    // DC-03: an untouched day follows the sheet's own, so a drink added across midnight is on the new date.
+    var pickedDate by rememberSaveable(original) { mutableStateOf<String?>(null) }
+    val drinkDate = pickedDate ?: date.toString()
     var time by rememberSaveable(original) { mutableStateOf(change?.time ?: original?.loggedTime().orEmpty()) }
     var choosingBottle by rememberSaveable { mutableStateOf(false) }
     var rememberBottle by rememberSaveable { mutableStateOf(false) }
@@ -317,7 +319,7 @@ private fun DrinkEditor(
                         unit = "mL", enabled = !action.busy, isError = amount.isNotBlank() && issue == DrinkEditorIssue.AMOUNT)
                 }
                 // LK-99: the day and time are picked; an empty time means now.
-                if ((original != null || date != today) && change?.volumeOnly != true) com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food day", drinkDate, { drinkDate = it },
+                if ((original != null || date != today) && change?.volumeOnly != true) com.piyushdoorwar.ahaarly.ui.components.PickedDateField("Food day", drinkDate, { pickedDate = it },
                     max = today, enabled = !action.busy, isError = parsedDate == null || parsedDate > today)
                 if (change?.volumeOnly != true) com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time", time, { time = it },
                     enabled = !action.busy, isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)),
@@ -336,7 +338,8 @@ private fun DrinkEditor(
             PrimaryButton(enabled = valid && !action.busy,
                 modifier = Modifier.semantics { issue?.let { stateDescription = it.message } }, onClick = {
                 val at = requireNotNull(consumed)
-                val row = DrinkEntry(id, requireNotNull(parsedDate).toString(), at.toInstant().toEpochMilli(), at.offset.totalSeconds,
+                val day = if (time.isBlank()) at.toLocalDate() else requireNotNull(parsedDate)
+                val row = DrinkEntry(id, day.toString(), at.toInstant().toEpochMilli(), at.offset.totalSeconds,
                     displayName, type == DrinkType.WATER, requireNotNull(volume), original?.foodEntryId,
                     original?.proposalMessageId, syncVersion = original?.syncVersion ?: 1)
                 attemptedSave = true

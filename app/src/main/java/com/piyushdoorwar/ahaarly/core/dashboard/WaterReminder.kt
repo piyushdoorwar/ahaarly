@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * DH-28, DH-29, DH-33: the water reminder's device preferences. On by default, a window on the
- * phone's own clock (not the 04:00 food day) and an interval of 1, 2 or 3 hours.
+ * phone's own clock (not the food day) and an interval of 1, 2 or 3 hours.
  */
 @Serializable
 data class WaterReminderSettings(

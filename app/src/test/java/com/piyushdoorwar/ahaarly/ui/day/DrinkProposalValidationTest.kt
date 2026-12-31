@@ -18,12 +18,12 @@ class DrinkProposalValidationTest {
             assertEquals(DrinkProposalIssue.AMOUNT, validate(amount).issue)
         assertEquals(DrinkProposalIssue.DATE, validate(date = "2026-02-30").issue)
         assertEquals(DrinkProposalIssue.TIME, validate(time = "24:00").issue)
-        assertEquals(DrinkProposalIssue.FUTURE, validate(date = "2026-12-13", time = "03:00").issue)
+        assertEquals(DrinkProposalIssue.FUTURE, validate(date = "2026-12-13", time = "23:00").issue)
         val valid = validate("250,5").entry!!
         assertEquals(250.5, valid.volumeMl, 1e-9)
         assertEquals(row.consumedAt, valid.consumedAt)
         assertNotNull(validate("100000").entry)
-        assertEquals(Instant.parse("2026-12-13T03:00:00Z").toEpochMilli(), validate(time = "03:00").entry!!.consumedAt)
+        assertEquals(Instant.parse("2026-12-12T03:00:00Z").toEpochMilli(), validate(time = "03:00").entry!!.consumedAt)
     }
 
     @Test fun `CF-04a linked drink keeps the food time and date`() {

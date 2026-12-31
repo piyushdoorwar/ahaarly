@@ -45,10 +45,10 @@ class MealActionsTest {
 
     @Test fun `FL-20 another day keeps each clock time on its food day, another meal keeps the times`() = runBlocking {
         val noon = food("dal")
-        val late = food("tea", "01:30", on = day.plusDays(1), date = day) // 01:30 still belongs to the 10th
+        val late = food("tea", "01:30", on = day, date = day)
         val target = day.minusDays(2)
         val moved = MealMove.move(listOf(noon, late), MealType.DINNER, target, zone)
-        assertEquals(listOf(at(target, "13:00"), at(target.plusDays(1), "01:30")), moved.map { it.eaten_at })
+        assertEquals(listOf(at(target, "13:00"), at(target, "01:30")), moved.map { it.eaten_at })
         assertTrue(moved.all { it.date == target.toString() && it.meal_type == "dinner" })
         assertEquals(listOf(noon.eaten_at, late.eaten_at), MealMove.move(listOf(noon, late), MealType.SNACK, day, zone).map { it.eaten_at })
         assertEquals(MealMove.LATER, MealMove.issue(listOf(noon), MealMove.move(listOf(noon), MealType.LUNCH, day.plusDays(1), zone),

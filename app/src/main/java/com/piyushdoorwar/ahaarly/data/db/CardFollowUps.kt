@@ -24,9 +24,8 @@ internal data class CopiedProposal(val foods: List<FoodEntry>, val drinks: List<
 internal fun copyForReview(foods: List<FoodEntry>, drinks: List<DrinkEntry>, message: String,
     day: LocalDate, now: ZonedDateTime, newId: () -> String = RecordIds::new): CopiedProposal {
     val clock = now.toLocalTime()
-    val calendarDay = if (clock < DayBoundary.CUTOFF) day.plusDays(1) else day
     val consumed = if (day == DayBoundary.dayOf(now.toInstant(), now.zone)) now
-        else ZonedDateTime.ofLocal(calendarDay.atTime(clock), now.zone, now.offset)
+        else ZonedDateTime.ofLocal(day.atTime(clock), now.zone, now.offset)
     val at = consumed.toInstant().toEpochMilli()
     val created = now.toInstant().toEpochMilli()
     val ids = foods.associate { it.id to newId() }

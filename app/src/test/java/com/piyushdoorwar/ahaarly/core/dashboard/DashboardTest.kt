@@ -70,9 +70,9 @@ class DashboardTest {
         assertNull(weeklyInsight(listOf(points.last()), today).average)
     }
 
-    @Test fun `DH-05 hydration uses the same food day cutoff as nutrition and steps`() {
+    @Test fun `DH-05 hydration uses the same midnight as nutrition and steps`() {
         val zone = ZoneId.of("Asia/Kolkata")
-        assertEquals(today.minusDays(1), DayBoundary.dayOf(ZonedDateTime.of(2026, 12, 7, 3, 59, 0, 0, zone).toInstant(), zone))
+        assertEquals(today.minusDays(1), DayBoundary.dayOf(ZonedDateTime.of(today.minusDays(1).atTime(23, 59), zone).toInstant(), zone))
         assertEquals(today, DayBoundary.dayOf(DayBoundary.startOf(today, zone).toInstant(), zone))
     }
 

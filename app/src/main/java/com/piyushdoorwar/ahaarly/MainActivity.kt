@@ -259,7 +259,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             // CG-09: today's automatic calorie goal is worked out the first time the app is in the foreground
-            // in a food day (and checked each minute so 04:00 is noticed); Health Connect is read only here (HC-17).
+            // in a food day (and checked each minute so midnight is noticed); Health Connect is read only here (HC-17).
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 backup.startup.first { it == BackupStartup.READY }
                 val goals = (application as AhaarlyApp).container.calorieGoal
@@ -606,7 +606,8 @@ class MainActivity : ComponentActivity() {
                             day, updates,
                             drinkSheet = { chatId, daily, close ->
                                 val today by day.today.collectAsStateWithLifecycle()
-                                com.piyushdoorwar.ahaarly.ui.dashboard.ChatDrinkSheet(dashboard, chatId, daily, today,
+                                val chatDay by day.chatDay.collectAsStateWithLifecycle()
+                                com.piyushdoorwar.ahaarly.ui.dashboard.ChatDrinkSheet(dashboard, chatId, daily, chatDay, today,
                                     java.time.ZoneId.systemDefault(), preferences, close)
                             },
                             drinkEditSheet = { drink, change, saved, close ->
@@ -667,7 +668,7 @@ class MainActivity : ComponentActivity() {
                             onSaveEntry = { openEntryFood(it, null) },
                             onOpenAffectedDay = { affected ->
                                 val original = day.selected.value.id
-                                day.openChat("day:$affected")
+                                day.openDay(affected)
                                 nav.navigate("day_from_log")
                                 nav.currentBackStackEntry?.savedStateHandle?.set("return_to_log_chat", original)
                             },
@@ -687,7 +688,7 @@ class MainActivity : ComponentActivity() {
                             onSaveEntry = { openEntryFood(it, null) },
                             onOpenAffectedDay = { affected ->
                                 val original = day.selected.value.id
-                                day.openChat("day:$affected")
+                                day.openDay(affected)
                                 nav.navigate("day_from_log")
                                 nav.currentBackStackEntry?.savedStateHandle?.set("return_to_log_chat", original)
                             },

@@ -265,7 +265,7 @@ class PlayIntegrityAcceptanceTest {
         val capped = IntegrityPrepareState(lastAttemptAt = lastAttempt, attemptsToday = 10, attemptsDay = today)
         assertEquals(IntegrityPrepareDecision.Wait, decide(Instant.parse("2026-12-21T18:29:59Z"), capped))
         assertEquals(IntegrityPrepareDecision.Prepare, decide(Instant.parse("2026-12-21T18:30:00Z"), capped))
-        // 03:59 IST is before the 04:00 food day boundary; the calendar day has already reset.
+        // 03:59 IST, while the day before's chat is still open; the calendar day has already reset.
         assertEquals(IntegrityPrepareDecision.Prepare, decide(Instant.parse("2026-12-21T22:29:00Z"), capped))
     }
 

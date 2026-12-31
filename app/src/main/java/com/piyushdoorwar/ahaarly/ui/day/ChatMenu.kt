@@ -101,6 +101,7 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
     val chats by vm.conversations.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
+    val chatDay by vm.chatDay.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     // A new drawer session always starts with a non-editable search activation control.
@@ -278,7 +279,7 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
             }
         }
     }
-    if (pickingDay) com.piyushdoorwar.ahaarly.ui.components.DayPickerDialog(selected.daily ?: today, today,
+    if (pickingDay) com.piyushdoorwar.ahaarly.ui.components.DayPickerDialog(com.piyushdoorwar.ahaarly.core.time.ChatDay.foodDay(selected.daily, chatDay, today) ?: today, today,
         onPick = { day -> pickingDay = false; vm.openDay(day); close() }, onDismiss = { pickingDay = false })
     renaming?.let { chat ->
         var state by remember(chat.id) { mutableStateOf(RenameChatState(chat.title)) }

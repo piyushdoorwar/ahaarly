@@ -60,7 +60,7 @@ class QuickEntryTest {
         assertEquals(LocalTime.of(21, 0), water.time)
         assertEquals(earlier, water.loggedAt(earlier, now).toLocalDate())
         val roti = read("breakfast 2 roti at 3:15 am").items.single()
-        assertEquals(now.toLocalDate(), roti.loggedAt(earlier, now).toLocalDate())
+        assertEquals("DC-13", earlier, roti.loggedAt(earlier, now).toLocalDate())
         assertEquals(LocalTime.of(3, 15), roti.loggedAt(earlier, now).toLocalTime())
         assertEquals(LocalTime.of(8, 30), read("breakfast 2 roti").items.single().loggedAt(earlier, now).toLocalTime())
         assertFalse(read("250 ml water at 25:30").complete)

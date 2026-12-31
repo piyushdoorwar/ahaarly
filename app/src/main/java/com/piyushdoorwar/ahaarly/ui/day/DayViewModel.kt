@@ -27,6 +27,7 @@ import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
+import com.piyushdoorwar.ahaarly.core.time.ChatDay
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
@@ -120,9 +121,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
     private val _today = MutableStateFlow(actualToday())
     val today = _today.asStateFlow()
+    /** DC-03a: the date of today's default chat, which stays the day before until 04:00. */
+    private val _chatDay = MutableStateFlow(currentChatDay())
+    val chatDay = _chatDay.asStateFlow()
     // DC-07a: viewport restoration is scoped to this process/ViewModel, never a cold start.
     internal val viewportSession = RecordIds.new()
-    private val _selected = MutableStateFlow(ChatSelection.today(_today.value))
+    private val _selected = MutableStateFlow(ChatSelection.today(_chatDay.value))
     val selected = _selected.asStateFlow()
     val conversations = dao.conversations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val foodRepository = MyFoodRepository(container.database)
@@ -326,7 +330,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     /** MN-05: a day's own chat, or an empty one that is saved only once something is sent or logged. */
     fun openDay(day: LocalDate) {
         if (day > actualToday()) return
-        openChat(ChatSelection.today(day).id)
+        openChat(ChatSelection.today(ChatDay.chatFor(day, ZonedDateTime.now())).id)
     }
 
     fun clearReviewRequest() { _selected.value = _selected.value.copy(openReview = null) }
@@ -368,7 +372,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun openToday() {
         if (_action.value.busy) return
-        _selected.value = ChatSelection.today(actualToday()).copy(openRevision = _selected.value.openRevision + 1)
+        _selected.value = ChatSelection.today(currentChatDay()).copy(openRevision = _selected.value.openRevision + 1)
         _action.value = ChatAction()
     }
 
@@ -431,6 +435,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (!active) return
         val actual = actualToday()
         _today.value = actual
+        _chatDay.value = currentChatDay()
         viewModelScope.launch {
             val days = container.settings.values.first().photoDays
             if (actual != cleanupDay || days != cleanupSetting) {
@@ -500,7 +505,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun logAgainToday(foodIds: List<String>, onReady: () -> Unit) {
         runAction(status = "Adding to today's chat…") {
             val now = ZonedDateTime.now()
-            val target = ChatSelection.today(actualToday())
+            val target = ChatSelection.today(currentChatDay())
             val message = container.chat.logAgainMessage(target.id, target.daily, foodIds, emptyList(), now)
                 ?: return@runAction showError(if (foodIds.size == 1) "This entry is no longer available." else "One of these entries is no longer available.")
             _selected.value = target.copy(jump = message, openReview = message, openRevision = _selected.value.openRevision + 1)
@@ -1653,6 +1658,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     private fun actualToday(): LocalDate = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
+    private fun currentChatDay(): LocalDate = ChatDay.of(ZonedDateTime.now())
 }
 
 /** FL-19: the screens whose closing ends a removal's Undo. */

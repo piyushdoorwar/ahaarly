@@ -42,7 +42,7 @@ data class UsageMix(val input: Long, val output: Long, val cacheWrite: Long, val
 
 data class PurposeTotal(val purpose: String, val calls: Int, val tokens: Long)
 
-/** UL-02: period totals and chart buckets on the 04:00 food-day boundary. */
+/** UL-02: period totals and chart buckets on the food day, midnight to midnight. */
 class UsageSummary(all: List<UsageCall>, val period: UsagePeriod, today: LocalDate, private val zone: ZoneId) {
     private val firstDay = today.minusDays(period.days - 1)
     private val from = DayBoundary.startOf(firstDay, zone).toInstant().toEpochMilli()

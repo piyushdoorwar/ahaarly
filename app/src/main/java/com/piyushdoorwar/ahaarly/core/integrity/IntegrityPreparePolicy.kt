@@ -62,7 +62,7 @@ object IntegrityPreparePolicy {
     /** PI-11 3: the wait after the first, second and third consecutive transient failure. */
     val TRANSIENT_BACKOFF: List<Duration> = listOf(Duration.ofSeconds(5), Duration.ofSeconds(10), Duration.ofSeconds(20))
 
-    /** The IST calendar day (midnight IST, not the 04:00 food day). */
+    /** The IST calendar day (midnight IST, not the phone's food day). */
     fun istDay(now: Instant): LocalDate = now.atZone(IST).toLocalDate()
 
     /** PI-11: the rules, in order. */

@@ -136,11 +136,11 @@ class ChatPolicyTest {
         assertFalse(PhotoPolicy.expired(today.minusYears(1), today, PhotoPolicy.KEEP_FOREVER))
     }
 
-    @Test fun `DC-13 explicit early hours belong to the end of the chosen day`() {
+    @Test fun `DC-13 a given time is the clock time on the chosen date`() {
         val zone = ZoneId.of("Asia/Kolkata")
         val day = LocalDate.of(2026, 12, 5)
         val now = Instant.parse("2026-12-06T06:00:00Z")
-        assertEquals("2026-12-06T02:00+05:30[Asia/Kolkata]",
+        assertEquals("2026-12-05T02:00+05:30[Asia/Kolkata]",
             EntryTime.resolve(day, LocalTime.of(2, 0), MealType.SNACK, now, zone).toString())
         assertEquals(LocalTime.of(8, 30), EntryTime.resolve(day, null, MealType.BREAKFAST, now, zone).toLocalTime())
         assertEquals(now, EntryTime.resolve(day.plusDays(1), null, MealType.BREAKFAST, now, zone).toInstant())

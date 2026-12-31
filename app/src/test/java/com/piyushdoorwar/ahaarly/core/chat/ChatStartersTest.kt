@@ -53,11 +53,11 @@ class ChatStartersTest {
             build(listOf(row("roti", 1, 8, 50.0, "g"))))
     }
 
-    @Test fun `EC-01 yesterday respects four am cutoff and no-key hides question`() {
-        val early = now.withHour(2)
-        val prior = row(null, 2, 12, 1.0)
+    @Test fun `EC-01 yesterday changes at midnight and no-key hides question`() {
+        val early = now.withHour(0)
+        val prior = row(null, 1, 12, 1.0)
         assertEquals(listOf("300 ml water", "What did I eat yesterday?"), build(listOf(prior), clock = early))
         assertEquals(listOf("300 ml water"), build(listOf(prior), false, clock = early))
-        assertEquals(listOf("300 ml water"), build(listOf(prior), clock = now))
+        assertEquals(listOf("300 ml water"), build(listOf(prior), clock = now.minusDays(1).withHour(23)))
     }
 }

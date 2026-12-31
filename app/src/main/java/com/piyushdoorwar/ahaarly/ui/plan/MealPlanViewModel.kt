@@ -14,6 +14,7 @@ import com.piyushdoorwar.ahaarly.core.plan.FixedMealPlanning
 import com.piyushdoorwar.ahaarly.core.plan.MealSlots
 import com.piyushdoorwar.ahaarly.core.plan.PlannerMessage
 import com.piyushdoorwar.ahaarly.core.plan.PlannerPrompt
+import com.piyushdoorwar.ahaarly.core.time.ChatDay
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.MealPlanningContext
 import com.piyushdoorwar.ahaarly.data.db.PlanMealState
@@ -161,7 +162,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
                 val meal = store.current().meal(slot) ?: return@launch
                 val now = ZonedDateTime.now()
                 val message = container.chat.addPlannedMeal(slot, meal, container.settings.values.first(), now)
-                val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+                val day = ChatDay.of(now)
                 _ui.update { it.copy(
                     review = message?.let { id -> PlanReviewTarget("day:$day", id) },
                     notice = if (message == null) "This meal already has a review or is logged." else "Added to today's chat. Review and save."

@@ -14,7 +14,7 @@ class UsageSummaryTest {
 
     @Test fun `UL-02 period totals and buckets follow the food day`() {
         val calls = listOf(
-            call(at(6, 9)), call(at(6, 2), "title"), // 02:00 on the 6th still belongs to the 5th
+            call(at(6, 9)), call(at(5, 23), "title"), // the 5th ends at midnight
             call(at(4, 13)), call(at(1, 12)),
             call(at(1, 12) - 11L * 86_400_000), // 20 Nov, outside the week
         )
@@ -29,7 +29,7 @@ class UsageSummaryTest {
         val day = UsageSummary(calls, UsagePeriod.TODAY, today, zone)
         assertEquals(1, day.calls.size)
         assertEquals(24, day.buckets.size)
-        assertEquals(20L, day.buckets[5].tokens) // 09:00 is the sixth hour after 04:00
+        assertEquals(20L, day.buckets[9].tokens) // 09:00 is the tenth hour of the day
     }
 
     @Test fun `UL-07 period credit totals sum settled rows and keep pre-switch rows without credits`() {
