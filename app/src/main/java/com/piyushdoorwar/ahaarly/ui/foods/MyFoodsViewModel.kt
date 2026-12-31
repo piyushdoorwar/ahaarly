@@ -1096,6 +1096,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             var route = ModelRouting.chat(newPhotos = turn.apiPhotos().isNotEmpty(), kind = DayLabelRouting.kind(evidence))
             // SK-04, SK-05, SK-07a: a rejected draft goes back to Claude with the reasons.
             val correction = SkillLimits.CorrectionBudget()
+            val limit = com.piyushdoorwar.ahaarly.core.chat.ReplyLimit()
             val requested = (completed + turn).toMutableList()
             var gate = LabelPhotoGate(turn.withheldPhotos, turn.photoFallbackUsed)
             var releasedThisAttempt = false
@@ -1118,6 +1119,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val plan = withContext(Dispatchers.IO) {
                     requested.drop(first).mapIndexed { i, turn -> toRequest(i, turn, if (i == 0) earlierPhotos else emptyList()) }
                 }
+                val withPhotos = turn.apiPhotos().isNotEmpty() || releasedThisAttempt
                 learning.attempts++
                 learning.tier = route.tier.name.lowercase()
                 learning.recordRoute(route.reason)
@@ -1129,7 +1131,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         before.captureMode || evidence.any { it.reading.isLabel } -> "my_food_label_image"
                         else -> "my_food"
                     }
-                    container.claude.foodReply(sessionToken, route, plan, purpose = purpose, onComplete = { completedReply ->
+                    container.claude.foodReply(sessionToken, route, plan, purpose = purpose,
+                        maxTokens = com.piyushdoorwar.ahaarly.core.chat.ReplyLimit.tokens(withPhotos), onComplete = { completedReply ->
                         learning.input += completedReply.inputTokens
                         learning.output += completedReply.outputTokens
                         learning.cacheWrite += completedReply.cacheWrite
@@ -1158,6 +1161,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     return@work
                 } finally {
                     container.requestCreditsRefresh()
+                }
+                if (limit.tryAgain(withPhotos, reply.stopReason)) {
+                    // CL-04a: also clears the dropped reply's text; Stop works before the second try.
+                    update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = "", status = null)) else state }
+                    currentCoroutineContext().ensureActive()
+                    continue
                 }
                 if (reply.stopReason !in setOf("end_turn", "tool_use")) {
                     qualityError = ReplyFailure.fromStop(reply.stopReason)

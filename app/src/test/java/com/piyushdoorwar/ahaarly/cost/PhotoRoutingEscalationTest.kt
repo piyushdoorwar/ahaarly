@@ -102,7 +102,8 @@ class PhotoRoutingEscalationTest {
         val (typed, photo) = sent.filter { "tools" in it }
         assertEquals(0 to 1, typed.images() to photo.images())
         // Model, tools, system, effort, cache settings: one cache for both kinds of message.
-        assertEquals(JsonObject(typed - "messages"), JsonObject(photo - "messages"))
+        // CL-04a: the reply limit differs and is not part of what is cached.
+        assertEquals(JsonObject(typed - "messages" - "max_tokens"), JsonObject(photo - "messages" - "max_tokens"))
         // The history window slides by whole exchanges, so compare the turns that both requests hold.
         val before = typed.getValue("messages").jsonArray
         assertTrue(photo.getValue("messages").jsonArray.containsAll(before.takeLast(3)))

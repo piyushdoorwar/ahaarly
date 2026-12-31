@@ -711,6 +711,7 @@ class DayChatRepository internal constructor(
         val steps = mutableListOf<FinishedStep>()
         var used = 0
         val correction = SkillLimits.CorrectionBudget()
+        val limit = com.piyushdoorwar.ahaarly.core.chat.ReplyLimit()
         var reply: ClaudeReply
         var outcome: TurnOutcome
         fun answer(reply: ClaudeReply, calls: List<JsonObject>, content: String, error: Boolean, text: String?) {
@@ -736,8 +737,10 @@ class DayChatRepository internal constructor(
                 withheld.isNotEmpty() -> "chat_label_text"
                 else -> "chat"
             }
+            val withPhotos = sentPhotos.isNotEmpty() || releasedLabel
             reply = claude.reply(key, route, plan + extra, { chunk -> learning?.observeText(chunk); onText(chunk) }, system,
-                labelPhotoFallback = labelTool, purpose = purpose, onComplete = { completedReply ->
+                labelPhotoFallback = labelTool, purpose = purpose,
+                maxTokens = com.piyushdoorwar.ahaarly.core.chat.ReplyLimit.tokens(withPhotos), onComplete = { completedReply ->
                 learning?.let {
                     it.input += completedReply.inputTokens
                     it.output += completedReply.outputTokens
@@ -748,6 +751,12 @@ class DayChatRepository internal constructor(
                 }
                 dao.recordUsage(purpose, route, day)(completedReply)
             })
+            if (limit.tryAgain(withPhotos, reply.stopReason)) {
+                // CL-04a: also clears the dropped reply's text; Stop works before the second try.
+                onStatus(com.piyushdoorwar.ahaarly.core.chat.ReplyPatience.WORKING_TEXT)
+                currentCoroutineContext().ensureActive()
+                continue
+            }
             val calls = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "tool_use" }
             learning?.skill = when {
                 calls.any { it.isProposal() } -> "food_proposal"

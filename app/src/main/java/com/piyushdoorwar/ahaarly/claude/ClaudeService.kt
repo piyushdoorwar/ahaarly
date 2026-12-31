@@ -24,6 +24,7 @@ import com.anthropic.models.beta.messages.MessageCreateParams
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
+import com.piyushdoorwar.ahaarly.core.chat.ReplyLimit
 import com.piyushdoorwar.ahaarly.core.chat.ReplyPatience
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.Route
@@ -168,15 +169,16 @@ class ClaudeService internal constructor(
         system: JsonArray = RequestPlan.system(),
         labelPhotoFallback: Boolean = false,
         purpose: String = DEFAULT_PURPOSE,
+        maxTokens: Long = ReplyLimit.TEXT,
         onComplete: suspend (ClaudeReply) -> Unit = {},
     ): ClaudeReply = tagged(route) { streamingReply(sessionToken, route, messages, onText, system,
-        if (labelPhotoFallback) labelChatTools else logTools, purpose, onComplete) }
+        if (labelPhotoFallback) labelChatTools else logTools, purpose, maxTokens, onComplete) }
 
     suspend fun foodReply(
         sessionToken: String, route: Route, messages: List<JsonObjectMessage>,
-        purpose: String = "my_food",
+        purpose: String = "my_food", maxTokens: Long = ReplyLimit.TEXT,
         onComplete: suspend (ClaudeReply) -> Unit = {}, onText: (String) -> Unit,
-    ) = tagged(route) { streamingReply(sessionToken, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools, purpose, onComplete) }
+    ) = tagged(route) { streamingReply(sessionToken, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools, purpose, maxTokens, onComplete) }
 
     /** MP-62/63: the planner chat is one isolated call with one tool; the food chat is never attached. */
     internal suspend fun plan(sessionToken: String, route: Route, system: String, userMessage: String,
@@ -329,7 +331,8 @@ class ClaudeService internal constructor(
 
     private suspend fun streamingReply(
         sessionToken: String, route: Route, messages: List<JsonObjectMessage>, onText: (String) -> Unit,
-        system: JsonArray, tools: List<BetaToolUnion>, purpose: String, onComplete: suspend (ClaudeReply) -> Unit,
+        system: JsonArray, tools: List<BetaToolUnion>, purpose: String, maxTokens: Long,
+        onComplete: suspend (ClaudeReply) -> Unit,
     ): ClaudeReply =
         withContext(Dispatchers.IO) {
             val requestId = newAiRequestId()
@@ -337,7 +340,7 @@ class ClaudeService internal constructor(
                 .putAdditionalHeader("Ahaarly-Request-Id", requestId.value)
                 .putAdditionalHeader("Ahaarly-Purpose", purpose)
                 .model(route.model)
-                .maxTokens(16000)
+                .maxTokens(maxTokens)
                 .tools(tools)
                 .toolChoice(BetaToolChoiceAuto.builder().disableParallelToolUse(true).build())
                 .systemOfBetaTextBlockParams(system.map {
