@@ -1,6 +1,6 @@
 {
   "name": "propose_food_entries",
-  "description": "Propose foods and drinks for review. Every drink states volume_ml or null. If the serving, product, date, or consumed drink volume is unclear, ask instead of calling. If the app returns an error for a call, fix the named fields and call again, or ask the user when the missing detail is theirs to give.",
+  "description": "Propose foods and drinks for review. Every drink states volume_ml or null. If the serving, product, date, or consumed drink volume is unclear, ask instead of calling, except for a photo of food sent alone: propose what it shows as eaten in full. If the app returns an error for a call, fix the named fields and call again, or ask the user when the missing detail is theirs to give.",
   "strict": true,
   "input_schema": {
     "type": "object",

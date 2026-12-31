@@ -8,7 +8,7 @@ object PhotoReplay {
 
     /** Sent once, with the request that carries new photos; never stored with the turn. */
     const val READ_ONCE_NOTE = "App note: these photos are sent only with this message. Later messages get only text, " +
-        "never the photos again. In this reply (its text, or the proposal's items, note and label), state what later " +
+        "never the photos again. In this reply (the proposal's items, note and label, or its text when there is no proposal), state what later " +
         "messages will need from the photos: the foods and portions seen, and any brand, pack size, barcode or label " +
         "values read."
 

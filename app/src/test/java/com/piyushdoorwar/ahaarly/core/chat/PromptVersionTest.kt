@@ -46,6 +46,8 @@ class PromptVersionTest {
         "2026-12-29.2" to "0b95e54b5d4aa2321e95343b7eea0b0464b3e82e06e07dd4f43fc25524e268d1",
         // DC-03, DC-13: a food day is the calendar day.
         "2026-12-31.1" to "a101dfd5ade04180adea9fea07d06316b9be5724ba020e3b9cbfa26538ef6c9e",
+        // CL-24a: a food photo alone is a meal to log at once.
+        "2026-12-31.2" to "8ec73774a6daf840a6174c978ee79bcd82dc45c008950a79ebbe0031a7ffc81b",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {
@@ -77,6 +79,16 @@ class PromptVersionTest {
         val expected = pins[PROMPT_VERSION]
         assertNotNull("Add a fingerprint for the new PROMPT_VERSION: $actual", expected)
         assertEquals("Bump PROMPT_VERSION and pin the reviewed fingerprint", expected, actual)
+    }
+
+    @Test fun `CL-24a the food chat logs a food photo alone at once and asks only for a shared one`() {
+        val text = RequestPlan.system().first().jsonObject.getValue("text").jsonPrimitive.content
+        for (part in listOf("means the user ate it. Call propose_food_entries at once with every visible food, eaten in full",
+            "\"Assumed you ate the whole plate.\"", "is not a reason to ask; give an unsure amount low confidence",
+            "Only when the photo clearly shows food for more than one person", "ask once what the user's share was and propose nothing yet",
+            "For a food photo alone, follow CL-24a instead.", "take it as drunk in full")) assertTrue(part, part in text)
+        assertTrue("For a shared table" !in text)
+        assertTrue("except for a photo of food sent alone" in File("src/main/assets/propose_food_entries.json").readText())
     }
 
     @Test fun `CL-16 CL-17 both chat paths include the shared safety policy`() {
