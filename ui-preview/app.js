@@ -1966,10 +1966,10 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   if(ui.openAtNewest)ui.dayFollow[chat.id]=true;
   close(true);
 }
-function addUsage(feature, photos = false) {
+function addUsage(feature) {
   ui.usageCleared = false;
-  // MR-03: photo turns use the deep tier, everything else the fast tier.
-  const model = photos ? "Claude Sonnet 5.5" : "Claude Haiku 5.5";
+  // MR-03, MR-10: photo turns use the fast tier too; only an escalation (MR-05) uses the deep one.
+  const model = "Claude Haiku 5.5";
   state.calls.unshift({ id: nextId(), feature, input: 832, output: 247, write: 120, read: state.calls.length ? 512 : 0, date: V.today, time: "14:" + String(20 + state.calls.length % 35), model });
 }
 // LK-31 / ST-21: a Settings switch saves before it moves. Offline, a sharing opt-out is fixtured as
@@ -2116,10 +2116,9 @@ function reply(chat, message) {
     if (!online) { message.failure = "network"; return; }
     if (mode === "stuck-reply") { message.failure = "interrupted"; message.stoppedText = "Two rotis and a bowl of dal come to"; return; }
     if (mode === "key-rejected") { message.failure = "auth"; return; }
-    const hasPhotos = (message.photos || []).length > 0 || Boolean(message.photo);
     if (mode === "claude-follow-up") {
       // UL-01: one completed lookup response uses tokens before the follow-up loses its connection.
-      addUsage("Chat", hasPhotos);
+      addUsage("Chat");
       message.failure = "network";
       return;
     }
@@ -2133,7 +2132,7 @@ function reply(chat, message) {
     if (result.proposal?.foods?.length && !result.steps) result.steps = result.proposal.foods
       .filter(food => food.source === "my_food").map(() => "Checked your saved foods");
     finishReply(chat.messages, message, result);
-    addUsage("Chat", hasPhotos);
+    addUsage("Chat");
     if (result.opened) result.opened.page === "scanner" ? open("scanner", { origin: "day" })
       : go(result.opened.page, result.opened.page === "foodLog" ? { date: V.chatFoodDay(chat) } : {});
   }, chat);
@@ -2147,7 +2146,7 @@ function replyFood(message) {
     if (mode === "stuck-reply") { message.failure = "interrupted"; message.stoppedText = "Two rotis and a bowl of dal come to"; return; }
     if (mode === "key-rejected") { message.failure = "auth"; return; }
     if (mode === "claude-follow-up") {
-      addUsage("My Foods", Boolean(message.photos.length));
+      addUsage("My Foods");
       message.failure = "network";
       return;
     }
@@ -2156,14 +2155,14 @@ function replyFood(message) {
       const draft = entryFoodDraft(ui.sourceFood, text);
       if (draft) ui.draft = draft;
       finishReply(ui.foodMessages, message, { text: draft ? "Review the reference portion and scaled nutrients." : "What is the weight or volume of the reference portion?" });
-      addUsage("My Foods", Boolean(message.photos.length));
+      addUsage("My Foods");
       return;
     }
     if (/\b(?:which|choose)\b.*\b(?:pack|size)\b/i.test(text)) {
       finishReply(ui.foodMessages, message, { choice: { question: "Which pack size should I use?", multi: false, options: [
         { label: "250 g pack", value: "250g" }, { label: "500 g pack", value: "500g" }
       ] } });
-      addUsage("My Foods", Boolean(message.photos.length));
+      addUsage("My Foods");
       return;
     }
     const labelPhoto = ui.data.catalogBarcode && message.photos.length;
@@ -2187,7 +2186,7 @@ function replyFood(message) {
     finishReply(ui.foodMessages, message, {
       text: needed.length ? "What are the " + needed.join(", ") + " for this food?" : "I prepared a saved food draft. Review the reference portion and nutrient values."
     });
-    addUsage("My Foods", Boolean(message.photos.length));
+    addUsage("My Foods");
   }, ui.foodMessages);
   ui.busy.message = message;
 }

@@ -38,7 +38,7 @@ class LiveClaudeContractTest {
         private val credential: String? = directKey ?: sessionToken
         private val routes = mapOf(
             "fast" to ModelRouting.chat(newPhotos = false),
-            "deep" to ModelRouting.chat(newPhotos = true),
+            "photo" to ModelRouting.chat(newPhotos = true),
             "escalation" to ModelRouting.chat(newPhotos = false, escalation = true),
         )
 
@@ -462,7 +462,7 @@ class LiveClaudeContractTest {
             },
         ).forEach { (name, data) ->
             val message = JsonObjectMessage("""{"role":"user","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"$data"}}]}""")
-            val reply = accepted("CL-24 $name") { service.reply(key, routes.getValue("deep"), listOf(message)) }
+            val reply = accepted("CL-24 $name") { service.reply(key, routes.getValue("photo"), listOf(message)) }
             assertTrue("CL-24 $name: no invented food", reply.blocks.map { it.jsonObject }.none(::proposed))
         }
     }

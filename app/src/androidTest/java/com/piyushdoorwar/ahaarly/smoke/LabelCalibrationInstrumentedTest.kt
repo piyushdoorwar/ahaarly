@@ -7,6 +7,7 @@ import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.barcode.*
 import com.piyushdoorwar.ahaarly.core.chat.ChatPayload
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.core.chat.PhotoRouting
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.data.images.readLabelPhoto
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
@@ -23,6 +24,9 @@ import org.junit.runner.RunWith
  * Exactly two independent hosted-credit attempts per fixture, no fallback or retries in this harness. */
 @RunWith(AndroidJUnit4::class)
 class LabelCalibrationInstrumentedTest {
+    /** Spec 28, LR-10: this harness measures the image path on the deep model, whatever the app ships. */
+    private val imagesOnDeep = PhotoRouting(mealOnFast = false, labelOnFast = false)
+
     @Test fun compareFirst50SeedingPacks() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         assumeTrue("Explicit paid calibration opt-in required",
@@ -76,7 +80,7 @@ class LabelCalibrationInstrumentedTest {
                         put("role", "user"); put("content", JsonArray(blocks))
                     }.toString())
                     val purpose = if (image) "my_food_label_image" else "my_food_label_text"
-                    val reply = service.foodReply(session, ModelRouting.chat(newPhotos = image), listOf(request),
+                    val reply = service.foodReply(session, ModelRouting.chat(newPhotos = image, photos = imagesOnDeep), listOf(request),
                         purpose = purpose,
                         onComplete = { r -> usage = CalibrationUsage(r.model, r.inputTokens, r.outputTokens,
                             r.cacheRead, r.cacheWrite, r.promptVersion) }, onText = {})

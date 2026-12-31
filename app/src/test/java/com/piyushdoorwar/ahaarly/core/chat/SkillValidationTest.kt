@@ -197,7 +197,7 @@ class SkillValidationTest {
         // Exercise the same pure validator, result builder and budget used by Day Chat.
         val replies = listOf(water, water.copy(volume_ml = 250.0)).iterator()
         val budget = SkillLimits.CorrectionBudget()
-        val route = ModelRouting.chat(newPhotos = true)
+        val route = ModelRouting.chat(newPhotos = true, photos = PhotoRouting(mealOnFast = false, labelOnFast = false))
         val blocks = mutableListOf<JsonObject>()
         val proposals = mutableListOf<ValidatedDrink>()
         var usage = 0

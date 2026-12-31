@@ -76,9 +76,35 @@ class PhotoRoutingEscalationTest {
         }
     }
 
-    @Test fun `MR-10 the shipped day chat keeps photos on deep`() {
-        val (requests, reasons) = send(PhotoRouting.SHIPPED, "", rejected)
+    @Test fun `MR-10 the shipped day chat sends any photo to fast and escalates once`() {
+        for (text in listOf("", "Invented pack front")) {
+            val (requests, reasons) = send(PhotoRouting.SHIPPED, text, rejected)
+            assertEquals(listOf(HAIKU, HAIKU, HAIKU, SONNET, SONNET), requests.map { it.model() })
+            assertEquals(listOf("photo", "photo", "photo", "escalation", "escalation"), reasons)
+        }
+    }
+
+    @Test fun `MR-12 with both constants off photos stay on deep and never escalate`() {
+        val (requests, reasons) = send(PhotoRouting(mealOnFast = false, labelOnFast = false), "", rejected)
         assertTrue(requests.all { it.model() == SONNET })
         assertTrue(reasons.all { it == "photo" })
+    }
+
+    @Test fun `MR-12 CL-01 a photo message after a typed one repeats everything before its own turn`() = runBlocking {
+        val sent = mutableListOf<JsonObject>()
+        CostMeter(null, table, canned = { body -> sent += body; CostFixtures.textReply(body.model()!!) }).use { meter ->
+            World(context, meter, heavy = true).use { world ->
+                world.makeHeavy()
+                world.turn("I had a bowl of invented dal")
+                world.turn("My invented lunch", Photos(File(context.cacheDir, "routing-photos"), null, null).meal(), read(""))
+            }
+        }
+        val (typed, photo) = sent.filter { "tools" in it }
+        assertEquals(0 to 1, typed.images() to photo.images())
+        // Model, tools, system, effort, cache settings: one cache for both kinds of message.
+        assertEquals(JsonObject(typed - "messages"), JsonObject(photo - "messages"))
+        // The history window slides by whole exchanges, so compare the turns that both requests hold.
+        val before = typed.getValue("messages").jsonArray
+        assertTrue(photo.getValue("messages").jsonArray.containsAll(before.takeLast(3)))
     }
 }

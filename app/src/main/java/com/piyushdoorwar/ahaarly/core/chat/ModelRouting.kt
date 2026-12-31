@@ -26,14 +26,11 @@ data class PhotoRouting(val mealOnFast: Boolean, val labelOnFast: Boolean) {
 
 /** MR-01..MR-08: the app picks the model and effort; the user does not. */
 object ModelRouting {
-    /**
-     * MR-10, MR-12: off until the photo test (MR-11) passes for meals and the operator accepts the
-     * result in spec/decisions.md. Then set to true, and run the live check (CL-05f) before the release.
-     */
-    const val MEAL_PHOTOS_ON_FAST = false
+    /** MR-10, MR-12: meal photos go to the fast model. Set to false to send them back to deep. */
+    const val MEAL_PHOTOS_ON_FAST = true
 
-    /** MR-10, MR-12: the same for label photos, on the labels result. */
-    const val LABEL_PHOTOS_ON_FAST = false
+    /** MR-10, MR-12: label photos, including one Claude asks for (LR-08). False sends them back to deep. */
+    const val LABEL_PHOTOS_ON_FAST = true
 
     const val FAST_FALLBACK = "claude-haiku-5-5"
     const val DEEP_FALLBACK = "claude-sonnet-5-5"
@@ -43,8 +40,8 @@ object ModelRouting {
         if (tier == ModelTier.FAST) FAST_FALLBACK else DEEP_FALLBACK
 
     /**
-     * MR-03, MR-05, MR-06: photos in the new turn or an escalation go deep; everything else fast.
-     * MR-12: a photo of a kind that [photos] allows goes fast, with the reason still `photo`.
+     * MR-03, MR-05, MR-12: an escalation goes deep, and so does a photo of a kind that [photos] does
+     * not put on fast; everything else goes fast. A photo's reason is `photo` on either tier.
      */
     fun chat(
         newPhotos: Boolean, escalation: Boolean = false, kind: PhotoKind = PhotoKind.UNKNOWN,

@@ -15,9 +15,9 @@ class ModelRoutingTest {
     }
 
     @Test
-    fun `HA-03 a turn with photos uses the pinned deep model`() {
+    fun `MR-10 a turn with photos uses the pinned fast model`() {
         val route = ModelRouting.chat(newPhotos = true)
-        assertEquals("claude-sonnet-5-5", route.model)
+        assertEquals("claude-haiku-5-5", route.model)
         assertEquals(RouteReason.PHOTO, route.reason)
     }
 
@@ -43,18 +43,17 @@ class ModelRoutingTest {
     }
 
     @Test
-    fun `MR-10 MR-12 both photo kinds ship on the deep model`() {
-        assertFalse(ModelRouting.MEAL_PHOTOS_ON_FAST)
-        assertFalse(ModelRouting.LABEL_PHOTOS_ON_FAST)
-        assertEquals(PhotoRouting(mealOnFast = false, labelOnFast = false), PhotoRouting.SHIPPED)
-        val today = Route("claude-sonnet-5-5", "medium", ModelTier.DEEP, RouteReason.PHOTO)
-        PhotoKind.entries.forEach { assertEquals(today, ModelRouting.chat(newPhotos = true, kind = it)) }
-        assertEquals(today, ModelRouting.requestedLabel(ModelRouting.chat(newPhotos = false)))
-        assertEquals(today, ModelRouting.requestedLabel(ModelRouting.chat(newPhotos = false, escalation = true)))
+    fun `MR-10 MR-12 both photo kinds ship on the fast model`() {
+        assertTrue(ModelRouting.MEAL_PHOTOS_ON_FAST)
+        assertTrue(ModelRouting.LABEL_PHOTOS_ON_FAST)
+        assertEquals(PhotoRouting(mealOnFast = true, labelOnFast = true), PhotoRouting.SHIPPED)
+        val photo = Route("claude-haiku-5-5", "medium", ModelTier.FAST, RouteReason.PHOTO)
+        PhotoKind.entries.forEach { assertEquals(photo, ModelRouting.chat(newPhotos = true, kind = it)) }
+        assertEquals(photo, ModelRouting.requestedLabel(ModelRouting.chat(newPhotos = false)))
     }
 
     @Test
-    fun `MR-12 routing table for each photo test result`() {
+    fun `MR-12 routing table for each constant`() {
         // Columns: meal on fast, label on fast, then the tier of a meal, a label and an unknown photo.
         val fast = ModelTier.FAST
         val deep = ModelTier.DEEP
@@ -87,15 +86,15 @@ class ModelRoutingTest {
 
     @Test
     fun `MR-12 a photo message on fast escalates once after its corrections and never from deep`() {
-        val both = PhotoRouting(mealOnFast = true, labelOnFast = true)
-        val photo = ModelRouting.chat(newPhotos = true, kind = PhotoKind.MEAL, photos = both)
+        val photo = ModelRouting.chat(newPhotos = true, kind = PhotoKind.MEAL)
         val budget = SkillLimits.CorrectionBudget()
         repeat(SkillLimits.MAX_CORRECTIONS) { assertFalse(budget.reject(photo).escalate) }
         assertTrue(budget.reject(photo).escalate)
         val last = budget.reject(ModelRouting.chat(newPhotos = false, escalation = true))
         assertFalse(last.escalate)
         assertTrue(last.stop)
-        val shipped = SkillLimits.CorrectionBudget()
-        repeat(4) { assertFalse(shipped.reject(ModelRouting.chat(newPhotos = true)).escalate) }
+        val onDeep = ModelRouting.chat(newPhotos = true, photos = PhotoRouting(mealOnFast = false, labelOnFast = false))
+        val deep = SkillLimits.CorrectionBudget()
+        repeat(4) { assertFalse(deep.reject(onDeep).escalate) }
     }
 }
