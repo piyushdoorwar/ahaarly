@@ -170,6 +170,16 @@ marked **Default**.)*
   now needs review counts as deleted. The card has no AW-16 summary line and no "Read without AI",
   because its food line and "From My Foods" already say it. Save is also blocked, in words, for an
   amount above 100,000 or a drink volume out of range.
+- CF-24b **Settled after testing (2026-12-31, not built).**
+  - The row editor opened from this card shows the card's own chips: the same 1x (the opening amount)
+    and the same chip selected. Other cards' editors keep CF-16.
+  - With "Scale nutrients with quantity" off, the figures I leave belong to the new amount, and later
+    chips scale from them.
+  - The card has no My Foods bookmark, because "From My Foods" above it already says so.
+  - Discard says "Food discarded", with the same Undo; "Estimate discarded" stays for estimates.
+  - Hydration switched Off keeps the line and its switch, with the volume it had, also after leaving
+    the chat or restarting, and never shows the DH-35a note. This holds for every proposal card and
+    the review sheet, as DH-36 and DH-35a already say. *(test: each point)*
 - CF-25 **Foods that cannot be logged yet.** Choosing a food marked **Needs review** (BK-20) keeps
   the picker open and shows "Complete this food's required details in My Foods." under that food.
   No turn is added. *(test)*

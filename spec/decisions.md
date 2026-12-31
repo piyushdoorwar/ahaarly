@@ -4107,3 +4107,11 @@ the operator can overrule. "Matches the build" means the code already does it.
   a photo is present. Rejected: a new purpose sent by the app (older apps would stay wrong, and the
   server would have to ship first).
 - Terms impact: none. Architecture impact (ARCH-01): none; no new store or flow.
+
+## 2026-12-31: Select food card points settled after testing (CF-24b)
+
+- The tester found two meanings of 1x (card and editor), "From My Foods" beside an "In My Foods"
+  bookmark, and "Estimate discarded" for a food that is not an estimate. Settled by the operator's
+  rules: say things once, do not confuse. Switching hydration Off lost the switch and showed a false
+  note; that was already against DH-35a and DH-36.
+- Terms impact: none. Architecture impact (ARCH-01): none.
