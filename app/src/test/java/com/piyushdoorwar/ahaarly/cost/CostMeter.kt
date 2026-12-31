@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.cost
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import java.io.IOException
 import java.math.BigDecimal
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
@@ -56,6 +57,8 @@ class CostMeter(
     private val minIntervalMs: Long = 0,
     /** Answers locally instead of forwarding: used to capture a request without spending. */
     private val canned: ((JsonObject) -> String)? = null,
+    /** MR-11: the most a request can cost; it is refused when that could pass the cap. */
+    private val reserve: (JsonObject) -> BigDecimal = { BigDecimal.ZERO },
 ) : AutoCloseable {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private val calls = Collections.synchronizedList(mutableListOf<Call>())
@@ -70,6 +73,14 @@ class CostMeter(
         private set
     /** A fixed category that stops the whole run: "spend_cap", "credits_or_limit" or "cost_unknown". */
     var stopped: String? = null
+        private set
+    /** MR-11: refuse a request to any other model, unsent; [refusedModel] then says that it happened. */
+    var onlyModel: String? = null
+    var refusedModel = false
+    /** The provider's refusals and lost replies; a refusal's body is never kept. */
+    var lastErrorStatus: Int? = null
+        private set
+    var errorCount = 0
         private set
     var requestCount = 0
         private set
@@ -93,7 +104,11 @@ class CostMeter(
         lastBody = body
         canned?.let { return reply(exchange, 200, "text/event-stream", it(body).encodeToByteArray()) }
         val target = requireNotNull(upstream)
-        if (spent >= cap) stopped = "spend_cap"
+        if (onlyModel != null && body.string("model") != onlyModel) {
+            refusedModel = true
+            return reply(exchange, 400, "application/json", REFUSED)
+        }
+        if (spent >= cap || spent + reserve(body) > cap) stopped = "spend_cap"
         if (stopped != null) return reply(exchange, 402, "application/json", REFUSED)
         pace()
         val started = System.nanoTime()
@@ -105,12 +120,22 @@ class CostMeter(
                 target.hosted && (lower.startsWith("ahaarly-") || lower.startsWith("x-ahaarly-"))
             ) connection.setRequestProperty(name, values.joinToString(","))
         }
-        connection.outputStream.use { it.write(body.toString().encodeToByteArray()) }
-        val status = connection.responseCode
-        val data = (if (status in 200..299) connection.inputStream else connection.errorStream)?.use { it.readBytes() }
-            ?: ByteArray(0)
+        val status: Int
+        val data: ByteArray
+        try {
+            connection.outputStream.use { it.write(body.toString().encodeToByteArray()) }
+            status = connection.responseCode
+            data = (if (status in 200..299) connection.inputStream else connection.errorStream)?.use { it.readBytes() }
+                ?: ByteArray(0)
+        } catch (e: IOException) {
+            // It may have been billed: count the most it can have cost.
+            errorCount++
+            spent += reserve(body)
+            throw e
+        }
         val elapsed = (System.nanoTime() - started) / 1_000_000
         if (status == 402 || status == 429) stopped = "credits_or_limit"
+        if (status !in 200..299) { lastErrorStatus = status; errorCount++ }
         if (status !in 200..299) return reply(exchange, status, "application/json", data)
         var text = data.decodeToString()
         val requestModel = body["model"]!!.jsonPrimitive.content

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.cost
 
 import android.content.Context
+import android.net.Uri
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
@@ -59,7 +60,8 @@ internal class World(
     )
     private val health = HealthConnectGateway(context)
     private val catalog = mutableMapOf<String, com.piyushdoorwar.ahaarly.core.model.MyFood>()
-    val chat = DayChatRepository(db, PhotoStore(context), claude, health, null, { catalog[it] }, { emptyList() }, { null },
+    private val photos = PhotoStore(context)
+    val chat = DayChatRepository(db, photos, claude, health, null, { catalog[it] }, { emptyList() }, { null },
         photoRouting)
     val foods = MyFoodRepository(db)
     val settings = Settings(photoDays = 7, aboutMe = if (heavy) CostData.heavyProfile else AboutMe())
@@ -103,6 +105,29 @@ internal class World(
             preflightReads = read?.let { listOf(it) }, preflightDecoded = read?.let { listOf(it.barcodes) })
         if (failure != null) throw ScenarioFailed("turn_failed")
         chat.autoTitleIfDue(chatId, KEY, settings)
+    }
+
+    /**
+     * MR-11: one photo message in an empty chat, prepared by the app's own code (DC-11 size, JPEG
+     * quality and no metadata) and sent as an image. True when the app got a reply it could use.
+     */
+    suspend fun photoTurn(text: String, photo: File): Boolean {
+        val read = noText()
+        val id = chat.startTurn(chatId, day, text, listOf(photos.stage(Uri.fromFile(photo))), now, labelReads = listOf(read))
+        return chat.complete(chatId, id, KEY, settings, now, onText = {}, preflightReads = listOf(read),
+            preflightDecoded = listOf(emptySet())) == null
+    }
+
+    /** What the review card shows: foods with their totals, and drinks that belong to no food. */
+    suspend fun proposal(): Pair<List<ProposedFood>, List<String>> {
+        val reply = dao.messages(chatId).lastOrNull { it.role == "assistant" }?.id ?: return emptyList<ProposedFood>() to emptyList()
+        val foods = dao.proposalEntries(reply).map { entry ->
+            ProposedFood(listOfNotNull(entry.brand, entry.name).joinToString(" "),
+                Json.decodeFromString<Map<String, Double>>(entry.nutrients) + mapOf("kcal" to entry.kcal,
+                    "protein_g" to entry.protein_g, "carbs_g" to entry.carbs_g, "fat_g" to entry.fat_g) +
+                    listOfNotNull(entry.fiber_g?.let { "fiber_g" to it }))
+        }
+        return foods to db.drinkDao().proposal(reply).filter { it.foodEntryId == null }.map { it.label }
     }
 
     suspend fun hasProposal(): Boolean = dao.messages(chatId).lastOrNull { it.role == "assistant" }
