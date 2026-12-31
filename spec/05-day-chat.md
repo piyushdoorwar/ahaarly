@@ -24,6 +24,12 @@ Status: Approved (DC-03..DC-03b midnight days approved and built 2026-12-31, pho
     starts again at 00:00 like the Dashboard (**Default**).
   - From 04:00 it is an earlier day's chat: its header shows the date it started on, and food
     added with no date is filed under that date (DC-13).
+  - "Filed under that date" is for food added on the phone (Select food, quick entry, barcode, label,
+    **Add water**). A message sent to Claude keeps spec 14's rule: undated food goes to the current
+    food day (clarified 2026-12-31, no change).
+  - A clock time still to come on the new date ("dal at 23:30", typed at 00:10) is not read on the
+    phone; it goes to Claude, which asks which day (clarified 2026-12-31).
+  - The chat list keeps showing a chat under the date it started on (clarified 2026-12-31).
   04:00 is a constant, not a setting. *(test: opening at 23:59, 00:00, 03:59 and 04:00; an entry
   at 01:00 is on the new date in the Food log and Dashboard and its message stays in the earlier
   chat; the header and totals at each time)*
@@ -33,7 +39,9 @@ Status: Approved (DC-03..DC-03b midnight days approved and built 2026-12-31, pho
   and offset. It runs once, on the phone, in one transaction; a failure changes nothing and is
   tried again at the next start. Times, values, chats, saved targets and Health Connect are
   unchanged and nothing is written to Health Connect. Restoring a backup made under the old rule
-  does the same. *(test: 00:00, 03:59 and 04:00; a linked drink; another time zone; run twice; an
+  does the same: a new backup file says `"food_day": "calendar"` in its header, a file without it is
+  re-filed when read, and a Drive restore always applies the rule, which matches only entries filed
+  exactly one day early. Unsaved proposal cards are re-filed too. *(test: 00:00, 03:59 and 04:00; a linked drink; another time zone; run twice; an
   old and a new backup)*
 - DC-03..DC-03b Terms impact: none. Architecture impact (ARCH-01): none; no new store, service or
   data flow. Claude's instructions name the 04:00 boundary and must change with the build, with
