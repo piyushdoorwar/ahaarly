@@ -373,11 +373,24 @@ fast. Defaults are marked **Default**.)*
 - MR-11 **The photo test.** A local, opt-in run in test code, under the CM-01, CM-02 and CM-04 rules: the
   app's own request code, never in CI, counts and scores only in its output. It sends the same
   photo message to both models at the shipped effort (MR-06), twice each, with no earlier chat.
-  - **Photos (Default):** 24 meals, mostly Indian home food, with at least 8 mixed plates and 4
-    drinks or snacks, and 6 pack or label photos. The operator takes them and writes down each
-    food and its weight or volume before the run. Photos and notes stay outside the repo (CM-03).
-    True calories come from those weights and the pack or a food composition table, fixed before
-    the run.
+  - **Photos (Default, amended 2026-12-31):** 26 meals and 6 pack or label photos. About 20 meals are
+    Indian plates from a published research set in which each food was weighed (candidate: the
+    IIIT Hyderabad Indian Thali weight set, access and terms not yet confirmed), at least 8 of
+    them mixed plates; about 6 are from Nutrition5k (CC BY 4.0). The operator takes the 6 label
+    photos, whose true values are printed, and adds 1 or 2 weighed home meals when possible.
+    A photo from an ordinary web search has no true weight and is not used.
+  - **Before the run:** the set's licence allows this use, and the operator approves the exact files,
+    source and size before any download. The photos are picked by a fixed rule (**Default**: a
+    seeded random pick within the mixed and single-dish groups), not by looking at either model's
+    answers. Each is resized as the app sends it (CM-03), without its file name, caption or
+    labels. Photos and notes stay outside the repo; the record credits each source.
+  - **True calories** come from the set's own figures or from its weights and a food composition table,
+    or from the pack, fixed before the run.
+  - **Without weighed Indian plates** from a research set or the operator, there is no meals pass:
+    Nutrition5k alone is an early signal only. Scores are reported per source, and meals must
+    also pass on the Indian plates by themselves.
+  - **Known limits, stated in the result:** research photos are often taken from above in good light,
+    and a model may have seen public photos in training, so real use can be worse.
   - **Scores, per model:** main foods found; foods invented; calorie error per photo, as a share of
     the true value; photos more than 50% wrong; printed label values read correctly; answers
     still failing after corrections (SK-05); cost and time.

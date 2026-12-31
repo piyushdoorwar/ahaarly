@@ -4070,3 +4070,13 @@ the operator can overrule. "Matches the build" means the code already does it.
   remains the one retry when the fast model's answers fail validation).
 - Product owner defaults the operator can overrule: 30 photos, the pass limits and the USD 4 cap.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: weighed research photos for the photo test (MR-11)
+
+- Operator: use photos found online instead of taking 30. Agreed for research sets in which the food
+  was weighed; ordinary web photos have no true amount and would show only whether the models agree.
+- Checked the same day: the ICVGIP 2025 Indian Thali paper describes 267 weighed plates of 41 dishes,
+  but its project page did not load, so access and terms are open. Nutrition5k's README states
+  CC BY 4.0; it is not focused on Indian food.
+- Kept: a few operator photos, since research photos can be easier than real ones.
+- Terms impact: none. Architecture impact (ARCH-01): none.
