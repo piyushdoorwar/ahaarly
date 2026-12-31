@@ -262,7 +262,7 @@ run("DH-46 a time other than now is added to the message; leaving now as it is a
   await u.save();
   await oneTurn(u, "250 mL Water");
   await u.plusWater();
-  // 04:00 starts the food day, so it is never later than now (00:00 would be tonight's midnight, DC-13).
+  // Early that morning, on the same date (DC-13).
   await u.field("Time").fill("04:00");
   await u.save();
   const s = await u.state();

@@ -49,7 +49,7 @@ function adoptAutomaticMode() {
 }
 recoverPreviewTurns(state.chats);
 if (state.signed) {
-  state.dayChat = (state.chats.find(chat => chat.date === V.today) || newChat(V.today)).id;
+  state.dayChat = todayChat().id;
   state.date = V.today;
 }
 function initialUi() {
@@ -1867,7 +1867,7 @@ function switchTab(page, data = {}, force = false, fromBack = false) {
   if (page === "foods") ui.query = "";
   if (page === "foodLog") state.date = ui.data.date || target?.date || V.today;
   if (page === "dashboard") { ui.period = target?.period || "Today"; ui.weekDate = target?.weekDate || V.today; checkDashboardHealth(); }
-  if(page==="day"){state.date=day().date||V.today;Object.assign(ui,ui.chatDrafts[state.dayChat]||{composer:"",photos:[],remainingPhotos:[],referenceText:""});}
+  if(page==="day"){state.date=V.chatFoodDay(day());Object.assign(ui,ui.chatDrafts[state.dayChat]||{composer:"",photos:[],remainingPhotos:[],referenceText:""});}
 }
 
 function go(page, data = {}) {
@@ -1915,15 +1915,17 @@ function back(force = false) {
   if (chatId != null) state.dayChat = chatId;
   if (ui.page === "foodLog") state.date = date;
   if (ui.page === "day") {
-    state.date = day().date || V.today;
+    state.date = V.chatFoodDay(day());
     Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [], remainingPhotos: [], referenceText:"" });
   }
   ui.error = "";
 }
 function day() { return state.chats.find(c => c.id === state.dayChat) || state.chats[0]; }
 function nextId() { return state.nextId++; }
+// DC-03a: before 04:00 the chat that started the day before is still today's chat.
+function todayChat() { return state.chats.find(c => c.date === V.chatDay) || newChat(V.chatDay); }
 function newChat(date = "") {
-  const item = { id: nextId(), title: date === V.today ? "Today's chat" : date ? V.dateLabel(date) : "New chat", date, created: V.today, messages: [] };
+  const item = { id: nextId(), title: date === V.chatDay ? "Today's chat" : date ? V.dateLabel(date) : "New chat", date, created: V.today, messages: [] };
   state.chats.unshift(item);
   return item;
 }
@@ -1934,7 +1936,7 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   if (!chat) return;
   rememberChatDraft();
   state.dayChat = chat.id;
-  state.date = chat.date || V.today;
+  state.date = V.chatFoodDay(chat);
   ui.page = "day";
   if (!keepBack) { ui.history = []; ui.data = {}; }
   Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [], referenceText:"" });
@@ -2113,7 +2115,7 @@ function reply(chat, message) {
     finishReply(chat.messages, message, result);
     addUsage("Chat", hasPhotos);
     if (result.opened) result.opened.page === "scanner" ? open("scanner", { origin: "day" })
-      : go(result.opened.page, result.opened.page === "foodLog" ? { date: chat.date || V.today } : {});
+      : go(result.opened.page, result.opened.page === "foodLog" ? { date: V.chatFoodDay(chat) } : {});
   }, chat);
   ui.busy.message = message;
 }
@@ -2411,7 +2413,7 @@ function review(foods, drinks = [], saveFood) {
 }
 // DH-46: the + menu writes into the open chat; other entry points into the drink's default day chat.
 function addDrinkTurn(drink, chosenTime, inOpenChat) {
-  const chat = inOpenChat ? day() : state.chats.find(c => c.date === drink.date) || newChat(drink.date);
+  const chat = inOpenChat ? day() : state.chats.find(c => c.date === V.chatDateFor(drink.date)) || newChat(V.chatDateFor(drink.date));
   chat.messages.push(...V.drinkTurnMessages(drink, chosenTime, V.today, clockNow()));
 }
 function clockNow() { return new Date().toTimeString().slice(0, 5); }
@@ -2429,14 +2431,14 @@ function openPendingWaterTap() {
   if (!waterTapPending || !readyForWaterTap()) return;
   waterTapPending = false;
   if (ui.modal) close(true);
-  state.dayChat = (state.chats.find(c => c.date === V.today) || newChat(V.today)).id;
+  state.dayChat = todayChat().id;
   switchTab("day", {}, true);
   open("editDrink", { date: V.today, chat: true });
   draw();
 }
 function openTodayChat() {
   if (ui.modal) close(true);
-  state.dayChat = (state.chats.find(c => c.date === V.today) || newChat(V.today)).id;
+  state.dayChat = todayChat().id;
   switchTab("day", {}, true);
 }
 // NV-18: opens its screen and does nothing else; forgotten when the app can't open its chat.
@@ -2956,7 +2958,7 @@ function onbAction(id,a,b){
         const cur=ui.onboarding;
         if(!online||mode==="terms-acceptance-failure"){setOnb({...cur,terms:{...cur.terms,pending:false,error:"Couldn't record agreement. Check your connection and retry."}});return;}
         state.previewTermsVersion=V.termsVersion;state.signed=true;
-        selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today));ui.page="onboarding";
+        selectChat(todayChat());ui.page="onboarding";
         setOnb({...cur,terms:{...cur.terms,pending:false}});onbAdvance("done");
       });
       return true;
@@ -3010,7 +3012,7 @@ function onbAction(id,a,b){
     }
     case "onbDone": onbAdvance(a); return true;
     case "onbFinish": setOnb(O.finish(onb));ui.page="day";ui.history=[];ui.data={};
-      selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today)); return true;
+      selectChat(todayChat()); return true;
   }
   return false;
 }
@@ -3018,7 +3020,7 @@ function finishPreviewSignIn() {
   delete state.deletionCheckRequired;
   delete state.deletionCheckFixtureAccepted;
   state.signed=true;
-  selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today));
+  selectChat(todayChat());
   if(state.onboarding&&!state.onboarding.finished&&state.onboarding.step>1){
     // ON-02: signing in again after signing out of the setup resumes the same step.
     ui.page="onboarding";ui.history=[];ui.onboarding=state.onboarding;enterStep();
@@ -3240,7 +3242,7 @@ function dispatch(action) {
       if (ui.busy || !target || !V.chatDeletable(target)) break;
       state.chats = state.chats.filter(c => c.id !== a);
       if (state.dayChat === a) {
-        const today = state.chats.find(c => c.date === V.today) || newChat(V.today);
+        const today = todayChat();
         state.dayChat = today.id;
         state.date = V.today;
       }
@@ -3292,7 +3294,7 @@ function dispatch(action) {
         delete ui.recoveryFixture;
         delete state.deletionReceipt;
         state.signed = true;
-        selectChat(state.chats.find(c => c.date === V.today) || newChat(V.today));
+        selectChat(todayChat());
       });
       break;
     case "exitRecoveryFixture":
@@ -3340,13 +3342,14 @@ function dispatch(action) {
     case "openDay": {
       const picked = draft.day ?? a;
       if (!picked || picked > V.today) { draft.problem = "Choose today or a day before it."; break; }
-      const chat = state.chats.find(c => c.date === picked) || Object.assign(newChat(picked), { unused: true });
+      const date = V.chatDateFor(picked);
+      const chat = state.chats.find(c => c.date === date) || Object.assign(newChat(date), { unused: true });
       selectChat(chat);
       break;
     }
     case "openAffectedChat": {
       go("day", { foodLogBack: true });
-      selectChat(state.chats.find(c => c.date === a) || newChat(a), undefined, true);
+      selectChat(state.chats.find(c => c.date === V.chatDateFor(a)) || newChat(V.chatDateFor(a)), undefined, true);
       break;
     }
     case "suggestTitle": {
@@ -3460,7 +3463,7 @@ function dispatch(action) {
     case "sampleSecondLabel": dispatch(["setPhotos", "composer", [V.secondLabelSample]]); return;
     case "reviewLocalLabel": {
       const chat=day(),time=new Date().toTimeString().slice(0,5);
-      const date=chat.date||V.today;
+      const date=V.chatFoodDay(chat);
       const food=V.labelProposal(draft.name,draft.amount,date,date===V.today?time:"12:00");
       if (!food || state.dayChat !== data.chatId || !V.labelEditor(ui.composer, ui.photos)) break;
       removeReplaced(chat.messages);
@@ -3522,7 +3525,7 @@ function dispatch(action) {
       // FU-04: a copied proposal with no Claude call, dated on the open chat's food day.
       const chat = day(), m = chat.messages[a];
       if (!m?.saved || ui.busy) break;
-      const date = chat.date || V.today, time = chosenFoodTime(date);
+      const date = V.chatFoodDay(chat), time = chosenFoodTime(date);
       const strip = ({ synced, syncError, labelCapture, ...rest }) => rest;
       const sources = state.foodLog.filter(food => m.saved.foods?.includes(food.id));
       const foods = sources.map(food => ({ ...strip(food), id: nextId(), date, time }));
@@ -3544,7 +3547,7 @@ function dispatch(action) {
         .map(({ synced: _, foodEntryId, ...d }) => ({ ...d, id: nextId(), foodIndex, date: V.today, time })));
       const copies = foods.map(({ synced, syncError, labelCapture, healthSettled, ...rest }) => ({ ...rest, id: nextId(), date: V.today, time }));
       drinks.push(...V.savedFluidDrinks(state.foods, copies, drinks));
-      const chat = state.chats.find(c => c.date === V.today) || newChat(V.today);
+      const chat = todayChat();
       chat.messages.push({ role: "user", text: "Log again: " + foods.map(f => f.name).join(", "), date: V.today, time });
       chat.messages.push({ role: "assistant", text: "", date: V.today, time,
         proposal: { foods: copies, drinks, copiedFrom: food.date } });
@@ -3606,7 +3609,7 @@ function dispatch(action) {
     case "openScreen": {
       const opened = day().messages[a]?.opened;
       if (opened) opened.page === "scanner" ? open("scanner", { origin: "day" })
-        : go(opened.page, opened.page === "foodLog" ? { date: day().date || V.today } : {});
+        : go(opened.page, opened.page === "foodLog" ? { date: V.chatFoodDay(day()) } : {});
       break;
     }
     case "pendingDiscard": {
@@ -3713,7 +3716,7 @@ function dispatch(action) {
       if (!f) break;
       const checked = V.savedServingValidation(f, draft);
       if (checked.reason) break;
-      const date = day().date || V.today;
+      const date = V.chatFoodDay(day());
       addChosenFoodTurn({ ...scaleFood(checked.basis, checked.amount, checked.unit), id: nextId(), myFoodId:f.id, source: "my_food", date, time: chosenFoodTime(date), meal: "Other" });
       break;
     }
@@ -3983,7 +3986,7 @@ function dispatch(action) {
       if (m.id !== "packaged" || ui.busy) break;
       const f = data.food;
       const quantity = draft.amount ?? V.packagedAmount(f);
-      const date = draft.date ?? data.date ?? day().date ?? V.today;
+      const date = draft.date ?? data.date ?? V.chatFoodDay(day());
       const reason = V.packagedReviewReason(f, quantity, date, draft.time ?? "");
       if (reason) { notify(reason); break; }
       const time = draft.time ? draft.time.padStart(5, "0") : new Date().toTimeString().slice(0, 5);
@@ -4355,7 +4358,7 @@ function dispatch(action) {
         ui.chatDrafts = {}; ui.remainingPhotos = []; ui.referenceText="";
         ui.composer = "";
         ui.photos = [];
-        selectChat(state.chats.find(chat => chat.date === V.today) || newChat(V.today));
+        selectChat(todayChat());
         if (ui.mode === "database-damaged") ui.mode = connections.value = "working";
         notify(ui.restoreUndoing ? "Your data from before the restore is back." : "Backup restored");
       }

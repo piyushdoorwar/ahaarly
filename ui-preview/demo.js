@@ -1,11 +1,16 @@
 "use strict";
 
 const PreviewDemo = (() => {
-  // Android assigns times before 04:00 local time to the previous food day.
+  // DC-03: a food day is the calendar day. DC-03a: only the default chat waits until 04:00.
   const localDate = new Date();
-  if (localDate.getHours() < 4) localDate.setDate(localDate.getDate() - 1);
-  const today = [localDate.getFullYear(), localDate.getMonth() + 1, localDate.getDate()]
+  const dateText = day => [day.getFullYear(), day.getMonth() + 1, day.getDate()]
     .map(value => String(value).padStart(2, "0")).join("-");
+  const today = dateText(localDate);
+  const chatDay = localDate.getHours() < 4
+    ? dateText(new Date(localDate.getFullYear(), localDate.getMonth(), localDate.getDate() - 1)) : today;
+  // The food day a chat stands for now, and the chat a food day belongs to.
+  const chatFoodDay = chat => !chat?.date ? today : chat.date === chatDay ? today : chat.date;
+  const chatDateFor = date => date === today ? chatDay : date;
   const demo = { name: "Ananya Rao", email: "ananya@example.com" };
   const meals = ["Breakfast", "Lunch", "Dinner", "Snack", "Other"];
   // Mirrors the Android NutrientCatalog order, units, and Health Connect bounds.
@@ -72,8 +77,7 @@ const PreviewDemo = (() => {
     issue: (entries, meal, date, now = new Date()) => {
       if (entries.every(f => f.meal === meal && f.date === date)) return "Choose another meal or day.";
       const clock = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
-      const later = f => (f.time || "") > clock && !((f.time || "") >= "04:00" && clock < "04:00") || (f.time || "") < "04:00" && clock >= "04:00";
-      return date === today && entries.some(f => f.date !== date && later(f))
+      return date === today && entries.some(f => f.date !== date && (f.time || "") > clock)
         ? "Some of these times are still to come on that day. Choose an earlier day." : "";
     },
     names: entries => entries.slice(0, 5).map(f => f.name).join(", ") + (entries.length > 5 ? " and " + (entries.length - 5) + " more" : ""),
@@ -96,11 +100,11 @@ const PreviewDemo = (() => {
   const entry = (id, food) => ({ ...food, id, synced: true });
   const seed = () => ({
     signed: false, date: today, dayChat: 1, nextId: 42, chats: [
-      { id: 1, title: "Today's chat", date: today, messages: [] },
-      { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch.", photos: [samplePhoto] }, { role: "assistant", saved: { foods: [12, 15], drinks: [] } }] },
-      { id: 3, title: "Breakfast ideas", date: addDate(today, -2), messages: [{ role: "user", text: "Suggest a quick breakfast." }, { role: "assistant", text: "Try oats with curd and sliced banana." }] },
+      { id: 1, title: "Today's chat", date: chatDay, messages: [] },
+      { id: 2, title: "Lunch and water", date: addDate(chatDay, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch.", photos: [samplePhoto] }, { role: "assistant", saved: { foods: [12, 15], drinks: [] } }] },
+      { id: 3, title: "Breakfast ideas", date: addDate(chatDay, -2), messages: [{ role: "user", text: "Suggest a quick breakfast." }, { role: "assistant", text: "Try oats with curd and sliced banana." }] },
       { id: 34, title: "Lunch portions and protein", created: addDate(today, -2), messages: [{ role: "user", text: "How much protein is in a bowl of dal?" }, { role: "assistant", text: "A bowl of the sample dal has 11 g protein." }] },
-      { id: 35, title: "Dinner at home", date: addDate(today, -3), messages: [{ role: "user", text: "I had roti and dal tadka for dinner." }] },
+      { id: 35, title: "Dinner at home", date: addDate(chatDay, -3), messages: [{ role: "user", text: "I had roti and dal tadka for dinner." }] },
       { id: 36, title: "Using saved foods when planning meals for the week", created: addDate(today, -3), messages: [{ role: "user", text: "What could I plan around the foods I’ve saved?" }] },
       { id: 41, title: "Meal plan feedback fixture", created: today, messages: [
         { role: "assistant", mealPlanFixture: { fixtureId: 1, date: today, discarded: false, meals: [
@@ -823,7 +827,7 @@ const PreviewDemo = (() => {
     return ["Swap "+meal+" for something lighter","More protein at "+meal];
   }
   const planLink=(chat,slot)=>({chatId:chat.id,planId:"tab",date:today,slot:planSlotLabel(slot)});
-  const planTodayChat=state=>state.chats.find(c=>c.date===today)||null;
+  const planTodayChat=state=>state.chats.find(c=>c.date===chatDay)||null;
   // MP-66: Review pending / Logged are projected from linked rows, no stored flag.
   function planSlotProjection(state,slot){
     const chat=planTodayChat(state);
@@ -938,8 +942,7 @@ const PreviewDemo = (() => {
     const time = source.foodEntryId ? source.time : draft.time ?? source.time;
     if (!validDate(date)) return {reason:"Enter a valid food day (YYYY-MM-DD).", field:"date"};
     if (!loggedTime(time)) return {reason:"Enter a valid time (HH:mm).", field:"time"};
-    const calendarDate = time < "04:00" ? addDate(date, 1) : date;
-    const at = new Date(calendarDate + "T" + time + ":00");
+    const at = new Date(date + "T" + time + ":00");
     if (!Number.isFinite(+at) || at > now) return {reason:"Choose a time that is not in the future.", field:"time"};
     return {reason:"", field:null, drink:{...source, amount:amount(quantity), date, time}};
   }
@@ -985,7 +988,7 @@ const PreviewDemo = (() => {
     if (!validDrink(quantity)) return {reason:"Enter an amount greater than 0 and at most 100,000 mL.", field:"amount"};
     if (!validDate(f.date)) return {reason:"Enter a valid food day (YYYY-MM-DD).", field:"date"};
     if (!loggedTime(f.time)) return {reason:"Enter a valid time (HH:mm).", field:"time"};
-    const at = new Date((f.time < "04:00" ? addDate(f.date, 1) : f.date) + "T" + f.time + ":00");
+    const at = new Date(f.date + "T" + f.time + ":00");
     if (!Number.isFinite(+at) || at > now) return {reason:"Choose a time that is not in the future.", field:"time"};
     return {reason:"", field:null, drink:{name, amount:amount(quantity), date:f.date, time:f.time}, capacity: bottle ? amount(capacity) : null};
   }
@@ -1033,7 +1036,7 @@ const PreviewDemo = (() => {
 
   function responseTo(text, photos, chat, state, targetId, mode) {
     const input = text.toLowerCase();
-    const defaultDate = chat.date || today;
+    const defaultDate = chatFoodDay(chat);
     const explicitDate = input.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
     const date = validDate(explicitDate) ? explicitDate : input.includes("yesterday") ? addDate(today, -1)
       : /\btoday\b/.test(input) ? today : defaultDate;
@@ -1282,7 +1285,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { chatDay, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
 })();

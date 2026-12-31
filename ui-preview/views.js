@@ -580,7 +580,7 @@ const Ahaarly = (() => {
               button("Scan barcode", busy ? null : ["webBarcode", index, i], "text"),
             D.packagedSaveDefault(s.settings) && button("Don't save", busy ? null : ["skipCapture", index, i], "text")))]),
       // Spec 14: a proposed drink shows its date only when it differs from the chat's food day.
-      ...proposal.drinks.map((d, i) => d.foodIndex != null && proposal.foods[d.foodIndex] && !readonly ? null : link(d.name, [number(d.amount) + " mL", d.date && d.date !== (s.chats.find(c => c.id === s.dayChat)?.date || today) && dateLabel(d.date)].filter(Boolean).join(" · "),
+      ...proposal.drinks.map((d, i) => d.foodIndex != null && proposal.foods[d.foodIndex] && !readonly ? null : link(d.name, [number(d.amount) + " mL", d.date && d.date !== D.chatFoodDay(s.chats.find(c => c.id === s.dayChat)) && dateLabel(d.date)].filter(Boolean).join(" · "),
         busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }), "", "drink"))
     ].filter(Boolean);
     return node("card", { className: "proposal-card" }, [
@@ -957,7 +957,8 @@ const Ahaarly = (() => {
     const foldedHere = new Set(foods.map(food => food.id));
     // DH-46, DH-48: a drink turn's card follows the drink, or says it was removed.
     const turn = m.drinkTurn;
-    const chatDay = turn ? s.chats.find(c => c.id === s.dayChat)?.date || m.date : null;
+    const openChat = s.chats.find(c => c.id === s.dayChat);
+    const chatDay = turn ? openChat?.date ? D.chatFoodDay(openChat) : m.date : null;
     for (const drink of s.drinks.filter(d => saved.drinks?.includes(d.id) && !foldedHere.has(d.foodEntryId))) {
       const changed = turn && (turn.name !== drink.name || Number(turn.amount) !== Number(drink.amount) || turn.date !== drink.date);
       const outcome = D.hydrationOutcome(drink, s.foodLog, today, { chatDay, kind: changed ? "updated" : "added" });
@@ -1575,9 +1576,10 @@ const Ahaarly = (() => {
       case "privacy": return screen("Privacy", [officialLink("Full privacy policy","https://ahaarly.com/privacy/"),privacy.map(([title, description]) => section(title,t(description))), button("Request account deletion", open("accountDeletion"), "danger")], {...opts,className:"settings-subpage legal-reading"});
       case "day": {
         const busy = ui.busy?.scope === current;
-        const dayLog = current.date ? byDate(s.foodLog, current.date) : [];
+        const totalsDay = current.date && D.chatFoodDay(current);
+        const dayLog = totalsDay ? byDate(s.foodLog, totalsDay) : [];
         const preBody = [
-          current.date && totalsStrip(dayLog, current.date)
+          totalsDay && totalsStrip(dayLog, totalsDay)
         ].filter(Boolean);
         return screen("Ahaarly", [
           current.messages.length ? [
@@ -1589,7 +1591,7 @@ const Ahaarly = (() => {
               ["250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal"].map(starter => button(starter, ["starter", starter], "starter", true)))),
           chatStatus(busy, ui.error, (ui.composer || "").trim(), ui.busy?.slow)
         ], {
-          chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
+          chat: true, preBody, subtitle: current.date === D.chatDay ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
           actions: [node("creditsRing", { ...creditsRing(visibleCredits(ui)), action: go("credits") })],
           footer: [...offlineLine(ui), compose(ui, false, busy)]
@@ -2053,7 +2055,7 @@ const Ahaarly = (() => {
           return { label, value };
         });
         const hourly = usagePeriod === "Today";
-        const bucketKeys = hourly ? Array.from({ length: 24 }, (_, i) => String((i + 4) % 24).padStart(2, "0"))
+        const bucketKeys = hourly ? Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"))
           : Array.from({ length: days + 1 }, (_, i) => addDate(today, i - days));
         const buckets = bucketKeys.map(key => [key, hourly ? key + ":00" : dateLabel(key),
           calls.filter(c => (hourly ? c.time.slice(0, 2) : c.date) === key).reduce((total, c) => total + credit(c), 0)]);
@@ -2195,7 +2197,7 @@ const Ahaarly = (() => {
         ], "drawer");
       }
       case "openDay": {
-        const picked = draft.day ?? (s.chats.find(c => c.id === s.dayChat)?.date || today);
+        const picked = draft.day ?? D.chatFoodDay(s.chats.find(c => c.id === s.dayChat));
         return modal("Open a day", [field("Day", "day", picked, "date"),
           draft.problem && t(draft.problem, "label", "warning"),
           row("end", button("Cancel", ["close"], "text"), button("OK", ["openDay", picked]))]);
@@ -2250,7 +2252,7 @@ const Ahaarly = (() => {
           photoAction("Use second product label", ["sampleSecondLabel"], "photos", "Different product · preview fixture"),
           !data.editor && sheetAction("Scan barcode", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "packaged-food"),
           !data.editor && sheetAction("Select food", !ui.busy ? open("pickFood", {}, true) : null, "saved-food"),
-          !data.editor && sheetAction("Add water", !ui.busy ? open("editDrink", { date: s.chats.find(c => c.id === s.dayChat)?.date || D.today, chat: true }, true) : null, "drink")], "sheet");
+          !data.editor && sheetAction("Add water", !ui.busy ? open("editDrink", { date: D.chatFoodDay(s.chats.find(c => c.id === s.dayChat)), chat: true }, true) : null, "drink")], "sheet");
       }
       case "localLabel": {
         const {food, reason} = D.labelReviewValidation(draft.name, draft.amount);
@@ -2623,11 +2625,11 @@ const Ahaarly = (() => {
         const f = data.food || product;
         const source = data.saved ? "This barcode is already in My Foods." : f.catalog ? "Ahaarly catalog · Version 1" : f.webResult ? "Web result · Check the source and all values before saving." : "";
         const reason = D.packagedReviewReason(f, draft.amount ?? packagedAmount(f),
-          draft.date ?? data.date ?? chat.date ?? today, draft.time ?? "");
+          draft.date ?? data.date ?? D.chatFoodDay(chat), draft.time ?? "");
         return modal("Log packaged food", [
           node("foodHeading", { label: f.name }), f.brand && t(f.brand,"bodyMedium","muted"), allergenLines(allergenReport(s, f, true), f.name), insightAccess(s.settings,f,captureOrigin(f,{saved:data.saved})), source && t(source, "label", "muted"), t("Nutrition per " + portion(f)), t(macros(f), "label", "muted"),
           editAmount("Amount eaten (" + f.unit + ")", draft.amount ?? packagedAmount(f)),
-          field("Food date", "date", draft.date ?? data.date ?? chat.date ?? today, "date"),
+          field("Food date", "date", draft.date ?? data.date ?? D.chatFoodDay(chat), "date"),
           field("Time, optional", "time", draft.time ?? "", "time"),
           field("Meal", "meal", draft.meal ?? "Other", "select", meals),
           !data.saved && toggle("Save to My Foods", draft.add??D.packagedSaveDefault(s.settings), ["formToggle", "add"]),

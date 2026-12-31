@@ -11,7 +11,7 @@ test("CF-04a LK-27 proposal validation and linked timing", () => {
   assert.equal(check({time:"24:00"}).field, "time");
   assert.equal(check({amount:"250,5"}).drink.amount, 250.5);
   assert.equal(check({amount:"100000"}).reason, "");
-  const future = V.drinkProposalValidation(source, {date, time:"03:00"}, new Date(date + "T12:00:00"));
+  const future = V.drinkProposalValidation(source, {date, time:"23:00"}, new Date(date + "T12:00:00"));
   assert.equal(future.field, "time");
   assert.equal(V.drinkProposalValidation({...source,foodEntryId:"food"}, {date:"invalid",time:"invalid"}).drink.date,date);
   assert.equal(source.amount,250);
