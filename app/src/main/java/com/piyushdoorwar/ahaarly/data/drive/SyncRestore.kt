@@ -103,5 +103,6 @@ internal fun decodeSyncLibrary(rows: List<SyncRow>, photos: Map<String, File>): 
         syncJson.decodeFromJsonElement<BackupProfile>(value.getValue("profile"))
     } ?: BackupProfile()
     val prefs = settings["preferences"]?.let { syncJson.decodeFromJsonElement<BackupPreferences>(it) } ?: BackupPreferences()
-    return BackupSnapshot(entries, conversations, messages, foods, actions, usage, profile, prefs, images, drinks)
+    // DC-03b: a restore point can mix rows from before and after days became calendar days; the rule fits both.
+    return BackupSnapshot(entries, conversations, messages, foods, actions, usage, profile, prefs, images, drinks).onCalendarDays()
 }

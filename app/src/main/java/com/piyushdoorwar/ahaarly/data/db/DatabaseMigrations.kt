@@ -10,6 +10,7 @@ internal fun RoomDatabase.Builder<AhaarlyDatabase>.withAppMigrations(context: Co
     usageRouteMigration(context), replyFailureMigration(context), foodEditMigration(context),
     promptVersionMigration(context), syncOutboxMigration(context), myFoodCatalogMigration(context),
     usageCreditsMigration(context), ingredientsMigration(context), foodBasisMigration(context),
+    calendarDayMigration(),
 ).addCallback(syncOutboxCallback(context))
 
 fun conversationMigration(context: Context) = assetMigration(context, 1, 2)

@@ -66,6 +66,18 @@ class SyncRestoreTest {
         assertEquals(setOf("2026-12-11/$hash.jpg","profile/photo.jpg"),latest.images.keys)
         assertEquals(listOf(drink), decodeSyncLibrary(base.rows,mapOf(hash to photo)).drinks)
     }
+    @Test fun DC_03b_a_restore_point_with_old_and_new_rows_files_each_on_its_own_date() {
+        val at = java.time.OffsetDateTime.parse("2026-12-08T01:00:00+05:30").toInstant().toEpochMilli()
+        val old = DrinkEntry("old", "2026-12-07", at, 19_800, "Water", true, 250.0)
+        val new = old.copy(id = "new", date = "2026-12-08")
+        val moved = old.copy(id = "moved")
+        val base = SyncSnapshot(device, 0, 10, listOf(old, moved).map { SyncRow("drink_entry", it.id, 10, drinkSyncRow(it)) })
+        val changes = SyncSegment(device, 1, 11, listOf(new, moved.copy(date = "2026-12-08")).map { SyncRow("drink_entry", it.id, 11, drinkSyncRow(it)) })
+        val head = SyncHead(device, 1, 0, 11, "Phone", "test", "2026-12-11T00:00:00Z")
+        val restored = decodeSyncLibrary(rebuildSyncRows(base, listOf(changes), head), emptyMap()).drinks
+        assertEquals(mapOf("old" to "2026-12-08", "new" to "2026-12-08", "moved" to "2026-12-08"), restored.associate { it.id to it.date })
+        assertEquals(setOf(at), restored.map { it.consumedAt }.toSet())
+    }
     private fun record(id: String, time: Long) = SyncRow("message", id, time, buildJsonObject { put("id", id) })
     @Test fun DS_14_rebuild_preserves_updates_inserts_and_deletes() {
         val base = SyncSnapshot(device, 0, 10, listOf(record("a", 10), record("b", 10)))

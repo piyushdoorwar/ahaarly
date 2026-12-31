@@ -361,7 +361,7 @@ data class LogPhoto(val proposal_id: String, val image_paths: String?)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
     StoredFood::class, ChatActionRow::class, PendingBackupRestore::class,
-    SyncChange::class, SyncClock::class, SyncSetting::class, MyFoodCatalogReceipt::class], version = 13)
+    SyncChange::class, SyncClock::class, SyncSetting::class, MyFoodCatalogReceipt::class], version = 14)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao

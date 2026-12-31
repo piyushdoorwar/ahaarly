@@ -16,6 +16,7 @@ import com.piyushdoorwar.ahaarly.data.db.StoredFood
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
+import com.piyushdoorwar.ahaarly.data.db.onOwnDate
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FilterOutputStream
@@ -61,6 +62,10 @@ internal data class BackupSnapshot(
     val images: Map<String, File>,
     val drinks: List<DrinkEntry> = emptyList(),
 ) {
+    /** DC-03b: entries the old rule filed a day early, each on its own date; running it again changes nothing. */
+    fun onCalendarDays(): BackupSnapshot =
+        copy(entries = entries.map(FoodEntry::onOwnDate), drinks = drinks.map(DrinkEntry::onOwnDate))
+
     /** BK-23: include a logged entry only if the backup would restore it to the log. */
     fun missingLogEntries(foodIds: List<String>, drinkIds: List<String>): Int {
         val backedUpFoods = entries.filter(FoodEntry::isLogged).mapTo(mutableSetOf(), FoodEntry::id)
@@ -83,6 +88,8 @@ internal object BackupMigrations {
 /** BK-02, BK-04: stream the envelope and each image, holding one JSON row at a time. */
 internal object BackupCodec {
     private const val FORMAT = "ahaarly-backup"
+    /** DC-03b: says the entries are filed by calendar day; absent in backups made under the 04:00 rule. */
+    private const val CALENDAR_DAYS = "calendar"
     const val PROFILE_IMAGE = "profile/photo.jpg"
     private const val MAX_PHOTO_BYTES = 8 * 1024 * 1024
     // SEC-17: a backup file is untrusted until I confirm it. Past a limit nothing is restored.
@@ -112,6 +119,7 @@ internal object BackupCodec {
             writer.writeNumberField("version", BackupMigrations.CURRENT)
             writer.writeStringField("exported_at", exportedAt)
             writer.writeStringField("app_version", appVersion)
+            writer.writeStringField("food_day", CALENDAR_DAYS)
             // BK-12: an export's timestamp and app version change independently of backup data.
             writer.flush()
             digestStream?.on(true)
@@ -142,6 +150,7 @@ internal object BackupCodec {
         reader.expect(reader.nextToken(), JsonToken.START_OBJECT)
         val fields = mutableSetOf<String>()
         var version = 0
+        var calendarDays = false
         var entries = emptyList<FoodEntry>()
         var drinks = emptyList<DrinkEntry>()
         var conversations = emptyList<Conversation>()
@@ -164,6 +173,10 @@ internal object BackupCodec {
                     version = reader.intValue
                     BackupMigrations.validate(version)
                 }
+                "food_day" -> {
+                    reader.expect(reader.currentToken(), JsonToken.VALUE_STRING)
+                    calendarDays = reader.valueAsString == CALENDAR_DAYS
+                }
                 "food_entries" -> entries = reader.rows()
                 "drink_entries" -> drinks = reader.rows()
                 "conversations" -> conversations = reader.rows()
@@ -184,6 +197,7 @@ internal object BackupCodec {
         val restoredSettings = if (settings.photoDays in PhotoPolicy.retentionOptions) settings
             else settings.copy(photoDays = PhotoPolicy.DEFAULT_RETENTION_DAYS)
         BackupSnapshot(entries, conversations, messages, foods, actions, usage, profile, restoredSettings, images, drinks)
+            .let { if (calendarDays) it else it.onCalendarDays() }
     }
 
     private inline fun <reified T> JsonGenerator.rows(name: String, rows: List<T>) {

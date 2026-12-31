@@ -40,6 +40,26 @@ class BackupCodecTest {
         ))
     }
 
+    @Test fun `DC-03b a backup from the old rule files late-night rows on their own date and a new one is left alone`() {
+        val at = java.time.OffsetDateTime.parse("2026-12-08T01:00:00+05:30")
+        val meal = FoodEntry("late", "2026-12-07", at.toInstant().toEpochMilli(), at.offset.totalSeconds, "dinner", "Invented wrap", null,
+            1.0, "piece", 190.0, 10.0, 25.0, 6.0, null, "{}", "high", null,
+            proposal_message_id = null, status = "synced", hc_version = 2, created_at = 1, updated_at = 1)
+        val drink = DrinkEntry("late-drink", "2026-12-07", meal.eaten_at, meal.eaten_at_offset, "Water", true, 250.0, "late")
+        val day = meal.copy(id = "day", date = "2026-12-08", eaten_at = meal.eaten_at + 3 * 3_600_000L)
+        val rows = snapshot().copy(entries = listOf(meal, day), drinks = listOf(drink))
+        val current = encode(rows).toString(Charsets.UTF_8)
+        val marker = "\"food_day\":\"calendar\","
+        assertTrue(marker in current)
+        fun read(text: String) = BackupCodec.read(text.byteInputStream(), temporary.newFolder())
+
+        val old = read(current.replace(marker, ""))
+        assertEquals(listOf(meal.copy(date = "2026-12-08"), day), old.entries)
+        assertEquals(listOf(drink.copy(date = "2026-12-08")), old.drinks)
+        assertEquals("written again as a new backup it stays the same", old, read(encode(old).toString(Charsets.UTF_8)))
+        assertEquals("a marked backup is taken as it is", rows.entries, read(current).entries)
+    }
+
     @Test fun `BK-02 round trips saved data and streams photos`() {
         val photo = temporary.newFile("avatar.jpg").apply { writeBytes(ByteArray(32_000) { it.toByte() }) }
         val chatPhoto = temporary.newFile("chat.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
