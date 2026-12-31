@@ -15,11 +15,31 @@ if [[ -z "${JAVA_HOME:-}" && -d "$HOME/.local/share/jdk/jdk-21.0.13.1+2" ]]; the
 fi
 [[ -n "${JAVA_HOME:-}" ]] && export PATH="$JAVA_HOME/bin:$PATH"
 
+# RL-21a: the run has its own memory limit, so if it ever needs more, it fails by itself and leaves the
+# desktop and other programs alone. The key stays in the environment and is never on a command line.
+memory_limit=6G
+if [[ -z "${AHAARLY_PREFLIGHT_SCOPE:-}" ]] && systemd-run --user --scope --quiet true 2>/dev/null; then
+  export AHAARLY_PREFLIGHT_SCOPE=1
+  exec systemd-run --user --scope --quiet -p MemoryMax="$memory_limit" -p MemorySwapMax=1G scripts/release_preflight.sh "$@"
+fi
+# One JVM of 2.5 GB for Gradle and Kotlin together, instead of up to 4 GB for each.
+export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.jvmargs='-Xmx2560m -Dfile.encoding=UTF-8' -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process"
+export MSBUILDDISABLENODEREUSE=1
+
 step() { printf '\n== %s\n' "$*"; }
 fail() { printf '\nPreflight failed: %s\n' "$*" >&2; exit 1; }
 
 # Check the key first so a long run never ends on a missing variable.
 [[ -n "${!key_var:-}" ]] || fail "environment variable $key_var is empty (needed for the CL-05f live check)."
+
+# An idle Gradle daemon keeps gigabytes for hours. A busy one belongs to a running build and is left alone.
+while read -r pid state _; do
+  if [[ "$state" == IDLE ]]; then kill "$pid" 2>/dev/null && echo "Stopped idle Gradle daemon $pid."; fi
+done < <(./gradlew --status 2>/dev/null || true)
+if [[ -r /proc/meminfo ]]; then
+  free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
+  (( free_mb >= 5120 )) || fail "only ${free_mb} MB of memory is free and the checks need about 5 GB; close an emulator, another build or a large app and retry."
+fi
 
 step "1/5 Working tree clean and equal to origin/main"
 git fetch --quiet origin || fail "couldn't fetch origin; check the network and retry."
@@ -52,7 +72,10 @@ python3 scripts/check_label_insights_release.py
 dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
 # ON-04: the release lint model reads the Terms asset; only a release build runs it.
 ./gradlew --no-daemon --console=plain --max-workers=1 :app:mergeSiteReleaseAssets :app:generateSiteReleaseLintVitalReportModel :app:mergePlayReleaseAssets :app:generatePlayReleaseLintVitalReportModel
-./gradlew --no-daemon --console=plain --max-workers=1 testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
+# One at a time, so each gives its memory back before the next (RL-21a).
+for task in testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug; do
+  ./gradlew --no-daemon --console=plain --max-workers=1 "$task"
+done
 schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/11.json
 if [[ ! -s "$schema" ]]; then
   ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache --rerun-tasks :app:kspPlayDebugKotlin
