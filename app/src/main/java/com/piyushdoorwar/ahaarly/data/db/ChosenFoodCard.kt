@@ -17,6 +17,14 @@ import kotlinx.serialization.json.Json
 internal const val CHOSEN_AMOUNT = "chosen_amount"
 internal fun chosenAmountId(entryId: String) = "chosen-amount:$entryId"
 
+/** DH-36, CF-24b: a linked drink switched Off on an unsaved card, kept so it can be switched On again. It leaves with the card. */
+internal const val HYDRATION_OFF = "hydration_off"
+internal fun hydrationOffId(entryId: String) = "hydration-off:$entryId"
+
+/** The drink as it would be if it were On now. */
+internal fun ChatActionRow.switchedOffDrink(): DrinkEntry? =
+    if (type == HYDRATION_OFF) runCatching { Json.decodeFromString<DrinkEntry>(payload) }.getOrNull() else null
+
 private fun ChatActionRow.chosenAmount(): ChosenAmount? =
     if (type == CHOSEN_AMOUNT) runCatching { Json.decodeFromString<ChosenAmount>(payload) }.getOrNull() else null
 

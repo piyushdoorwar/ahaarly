@@ -252,8 +252,12 @@ interface DayDao {
     suspend fun clearStoppedReply(message: String)
     /** CF-22: the card's opening amount and what it shows of it, replaced by each chip or edit. */
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveChosenAmount(row: ChatActionRow)
-    @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'chosen_amount'")
-    suspend fun clearChosenAmount(message: String)
+    /** DH-36: replaced when the food's amount or time changes while its drink is Off. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveHydrationOff(row: ChatActionRow)
+    /** CF-22, CF-24b: what an unsaved card kept for itself leaves with it. */
+    @Query("DELETE FROM chat_action WHERE message_id = :message AND type IN ('chosen_amount', 'hydration_off')")
+    suspend fun clearCardState(message: String)
+    @Query("DELETE FROM chat_action WHERE id IN (:ids)") suspend fun deleteActions(ids: List<String>)
     @Query("UPDATE chat_action SET state = :state WHERE id = :id AND state = :previous")
     suspend fun transitionAction(id: String, previous: String, state: String): Int
 

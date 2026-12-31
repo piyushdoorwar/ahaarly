@@ -301,6 +301,8 @@ fun ProposalCard(
             // MP-73: the line above a Select food card already says "From My Foods".
             if (readWithoutAi && chosen == null) Text("Read without AI", Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            // CF-24b: "From My Foods" above a Select food card already says what the bookmark would.
+            val bookmarks = onSaveFood != null && resolution == null && chosen == null
             // DX-20: a compact list. Without the meal control a line still separates the heading from the items.
             if (rows.isNotEmpty() && !mealControl) HorizontalDivider(color = colors.border)
             rows.forEachIndexed { rowIndex, row ->
@@ -313,7 +315,7 @@ fun ProposalCard(
                     Column(
                         Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
                             onEdit(row)
-                        }.padding(start = AhaarlySpacing.m, end = if (onSaveFood == null || resolution != null) AhaarlySpacing.m else 0.dp,
+                        }.padding(start = AhaarlySpacing.m, end = if (bookmarks) 0.dp else AhaarlySpacing.m,
                             top = AhaarlySpacing.m, bottom = AhaarlySpacing.m),
                         verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
                     ) {
@@ -321,7 +323,7 @@ fun ProposalCard(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                                 // The bookmark at the end already says a food is from My Foods.
-                                if (row.source != "my_food" || onSaveFood == null || resolution != null) FoodSourceIcon(row)
+                                if (row.source != "my_food" || !bookmarks && chosen == null) FoodSourceIcon(row)
                                 Text(row.name, style = MaterialTheme.typography.titleSmall)
                             }
                             Text("${d(row.kcal, "kcal")} kcal", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
@@ -359,12 +361,12 @@ fun ProposalCard(
                         }
                     }
                     // Every row keeps the bookmark's width, so the energy figures stay in one column.
-                    if (onSaveFood != null && resolution == null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    if (bookmarks) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         when {
                             packaged || originals[row.id] != null -> Unit
                             isSaved(row) -> Icon(painterResource(AppIcons.savedFoodDone), "In My Foods", Modifier.size(20.dp), tint = colors.accent)
                             else -> com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton(AppIcons.savedFood, "Save ${row.name} to My Foods",
-                                colors.accent, enabled, glyphSize = 20.dp) { onSaveFood(row) }
+                                colors.accent, enabled, glyphSize = 20.dp) { onSaveFood?.invoke(row) }
                         }
                     }
                 }
@@ -721,7 +723,7 @@ private fun RepeatLine(text: String) {
 }
 
 @Composable
-fun FoodEditor(
+internal fun FoodEditor(
     row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Unit,
     onRemove: (() -> Unit)? = null, creating: Boolean = false,
     packagedReview: Boolean = false,
@@ -729,8 +731,8 @@ fun FoodEditor(
     busy: Boolean = false, canSubmit: Boolean = true, progress: String? = null, saveError: String? = null,
     /** CF-23: the saved food behind a Select food card; null for every other row, and once it was deleted. */
     savedFood: com.piyushdoorwar.ahaarly.core.model.MyFood? = null,
-    /** CF-23: figures typed in an earlier edit of the same card. */
-    typedBefore: Set<String> = emptySet(),
+    /** CF-22, CF-24b: what a Select food card opened with and shows now; its chips are the card's own. */
+    card: ChosenAmount? = null,
 ) {
     val item = remember(row) { row.foodItem() }
     val initialTime = remember(item) { item.eatenAt.atOffset(item.eatenAtOffset).format(clockFormat) }
@@ -740,7 +742,10 @@ fun FoodEditor(
     val openedQuantity = remember(row) { com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity, row.unit) }
     var quantity by rememberSaveable(row) { mutableStateOf(openedQuantity) }
     // CF-16: which amount chip set the quantity; typing a quantity clears it.
-    var chip by rememberSaveable(row) { mutableStateOf<Double?>(1.0) }
+    // CF-24b: on a Select food card it stays null until one is tapped, because the card's own chip is shown.
+    var chip by rememberSaveable(row) { mutableStateOf(if (card == null) 1.0 else null) }
+    val oneQuantity = card?.quantity ?: row.quantity
+    val oneUnit = card?.unit ?: row.unit
     var unit by rememberSaveable(row) { mutableStateOf(row.unit) }
     var meal by rememberSaveable(row) { mutableStateOf(item.mealType) }
     var time by rememberSaveable(row) { mutableStateOf(initialTime) }
@@ -755,7 +760,7 @@ fun FoodEditor(
     val zone = ZoneId.systemDefault()
     // CF-03, CF-16: an untouched quantity is the stored one and a chip's is exact, not the rounded text.
     val currentQuantity = when {
-        chip != null && row.quantity > 0 -> row.quantity * requireNotNull(chip)
+        chip != null && oneQuantity > 0 -> oneQuantity * requireNotNull(chip)
         quantity == openedQuantity && row.quantity > 0 -> row.quantity
         else -> quantity.nonNegative()?.takeIf(TextLimit::validFoodAmount)
     }
@@ -771,7 +776,7 @@ fun FoodEditor(
         (currentQuantity != row.quantity || unit.trim() != row.unit.trim()) && savedFood.portionRatio(currentQuantity, unit.trim()) == null
     fun valuesFor(amount: Double): Map<String, Double> {
         val shown = editedValues(item.allValues(), values, fields)
-        return if (savedFood != null && scale) ChosenAmount.recalculated(savedFood, item.allValues(), shown, typedBefore,
+        return if (savedFood != null && scale) ChosenAmount.recalculated(savedFood, item.allValues(), shown, card?.typed.orEmpty(),
             LoggedAmount(row.quantity, row.unit), LoggedAmount(amount, unit))
         else scaleValues(item.allValues(), shown, item.quantity, amount, scale)
     }
@@ -804,11 +809,15 @@ fun FoodEditor(
                 }
                 if (!creating && row.quantity > 0) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                        val selected = if (card == null) chip else currentQuantity?.let {
+                            card.edited(savedFood, LoggedAmount(row.quantity, row.unit), LoggedAmount(it, unit), emptyMap(), emptySet()).chip
+                        }
                         PlanEdit.scales.forEach { option ->
-                            AhaarlyFilterChip(selected = chip == option, enabled = !busy, onClick = {
-                                // Always from the amount the editor opened with, so taps never compound.
-                                quantity = if (option == 1.0) openedQuantity
-                                    else com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity * option, row.unit)
+                            AhaarlyFilterChip(selected = selected == option, enabled = !busy, onClick = {
+                                // Always from the amount the editor or the card opened with, so taps never compound.
+                                quantity = if (option == 1.0 && card == null) openedQuantity
+                                    else com.piyushdoorwar.ahaarly.core.format.Numbers.editable(oneQuantity * option, oneUnit)
+                                if (card != null) unit = oneUnit
                                 scale = true
                                 chip = option
                             }, label = { ChipLabel(PlanEdit.scaleLabel(option)) })
@@ -886,7 +895,9 @@ fun FoodEditor(
                     }
                     // LT-10: numbers I typed are mine, whatever filled them before.
                     val sourced = if (changed.isEmpty()) edited else edited.copy(basis = "user", catalog_version = null)
-                    if (onReviewSave != null) onReviewSave(sourced, changed) else onSave(sourced)
+                    // CF-24b: figures left alone with scaling off belong to the new amount, so they are mine as well.
+                    val kept = if (card != null && !scale && (newQuantity != row.quantity || unit.trim() != row.unit.trim())) result.keys else emptySet()
+                    if (onReviewSave != null) onReviewSave(sourced, changed + kept) else onSave(sourced)
                 }) { Text(if (busy) progress ?: "Working…" else if (creating) "Add to chat" else "Apply") }
                 TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
             }
@@ -947,7 +958,7 @@ internal fun FluidLine(
     volumeOnFoodLine: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
-    val ml = drink?.volumeMl ?: controls.candidates[food.id] ?: controls.restorable[food.id]
+    val ml = drink?.volumeMl ?: controls.restorable[food.id] ?: controls.candidates[food.id]
     if (ml == null) {
         if (food.id in controls.noAmount) NoAmountNote(food, enabled, controls, modifier)
         return
@@ -1015,15 +1026,17 @@ private fun NoAmountNote(food: FoodEntry, enabled: Boolean, controls: FluidContr
 /** LK-101: how long a discarded proposal can be brought back. Default, the operator can change it. */
 internal const val DISCARD_UNDO_MS = 5_000L
 internal const val DISCARDED_LINE = "Estimate discarded"
+/** CF-24b: a food picked with Select food is not an estimate. */
+internal const val FOOD_DISCARDED_LINE = "Food discarded"
 
 /** LK-101: the proposal card's place while its discard waits; Undo brings the card back. */
 @Composable
-internal fun DiscardedLine(onUndo: () -> Unit) {
+internal fun DiscardedLine(onUndo: () -> Unit, line: String = DISCARDED_LINE) {
     val colors = LocalAhaarlyColors.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {
         liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
     }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-        Text(DISCARDED_LINE, Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        Text(line, Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)
             .semantics { contentDescription = "Undo discard" }) { Text("Undo") }
     }

@@ -70,6 +70,30 @@ class ChosenFoodCardUiTest {
         assertEquals("Count in hydration, 500 millilitres, on", fluidSwitchDescription(500.0, true))
     }
 
+    @Test fun `CF-24b the card has no bookmark and its discard names a food, not an estimate`() {
+        val card = source("ProposalUi.kt").substringAfter("fun ProposalCard(").substringBefore("data class ChosenCardControls(")
+        assertTrue("val bookmarks = onSaveFood != null && resolution == null && chosen == null" in card)
+        assertTrue("if (bookmarks) Box(Modifier.size(48.dp)" in card)
+        assertEquals("Food discarded", FOOD_DISCARDED_LINE)
+        assertTrue("if (message.isSelectFoodReply()) FOOD_DISCARDED_LINE else DISCARDED_LINE" in source("DayScreen.kt"))
+    }
+
+    @Test fun `CF-24b the row editor takes its chips from the card, and keeps CF-16 elsewhere`() {
+        val editor = source("ProposalUi.kt").substringAfter("internal fun FoodEditor(").substringBefore("internal fun foodEntryEditReason(")
+        assertTrue("val selected = if (card == null) chip else" in editor && "if (card != null) unit = oneUnit" in editor)
+        assertTrue("val oneQuantity = card?.quantity ?: row.quantity" in editor)
+        assertTrue("figures left alone with scaling off are kept as mine", "changed + kept" in editor)
+    }
+
+    @Test fun `CF-24b DH-35a the Off choice is read from storage, not from the screen`() {
+        val screen = source("DayScreen.kt")
+        assertTrue("content.actions.mapNotNull { it.switchedOffDrink() }" in screen)
+        assertTrue("switchedOff = row.id in offFluids" in screen)
+        assertFalse("offDrinks" in screen)
+        assertTrue("the volume it had comes before the saved food's own",
+            "drink?.volumeMl ?: controls.restorable[food.id] ?: controls.candidates[food.id]" in source("ProposalUi.kt"))
+    }
+
     @Test fun `CF-22 CF-24 the card repeats neither the amount nor the food's name, and has no summary of one item`() {
         val card = source("ProposalUi.kt").substringAfter("private fun ChosenFoodReview(").substringBefore("fun ReviewSheet(")
         assertTrue("PlanEdit.scales.forEach" in card && "AllergenLines(report" in card && "AllergenDishNote()" in card)

@@ -55,10 +55,10 @@ import com.piyushdoorwar.ahaarly.data.db.isDrinkTurnReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalProposalReply
 import com.piyushdoorwar.ahaarly.data.db.isSelectFoodReply
 import com.piyushdoorwar.ahaarly.data.db.CHOSEN_AMOUNT
+import com.piyushdoorwar.ahaarly.data.db.HYDRATION_OFF
+import com.piyushdoorwar.ahaarly.data.db.switchedOffDrink
 import com.piyushdoorwar.ahaarly.data.db.chosenAmount
 import com.piyushdoorwar.ahaarly.data.db.chosenAmountId
-import com.piyushdoorwar.ahaarly.core.chat.ChosenAmount
-import com.piyushdoorwar.ahaarly.core.chat.LoggedAmount
 import com.piyushdoorwar.ahaarly.data.db.localDoneLine
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.isLocalHelp
@@ -371,14 +371,10 @@ fun DayScreen(
         entries.filter { it.status == "proposed" && it.edit_snapshot == null && it.proposal_message_id in cards }.associateBy(FoodEntry::id)
     }
     fun savedFoodOf(row: FoodEntry): MyFood? = savedFoods.firstOrNull { it.id == row.my_food_id }?.food?.takeIf { it.issues().isEmpty() }
-    // DH-36: a switched-off drink with the row it was switched off at, so it comes back at the amount now on the card (CF-22).
-    var offDrinks by remember(chat.id) { mutableStateOf(emptyMap<String, Pair<FoodEntry, Double>>()) }
-    val offFluids = remember(offDrinks, selectFoodRows, savedFoods) {
-        offDrinks.mapValues { (id, off) ->
-            val (then, ml) = off
-            val now = selectFoodRows[id] ?: return@mapValues ml
-            ChosenAmount.drinkMl(savedFoodOf(now), ml, LoggedAmount(then.quantity, then.unit), LoggedAmount(now.quantity, now.unit)) ?: ml
-        }
+    // DH-36, CF-24b: the drinks switched off on unsaved cards, stored with the card and kept at its amount.
+    val offFluids = remember(content.actions, content.chatId, chat.id) {
+        if (content.chatId != chat.id) emptyMap() else content.actions.mapNotNull { it.switchedOffDrink() }
+            .mapNotNull { drink -> drink.foodEntryId?.let { it to drink.volumeMl } }.toMap()
     }
     var addingAmount by remember(chat.id) { mutableStateOf<FoodEntry?>(null) }
     // DH-35a: the on-device fluid test; a food switched Off in this review (offFluids) never shows the note.
@@ -393,13 +389,8 @@ fun DayScreen(
     val fluidControls = FluidControls(fluidCandidates, offFluids, fluidCandidates.keys - rememberOff,
         noAmount = noAmount, onAddAmount = { addingAmount = it },
         onSet = { food, drink, on ->
-            if (drink != null && !on) {
-                offDrinks = offDrinks + (food.id to (food to drink.volumeMl))
-                vm.removeDrink(drink, {}, {})
-            } else if (drink == null && on) (fluidCandidates[food.id] ?: offFluids[food.id])?.let {
-                offDrinks = offDrinks - food.id
-                vm.addFluid(food, it)
-            }
+            if (drink != null && !on) vm.removeDrink(drink, {}, {})
+            else if (drink == null && on) (offFluids[food.id] ?: fluidCandidates[food.id])?.let { vm.addFluid(food, it) }
         }, onRemember = { id, on -> rememberOff = if (on) rememberOff - id else rememberOff + id })
     fun rememberChosenFluids(rows: List<FoodEntry>, drinks: List<DrinkEntry>) {
         val ids = rows.filter { row -> row.id in fluidCandidates && row.id !in rememberOff && drinks.any { it.foodEntryId == row.id } }
@@ -437,13 +428,6 @@ fun DayScreen(
     val history by remember(starterDay) { vm.starterHistory(starterDay) }.collectAsStateWithLifecycle(initialValue = null)
     val quickExamples = remember(savedFoods, glassMl, bottleMl, history, starterNow) {
         history?.let { QuickEntry.examples(savedFoods.filter { it.food.issues().isEmpty() },
-    // DC-03a: at 04:00 the new default chat waits for whatever is open over this one.
-    val surfaceOpen = !followUpsEnabled && !action.busy || addingAmount != null || addingWater || choosingFood || labelPhoto ||
-        correctingDrink != null || webContributionReview || reporting != null
-    androidx.compose.runtime.DisposableEffect(surfaceOpen) {
-        vm.surfaceOpen = surfaceOpen
-        onDispose { vm.surfaceOpen = false }
-    }
             glassMl, bottleMl, it, starterNow, hasKey = true) }.orEmpty()
     }
     if (showQuickNotice) AskDialog(onDismissRequest = onQuickNoticeSeen,
@@ -453,6 +437,13 @@ fun DayScreen(
         dismissButton = { TextButton(onClick = onQuickNoticeSeen) { Text("Got it") } })
     val followUpsEnabled = !action.busy && reviewing == null && editing == null && editingDrink == null &&
         editingEquivalent == null && editingCardFood == null && packagedDetails == null && packagedComparison == null && !barcodeOpen
+    // DC-03a: at 04:00 the new default chat waits for whatever is open over this one.
+    val surfaceOpen = !followUpsEnabled && !action.busy || addingAmount != null || addingWater || choosingFood || labelPhoto ||
+        correctingDrink != null || webContributionReview || reporting != null
+    androidx.compose.runtime.DisposableEffect(surfaceOpen) {
+        vm.surfaceOpen = surfaceOpen
+        onDispose { vm.surfaceOpen = false }
+    }
     val changeFromCard: (List<String>, String?) -> Unit = { ids, name ->
         vm.changeFromCard(ids, name); composerFocus.requestFocus(); keyboard?.show()
     }
@@ -641,7 +632,7 @@ fun DayScreen(
                             else MealPhoto.sourcePhoto(mealTurns, index) { vm.photos.file(it).isFile }?.let(vm.photos::file)
                         }
                         val receipts = messageActions.filter {
-                            it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, CHOSEN_AMOUNT, PACKAGED_SAVE, PACKAGED_SHARE,
+                            it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, CHOSEN_AMOUNT, HYDRATION_OFF, PACKAGED_SAVE, PACKAGED_SHARE,
                                 MEAL_PLAN, PLAN_MEAL_REQUEST, PLAN_MEAL_RESPONSE, PLAN_NUDGE) &&
                                 !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                         }
@@ -837,7 +828,8 @@ fun DayScreen(
                                         val proposalSummary = presentation.foods.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
                                         if (presentation.hasProposal) {
                                             MessageWithActions(message.created_at, proposalSummary.takeIf { active }, showTime = false, onReport = reportAction.takeIf { active }) {
-                                                if (pendingDiscard == message.id) DiscardedLine(onUndo = { pendingDiscard = null })
+                                                if (pendingDiscard == message.id) DiscardedLine(onUndo = { pendingDiscard = null },
+                                                    line = if (message.isSelectFoodReply()) FOOD_DISCARDED_LINE else DISCARDED_LINE)
                                                 else ProposalCard(
                                                     logged = if (active) loggedOnProposedDays else emptyList(),
                                                     rows = presentation.foods, enabled = active && !action.busy && resolution(message) == null &&
@@ -1128,8 +1120,8 @@ fun DayScreen(
             } },
             packagedReview = content.actions.any { it.id == packagedSaveId(row.id) },
             savedFood = row.takeIf { it.id in selectFoodRows }?.let(::savedFoodOf),
-            typedBefore = row.takeIf { it.id in selectFoodRows }
-                ?.chosenAmount(content.actions.firstOrNull { it.id == chosenAmountId(row.id) })?.typed.orEmpty(),
+            card = row.takeIf { it.id in selectFoodRows }
+                ?.chosenAmount(content.actions.firstOrNull { it.id == chosenAmountId(row.id) }),
             onReviewSave = { edited, changed -> submitProposalEdit(ProposalEditOperation.APPLY) { saved, failed ->
                 vm.edit(row, edited, changed, saved, failed)
             } },

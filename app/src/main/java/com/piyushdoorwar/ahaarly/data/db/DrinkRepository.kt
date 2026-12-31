@@ -246,11 +246,13 @@ class DrinkRepository internal constructor(
             val day = database.dayDao()
             val message = requireSelectFood(original)
             val linked = openLinked(original)
-            val next = original.chosenAmount(day.action(chosenAmountId(original.id))).withDrink(linked?.volumeMl).at(scale)
+            val off = if (linked == null) switchedOff(original) else null
+            val next = original.chosenAmount(day.action(chosenAmountId(original.id))).withDrink((linked ?: off)?.volumeMl).at(scale)
             day.updateEntries(listOf(original.withAmount(next, now)))
             val volume = next.shownDrinkMl
             if (linked != null && volume != null && volume != linked.volumeMl)
                 dao.update(linked.copy(volumeMl = volume, syncVersion = linked.syncVersion + 1))
+            if (off != null && volume != null) saveSwitchedOff(off.copy(volumeMl = volume))
             day.saveChosenAmount(ChatActionRow(chosenAmountId(original.id), message, CHOSEN_AMOUNT,
                 Json.encodeToString(next)))
         }
@@ -267,13 +269,16 @@ class DrinkRepository internal constructor(
             val message = requireSelectFood(original)
             check(updated.id == original.id && updated.status == "proposed" && updated.proposal_message_id == message)
             val linked = openLinked(original)
-            val revised = linked?.withFoodEdit(original, updated)?.let { drink ->
-                ChosenAmount.drinkMl(food, linked.volumeMl, LoggedAmount(original.quantity, original.unit),
+            val off = if (linked == null) switchedOff(original) else null
+            val drinkNow = linked ?: off
+            val revised = drinkNow?.withFoodEdit(original, updated)?.let { drink ->
+                ChosenAmount.drinkMl(food, drinkNow.volumeMl, LoggedAmount(original.quantity, original.unit),
                     LoggedAmount(updated.quantity, updated.unit))?.let { drink.copy(volumeMl = it) } ?: drink
             }
-            if (revised != null && revised != linked) dao.update(revised.copy(syncVersion = linked.syncVersion + 1))
+            if (linked != null && revised != null && revised != linked) dao.update(revised.copy(syncVersion = linked.syncVersion + 1))
+            if (off != null && revised != null) saveSwitchedOff(revised)
             if (updated.copy(updated_at = original.updated_at) != original) {
-                val next = original.chosenAmount(day.action(chosenAmountId(original.id))).withDrink(linked?.volumeMl)
+                val next = original.chosenAmount(day.action(chosenAmountId(original.id))).withDrink(drinkNow?.volumeMl)
                     .edited(food, LoggedAmount(original.quantity, original.unit), LoggedAmount(updated.quantity, updated.unit),
                         updated.foodItem().allValues(), typed)
                     .withDrink(revised?.volumeMl)
@@ -294,6 +299,16 @@ class DrinkRepository internal constructor(
         if (it.status != DRINK_PROPOSED || it.proposalMessageId != original.proposal_message_id) throw StaleProposalEdit()
     }
 
+    /** DH-36: the drink this unsaved food would have again if its switch were turned On. */
+    private suspend fun switchedOff(food: FoodEntry): DrinkEntry? =
+        database.dayDao().action(hydrationOffId(food.id))?.switchedOffDrink()
+
+    private suspend fun saveSwitchedOff(drink: DrinkEntry) {
+        val food = drink.foodEntryId ?: return
+        val message = drink.proposalMessageId ?: return
+        database.dayDao().saveHydrationOff(ChatActionRow(hydrationOffId(food), message, HYDRATION_OFF, Json.encodeToString(drink)))
+    }
+
     private suspend fun editOneProposalFood(original: FoodEntry, updated: FoodEntry?, commitFood: suspend () -> Unit) {
         val day = database.dayDao()
         requireCurrentProposal(original, day.entry(original.id), original.proposal_message_id?.let { day.message(it) })
@@ -304,8 +319,9 @@ class DrinkRepository internal constructor(
             val revised = linked?.withFoodEdit(original, updated)
             if (linked != null && revised != null && revised != linked)
                 dao.update(editedDrink(linked, revised, false))
+            if (linked == null) switchedOff(original)?.let { saveSwitchedOff(it.withFoodEdit(original, updated)) }
         } else {
-            original.proposal_message_id?.let { day.clearChosenAmount(it) }
+            day.deleteActions(listOf(chosenAmountId(original.id), hydrationOffId(original.id)))
             if (linked != null) dao.delete(linked.id)
         }
         commitFood()
@@ -335,7 +351,9 @@ class DrinkRepository internal constructor(
             val current = day.entry(food.id)
             if (current == null || current != food || current.status != "proposed" || dao.linked(food.id) != null ||
                 food.proposal_message_id == null || day.message(food.proposal_message_id) == null) throw StaleProposalEdit()
-            require(validDrinkMl(volumeMl))
+            // CF-24: a switched-off volume that a chip took out of range comes back as it is, so the card can say so.
+            require(validDrinkMl(volumeMl) || volumeMl == switchedOff(food)?.volumeMl)
+            day.deleteActions(listOf(hydrationOffId(food.id)))
             dao.insert(DrinkEntry(com.piyushdoorwar.ahaarly.core.model.RecordIds.new(), food.date, food.eaten_at,
                 food.eaten_at_offset, food.name, false, volumeMl, food.id, food.proposal_message_id, DRINK_PROPOSED))
         }
@@ -345,6 +363,8 @@ class DrinkRepository internal constructor(
         database.withTransaction {
             requireCurrentProposal(row, dao.entry(row.id), row.proposalMessageId?.let { database.dayDao().message(it) })
             dao.delete(row.id)
+            // CF-24b: the card keeps the Off choice and its volume, also after a restart and in a backup.
+            saveSwitchedOff(row)
         }
     }
 

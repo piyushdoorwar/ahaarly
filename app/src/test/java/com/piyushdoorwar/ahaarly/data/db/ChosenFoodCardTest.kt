@@ -267,6 +267,70 @@ class ChosenFoodCardTest {
         assertEquals(250.0, requireNotNull(db.drinkDao().linked(row.id)).volumeMl, 0.0)
     }
 
+    private suspend fun off(row: FoodEntry) = dao.action(hydrationOffId(row.id))?.switchedOffDrink()
+
+    @Test fun `CF-24b DH-36 hydration switched Off keeps its volume at the card's amount, also after a restart, and comes back On`() = runBlocking {
+        val row = choose(milk)
+        drinks.removeProposalDrink(requireNotNull(db.drinkDao().linked(row.id)))
+        assertEquals(250.0, off(row)?.volumeMl)
+        scale(row, 2.0)
+        reopen()
+        assertEquals(500.0, off(row)?.volumeMl)
+        edit(row, milk.food) { it.eaten(milk.food, 300.0, "ml") }
+        assertEquals(300.0, off(row)?.volumeMl)
+        assertNull("nothing is linked, so Save writes no drink", db.drinkDao().linked(row.id))
+        drinks.addProposalFluid(current(row), requireNotNull(off(row)).volumeMl)
+        assertNull(off(row))
+        assertEquals(300.0, requireNotNull(db.drinkDao().linked(row.id)).volumeMl, 0.0)
+        assertEquals(500.0, scale(row, 2.0).let { requireNotNull(db.drinkDao().linked(row.id)).volumeMl }, 0.0)
+    }
+
+    @Test fun `CF-24b a volume I set is the one that is kept Off, and it leaves with the saved card`() = runBlocking {
+        val row = choose(milk)
+        val drink = requireNotNull(db.drinkDao().linked(row.id))
+        drinks.updateProposalDrink(drink, drink.copy(volumeMl = 200.0))
+        drinks.removeProposalDrink(requireNotNull(db.drinkDao().linked(row.id)))
+        scale(row, 1.5)
+        assertEquals(300.0, off(row)?.volumeMl)
+        assertTrue(sync().approve(listOf(current(row)), emptyList(), zone, { false }))
+        assertNull(off(row))
+        assertEquals(1 to 0, health.writes to health.drinkWrites)
+    }
+
+    @Test fun `CF-24b BK-05 the Off choice comes back with a backup`() = runBlocking {
+        val row = choose(milk)
+        drinks.removeProposalDrink(requireNotNull(db.drinkDao().linked(row.id)))
+        val snapshot = BackupSnapshot(listOf(current(row)), listOf(requireNotNull(dao.conversation("chat"))), dao.messages("chat"), emptyList(),
+            dao.actionsForMessage(requireNotNull(row.proposal_message_id)), emptyList(), BackupProfile("Fixture"), BackupPreferences(), emptyMap())
+        val bytes = ByteArrayOutputStream().also { BackupCodec.write(it, snapshot, "2026-12-10T00:00:00Z", "test") }.toByteArray()
+        val restored = BackupCodec.read(bytes.inputStream(), temporary.newFolder()).actions.mapNotNull { it.switchedOffDrink() }.single()
+        assertEquals(row.id to 250.0, restored.foodEntryId to restored.volumeMl)
+    }
+
+    @Test fun `CF-24b DH-36 on every other card Off is kept as well, follows an edit and leaves with its food`() = runBlocking {
+        val copy = choose(milk)
+        val typed = chat().saveChosenFood("chat", today, copy.copy(id = "typed", source = "manual", my_food_id = null, proposal_message_id = null),
+            settings, lunchtime)
+        drinks.addProposalFluid(typed, 250.0)
+        drinks.removeProposalDrink(requireNotNull(db.drinkDao().linked("typed")))
+        reopen()
+        val now = current(typed)
+        val less = now.copy(quantity = 200.0)
+        drinks.editProposalFood(now, less) { dao.updateEntries(listOf(less)) }
+        assertEquals(200.0, off(typed)?.volumeMl)
+        assertNull(off(copy))
+        drinks.editProposalFood(current(typed), null) { dao.removeProposalItem("typed") }
+        assertNull(off(typed))
+    }
+
+    @Test fun `CF-24b figures left with scaling off belong to the new amount and later chips scale from them`() = runBlocking {
+        val row = choose()
+        edit(row, dal.food, dal.food.nutrients.keys) { it.copy(quantity = 2.0) }
+        assertEquals(2.0 to 162.75, shownScale(row) to current(row).kcal)
+        assertEquals(81.375, scale(row, 1.0).kcal, 0.0)
+        assertEquals(4.5, scale(row, 1.0).protein_g, 0.0)
+    }
+
     @Test fun `CF-23 CF-24 a deleted saved food leaves the card able to scale and save`() = runBlocking {
         val row = choose()
         MyFoodRepository(db).delete("dal")
