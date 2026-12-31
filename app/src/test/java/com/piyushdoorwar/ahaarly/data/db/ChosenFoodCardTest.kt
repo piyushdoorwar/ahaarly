@@ -79,7 +79,14 @@ class ChosenFoodCardTest {
 
     private suspend fun current(row: FoodEntry) = requireNotNull(dao.entry(row.id))
     private suspend fun scale(row: FoodEntry, to: Double): FoodEntry { drinks.setChosenScale(current(row), to, 9); return current(row) }
-    private suspend fun shownScale(row: FoodEntry) = current(row).chosenAmount(dao.action(chosenAmountId(row.id))).scale
+    private suspend fun shownScale(row: FoodEntry) = current(row).chosenAmount(dao.action(chosenAmountId(row.id))).chip
+    private suspend fun edit(row: FoodEntry, food: MyFood?, typed: Set<String> = emptySet(), change: (FoodEntry) -> FoodEntry): FoodEntry {
+        val now = current(row)
+        drinks.editChosenFood(now, change(now), typed, food, 9)
+        return current(row)
+    }
+    private fun FoodEntry.eaten(food: MyFood, quantity: Double, unit: String): FoodEntry =
+        withAmount(com.piyushdoorwar.ahaarly.core.chat.ChosenAmount(quantity, requireNotNull(food.scale(quantity, unit)), unit = unit), 9)
     private suspend fun logged(quantity: Double, unit: String, day: LocalDate, status: String, id: String, food: String = "dal") =
         dao.insertEntries(listOf(requireNotNull(savedFoodEntry(dal.food, food, day, 1.0, "cup", com.piyushdoorwar.ahaarly.core.model.MealType.LUNCH,
             java.time.LocalTime.NOON, lunchtime)).copy(id = id, quantity = quantity, unit = unit, status = status)))
@@ -131,7 +138,7 @@ class ChosenFoodCardTest {
         val row = choose()
         scale(row, 2.0)
         reopen()
-        assertEquals(2.0, shownScale(row), 0.0)
+        assertEquals(2.0, shownScale(row))
         assertEquals(2.0, current(row).quantity, 0.0)
         val half = scale(row, 0.5)
         assertEquals(0.5, half.quantity, 0.0)
@@ -152,6 +159,19 @@ class ChosenFoodCardTest {
         assertEquals(dal.food.nutrients, amount.values)
     }
 
+    @Test fun `CF-22 BK-05 the opening amount comes back with a backup when only a row edit was made`() = runBlocking {
+        val row = choose()
+        edit(row, dal.food) { it.eaten(dal.food, 100.0, "g") }
+        val snapshot = BackupSnapshot(listOf(current(row)), listOf(requireNotNull(dao.conversation("chat"))), dao.messages("chat"), emptyList(),
+            dao.actionsForMessage(requireNotNull(row.proposal_message_id)), emptyList(), BackupProfile("Fixture"), BackupPreferences(), emptyMap())
+        val bytes = ByteArrayOutputStream().also { BackupCodec.write(it, snapshot, "2026-12-10T00:00:00Z", "test") }.toByteArray()
+        val restored = BackupCodec.read(bytes.inputStream(), temporary.newFolder())
+        val amount = restored.entries.single().chosenAmount(restored.actions.single())
+        assertNull(amount.chip)
+        assertEquals(1.0 to "cup", amount.quantity to amount.unit)
+        assertEquals(dal.food.nutrients, amount.values)
+    }
+
     @Test fun `CF-22 a linked drink changes with the chip and never compounds`() = runBlocking {
         val row = choose(milk)
         suspend fun volume() = requireNotNull(db.drinkDao().linked(row.id)).volumeMl
@@ -166,25 +186,85 @@ class ChosenFoodCardTest {
         assertEquals(1, health.drinkWrites)
     }
 
-    @Test fun `CF-22 an applied edit becomes the new 1x`() = runBlocking {
+    @Test fun `CF-22 a meal, date, time or name edit at 2x stays 2x, and 1x is still the opening amount after a restart`() = runBlocking {
         val row = choose()
-        val doubled = scale(row, 2.0)
-        val edited = doubled.copy(quantity = 3.0, kcal = 488.25, protein_g = 27.0, carbs_g = 60.0, nutrients = "{\"sodium\":930.0}")
-        drinks.editChosenFood(doubled, edited, emptySet(), dal.food, 9)
-        assertEquals(1.0, shownScale(row), 0.0)
-        assertNull(dao.action(chosenAmountId(row.id)))
-        assertEquals(6.0, scale(row, 2.0).quantity, 0.0)
-        assertEquals(1.5, scale(row, 0.5).quantity, 0.0)
+        scale(row, 2.0)
+        val edited = edit(row, dal.food) { it.copy(meal_type = "dinner", name = "Invented dal fry", eaten_at = it.eaten_at - 3_600_000) }
+        assertEquals(2.0, shownScale(row))
+        assertEquals(2.0 to "cup", edited.quantity to edited.unit)
+        assertEquals(325.5, edited.kcal, 0.0)
+        reopen()
+        assertEquals(2.0, shownScale(row))
+        val one = scale(row, 1.0)
+        assertEquals(1.0 to "dinner", one.quantity to one.meal_type)
+        assertEquals(dal.food.nutrients, one.foodItem().allValues())
     }
 
-    @Test fun `CF-22 CF-23 the drink follows an edit in another unit, and typed figures are remembered`() = runBlocking {
+    @Test fun `CF-22 a typed amount selects its chip or none, and chips stay multiples of the opening amount in its unit`() = runBlocking {
+        val row = choose()
+        // The first change of the card is a row edit.
+        edit(row, dal.food) { it.eaten(dal.food, 3.0, "cup") }
+        assertNull(shownScale(row))
+        reopen()
+        assertNull(shownScale(row))
+        assertEquals(2.0, scale(row, 2.0).quantity, 0.0)
+        edit(row, dal.food) { it.eaten(dal.food, 0.5, "cup") }
+        assertEquals(0.5, shownScale(row))
+        edit(row, dal.food) { it.eaten(dal.food, 100.0, "g") }
+        assertNull(shownScale(row))
+        val back = scale(row, 1.0)
+        assertEquals(1.0 to "cup", back.quantity to back.unit)
+        assertEquals(dal.food.nutrients, back.foodItem().allValues())
+        edit(row, dal.food) { it.eaten(dal.food, 170.0, "g") }
+        assertEquals("170 g of 1 cup = 85 g is 2x", 2.0, shownScale(row))
+    }
+
+    @Test fun `CF-22 CF-03 a typed nutrient keeps its figure at the current amount and scales with later chips`() = runBlocking {
+        val row = choose()
+        scale(row, 2.0)
+        assertEquals(300.0, edit(row, dal.food, setOf("kcal")) { it.copy(kcal = 300.0) }.kcal, 0.0)
+        assertEquals(2.0, shownScale(row))
+        val half = scale(row, 0.5)
+        assertEquals(75.0, half.kcal, 0.0)
+        assertEquals(4.5, half.protein_g, 0.0)
+        assertEquals(setOf("kcal"), half.chosenAmount(dao.action(chosenAmountId(row.id))).typed)
+    }
+
+    @Test fun `CF-22 a card changed before its opening amount was kept uses the amount it shows`() = runBlocking {
+        val row = choose()
+        val message = requireNotNull(row.proposal_message_id)
+        val values = dal.food.nutrients.entries.joinToString(",") { "\"${it.key}\":${it.value}" }
+        dao.saveChosenAmount(ChatActionRow(chosenAmountId(row.id), message, CHOSEN_AMOUNT, "{\"quantity\":1.0,\"values\":{$values},\"typed\":[\"kcal\"]}"))
+        assertEquals(1.0, shownScale(row))
+        edit(row, dal.food) { it.eaten(dal.food, 170.0, "g") }
+        val back = scale(row, 1.0)
+        assertEquals(1.0 to "cup", back.quantity to back.unit)
+        assertEquals(162.75, back.kcal, 0.0)
+    }
+
+    @Test fun `CF-22 CF-23 the drink follows an edit in another unit and returns with the opening amount`() = runBlocking {
         val latte = FoodReference("latte", milk.food.copy(name = "Invented latte", portion = 1.0, unit = "cup", equivalent_amount = 200.0, equivalent_unit = "ml"))
         val row = choose(latte)
-        drinks.editChosenFood(row, row.copy(quantity = 400.0, unit = "ml", kcal = 333.0), setOf("kcal"), latte.food, 9)
-        assertEquals(400.0, requireNotNull(db.drinkDao().linked(row.id)).volumeMl, 0.0)
-        scale(row, 2.0)
-        assertEquals(666.0, current(row).kcal, 0.0)
-        assertEquals(setOf("kcal"), current(row).chosenAmount(dao.action(chosenAmountId(row.id))).typed)
+        suspend fun volume() = requireNotNull(db.drinkDao().linked(row.id)).volumeMl
+        edit(row, latte.food, setOf("kcal")) { it.eaten(latte.food, 300.0, "ml").copy(kcal = 333.0) }
+        assertEquals(300.0, volume(), 0.0)
+        assertEquals(1.5, shownScale(row))
+        val doubled = scale(row, 2.0)
+        assertEquals(2.0 to "cup", doubled.quantity to doubled.unit)
+        assertEquals(444.0, doubled.kcal, 0.0)
+        assertEquals(400.0, volume(), 0.0)
+        assertEquals(setOf("kcal"), doubled.chosenAmount(dao.action(chosenAmountId(row.id))).typed)
+    }
+
+    @Test fun `CF-22 CF-23 with the saved food deleted a unit that cannot be compared selects no chip and 1x comes back whole`() = runBlocking {
+        val row = choose(milk)
+        MyFoodRepository(db).delete("milk")
+        edit(row, null) { it.copy(quantity = 2.0, unit = "glass") }
+        assertNull(shownScale(row))
+        val one = scale(row, 1.0)
+        assertEquals(250.0 to "ml", one.quantity to one.unit)
+        assertEquals(milk.food.nutrients, one.foodItem().allValues())
+        assertEquals(250.0, requireNotNull(db.drinkDao().linked(row.id)).volumeMl, 0.0)
     }
 
     @Test fun `CF-23 CF-24 a deleted saved food leaves the card able to scale and save`() = runBlocking {

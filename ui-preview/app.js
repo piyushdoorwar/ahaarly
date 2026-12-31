@@ -1002,6 +1002,7 @@ function block(d) {
       button.setAttribute("role", "switch");
       button.setAttribute("aria-checked", Boolean(d.checked));
       if (d.pending) { button.disabled = true; button.setAttribute("aria-busy", "true"); }
+      if (d.accessibleLabel) button.setAttribute("aria-label", d.accessibleLabel);
       // DH-36: a row whose text opens the volume keeps the switch as its own target.
       if (d.edit) {
         button.className = "switch-only";
@@ -3737,9 +3738,7 @@ function dispatch(action) {
       } else if (chosen) {
         delete changed.scale;
         const typed = V.nutrients.map(([key]) => key).filter(key => key in draft && Number(draft[key]) !== Number(old[key]));
-        const next = V.applyChosenEdit(card, changed, saved, typed);
-        if (next !== card) delete card.oneX;
-        Object.assign(card, next); close();
+        Object.assign(card, V.applyChosenEdit(card, changed, saved, typed)); close();
       } else { rows[index] = changed; close(); }
       break;
     }

@@ -61,6 +61,15 @@ class ChosenFoodCardUiTest {
         assertTrue("SavedServingIssue.DETAILS.message" in picker && "ReasonLine(problem" in picker)
     }
 
+    @Test fun `CF-24 only the Select food card shortens the hydration line, and TalkBack still reads the volume`() {
+        val ui = source("ProposalUi.kt")
+        val line = ui.substringAfter("internal fun FluidLine(").substringBefore("private fun NoAmountNote(")
+        assertEquals("the card alone asks for it", 1, Regex("volumeOnFoodLine = chosen != null").findAll(ui).count())
+        assertTrue("FluidLine(row, drinks.firstOrNull { it.foodEntryId == row.id }, !saving, fluid, onEditDrink)" in ui)
+        assertTrue("volumeOnFoodLine: Boolean = false" in line && "\"Counts in hydration, \${d(ml, \"mL\")} millilitres\"" in line)
+        assertEquals("Count in hydration, 500 millilitres, on", fluidSwitchDescription(500.0, true))
+    }
+
     @Test fun `CF-22 CF-24 the card repeats neither the amount nor the food's name, and has no summary of one item`() {
         val card = source("ProposalUi.kt").substringAfter("private fun ChosenFoodReview(").substringBefore("fun ReviewSheet(")
         assertTrue("PlanEdit.scales.forEach" in card && "AllergenLines(report" in card && "AllergenDishNote()" in card)

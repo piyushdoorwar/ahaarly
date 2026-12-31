@@ -1043,20 +1043,36 @@ const PreviewDemo = (() => {
     const food = proposal?.foods?.length === 1 ? proposal.foods[0] : null;
     return Boolean(food && !food.before && food.source === "my_food" && !proposal.copiedFrom && localDoneLine(message) === "From My Foods");
   }
-  // CF-22: 1x is what the card opened with, or the last applied edit. It lives with the card, so a chip never compounds.
-  const chosenBase = proposal => proposal.oneX || { amount: Number(proposal.foods[0].amount), values: nutrientValues(proposal.foods[0]), scale: 1 };
-  const chosenScale = proposal => chosenBase(proposal).scale;
+  // CF-22: 1x is always what the card opened with; scale is how many times that it shows now. It lives with the card, so
+  // a chip never compounds. A card stored without its opening amount opened with what it shows.
+  const chosenBase = proposal => ({ unit: value(proposal.foods[0].unit), ...(proposal.oneX || { amount: Number(proposal.foods[0].amount), values: nutrientValues(proposal.foods[0]), scale: 1 }) });
+  const sameUnit = (a, b) => value(a).toLowerCase() === value(b).toLowerCase();
+  const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+  // The selected chip, or null when the amount on the card equals none of them.
+  function chosenScale(proposal) {
+    const base = chosenBase(proposal);
+    return base.incomparable ? null : planScales.find(v => close(v, base.scale)) ?? null;
+  }
+  // The 1x of the linked drink. It can be switched off or its volume edited on the card, so it follows what is there now.
+  function chosenDrinkBase(proposal, base) {
+    const ml = ((proposal.drinks || []).find(d => d.foodIndex === 0) || proposal.removedFluids?.[0])?.amount;
+    if (ml == null) return undefined;
+    if (base.drinkMl != null && (base.incomparable || rounded(base.drinkMl * base.scale) === ml)) return base.drinkMl;
+    return base.incomparable ? ml : ml / base.scale;
+  }
+  // CF-24: the food's own line already says this volume ("500 ml").
+  function volumeOnFoodLine(food, ml) {
+    const measure = savedMeasure(value(food.unit));
+    return measure?.[0] === "volume" && close(Number(food.amount) * measure[1], Number(ml));
+  }
   function linkedVolumes(proposal, change) {
     const removedFluids = proposal.removedFluids && Object.fromEntries(Object.entries(proposal.removedFluids).map(([key, d]) => [key, { ...d, amount: change(d.amount) }]));
     return { drinks: (proposal.drinks || []).map(d => d.foodIndex === 0 ? { ...d, amount: change(d.amount) } : d), ...(removedFluids ? { removedFluids } : {}) };
   }
   function setChosenScale(proposal, scale) {
-    const base = chosenBase(proposal);
-    // The drink can be switched off or its volume edited on the card, so its 1x follows what is there now.
-    const ml = ((proposal.drinks || []).find(d => d.foodIndex === 0) || proposal.removedFluids?.[0])?.amount;
-    const drinkMl = ml == null ? undefined : base.drinkMl != null && rounded(base.drinkMl * base.scale) === ml ? base.drinkMl : ml / base.scale;
+    const { incomparable, ...base } = chosenBase(proposal), drinkMl = chosenDrinkBase(proposal, { ...base, incomparable });
     const values = Object.fromEntries(Object.entries(base.values).map(([key, n]) => [key, rounded(n * scale)]));
-    return { ...proposal, foods: [{ ...proposal.foods[0], ...values, amount: base.amount * scale }],
+    return { ...proposal, foods: [{ ...proposal.foods[0], ...values, amount: base.amount * scale, unit: base.unit }],
       ...linkedVolumes(proposal, () => rounded(drinkMl * scale)), oneX: { ...base, scale, drinkMl } };
   }
   // CF-23: the row editor's values after a change of amount or unit, from the saved food as it is now. A figure
@@ -1076,16 +1092,31 @@ const PreviewDemo = (() => {
     if (amount(quantity) === Number(source.amount) && value(unit) === value(source.unit)) return "";
     return savedRatio(saved, quantity, unit) == null ? MEASURE_REASON : "";
   }
-  // CF-22: an applied edit is the card's new 1x, and its linked drink follows the amount.
+  // CF-22: an applied edit keeps the card's opening amount as its 1x, and its linked drink follows the amount.
   function applyChosenEdit(proposal, food, saved, typedNow) {
     const old = proposal.foods[0];
     if (!logChanges(old, food).length) return proposal;
     const before = saved && savedRatio(saved, old.amount, old.unit), after = saved && savedRatio(saved, food.amount, food.unit);
     const change = before && after ? after / before : value(old.unit) === value(food.unit) ? Number(food.amount) / Number(old.amount) : 1;
-    const { oneX, ...rest } = proposal, typed = [...new Set([...(oneX?.typed || []), ...typedNow])];
+    const base = chosenBase(proposal), typed = [...new Set([...(base.typed || []), ...typedNow])];
+    const one = saved && savedRatio(saved, base.amount, base.unit);
+    let scale = base.scale, incomparable = Boolean(base.incomparable);
+    if (Number(food.amount) !== Number(old.amount) || !sameUnit(food.unit, old.unit)) {
+      if (sameUnit(food.unit, base.unit)) { scale = Number(food.amount) / base.amount; incomparable = false; }
+      else if (one && after) { scale = after / one; incomparable = false; }
+      // CF-23: without the saved food the amount alone scales.
+      else { scale = base.scale * Number(food.amount) / Number(old.amount); incomparable = incomparable || !sameUnit(food.unit, old.unit); }
+    }
+    const values = Object.fromEntries(Object.entries(nutrientValues(food)).map(([key, n]) => {
+      const was = base.values[key];
+      return [key, was != null && (rounded(was * scale) === n || incomparable && !typed.includes(key)) ? was : n / scale];
+    }));
     const moved = linkedVolumes(proposal, ml => rounded(ml * change));
     moved.drinks = moved.drinks.map(d => d.foodIndex === 0 ? { ...d, date: food.date, time: food.time } : d);
-    return { ...rest, foods: [food], ...moved, ...(typed.length ? { oneX: { amount: Number(food.amount), values: nutrientValues(food), scale: 1, typed } } : {}) };
+    const next = { ...proposal, foods: [food], ...moved };
+    next.oneX = { amount: base.amount, unit: base.unit, values, scale, ...(typed.length ? { typed } : {}), ...(incomparable ? { incomparable } : {}) };
+    next.oneX.drinkMl = chosenDrinkBase(next, { ...next.oneX, drinkMl: chosenDrinkBase(proposal, base) });
+    return next;
   }
   // CF-24, HC-11: the first value that cannot be saved, in words. The food's name is already on its card.
   function chosenSaveIssue(proposal) {
@@ -1370,7 +1401,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  return { chatDay, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { chatDay, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
 })();

@@ -543,11 +543,12 @@ const Ahaarly = (() => {
       busy ? null : ["setFluid", messageIndex, i, !on], on), name: "drink",
       accessibleLabel: "Count in hydration, " + number(amount) + " millilitres, " + (on ? "on" : "off") }]);
     return node("structured", { className: "col fluid-line" }, [
-      node("switch", { label: "Counts in hydration: " + number(amount) + " mL", checked: on,
+      // CF-24: the food's line is right above on the card, so a volume it already says is not repeated.
+      node("switch", { label: "Counts in hydration" + (onCard && D.volumeOnFoodLine(food, amount) ? "" : ": " + number(amount) + " mL"), checked: on,
         action: busy ? null : ["setFluid", messageIndex, i, !on], detail: "",
         // CF-24: no review sheet follows this card, so its volume is edited here.
-        ...(onCard && on ? { accessibleLabel: "Count in hydration, " + number(amount) + " millilitres, on",
-          edit: { label: "Edit " + drink.name + " volume", action: busy ? null : open("editDrink", { proposal: true, index: proposal.drinks.indexOf(drink), message: messageIndex }) } } : {}) }),
+        ...(onCard ? { accessibleLabel: "Count in hydration, " + number(amount) + " millilitres, " + (on ? "on" : "off") } : {}),
+        ...(onCard && on ? { edit: { label: "Edit " + drink.name + " volume", action: busy ? null : open("editDrink", { proposal: true, index: proposal.drinks.indexOf(drink), message: messageIndex }) } } : {}) }),
       on && candidate != null && node("switch", { label: "Remember for this food", checked: drink.remember !== false,
         action: busy ? null : ["rememberFluid", messageIndex, i, drink.remember === false] })]);
   }

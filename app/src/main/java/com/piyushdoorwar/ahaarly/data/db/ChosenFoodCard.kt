@@ -13,7 +13,7 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlinx.serialization.json.Json
 
-/** CF-22: the 1x of an unsaved Select food card. It leaves with the card (saved, discarded or removed). */
+/** CF-22: the opening amount of an unsaved Select food card. It leaves with the card (saved, discarded or removed). */
 internal const val CHOSEN_AMOUNT = "chosen_amount"
 internal fun chosenAmountId(entryId: String) = "chosen-amount:$entryId"
 
@@ -24,16 +24,17 @@ private fun ChatActionRow.chosenAmount(): ChosenAmount? =
 internal fun ChatMessage.isSelectFoodReply(): Boolean =
     isLocalChosenFoodReply() && ai_model == null && ChosenFood.doneLine(text) == ChosenFood.SAVED_REPLY
 
-/** CF-22: the stored 1x while it still describes this row; otherwise the row as it stands is 1x. */
+/** CF-22: the stored opening amount; a card that was never changed, or has none, opened with the amount it shows. */
 internal fun FoodEntry.chosenAmount(stored: ChatActionRow?): ChosenAmount {
     val values = foodItem().allValues()
-    return stored?.chosenAmount()?.takeIf { it.shownQuantity == quantity && it.shownValues == values }
-        ?: ChosenAmount(quantity, values)
+    return stored?.chosenAmount()?.takeIf {
+        it.quantity > 0 && it.scale > 0 && (!ChosenAmount.sameUnit(it.unit ?: unit, unit) || ChosenAmount.close(it.shownQuantity, quantity))
+    }?.let { it.copy(unit = it.unit ?: unit).withValues(values) } ?: ChosenAmount(quantity, values, unit = unit)
 }
 
 internal fun FoodEntry.withAmount(amount: ChosenAmount, now: Long): FoodEntry {
     val values = amount.shownValues
-    return copy(quantity = amount.shownQuantity, kcal = values.getValue("kcal"), protein_g = values.getValue("protein_g"),
+    return copy(quantity = amount.shownQuantity, unit = amount.unit ?: unit, kcal = values.getValue("kcal"), protein_g = values.getValue("protein_g"),
         carbs_g = values.getValue("carbs_g"), fat_g = values.getValue("fat_g"), fiber_g = values["fiber_g"],
         nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }), updated_at = now)
 }

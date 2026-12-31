@@ -839,9 +839,9 @@ fun DayScreen(
                                                     onReview = { reviewing = message.id },
                                                     chosen = presentation.foods.singleOrNull()?.takeIf { message.isSelectFoodReply() && it.edit_snapshot == null }?.let { row ->
                                                         val own = action.cardMessageId == message.id
-                                                        // The stored 1x leaves with a saved card; the card fading out keeps its chip.
-                                                        val chip = remember(row.id) { doubleArrayOf(1.0) }
-                                                        if (active) chip[0] = row.chosenAmount(messageActions.firstOrNull { it.id == chosenAmountId(row.id) }).scale
+                                                        // The opening amount leaves with a saved card; the card fading out keeps its chip.
+                                                        val chip = remember(row.id) { arrayOf<Double?>(1.0) }
+                                                        if (active) chip[0] = row.chosenAmount(messageActions.firstOrNull { it.id == chosenAmountId(row.id) }).chip
                                                         ChosenCardControls(
                                                             scale = chip[0],
                                                             onScale = { vm.setChosenScale(row, it) },

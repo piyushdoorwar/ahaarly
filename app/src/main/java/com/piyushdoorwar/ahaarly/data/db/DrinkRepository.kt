@@ -239,14 +239,14 @@ class DrinkRepository internal constructor(
 
     /**
      * CF-22: an amount chip on a Select food card. The food, every nutrient and its linked drink change together,
-     * always from the stored 1x. An unsupported volume is kept so the card can say so; Save stays blocked.
+     * always from the amount the card opened with. An unsupported volume is kept so the card can say so; Save stays blocked.
      */
     internal suspend fun setChosenScale(original: FoodEntry, scale: Double, now: Long) = mutex.withLock {
         database.withTransaction {
             val day = database.dayDao()
             val message = requireSelectFood(original)
             val linked = openLinked(original)
-            val next = original.chosenAmount(day.action(chosenAmountId(original.id))).withDrink(linked?.volumeMl).copy(scale = scale)
+            val next = original.chosenAmount(day.action(chosenAmountId(original.id))).withDrink(linked?.volumeMl).at(scale)
             day.updateEntries(listOf(original.withAmount(next, now)))
             val volume = next.shownDrinkMl
             if (linked != null && volume != null && volume != linked.volumeMl)
@@ -257,8 +257,8 @@ class DrinkRepository internal constructor(
     }
 
     /**
-     * CF-22, CF-23: an edit applied to a Select food card becomes its new 1x. [typed] are the figures typed in this
-     * edit; they are remembered so a later change of amount scales them. [food] is null once the saved food was deleted.
+     * CF-22, CF-23: an edit applied to a Select food card. The amount it opened with stays its 1x. [typed] are the
+     * figures typed in this edit; they are remembered so a later change of amount scales them. [food] is null once the saved food was deleted.
      */
     internal suspend fun editChosenFood(original: FoodEntry, updated: FoodEntry, typed: Set<String>, food: MyFood?,
         now: Long) = mutex.withLock {
@@ -273,10 +273,11 @@ class DrinkRepository internal constructor(
             }
             if (revised != null && revised != linked) dao.update(revised.copy(syncVersion = linked.syncVersion + 1))
             if (updated.copy(updated_at = original.updated_at) != original) {
-                val mine = original.chosenAmount(day.action(chosenAmountId(original.id))).typed + typed
-                day.clearChosenAmount(message)
-                if (mine.isNotEmpty()) day.saveChosenAmount(ChatActionRow(chosenAmountId(original.id), message, CHOSEN_AMOUNT,
-                    Json.encodeToString(ChosenAmount(updated.quantity, updated.foodItem().allValues(), typed = mine))))
+                val next = original.chosenAmount(day.action(chosenAmountId(original.id))).withDrink(linked?.volumeMl)
+                    .edited(food, LoggedAmount(original.quantity, original.unit), LoggedAmount(updated.quantity, updated.unit),
+                        updated.foodItem().allValues(), typed)
+                    .withDrink(revised?.volumeMl)
+                day.saveChosenAmount(ChatActionRow(chosenAmountId(original.id), message, CHOSEN_AMOUNT, Json.encodeToString(next)))
             }
             day.updateEntries(listOf(updated.copy(updated_at = now)))
         }

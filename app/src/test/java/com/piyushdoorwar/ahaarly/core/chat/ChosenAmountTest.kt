@@ -44,6 +44,31 @@ class ChosenAmountTest {
         assertNull(one.withDrink(null).copy(scale = 2.0).shownDrinkMl)
     }
 
+    @Test fun `CF-22 an edit moves the card against its opening amount, never the opening amount`() {
+        val one = ChosenAmount(1.0, food.nutrients, unit = "cup")
+        fun to(quantity: Double, unit: String, from: ChosenAmount = one, was: LoggedAmount = cup, saved: MyFood? = food) =
+            from.edited(saved, was, LoggedAmount(quantity, unit), food.nutrients.mapValues { it.value * (food.portionRatio(quantity, unit) ?: 1.0) }, emptySet())
+        PlanEdit.scales.forEach { assertEquals("$it cup", it, to(it, " Cup ").chip) }
+        assertEquals(2.0, to(170.0, "g").chip)
+        assertNull(to(3.0, "cup").chip)
+        assertNull("a unit alone", to(1.0, "g").chip)
+        listOf(to(3.0, "cup"), to(99.0, "g")).forEach {
+            assertEquals(1.0 to "cup", it.quantity to it.unit)
+            assertEquals(food.nutrients, it.values)
+            assertEquals(food.nutrients.mapValues { n -> n.value * 2 }, it.at(2.0).shownValues)
+        }
+        val gone = to(2.0, "glass", saved = null)
+        assertNull(gone.chip)
+        assertEquals(1.0, to(1.0, "cup", from = gone, was = LoggedAmount(2.0, "glass"), saved = null).chip)
+    }
+
+    @Test fun `CF-24 only a volume that the food's line already says is left out`() {
+        assertEquals(true, ChosenAmount.volumeOnFoodLine(500.0, "ml", 500.0))
+        assertEquals(true, ChosenAmount.volumeOnFoodLine(0.5, "L", 500.0))
+        assertEquals("a changed volume", false, ChosenAmount.volumeOnFoodLine(500.0, "ml", 400.0))
+        assertEquals("1 cup", false, ChosenAmount.volumeOnFoodLine(1.0, "cup", 250.0))
+    }
+
     @Test fun `CF-22 the chips are read as an amount`() {
         assertEquals(listOf("Amount, half", "Amount, three quarters", "Amount, 1 time", "Amount, 1 and a half times", "Amount, 2 times"),
             PlanEdit.scales.map(PlanEdit::spokenAmount))

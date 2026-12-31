@@ -250,7 +250,7 @@ interface DayDao {
     @Insert suspend fun insertSlotLink(row: ChatActionRow)
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'stopped_reply'")
     suspend fun clearStoppedReply(message: String)
-    /** CF-22: the card's own 1x, replaced by each chip. */
+    /** CF-22: the card's opening amount and what it shows of it, replaced by each chip or edit. */
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveChosenAmount(row: ChatActionRow)
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'chosen_amount'")
     suspend fun clearChosenAmount(message: String)

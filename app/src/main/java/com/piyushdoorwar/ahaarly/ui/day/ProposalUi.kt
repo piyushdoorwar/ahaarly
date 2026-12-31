@@ -371,7 +371,8 @@ fun ProposalCard(
                 if (chosen != null && resolution == null) ChosenFoodReview(row, enabled, chosen)
                 // CF-24: without a review sheet to follow, the card carries the whole line and Remember.
                 if (fluid != null && resolution == null) FluidLine(row, drinks.firstOrNull { it.foodEntryId == row.id }, enabled, fluid,
-                    onEditDrink, Modifier.padding(horizontal = AhaarlySpacing.m), compact = chosen == null)
+                    onEditDrink, Modifier.padding(horizontal = AhaarlySpacing.m), compact = chosen == null,
+                    volumeOnFoodLine = chosen != null)
                 val hasPackagedLine = if (resolution == null) packagedLine?.invoke(row, enabled) == true else false
                 if (resolution == null && !hasPackagedLine) barcodeNudge?.invoke(row, enabled)
                 HorizontalDivider(color = colors.border)
@@ -434,7 +435,8 @@ fun ProposalCard(
 
 /** CF-20, CF-22, CF-24: what a Select food card can do because no review sheet follows it. */
 data class ChosenCardControls(
-    val scale: Double, val onScale: (Double) -> Unit, val onSave: () -> Unit,
+    /** Null when the amount on the card equals no chip. */
+    val scale: Double?, val onScale: (Double) -> Unit, val onSave: () -> Unit,
     val saving: Boolean = false, val error: String? = null,
 )
 
@@ -941,6 +943,8 @@ internal fun fluidSwitchDescription(ml: Double, on: Boolean): String =
 internal fun FluidLine(
     food: FoodEntry, drink: DrinkEntry?, enabled: Boolean, controls: FluidControls,
     onEditDrink: ((DrinkEntry) -> Unit)?, modifier: Modifier = Modifier, compact: Boolean = false,
+    /** CF-24: the food's line is right above, so a volume it already says is not repeated. TalkBack still reads it. */
+    volumeOnFoodLine: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     val ml = drink?.volumeMl ?: controls.candidates[food.id] ?: controls.restorable[food.id]
@@ -966,9 +970,12 @@ internal fun FluidLine(
             if (editsDrink) Modifier else Modifier.toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = toggle)
                 .semantics { contentDescription = fluidSwitchDescription(ml, on) }
         ), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-            Text("Counts in hydration: ${d(ml, "mL")} mL", Modifier.weight(1f).then(
+            val short = volumeOnFoodLine && ChosenAmount.volumeOnFoodLine(food.quantity, food.unit, ml)
+            Text(if (short) "Counts in hydration" else "Counts in hydration: ${d(ml, "mL")} mL", Modifier.weight(1f).then(
                 if (editsDrink) Modifier.clickable(enabled = enabled, role = Role.Button,
-                    onClickLabel = "Edit ${drink!!.label} volume") { onEditDrink!!(drink!!) } else Modifier.clearAndSetSemantics { }),
+                    onClickLabel = "Edit ${drink!!.label} volume") { onEditDrink!!(drink!!) }
+                    .then(if (short) Modifier.semantics { contentDescription = "Counts in hydration, ${d(ml, "mL")} millilitres" } else Modifier)
+                else Modifier.clearAndSetSemantics { }),
                 color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
             if (editsDrink) {
                 Switch(checked = on, enabled = enabled, onCheckedChange = toggle,

@@ -148,6 +148,10 @@ private fun measure(unit: String?): Measure {
     }
 }
 
+/** The mL an amount states by its own unit, or null when the unit is not a volume. */
+internal fun unitVolumeMl(amount: Double, unit: String): Double? =
+    measure(unit).takeIf { it.group == "volume" }?.let { amount * it.factor }
+
 private val diacritics = Regex("\\p{M}+")
 private val separators = Regex("[^\\p{L}\\p{N}]+")
 fun folded(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)

@@ -64,14 +64,57 @@ test("CF-22 the chip is part of the stored card and read as an amount", () => {
   assert.equal(V.setChosenScale(stored, 0.5).foods[0].amount, 0.5);
 });
 
-test("CF-22 CF-23 an applied edit is the new 1x, and figures I typed stay mine", () => {
-  const card = V.setChosenScale(chosen(milk), 2), old = card.foods[0];
-  const edited = V.applyChosenEdit(card, { ...old, amount: 750, kcal: 400, p: 24, c: 36, f: 24 }, milk, ["kcal"]);
-  assert.equal(V.chosenScale(edited), 1);
-  assert.equal(edited.drinks[0].amount, 750);
-  assert.equal(V.setChosenScale(edited, 2).foods[0].kcal, 800);
-  const later = V.chosenValues(edited.foods[0], milk, edited.oneX.typed, 1500, "ml");
-  assert.deepEqual([later.kcal, later.p], [800, 48]);
+// The row editor's Apply: the values follow the amount as the editor shows them.
+const applied = (card, change, saved, typed = []) => {
+  const old = card.foods[0], next = { ...old, ...change };
+  return V.applyChosenEdit(card, { ...old, ...V.chosenValues(old, saved, card.oneX?.typed, next.amount, next.unit), ...change }, saved, typed);
+};
+const chosenAmountOf = card => [card.foods[0].amount, card.foods[0].unit, card.foods[0].kcal, V.chosenScale(card)];
+
+test("CF-22 a meal, date, time or name edit at 2x stays 2x, and 1x is still the opening amount", () => {
+  let card = applied(V.setChosenScale(chosen(milk), 2), { meal: "Dinner", time: "19:00", name: "Invented hot milk" }, milk);
+  assert.deepEqual(chosenAmountOf(card), [500, "ml", 300, 2]);
+  assert.equal(card.drinks[0].amount, 500);
+  card = V.setChosenScale(JSON.parse(JSON.stringify(card)), 1);
+  assert.deepEqual([...chosenAmountOf(card), card.foods[0].meal, card.drinks[0].amount], [250, "ml", 150, 1, "Dinner", 250]);
+});
+
+test("CF-22 a typed amount or unit selects its chip or none, and a chip returns to the opening unit", () => {
+  let card = applied(chosen(), { amount: 3 }, dal);
+  assert.deepEqual(chosenAmountOf(card), [3, "cup", 488.25, null]);
+  assert.deepEqual(chosenAmountOf(V.setChosenScale(card, 2)), [2, "cup", 325.5, 2]);
+  card = applied(card, { amount: 0.5 }, dal);
+  assert.equal(V.chosenScale(card), 0.5);
+  card = applied(card, { amount: 100, unit: "g" }, dal);
+  assert.equal(V.chosenScale(card), null);
+  assert.deepEqual(chosenAmountOf(V.setChosenScale(card, 1)), [1, "cup", 162.75, 1]);
+  assert.equal(V.chosenScale(applied(card, { amount: 170 }, dal)), 2, "170 g of 1 cup = 85 g");
+  const gone = applied(chosen(milk), { amount: 2, unit: "glass" }, undefined);
+  assert.equal(V.chosenScale(gone), null);
+  const back = V.setChosenScale(gone, 1);
+  assert.deepEqual([...chosenAmountOf(back), back.drinks[0].amount], [250, "ml", 150, 1, 250]);
+});
+
+test("CF-22 CF-03 a nutrient I typed keeps my figure at the current amount and scales with later chips", () => {
+  const card = applied(V.setChosenScale(chosen(milk), 2), { kcal: 400 }, milk, ["kcal"]);
+  assert.deepEqual(chosenAmountOf(card), [500, "ml", 400, 2]);
+  const half = V.setChosenScale(card, 0.5);
+  assert.deepEqual([half.foods[0].kcal, half.foods[0].p], [100, 4]);
+  const later = V.chosenValues(card.foods[0], milk, card.oneX.typed, 1000, "ml");
+  assert.deepEqual([later.kcal, later.p], [800, 32]);
+});
+
+test("CF-24 the hydration line leaves out a volume that the food's line already says", () => {
+  const label = card => cardNodes(card).find(n => n.type === "switch" && /^Counts in hydration/.test(n.label));
+  const twice = V.setChosenScale(chosen(milk), 2), line = label(twice);
+  assert.equal(line.label, "Counts in hydration");
+  assert.equal(line.accessibleLabel, "Count in hydration, 500 millilitres, on");
+  assert.equal(line.edit.label, "Edit Invented milk volume");
+  assert.equal(label({ ...twice, drinks: [{ ...twice.drinks[0], amount: 400 }] }).label, "Counts in hydration: 400 mL");
+  const cup = { ...twice, foods: [{ ...twice.foods[0], amount: 1, unit: "cup" }] };
+  assert.equal(label(cup).label, "Counts in hydration: 500 mL");
+  const off = label(V.setProposalFluid(twice, 0, false, milk));
+  assert.deepEqual([off.label, off.accessibleLabel], ["Counts in hydration", "Count in hydration, 500 millilitres, off"]);
 });
 
 test("CF-23 170 g of 1 cup = 85 g is two cups; an unknown unit blocks; a deleted food scales by amount", () => {
@@ -87,7 +130,7 @@ test("CF-24 the card carries the allergen lines, the full hydration line, the no
   const nodes = cardNodes(chosen(milk), s => { s.profile.allergies = ["milk"]; });
   assert.ok(nodes.some(n => n.type === "allergenLine" && n.warning));
   assert.ok(!nodes.some(n => /item may have/.test(n.text || "")), "no summary of one item");
-  const line = nodes.find(n => n.type === "switch" && n.label === "Counts in hydration: 250 mL");
+  const line = nodes.find(n => n.type === "switch" && n.label === "Counts in hydration");
   assert.equal(line.edit.label, "Edit Invented milk volume");
   assert.ok(!nodes.some(n => n.type === "chip" && /^Hydration/.test(n.label)));
   const notSet = { ...milk, countsInHydration: null };
@@ -170,7 +213,8 @@ test("CF-22 CF-24 the chip survives a reload, a double tap writes once and a fai
   await app.getByRole("button", { name: "Amount, 2 times" }).click();
   await page.reload();
   assert.equal(await app.getByRole("button", { name: "Amount, 2 times" }).getAttribute("aria-pressed"), "true");
-  await app.getByText("Counts in hydration: 500 mL").waitFor();
+  await app.getByRole("switch", { name: "Count in hydration, 500 millilitres, on" }).waitFor();
+  await app.getByText("Counts in hydration", { exact: true }).waitFor();
   for (const chip of await app.locator(".chosen-review .chip").all()) {
     const box = await chip.boundingBox();
     assert.ok(box.width >= 47.5 && box.height >= 47.5);
@@ -200,7 +244,7 @@ test("CF-23 170 g gives two cups in the row editor, and an unknown unit blocks A
   await app.locator(".dialog").waitFor({ state: "detached" });
   const s = await stored(), food = s.chats.find(c => c.id === s.dayChat).messages.at(-1).proposal.foods[0];
   assert.deepEqual([food.amount, food.unit, food.kcal], [170, "g", 325.5]);
-  assert.equal(await app.getByRole("button", { name: "Amount, 1 time" }).getAttribute("aria-pressed"), "true");
+  assert.equal(await app.getByRole("button", { name: "Amount, 2 times" }).getAttribute("aria-pressed"), "true");
 });
 
 test("CF-25 in the picker the reason shows under the food and no turn is added", options, async t => {
