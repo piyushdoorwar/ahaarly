@@ -400,16 +400,19 @@ fast. Defaults are marked **Default**.)*
     conversation. When an answer has no card but asks something, the terminal shows the photo's path,
     Claude's words and any choices. The operator types a reply or a choice number; Enter alone sends
     "I ate all of it.". The reply goes through the app's own chat as the next message, up to 3 times
-    for one photo, until there is a card. The terminal then shows the foods, amounts, calories and
-    macros, and the operator marks it right or wrong.
+    for one photo, until there is a card. The terminal shows every card's foods, amounts, calories and
+    macros. The operator only answers questions and never judges a card (amended 2026-12-31,
+    built): the check against the listed values is done after the run.
     - Scores separate three groups: a card at once, a card after a reply, and no card. Calories are
       scored only when every reply sent was the Enter text, because the listed values are for the
-      whole plate; other replies count by the operator's mark.
-    - Claude's words and the typed replies are shown on the screen only. Files and Gradle's reports
-      keep the CM-04 rule: fixed words, counts, marks, scores, cost and time.
+      whole plate; a card after another reply is judged afterwards from its foods and the reply.
+    - For that check, `cards.jsonl` in the results folder keeps each card, question and reply. This
+      is the one exception to CM-04: only for `--reply`, only for test photos, only on the operator's
+      computer and outside the repo. Everything else, Gradle's reports included, keeps the CM-04 rule.
     - It asks each photo once unless told otherwise, and can stop and keep what it has. It is an early
-      signal. *(test: a question then a card; a choice; 3 replies without a card; the text is in no
-      file)*
+      signal. *(test: a question then a card; a choice; 3 replies without a card; the text is in
+      no other file)*
+    - `--meals-only` leaves out the pack and label photos.
   - **Before the run:** the set's licence allows this use, and the operator approves the exact files,
     source and size before any download. The photos are picked by a fixed rule (**Default**: a
     seeded random pick within the mixed and single-dish groups), not by looking at either model's

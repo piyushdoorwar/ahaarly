@@ -108,7 +108,7 @@ class PhotoTestRunFixtureTest {
     @Test fun `MR-11 CM-04 the output holds only ids, scores, token counts, cost and time`() {
         run()
         val fields = setOf("photo", "group", "source", "counts", "model", "run", "mainFoods", "found", "invented", "proposed",
-            "failed", "first", "ended", "replies", "mark", "kcalError", "inRange", "knownErrors", "printedValues", "printedRight", "requests", "input", "cacheWrite",
+            "failed", "first", "ended", "replies", "kcalError", "inRange", "knownErrors", "printedValues", "printedRight", "requests", "input", "cacheWrite",
             "cacheRead", "output", "usd", "elapsedMs", "chargedMicro")
         rows().forEach { assertEquals(fields, it.keys) }
         val written = out.walk().filter { it.isFile }.joinToString("\n") { it.readText() } + log.joinToString("\n")

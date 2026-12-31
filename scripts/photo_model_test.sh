@@ -3,25 +3,26 @@
 # Paid, opt-in, local only; never in CI. Photos already go to the fast model (MR-10); this checks that choice.
 # The operator decides on the result: ModelRouting.kt has one constant for meals and one for labels.
 #
-# Usage: scripts/photo_model_test.sh [--fast-only] [--once | --runs N] [--reply] [--cap USD] KEY_VAR PHOTO_FOLDER [SESSION_VAR]
-#        scripts/photo_model_test.sh --dry-run [--fast-only] [--once | --runs N] [--reply] [--cap USD] PHOTO_FOLDER
+# Usage: scripts/photo_model_test.sh [--fast-only] [--meals-only] [--once | --runs N] [--reply] [--cap USD] KEY_VAR PHOTO_FOLDER [SESSION_VAR]
+#        scripts/photo_model_test.sh --dry-run [--fast-only] [--meals-only] [--once | --runs N] [--reply] [--cap USD] PHOTO_FOLDER
 #   KEY_VAR       NAME of the variable holding your Anthropic key, never the key itself.
 #   PHOTO_FOLDER  a folder outside this repository with manifest.json and the photos.
 #   SESSION_VAR   optional NAME of the variable holding a test account session. With it the requests go
 #                 through the hosted service, which spends that account's credits, and the key is not used.
 #   --dry-run     checks the folder and prints the photo count and an estimated cost. No key, no request.
 #   --fast-only   ask only the fast model: far cheaper, scored against the listed values, never a pass.
+#   --meals-only  leave out the pack and label photos.
 #   --once        one answer a photo from each model instead of two; never a pass.
 #   --runs N      answers a photo from each model, 1 or 2 (default 2, or 1 with --reply).
 #   --reply       you answer what Claude asks: a photo without a card shows its path, Claude's words and
 #                 any choices here. Type a reply or a choice number; Enter alone sends "I ate all of it.";
-#                 up to 3 replies a photo. Then mark the card right or wrong. "stop" or Ctrl-C ends the
+#                 up to 3 replies a photo. A card needs nothing from you. "stop" or Ctrl-C ends the
 #                 run with a report; a second Ctrl-C quits at once. Needs a terminal; never a pass.
 #   --cap USD     stop before a request that could take the computed cost over this (default 4).
 #
 # Prints only ids, scores, token counts, cost and time, and writes the same to
-# PHOTO_FOLDER/results/DATE-TIME/{answers.jsonl,report.json}. With --reply, the words that Claude and you
-# write are on this screen only, never in a file. Results: PASS, FAIL, EARLY SIGNAL (the
+# PHOTO_FOLDER/results/DATE-TIME/{answers.jsonl,report.json}. With --reply, the cards, questions
+# and replies also go to cards.jsonl there, for checking after the run, and nowhere else. Results: PASS, FAIL, EARLY SIGNAL (the
 # photos are not a weighed or printed set, so it is never a pass) or INCOMPLETE. Exit 0 for PASS and
 # EARLY SIGNAL, 1 for the others.
 #
@@ -52,7 +53,7 @@ set -euo pipefail
 here="$(pwd)"
 cd "$(dirname "$0")/.."
 usage() { sed -n '6,7p' "scripts/photo_model_test.sh" | sed 's/^# //' >&2; exit 2; }
-dry="" runs="" cap=4 fast="" reply=""
+dry="" runs="" cap=4 fast="" meals="" reply=""
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --dry-run) dry=1; shift ;;
@@ -60,6 +61,7 @@ while [[ "${1:-}" == --* ]]; do
     --runs) runs="${2:-}"; [[ "$runs" =~ ^[12]$ ]] || { echo "--runs needs 1 or 2." >&2; exit 2; }; shift 2 ;;
     --reply) reply=1; shift ;;
     --fast-only) fast=1; shift ;;
+    --meals-only) meals=1; shift ;;
     --cap) cap="${2:-}"; [[ "$cap" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "--cap needs an amount in USD." >&2; exit 2; }; shift 2 ;;
     *) usage ;;
   esac
@@ -96,7 +98,7 @@ if [[ -z "$dry" ]]; then
 fi
 run_test() {
   AHAARLY_PHOTO_TEST="$mode" AHAARLY_PHOTO_KEY="$key" AHAARLY_PHOTO_SESSION="$session" AHAARLY_PHOTO_FOLDER="$folder" \
-    AHAARLY_PHOTO_OUT="$out" AHAARLY_PHOTO_RUNS="$runs" AHAARLY_PHOTO_CAP="$cap" AHAARLY_PHOTO_FAST_ONLY="$fast" \
+    AHAARLY_PHOTO_OUT="$out" AHAARLY_PHOTO_RUNS="$runs" AHAARLY_PHOTO_CAP="$cap" AHAARLY_PHOTO_FAST_ONLY="$fast" AHAARLY_PHOTO_MEALS_ONLY="$meals" \
     AHAARLY_PHOTO_REPLY="$reply" AHAARLY_PHOTO_TALK="$talk" ./gradlew --no-daemon testSiteDebugUnitTest \
     --tests 'com.piyushdoorwar.ahaarly.cost.PhotoModelTest' --rerun -i \
     | grep -E '^ *MR |PASSED|FAILED|SKIPPED|BUILD'

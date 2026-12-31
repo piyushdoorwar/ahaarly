@@ -6,7 +6,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 
-/** MR-11, `--reply`: the operator's screen and keyboard. What passes here is never logged or written. */
+/** MR-11, `--reply`: the operator's screen and keyboard. What passes here is never printed by the test. */
 internal interface Terminal : AutoCloseable {
     fun show(text: String)
     /** The next typed line, or null when there is no more input. Waits as long as it takes. */
@@ -75,17 +75,6 @@ internal class PhotoTalk(private val terminal: Terminal) {
         }
         drinks.forEach { terminal.show("  ${clean(it)} (drink)") }
         if (foods.size > 1) terminal.show("  Total: " + values(SHOWN.associate { (key, _, _) -> key to foods.sumOf { it.amounts[key] ?: 0.0 } }))
-    }
-
-    /** Right or wrong; null when the operator stops. */
-    fun mark(): String? {
-        while (true) {
-            terminal.show("Is it right? (r = right, w = wrong, or stop):")
-            when (line()?.lowercase() ?: return null) {
-                "r", PhotoScore.RIGHT -> return PhotoScore.RIGHT
-                "w", PhotoScore.WRONG -> return PhotoScore.WRONG
-            }
-        }
     }
 
     fun note(text: String) = terminal.show(text)

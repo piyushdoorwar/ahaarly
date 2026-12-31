@@ -61,11 +61,11 @@ class PhotoScoreTest {
 
     @Test fun `MR-11 how answers ended and the three reply groups are counted, and other replies are not scored`() {
         val photo = meal("a").copy(kcalLow = 300.0, kcalHigh = 500.0, known = mapOf("protein_g" to 10.0))
-        fun row(run: Int, names: List<String>, first: Ended, ended: Ended, replies: Int = 0, asListed: Boolean = true, mark: String? = null) =
+        fun row(run: Int, names: List<String>, first: Ended, ended: Ended, replies: Int = 0, asListed: Boolean = true) =
             PhotoScore.score(photo, answer(photo, HAIKU, run, kcal = 2_000.0, names = names).copy(first = first, ended = ended,
-                replies = replies, asListed = asListed, mark = mark))
-        val rows = listOf(row(1, both, Ended.card, Ended.card, mark = PhotoScore.WRONG),
-            row(2, both, Ended.question, Ended.card, 1, false, PhotoScore.RIGHT), row(3, both, Ended.text, Ended.card, 2),
+                replies = replies, asListed = asListed))
+        val rows = listOf(row(1, both, Ended.card, Ended.card),
+            row(2, both, Ended.question, Ended.card, 1, false), row(3, both, Ended.text, Ended.card, 2),
             row(4, emptyList(), Ended.question, Ended.text, 3), row(5, emptyList(), Ended.cut_off, Ended.cut_off))
         assertNull(rows[1].kcalError)
         assertNull(rows[1].inRange)
@@ -75,7 +75,7 @@ class PhotoScoreTest {
         val group = PhotoScore.group("meals", false, "all", HAIKU, rows)
         assertEquals(mapOf(Ended.card to 1, Ended.question to 2, Ended.text to 1, Ended.cut_off to 1), group.ended)
         assertEquals(listOf(1, 2, 2), listOf(group.cardAtOnce, group.cardAfterReply, group.noCard))
-        assertEquals(listOf(1, 1, 4), listOf(group.markedRight, group.markedWrong, group.kcalScored))
+        assertEquals(4, group.kcalScored)
         assertEquals(8, group.mainFoods)
         // Every row unscored: no average of nothing.
         assertEquals(0, PhotoScore.group("meals", false, "all", HAIKU, listOf(rows[1])).over50)

@@ -91,14 +91,14 @@ class PhotoTalkTest {
 
     private fun rows() = File(out, "answers.jsonl").readLines().map { Json.parseToJsonElement(it).jsonObject }
     private fun noWords(vararg more: String) {
-        val kept = printed.toString() + out.walk().filter { it.isFile }.joinToString("\n") { it.readText() }
+        val kept = printed.toString() + out.walk().filter { it.isFile && it.name != "cards.jsonl" }.joinToString("\n") { it.readText() }
         assertTrue("MR RESULT" in kept)
         (listOf(word, "Glim", "Zorb", "I ate", folder.path) + more).forEach { assertFalse(it, it in kept) }
     }
 
-    @Test fun `MR-11 a question then a card goes through the same chat and keeps no words`() {
+    @Test fun `MR-11 a question then a card goes through the same chat and the words stay in cards_jsonl`() {
         answers = listOf(asks, meal)
-        val operator = Operator("Yes $word, only mine", "r")
+        val operator = Operator("Yes $word, only mine")
         val report = run(operator)
         assertEquals(2, requests.size)
         val last = requests[1].getValue("messages").jsonArray
@@ -108,33 +108,35 @@ class PhotoTalkTest {
         assertTrue("base64" in requests[0].toString() && "base64" !in requests[1].toString())
         assertEquals(listOf(8_000, 16_000), requests.map { it.getValue("max_tokens").jsonPrimitive.int })
         val row = rows().single()
-        assertEquals(listOf("text", "card", "right"), listOf("first", "ended", "mark").map { row.string(it) })
+        assertEquals(listOf("text", "card"), listOf("first", "ended").map { row.string(it) })
         assertEquals(JsonNull, row.getValue("kcalError"))
-        report.groups.first().run { assertEquals(listOf(0, 1, 0, 1, 0, 0), listOf(cardAtOnce, cardAfterReply, noCard, markedRight, markedWrong, kcalScored)) }
+        report.groups.first().run { assertEquals(listOf(0, 1, 0, 0), listOf(cardAtOnce, cardAfterReply, noCard, kcalScored)) }
         assertEquals(PhotoScore.EARLY_SIGNAL, report.verdicts.single().verdict)
         val screen = operator.screen.toString()
         listOf("photo 1 of 1 (fast): ${folder.absolutePath}/a.jpg", "Claude: [31mIs $word all yours?\n", "Glim roti, 2 piece: 300 kcal, protein 10 g",
             "Total: 480 kcal, protein 19 g, carbs 65 g, fat 12 g").forEach { assertTrue(it + "\n" + screen, it in screen) }
         assertFalse(screen.any { it != '\n' && it.isISOControl() })
+        val card = Json.parseToJsonElement(File(out, "cards.jsonl").readText()).jsonObject
+        assertEquals("Yes $word, only mine", card.getValue("turns").jsonArray.single().jsonObject.string("reply"))
+        assertEquals(listOf("Glim roti", "Zorb dal"), card.getValue("foods").jsonArray.map { it.jsonObject.string("name") })
         noWords("only mine")
     }
 
     @Test fun `MR-11 a choice number answers the card as a tap does`() {
         answers = listOf(chooses, meal)
-        val operator = Operator("1", "maybe", "w")
+        val operator = Operator("1")
         run(operator)
         val answer = requests[1].getValue("messages").jsonArray.last().jsonObject.getValue("content").jsonArray
         assertEquals("""{"selected":["half"]}""", answer.first().jsonObject.string("content"))
         assertTrue("Half $word" in answer.toString())
         assertEquals("question", rows().single().string("first"))
-        assertEquals("wrong", rows().single().string("mark"))
         assertTrue("  1  Half $word\n  2  All\n" in operator.screen)
         noWords()
     }
 
     @Test fun `MR-11 Enter sends the fixed text and keeps the calories scored`() {
         answers = listOf(chooses, asks, meal)
-        val report = run(Operator("", "", "r"))
+        val report = run(Operator("", ""))
         assertTrue("I ate all of it." in requests[1].toString())
         assertTrue("answered_in_text" in requests[1].toString())
         assertEquals("2", rows().single().getValue("replies").jsonPrimitive.content)
@@ -149,7 +151,7 @@ class PhotoTalkTest {
         val report = run(operator)
         assertEquals(4, requests.size)
         assertEquals(1, report.groups.first().noCard)
-        assertEquals(listOf("text", "text", null), listOf("first", "ended", "mark").map { rows().single().string(it) })
+        assertEquals(listOf("text", "text"), listOf("first", "ended").map { rows().single().string(it) })
         assertTrue(operator.left.isEmpty())
         noWords("three")
     }
@@ -159,7 +161,7 @@ class PhotoTalkTest {
         for (last in listOf("stop", null)) {
             requests.clear()
             out.deleteRecursively()
-            val operator = Operator("r", last).also { it.left.size }
+            val operator = Operator(last).also { it.left.size }
             val terminal = object : Terminal by operator {
                 override val stopped get() = operator.left.isEmpty()
             }
@@ -174,7 +176,7 @@ class PhotoTalkTest {
 
     @Test fun `MR-11 a dropped follow-up is sent once more and an escalation counts as rejected`() {
         answers = listOf(asks, dropped, meal)
-        run(Operator("mine", "r"))
+        run(Operator("mine"))
         assertEquals(3, requests.size)
         assertEquals("card", rows().single().string("ended"))
         requests.clear()
@@ -187,7 +189,7 @@ class PhotoTalkTest {
 
     @Test fun `MR-11 the cap holds for replies and a follow-up to the deep model's photo goes to fast`() {
         answers = listOf(asks, meal)
-        run(Operator("mine", "r"), models = listOf(SONNET), cap = "4")
+        run(Operator("mine"), models = listOf(SONNET), cap = "4")
         assertEquals(listOf(SONNET, HAIKU), requests.map { it.string("model") })
         requests.clear()
         val report = run(Operator("mine"), cap = "0.009")

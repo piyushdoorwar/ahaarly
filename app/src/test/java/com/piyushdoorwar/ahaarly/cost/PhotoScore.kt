@@ -66,8 +66,8 @@ data class PhotoAnswer(
     val photo: String, val model: String, val run: Int, val foods: List<ProposedFood>, val drinks: List<String> = emptyList(),
     val failed: Boolean = false, val requests: Int = 1, val tokens: TokenCounts = TokenCounts(), val usd: Double = 0.0,
     val elapsedMs: Long = 0, val chargedMicro: Long? = null, val first: Ended? = null, val ended: Ended? = null,
-    /** `--reply`: messages sent after the photo; [asListed] when each was the Enter text; [mark] is the operator's. */
-    val replies: Int = 0, val asListed: Boolean = true, val mark: String? = null,
+    /** `--reply`: messages sent after the photo; [asListed] when each was the Enter text. */
+    val replies: Int = 0, val asListed: Boolean = true,
 )
 
 /** CM-04: one written row. Ids, scores, token counts, cost and time only. */
@@ -76,8 +76,8 @@ data class AnswerScore(
     val photo: String, val group: String, val source: String, val counts: Boolean, val model: String, val run: Int,
     val mainFoods: Int, val found: Int, val invented: Int, val proposed: Boolean, val failed: Boolean,
     /** [first] is how the photo's own answer ended, [ended] the last one: the same unless there were replies. */
-    val first: Ended, val ended: Ended, val replies: Int, val mark: String?,
-    /** Null when a reply changed what was eaten: then only the operator's mark counts. */
+    val first: Ended, val ended: Ended, val replies: Int,
+    /** Null when a reply changed what was eaten: then it is judged from cards.jsonl. */
     val kcalError: Double?, val inRange: Boolean?, val knownErrors: Map<String, Double>,
     val printedValues: Int, val printedRight: Int, val requests: Int,
     val input: Long, val cacheWrite: Long, val cacheRead: Long, val output: Long, val usd: Double, val elapsedMs: Long,
@@ -91,7 +91,7 @@ data class GroupScore(
     val mainFoods: Int, val found: Int, val foundShare: Double, val invented: Int, val medianKcalError: Double,
     /** How the first answers ended. */
     val ended: Map<Ended, Int>,
-    val cardAtOnce: Int, val cardAfterReply: Int, val noCard: Int, val markedRight: Int, val markedWrong: Int, val kcalScored: Int,
+    val cardAtOnce: Int, val cardAfterReply: Int, val noCard: Int, val kcalScored: Int,
     val over50: Int, val inRange: Int?, val medianKnownErrors: Map<String, Double>,
     val printedValues: Int, val printedRight: Int, val failed: Int, val failedShare: Double, val noProposal: Int,
     val usd: Double, val medianMs: Double, val promptTokens: Long, val outputTokens: Long,
@@ -105,8 +105,6 @@ object PhotoScore {
     const val FAIL = "FAIL"
     const val EARLY_SIGNAL = "EARLY SIGNAL"
     const val INCOMPLETE = "INCOMPLETE"
-    const val RIGHT = "right"
-    const val WRONG = "wrong"
 
     // MR-11, Default: the photo set and the pass limits.
     const val RUNS = 2
@@ -198,7 +196,7 @@ object PhotoScore {
             found = if (!scored) 0 else photo.foods.count { food -> names.any { named(it, food) } },
             invented = if (!scored) 0 else names.filter { name -> (photo.foods + photo.others).none { named(name, it) } }.map(::fold).distinct().size,
             proposed = names.isNotEmpty(), failed = answer.failed,
-            first = answer.first ?: ended, ended = ended, replies = answer.replies, mark = answer.mark,
+            first = answer.first ?: ended, ended = ended, replies = answer.replies,
             kcalError = (abs(kcal - photo.kcal) / photo.kcal).takeIf { scored },
             inRange = photo.kcalLow?.takeIf { scored }?.let { kcal >= it && kcal <= photo.kcalHigh!! },
             knownErrors = photo.known.filterValues { scored && it > 0 }.mapValues { (key, value) -> abs((total(key) ?: 0.0) - value) / value },
@@ -220,7 +218,7 @@ object PhotoScore {
             share(rows.sumOf { it.found }, main), rows.sumOf { it.invented }, median { it.kcalError } ?: 0.0,
             Ended.entries.associateWith { word -> rows.count { it.first == word } }.filterValues { it > 0 },
             rows.count { it.ended == Ended.card && it.replies == 0 }, rows.count { it.ended == Ended.card && it.replies > 0 },
-            rows.count { it.ended != Ended.card }, rows.count { it.mark == RIGHT }, rows.count { it.mark == WRONG },
+            rows.count { it.ended != Ended.card },
             rows.count { it.kcalError != null },
             photos.count { photo -> photo.mapNotNull { it.kcalError }.let { it.isNotEmpty() && it.average() > FAR_OFF + EPS } },
             rows.mapNotNull { it.inRange }.takeIf { it.isNotEmpty() }?.count { it },

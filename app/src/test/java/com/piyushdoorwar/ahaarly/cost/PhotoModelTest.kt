@@ -54,6 +54,7 @@ class PhotoModelTest {
         }
         // A parser message quotes the file, so only this phrase is shown.
         val manifest = runCatching { PhotoScore.parse(File(options.folder, "manifest.json").readText()) }.getOrNull()
+            ?.let { all -> if (System.getenv("AHAARLY_PHOTO_MEALS_ONLY") == "1") all.copy(photos = all.photos.filter { it.kind == "meal" }) else all }
         val problems = if (manifest == null) listOf("manifest.json is missing or not in the format of scripts/photo_model_test.sh")
             else PhotoScore.problems(manifest, options.folder)
         problems.forEach { println("MR problem: $it") }

@@ -25,6 +25,17 @@ data class PhotoReport(
     val spentUsd: Double, val stopped: String?, val verdicts: List<KindVerdict>, val groups: List<GroupScore>,
 )
 
+/** MR-11, `--reply`: what was said and shown for one test photo, for the check after the run. */
+@Serializable
+internal data class TalkTurn(val claude: String?, val question: String?, val options: List<String>, val reply: String)
+
+@Serializable
+internal data class TalkFood(val name: String, val portion: String, val amounts: Map<String, Double>)
+
+@Serializable
+internal data class TalkRecord(val photo: String, val model: String, val run: Int, val ended: Ended, val turns: List<TalkTurn>,
+    val lastText: String?, val foods: List<TalkFood>, val drinks: List<String>)
+
 data class PhotoEstimate(val answers: Int, val typicalUsd: Double, val highUsd: Double)
 
 internal class PhotoTestConfig(
@@ -221,7 +232,7 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
     private suspend fun asked(world: World) =
         world.lastReply()?.let { ChoiceQuestion.fromBlocks(Json.parseToJsonElement(it.api_content).jsonArray) }
 
-    /** The operator has replied about this photo or marked it, so it is not asked again from the start. */
+    /** The operator has replied about this photo, so it is not asked again from the start. */
     private var talked = false
 
     /** Null when there is no answer to score: see [send], or the operator stopped. */
@@ -232,9 +243,13 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
             talk?.photo(number, photos.size, file, label(model))
             val sent = mutableListOf(send(meter, world, model) { world.photoTurn(photo.message, file) } ?: return null)
             var replies = 0
+            val turns = mutableListOf<TalkTurn>()
             var asListed = true
             while (talk != null && replies < PhotoTalk.MOST && sent.last().ended in setOf(Ended.question, Ended.text)) {
-                val reply = talk.reply(world.lastReply()?.text, asked(world)) ?: return null
+                val said = world.lastReply()?.text
+                val question = asked(world)
+                val reply = talk.reply(said, question) ?: return null
+                turns += TalkTurn(said, question?.question?.question, question?.question?.options.orEmpty().map { it.label }, reply.text)
                 talked = true
                 replies++
                 asListed = asListed && reply.asListed
@@ -246,18 +261,20 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
             }
             val ended = sent.last().ended
             val (foods, drinks) = if (ended == Ended.card) world.proposal() else emptyList<ProposedFood>() to emptyList()
-            var mark: String? = null
             if (talk != null && ended == Ended.card) {
                 talked = true
                 talk.card(foods, drinks)
-                mark = talk.mark()
             } else talk?.note("No card. The last answer ended as: ${ended.name}")
+            // For the later check only: this file, never the test's own output, which Gradle keeps.
+            if (talk != null) config.out?.let { File(it, "cards.jsonl").appendText(Json.encodeToString(TalkRecord(photo.id, model, run, ended, turns,
+                if (ended == Ended.card) null else world.lastReply()?.text,
+                foods.map { food -> TalkFood(food.name, food.portion, food.amounts) }, drinks)) + "\n") }
             val calls = sent.flatMap { it.calls }
             meter.charges(calls)
             PhotoAnswer(photo.id, model, run, foods, drinks, ended == Ended.rejected || !sent.last().completed,
                 calls.size, calls.fold(TokenCounts()) { sum, call -> sum + call.tokens }, calls.sumOf { it.usd!! }.toDouble(),
                 calls.sumOf { it.elapsedMs }, calls.map { it.chargedMicro }.takeIf { null !in it }?.sumOf { it!! },
-                sent.first().ended, ended, replies, asListed, mark)
+                sent.first().ended, ended, replies, asListed)
         }
 
     /** SK-05: the app has answered a rejected call with its stop instruction, so the corrections are used up. */
@@ -279,7 +296,7 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
         say("${row.photo} ${label(row.model)} run=${row.run} found=${row.found}/${row.mainFoods} invented=${row.invented} " +
             "kcalError=${row.kcalError?.let(::percent) ?: "notScored"}" + (if (row.printedValues > 0) " printed=${row.printedRight}/${row.printedValues}" else "") +
             " ended=${row.ended.name}" + (if (row.replies > 0) " replies=${row.replies} first=${row.first.name}" else "") +
-            (row.mark?.let { " marked=$it" } ?: "") + (if (row.failed) " failed" else if (!row.proposed) " noProposal" else "") +
+            (if (row.failed) " failed" else if (!row.proposed) " noProposal" else "") +
             " requests=${row.requests} usd=${num(row.usd, 4)} ms=${row.elapsedMs}")
     }
 
@@ -295,7 +312,7 @@ internal class PhotoTestRun(private val config: PhotoTestConfig) {
                 (if (g.printedValues > 0) " printed=${g.printedRight}/${g.printedValues}" else "") +
                 " ended=" + g.ended.entries.joinToString(",") { (word, count) -> "${word.name}:$count" } +
                 (if (config.replying) " cardAtOnce=${g.cardAtOnce} cardAfterReply=${g.cardAfterReply} noCard=${g.noCard} " +
-                    "markedRight=${g.markedRight} markedWrong=${g.markedWrong} kcalScored=${g.kcalScored}" else "") +
+                    "kcalScored=${g.kcalScored}" else "") +
                 " failed=${g.failed} noProposal=${g.noProposal} usd=${num(g.usd, 4)} medianMs=${num(g.medianMs, 0)} " +
                 "promptTokens=${g.promptTokens} outputTokens=${g.outputTokens}")
         }
