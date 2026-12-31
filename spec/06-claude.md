@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Approved (MR-10..MR-12 photos on the fast model: switched on by the operator 2026-12-31 without waiting for the photo test, not built, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
+Status: Approved (MR-10 and MR-12 photos on the fast model: built and on 2026-12-31 by the operator's decision, live check (CL-05f) pending; MR-11 photo test: tool built 2026-12-31, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
 answers built 2026-12-27, live check (CL-05f) pending; CL-26 what happens when it is slow built 2026-12-27, device
 acceptance pending)
 
@@ -359,7 +359,7 @@ unchanged.
   fast-model classifier then. Token cost per message is open in
   [open-questions](open-questions.md) TC-Q1..TC-Q5 (usage shows mostly cache writes).
 
-### Photos on the fast model (MR-10..MR-12, approved 2026-12-31; not built)
+### Photos on the fast model (MR-10..MR-12, approved 2026-12-31; MR-10 and MR-12 built and on, MR-11 tool built, test not run)
 
 *(Operator request: photo messages use most of the credits. Per token the deep model costs 20
 times the fast one for input, cache writes and output ([46](46-ai-cost-measurement.md)), and
