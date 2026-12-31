@@ -134,7 +134,7 @@ marked **Default**.)*
 - CF-22 **Amount chips on the card.** The card shows the CF-16 chips under the food: 1/2x, 3/4x,
   1x, 1 1/2x and 2x, with 1x selected. 1x is the amount the card opened with. A chip changes the
   amount, every nutrient and a linked drink's volume together, and never compounds: 2x then 1/2x
-  gives half. After I apply a change in the row editor, the applied amount and values become the
+  gives half. After I apply any change in the row editor, the applied amount and values become the
   new 1x. The amount and chip survive leaving the chat and restarting the app. Chips are at least
   48dp to touch, wrap at large text and are read as "Amount, 2 times, selected". The new amount is
   shown only on the food's own line, not again beside the chips. *(test: no compounding, all
@@ -157,6 +157,11 @@ marked **Default**.)*
     one write however often I tap, and a failure keeps the card with Retry.
   "+N more" stays and opens the row editor, where all nutrients are listed. *(test: each line;
   out of range blocks; double tap writes once; failure keeps the card)*
+- CF-24a **Clarified 2026-12-31 (Defaults, as built).** "Latest" in CF-21 is by time eaten, then by time
+  created. The unit check in CF-23 blocks Apply only when the amount or unit changed. A saved food that
+  now needs review counts as deleted. The card has no AW-16 summary line and no "Read without AI",
+  because its food line and "From My Foods" already say it. Save is also blocked, in words, for an
+  amount above 100,000 or a drink volume out of range.
 - CF-25 **Foods that cannot be logged yet.** Choosing a food marked **Needs review** (BK-20) keeps
   the picker open and shows "Complete this food's required details in My Foods." under that food.
   No turn is added. *(test)*

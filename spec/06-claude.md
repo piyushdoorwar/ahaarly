@@ -378,7 +378,9 @@ fast. Defaults are marked **Default**.)*
     IIIT Hyderabad Indian Thali weight set, access and terms not yet confirmed), at least 8 of
     them mixed plates; about 6 are from Nutrition5k (CC BY 4.0). The operator takes the 6 label
     photos, whose true values are printed, and adds 1 or 2 weighed home meals when possible.
-    A photo from an ordinary web search has no true weight and is not used.
+    A photo from an ordinary web search has no true weight and never counts towards a pass.
+    The same tool may run on other photos (packs with printed values, web photos with a written
+    estimate) as an **early signal**, labelled so and never as a pass.
   - **Before the run:** the set's licence allows this use, and the operator approves the exact files,
     source and size before any download. The photos are picked by a fixed rule (**Default**: a
     seeded random pick within the mixed and single-dish groups), not by looking at either model's
