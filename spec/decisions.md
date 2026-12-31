@@ -4115,3 +4115,17 @@ the operator can overrule. "Matches the build" means the code already does it.
   rules: say things once, do not confuse. Switching hydration Off lost the switch and showed a false
   note; that was already against DH-35a and DH-36.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: what the first photo run showed, and four fixes (CL-04a, CL-24a, PK-06a, MR-11)
+
+- Early signal only, fast model alone, 25 photos twice, USD 0.063, prompt 2026-12-31.1. Packs: 18 of 20
+  answers usable, calories within 11% of the label data. Meals: 19 of 30 gave a card; of those 14 were
+  inside the range estimated beforehand by Claude Opus 5.6, median difference 7%, none over 50%, and 54
+  of 66 main foods found. 11 meal answers gave no card. The meal values are estimates, not measured.
+- Most likely cause of the missing cards: the photos had no text and nothing told Claude that a photo
+  alone is a meal to log. Not confirmed, since the tool did not record how an answer ended.
+- One reply ran to the 16,000 limit on an easy photo. Rejected: a higher limit (slower and dearer for
+  the same failure).
+- Next: run again after the fixes. If single plates get cards, the operator wants the escalation to
+  the deep model replaced by a second try on the fast one, so nothing uses deep.
+- Terms impact: none; estimates still need the user's review. Architecture impact (ARCH-01): none.

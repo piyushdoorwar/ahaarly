@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Approved (MR-10 and MR-12 photos on the fast model: built and on 2026-12-31 by the operator's decision, live check (CL-05f) pending; MR-11 photo test: tool built 2026-12-31, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
+Status: Approved (CL-04a runaway photo reply and CL-24a a photo alone approved 2026-12-31, not built; MR-10 and MR-12 photos on the fast model: built and on 2026-12-31 by the operator's decision, live check (CL-05f) pending; MR-11 photo test: tool built 2026-12-31, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
 answers built 2026-12-27, live check (CL-05f) pending; CL-26 what happens when it is slow built 2026-12-27, device
 acceptance pending)
 
@@ -33,6 +33,14 @@ unchanged.
 
 ## The tool
 
+- CL-04a **A runaway photo reply is stopped and tried once more** (2026-12-31, not built). A request whose
+  new turn carries photos, in the food chat or My Foods chat, has `max_tokens` 8000 (**Default**: the
+  longest good answer in the photo test used about 4,000). If the reply stops at the limit, the app
+  drops it, stores nothing from it and sends the same request once more, on the same model; the
+  status line keeps showing that it is working. A second cut-off reply is the CL-10 failure with
+  Retry. This happens once per message, does not count as a correction (SK-04) and does not trigger
+  escalation. Both tries are charged and logged as they were used. Other requests keep 16000.
+  *(test: cut off then good; cut off twice; Stop between the two; a typed message keeps 16000)*
 - CL-05 One client tool, hand-written schema, `strict: true`, `tool_choice: auto`
   (forced tool choice is rejected by current models):
 
@@ -386,6 +394,8 @@ fast. Defaults are marked **Default**.)*
     estimate) as an **early signal**, labelled so and never as a pass.
     `--fast-only` asks only the fast model and scores it against the listed values: cheap, and also
     only an early signal (operator, 2026-12-31).
+    Each answer also records how it ended, as one fixed word and never its text: `card`, `question`
+    (a choice card), `text`, `cut_off`, `rejected` or `other` (2026-12-31, not built).
   - **Before the run:** the set's licence allows this use, and the operator approves the exact files,
     source and size before any download. The photos are picked by a fixed rule (**Default**: a
     seeded random pick within the mixed and single-dish groups), not by looking at either model's
@@ -514,6 +524,15 @@ calorie apps warn that number-heavy, unquestioning trackers can feed disordered 
   shared table: it asks what the user's share was, once. A person in the photo is never
   described. None of these makes a proposal with invented food. *(test: live scenarios with
   invented images for each)*
+- CL-24a **A photo alone means "I ate this"** (operator, 2026-12-31; not built). When a message has a food
+  photo and no text, or text that does not ask for something else, Claude proposes what is on the
+  plate at once: every visible food, eaten in full, in the amounts it can see, with the assumption
+  that moves the number most in one short sentence ("Assumed you ate the whole plate."). A large or
+  mixed plate, several dishes or an unsure portion is not a reason to ask; an unsure amount is a
+  low-confidence row. Claude asks once, and proposes nothing yet, only when the photo clearly shows
+  food for more than one person: a serving bowl or tray, several people's plates, or several people
+  eating from it. CL-24's other cases are unchanged. The rule is in the static prompt, so
+  `PROMPT_VERSION` is bumped (CL-18). *(test: the prompt carries the rule; live: MR-11 run)*
 - CL-25 **An answer is short and useful.** Outside a health reply (CL-22), text beside a card is
   at most two sentences, and an answer to a question at most about 120 words (**Default**)
   unless the user asks for more. It starts with the answer, gives the one assumption that moves

@@ -70,6 +70,15 @@ and [28 Label reading](28-label-reading.md).
   that contradicts a fixed field (PK-02), with an SK-02 error for Claude. Only items with
   a valid label block count as read from a label. This changes the tool schema, so
   `PROMPT_VERSION` is bumped (CL-18). *(test)*
+- PK-06a **The app does the label arithmetic** (2026-12-31, not built; amends PK-06's scaling check).
+  For each nutrient in `per_100` that can be scaled to the eaten amount, the app compares Claude's
+  eaten value with label value x amount. Within 10%, or within 1 kcal or 0.5 of the nutrient's unit
+  when that is larger (**Default**), it accepts the item and uses the label's own scaled value. A
+  bigger difference is still an SK-02 error, because the amount or the label was misread. A nutrient
+  on the label that Claude left out of the item is filled from the label the same way. Every other
+  PK-06 check is unchanged. *(Why: a partly visible panel with 15 values was refused three times,
+  most likely over a rounding slip.)* *(test: a slip, just inside and outside each limit, a missing
+  nutrient, a zero, a wrong amount)*
 - PK-07 **Say what will happen, do not ask.** Under a label-read item the proposal card
   shows one quiet line for after **Confirm**: "Will be saved to My Foods", "Will be saved
   to My Foods and shared with Ahaarly", "Already in My Foods", or "To save it, add: brand,
