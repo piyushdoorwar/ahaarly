@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.core.chat
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.core.time.MealTime
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -14,13 +15,6 @@ data class StarterHistory(val foodDay: String, val eatenAt: Long, val offsetSeco
     val savedFoodId: String?, val amount: Double, val unit: String)
 
 internal object ChatStarters {
-    private fun band(hour: Int) = when (hour) {
-        in 4..10 -> 0
-        in 11..14 -> 1
-        in 15..17 -> 2
-        else -> 3
-    }
-
     private fun hour(row: StarterHistory): Int? = runCatching {
         Instant.ofEpochMilli(row.eatenAt).atOffset(ZoneOffset.ofTotalSeconds(row.offsetSeconds)).hour
     }.getOrNull()
@@ -60,7 +54,7 @@ internal object ChatStarters {
             return listOf("250 ml water", "2 roti and dal for lunch", "Lunch 600 kcal")
                 .filter { hasKey || QuickEntry.read(it, usable, glassMl, bottleMl).complete }
         }
-        val inBand = rows.filter { hour(it)?.let(::band) == band(now.hour) && it.savedFoodId != null }
+        val inBand = rows.filter { hour(it)?.let(MealTime::at) == MealTime.at(now.hour) && it.savedFoodId != null }
         val byId = usable.associateBy(FoodReference::id)
         val ranked = inBand.groupBy { it.savedFoodId }.entries.sortedWith(
             compareByDescending<Map.Entry<String?, List<StarterHistory>>> { it.value.size }
