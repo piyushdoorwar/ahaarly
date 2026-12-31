@@ -4046,7 +4046,12 @@ the operator can overrule. "Matches the build" means the code already does it.
   (`ValueColumnAggregationData`, AOSP main, read 2026-12-31) counts a record that is partly
   outside the range by its share of time. A record for the whole day therefore came out low
   until the day ended, and never complete. Midnight alone does not fix it; the read must also
-  run to the end of the day. Whether the operator's phone has such records is not yet checked.
+  run to the end of the day. Checked the same day
+  on the operator's phone: Ahaarly's count equalled Health Connect's own day total times the
+  share of the day from 04:00 to the time of reading, to the nearest step, which fits one
+  whole-day record from the source ranked first (Samsung Health). The individual records were not
+  viewed. A second, separate cause is outside the app: that source's low whole-day record
+  replaces the higher counts of sources ranked below it.
 - Product owner defaults the operator can overrule: older 00:00 to 03:59 entries move to their own
   date; the current chat's header and totals follow the new date from 00:00.
 - Rejected: midnight for steps only (two kinds of day on one Dashboard); choosing or adding up
