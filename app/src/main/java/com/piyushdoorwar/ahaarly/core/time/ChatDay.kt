@@ -35,3 +35,20 @@ object ChatDay {
     fun chatFor(day: LocalDate, now: ZonedDateTime): LocalDate =
         if (day == DayBoundary.dayOf(now.toInstant(), now.zone)) of(now) else day
 }
+
+/**
+ * DC-03a, QR-01: when the default chat changes while the app stays open, the open one gives way to the new one.
+ * It waits until nothing is under way in it, and a chat I opened myself meanwhile is left alone.
+ */
+class DefaultChatFollow {
+    private var leaving: Long? = null
+
+    /** [open] is the date of the open chat and [revision] changes each time a chat is opened. */
+    fun moves(previous: LocalDate, current: LocalDate, open: LocalDate?, revision: Long, idle: Boolean): Boolean {
+        if (previous != current && open == previous) leaving = revision
+        if (leaving != revision || open == current) leaving = null
+        if (leaving == null || !idle) return false
+        leaving = null
+        return true
+    }
+}

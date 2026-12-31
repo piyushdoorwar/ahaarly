@@ -125,6 +125,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     /** DC-03a: the date of today's default chat, which stays the day before until 04:00. */
     private val _chatDay = MutableStateFlow(currentChatDay())
     val chatDay = _chatDay.asStateFlow()
+    private val defaultChat = com.piyushdoorwar.ahaarly.core.time.DefaultChatFollow()
+    /** Set by the chat screen while a sheet or editor is open over it. */
+    internal var surfaceOpen = false
     // DC-07a: viewport restoration is scoped to this process/ViewModel, never a cold start.
     internal val viewportSession = RecordIds.new()
     private val _selected = MutableStateFlow(ChatSelection.today(_chatDay.value))
@@ -436,7 +439,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (!active) return
         val actual = actualToday()
         _today.value = actual
+        val previous = _chatDay.value
         _chatDay.value = currentChatDay()
+        // QR-01, DC-03a: at 04:00 an open default chat gives way to the new one, unless something is under way in it.
+        val open = _selected.value
+        val draft = _drafts.value[open.id]
+        val idle = !_action.value.busy && !surfaceOpen &&
+            (draft == null || draft.text.isBlank() && draft.allPhotos.isEmpty() && draft.referenceText.isBlank())
+        if (defaultChat.moves(previous, _chatDay.value, open.daily, open.openRevision, idle)) openToday()
         viewModelScope.launch {
             val days = container.settings.values.first().photoDays
             if (actual != cleanupDay || days != cleanupSetting) {

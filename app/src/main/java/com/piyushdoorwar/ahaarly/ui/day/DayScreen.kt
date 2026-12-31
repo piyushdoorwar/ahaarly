@@ -437,6 +437,13 @@ fun DayScreen(
     val history by remember(starterDay) { vm.starterHistory(starterDay) }.collectAsStateWithLifecycle(initialValue = null)
     val quickExamples = remember(savedFoods, glassMl, bottleMl, history, starterNow) {
         history?.let { QuickEntry.examples(savedFoods.filter { it.food.issues().isEmpty() },
+    // DC-03a: at 04:00 the new default chat waits for whatever is open over this one.
+    val surfaceOpen = !followUpsEnabled && !action.busy || addingAmount != null || addingWater || choosingFood || labelPhoto ||
+        correctingDrink != null || webContributionReview || reporting != null
+    androidx.compose.runtime.DisposableEffect(surfaceOpen) {
+        vm.surfaceOpen = surfaceOpen
+        onDispose { vm.surfaceOpen = false }
+    }
             glassMl, bottleMl, it, starterNow, hasKey = true) }.orEmpty()
     }
     if (showQuickNotice) AskDialog(onDismissRequest = onQuickNoticeSeen,
