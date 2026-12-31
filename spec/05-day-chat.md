@@ -24,6 +24,9 @@ Status: Approved (DC-03..DC-03b midnight days approved and built 2026-12-31, pho
     starts again at 00:00 like the Dashboard (**Default**).
   - From 04:00 it is an earlier day's chat: its header shows the date it started on, and food
     added with no date is filed under that date (DC-13).
+  - An app left open moves to the new default chat at 04:00 by itself. It waits while a reply is
+    running, a sheet or editor is open, or there is an unsent draft, and leaves a chat I opened
+    myself alone (**Default**, built 2026-12-31, phone check pending).
   - "Filed under that date" is for food added on the phone (Select food, quick entry, barcode, label,
     **Add water**). A message sent to Claude keeps spec 14's rule: undated food goes to the current
     food day (clarified 2026-12-31, no change).
