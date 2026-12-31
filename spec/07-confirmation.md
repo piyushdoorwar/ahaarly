@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved (CF-20..CF-26 saved food saved from its card approved and built 2026-12-31, CF-22 and CF-24 as amended the same day, phone check pending; CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
+Status: Approved (CF-20..CF-26 saved food saved from its card approved and built 2026-12-31, CF-22 and CF-24 as amended and CF-24b the same day, phone check pending; CF-15 whole-card meal and CF-16 amount chips built 2026-12-27, phone check pending; CF-17..18 repeat and unlikely-number notes built 2026-12-29, phone check pending; existing behavior built; CF-11 repeated date/time removed from proposal and final review rows, targeted tests passed; editors retain date/time; CI/device acceptance pending; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. *(Row layout replaced by [48](48-design-consistency.md) DX-20, built 2026-12-29.)* Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
@@ -170,7 +170,7 @@ marked **Default**.)*
   now needs review counts as deleted. The card has no AW-16 summary line and no "Read without AI",
   because its food line and "From My Foods" already say it. Save is also blocked, in words, for an
   amount above 100,000 or a drink volume out of range.
-- CF-24b **Settled after testing (2026-12-31, not built).**
+- CF-24b **Settled after testing (built 2026-12-31, phone check pending).**
   - The row editor opened from this card shows the card's own chips: the same 1x (the opening amount)
     and the same chip selected. Other cards' editors keep CF-16.
   - With "Scale nutrients with quantity" off, the figures I leave belong to the new amount, and later
