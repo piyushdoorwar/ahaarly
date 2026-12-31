@@ -103,7 +103,7 @@ or Health Connect write occurs before review. LR-06..08 now withhold recognized 
 persist OCR text and the withheld decision before provider I/O, use the fast tier
 when no new non-label images remain and expose an app-validated non-strict photo
 request tool only in OCR conversations. A valid request reserves the one-shot
-fallback before remote I/O, appends a hidden original-photo user turn on the deep
+fallback before remote I/O, appends a hidden original-photo user turn on the fast (MR-10; until 2026-12-31 the deep)
 tier, and retains the original OCR turn on replay. If interrupted after reservation,
 retry keeps OCR-only and asks for missing facts or a new photo rather than silently
 releasing the original again. Packaged drafts record Claude text/image provenance;

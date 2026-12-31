@@ -4099,3 +4099,11 @@ the operator can overrule. "Matches the build" means the code already does it.
   meal was changed. Rejected: resetting only when the amount changes (the chips would still change
   meaning).
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: the server marks photo messages for the cost figures (HA-24a)
+
+- "Meal photo" cost was worked out as chat on the deep model. With photos on the fast model it would
+  have shown only escalations. The server already reads the request to check it, so it records whether
+  a photo is present. Rejected: a new purpose sent by the app (older apps would stay wrong, and the
+  server would have to ship first).
+- Terms impact: none. Architecture impact (ARCH-01): none; no new store or flow.

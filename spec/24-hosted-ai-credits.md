@@ -184,6 +184,15 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   hosted requests per purpose, computed by the server and returned by HA-15. Until 30
   days of data exist, it shows "Costs depend on use" and no figures. Never written from
   memory.
+- HA-24a **Photo messages are counted by their photo, not their model** (2026-12-31, not built; needed
+  because photos moved to the fast model, MR-10). When a request arrives with purpose `chat` and its
+  messages carry an image, the server records it as `chat_photo`. It keeps only that fact, never the
+  image or its details (CL-15). The app sends nothing new, so every app version is counted alike.
+  "Meal photo" averages `chat_photo` and the label image purposes; "typed meal" averages `chat` on the
+  fast model. Chat requests on the deep model without a recorded photo, from before this change or from
+  a typed escalation, count in neither. With no photo requests yet, the photo figure is left out.
+  Charging, caps and Usage are unchanged. *(test: a photo request on each model, a typed one, a typed
+  escalation, a replayed photo marker, old rows)*
 - HA-25 **Lots.** Each grant (voucher, purchase, admin adjustment) creates a lot with an
   amount, remaining amount, source, grant time and expiry. Debits take from the lot that
   expires first; lots with equal expiry are taken oldest first. *(test)*
