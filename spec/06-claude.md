@@ -120,7 +120,7 @@ unchanged.
   schema. *(test)*
 - CL-05f The local unit tests cannot prove the API accepts a request: the grammar size
   limit is enforced only by the API. A live contract check sends every request shape the
-  app builds (food chat and My Foods chat on the fast, deep and escalation routes, and the
+  app builds (food chat and My Foods chat on the fast and escalation routes, and deep only while a route uses it, and the
   title call) to the real API, with models chosen by the app's own routing from the live
   Models API. It also checks that a stated drink volume comes back as a valid proposal.
   It runs only on a developer machine and CI never sets its inputs. Since hosted AI
@@ -447,7 +447,7 @@ fast. Defaults are marked **Default**.)*
 - MR-13 **Everything runs on fast** (operator; built 2026-12-31, live check pending; replaces the deep model in MR-03,
   MR-05 and MR-12). When a message ends with failed corrections (SK-05), the app runs it once more on
   the **fast** model at effort `high` instead of on deep, with its photos, for typed and photo
-  messages in the food chat, My Foods chat and planner. All other MR-05 rules stay: once per
+  messages in the food chat and My Foods chat. The planner makes one request and has no second try, as before. All other MR-05 rules stay: once per
   message, the first attempt stays stored and logged, usage reason `escalation`, then Claude asks
   the user. The app sends nothing to the deep model. Its id, its rate card row and the MR-10
   constants stay, so a later release can go back. The live check and the cost harness (spec 46 S5)
