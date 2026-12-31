@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Approved (Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
+Status: Approved (MR-10..MR-12 photos on the fast model after a photo test approved 2026-12-31, not built, test not run; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
 answers built 2026-12-27, live check (CL-05f) pending; CL-26 what happens when it is slow built 2026-12-27, device
 acceptance pending)
 
@@ -330,7 +330,8 @@ unchanged.
   `output_config.effort` (read from `capabilities`). Without a usable list, fast is
   `claude-haiku-5-5` and deep is `claude-sonnet-5-5`. The fallback ids are checked against
   Anthropic's model list whenever they are changed.
-- MR-03 Rules, decided once at the start of each user message:
+- MR-03 Rules, decided once at the start of each user message (MR-12 changes the photo rule once the
+  MR-11 test passes):
   - **deep** when the new user turn carries photos (meal, label, packaging, screenshot) in
     the food chat or the My Foods chat, or on escalation (MR-05);
   - **fast** for everything else: typed meals and drinks, saved-food logging, edits,
@@ -357,6 +358,47 @@ unchanged.
   poorly (low confidence, many corrections, frequent escalation), add a rule or a cheap
   fast-model classifier then. Token cost per message is open in
   [open-questions](open-questions.md) TC-Q1..TC-Q5 (usage shows mostly cache writes).
+
+### Photos on the fast model (MR-10..MR-12, approved 2026-12-31; not built)
+
+*(Operator request: photo messages use most of the credits. Per token the deep model costs 20
+times the fast one for input, cache writes and output ([46](46-ai-cost-measurement.md)), and
+each model has its own cache, so a photo message usually writes the whole prompt again.
+Estimate, not a measurement: 6 to 7 credits for a cold photo message on deep, 0.3 to 0.4 on
+fast. Defaults are marked **Default**.)*
+
+- MR-10 **Test before the switch.** Photos stay on deep (MR-03) until MR-11 passes and the operator
+  accepts the result. The app's checks catch a malformed answer, not a believable wrong portion,
+  so nothing else would show a loss of quality.
+- MR-11 **The photo test.** A local, opt-in run in test code, under the CM-01, CM-02 and CM-04 rules: the
+  app's own request code, never in CI, counts and scores only in its output. It sends the same
+  photo message to both models at the shipped effort (MR-06), twice each, with no earlier chat.
+  - **Photos (Default):** 24 meals, mostly Indian home food, with at least 8 mixed plates and 4
+    drinks or snacks, and 6 pack or label photos. The operator takes them and writes down each
+    food and its weight or volume before the run. Photos and notes stay outside the repo (CM-03).
+    True calories come from those weights and the pack or a food composition table, fixed before
+    the run.
+  - **Scores, per model:** main foods found; foods invented; calorie error per photo, as a share of
+    the true value; photos more than 50% wrong; printed label values read correctly; answers
+    still failing after corrections (SK-05); cost and time.
+  - **Meals pass (Default)** when fast, against deep: finds at least as many main foods less 5
+    percentage points; invents no more foods; has a median calorie error at most 5 percentage
+    points higher; has at most one more photo over 50% wrong; and fails at most 10% of answers.
+  - **Labels pass (Default)** when fast reads at least as many printed values correctly as deep.
+  - Meals and labels are judged separately and either can move alone. The run stops at USD 4 of
+    computed cost (**Default**); an incomplete run is not a pass.
+  - The date, models, prompt version and scores go in `decisions.md`, numbers only. Changing either
+    model means running it again. *(test: the scoring on an invented fixture; a plain unit test
+    run makes no network call)*
+- MR-12 **After a pass.** A message with photos of the kind that passed goes to fast at `medium`, with
+  the usage reason still `photo` (MR-08). Deep is used only for escalation (MR-05), which sends
+  the same message, photos included, once more. A requested label photo (LR-08) follows the label
+  result. If only one kind passes, a photo the phone cannot tell apart stays on deep. Nothing
+  changes on the screen except the model named in Usage. The change ships in an app release after
+  the live check (CL-05f), and spec 46 is measured with the new routes. *(test: the routing table
+  for each result; a photo message escalates once with its photo)*
+- MR-10..MR-12 Terms impact: none; the same photos go to the same provider for the same purpose, and
+  the estimate wording stands. Architecture impact (ARCH-01): none.
 
 ## Summary calls
 

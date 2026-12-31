@@ -70,7 +70,7 @@ are unchanged: they go to Claude as photos.
 ## Step 3: the photo
 
 - LR-08 On `request_label_photo` the app appends a new user turn with the original photo
-  and sends it on the deep tier (MR-03), as photos are sent today. Stored turns stay
+  and sends it on the deep tier (MR-03; on fast once labels pass MR-11, MR-12), as photos are sent today. Stored turns stay
   append-only (spec 14). The photo is sent at most once per label; Claude cannot request
   it again for the same photo. *(test)*
 

@@ -4057,3 +4057,16 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Rejected: midnight for steps only (two kinds of day on one Dashboard); choosing or adding up
   step sources ourselves (double counting, and it would disagree with Health Connect).
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2026-12-31: photos move to the fast model if a photo test passes (MR-10..MR-12)
+
+- Operator: photo messages on the deep model use too many credits, the logic is simple enough for
+  the fast one, and one model keeps one cache. Agreed, after a test on real meal photos.
+- Findings (Anthropic's model and vision pages, read 2026-12-31): deep costs 20 times as much per
+  token, which matters more than the split cache; both models are in the same high-resolution
+  image tier; no published comparison on food photos was found, and our live check has none.
+- The risk is a believable wrong portion, which no validator catches.
+- Rejected: switching without a test; keeping every photo on deep; removing deep entirely (it
+  remains the one retry when the fast model's answers fail validation).
+- Product owner defaults the operator can overrule: 30 photos, the pass limits and the USD 4 cap.
+- Terms impact: none. Architecture impact (ARCH-01): none.

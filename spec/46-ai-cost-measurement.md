@@ -90,6 +90,8 @@ Anthropic's [pricing page](https://platform.claude.com/docs/en/about-claude/pric
   | S12 | Chat title | fast |
   | S13 | Chat web search from the card (LT-12), once built | fast |
 
+  The photo routes (S4, S7, S11) follow MR-12: run this after the MR-11 photo test is decided.
+
   A barcode found in My Foods or the catalog, a label read by rules and a quick entry make
   no AI request; the report lists them as 0 credits after checking that no request is made.
   An **action** is everything one user message triggers, including lookups, corrections and

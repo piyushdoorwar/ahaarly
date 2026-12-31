@@ -29,7 +29,7 @@ Phase 1 alone is a complete product for the site build, testers and Play reviewe
   the Models API refresh and the Set up AI key flow are removed. Every Claude call from the
   app goes through HA-10. *(test: the app has no code path that calls `api.anthropic.com`)*
 - HA-02 **A thin proxy, not a second copy of the logic.** The app keeps request assembly,
-  routing (MR-01..MR-09), tools, skills, validators and conversation history (specs 06, 14,
+  routing (MR-01..MR-12), tools, skills, validators and conversation history (specs 06, 14,
   22). The server does not build prompts, run tools or store conversations.
 - HA-03 **Models are pinned in the app.** Each routing tier names one exact model id in
   `core/` (today fast = `claude-haiku-5-5`, deep = `claude-sonnet-5-5`), and effort stays
