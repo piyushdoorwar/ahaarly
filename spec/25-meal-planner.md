@@ -1,6 +1,7 @@
 # 25 Meal planner
 
-Status: Approved. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, built 2026-12-31, phone check pending). Preferences (MP-01..04), the digest, validator and easing-back guide
+Status: Approved. MP-80..91 (skipping a meal, meeting the calorie and protein targets, low sugar by default, the
+Updated mark, the Add button label) approved 2027-01-01, not built. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, built 2026-12-31, phone check pending). Preferences (MP-01..04), the digest, validator and easing-back guide
 (MP-10..13, MP-21, MP-30..32), remembering a change (MP-35, MP-36) and the Meal plan tab
 (MP-60..79, approved 2026-12-17 and 2026-12-18) are live in the spec; the chat-card design
 is archived (see below). CI, live Claude and device acceptance are pending, with the
@@ -33,6 +34,8 @@ acceptance criteria. Where a number appears in both lists, the live one governs.
 - **Archived:** MP-23, MP-24, MP-24a, MP-26, MP-26a, MP-27, MP-27a (plan cards, Replaced,
   Discarded, Log this; MP-65 to MP-66 replace them), MP-38 (dashboard panel, DH-26),
   MP-40..42 (composer shortcut, chip, Settings switch; MP-67, MP-70).
+- **Approved, not built:** MP-80..91 (2027-01-01). They add to MP-30, MP-36, MP-62..65 and,
+  where they differ, govern.
 
 When this spec is approved it governs where it overlaps
 [15 Lookup tools and health context](15-lookup-tools-and-health-context.md) (HX-05,
@@ -252,11 +255,11 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   app merges them, runs MP-21 and MP-21a on the merged plan, and then updates the table
   in place. A rejected call follows SK-03 to SK-05 and leaves the table as it was. The
   calorie floor (MP-31) is checked only when every chosen slot has items.
-- MP-64 **Stable while it updates.** The table keeps its size and the selected tab; a slot
+- MP-64 **Stable while it updates.** *(See MP-88 for the mark's space.)* The table keeps its size and the selected tab; a slot
   that Claude changed shows a short **Updated** mark, with no card growing into the chat
   and no layout shift (HA-70c, LK-20). While Claude works, the table shows its previous
   values and a progress state on the chat send control.
-- MP-65 **Add to today's log, no AI.** Each slot with items has **Add to today's log**. It
+- MP-65 **Add to today's log, no AI.** *(Label: MP-89.)* Each slot with items has **Add to today's log**. It
   needs no Claude call: the app appends one message to today's default food chat,
   "Had lunch as planned: dal, 2 rotis, salad", with a proposal built from the plan's items
   (name, portion, calories, protein, carbohydrate, fat, fiber) for that slot, and opens
@@ -422,6 +425,150 @@ leaves the table; empty `items` clears a slot; Add to today's log makes a review
 no AI call and no Health Connect write until confirm; Logged/Review pending follow the
 linked rows; planner chat absent from history and search; old plan cards read-only.)*
 
+## Skipping a meal, meeting the targets and tidier meals (MP-80..91, approved 2027-01-01, not built)
+
+The user outcome: "The plan fits how I eat, adds up to my calorie and protein targets, does not
+push sweets at me, and it is clear what each button adds." The operator agreed the five items;
+every **Default** is his to overrule. Clear plan (MP-60) is unchanged.
+
+### A meal I do not eat
+
+- MP-80 **Saying it in the planner chat.** When I say I do not have, or will not have, a meal I
+  plan ("no breakfast today", "I don't eat breakfast"), Claude empties that slot and resizes
+  the other meals to make up the day (MP-82) in the same change. `propose_meal_plan` gains a
+  required `skipped_meals` list (slot names; empty otherwise) that names the meals I said that
+  about. Claude never suggests skipping a meal or fasting (MP-30); it only follows what I say.
+  When I write about not eating in order to lose weight, fasting for a day or more, or in the
+  other ways the health rule covers (spec 06, Eating distress), that rule applies instead,
+  `skipped_meals` is empty and no button shows. A skipped slot is remembered for the current
+  food day only: it does not count as missing for MP-31 or MP-83, and it counts again the next
+  food day, or as soon as it has items. **Clear plan** forgets it; **Undo last change** restores
+  what was remembered before. *(test)*
+- MP-81 **Two buttons.** Under Claude's reply the app shows, for each meal named, **Just today**
+  and **Stop planning breakfast** (the meal's name). Nothing in Profile changes without a tap.
+  - **Just today** removes the buttons. Nothing else changes.
+  - **Stop planning breakfast** removes breakfast from **Meals I plan** (Profile > Food
+    preferences, MP-61), so its tab goes. A notice reads "Breakfast removed from Meals I plan"
+    with **Undo**, which puts the meal back in Profile. No request is made and no credits used.
+  - If it is the only meal I plan, only **Just today** shows (MP-61 needs one).
+  - Not tapping is the same as Just today. The buttons stay for that food day, through leaving
+    the tab and restarting the app, and are not shown on a later day or after a restore. After
+    Just today, the pair is not offered again for that meal that day.
+  Each button is a 48dp target, TalkBack reads its full label, and both wrap at 200% font.
+  **Default:** the planner chat only. The food chat does not plan (MP-67) and gains no button
+  (MP-Q7). *(test: no Profile change until the tap; one meal left; Undo)*
+
+### Meeting the calorie and protein targets
+
+- MP-82 **The two targets.** `day kcal` and `day protein` are the sums shown on the meters,
+  rounded to whole numbers (halves up), and T and P are today's calorie and protein targets
+  (Fixed, or the automatic ones, CG-19, PT-20, including the activity credit).
+  - Calories pass when `day kcal` is from `T - 100` to `T + 100`, both included.
+  - Protein passes when `day protein` is at least P and at most 1.15 x P (compared as
+    `20 x day protein <= 23 x P`).
+  - The floor of MP-31 still wins: the lower edge is never under it, and when T is under the
+    floor the band is from the floor to the floor + 100.
+  - **Easing back** (MP-30, when the digest's last 3 completed days are net over by more than
+    500 kcal): the lower edge is `T - 300` (never under the floor), so an eased plan is not
+    sent back up. The protein rule is unchanged.
+  - With no calorie target there is no calorie rule; with no protein target no protein rule.
+    **Default:** 100 kcal and 15%.
+
+  | Targets | Passes | Is sent back |
+  |---|---|---|
+  | T 2,000, P 90 | 1,900 and 2,100 kcal; 90 and 103 g | 1,899 and 2,101 kcal; 89 and 104 g |
+  | T 1,250, female | 1,200 to 1,350 kcal | 1,199 kcal |
+  | Fixed T 1,000, female | 1,200 to 1,300 kcal | 1,100 kcal |
+  | T 2,000, easing back | 1,700 to 2,100 kcal | 1,699 kcal |
+
+- MP-83 **When the app checks.** After a Claude change, on the merged plan, when all of:
+  I plan at least 2 meals (**Default**: one meal cannot be asked to carry the whole day), and
+  every planned meal that is neither skipped today (MP-80) nor already logged today has items.
+  - **Food already logged today counts.** `day kcal` and `day protein` are then what I have
+    logged today plus the planned items of the meals not yet logged. A meal is logged when
+    today has a confirmed entry in that meal's slot. Entries in any slot add to the total. The
+    upper calorie edge is then the larger of `T + 100` and `logged + 300 x the number of
+    breakfast, lunch and dinner still to come`, so a heavy morning never squeezes the next
+    meal to nothing (MP-30; **Default** 300). If every planned meal is logged, there is no
+    check.
+  - When today's logged calories or protein are not completely known (MP-10a, or an entry with
+    no protein value), that target is not checked.
+  - The meters keep showing the planned items only, as today.
+  - `propose_meal_plan` gains a required `asked_off_target` true or false: true only when my
+    message asked for a day above or below my targets ("I want a light day"). Then this change
+    is not checked against them. Every other rule (MP-21, MP-31) still applies.
+  *(test: incomplete plan, one meal, skipped meal, logged breakfast and lunch leaving 400 to
+  600 kcal for dinner and snack at T 2,000 with 1,500 logged)*
+- MP-84 **One fix, then stop.** A plan that breaks a target (MP-82) or a hard rule (MP-21,
+  MP-31) is sent back to Claude **once** for that message, with the reason. There is never a
+  second automatic send. This replaces MP-63's SK-05 count for the planner. The table keeps
+  its old values and the progress state until the final answer (MP-64), and the whole message
+  is one change for **Undo**.
+  - The fixed plan passes the hard rules: it is applied. If both the first and the fixed plan
+    pass them, the app keeps the one that meets more targets, then the one whose calories are
+    nearer the band, then the fixed one.
+  - The second request fails (offline, no credits, no plan in the reply): the first plan is
+    applied if it passed the hard rules; otherwise the table is unchanged and the error with
+    **Retry** shows as today.
+  - Neither plan passes the hard rules: the table is unchanged, as today.
+  - A plan that is still short or over is applied as it is. The meters show the real totals;
+    the app never rounds them to the target or calls the plan complete. Claude's reply to the
+    fix says in one sentence why it could not reach them (for example the diet or allergies).
+    The app adds no sentence of its own.
+  - **Cost.** A message that needs the fix makes two requests: it can use up to about twice
+    the credits and take up to about twice as long. Both are recorded in Usage.
+  Hard rules are never relaxed to reach a target. *(test: a test double under target, then a
+  good plan; under twice, shown as it is with two requests only; the second request failing)*
+- MP-85 **How a gap is filled.** Claude first adds to the **snack**; if I do not plan snacks,
+  or the snack cannot take it, it enlarges one other meal. It keeps the items already there
+  and adds items or enlarges portions, in believable household portions. The fix may change
+  only the meals Claude changed for that message, plus the snack, so "Swap dinner" never
+  rewrites lunch. A meal that is **Logged** or **Review pending** today is never changed by a
+  fix. An over-target plan is trimmed the same way, snack first. *(test: snack planned; snack
+  not planned; logged lunch untouched)*
+- MP-86 **Hand edits never change other food.** Editing or removing an item (MP-76), Undo and
+  Stop planning send nothing and change nothing else. When the plan is then complete (MP-83)
+  and under the calorie band or under P, the first prompt chip is **Fill the gap**. It is not
+  shown for an over-target plan, without targets, or while the planner is working. Tapping it
+  sends "Fill the gap" as my message (credits, MP-62); the fix may change the snack, or one
+  meal when there is no snack to take it. *(test: remove an item, chip shows, no request until
+  tapped)*
+
+### Sweets, the Updated mark and the button
+
+- MP-87 **Low sugar by default.** The planner's instructions say: plan no sweets, desserts or
+  sugary drinks (soft drinks, packaged juice, drinks with added sugar) unless I ask for one in
+  the planner chat. Whole fruit and plain milk or curd are fine. A gap is not filled with
+  sweets. The **low sugar** focus (MP-01) is stricter and stays. Items I already have or asked
+  for are not removed. This is guidance to Claude: the app does not check it and never labels
+  a plan low in sugar. Why: WHO advises keeping free sugars under 10% of energy
+  ([WHO, Healthy diet](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)); no
+  number is enforced here.
+- MP-88 **The Updated mark has its own space.** On the meal table (MP-64) the meal title and
+  **Updated** never overlap or touch: the mark sits at the right with at least 8dp before it,
+  and a long title (up to 60 characters) wraps in the width that is left. This holds at 200%
+  font and on a narrow screen; neither text is cut off. *(test)*
+- MP-89 **The button names the meal.** MP-65's button reads **Add breakfast to today's log**,
+  **Add lunch to today's log**, **Add snack to today's log** or **Add dinner to today's log**,
+  following the selected tab, on screen and to TalkBack, wrapping rather than cutting.
+  **Logged**, **Review pending in chat** and "Adding to chat…" are unchanged. *(test: each of
+  the four tabs)*
+
+### Delivery
+
+- MP-90 **Live check and preview.** The planner instructions and the `propose_meal_plan`
+  schema (hand written) change, and a second request with a tool result is new for the
+  planner, so the live check (CL-05f) runs before the release, including a planner request
+  with the new schema and one fix round; the prompt version moves. The browser UI preview
+  mirrors MP-80..89 with invented fixtures: the two buttons, a fixed plan, a plan still short,
+  the Fill the gap chip, a long title with Updated, and the four button labels. *(test)*
+- MP-91 **Terms, privacy, architecture.** Terms: no change; the plan is still an AI estimate,
+  covered by sections 5, 6 and 18, and no text calls it healthy, complete or on target.
+  Privacy Policy: no change; the same planner request goes to the same provider. The fix
+  request sends no target number that CG-18 or PT-19 would keep out of the profile block: then
+  it says only whether calories or protein should go up or down (see MP-Q9). **Architecture
+  impact (ARCH-01): none**; no new service, store, dependency or trust boundary.
+
 ## Easing back after a heavy few days
 
 - MP-30 Guide: when the digest shows the last 3 completed days net over the calorie target
@@ -452,7 +599,8 @@ linked rows; planner chat absent from history and search; old plan cards read-on
   keeps the offer; an interrupted claim requires Profile inspection, never automatic
   replay. Other profile fields and allergies are unchanged. *(test)*
 - MP-36 Claude cannot change allergies, diet, focus or country from chat (MP-04). If I ask,
-  Claude offers to open Profile (SK-F `open_screen`).
+  Claude offers to open Profile (SK-F `open_screen`). **Meals I plan** changes from the
+  planner chat only through my tap on **Stop planning** (MP-81).
 
 ## Today's plan on the dashboard (Archived: removed by DH-26)
 

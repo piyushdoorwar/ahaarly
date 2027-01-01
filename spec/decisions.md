@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-01: the planner meets the targets and follows a skipped meal (MP-80..91)
+
+- The operator: a 2,000 kcal target with a 1,700 kcal plan should be filled, through the snack
+  or another meal; protein should be at or a little above target; little sugar unless asked;
+  a meal he does not eat should be removable from the chat; the Updated mark must not touch
+  the title; the button should name the one meal it adds.
+- Defaults: within 100 kcal; protein up to 15% above; one automatic fix per message, since
+  each costs credits and time and some targets cannot be met within a diet or allergy.
+- The app, not Claude, checks the sums. Logged food counts for today. Hand edits spend nothing;
+  **Fill the gap** is a tap.
+- No shortfall sentence from the app: the meters already show the totals.
+- Skipping: the app follows what I say and never suggests it (MP-30). Profile changes only on
+  a tap. Planner chat only.
+- Not claimed: sugar is guidance, with no app check.
+- Found while writing: MP-63 says a rejected plan is corrected as SK-05 says, but the built
+  planner makes one request. MP-84 sets one correction.
+- Terms impact: none. Architecture impact (ARCH-01): none.
+
 ## 2027-01-01: Last 7 days shows a weekly calorie balance (DH-54..58)
 
 - The operator: days over and days within the limit even out, so the week's calories can
