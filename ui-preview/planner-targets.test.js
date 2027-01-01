@@ -66,3 +66,15 @@ test("MP-88 MP-89 a long title keeps Updated, and each tab's button names its me
   for (const slot of all)
     assert.ok(labels(page(state, { planSlot: slot })).includes("Add " + slot + " to today's log"), slot);
 });
+
+test("MP-31 MP-83 a light day or a lighter swap never goes under the floor", () => {
+  const state = V.showcase(V.seed());
+  state.profile.mealSlots = ["lunch", "snack", "dinner"];
+  const targets = V.planTargets(state, { mode: "working" }), slots = V.planSlots(state.profile);
+  const floor = Math.max(1500, targets.calories - 500);
+  for (const text of ["I want a light day", "Swap dinner for something lighter"]) {
+    const turn = V.plannerTurn(text, slots, { plan: state.mealPlan, targets, logged: {} });
+    const next = V.mergePlan(state.mealPlan, turn.changes, V.today, turn.skipped);
+    assert.ok(V.planDayTotal(next, slots, "kcal") >= floor, text);
+  }
+});

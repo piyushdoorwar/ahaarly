@@ -914,6 +914,20 @@ const PreviewDemo = (() => {
     const meal=plan.slots[id];
     return {[id]:{title:meal.title,items:[...meal.items,{...item,kcal:add,p:protein,c:Math.round(add/10),f:Math.round(add/30),fiber:3}]}};
   }
+  // MP-31: a day with every planned meal filled, or skipped today, is never planned under the floor. The app sends
+  // such a plan back once; the canned fix fills the snack, or the last planned meal, up to the floor.
+  function planFloorFill(current,turn,slots,targets){
+    const merged=mergePlan(current,turn.changes,today,turn.skipped),skipped=planSkipped(merged);
+    const filled=slots.filter(id=>merged.slots[id]?.items?.length);
+    if(!filled.length||slots.some(id=>!filled.includes(id)&&!skipped.includes(id)))return turn;
+    const target=Number(targets.calories)||0;
+    const floor=Math.max(String(targets.sex||"").toLowerCase()==="male"?1500:1200,target-500);
+    const gap=Math.ceil(floor-planDayTotal(merged,filled,"kcal"));
+    if(gap<=0)return turn;
+    const id=filled.includes("snack")?"snack":filled.at(-1),meal=merged.slots[id];
+    return {...turn,reply:"This is the lightest day I can plan for you.",changes:{...turn.changes,[id]:{title:meal.title,
+      items:[...meal.items,{name:"Curd rice",portion:"1 bowl",kcal:gap,p:Math.round(gap/35),c:Math.round(gap/7),f:Math.round(gap/40),fiber:1}]}}};
+  }
   // MP-80, MP-81: buttons under a reply, once per meal, and not again after Just today.
   function planOffer(plan,slots,day=today){
     const offered=(slots||[]).filter(id=>!(plan.declinedOn===day&&(plan.declined||[]).includes(id)));
@@ -930,9 +944,13 @@ const PreviewDemo = (() => {
     const negated=!/lose weight|fasting|\bfast\b/.test(lower)&&
       lower.match(/(?:don't|dont|do not|won't|will not|not having|skip(?:ping)?|\bno)\b[^.?!]*?\b(breakfast|lunch|snack|dinner)\b/);
     const filled=(turn,without)=>{
-      if(!context?.targets||/lighter|light day/.test(lower))return turn;
-      const merged=mergePlan(context.plan,turn.changes,today,turn.skipped);
-      return {...turn,changes:{...turn.changes,...planFill(merged,slots,context.targets,context.logged,without)}};
+      if(!context?.targets)return turn;
+      // MP-83: a day asked for lighter is not checked against the targets; the floor still applies.
+      if(!/lighter|light day/.test(lower)){
+        const merged=mergePlan(context.plan,turn.changes,today,turn.skipped);
+        turn={...turn,changes:{...turn.changes,...planFill(merged,slots,context.targets,context.logged,without)}};
+      }
+      return planFloorFill(context.plan,turn,slots,context.targets);
     };
     if(negated&&slots.includes(negated[1])){
       const id=negated[1];
@@ -949,7 +967,7 @@ const PreviewDemo = (() => {
     if(named.length&&/swap|change|lighter|replace|instead|different/.test(lower)){
       const id=named[0];
       const change=id==="dinner"?planLighterDinner:{...planSampleSlots[id],title:planSampleSlots[id].title+" (lighter)",items:planSampleSlots[id].items.slice(0,2)};
-      return {reply:"Swapped "+id+" for a lighter option.",changes:{[id]:change}};
+      return filled({reply:"Swapped "+id+" for a lighter option.",changes:{[id]:change}});
     }
     if(named.length&&/protein/.test(lower)){
       const id=named[0],base=planSampleSlots[id];

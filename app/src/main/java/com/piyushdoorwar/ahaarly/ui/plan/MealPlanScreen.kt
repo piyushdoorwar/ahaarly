@@ -265,8 +265,9 @@ private object PreferenceDefaults {
 private fun PlanMeter(meter: PlanGlance.Meter, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
-        Row(Modifier.fillMaxWidth()) {
-            Text(meter.label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = colors.muted)
+        // On a narrow screen or at a large font the value moves under its label; neither word is split.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(meter.label, Modifier.padding(end = AhaarlySpacing.xs), style = MaterialTheme.typography.labelMedium, color = colors.muted)
             Text(meter.text, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.ink)
         }
         meter.fill?.let { fill ->

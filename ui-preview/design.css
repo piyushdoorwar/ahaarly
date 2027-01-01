@@ -635,3 +635,6 @@ button.onb-row {cursor:pointer;}
 #app .listening > i:nth-child(2) { height: 100%; }
 /* Five amount chips stay on one line on a 360px screen. */
 :root #app .row.item-amount { column-gap: 4px; }
+/* MP-74: a meter's value moves under its label when both do not fit; no word is split. */
+:root #app .plan-meter > .row { flex-wrap: wrap; column-gap: 4px; row-gap: 0; }
+:root #app .plan-meter > .row > :first-child { white-space: nowrap; overflow-wrap: normal; }
