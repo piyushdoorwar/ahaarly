@@ -219,4 +219,18 @@ class PlannerTargetsAcceptanceTest {
         assertEquals("2 \u00d7 1 bowl, 250 g", PlanEdit.scaled(half, 2.0, half.portion).portion)
         assertEquals("0.75 \u00d7 1 bowl, 250 g", PlanEdit.scaled(half, 0.75, half.portion).portion)
     }
+
+    @Test fun `MP-85 a fix after an unreadable first answer leaves a logged meal alone`() {
+        val unreadable = PlannerReply(buildJsonArray {
+            addJsonObject {
+                put("type", "tool_use"); put("id", "t0"); put("name", "propose_meal_plan")
+                putJsonObject("input") { put("note", "Test note") }
+            }
+        })
+        val kept = meal("breakfast", 500.0, 24.0)
+        val out = run(context(plan = plan(kept), logged = LoggedToday(setOf("breakfast"), 500.0, 24.0), locked = setOf("breakfast")),
+            { unreadable }, { reply(full(2000.0, 95.0)) }).applied()
+        assertEquals(kept, out.plan.meal("breakfast"))
+        assertEquals(2, asks.size)
+    }
 }

@@ -331,4 +331,14 @@ class CalorieGoalTest {
         assertFalse("shares" in old)
         assertEquals(1, kotlinx.serialization.json.Json.decodeFromString(AutomaticGoal.serializer(), old).shares)
     }
+
+    @Test fun `CG-09c CG-14 a goal kept from the earlier shares is described by them`() {
+        val old = ready(inputs("male", 30, 75.0, 175.0, "maintain", everyDay(active = 1200.0)))
+            .let { it.copy(shares = 1, credit = 500, activity = it.activity.copy(capped = true)) }
+        val text = CalorieGoal.breakdown(old, zone, locale).flatMap { it.details }
+        assertTrue(text.any { it.startsWith("Half of your 1,200 kcal") })
+        assertTrue("Capped at 500 kcal" in text)
+        val lose = CalorieGoal.breakdown(ready(e1).copy(shares = 1), zone, locale).flatMap { it.details }
+        assertTrue(lose.any { it.startsWith("A quarter of your 400 kcal") })
+    }
 }

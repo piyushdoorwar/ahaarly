@@ -119,7 +119,8 @@ internal object PlannerRound {
      * logged, pending or skipped. Slots it leaves out keep what the first answer sent, as one change.
      */
     private fun combined(first: PlannerChange?, fix: PlannerChange, context: PlannerContext): PlannerChange {
-        if (first == null) return fix
+        // MP-85: a first answer that could not be read names no meals, but a locked meal stays locked.
+        if (first == null) return fix.copy(meals = fix.meals.filterNot { it.slot in context.locked })
         val open = (first.meals.map { it.slot } + "snack").filter {
             it in context.chosen && it !in context.locked && it !in first.skippedMeals
         }.toSet()

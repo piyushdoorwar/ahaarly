@@ -369,10 +369,18 @@ object CalorieGoal {
                 ActivityKind.MIXED -> "from active calories and steps"
                 else -> "of active calories"
             }
+            // CG-09c: a stored goal the rework has not reached yet is described by the shares it was worked out with.
+            val earlier = goal.shares < SHARES
+            val share = when (goal.goal) {
+                "lose" -> if (earlier) "A quarter" else "Half"
+                "gain" -> if (earlier) "Half" else "110%"
+                else -> if (earlier) "Half" else "All"
+            }
+            val cap = if (!earlier) creditCap(goal.goal) else if (goal.goal == "lose") 250 else 500
             listOfNotNull(
-                "${when (goal.goal) { "lose" -> "Half"; "gain" -> "110%"; else -> "All" }} of your $average kcal daily average $of over " +
+                "$share of your $average kcal daily average $of over " +
                     "${activity.daysWithData} of the last $ACTIVITY_DAYS days",
-                "Capped at ${kcal(creditCap(goal.goal), locale)} kcal".takeIf { activity.capped },
+                "Capped at ${kcal(cap, locale)} kcal".takeIf { activity.capped },
             )
         }
         val from = "From: ${goal.age} years, ${goal.sex}, ${weightText(goal.weight.value)} kg (${sourceText(goal.weight, zone)}), " +
