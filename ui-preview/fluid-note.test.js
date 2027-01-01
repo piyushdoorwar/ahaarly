@@ -93,3 +93,11 @@ test("DH-35b the canned reply without a drink row gets one", () => {
   assert.equal(result.proposal.drinks.length, 0);
   assert.deepEqual(V.addMissingDrinks(result.proposal, { message: "200 ml apple juice" }).drinks.map(d => [d.amount, d.foodIndex]), [[200, 0]]);
 });
+
+test("DH-35b plurals, soft drink names, sweet lime juice and iced tea or coffee count", () => {
+  for (const name of ["Sweet lime juice", "Fruit juices", "Soft drinks", "Thums Up", "ThumsUp", "7-Up", "Mountain Dew",
+    "Red Bull", "Frooti", "Ice tea", "Iced tea", "Ice coffee", "Lemonade", "Nimbu pani"])
+    assert.deepEqual(added([food(name)]), [[0, 200]], name);
+  for (const name of ["Lime juice", "Lemon juice", "Tea ice cream", "Coffee syrups", "Milk powders", "Slice"])
+    assert.deepEqual(added([food(name)]), [], name);
+});

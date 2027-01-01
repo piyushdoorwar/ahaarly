@@ -78,3 +78,13 @@ test("MP-31 MP-83 a light day or a lighter swap never goes under the floor", () 
     assert.ok(V.planDayTotal(next, slots, "kcal") >= floor, text);
   }
 });
+
+test("MP-80 a meal marked skipped and left filled is emptied, and one given items is not skipped", () => {
+  const plan = planOf(2000, 90), lunch = item(800, 40);
+  const emptied = V.planAgreed({ changes: { lunch }, skipped: ["breakfast", "brunch"] }, plan, all);
+  assert.deepEqual([emptied.skipped, emptied.changes.breakfast.items, emptied.updated.includes("breakfast")], [["breakfast"], [], true]);
+  const none = V.planAgreed({ changes: { lunch }, skipped: ["breakfast"] }, V.mergePlan(plan, { breakfast: { title: "", items: [] } }), all);
+  assert.deepEqual([none.skipped, none.updated.includes("breakfast")], [["breakfast"], false]);
+  const kept = V.planAgreed({ changes: { breakfast: lunch }, skipped: ["breakfast"] }, plan, all);
+  assert.deepEqual([kept.skipped, kept.changes.breakfast.items.length], [[], 1]);
+});

@@ -27,10 +27,12 @@ internal object AddedDrink {
     private val drinkWords = setOf("water", "pani", "paani", "juice", "milk", "doodh", "buttermilk", "chaas", "chhaas",
         "lassi", "tea", "chai", "coffee", "espresso", "latte", "cappuccino", "frappe", "soda", "cola", "coke", "pepsi",
         "lemonade", "sparkling", "sherbet", "sharbat", "shikanji", "jaljeera", "thandai", "smoothie", "shake", "milkshake",
-        "drink", "kombucha", "electrolyte", "ors")
+        "drink", "kombucha", "electrolyte", "ors",
+        "thumsup", "limca", "sprite", "fanta", "mirinda", "maaza", "frooti", "7up")
+    private val drinkPhrases = listOf("thums up", "7 up", "mountain dew", "appy fizz", "red bull")
     private val blockingWords = setOf("oil", "ghee", "syrup", "sauce", "chutney", "dressing", "vinegar", "gravy", "curry",
         "concentrate", "condensed", "evaporated", "powder")
-    private val blockingPhrases = listOf("coconut milk", "lemon juice", "lime juice", "rose water")
+    private val blockingPhrases = listOf("coconut milk", "lemon juice", "rose water")
     private val plainWaterNames = setOf("water", "plain water", "drinking water", "mineral water", "warm water")
     private val refusals = listOf("don't count", "dont count", "do not count", "no hydration", "not in hydration")
 
@@ -47,11 +49,22 @@ internal object AddedDrink {
         return ml.takeIf(::validDrinkMl)
     }
 
+    /** A single listed word also matches with an "s" added. */
+    private fun listed(word: String, test: (String) -> Boolean) = test(word) || word.endsWith("s") && test(word.dropLast(1))
+
     private fun drinkName(name: String): Boolean {
         val said = folded(name)
         val words = said.split(' ')
-        return words.any { it in drinkWords } && !FluidNote.nonFluidName(name) && words.none { it in blockingWords } &&
-            blockingPhrases.none { " $it " in " $said " }
+        fun next(index: Int) = words.getOrNull(index + 1).orEmpty()
+        val drink = words.any { word -> listed(word) { it in drinkWords } } || drinkPhrases.any { " $it " in " $said " }
+        val blocked = words.withIndex().any { (index, word) ->
+            // "Ice tea" and "ice coffee" are drinks; "tea ice cream" is not.
+            val icedDrink = word == "ice" && listed(next(index)) { it == "tea" || it == "coffee" }
+            // "Sweet lime juice" is mosambi.
+            val limeJuice = word == "lime" && next(index) == "juice" && words.getOrNull(index - 1) != "sweet"
+            limeJuice || !icedDrink && listed(word) { it in blockingWords || FluidNote.nonFluidWord(it) }
+        } || blockingPhrases.any { " $it " in " $said " }
+        return drink && !blocked
     }
 
     private fun refused(message: String): Boolean {

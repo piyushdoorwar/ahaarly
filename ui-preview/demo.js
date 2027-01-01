@@ -587,16 +587,26 @@ const PreviewDemo = (() => {
   const volumeUnit = unit => millilitreUnits.has(foldName(unit)) || litreUnits.has(foldName(unit));
   const drinkWords = new Set(["water", "pani", "paani", "juice", "milk", "doodh", "buttermilk", "chaas", "chhaas", "lassi", "tea",
     "chai", "coffee", "espresso", "latte", "cappuccino", "frappe", "soda", "cola", "coke", "pepsi", "lemonade", "sparkling",
-    "sherbet", "sharbat", "shikanji", "jaljeera", "thandai", "smoothie", "shake", "milkshake", "drink", "kombucha", "electrolyte", "ors"]);
+    "sherbet", "sharbat", "shikanji", "jaljeera", "thandai", "smoothie", "shake", "milkshake", "drink", "kombucha", "electrolyte", "ors",
+    "thumsup", "limca", "sprite", "fanta", "mirinda", "maaza", "frooti", "7up"]);
+  const drinkPhrases = ["thums up", "7 up", "mountain dew", "appy fizz", "red bull"];
   const blockingWords = new Set(["oil", "ghee", "syrup", "sauce", "chutney", "dressing", "vinegar", "gravy", "curry", "concentrate",
     "condensed", "evaporated", "powder"]);
-  const blockingPhrases = ["coconut milk", "lemon juice", "lime juice", "rose water"];
+  const blockingPhrases = ["coconut milk", "lemon juice", "rose water"];
   const plainWaterNames = new Set(["water", "plain water", "drinking water", "mineral water", "warm water"]);
   const drinkRefusals = ["don't count", "dont count", "do not count", "no hydration", "not in hydration"];
+  // A single listed word also matches with an "s" added.
+  const listedWord = (word, test) => test(word) || word.endsWith("s") && test(word.slice(0, -1));
   const drinkName = name => {
     const said = " " + foldName(name) + " ", words = said.trim().split(" ");
-    return words.some(word => drinkWords.has(word)) && !nonFluidName(name) && !words.some(word => blockingWords.has(word)) &&
-      !blockingPhrases.some(phrase => said.includes(" " + phrase + " "));
+    const has = phrase => said.includes(" " + phrase + " ");
+    const blocked = words.some((word, i) => {
+      // "Ice tea" and "ice coffee" are drinks, "tea ice cream" is not; "sweet lime juice" is mosambi.
+      if (word === "lime" && words[i + 1] === "juice" && words[i - 1] !== "sweet") return true;
+      if (word === "ice" && listedWord(words[i + 1] || "", next => next === "tea" || next === "coffee")) return false;
+      return listedWord(word, w => blockingWords.has(w) || nonFluidWords.has(w));
+    }) || blockingPhrases.some(has);
+    return !blocked && !alcoholNamed(name) && (words.some(word => listedWord(word, w => drinkWords.has(w))) || drinkPhrases.some(has));
   };
   const sameDrinkName = (a, b) => {
     const first = foldName(a).split(" ").filter(Boolean), second = foldName(b).split(" ").filter(Boolean);
@@ -927,6 +937,15 @@ const PreviewDemo = (() => {
     const id=filled.includes("snack")?"snack":filled.at(-1),meal=merged.slots[id];
     return {...turn,reply:"This is the lightest day I can plan for you.",changes:{...turn.changes,[id]:{title:meal.title,
       items:[...meal.items,{name:"Curd rice",portion:"1 bowl",kcal:gap,p:Math.round(gap/35),c:Math.round(gap/7),f:Math.round(gap/40),fiber:1}]}}};
+  }
+  // MP-80: the list and the table agree. A planned meal marked skipped and not given items is emptied (and marked
+  // Updated only if it had some); one given items is not skipped; a meal I do not plan is ignored.
+  function planAgreed(turn,plan,slots){
+    const changes={...turn.changes};
+    const skipped=[...new Set(turn.skipped||[])].filter(id=>slots.includes(id)&&!changes[id]?.items?.length);
+    for(const id of skipped)changes[id]||={title:"",items:[]};
+    const updated=Object.keys(changes).filter(id=>!(skipped.includes(id)&&!plan?.slots?.[id]?.items?.length));
+    return {...turn,changes,skipped,updated};
   }
   // MP-80, MP-81: buttons under a reply, once per meal, and not again after Just today.
   function planOffer(plan,slots,day=today){
@@ -1638,7 +1657,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  const api = { chatDay, refreshDay, moreNutrients, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planCalorieBand,planCheck,planCanFill,planSkipped,planFill,planOffer,planAnswer,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, chosenEditorAmount, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  const api = { chatDay, refreshDay, moreNutrients, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planCalorieBand,planCheck,planCanFill,planSkipped,planFill,planOffer,planAnswer,planAgreed,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, chosenEditorAmount, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addMissingDrinks, weeklyBalance, showcase, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
   return api;

@@ -2014,11 +2014,12 @@ function planSend(retryText) {
   if (!retryText) state.mealPlan.chat.push({ role: "user", text });
   simulate("planner", online => {
     if (!online) { ui.planError = "Couldn't update the plan. Try again."; return; }
-    const turn = V.plannerTurn(text, slots, { plan: state.mealPlan, targets: V.planTargets(state, ui), logged: V.planLogged(state) });
-    const offer = V.planOffer(state.mealPlan, (turn.skipped || []).filter(id => slots.includes(id)));
+    const turn = V.planAgreed(V.plannerTurn(text, slots, { plan: state.mealPlan, targets: V.planTargets(state, ui), logged: V.planLogged(state) }),
+      state.mealPlan, slots);
+    const offer = V.planOffer(state.mealPlan, turn.skipped);
     const earlier = state.mealPlan.chat.map(m => m.offer ? { ...m, offer: m.offer.filter(id => !(offer.offer || []).includes(id)) } : m);
     state.mealPlan = { ...V.mergePlan(state.mealPlan, turn.changes, V.today, turn.skipped), chat: [...earlier, { role: "assistant", text: turn.reply, ...offer }] };
-    ui.planUpdated = Object.keys(turn.changes);
+    ui.planUpdated = turn.updated;
     delete ui.planLast;
     setTimeout(() => { if (ui.page === "mealPlan") scrollToLatest(); });
   });

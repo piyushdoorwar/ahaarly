@@ -14,7 +14,7 @@ test("DH-35b the preview uses the same rule as the app for the spec's lists", ()
   assert.deepEqual(added([food("Apple juice", 100000)]), [100000]);
   for (const name of ["Olive oil", "Honey", "Maple syrup", "Tomato ketchup", "Mint chutney", "Vinegar", "Orange squash concentrate",
     "Coconut milk", "Tomato soup", "Beer", "Rum and coke", "Lemon juice", "Lime juice", "Rose water", "Condensed milk", "Milk powder",
-    "Ice tea", "Watermelon", "Milkfish"])
+    "Tea ice cream", "Watermelon", "Milkfish"])
     assert.deepEqual(added([food(name)]), [], name);
   for (const [amount, unit] of [[0, "ml"], [100001, "ml"], [1, "glass"], [200, "g"], [1, "cup"]])
     assert.deepEqual(added([food("Apple juice", amount, unit)]), [], `${amount} ${unit}`);

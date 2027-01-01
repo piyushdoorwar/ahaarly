@@ -218,11 +218,23 @@ internal object FixedMealPlanning {
     }
 
     /**
+     * MP-80: the list and the table agree. A planned meal marked skipped and not given items is emptied; one given
+     * items is not skipped; a meal I do not plan is ignored.
+     */
+    fun agreed(change: PlannerChange, chosen: List<String>): PlannerChange {
+        val filled = change.meals.filter { it.items.isNotEmpty() }.map { it.slot }
+        val skipped = change.skippedMeals.distinct().filter { it in chosen && it !in filled }
+        val unlisted = skipped - change.meals.map { it.slot }.toSet()
+        return change.copy(meals = change.meals + unlisted.map { PlannedMeal(it, "", emptyList()) }, skippedMeals = skipped)
+    }
+
+    /**
      * MP-63: merge the change, then run MP-21 and MP-21a on the merged plan. The calorie floor
      * (MP-31) applies only when every chosen slot has items or is skipped today (MP-80).
      */
-    fun apply(change: PlannerChange, current: FixedMealPlan, chosen: List<String>, today: LocalDate,
+    fun apply(proposed: PlannerChange, current: FixedMealPlan, chosen: List<String>, today: LocalDate,
         preferences: FoodPreferences, calorieTarget: Int?, sex: String?): SkillValidation<FixedMealPlan> {
+        val change = agreed(proposed, chosen)
         val issues = mutableListOf<SkillIssue>()
         if (change.meals.size !in 1..4) issues += SkillIssue("invalid_plan", "meals", "provide 1 to 4 slots")
         if (change.meals.map { it.slot }.let { it.size != it.toSet().size })
@@ -232,7 +244,7 @@ internal object FixedMealPlanning {
             else if (it.slot !in chosen) issues += SkillIssue("invalid_plan", "meals", "${it.slot} is not one of the meals the user plans")
         }
         if (issues.isNotEmpty()) return SkillValidation.Invalid(issues)
-        val merged = current.merge(change.meals, today.toString(), change.skippedMeals.filter { it in chosen })
+        val merged = current.merge(change.meals, today.toString(), change.skippedMeals)
         val ordered = chosen.mapNotNull { merged.meal(it) }
         if (ordered.isEmpty()) return SkillValidation.Valid(merged)
         val checked = MealPlanning.validate(

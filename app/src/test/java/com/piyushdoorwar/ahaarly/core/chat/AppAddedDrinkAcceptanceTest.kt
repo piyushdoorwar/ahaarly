@@ -37,7 +37,7 @@ class AppAddedDrinkAcceptanceTest {
     @Test fun `DH-35b the spec's non-drinks and alcohol get none`() {
         for (name in listOf("Olive oil", "Honey", "Maple syrup", "Tomato ketchup", "Mint chutney", "Vinegar",
             "Orange squash concentrate", "Coconut milk", "Tomato soup", "Beer", "Red wine", "Whisky", "Rum and coke",
-            "Lemon juice", "Lime juice", "Rose water", "Condensed milk", "Evaporated milk", "Milk powder", "Ice tea",
+            "Lemon juice", "Lime juice", "Rose water", "Condensed milk", "Evaporated milk", "Milk powder", "Tea ice cream",
             "Ice cream shake", "Curd", "Dal", "Yogurt drink", "Chocolate milk sauce", "Ghee", "Salad dressing",
             "Curry", "Gravy", "Watermelon", "Milkfish", "Steak", "Teacake"))
             assertEquals(name, emptyList<Double>(), volumes(food(name)))

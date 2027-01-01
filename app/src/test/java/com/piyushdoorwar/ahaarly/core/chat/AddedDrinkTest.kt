@@ -31,6 +31,14 @@ class AddedDrinkTest {
         assertEquals(emptyList<Any>(), added(food("Apple juice", 100_001.0)))
     }
 
+    @Test fun `DH-35b plurals, soft drink names, sweet lime juice and iced tea or coffee count`() {
+        listOf("Sweet lime juice", "Fruit juices", "Soft drinks", "Thums Up", "ThumsUp", "Limca", "Sprite", "Fanta",
+            "Mirinda", "Maaza", "Frooti", "7Up", "7 Up", "7-Up", "Mountain Dew", "Appy Fizz", "Red Bull", "Ice tea",
+            "Iced tea", "Ice coffee", "Lemonade", "Nimbu pani").forEach { assertEquals(it, listOf(0 to 200.0), added(food(it))) }
+        listOf("Lime juice", "Lemon juice", "Tea ice cream", "Coffee syrups", "Milk powders", "Tea sauces", "Soups drink",
+            "Slice", "Sting").forEach { assertEquals(it, emptyList<Any>(), added(food(it))) }
+    }
+
     @Test fun `DH-35b a saved food On counts whatever its name, Off never, Not set by its name`() {
         assertEquals(listOf(0 to 250.0), added(food("Yuzu Orange", 250.0, counts = true)))
         assertEquals(emptyList<Any>(), added(food("Apple juice", counts = false)))

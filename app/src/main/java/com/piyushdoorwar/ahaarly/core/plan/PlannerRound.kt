@@ -65,15 +65,16 @@ internal object PlannerRound {
         }
     }
 
-    private fun parse(call: JsonObject): PlannerChange? =
+    private fun parse(call: JsonObject, context: PlannerContext): PlannerChange? =
         (FixedMealPlanning.parse((call["input"] ?: JsonObject(emptyMap())).toString()) as? SkillValidation.Valid)?.payload
+            ?.let { FixedMealPlanning.agreed(it, context.chosen) }
 
     /** [ask] sends the first request when [followUp] is empty, else the fix request after the first answer. */
     suspend fun run(context: PlannerContext, ask: suspend (followUp: List<String>) -> PlannerReply): PlannerOutcome {
         val reply = ask(emptyList())
         val call = reply.change
             ?: return if (reply.text.isEmpty()) PlannerOutcome.NoReply(reply.stopReason) else PlannerOutcome.Said(reply.text)
-        val first = attempt(parse(call), context)
+        val first = attempt(parse(call, context), context)
         val offTarget = first.change?.askedOffTarget == true
         val misses = first.check?.takeUnless { offTarget || it.passes }
         if (first.plan != null && misses == null) return applied(first, reply.text, context)
@@ -86,7 +87,7 @@ internal object PlannerRound {
             failure = e
             null
         }
-        val fix = second?.change?.let(::parse)
+        val fix = second?.change?.let { parse(it, context) }
         val fixed = attempt(fix?.let { combined(first.change, it, context) }, context)
         if (fixed.plan == null) {
             if (first.plan != null) return applied(first, second?.text?.takeIf { it.isNotEmpty() } ?: reply.text, context)
@@ -108,8 +109,9 @@ internal object PlannerRound {
 
     private fun applied(attempt: Attempt, text: String, context: PlannerContext): PlannerOutcome.Applied {
         val change = requireNotNull(attempt.change)
-        return PlannerOutcome.Applied(requireNotNull(attempt.plan), change.meals.map { it.slot }.toSet(), text,
-            change.skippedMeals.filter { it in context.chosen }.distinct())
+        // MP-80: a skipped meal takes the Updated mark only when it had items.
+        val changed = change.meals.map { it.slot }.filterNot { it in change.skippedMeals && context.plan.meal(it) == null }
+        return PlannerOutcome.Applied(requireNotNull(attempt.plan), changed.toSet(), text, change.skippedMeals)
     }
 
     /**

@@ -15,8 +15,9 @@ internal object FluidNote {
         "ice", "cream", "icecream", "kulfi", "sorbet", "sambar", "rasam", "stew", "porridge")
     private val fluidUnits = setOf("glass", "glasses", "cup", "cups", "can", "cans", "bottle", "bottles")
 
-    fun nonFluidName(name: String): Boolean =
-        AlcoholWords.named(name) || folded(name).split(' ').any { it in nonFluid }
+    fun nonFluidName(name: String): Boolean = AlcoholWords.named(name) || folded(name).split(' ').any(::nonFluidWord)
+
+    fun nonFluidWord(word: String): Boolean = word in nonFluid
 
     /**
      * True when the item looks like a fluid, has no linked drink row and the user has not switched it Off.

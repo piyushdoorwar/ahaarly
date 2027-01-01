@@ -211,6 +211,27 @@ class PlanTargetsTest {
         assertEquals(setOf("breakfast"), outcome.plan.skippedFor(day))
     }
 
+    @Test fun `MP-80 a meal marked skipped and left filled is emptied, and one given items is not skipped`() {
+        val current = plan(dayOf(2_000, 90))
+        val others = listOf(meal("lunch", 800.0, 40.0), meal("dinner", 900.0, 40.0))
+        for (meals in listOf(others, others + empty("breakfast"))) {
+            val outcome = run(Script({ reply(meals, skipped = listOf("breakfast", "brunch")) }), context(current))
+                as PlannerOutcome.Applied
+            assertNull(outcome.plan.meal("breakfast"))
+            assertEquals(listOf("breakfast"), outcome.skipped)
+            assertTrue("breakfast" in outcome.changed)
+        }
+        // Nothing to empty: no Updated mark, still offered.
+        val empty = run(Script({ reply(others, skipped = listOf("breakfast")) }),
+            context(plan(dayOf(2_000, 90).drop(1)))) as PlannerOutcome.Applied
+        assertFalse("breakfast" in empty.changed)
+        assertEquals(listOf("breakfast"), empty.skipped)
+        val kept = run(Script({ reply(dayOf(2_000, 90), skipped = listOf("breakfast")) }), context(current))
+            as PlannerOutcome.Applied
+        assertTrue(kept.plan.meal("breakfast") != null)
+        assertTrue(kept.skipped.isEmpty())
+    }
+
     @Test fun `MP-80 MP-83 MP-87 the planner schema and instructions`() {
         val file = listOf("src/main/assets/planner_meal_plan.json", "app/src/main/assets/planner_meal_plan.json").map(::File).first { it.exists() }
         val schema = Json.parseToJsonElement(file.readText()).jsonObject.getValue("input_schema").jsonObject
