@@ -190,7 +190,8 @@ class ClaudeService internal constructor(
                 .putAdditionalHeader("Ahaarly-Request-Id", requestId.value)
                 .putAdditionalHeader("Ahaarly-Purpose", DEFAULT_PURPOSE)
                 .model(route.model)
-                .maxTokens(4096)
+                // CL-04: a full day plus thinking does not fit in less.
+                .maxTokens(ReplyLimit.TEXT)
                 .system(system)
                 .addUserMessage(userMessage)
                 // MP-84: the one fix request carries the first answer and its tool result.

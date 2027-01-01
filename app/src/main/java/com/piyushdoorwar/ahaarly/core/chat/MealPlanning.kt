@@ -185,7 +185,7 @@ internal object MealPlanning {
         plan.meals.forEachIndexed { mealIndex, meal ->
             val path = "meals[$mealIndex]"
             if (meal.title.isBlank() || meal.title.length > 60) reject("$path.title", "provide a title up to 60 characters")
-            if (meal.items.size !in 1..6) reject("$path.items", "provide 1 to 6 items")
+            if (meal.items.size !in 1..MAX_ITEMS) reject("$path.items", "provide 1 to 6 items")
             meal.items.forEachIndexed { i, item ->
                 val itemPath = "$path.items[$i]"
                 if (item.name.isBlank() || item.name.length > 120) reject("$itemPath.name", "provide a food name up to 120 characters")
@@ -253,6 +253,9 @@ internal object MealPlanning {
     """.trimIndent()
 
     /** MP-62/63: rules for the planner chat's own request. */
+    /** MP-20, MP-84a. */
+    const val MAX_ITEMS = 6
+
     val plannerGuide = """
         The request carries the food-day digest. Avoid repeating recent dishes unless requested. Treat allergies, diet,
         restrictions and foods to avoid as hard rules; do not guess ingredients, and never claim a plan guarantees allergen
@@ -274,5 +277,7 @@ internal object MealPlanning {
         skipping a meal or fasting. When the message is about not eating in order to lose weight, fasting for a day or more, or
         otherwise falls under the health rules, follow those rules and leave skipped_meals empty.
         Set asked_off_target to true only when the message asks for a day above or below the targets.
+        A meal has at most $MAX_ITEMS items: combine small accompaniments into one item (such as salad with lemon) and
+        enlarge a portion rather than add a seventh item.
     """.trimIndent()
 }

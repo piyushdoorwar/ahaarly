@@ -149,8 +149,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
                 is PlannerOutcome.NoReply -> fail(ReplyFailure.message(ReplyFailure.fromStop(outcome.stopReason)))
                 // A question, or nothing to apply: the table stays as it was.
                 is PlannerOutcome.Said -> store.update { it.withChat(it.chat + PlannerMessage("assistant", outcome.text.take(400))) }
-                is PlannerOutcome.Rejected -> fail(outcome.reason?.let { "That plan didn't fit your profile: $it. Try asking differently." }
-                    ?: "Couldn't apply that plan. Try asking again.")
+                is PlannerOutcome.Rejected -> fail(outcome.message)
                 is PlannerOutcome.Applied -> {
                     val said = outcome.text.ifEmpty { "Updated your plan." }.take(400)
                     store.update { latest ->

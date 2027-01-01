@@ -40,7 +40,15 @@ internal sealed interface PlannerOutcome {
     /** A question, or a sentence with no plan. */
     data class Said(val text: String) : PlannerOutcome
     /** No plan passed the hard rules; [reason] is null when the input could not be read. */
-    data class Rejected(val reason: String?) : PlannerOutcome
+    data class Rejected(val reason: String?, val overLimit: List<String> = emptyList()) : PlannerOutcome {
+        /** MP-84a: what the planner chat says. */
+        val message: String get() = when {
+            overLimit.isNotEmpty() -> "Too many items for " + overLimit.joinToString(" and ") { MealSlots.label(it).lowercase() } +
+                " in that plan. Try asking for a simpler meal."
+            reason != null -> "That plan didn't fit your profile: $reason. Try asking differently."
+            else -> "Couldn't apply that plan. Try asking again."
+        }
+    }
     data class NoReply(val stopReason: String?) : PlannerOutcome
 }
 
@@ -61,6 +69,9 @@ internal object PlannerRound {
                 applied.payload.skippedFor(context.today.toString()), context.logged, context.targets), emptyList())
         }
     }
+
+    private fun overLimit(change: PlannerChange?) =
+        change?.meals.orEmpty().filter { it.items.size > MealPlanning.MAX_ITEMS }
 
     private fun parse(call: JsonObject, context: PlannerContext): PlannerChange? =
         (FixedMealPlanning.parse((call["input"] ?: JsonObject(emptyMap())).toString()) as? SkillValidation.Valid)?.payload
@@ -89,7 +100,9 @@ internal object PlannerRound {
         if (fixed.plan == null) {
             if (first.plan != null) return applied(first, second?.text?.takeIf { it.isNotEmpty() } ?: reply.text, context)
             failure?.let { throw it }
-            return PlannerOutcome.Rejected(fixed.reasons.firstOrNull() ?: first.reasons.firstOrNull())
+            val unresolved = if (fixed.change != null) fixed else first
+            return PlannerOutcome.Rejected(unresolved.reasons.firstOrNull() ?: first.reasons.firstOrNull(),
+                overLimit(unresolved.change).map { it.slot })
         }
         // Both pass the hard rules: more targets met, then calories nearer the band, then the fixed one.
         val keepFirst = first.plan != null && !offTarget && better(first.check, fixed.check)
@@ -128,7 +141,11 @@ internal object PlannerRound {
 
     private fun reasons(first: Attempt, context: PlannerContext): List<String> {
         if (first.change == null) return listOf("provide meals, note, skipped_meals and asked_off_target with the documented types")
-        if (first.plan == null) return first.reasons
+        if (first.plan == null) return overLimit(first.change).map {
+            // MP-84a: name the meal, and let it drop the "keep the items" rule below.
+            "${it.slot} has ${it.items.size} items and a meal can have at most ${MealPlanning.MAX_ITEMS}; send " +
+                "${it.slot} again with ${MealPlanning.MAX_ITEMS} or fewer, combining or dropping items"
+        } + first.reasons.filterNot { overLimit(first.change).isNotEmpty() && it == "provide 1 to 6 items" }
         // MP-10b: the targets are part of planning, so the fix names them.
         fun line(name: String, unit: String, line: TargetLine?): String? = line?.takeUnless { it.passes }?.let {
             "$name for the day is ${it.total} $unit; it should be from ${it.least} to ${it.most} $unit"
@@ -143,7 +160,7 @@ internal object PlannerRound {
         val content = "The table was not updated yet: " + reasons.joinToString("; ") + ". Call propose_meal_plan once with " +
             "only the slots to change; slots you leave out keep what you just sent. Change only the meals you changed and the " +
             "snack: add to or trim the snack first, then one other meal, keeping the items already there, in believable " +
-            "household portions. Never relax an allergy, diet or avoided-food rule, and add no sweets." +
+            "household portions, with no meal over ${MealPlanning.MAX_ITEMS} items. Never relax an allergy, diet or avoided-food rule, and add no sweets." +
             (if (kept.isEmpty()) "" else " Do not change: ${kept.joinToString()}.") +
             " If the targets still cannot be reached, say why in one short sentence."
         val results = JsonArray(reply.calls.map { call ->

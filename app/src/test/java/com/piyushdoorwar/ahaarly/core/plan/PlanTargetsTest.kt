@@ -178,6 +178,21 @@ class PlanTargetsTest {
         for (number in listOf("1700", "1900", "2100", "103")) assertTrue(number, number in sent)
     }
 
+    @Test fun `MP-84a a long meal is named in the fix and a six item answer is applied`() {
+        val long = dayOf(2_000, 90).map {
+            if (it.slot == "lunch") it.copy(items = List(7) { i -> item(70.0, 3.0, "Invented part $i") }) else it
+        }
+        val script = Script({ reply(long) }, { reply(dayOf(2_000, 90).filter { it.slot == "lunch" }) })
+        assertTrue(run(script) is PlannerOutcome.Applied)
+        assertTrue("lunch has 7 items" in content(script.sent[1]))
+    }
+
+    @Test fun `MP-84a a meal still too long says so, not the profile`() {
+        val long = listOf(PlannedMeal("lunch", "Invented lunch", List(7) { item(70.0, 3.0) }))
+        val rejected = run(Script({ reply(long) }, { reply(long) })) as PlannerOutcome.Rejected
+        assertEquals("Too many items for lunch in that plan. Try asking for a simpler meal.", rejected.message)
+    }
+
     @Test fun `MP-83 a light day asked for is not checked`() {
         val script = Script({ reply(dayOf(1_500, 90), offTarget = true) })
         assertEquals(1_500, run(script).total())
