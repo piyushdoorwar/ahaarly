@@ -1,7 +1,7 @@
 # 41 Automatic daily calorie goal
 
 Status: Approved. The activity credit of 2027-01-01 (CG-07 shares and caps, the CG-14 sub-lines, CG-09c, Terms section 6)
-is approved, not built; it ships in the next release. CG-29 (a line of care for a very low Fixed goal) approved 2026-12-25, built in the app and preview 2026-12-27. CG-23..CG-28 (Weight and Height show the Health Connect reading) approved 2026-12-22, built
+is approved, not built; it ships in the next release. The operator approved the Terms section 6 wording 2027-01-01 (CG-Q4). CG-29 (a line of care for a very low Fixed goal) approved 2026-12-25, built in the app and preview 2026-12-27. CG-23..CG-28 (Weight and Height show the Health Connect reading) approved 2026-12-22, built
 2026-12-22 in the app and the preview (JVM and preview tests passed; device acceptance pending;
 shipped in v0.27.0). One shared Automatic or Fixed choice (CG-11, CG-12), row breakdown (CG-14) and no
 Dashboard Auto button (CG-16) built 2026-12-23. CG-01..CG-22 approved 2026-12-21. Android app Built 2026-12-21 for CG-01..CG-21 (JVM tests and CI
@@ -488,13 +488,13 @@ permission: empty field, button present only while a target is Automatic.
   adds a health-related output; see CG-Q1.
 - **Terms impact of the 2027-01-01 activity credit (TM-04).** Section 6 says "only part of your
   recent activity is counted", which is no longer true for maintain or gain. It changes in the
-  same release. Proposed wording, replacing that sentence: "Activity readings from phones and
+  same release. Wording approved by the operator 2027-01-01, replacing that sentence: "Activity readings from phones and
   wearables can be inaccurate and often overstate what was burned. The automatic calorie goal
   adds a share of your recent average activity, up to a limit: half if your goal is to lose
   weight, all of it to maintain weight or with no goal set, and 110% to gain weight. A goal
   that relies on those readings can be too high or too low." "You decide whether to use them."
-  stays. **Default:** material (CG-Q4): a new Terms version and "What changed" line, approved by
-  the operator before the tag (TM-05). The Privacy Policy and the in-app privacy text state no
+  stays. **Default:** material (CG-Q4): a new Terms version and "What changed" line. The "What
+  changed" line and the TM-05 review before the tag are still to come. The Privacy Policy and the in-app privacy text state no
   share: no change. The CG-15 estimate wording stays.
 - **Architecture impact of the 2027-01-01 change (ARCH-01): none.** The same calculation, reads
   and stores; CG-09c rewrites one day's entry in the existing target history.

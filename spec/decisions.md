@@ -18,8 +18,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   arrives; past days are not rewritten. Rejected: waiting until the next food day, which would
   show one number on Daily targets and another on the Dashboard.
 - Terms impact: section 6 says only part of recent activity is counted, which becomes false;
-  it changes in the same release (CG-Q4). Privacy Policy and in-app text: none. Architecture
-  impact (ARCH-01): none.
+  it changes in the same release (CG-Q4). The operator approved the replacement wording
+  (spec 41) on 2027-01-01. Privacy Policy and in-app text: none. Architecture impact
+  (ARCH-01): none.
 
 ## 2027-01-01: the app adds a drink row that Claude leaves out (DH-35b, DH-Q6)
 
