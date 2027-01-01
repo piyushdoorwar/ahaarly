@@ -1,7 +1,7 @@
 # 25 Meal planner
 
 Status: Approved. MP-80..91 (skipping a meal, meeting the calorie and protein targets, low sugar by default, the
-Updated mark, the Add button label) approved and built 2027-01-01 in the app and preview; live check (CL-05f) and device acceptance pending; the MP-80 amendment of 2027-01-01 (a skipped meal that was not emptied) approved, not built. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, built 2026-12-31, phone check pending). Preferences (MP-01..04), the digest, validator and easing-back guide
+Updated mark, the Add button label) approved and built 2027-01-01 in the app and preview; live check (CL-05f) and device acceptance pending; the MP-80 amendment of 2027-01-01 (a skipped meal that was not emptied) built the same day. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, built 2026-12-31, phone check pending). Preferences (MP-01..04), the digest, validator and easing-back guide
 (MP-10..13, MP-21, MP-30..32), remembering a change (MP-35, MP-36) and the Meal plan tab
 (MP-60..79, approved 2026-12-17 and 2026-12-18) are live in the spec; the chat-card design
 is archived (see below). CI, live Claude and device acceptance are pending, with the
