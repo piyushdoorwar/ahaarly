@@ -70,8 +70,8 @@ Status: Approved (CF-20..CF-26 saved food saved from its card approved and built
   alone. Rows can still be changed one by one (CF-02). It is off while a save runs. *(Why: a
   late lunch photo comes back as four snack rows, and each needed its own edit.)* *(test)*
 - CF-16 **Amount chips in the row editor.** Under the quantity, the editor shows the plan
-  editor's chips (MP-76): 1/2x, 3/4x, 1x, 1 1/2x and 2x. A chip sets the quantity and scales
-  every nutrient from the values the editor opened with, so tapping 2x and then 1/2x gives
+  editor's chips (MP-76): 0.5x, 0.75x, 1x, 1.5x and 2x. A chip sets the quantity and scales
+  every nutrient from the values the editor opened with, so tapping 2x and then 0.5x gives
   half, not the same again. Typing a quantity clears the chip and follows CF-03; a nutrient I
   typed keeps my figure (CF-03). One line under the chips shows the resulting calories and
   protein, as in the plan editor. *(test: chips never compound; every nutrient scales; zeros
@@ -131,9 +131,9 @@ marked **Default**.)*
   scaled to that amount, never from the old entry. Worked out on the phone; nothing is sent.
   *(test: last amount, first use, deleted entry, a changed saved food, a unit that no longer
   converts)*
-- CF-22 **Amount chips on the card.** The card shows the CF-16 chips under the food: 1/2x, 3/4x,
-  1x, 1 1/2x and 2x, with 1x selected. 1x is the amount the card opened with. A chip changes the
-  amount, every nutrient and a linked drink's volume together, and never compounds: 2x then 1/2x
+- CF-22 **Amount chips on the card.** The card shows the CF-16 chips under the food: 0.5x, 0.75x,
+  1x, 1.5x and 2x (written in decimals, not fraction signs, since 2027-01-01; TalkBack wording is unchanged), with 1x selected. 1x is the amount the card opened with. A chip changes the
+  amount, every nutrient and a linked drink's volume together, and never compounds: 2x then 0.5x
   gives half. 1x never moves (amended and built 2026-12-31, phone check pending; an edit used to make the current amount the
   new 1x):
   - an edit of only the meal, date, time or name leaves the amount and the selected chip as they are;

@@ -394,11 +394,11 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   *(test: the date is stamped by a Claude change; the chip order for a plan from today and
   from an earlier day; no date line on the screen)*
 - MP-76 **Edit an item by hand.** Tapping an item row opens **Edit item**: the portion text
-  (at most 60 characters), **Amount** chips (1/2x, 3/4x, 1x, 1 1/2x, 2x of the item as it
+  (at most 60 characters), **Amount** chips (0.5x, 0.75x, 1x, 1.5x, 2x of the item as it
   stands) with the resulting calories and protein shown, **Remove item** and **Save**. The
   amount scales calories, protein, carbohydrate, fat and fiber together; allergens and
   animal products are unchanged. If I leave the portion text alone and pick an amount other
-  than 1x, the portion reads "2 x 1 bowl, 250 g", replacing any earlier amount prefix, so
+  than 1x, the portion reads "2 x 1 bowl, 250 g" (a half reads "0.5 x 1 bowl, 250 g"), replacing any earlier amount prefix, so
   the text never contradicts the numbers. Removing the last item clears the slot. It needs
   no Claude call and spends no credits. The food is what I chose, so MP-21 and the calorie
   floor (MP-31) are not re-run; Claude still applies them to its own changes and sees the
