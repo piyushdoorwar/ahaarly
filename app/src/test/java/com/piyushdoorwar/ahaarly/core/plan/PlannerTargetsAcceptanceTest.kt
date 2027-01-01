@@ -120,8 +120,8 @@ class PlannerTargetsAcceptanceTest {
     private fun full(k: Double, p: Double) = all.map { meal(it, k / 4, p / 4) }
     private val talk = PlannerReply(buildJsonArray { addJsonObject { put("type", "text"); put("text", "Sorry.") } })
     private fun context(plan: FixedMealPlan = FixedMealPlan(), chosen: List<String> = all, logged: LoggedToday = LoggedToday(),
-        locked: Set<String> = emptySet(), send: Boolean = true, t: DayTargets = targets) =
-        PlannerContext(plan, chosen, today, FoodPreferences(), t, logged, locked, send, send)
+        locked: Set<String> = emptySet(), t: DayTargets = targets) =
+        PlannerContext(plan, chosen, today, FoodPreferences(), t, logged, locked)
     private val asks = mutableListOf<List<String>>()
     private fun run(context: PlannerContext, vararg replies: () -> PlannerReply) = runBlocking {
         asks.clear()
@@ -190,10 +190,10 @@ class PlannerTargetsAcceptanceTest {
         assertEquals(200.0, out.plan.meal("snack")!!.items.sumOf { it.calories }, 0.01)
     }
 
-    @Test fun `MP-91 no target number is sent when sharing keeps it out`() {
-        run(context(send = false, t = DayTargets(2345, 91)), { reply(full(1700.0, 60.0)) }, { reply(full(1700.0, 60.0)) })
+    @Test fun `MP-10b the fix names the targets`() {
+        run(context(t = DayTargets(2345, 91)), { reply(full(1900.0, 60.0)) }, { reply(full(1900.0, 60.0)) })
         val sent = asks[1].joinToString(" ")
-        for (n in listOf("2345", "2,345", "2245", "2,245", "2445", "2,445", "91 ", "104")) assertTrue("$n in $sent", n !in sent)
+        for (n in listOf("2245", "2445", "91", "104")) assertTrue("$n not in $sent", n in sent)
     }
 
     @Test fun `MP-80 skipping empties the slot for today only`() {

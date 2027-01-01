@@ -49,7 +49,13 @@ internal class MealPlanningContext(private val dao: DayDao, private val health: 
             externalNote = "Other-app nutrition could not be read; local amounts are partial."
             emptyList()
         }
-        return weekDigest(today, local + external, settings.dashboard::targetsOn,
+        // MP-10b: today's targets are the ones in effect, worked out or typed.
+        val targets = { date: LocalDate ->
+            val recorded = settings.dashboard.targetsOn(date)
+            if (date != today) recorded else recorded.copy(
+                calories = settings.calorieTargetOn(date), protein = settings.proteinTargetOn(date))
+        }
+        return weekDigest(today, local + external, targets,
             "high_fiber" in settings.aboutMe.foodPreferences.focus, externalNote, sourceComplete)
     }
 }

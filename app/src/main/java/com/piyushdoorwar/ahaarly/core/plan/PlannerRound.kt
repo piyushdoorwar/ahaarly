@@ -32,9 +32,6 @@ internal data class PlannerContext(
     val logged: LoggedToday = LoggedToday(),
     /** MP-85: meals Logged or Review pending today, which a fix never changes. */
     val locked: Set<String> = emptySet(),
-    /** MP-91: whether CG-18 and PT-19 let each target number be sent; if not, only a direction is. */
-    val sendCalories: Boolean = false,
-    val sendProtein: Boolean = false,
 )
 
 internal sealed interface PlannerOutcome {
@@ -131,17 +128,13 @@ internal object PlannerRound {
 
     private fun reasons(first: Attempt, context: PlannerContext): List<String> {
         if (first.change == null) return listOf("provide meals, note, skipped_meals and asked_off_target with the documented types")
-        if (first.plan == null) return first.reasons.map {
-            // The floor can follow from my target, so its number is held back with the target.
-            if (!context.sendCalories && it.startsWith("planned day must meet the calorie floor"))
-                "the planned day is below the app's calorie floor; calories should go up" else it
+        if (first.plan == null) return first.reasons
+        // MP-10b: the targets are part of planning, so the fix names them.
+        fun line(name: String, unit: String, line: TargetLine?): String? = line?.takeUnless { it.passes }?.let {
+            "$name for the day is ${it.total} $unit; it should be from ${it.least} to ${it.most} $unit"
         }
-        fun line(name: String, unit: String, line: TargetLine?, send: Boolean): String? = line?.takeUnless { it.passes }?.let {
-            if (send) "$name for the day is ${it.total} $unit; it should be from ${it.least} to ${it.most} $unit"
-            else "$name for the day should go ${if (it.short) "up" else "down"}"
-        }
-        return listOfNotNull(line("Calories", "kcal", first.check?.calories, context.sendCalories),
-            line("Protein", "g", first.check?.protein, context.sendProtein))
+        return listOfNotNull(line("Calories", "kcal", first.check?.calories),
+            line("Protein", "g", first.check?.protein))
     }
 
     /** The first answer and its tool result, as the API's messages. */

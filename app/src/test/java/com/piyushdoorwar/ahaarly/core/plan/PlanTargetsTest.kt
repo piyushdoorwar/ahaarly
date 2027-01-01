@@ -122,8 +122,8 @@ class PlanTargetsTest {
     }
 
     private fun context(current: FixedMealPlan = FixedMealPlan(), logged: LoggedToday = LoggedToday(),
-        locked: Set<String> = emptySet(), send: Boolean = true, targets: DayTargets = DayTargets(2_000, 90)) =
-        PlannerContext(current, all, today, FoodPreferences(), targets, logged, locked, send, send)
+        locked: Set<String> = emptySet(), targets: DayTargets = DayTargets(2_000, 90)) =
+        PlannerContext(current, all, today, FoodPreferences(), targets, logged, locked)
 
     private class Script(vararg val answers: () -> PlannerReply) {
         val sent = mutableListOf<List<String>>()
@@ -169,19 +169,13 @@ class PlanTargetsTest {
         assertTrue(rejected.reason!!.contains("calorie floor"))
         val failed = runCatching { run(Script({ reply(tiny) }, { error("offline") })) }
         assertEquals("offline", failed.exceptionOrNull()?.message)
-        // The floor's number follows from the target, so it is not sent when the target is not shared (MP-91).
-        val script = Script({ reply(tiny) }, { reply(dayOf(2_000, 90)) })
-        assertEquals(2_000, run(script, context(send = false)).total())
-        assertFalse(content(script.sent[1]).any(Char::isDigit))
     }
 
-    @Test fun `MP-91 without sharing only a direction is sent`() {
+    @Test fun `MP-10b the fix names both targets`() {
         val script = Script({ reply(dayOf(1_700, 120)) }, { reply(listOf(meal("snack", 400.0, 10.0))) })
-        run(script, context(send = false))
+        run(script)
         val sent = content(script.sent[1])
-        assertTrue("Calories for the day should go up" in sent)
-        assertTrue("Protein for the day should go down" in sent)
-        for (number in listOf("2000", "1900", "2100", "103", "1700")) assertFalse(number, number in sent)
+        for (number in listOf("1700", "1900", "2100", "103")) assertTrue(number, number in sent)
     }
 
     @Test fun `MP-83 a light day asked for is not checked`() {

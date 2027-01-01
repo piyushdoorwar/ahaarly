@@ -139,8 +139,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
             val route = ModelRouting.chat(newPhotos = false)
             val locked = planDay.logged.slots + slotStates.value.filterValues { it != PlanMealState.AVAILABLE }.keys
             val context = PlannerContext(current, chosen, today, settings.aboutMe.foodPreferences, planDay.targets,
-                planDay.logged, locked, sendCalories = settings.claudeCalorieLine(today) != null,
-                sendProtein = settings.claudeProteinLine(today) != null)
+                planDay.logged, locked)
             val outcome = PlannerRound.run(context) { followUp ->
                 val reply = container.claude.plan(session, route, PlannerPrompt.system, prompt,
                     followUp.map(::JsonObjectMessage), dao.recordUsage("chat", route))

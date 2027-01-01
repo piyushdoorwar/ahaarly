@@ -180,8 +180,7 @@ class LiveClaudeContractTest {
         val prompt = PlannerPrompt.userTurn(java.time.ZonedDateTime.now(), FoodPreferences(), MealSlots.all, FixedMealPlan(),
             "Food-day digest: no data.", emptyList(), "Plan my day")
         // A target no first plan is likely to meet exactly, so the fix request with its tool result is sent.
-        val context = PlannerContext(FixedMealPlan(), MealSlots.all, today, FoodPreferences(), DayTargets(3_400, 190),
-            sendCalories = true, sendProtein = true)
+        val context = PlannerContext(FixedMealPlan(), MealSlots.all, today, FoodPreferences(), DayTargets(3_400, 190))
         var requests = 0
         val outcome = runBlocking {
             PlannerRound.run(context) { followUp ->

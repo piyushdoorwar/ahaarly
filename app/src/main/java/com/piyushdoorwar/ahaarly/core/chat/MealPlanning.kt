@@ -52,6 +52,13 @@ internal data class WeekDigest(val today: LocalDate, val days: List<DigestDay>, 
         return differences.sum().takeIf(Double::isFinite)
     }
 
+    /** MP-10b: named even before anything is logged today. */
+    private fun targetLine(): String {
+        val today = days.lastOrNull()?.targets ?: return ""
+        val named = listOfNotNull(today.calories?.let { "$it kcal" }, today.protein?.let { "$it g protein" })
+        return if (named.isEmpty()) "" else "\nToday's targets: ${named.joinToString(", ")}."
+    }
+
     /** MP-10: all eight dates and summary survive trimming; shorten dish names before dropping lines. */
     fun text(): String {
         fun amount(value: Double?) = value?.let {
@@ -73,6 +80,7 @@ internal data class WeekDigest(val today: LocalDate, val days: List<DigestDay>, 
             (if (includeFiber) ", fiber ${amount(average("fiber_g"))} g" else "") +
             "\n3 completed days net vs calorie target: ${amount(threeDayNet)} kcal." +
             "\nToday so far: ${amount(todayEnergy)} kcal (unknown is not zero)." +
+            targetLine() +
             (externalNote?.let { "\n${it.take(160)}" } ?: "")
         val prefix = "Food-day digest (7 completed days and today; estimates):\n"
         val remaining = (2000 - prefix.length - headers.sumOf { it.length + 1 } - footer.length - 1).coerceAtLeast(0)

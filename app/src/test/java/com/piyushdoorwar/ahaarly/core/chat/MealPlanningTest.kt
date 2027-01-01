@@ -39,6 +39,11 @@ class MealPlanningTest {
         assertTrue(digest.text().contains("2300/2000"))
     }
 
+    @Test fun `MP-10b today's targets are named before anything is logged`() {
+        assertTrue("Today's targets: 2000 kcal, 100 g protein." in weekDigest(today, emptyList(), { targets }, false).text())
+        assertTrue("Today's targets" !in weekDigest(today, emptyList(), { DailyTargets() }, false).text())
+    }
+
     @Test fun MP_10_digest_caps_dishes_and_length_keeps_unknown_values_and_summary() {
         val rows = (0L..7L).flatMap { offset ->
             (1..12).map { i -> DigestFood(today.minusDays(offset), "Dish $i " + "x".repeat(90),

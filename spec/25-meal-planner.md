@@ -580,9 +580,8 @@ every **Default** is his to overrule. Clear plan (MP-60) is unchanged.
   the Fill the gap chip, a long title with Updated, and the four button labels. *(test)*
 - MP-91 **Terms, privacy, architecture.** Terms: no change; the plan is still an AI estimate,
   covered by sections 5, 6 and 18, and no text calls it healthy, complete or on target.
-  Privacy Policy: no change; the same planner request goes to the same provider. The fix
-  request sends no target number that CG-18 or PT-19 would keep out of the profile block: then
-  it says only whether calories or protein should go up or down (see MP-Q9). **Architecture
+  Privacy Policy: says that meal planning sends the targets (MP-10b, which replaces the earlier
+  rule that the fix request holds a number back when sharing is off). **Architecture
   impact (ARCH-01): none**; no new service, store, dependency or trust boundary.
 
 ## Easing back after a heavy few days
