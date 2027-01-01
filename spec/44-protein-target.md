@@ -228,7 +228,7 @@ year in Personal information."
 - PT-18 **Target history** (DH-09) records per date the protein target and whether it was
   automatic, separately from the calorie marker. The range is not stored; past days show the
   target only. *(test)*
-- PT-19 **What Claude receives.** Fixed: the HX-05 line as today. Automatic: "Daily protein
+- PT-19 **What Claude receives.** *(Meal planning is an exception: 25 MP-10b.)* Fixed: the HX-05 line as today. Automatic: "Daily protein
   target: N g (automatic estimate for today)", sent only when every Health Connect kind that
   today's number used is switched on for Claude (HX-01): weight and height when they came
   from Health Connect, and active calories or steps when activity decided the column (rule 3

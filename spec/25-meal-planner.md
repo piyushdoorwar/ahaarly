@@ -97,6 +97,15 @@ Engine slice: build and test the read-only digest adapter, plan schema, determin
   7-day averages and the net calories over or under target for the last 3 completed days.
   Days with no data say so instead of counting as zero. At most 2,000 characters.
   *(test: digest from fixture days, missing days, no targets)*
+- MP-10b **My targets are part of planning.** Added 2027-01-01 (operator decision, MP-Q9). The
+  digest carries today's calorie and protein targets even when nothing is logged yet, and the
+  planner's fix request (MP-84) names them, whether they are Fixed or Automatic and whatever the
+  Health Connect sharing switches say: a plan cannot be made to a target Claude is not told. This
+  holds for the digest and the planner only. Weight, height, steps and active calories, and the
+  breakdown of a target, are still never sent for planning, and the profile block of an ordinary
+  chat keeps CG-18 and PT-19. The Privacy Policy and the in-app privacy text say so. Terms impact:
+  none in the Terms; the Privacy Policy changes. *(test: nothing logged, today's targets in the
+  digest; sharing off, the fix request names the numbers)*
 - MP-11 New read-only lookup `get_week_digest()` (no parameters) returns the digest. It
   follows the lookup rules LT-02 to LT-04. Claude calls it when I ask for a plan or for
   what to eat next, so ordinary logging turns cost nothing extra.

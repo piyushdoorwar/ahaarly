@@ -440,7 +440,7 @@ permission: empty field, button present only while a target is Automatic.
   Daily targets. Revoking a permission in Health Connect makes that input no data from the next
   read. *(test: choosing Fixed makes no reads; refusing all four still gives a goal from Profile
   values)*
-- CG-18 **What Claude receives.** The HX-05 profile block keeps "Daily calorie target: N kcal"
+- CG-18 **What Claude receives.** *(Meal planning is an exception: 25 MP-10b.)* The HX-05 profile block keeps "Daily calorie target: N kcal"
   for Fixed. With Automatic it sends "Daily calorie target: N kcal (automatic estimate for
   today)" with today's goal, and only when every Health Connect kind that today's number used is
   also switched on for Claude (HX-01): weight and height if they came from Health Connect, and

@@ -4228,3 +4228,14 @@ the operator can overrule. "Matches the build" means the code already does it.
   flavors in one process, and idle daemons kept for 3 hours.
 - Rejected: skipping checks; a bigger swap file (slower, and the desktop still suffers).
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2027-01-01: meal planning always gets the targets (MP-10b)
+
+- The release review found that the week digest sent the automatic calorie and protein targets to
+  Claude with sharing off, against the Privacy Policy (MP-Q9, there since before v0.32.0).
+- Operator: change the policy, not the app's sharing: a meal plan without the targets is useless.
+  Only the two target numbers are covered; other Health Connect data keeps its switches.
+- So the planner's fix request, which held the numbers back with sharing off, now names them, and
+  the digest carries today's targets before anything is logged.
+- Terms impact: none in the Terms; Privacy Policy and in-app privacy text updated. Architecture
+  impact (ARCH-01): none, no new flow.
