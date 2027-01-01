@@ -50,7 +50,7 @@ private fun GoalLines(lines: List<GoalLine>, estimate: String?, modifier: Modifi
     val colors = LocalAhaarlyColors.current
     val (rows, footnotes) = lines.partition { it.value != null }
     fun spoken(line: GoalLine) = Modifier.fillMaxWidth().clearAndSetSemantics {
-        contentDescription = (listOf(line.spoken) + line.details).joinToString(". ")
+        contentDescription = (listOf(line.spoken) + line.details.map { it.replace("%", " percent") }).joinToString(". ")
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface,

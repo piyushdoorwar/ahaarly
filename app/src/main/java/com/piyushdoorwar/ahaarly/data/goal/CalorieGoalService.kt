@@ -82,6 +82,8 @@ class CalorieGoalService(
     /** CG-09a: the food day whose first attempt has finished; until then the target is a placeholder. */
     val attempted: StateFlow<LocalDate?> = _attempted.asStateFlow()
     private var failedAt = 0L
+    /** CG-09c: when today's goal from the earlier shares was last tried again. */
+    private var reworkedAt: Long? = null
 
     private fun today(): LocalDate = DayBoundary.dayOf(Instant.ofEpochMilli(clock()), ZoneId.systemDefault())
 
@@ -91,6 +93,15 @@ class CalorieGoalService(
         val current = settings.values.first()
         if (!current.aboutMe.automaticTargets) return@withLock
         val day = today()
+        // CG-09c: today's stored goal used the earlier shares, so work it out once more with a fresh read.
+        if (current.automaticGoalFor(day)?.let { it.shares < CalorieGoal.SHARES } == true) {
+            val last = reworkedAt
+            if (last == null || clock() - last >= RETRY_MS) {
+                reworkedAt = clock()
+                compute(read(day), day, keepRecorded = true, rework = true)
+            }
+            return@withLock
+        }
         val cached = _readings.value?.takeIf { it.day == day }
         if (_attempted.value == day) {
             // CG-09a: retry a failed read now and then, and work the goal out again once it succeeds.
@@ -163,13 +174,14 @@ class CalorieGoalService(
         BodyReadings(weights, heights, failed = failed)
     }
 
-    private suspend fun compute(read: GoalReadings, day: LocalDate, keepRecorded: Boolean = false) {
+    /** [rework] replaces a stored calorie goal of the earlier shares, only when the read and the goal succeed (CG-09c). */
+    private suspend fun compute(read: GoalReadings, day: LocalDate, keepRecorded: Boolean = false, rework: Boolean = false) {
         if (read.failed) failedAt = clock()
         val current = settings.values.first()
         val about = current.aboutMe
-        if (about.automaticCalories && !(keepRecorded && current.automaticGoalFor(day) != null)) {
-            val outcome = CalorieGoal.compute(goalInputs(about, read), day)
-            settings.recordAutomaticGoal(day, (outcome as? GoalOutcome.Ready)?.goal)
+        if (about.automaticCalories && (rework || !(keepRecorded && current.automaticGoalFor(day) != null))) {
+            val goal = (CalorieGoal.compute(goalInputs(about, read), day) as? GoalOutcome.Ready)?.goal
+            if (!rework || (goal != null && !read.failed)) settings.recordAutomaticGoal(day, goal)
         }
         if (about.automaticProtein && !(keepRecorded && current.automaticProteinFor(day) != null)) {
             settings.recordAutomaticProtein(day, (proteinOutcome(about, read, day) as? ProteinOutcome.Ready)?.target)

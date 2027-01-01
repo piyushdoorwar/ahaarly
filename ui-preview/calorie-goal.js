@@ -5,9 +5,10 @@ const PreviewCalorieGoal = (() => {
   const MINUS = "\u2212";
   const RANGES = { weight: [30, 250], height: [120, 230] };
   const FLOOR = { female: 1200, male: 1500 };
-  // CG-07: lose keeps a quarter of the average up to 250 kcal; maintain, gain and unset get half up to 500.
-  const CREDIT = { lose: { share: 0.25, cap: 250, words: "A quarter" }, other: { share: 0.5, cap: 500, words: "Half" } };
-  const creditRule = goalKey => goalKey === "lose" ? CREDIT.lose : CREDIT.other;
+  // CG-07: lose adds half of the average up to 500 kcal, maintain and unset all of it up to 1,000, gain 110% up to 1,100.
+  const CREDIT = { lose: { share: 0.5, cap: 500, words: "Half" }, gain: { share: 1.1, cap: 1100, words: "110%" },
+    other: { share: 1, cap: 1000, words: "All" } };
+  const creditRule = goalKey => CREDIT[goalKey] || CREDIT.other;
   const CAP = CREDIT.lose.cap;
   const MIN_DAYS = 3;
   const STALE_DAYS = 30;
@@ -163,7 +164,7 @@ const PreviewCalorieGoal = (() => {
 
     const goalLabel = normaliseGoal(goal) ? "Goal: " + GOAL_LABELS[goalKey].toLowerCase() : "Goal not set, so maintaining";
     const line = (key, label, amount, text, sub = []) => ({ key, label, kcal: amount, text, sub,
-      spoken: [label + ", " + (key === "needs" ? fmt.format(amount) + " kilocalories" : spokenSigned(amount)), ...sub].join(". ") });
+      spoken: [label + ", " + (key === "needs" ? fmt.format(amount) + " kilocalories" : spokenSigned(amount)), ...sub].join(". ").replace(/%/g, " percent") });
     const lines = [
       line("needs", "Everyday needs", maintenance, kcal(maintenance)),
       line("goal", goalLabel, adjustment, signed(adjustment)),
@@ -205,13 +206,13 @@ const PreviewCalorieGoal = (() => {
   const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const every = day => Array.from({ length: 7 }, () => ({ ...day }));
   const FIXTURES = {
-    e1: { label: "E1: lose weight, 400 active kcal a day", goal: 1940,
+    e1: { label: "E1: lose weight, 400 active kcal a day", goal: 2040,
       profile: t => ({ year: Number(t.slice(0, 4)) - 30, sex: "Male", goal: "Lose weight", weightKg: "", weightSaved: "", heightCm: "175", heightSaved: addDays(t, -20) }),
       health: t => ({ weights: [{ value: 75.0, date: addDays(t, -3) }], heights: [], days: every({ active: 400 }) }) },
-    e3: { label: "E3: raised to the minimum", goal: 1210,
+    e3: { label: "E3: raised to the minimum", goal: 1220,
       profile: t => ({ year: Number(t.slice(0, 4)) - 70, sex: "Female", goal: "Lose weight", weightKg: "45.0", weightSaved: addDays(t, -2), heightCm: "150", heightSaved: addDays(t, -2) }),
       health: () => ({ weights: [], heights: [], days: every({ steps: 2000 }) }) },
-    e4: { label: "E4: activity credit capped", goal: 3050,
+    e4: { label: "E4: activity credit capped", goal: 3650,
       profile: t => ({ year: Number(t.slice(0, 4)) - 25, sex: "Male", goal: "Gain weight", weightKg: "90.0", weightSaved: addDays(t, -4), heightCm: "185", heightSaved: addDays(t, -4) }),
       health: () => ({ weights: [], heights: [], days: every({ active: 1200 }) }) },
     e5: { label: "E5: too few days of activity", goal: 1840,
