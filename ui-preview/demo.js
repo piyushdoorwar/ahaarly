@@ -546,12 +546,14 @@ const PreviewDemo = (() => {
         kcal: rest, p: Math.round(rest / 25), c: Math.round(rest / 8), f: Math.round(rest / 36) }));
     }
     // MP-81, MP-86, MP-88, MP-89: breakfast left out with its buttons, a short plan with Fill the gap and a long title.
-    // Today's food counts toward the day; it is filed under Other so no planned meal reads as eaten.
-    state.foodLog.filter(food => food.date === today).forEach(food => { food.meal = "Other"; });
+    // Nothing is eaten yet today, so the meters alone show how far the plan is from the targets.
+    state.foodLog = state.foodLog.filter(food => food.date !== today);
     state.mealPlan = { ...mergePlan({ slots: {}, chat: [] }, {
-      lunch: planSampleSlots.lunch,
+      lunch: { ...planSampleSlots.lunch, items: [...planSampleSlots.lunch.items,
+        { name: "Jeera rice", portion: "1 bowl, 200 g", kcal: 400, p: 8, c: 76, f: 7, fiber: 2 }] },
       snack: { ...planSampleSlots.snack, title: "Roasted chana with a long invented title to show wrapping" },
-      dinner: planSampleSlots.dinner
+      dinner: { ...planSampleSlots.dinner, items: [...planSampleSlots.dinner.items,
+        { name: "Curd rice", portion: "1 small bowl", kcal: 300, p: 8, c: 50, f: 7, fiber: 1 }] }
     }, today, ["breakfast"]), undo: null, chat: [
       { role: "user", text: "I don't eat breakfast" },
       { role: "assistant", text: "Left breakfast out of today's plan.", offer: ["breakfast"], offerDay: today }] };

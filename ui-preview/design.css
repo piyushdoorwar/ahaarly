@@ -633,3 +633,5 @@ button.onb-row {cursor:pointer;}
 #app .listening { display: inline-flex; align-items: center; gap: 2px; height: 16px; margin-inline-end: 8px; }
 #app .listening > i { width: 3px; height: 40%; border-radius: 999px; background: var(--accent); }
 #app .listening > i:nth-child(2) { height: 100%; }
+/* Five amount chips stay on one line on a 360px screen. */
+:root #app .row.item-amount { column-gap: 4px; }
