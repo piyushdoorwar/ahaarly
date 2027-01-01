@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-01: the app adds a drink row that Claude leaves out (DH-35b, DH-Q6)
+
+- The operator: a drink with a clear amount, like "200 ml juice", is sometimes left out of
+  hydration; fix it first in the next release. Prompt wording alone measured 33 to 36 of 36.
+- A list of drink words plus a blocking list, not the DH-35a test. That test only rules out a few
+  non-fluids, so it would count 15 mL of oil, syrup or ketchup. A miss leaves things as before; a
+  wrong add inflates the total. So anything unclear adds nothing.
+- mL and L only: they give the volume without a guess. A glass or a can needs a size.
+- DH-35a no longer shows "no amount given" for mL or L. The line was wrong there. The cost: a
+  drink the lists miss shows no line and no **Add amount**; I can still ask in chat (DH-13).
+  Rejected for now: a second, shorter line.
+- Corrections of logged entries get nothing: a missing drink there may be my own choice.
+- Rejected: a schema or prompt change (needs the live check and still depends on the model), and
+  asking Claude to retry (costs credits and time).
+- Terms impact: none. The same estimate and review clauses cover it; nothing new is sent, and a
+  saved drink already reaches Claude (DH-50). Architecture impact (ARCH-01): none.
+
 ## 2026-12-29 The rest of the gap round built: how the open details were settled
 
 The operator asked for everything in the spec since 2026-12-24 that needs no decision of theirs. Where

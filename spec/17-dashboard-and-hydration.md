@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (DH-05a whole-day step reads approved and built 2026-12-31, phone check pending; DH-51 drink undo built 2026-12-26 in the app and preview, phone check pending; DH-52 number entry approved 2026-12-25, built 2026-12-27; DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-35b app-added drink row and the DH-35a change approved 2027-01-01, not built; DH-05a whole-day step reads approved and built 2026-12-31, phone check pending; DH-51 drink undo built 2026-12-26 in the app and preview, phone check pending; DH-52 number entry approved 2026-12-25, built 2026-12-27; DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -452,17 +452,77 @@ do not. These requirements make that happen in the first proposal. Sources:
   makes up a volume (DH-12) and never asks a question for it (no `ask_choice`), and the
   **app** (not Claude) shows the DH-35a note. Alcohol never gets an automatic drink row,
   and Claude does not offer one. *(Owner decision 2026-12-21: live tests showed the model
-  does not reliably write a sentence, so the note is deterministic app text.)*
+  does not reliably write a sentence, so the note is deterministic app text.)* Where Claude
+  leaves out the drink row for an amount in mL or L, the app adds it by DH-35b.
+- DH-35b **The app adds a drink row that Claude left out (Approved 2027-01-01).** *(Observed:
+  "200 ml apple juice" is sometimes proposed as food with no drink row, DH-Q6.)* This covers a
+  food chat proposal from Claude. Before the card is first shown, the app gives a proposed
+  food one linked drink row when all of these hold. Anything unclear adds nothing.
+  1. **A new food** with no linked drink row. An item that corrects a logged entry
+     (`replaces_entry_id`) never gets one, whether that entry has a drink or not.
+  2. **Unit is mL or L** ("ml", "millilitre", "milliliter", "l", "litre", "liter", any case,
+     singular or plural). The quantity is the total amount eaten in that unit; L is multiplied
+     by 1,000. The result is above 0 and at most 100,000 mL (DH-10). Glass, cup, can, bottle,
+     spoon, serving and weight units never get an app-added row.
+  3. **Not alcohol** by the SK-66 alcohol word list.
+  4. **It is a drink.** Either the item comes from a saved food with Counts in hydration On
+     (DH-38), whatever its name, or its name passes both word lists below. A saved food set
+     Off never gets a row. A Not set saved food uses the word lists (DH-39).
+     - The name has at least one of these whole words: water, pani, paani, juice, milk, doodh,
+       buttermilk, chaas, chhaas, lassi, tea, chai, coffee, espresso, latte, cappuccino,
+       frappe, soda, cola, coke, pepsi, lemonade, sparkling, sherbet, sharbat, shikanji,
+       jaljeera, thandai, smoothie, shake, milkshake, drink, kombucha, electrolyte, ORS.
+     - The name has none of these: any DH-35a non-fluid word (soup, dal, curd, yogurt, ice,
+       cream and the rest of that list), oil, ghee, syrup, sauce, chutney, dressing, vinegar,
+       gravy, curry, concentrate, condensed, evaporated, powder, or the phrases "coconut milk",
+       "lemon juice", "lime juice", "rose water".
+  5. **Not already in the proposal.** No drink row that is not linked to a proposed item
+     (hydration-only, or linked to a logged entry) is the same drink. It is the same drink
+     when all the words of one name are in the other ("Juice" and "Apple juice"), or when it
+     is not plain water and has the same volume. Such a row covers one food only. The app
+     leaves Claude's row as it is and does not link it.
+  6. **I did not say no.** The message this proposal answers does not contain "don't count",
+     "dont count", "do not count", "no hydration" or "not in hydration" (any case, straight or
+     curly apostrophe). It then covers every food in the proposal. Earlier messages are not read.
+  7. **Not left out of the card it replaces.** In a replacement (`replaces_open_proposal`), a
+     food gets no app-added row when the replaced card had a food of the same name, in mL or L,
+     with no drink row switched On. So a drink I switched Off, or asked not to count, does not
+     come back. A food first given in another unit and corrected to mL can get one.
+
+  The added row is an ordinary linked drink (DH-13): the food's name, day and time, the volume
+  from point 2, plain water only when the name is "water", "plain water", "drinking water",
+  "mineral water" or "warm water". I see the DH-36 chip and switch, On, as if Claude had sent
+  it. There is no new text, mark or question. Switching it Off, editing, discarding, saving,
+  Health Connect sync, backup and the receipt work as for any linked drink. The app adds the
+  row once; opening the chat again, restarting or restoring never adds it again, and cards and
+  logged entries that existed before this change are not touched. It needs no Claude call and
+  never causes a proposal to be rejected or retried. Claude's stored turn stays as Claude sent
+  it (append-only, CL-09). What later turns are told about the saved card, and get_food_log
+  (SK-67), read the saved rows, so they include the added drink. The tool schema, the prompt,
+  the prompt version and the SK-66 live scenarios do not change. The browser preview applies
+  the same rule with the same word lists.
+  *(All points are defaults the operator may overrule.)*
+  *(test, app and preview, each naming DH-35b: "Apple juice" 200 mL and "Milk" 0.5 L with no
+  drink row get one of 200 mL and 500 mL, switch On; Apply saves one food and one drink, and
+  Off then Apply saves no drink. No row for: "Olive oil" 15 mL, "Honey" 15 mL, "Maple syrup"
+  30 mL, "Tomato ketchup" 20 mL, "Mint chutney" 30 mL, "Vinegar" 10 mL, "Orange squash
+  concentrate" 30 mL, "Coconut milk" 100 mL, "Tomato soup" 250 mL, "Beer" 330 mL; juice in g or
+  glass; 0 or 100,001 mL; a saved food set Off; a correction of a logged juice. A saved food
+  set On named "Yuzu Orange", 250 mL, gets one. "Apple juice" 200 mL beside a hydration-only
+  "Juice" row counts 200 mL once; beside a plain "Water" 200 mL row both count. "200 ml juice,
+  don't count it" adds none. A replacement of a card with the drink switched Off adds none.)*
 - DH-35a **Not-counted note, written by the app.** In the proposal card and in the final
   review, a food item shows one line under it in `labelMedium` `muted`, exactly "Not
   counted in hydration: no amount given", when all of these hold: (1) the item looks like
   a fluid by the app-only test below; (2) the proposal has no linked drink row for it;
   (3) the user has not switched it off in the review (DH-36; an Off choice or a saved food
-  set Off never shows the note). **Fluid test, on the device, no AI call:** the item is
+  set Off never shows the note); (4) its quantity unit is not mL or L, because an amount was
+  then given and the line would be wrong (changed 2027-01-01, DH-35b; this also applies to a
+  saved food set On). **Fluid test, on the device, no AI call:** the item is
   not alcohol, soup, broth, dal, kadhi, curd, yogurt or other DH-34 non-fluid (the same
   small local keyword list as the SK-66 validator, tested), and either it is a saved food
   with Counts in hydration On (DH-38) whose portion gave no usable volume, or its stated
-  quantity unit is mL, L, glass, cup, can or bottle. The test uses no new tool field:
+  quantity unit is glass, cup, can or bottle. The test uses no new tool field:
   `counts_as_fluid` stays on `draft_my_food` only (SK-65), `propose_food_entries` and the
   prompt are unchanged, and no prompt-version change is needed. A fluid the test misses
   simply shows no note (the cost is one missing line). Beside the line sits a text button
