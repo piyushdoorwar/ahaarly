@@ -318,7 +318,8 @@ Missing data examples *(test)*:
   and over-target behaviour is unchanged. Last 7 days shows each day's recorded target as today
   (DH-03, DH-09); in **Daily values** a target that was automatic reads "1,940 kcal target
   (automatic)", so target history remembers per date whether the calorie target was automatic.
-  Weekly insights are unchanged (calories have no target-met count, DH-04). *(test)*
+  The automatic goal changes no weekly insight (calories have no target-met count, DH-04; they
+  show the weekly balance, DH-54). *(test)*
 - CG-16a **Personal information fields.** **Weight (kg)** (one decimal, 30 to 250) and
   **Height (cm)** (whole or one decimal, 120 to 230), both optional, after Sex, with the helper
   "Used for the automatic calorie goal when Health Connect has no newer reading. Stays on this

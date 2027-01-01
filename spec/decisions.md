@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-01: Last 7 days shows a weekly calorie balance (DH-54..58)
+
+- The operator: days over and days within the limit even out, so the week's calories can
+  matter more than one day's spike. He approved a mockup: calories card only, the balance in
+  place of the daily average. Protein, fluids and steps already say how many days met target.
+- Each counted day keeps its own target, because automatic goals vary by day. A day not logged
+  is left out; counting it as zero would show a large false "under".
+- Neutral wording and one colour: under helps a lose goal and works against a gain goal.
+- Product owner defaults: On track within 5% inclusive; one counted day is enough; the old
+  daily average stays only when no completed day has both food and a target.
+- Terms impact: none. Architecture impact (ARCH-01): none.
+
 ## 2027-01-01: the activity credit is 50% to lose, 100% to maintain, 110% to gain (CG-07)
 
 - The operator: at maintain, adding only half of what he burns would make him lose weight, so

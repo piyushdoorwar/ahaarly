@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (DH-35b app-added drink row and the DH-35a change approved 2027-01-01, not built; DH-05a whole-day step reads approved and built 2026-12-31, phone check pending; DH-51 drink undo built 2026-12-26 in the app and preview, phone check pending; DH-52 number entry approved 2026-12-25, built 2026-12-27; DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-54..58 weekly calorie balance on Last 7 days approved 2027-01-01, not built, next release; DH-35b app-added drink row and the DH-35a change approved 2027-01-01, not built; DH-05a whole-day step reads approved and built 2026-12-31, phone check pending; DH-51 drink undo built 2026-12-26 in the app and preview, phone check pending; DH-52 number entry approved 2026-12-25, built 2026-12-27; DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -29,11 +29,12 @@ against my own targets today and how those same measures changed over the past s
   per measure for calories, protein, fluids and steps.
   Mark today's value **So far** and show the target for each day that has one. Selecting a
   bar or its date highlights that date across charts and shows its actual, target and difference
-  directly below each chart. Keep **Open food log** and nutrition details available for nutrition,
+  directly below each chart (moved into the card's summary row by DH-25). Keep **Open food log** and nutrition details available for nutrition,
   and **View drinks** for fluids, as header icons (DH-25). Each chart has an expandable **Daily values** list for TalkBack
   and large text. Missing data appears as a gap with a text label.
 - DH-04 Weekly insights use completed days with data. Show the mean and coverage together,
-  such as **6,820 steps per day across 4 of 6 completed days**. For protein, fluids and steps,
+  such as **6,820 steps per day across 4 of 6 completed days**. The calories card shows a
+  weekly balance in place of the mean (DH-54..57, approved 2027-01-01). For protein, fluids and steps,
   show how many completed days met the target out of the completed days with both data and a
   target. With no eligible days, leave the count and mean unavailable as applicable. Today is
   visible in the chart and excluded from those calculations until the food day ends. Nutrition
@@ -315,7 +316,7 @@ DH-20 browser preview adds retained same-day count during refresh, explicit upda
 - DH-21: Today and Last 7 days use borderless filled metric cards (surfaceRaised, 16dp radius/padding); plain 20dp accent header glyphs, no decorative tile. Details use muted trailing chevrons, not eye icons. Preserve distinct 48dp add, refresh and source actions. Period picker remains at least 48dp per target, with compact padding. Maintain light/dark contrast, 16dp page gutters and accessible responsive wrapping.
 - DH-22: Today prioritizes actual value, unit, progress and a concise target/difference line (e.g. “of 2,000 kcal · 885 kcal left”). Keep no-target action, no-data versus zero, target exceeded/reached, and disconnected/failed states distinct. Carbs, fat and fibre are a plain aligned secondary metric row, without nested tiles. Steps follows the same hierarchy, retains refresh, previous usable count during refresh, source actions and feedback (DH-20). Never invent steps or show missing data as zero. Use existing series colours consistently; no change to calculations.
 - DH-23 *(Superseded 2026-12-18 by DH-26: the Dashboard has no Today's plan.)* Today's plan summarizes logged count and the next not-logged meal in existing plan order, including review-pending status; show completion if all logged. Preserve scope, total/target and explicit “Open in chat” action to the full plan. No change to meal selection, generation or logging.
-- DH-24: Last 7 days keeps daily average of completed days, coverage, target attainment, chart/date selection and expandable daily values. Selected-day details are open within the card, without another decorative container. Preserve date-specific targets, missing days, accessibility and source actions. Use the same filled card hierarchy for Steps and all metrics; do not replace historical data with today's target. Acceptance: narrow/wide, light/dark, large text, source states, refresh, no-target, over-target, all meal states, weekly selection and daily expansion. Implemented in preview and native Dashboard summary components: filled Today/weekly cards, plain header glyphs and macro row, compact target context, navigation chevrons, retained Steps refresh, next-meal summary, and open selected-day details. Browser visual review passed; interaction CI rerun and physical-device acceptance pending. Existing native/preview historical fixture differences remain outside this visual change.
+- DH-24: Last 7 days keeps daily average of completed days (calories: the weekly balance, DH-54), coverage, target attainment, chart/date selection and expandable daily values. Selected-day details are open within the card, without another decorative container. Preserve date-specific targets, missing days, accessibility and source actions. Use the same filled card hierarchy for Steps and all metrics; do not replace historical data with today's target. Acceptance: narrow/wide, light/dark, large text, source states, refresh, no-target, over-target, all meal states, weekly selection and daily expansion. Implemented in preview and native Dashboard summary components: filled Today/weekly cards, plain header glyphs and macro row, compact target context, navigation chevrons, retained Steps refresh, next-meal summary, and open selected-day details. Browser visual review passed; interaction CI rerun and physical-device acceptance pending. Existing native/preview historical fixture differences remain outside this visual change.
 
 DH-16/RSI-03 hydration write audit implemented using existing explicit retry reads: distinct owned persisted identity conflicts block replay; fixed aggregate checked, duplicate, unobserved, conflicting and reconciled counts only. No additional read or permission, no health values/identities; ordinary writes remain unobserved. CI/device acceptance pending.
 
@@ -329,7 +330,8 @@ DH-16/RSI-03 hydration write audit implemented using existing explicit retry rea
      button inside the card is gone. Fluids keeps **View drinks** as its chevron. Each icon
      has a 48dp target, a tooltip and a TalkBack label that names the day, such as "Open food
      log for 15 Dec".
-  2. **One summary row.** The daily average and the selected day sit side by side at the top:
+  2. **One summary row** (on the calories card the weekly balance of DH-54 takes the average's
+     place). The daily average and the selected day sit side by side at the top:
      the average on the left with its coverage line ("4 of 6 days"), the selected day on the
      right with its value and, under it, the target and difference. On narrow widths or large
      text the right block wraps under the left one.
@@ -735,3 +737,75 @@ leaves no trace in chat.)*
   away. **Edit drink** shows the logged amount. The range hint appears only for an amount I
   typed that is out of range, not on opening. Terms impact: none. *(test: glass 250 and 300;
   Save enabled on open; editing a 120 mL drink; in the app and preview)*
+
+## DH-54..58 Weekly calorie balance (Approved 2027-01-01, not built)
+
+The user outcome: "I can see at a glance whether my week as a whole was under or over my
+calorie goals, so one heavy day does not look worse than it is." The operator approved the
+design from a mockup: the calories card only.
+
+- DH-54 **The balance replaces the average on the calories card.** On Dashboard > Last 7 days,
+  the calories card's left column, which read "Daily average", the amount and "N of 6 days",
+  reads, top to bottom:
+  1. "Weekly balance"
+  2. the result, large: "700 under", "800 over" or "On track"
+  3. "8,900 of 9,600 kcal" (eaten, then target, both for the counted days)
+  4. "4 of 6 days"
+  The card shows no daily average beside it. The selected-day column, bars, target marks,
+  header icons and **Daily values** stay as they are, as do the protein, fluids and steps
+  cards. Selecting a bar or a date never changes the balance. *(test)*
+- DH-55 **Which days count, and the sums.** A day counts when all three hold: it is one of the
+  six completed days before today; it has a calorie amount on the card (food logged, including
+  entries from other apps when connected, and including an amount of 0); and it has a recorded
+  calorie target (DH-09), Automatic or Fixed. Today never counts. A day with no food logged is
+  left out, never counted as zero. **Eaten** is the sum of the counted days' amounts, added
+  before rounding and then rounded once to a whole kcal, halves up. **Target** is the sum of
+  the same days' own recorded targets, so days with different goals add up as they were. The
+  activity credit (CG-07) is already inside a recorded target and is not added again. "N of 6"
+  counts these days and no others. The balance is worked out when shown, from what the card
+  holds; it is not stored, and it changes when a past entry is added, edited or deleted.
+  *(test)*
+- DH-56 **The result.** `difference = eaten - target`, from the two whole numbers on line 3.
+  - **On track** when the difference, either way, is **5% of the target total or less**
+    (**Default**; exactly 5% is on track; compared as `20 × |difference| <= target`, with no
+    rounding of the 5%).
+  - Otherwise "N under" or "N over", where N is the exact whole difference (not rounded to 10),
+    with the phone's usual thousands grouping. No plus or minus sign.
+  The result is in the same ink colour in all three cases, with no icon, arrow, praise or
+  warning: under is good for a lose goal and bad for a gain goal (DH-02, MP-30). No sentence
+  explains it (UC-22). One day is enough to show it (**Default**). *(test)*
+
+  | # | Counted days: eaten / target | Line 2 | Line 3 | Line 4 |
+  |---|---|---|---|---|
+  | W1 | 2,100, 2,600, 1,900, 2,300 / 2,400 each; two days not logged | 700 under | 8,900 of 9,600 kcal | 4 of 6 days |
+  | W2 | four days totalling 10,400 / 2,400 each | 800 over | 10,400 of 9,600 kcal | 4 of 6 days |
+  | W3 | four days totalling 9,120 / 9,600 | On track | 9,120 of 9,600 kcal | 4 of 6 days |
+  | W4 | totalling 9,119 / 9,600 | 481 under | 9,119 of 9,600 kcal | 4 of 6 days |
+  | W5 | totalling 10,080 / 9,600 | On track | 10,080 of 9,600 kcal | 4 of 6 days |
+  | W6 | totalling 10,081 / 9,600 | 481 over | 10,081 of 9,600 kcal | 4 of 6 days |
+  | W7 | 2,100 / 2,000 and 2,100 / 2,240 | On track | 4,200 of 4,240 kcal | 2 of 6 days |
+  | W8 | 1,500 / 2,000, one day | 500 under | 1,500 of 2,000 kcal | 1 of 6 days |
+
+- DH-57 **When no day counts** (**Default**). In this order:
+  1. No completed day has a calorie amount (first use, or nothing logged): "Weekly balance",
+     "—" in `muted`, "No data on completed days".
+  2. No completed day has a calorie target, and at least one has food: the column stays as it
+     was before this change ("Daily average", the amount, "N of 6 days"), so a user with no
+     target loses nothing.
+  3. Targets and food exist but never on the same completed day: as case 2.
+  Where at least one day counts, days with food but no target are left out of both totals and
+  of N, with no extra line; **Daily values** still lists them with "No target recorded".
+  *(test: each case; a day with food before the first recorded target is left out of W8)*
+- DH-58 **Layout, TalkBack, preview.** The column keeps the DH-25 rule for sitting beside or
+  above the selected day. Numbers wrap and are never cut off at 200% font or with six-digit
+  totals. TalkBack reads the column as one item: "Weekly balance, 700 kilocalories under,
+  8,900 of 9,600 kilocalories, 4 of 6 days"; "Weekly balance, on track, ..." for On track;
+  "Weekly balance, no data on completed days" when empty. The browser UI preview shows the same
+  column with the same rules, with invented fixtures whose calorie targets are recorded per
+  day and differ on at least one day, and covering W1, an over week, On track and both DH-57
+  cases. *(test)*
+- DH-54..58 **Terms and Privacy:** no change. It is arithmetic on the phone over amounts and
+  targets the user already sees; nothing new is stored, sent or given to Claude, and the
+  existing estimate and no-warranty clauses cover it. **Architecture impact (ARCH-01): none.**
+  No new permission or Play declaration.
+
