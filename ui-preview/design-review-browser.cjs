@@ -331,7 +331,7 @@ async function run(){
     await screenshot("plan-owning-chat-360-light");
     // MP-65 / LK-22: the fixed plan slot action opens its exact review.
     await select("text","large");
-    const planAction=app.getByRole("button",{name:"Add to today's log",exact:true});
+    const planAction=app.getByRole("button",{name:"Add lunch to today's log",exact:true});
     await planAction.scrollIntoViewIfNeeded();
     const planBounds=await planAction.boundingBox();
     assert.ok(planBounds.width>=48&&planBounds.height>=48);

@@ -154,7 +154,7 @@ async function criticalFixture(browser, mode, kind) {
       if(kind==="plan"){
         await app.getByRole("navigation",{name:"Main"}).getByRole("button",{name:"Meal plan",exact:true}).click();
         await app.getByRole("button",{name:/^Lunch, /}).click();
-        await app.getByRole("button",{name:"Add to today's log",exact:true}).click();
+        await app.getByRole("button",{name:"Add lunch to today's log",exact:true}).click();
       } else {
         await app.getByRole("button",{name:/review and save|review nutrition|review/i}).last().click();
       }
