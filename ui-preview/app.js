@@ -2125,6 +2125,9 @@ function reply(chat, message) {
     }
     const result = responseTo(message.savedFoodRequest || message.correction || message.text,
       message.photos || (message.photo ? [message.photo] : []), chat, state, message.targetId, mode);
+    // DH-35b: the same rule as the app, once, as the card is first shown.
+    if (result.proposal) result.proposal = V.addMissingDrinks(result.proposal,
+      { message: message.text, library: state.foods, replaced: result.supersedes?.proposal });
     if (result.supersedes) {
       result.supersedes.proposal.resolution = "superseded";
       delete result.supersedes;
@@ -2268,7 +2271,9 @@ function answerWebSearch(index, searched) {
   simulate("chat", online => {
     if (!online) { message.failure = "network"; return; }
     if (searched) addUsage("Chat");
-    finishReply(chat.messages, message, V.webSearchReply(card, searched));
+    const found = V.webSearchReply(card, searched);
+    found.proposal = V.addMissingDrinks(found.proposal, { message: message.text, library: state.foods });
+    finishReply(chat.messages, message, found);
     addUsage("Chat");
   }, chat);
   ui.busy.message = message;

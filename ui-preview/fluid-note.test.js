@@ -42,3 +42,54 @@ test("DH-35a the proposal card shows the note and an Add amount button, and the 
   chat.messages.push({ role: "assistant", text: "Saved", saved: { foods: [], drinks: [], edits: [] } });
   assert.ok(!JSON.stringify(V.page(s, { page: "day", data: {} })).includes("Not counted in hydration"));
 });
+
+const food = (name, amount = 200, unit = "ml", extra = {}) => ({ name, amount, unit, date: "2027-01-01", time: "13:05", ...extra });
+const added = (foods, options, drinks = []) => V.addMissingDrinks({ foods, drinks }, options).drinks.slice(drinks.length)
+  .map(d => [d.foodIndex, d.amount]);
+
+test("DH-35a DH-35b an amount in mL or L never shows the note", () => {
+  for (const unit of ["ml", "mL", "L", "litres"]) {
+    assert.equal(V.fluidNoteApplies(food("Invented chaas", 300, unit), null, false, false), false, unit);
+    assert.equal(V.fluidNoteApplies(food("Invented shake", 300, unit), { countsInHydration: true, amount: 40, unit: "g" }, false, false), false, unit);
+  }
+});
+
+test("DH-35b a drink in mL or L with no row gets one, and Off then leaves the food alone", () => {
+  assert.deepEqual(added([food("Apple juice"), food("Milk", 0.5, "L")]), [[0, 200], [1, 500]]);
+  const proposal = V.addMissingDrinks({ foods: [food("Apple juice")], drinks: [] });
+  const off = V.setProposalFluid(proposal, 0, false, null);
+  assert.deepEqual([off.foods.length, off.drinks.length], [1, 0]);
+  assert.equal(V.addMissingDrinks(off).drinks.length, 0);
+});
+
+test("DH-35b no row for other foods, other units, a bad volume, a saved food Off or a correction", () => {
+  for (const name of ["Olive oil", "Honey", "Maple syrup", "Tomato ketchup", "Mint chutney", "Vinegar",
+    "Orange squash concentrate", "Coconut milk", "Tomato soup", "Beer"])
+    assert.deepEqual(added([food(name)]), [], name);
+  for (const unit of ["g", "glass", "cup", "serving"]) assert.deepEqual(added([food("Apple juice", 1, unit)]), [], unit);
+  for (const amount of [0, 100001]) assert.deepEqual(added([food("Apple juice", amount)]), []);
+  const library = [{ id: 1, countsInHydration: false }, { id: 2, countsInHydration: true }];
+  assert.deepEqual(added([food("Apple juice", 200, "ml", { myFoodId: 1 })], { library }), []);
+  assert.deepEqual(added([food("Yuzu Orange", 250, "ml", { myFoodId: 2 })], { library }), [[0, 250]]);
+  assert.deepEqual(added([food("Apple juice", 200, "ml", { before: { id: 9 } })]), []);
+});
+
+test("DH-35b a drink already in the proposal is not added twice", () => {
+  assert.deepEqual(added([food("Apple juice")], {}, [{ name: "Juice", amount: 200 }]), []);
+  assert.deepEqual(added([food("Apple juice")], {}, [{ name: "Water", amount: 200 }]), [[0, 200]]);
+  assert.deepEqual(added([food("Apple juice"), food("Milk")], {}, [{ name: "Milk", amount: 200 }]), [[0, 200]]);
+});
+
+test("DH-35b saying not to count it, or a replaced card with the drink Off, adds none", () => {
+  assert.deepEqual(added([food("Apple juice")], { message: "200 ml juice, don\u2019t count it" }), []);
+  const replaced = { foods: [food("Apple juice")], drinks: [] };
+  assert.deepEqual(added([food("apple juice", 250)], { replaced }), []);
+  assert.deepEqual(added([food("Apple juice", 250)], { replaced: { foods: [food("Apple juice", 1, "glass")], drinks: [] } }), [[0, 250]]);
+});
+
+test("DH-35b the canned reply without a drink row gets one", () => {
+  const state = { foods: [], foodLog: [], drinks: [], settings: {} };
+  const result = V.responseTo("200 ml apple juice", [], { messages: [] }, state);
+  assert.equal(result.proposal.drinks.length, 0);
+  assert.deepEqual(V.addMissingDrinks(result.proposal, { message: "200 ml apple juice" }).drinks.map(d => [d.amount, d.foodIndex]), [[200, 0]]);
+});

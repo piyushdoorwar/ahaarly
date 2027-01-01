@@ -516,16 +516,76 @@ const PreviewDemo = (() => {
   }
 
   // DH-35a: the app's own fluid test (no AI). Same small keyword lists as the native FluidNote.
-  const nonFluidWords = new Set(["alcohol", "alcoholic", "beer", "beers", "wine", "wines", "rum", "vodka", "whisky", "whiskey", "brandy",
+  const alcoholWords = new Set(["alcohol", "alcoholic", "beer", "beers", "wine", "wines", "rum", "vodka", "whisky", "whiskey", "brandy",
     "liqueur", "sake", "gin", "tequila", "sherry", "cider", "champagne", "prosecco", "cocktail", "cocktails", "mojito", "margarita",
-    "scotch", "bourbon", "lager", "ale", "stout", "mead", "toddy", "feni", "arrack", "cognac", "soup", "soups", "broth", "dal", "daal",
-    "dhal", "kadhi", "curd", "yogurt", "yoghurt", "dahi", "ice", "cream", "kulfi", "sorbet", "sambar", "rasam", "stew", "porridge"]);
-  const fluidUnits = new Set(["ml", "l", "glass", "glasses", "cup", "cups", "can", "cans", "bottle", "bottles"]);
+    "scotch", "bourbon", "lager", "ale", "stout", "mead", "toddy", "feni", "arrack", "cognac"]);
+  const alcoholFree = ["non alcoholic", "nonalcoholic", "alcohol free", "alcoholfree", "zero alcohol", "0 0"];
+  const nonFluidWords = new Set(["soup", "soups", "broth", "dal", "daal", "dhal", "kadhi", "curd", "yogurt", "yoghurt", "dahi",
+    "ice", "cream", "icecream", "kulfi", "sorbet", "sambar", "rasam", "stew", "porridge"]);
+  const fluidUnits = new Set(["glass", "glasses", "cup", "cups", "can", "cans", "bottle", "bottles"]);
+  const foldName = name => String(name || "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const alcoholNamed = name => {
+    const said = " " + foldName(name) + " ";
+    return !alcoholFree.some(marker => said.includes(" " + marker + " ")) && said.trim().split(" ").some(word => alcoholWords.has(word));
+  };
+  const nonFluidName = name => alcoholNamed(name) || foldName(name).split(" ").some(word => nonFluidWords.has(word));
+
+  // DH-35b: the drink rows the app adds to a proposed food chat card that left them out. Same word lists as the app.
+  const millilitreUnits = new Set(["ml", "mls", "millilitre", "millilitres", "milliliter", "milliliters"]);
+  const litreUnits = new Set(["l", "ls", "litre", "litres", "liter", "liters"]);
+  const volumeUnit = unit => millilitreUnits.has(foldName(unit)) || litreUnits.has(foldName(unit));
+  const drinkWords = new Set(["water", "pani", "paani", "juice", "milk", "doodh", "buttermilk", "chaas", "chhaas", "lassi", "tea",
+    "chai", "coffee", "espresso", "latte", "cappuccino", "frappe", "soda", "cola", "coke", "pepsi", "lemonade", "sparkling",
+    "sherbet", "sharbat", "shikanji", "jaljeera", "thandai", "smoothie", "shake", "milkshake", "drink", "kombucha", "electrolyte", "ors"]);
+  const blockingWords = new Set(["oil", "ghee", "syrup", "sauce", "chutney", "dressing", "vinegar", "gravy", "curry", "concentrate",
+    "condensed", "evaporated", "powder"]);
+  const blockingPhrases = ["coconut milk", "lemon juice", "lime juice", "rose water"];
+  const plainWaterNames = new Set(["water", "plain water", "drinking water", "mineral water", "warm water"]);
+  const drinkRefusals = ["don't count", "dont count", "do not count", "no hydration", "not in hydration"];
+  const drinkName = name => {
+    const said = " " + foldName(name) + " ", words = said.trim().split(" ");
+    return words.some(word => drinkWords.has(word)) && !nonFluidName(name) && !words.some(word => blockingWords.has(word)) &&
+      !blockingPhrases.some(phrase => said.includes(" " + phrase + " "));
+  };
+  const sameDrinkName = (a, b) => {
+    const first = foldName(a).split(" ").filter(Boolean), second = foldName(b).split(" ").filter(Boolean);
+    return first.length > 0 && second.length > 0 &&
+      (first.every(word => second.includes(word)) || second.every(word => first.includes(word)));
+  };
+  function addMissingDrinks(proposal, { message = "", library = [], replaced = null } = {}) {
+    const said = String(message).toLowerCase().replace(/[\u2018\u2019]/g, "'");
+    if (!proposal?.foods || drinkRefusals.some(phrase => said.includes(phrase))) return proposal;
+    const drinks = proposal.drinks || [];
+    const leftOut = new Set((replaced?.foods || []).filter((food, i) => volumeUnit(food.unit) &&
+      !(replaced.drinks || []).some(d => d.foodIndex === i)).map(food => foldName(food.name)));
+    let wanted = proposal.foods.flatMap((food, foodIndex) => {
+      const unit = foldName(food.unit);
+      const ml = millilitreUnits.has(unit) ? Number(food.amount) : litreUnits.has(unit) ? Number(food.amount) * 1000 : 0;
+      const counts = library.find(item => item.id === food.myFoodId)?.countsInHydration;
+      const add = ml > 0 && ml <= 100000 && !food.before && !drinks.some(d => d.foodIndex === foodIndex) &&
+        !proposal.removedFluids?.[foodIndex] && !alcoholNamed(food.name) && (counts ?? drinkName(food.name)) &&
+        !leftOut.has(foldName(food.name));
+      return add ? [{ name: food.name, amount: ml, date: food.date, time: food.time, foodIndex,
+        plainWater: plainWaterNames.has(foldName(food.name)) }] : [];
+    });
+    // One row already there covers one food; a name match is taken before a volume match.
+    const free = drinks.filter(d => d.foodIndex == null || !proposal.foods[d.foodIndex]);
+    const cover = same => {
+      wanted = wanted.filter(food => {
+        const index = free.findIndex(row => same(food, row));
+        if (index >= 0) free.splice(index, 1);
+        return index < 0;
+      });
+    };
+    cover((food, row) => sameDrinkName(food.name, row.name));
+    cover((food, row) => !(row.plainWater ?? plainWaterNames.has(foldName(row.name))) && Math.abs(Number(row.amount) - food.amount) < 0.001);
+    return wanted.length ? { ...proposal, drinks: [...drinks, ...wanted] } : proposal;
+  }
   const NOT_COUNTED_NOTE = "Not counted in hydration: no amount given";
   function fluidNoteApplies(food, saved, hasDrinkRow, switchedOff) {
     if (!food || hasDrinkRow || switchedOff) return false;
-    const words = String(food.name || "").toLowerCase().split(/[^a-z0-9]+/);
-    if (words.some(word => nonFluidWords.has(word))) return false;
+    // DH-35b: an amount in mL or L was given, so the note would be wrong.
+    if (volumeUnit(food.unit) || nonFluidName(food.name)) return false;
     if (saved && saved.countsInHydration === false) return false;
     const savedOnNoVolume = saved && saved.countsInHydration === true && !fluidDrinkFor(saved, food);
     return Boolean(savedOnNoVolume || fluidUnits.has(String(food.unit || "").toLowerCase()));
@@ -1280,6 +1340,11 @@ const PreviewDemo = (() => {
       return { savedFoodId: selectedFood?.id,
         proposal: fluidProposal(reference, { ...food, id: undefined, myFoodId:reference.id, amount: Number(weighed[1]), date, time, meal, source: "my_food" }) };
     }
+    // DH-35b: a canned reply that leaves out the drink row, as Claude sometimes does; the app adds it.
+    const juice = !matchingName.length && weighed && /^(ml|l)$/.test(weighed[2]) && /\bapple juice\b/.test(input);
+    if (juice) return { text: "Here’s my estimate. Check the portions before saving.", proposal: { drinks: [], foods: [
+      { name: "Apple juice", amount: Number(weighed[1]), unit: weighed[2] === "ml" ? "mL" : "L", kcal: 92, p: 0.2, c: 22, f: 0.2,
+        meal, date, time, source: "claude", basis: "knowledge" }] } };
     const drinks = [];
     const mentionsDrink = /\b(water|drink|drank|coffee|tea|bottle)\b|mL\b/i.test(input);
     if (mentionsDrink) {
@@ -1385,9 +1450,6 @@ const PreviewDemo = (() => {
   }
 
   // CF-18: numbers that are possible but unlikely; nothing is blocked or changed.
-  const alcoholWords = new Set(["alcohol", "alcoholic", "beer", "beers", "wine", "wines", "rum", "vodka", "whisky", "whiskey", "brandy", "liqueur", "sake",
-    "gin", "tequila", "sherry", "cider", "champagne", "prosecco", "cocktail", "cocktails", "mojito", "margarita", "scotch", "bourbon", "lager", "ale", "stout",
-    "mead", "toddy", "feni", "arrack", "cognac"]);
   const namesAlcohol = name => !/non.?alcoholic|alcohol.?free|zero alcohol/i.test(name || "") && foldIdentity(name).split(/[^a-z0-9]+/).some(word => alcoholWords.has(word));
   const MISMATCH = "Calories don't match protein, carbs and fat. Check the values.";
   function unlikelyFood(f) {
@@ -1421,7 +1483,7 @@ const PreviewDemo = (() => {
   };
   const api = { chatDay, refreshDay, moreNutrients, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, chosenEditorAmount, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addMissingDrinks, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
   return api;
 })();
 
