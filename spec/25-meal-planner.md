@@ -1,7 +1,7 @@
 # 25 Meal planner
 
 Status: Approved. MP-80..91 (skipping a meal, meeting the calorie and protein targets, low sugar by default, the
-Updated mark, the Add button label) approved 2027-01-01, not built. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, built 2026-12-31, phone check pending). Preferences (MP-01..04), the digest, validator and easing-back guide
+Updated mark, the Add button label) approved and built 2027-01-01 in the app and preview; live check (CL-05f) and device acceptance pending. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, built 2026-12-31, phone check pending). Preferences (MP-01..04), the digest, validator and easing-back guide
 (MP-10..13, MP-21, MP-30..32), remembering a change (MP-35, MP-36) and the Meal plan tab
 (MP-60..79, approved 2026-12-17 and 2026-12-18) are live in the spec; the chat-card design
 is archived (see below). CI, live Claude and device acceptance are pending, with the
@@ -34,7 +34,7 @@ acceptance criteria. Where a number appears in both lists, the live one governs.
 - **Archived:** MP-23, MP-24, MP-24a, MP-26, MP-26a, MP-27, MP-27a (plan cards, Replaced,
   Discarded, Log this; MP-65 to MP-66 replace them), MP-38 (dashboard panel, DH-26),
   MP-40..42 (composer shortcut, chip, Settings switch; MP-67, MP-70).
-- **Approved, not built:** MP-80..91 (2027-01-01). They add to MP-30, MP-36, MP-62..65 and,
+- **Approved and built, live check pending:** MP-80..91 (2027-01-01). They add to MP-30, MP-36, MP-62..65 and,
   where they differ, govern.
 
 When this spec is approved it governs where it overlaps
@@ -425,7 +425,7 @@ leaves the table; empty `items` clears a slot; Add to today's log makes a review
 no AI call and no Health Connect write until confirm; Logged/Review pending follow the
 linked rows; planner chat absent from history and search; old plan cards read-only.)*
 
-## Skipping a meal, meeting the targets and tidier meals (MP-80..91, approved 2027-01-01, not built)
+## Skipping a meal, meeting the targets and tidier meals (MP-80..91, approved and built 2027-01-01)
 
 The user outcome: "The plan fits how I eat, adds up to my calorie and protein targets, does not
 push sweets at me, and it is clear what each button adds." The operator agreed the five items;
