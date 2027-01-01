@@ -534,7 +534,7 @@ const PreviewDemo = (() => {
   // the automatic goal with its activity credit (CG-07) and a drink the app added to a card (DH-35b). All invented.
   function showcase(state) {
     const goal = { year: String(Number(today.slice(0, 4)) - 30), sex: "Male", goal: "Maintain weight", weightKg: "", weightSaved: "",
-      heightCm: "175", heightSaved: addDate(today, -20), calorieMode: "automatic", proteinMode: "automatic" };
+      heightCm: "175", heightSaved: addDate(today, -20), calorieMode: "automatic", proteinMode: "automatic", strength: "one" };
     state.profile = { ...state.profile, ...goal };
     state.calorieFixture = "demo";
     state.calorieHistory = Object.fromEntries([2390, 2440, 2440, 2490, 2390, 2440].map((kcal, i) => [addDate(today, i - 6), kcal]));
@@ -545,6 +545,16 @@ const PreviewDemo = (() => {
       state.foodLog.push(entry(state.nextId++, { name: "Sample thali", amount: 1, unit: "plate", meal: "Lunch", time: "13:00", date,
         kcal: rest, p: Math.round(rest / 25), c: Math.round(rest / 8), f: Math.round(rest / 36) }));
     }
+    // MP-81, MP-86, MP-88, MP-89: breakfast left out with its buttons, a short plan with Fill the gap and a long title.
+    // Today's food counts toward the day; it is filed under Other so no planned meal reads as eaten.
+    state.foodLog.filter(food => food.date === today).forEach(food => { food.meal = "Other"; });
+    state.mealPlan = { ...mergePlan({ slots: {}, chat: [] }, {
+      lunch: planSampleSlots.lunch,
+      snack: { ...planSampleSlots.snack, title: "Roasted chana with a long invented title to show wrapping" },
+      dinner: planSampleSlots.dinner
+    }, today, ["breakfast"]), undo: null, chat: [
+      { role: "user", text: "I don't eat breakfast" },
+      { role: "assistant", text: "Left breakfast out of today's plan.", offer: ["breakfast"], offerDay: today }] };
     const chat = state.chats.find(item => item.id === state.dayChat), text = "200 ml apple juice";
     const result = responseTo(text, [], chat, state);
     chat.messages.push({ role: "user", text, date: chatDay, time: "11:00" }, { role: "assistant", date: chatDay, time: "11:00",
@@ -854,9 +864,85 @@ const PreviewDemo = (() => {
     dinner:{title:"Paneer and vegetables",items:[{name:"Paneer bhurji",portion:"1 portion, 120 g",kcal:330,p:21,c:8,f:24,fiber:2},{name:"Roti",portion:"2 rotis",kcal:240,p:8,c:44,f:4,fiber:6},{name:"Mixed vegetables",portion:"1 bowl",kcal:90,p:3,c:14,f:3,fiber:5}]}
   };
   const planLighterDinner={title:"Moong dal khichdi",items:[{name:"Moong dal khichdi",portion:"1 bowl, 300 g",kcal:300,p:13,c:49,f:6,fiber:7},{name:"Curd",portion:"1 small bowl",kcal:95,p:5,c:7,f:5,fiber:0}]};
-  // Canned planner turn: one short reply plus only the slots that change (MP-63).
-  function plannerTurn(text,slots){
+  // MP-82..86: the app's own check of a plan against today's targets, the same rules as the app.
+  const planMainMeals=["breakfast","lunch","dinner"];
+  function planCalorieBand(target,sex,easing){
+    const floor=Math.max(String(sex||"").toLowerCase()==="male"?1500:1200,target-500);
+    return target<floor?[floor,floor+100]:[Math.max(target-(easing?300:100),floor),target+100];
+  }
+  // [logged] is today's confirmed food: its slots and its totals, null when not completely known.
+  function planCheck(plan,slots,skipped,targets,logged={}){
+    const done=logged.slots||[];
+    if(slots.length<2)return null;
+    const toCome=slots.filter(id=>!done.includes(id)&&!skipped.includes(id));
+    if(!toCome.length||toCome.some(id=>!plan.slots?.[id]?.items?.length))return null;
+    const planned=slots.filter(id=>!done.includes(id)).flatMap(id=>plan.slots?.[id]?.items||[]);
+    const line=(target,eaten,key,band)=>{
+      if(!(target>0)||eaten===null)return null;
+      const total=Math.round((eaten||0)+planItemsTotal(planned,key)),[least,most]=band(eaten||0),
+        passes=key==="p"?total>=target&&20*total<=23*target:total>=least&&total<=most;
+      return {total,least,most,passes,short:!passes&&total<least,over:!passes&&total>=least};
+    };
+    const kcal=line(targets.calories,logged.calories,"kcal",eaten=>{
+      const [least,most]=planCalorieBand(targets.calories,targets.sex,targets.easing);
+      return [least,Math.max(most,Math.round(eaten)+300*toCome.filter(id=>planMainMeals.includes(id)).length)];
+    });
+    const p=line(targets.protein,logged.protein,"p",()=>[targets.protein,Math.floor(23*targets.protein/20)]);
+    return kcal||p?{kcal,p}:null;
+  }
+  function planCanFill(plan,slots,skipped,targets,logged){
+    const check=planCheck(plan,slots,skipped,targets,logged);
+    if(!check)return false;
+    const lines=[check.kcal,check.p].filter(Boolean);
+    return lines.some(l=>l.short)&&!lines.some(l=>l.over);
+  }
+  const planSkipped=(plan,day=today)=>plan?.skippedOn===day?(plan.skipped||[]).filter(id=>!plan.slots?.[id]?.items?.length):[];
+  // MP-85: a canned fix adds one believable item to the snack, or to the last planned meal without one.
+  function planFill(plan,slots,targets,logged={},without=""){
+    const skipped=planSkipped(plan),check=planCheck(plan,slots,skipped,targets,logged);
+    if(!check)return {};
+    const open=slots.filter(id=>!(logged.slots||[]).includes(id)&&plan.slots?.[id]?.items?.length);
+    const id=open.includes("snack")?"snack":open.at(-1);
+    if(!id)return {};
+    const kcal=check.kcal?.short?(targets.calories-check.kcal.total):0,p=check.p?.short?targets.protein-check.p.total+2:0;
+    if(!kcal&&!p)return {};
+    // Without dairy the canned answer can only manage part of it: the plan stays short.
+    const share=without?0.25:1,add=Math.round((kcal||p*10)*share),protein=Math.round(p*share);
+    const item=without?{name:"Roasted peanuts",portion:"1 small handful"}:{name:"Paneer and fruit bowl",portion:"1 bowl"};
+    const meal=plan.slots[id];
+    return {[id]:{title:meal.title,items:[...meal.items,{...item,kcal:add,p:protein,c:Math.round(add/10),f:Math.round(add/30),fiber:3}]}};
+  }
+  // MP-80, MP-81: buttons under a reply, once per meal, and not again after Just today.
+  function planOffer(plan,slots,day=today){
+    const offered=(slots||[]).filter(id=>!(plan.declinedOn===day&&(plan.declined||[]).includes(id)));
+    return offered.length?{offer:offered,offerDay:day}:{};
+  }
+  function planAnswer(plan,slot,justToday,day=today){
+    return {...plan,chat:plan.chat.map(m=>m.offer?{...m,offer:m.offer.filter(id=>id!==slot)}:m),
+      ...(justToday?{declined:[...(plan.declinedOn===day?plan.declined||[]:[]),slot],declinedOn:day}:{})};
+  }
+  // Canned planner turn: one short reply plus only the slots that change (MP-63). With [context] (the
+  // stored plan, today's targets and what is logged) the answer is checked and fixed once, as the app does.
+  function plannerTurn(text,slots,context){
     const lower=String(text||"").toLowerCase();
+    const negated=!/lose weight|fasting|\bfast\b/.test(lower)&&
+      lower.match(/(?:don't|dont|do not|won't|will not|not having|skip(?:ping)?|\bno)\b[^.?!]*?\b(breakfast|lunch|snack|dinner)\b/);
+    const filled=(turn,without)=>{
+      if(!context?.targets||/lighter|light day/.test(lower))return turn;
+      const merged=mergePlan(context.plan,turn.changes,today,turn.skipped);
+      return {...turn,changes:{...turn.changes,...planFill(merged,slots,context.targets,context.logged,without)}};
+    };
+    if(negated&&slots.includes(negated[1])){
+      const id=negated[1];
+      const others=Object.fromEntries(slots.filter(other=>other!==id).map(other=>[other,context?.plan?.slots?.[other]||planSampleSlots[other]]));
+      return filled({reply:"Left "+id+" out and made the other meals bigger.",changes:{...others,[id]:{title:"",items:[]}},skipped:[id]});
+    }
+    if(lower.startsWith("fill the gap")){
+      const without=/dairy|vegan/.test(lower);
+      const changes=context?planFill(context.plan,slots,context.targets,context.logged,without?"dairy":""):{};
+      return {reply:!Object.keys(changes).length?"The plan already meets your targets."
+        :without?"Without dairy I couldn't reach your targets.":"Added to your plan to meet your targets.",changes};
+    }
     const named=slots.filter(id=>lower.includes(id));
     if(named.length&&/swap|change|lighter|replace|instead|different/.test(lower)){
       const id=named[0];
@@ -869,16 +955,22 @@ const PreviewDemo = (() => {
     }
     if(named.length&&/^plan /.test(lower))return {reply:"Planned "+named[0]+".",changes:{[named[0]]:planSampleSlots[named[0]]}};
     if(/clear|remove/.test(lower)&&named.length)return {reply:"Cleared "+named[0]+".",changes:{[named[0]]:{title:"",items:[]}}};
-    return {reply:"Here is a plan for your meals, fitted to your targets.",changes:Object.fromEntries(slots.map(id=>[id,planSampleSlots[id]]))};
+    return filled({reply:"Here is a plan for your meals, fitted to your targets.",changes:Object.fromEntries(slots.map(id=>[id,planSampleSlots[id]]))});
   }
   // MP-75, MP-77: a change stamps the planned-on date and keeps the previous plan as one undo level.
-  const planSnapshot=plan=>({slots:{...(plan?.slots||{})},plannedOn:plan?.plannedOn??null});
-  function mergePlan(plan,changes,stamp=today){
+  const planSnapshot=plan=>({slots:{...(plan?.slots||{})},plannedOn:plan?.plannedOn??null,
+    skipped:plan?.skipped||[],skippedOn:plan?.skippedOn??null});
+  function mergePlan(plan,changes,stamp=today,skip=[]){
     const next={...(plan||{}),slots:{...(plan?.slots||{})},plannedOn:stamp||plan?.plannedOn||null,undo:planSnapshot(plan)};
     for(const [id,change] of Object.entries(changes)){
       if(!planSlotIds.includes(id))continue;
       if(change.items.length)next.slots[id]={title:change.title,items:change.items.map(i=>({...i}))};
       else delete next.slots[id];
+    }
+    // MP-80: remembered for this food day, until the meal has items.
+    if(stamp){
+      const skipped=[...new Set([...planSkipped(plan,stamp),...skip])].filter(id=>!next.slots[id]);
+      next.skipped=skipped;next.skippedOn=skipped.length?stamp:null;
     }
     return next;
   }
@@ -908,7 +1000,8 @@ const PreviewDemo = (() => {
   }
   function planUndo(plan){
     if(!plan?.undo)return plan;
-    return {...plan,slots:{...plan.undo.slots},plannedOn:plan.undo.plannedOn,undo:null};
+    return {...plan,slots:{...plan.undo.slots},plannedOn:plan.undo.plannedOn,skipped:plan.undo.skipped||[],
+      skippedOn:plan.undo.skippedOn??null,undo:null};
   }
   const planStale=(plan,slots,day=today)=>slots.some(id=>plan?.slots?.[id]?.items?.length)&&plan.plannedOn!==day;
   // MP-74: the day summary, tab detail lines, the meal's macro line and chips that follow the selected meal.
@@ -931,7 +1024,12 @@ const PreviewDemo = (() => {
     if(projected==="pending")return {detail:"Pending",state:"pending",spoken:kcal+", pending"};
     return {detail:kcal,state:"planned",spoken:kcal};
   }
-  function planPrompts(plan,slots,slot,day){
+  // MP-86: Fill the gap leads when the plan is complete and short.
+  function planPrompts(plan,slots,slot,day,fillGap=false){
+    const chips=planUsualPrompts(plan,slots,slot,day);
+    return fillGap&&slots.some(id=>plan.slots?.[id]?.items?.length)?["Fill the gap",...chips]:chips;
+  }
+  function planUsualPrompts(plan,slots,slot,day){
     const meal=planSlotLabel(slot).toLowerCase();
     if(!slots.some(id=>plan.slots?.[id]?.items?.length))return ["Plan my day"];
     if(!plan.slots?.[slot]?.items?.length)return ["Plan my day","Plan "+meal];
@@ -1520,7 +1618,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  const api = { chatDay, refreshDay, moreNutrients, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, chosenEditorAmount, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  const api = { chatDay, refreshDay, moreNutrients, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planCalorieBand,planCheck,planCanFill,planSkipped,planFill,planOffer,planAnswer,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, chosenEditorAmount, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addMissingDrinks, weeklyBalance, showcase, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
   return api;

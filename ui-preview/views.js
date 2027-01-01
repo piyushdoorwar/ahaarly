@@ -205,6 +205,17 @@ const Ahaarly = (() => {
   // 41 CG-02/CG-06: the preview's Health Connect readings for the goal. Offline or unavailable reads give none,
   // so the goal uses Profile values and no activity credit (CG-09a, HC-04). Fixtures are invented (CG-22).
   const demoPastSteps = [6400, 5540, 4135, 5326, 4878, 4230];
+  // MP-82, MP-83: today's targets and today's food, as the planner checks them.
+  function planTargets(s, ui) {
+    const automatic = CG.calorieMode(s.profile) === "automatic", goal = automatic ? automaticGoal(s, ui) : null;
+    const protein = PG.mode(s.profile) === "automatic" ? automaticProtein(s, ui) : null;
+    return { calories: automatic ? (goal.ok ? goal.goal : 0) : Number(s.profile.calories) || 0,
+      protein: protein ? (protein.ok ? protein.grams : 0) : Number(s.profile.protein) || 0, sex: s.profile.sex };
+  }
+  function planLogged(s) {
+    const foods = s.foodLog.filter(food => food.date === today);
+    return { slots: [...new Set(foods.map(food => String(food.meal || "").toLowerCase()))], calories: sum(foods, "kcal"), protein: sum(foods, "p") };
+  }
   function calorieHealth(s, ui) {
     if (["offline", "health-unavailable"].includes(ui?.mode)) return { weights: [], heights: [], days: [] };
     const protein = s.proteinFixture && PG.fixture(s.proteinFixture, today);
@@ -1935,10 +1946,14 @@ const Ahaarly = (() => {
         const planning = ui.busy?.operation === "planner";
         const updated = (ui.planUpdated || []).includes(slot);
         const hasPlan = slots.some(id => plan.slots[id]);
-        const addLabel = projection.state === "logged" ? "Logged" : projection.state === "pending" ? "Review pending in chat" : "Add to today's log";
+        // MP-89: the button names the one meal it adds.
+        const addLabel = projection.state === "logged" ? "Logged" : projection.state === "pending" ? "Review pending in chat"
+          : "Add " + D.planSlotLabel(slot).toLowerCase() + " to today's log";
         const addAction = !entry || planning ? null : projection.state === "available" ? ["planAdd", slot] : null;
         const day = key => D.planDayTotal(plan, slots, key);
-        const summary = D.planSummary(plan, slots, s.profile);
+        const targets = planTargets(s, ui);
+        const summary = D.planSummary(plan, slots, { calories: targets.calories, protein: targets.protein });
+        const fillGap = !planning && D.planCanFill(plan, slots, D.planSkipped(plan), targets, planLogged(s));
         const tabs = node("structured", { className: "plan-tabs" }, slots.map(id => {
           const tab = D.planTabDetail(s, plan, id);
           return node("planTab", { label: D.planSlotLabel(id), detail: tab.detail, state: tab.state, selected: id === slot,
@@ -1960,7 +1975,11 @@ const Ahaarly = (() => {
             m.share != null && { ...meter([m.share, "accent"]), className: "plan-meter-bar" }])))
           : null;
         return screen("Meal plan", [
-          plan.chat.map(m => node("structured", { className: "planner-msg " + m.role }, [t(m.text, "bodyMedium", m.role === "user" ? "" : "muted")])),
+          plan.chat.map(m => [node("structured", { className: "planner-msg " + m.role }, [t(m.text, "bodyMedium", m.role === "user" ? "" : "muted")]),
+            // MP-81: two buttons for each meal named, on the reply's food day only.
+            m.offerDay === today && (m.offer || []).filter(id => slots.includes(id)).map(id => row("preference-chips planner-offer",
+              button("Just today", ["planJustToday", id], "text"),
+              slots.length > 1 && button("Stop planning " + D.planSlotLabel(id).toLowerCase(), planning ? null : ["planStop", id], "text")))]),
           planning && statusLine("Updating your plan…", "running"),
           ui.planError && col(t(ui.planError, "bodyMedium", "warning"), button("Retry", ["planRetry"], "text"))
         ], { ...opts, className: "plan-screen", tabRoot: true,
@@ -1974,7 +1993,7 @@ const Ahaarly = (() => {
             table,
             button(addLabel, addAction, projection.state === "available" ? "primary" : "secondary", true)
           ])],
-          footer: [row("preference-chips", D.planPrompts(plan, slots, slot, today).map(text => chip(text, planning ? null : ["planPrompt", text], false))),
+          footer: [row("preference-chips", D.planPrompts(plan, slots, slot, today, fillGap).map(text => chip(text, planning ? null : ["planPrompt", text], false))),
             ...offlineLine(ui),
             node("plannerComposer", { text: ui.planText || "", disabled: planning })] });
       }
@@ -3045,7 +3064,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  const api = { ...D, ...N, refreshDay, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, textLimit, limitCounter, COMPOSER_LIMIT, PLANNER_LIMIT, SHORTENED, OFFLINE_LINE, OFFLINE_AFTER_MS, attachmentCapacity, SHORTCUTS, shareInto, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, hasDataToKeep, undoableRestore, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, REMOVAL_MILLIS, undoDeletedFood, changeFoodBarcode, removeFoodBarcode, number, chatStatus, drinkEditorFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  const api = { ...D, ...N, planTargets, planLogged, refreshDay, drinkCardModel, CalorieGoal: CG, calorieHealth, automaticGoal, automaticProtein, bodyFieldView, bodySave, hasUsableCredits, onboarding: O, onboardingPage, creditsRing, creditsFixture, Billing: B, buildOf, canBuy, chatDeletable, waitingVouchers, voucherLine, rememberedCredits, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, textLimit, limitCounter, COMPOSER_LIMIT, PLANNER_LIMIT, SHORTENED, OFFLINE_LINE, OFFLINE_AFTER_MS, attachmentCapacity, SHORTCUTS, shareInto, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, hasDataToKeep, undoableRestore, modalFocusIndex, modalTabWrap, requiredPlayUpdate, dataRecovery, storageFull, messageMillis, REMOVAL_MILLIS, undoDeletedFood, changeFoodBarcode, removeFoodBarcode, number, chatStatus, drinkEditorFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, healthShareKinds, usageFeature, usageFeatures, preferenceSwitch, preferenceSwitches, preferenceFailure };
   return api;
 })();
 

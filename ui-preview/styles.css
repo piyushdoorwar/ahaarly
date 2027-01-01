@@ -774,7 +774,10 @@ button.proposal-edit { min-height: 48px; }
 .plan-item-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
 .plan-fixed { display: flex; flex-direction: column; gap: 8px; padding: 12px 20px 8px; flex: none; border-bottom: 1px solid var(--border); }
 .plan-table { border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; background: var(--surface); gap: 6px; height: 160px; overflow: auto; flex: none; }
-.plan-updated { font-weight: 600; }
+.plan-updated { font-weight: 600; flex: none; margin-inline-start: 8px; }
+/* MP-88: a long title wraps beside the mark; neither is cut off. */
+.plan-table > .row:first-child > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.planner-offer .button { white-space: normal; }
 .planner-msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; }
 .planner-msg.user { align-self: flex-end; background: var(--primaryTint); }
 .planner-msg.assistant { align-self: flex-start; background: var(--surfaceRaised); }

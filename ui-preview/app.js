@@ -2014,8 +2014,10 @@ function planSend(retryText) {
   if (!retryText) state.mealPlan.chat.push({ role: "user", text });
   simulate("planner", online => {
     if (!online) { ui.planError = "Couldn't update the plan. Try again."; return; }
-    const turn = V.plannerTurn(text, slots);
-    state.mealPlan = { ...V.mergePlan(state.mealPlan, turn.changes), chat: [...state.mealPlan.chat, { role: "assistant", text: turn.reply }] };
+    const turn = V.plannerTurn(text, slots, { plan: state.mealPlan, targets: V.planTargets(state, ui), logged: V.planLogged(state) });
+    const offer = V.planOffer(state.mealPlan, (turn.skipped || []).filter(id => slots.includes(id)));
+    const earlier = state.mealPlan.chat.map(m => m.offer ? { ...m, offer: m.offer.filter(id => !(offer.offer || []).includes(id)) } : m);
+    state.mealPlan = { ...V.mergePlan(state.mealPlan, turn.changes, V.today, turn.skipped), chat: [...earlier, { role: "assistant", text: turn.reply, ...offer }] };
     ui.planUpdated = Object.keys(turn.changes);
     delete ui.planLast;
     setTimeout(() => { if (ui.page === "mealPlan") scrollToLatest(); });
@@ -4463,6 +4465,20 @@ function dispatch(action) {
     case "planSlot": ui.planSlot = a; break;
     case "planPrompt": ui.planText = a; planSend(); return;
     case "planSend": planSend(); return;
+    case "planJustToday": state.mealPlan = V.planAnswer(state.mealPlan, a, true); break;
+    case "planStop": {
+      // MP-81: Profile changes only on this tap; no request and no credits.
+      const slots = V.planSlots(state.profile);
+      if (ui.busy || slots.length < 2 || !slots.includes(a)) break;
+      state.profile = { ...state.profile, mealSlots: slots.filter(id => id !== a) };
+      state.mealPlan = V.planAnswer(state.mealPlan, a, false);
+      ui.planUpdated = [];
+      notify(V.planSlotLabel(a) + " removed from Meals I plan", 0, { label: "Undo", action: ["planStopUndo", a] });
+      break;
+    }
+    case "planStopUndo":
+      state.profile = { ...state.profile, mealSlots: V.planSlotIds.filter(id => id === a || V.planSlots(state.profile).includes(id)) };
+      break;
     case "planRetry": if (ui.planLast) planSend(ui.planLast); return;
     case "planAdd": {
       // MP-65: no AI call. A message and a proposal are added to today's chat; CF-11 still gates the write.
@@ -4498,7 +4514,7 @@ function dispatch(action) {
       ui.planUpdated = [];
       close(); notify("Last change undone"); break;
     case "planClear":
-      state.mealPlan = { ...(state.mealPlan || {}), slots: {}, plannedOn: null, undo: null };
+      state.mealPlan = { ...(state.mealPlan || {}), slots: {}, plannedOn: null, undo: null, skipped: [], skippedOn: null };
       ui.planUpdated = [];
       close(); notify("Plan cleared"); break;
     case "refreshCredits":

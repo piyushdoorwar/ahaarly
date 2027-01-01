@@ -37,10 +37,10 @@ test("MP-60 MP-64 the table shows the selected slot, totals and no chat card",()
  assert.ok(all.some(t=>/^[\d,]+ of 2,000 kcal$/.test(t)));
  assert.ok(all.some(t=>/^Carbs \d+ g · Fat \d+ g · Estimates, not medical advice\.$/.test(t)));
  assert.ok(all.includes("Updated"));
- assert.ok(all.includes("Add to today's log"));
+ assert.ok(all.includes("Add lunch to today's log"));
  const empty=V.page(V.seed(),{page:"mealPlan"});
  assert.ok(texts(empty).includes("Nothing planned"));
- assert.equal(nodes({children:empty.children}).find(n=>n.type==="button"&&n.label==="Add to today's log"),undefined);
+ assert.equal(nodes({children:empty.children}).find(n=>n.type==="button"&&/to today's log$/.test(n.label)),undefined);
 });
 
 test("MP-65 MP-66 Add to today's log builds a linked review with no AI call and projects the state",()=>{
@@ -68,7 +68,7 @@ test("MP-62 the planner updates busy state in place and offers prompt chips",()=
  const state=planned();
  const busy=V.page(state,{page:"mealPlan",busy:{operation:"planner"}});
  assert.ok(texts(busy).includes("Updating your plan…"));
- const addButton=nodes({children:busy.preBody}).find(n=>n.type==="button"&&n.label==="Add to today's log");
+ const addButton=nodes({children:busy.preBody}).find(n=>n.type==="button"&&/to today's log$/.test(n.label));
  assert.equal(addButton.action,null);
  assert.ok(texts(V.page(V.seed(),{page:"mealPlan"})).includes("Plan my day"));
  assert.ok(texts(V.page(state,{page:"mealPlan",planSlot:"lunch"})).includes("Swap lunch for something lighter"));
