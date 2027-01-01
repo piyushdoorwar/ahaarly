@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-01: gaps the tester found (DH-35b, MP-80, MP-81, CF-22)
+
+- "Sweet lime juice" is mosambi and must count, while lime and lemon juice still do not. Plurals,
+  "ice tea", "ice coffee" and common Indian soft drink names count. The list stays short: Slice,
+  Sting and Rooh Afza are left out, as their names also mean other foods or a syrup.
+- A meal Claude marks skipped but leaves filled is emptied by the app, since I said I do not
+  have it. Items sent for it in the same change win over the mark.
+- Undo after Stop planning does not bring the buttons back: Just today's result already holds.
+- Amounts are written with "×". Terms impact: none. Architecture impact (ARCH-01): none.
+
 ## 2027-01-01: the planner meets the targets and follows a skipped meal (MP-80..91)
 
 - The operator: a 2,000 kcal target with a 1,700 kcal plan should be filled, through the snack

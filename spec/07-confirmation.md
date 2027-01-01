@@ -70,8 +70,8 @@ Status: Approved (CF-20..CF-26 saved food saved from its card approved and built
   alone. Rows can still be changed one by one (CF-02). It is off while a save runs. *(Why: a
   late lunch photo comes back as four snack rows, and each needed its own edit.)* *(test)*
 - CF-16 **Amount chips in the row editor.** Under the quantity, the editor shows the plan
-  editor's chips (MP-76): 0.5x, 0.75x, 1x, 1.5x and 2x. A chip sets the quantity and scales
-  every nutrient from the values the editor opened with, so tapping 2x and then 0.5x gives
+  editor's chips (MP-76): 0.5×, 0.75×, 1×, 1.5× and 2×. A chip sets the quantity and scales
+  every nutrient from the values the editor opened with, so tapping 2× and then 0.5× gives
   half, not the same again. Typing a quantity clears the chip and follows CF-03; a nutrient I
   typed keeps my figure (CF-03). One line under the chips shows the resulting calories and
   protein, as in the plan editor. *(test: chips never compound; every nutrient scales; zeros
@@ -131,11 +131,11 @@ marked **Default**.)*
   scaled to that amount, never from the old entry. Worked out on the phone; nothing is sent.
   *(test: last amount, first use, deleted entry, a changed saved food, a unit that no longer
   converts)*
-- CF-22 **Amount chips on the card.** The card shows the CF-16 chips under the food: 0.5x, 0.75x,
-  1x, 1.5x and 2x (written in decimals, not fraction signs, since 2027-01-01; TalkBack wording is unchanged), with 1x selected. 1x is the amount the card opened with. A chip changes the
-  amount, every nutrient and a linked drink's volume together, and never compounds: 2x then 0.5x
-  gives half. 1x never moves (amended and built 2026-12-31, phone check pending; an edit used to make the current amount the
-  new 1x):
+- CF-22 **Amount chips on the card.** The card shows the CF-16 chips under the food: 0.5×, 0.75×,
+  1×, 1.5× and 2× (decimals rather than fraction signs since 2027-01-01, followed by the multiplication sign "×", never the letter x; TalkBack wording is unchanged), with 1× selected. 1× is the amount the card opened with. A chip changes the
+  amount, every nutrient and a linked drink's volume together, and never compounds: 2× then 0.5×
+  gives half. 1× never moves (amended and built 2026-12-31, phone check pending; an edit used to make the current amount the
+  new 1×):
   - an edit of only the meal, date, time or name leaves the amount and the selected chip as they are;
   - a typed amount or unit that equals one of the chips selects that chip; any other selects none,
     and tapping a chip then goes to that multiple of the opening amount, in its opening unit;
@@ -143,7 +143,7 @@ marked **Default**.)*
   The amount and chip survive leaving the chat and restarting the app. Chips are at least
   48dp to touch, wrap at large text and are read as "Amount, 2 times, selected". The new amount is
   shown only on the food's own line, not again beside the chips. *(test: no compounding, all
-  nutrients, linked drink, a meal edit at 2x stays 2x, a typed amount on and off a chip, a typed
+  nutrients, linked drink, a meal edit at 2× stays 2×, a typed amount on and off a chip, a typed
   nutrient then a chip, restart)*
 - CF-23 **Everything else is one tap away.** Tapping the food opens the row editor (CF-02) with
   every nutrient, meal, date and time. There, a change of amount or unit recalculates from the
@@ -171,7 +171,7 @@ marked **Default**.)*
   because its food line and "From My Foods" already say it. Save is also blocked, in words, for an
   amount above 100,000 or a drink volume out of range.
 - CF-24b **Settled after testing (built 2026-12-31, phone check pending).**
-  - The row editor opened from this card shows the card's own chips: the same 1x (the opening amount)
+  - The row editor opened from this card shows the card's own chips: the same 1× (the opening amount)
     and the same chip selected. Other cards' editors keep CF-16.
   - With "Scale nutrients with quantity" off, the figures I leave belong to the new amount, and later
     chips scale from them.

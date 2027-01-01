@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (DH-54..58 weekly calorie balance on Last 7 days approved and built 2027-01-01 in the app and preview, phone check pending; DH-35b app-added drink row and the DH-35a change approved and built 2027-01-01 in the app and preview, phone check pending; DH-05a whole-day step reads approved and built 2026-12-31, phone check pending; DH-51 drink undo built 2026-12-26 in the app and preview, phone check pending; DH-52 number entry approved 2026-12-25, built 2026-12-27; DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (DH-54..58 weekly calorie balance on Last 7 days approved and built 2027-01-01 in the app and preview, phone check pending; DH-35b app-added drink row and the DH-35a change approved and built 2027-01-01 in the app and preview, phone check pending, with the DH-35b point 4 word amendment of the same day approved, not built; DH-05a whole-day step reads approved and built 2026-12-31, phone check pending; DH-51 drink undo built 2026-12-26 in the app and preview, phone check pending; DH-52 number entry approved 2026-12-25, built 2026-12-27; DH-44..50 drinks recorded in chat approved 2026-12-22, built in app and preview, device acceptance pending; DH-09b automatic protein target, spec 44, approved and built 2026-12-22; DH-34..39 drinks count in hydration by default and DH-40..43 View drinks card layout approved and built 2026-12-21 in the app and preview, device acceptance pending; DH-09a automatic calorie goal in target history, spec 41, Approved and built 2026-12-21, device acceptance pending; ND-01 and DH-17..19 implemented; MP-38 Today's plan panel removed 2026-12-18 (DH-26); DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending) DH-27 (one 24dp rhythm on Today and Last 7 days, selector 12dp under the band) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -473,11 +473,18 @@ do not. These requirements make that happen in the first proposal. Sources:
      - The name has at least one of these whole words: water, pani, paani, juice, milk, doodh,
        buttermilk, chaas, chhaas, lassi, tea, chai, coffee, espresso, latte, cappuccino,
        frappe, soda, cola, coke, pepsi, lemonade, sparkling, sherbet, sharbat, shikanji,
-       jaljeera, thandai, smoothie, shake, milkshake, drink, kombucha, electrolyte, ORS.
+       jaljeera, thandai, smoothie, shake, milkshake, drink, kombucha, electrolyte, ORS, or a
+       soft drink name: Thums Up, ThumsUp, Limca, Sprite, Fanta, Mirinda, Maaza, Frooti, 7Up,
+       7 Up, Mountain Dew, Appy Fizz, Red Bull (a two-word name matches as a phrase).
+       Each single word here, and each single blocking word below, also matches with an "s"
+       added ("Fruit juices", "Soft drinks", "syrups"). (Amended 2027-01-01.)
      - The name has none of these: any DH-35a non-fluid word (soup, dal, curd, yogurt, ice,
        cream and the rest of that list), oil, ghee, syrup, sauce, chutney, dressing, vinegar,
        gravy, curry, concentrate, condensed, evaporated, powder, or the phrases "coconut milk",
-       "lemon juice", "lime juice", "rose water".
+       "lemon juice", "lime juice", "rose water". Two exceptions (amended 2027-01-01): "lime
+       juice" does not block when "sweet" comes straight before it ("Sweet lime juice", which is
+       mosambi), and the word "ice" does not block when "tea" or "coffee" comes straight after it
+       ("Ice tea", "Ice coffee"; "Tea ice cream" stays blocked).
   5. **Not already in the proposal.** No drink row that is not linked to a proposed item
      (hydration-only, or linked to a logged entry) is the same drink. It is the same drink
      when all the words of one name are in the other ("Juice" and "Apple juice"), or when it
@@ -505,7 +512,9 @@ do not. These requirements make that happen in the first proposal. Sources:
   the same rule with the same word lists.
   *(All points are defaults the operator may overrule.)*
   *(test, app and preview, each naming DH-35b: "Apple juice" 200 mL and "Milk" 0.5 L with no
-  drink row get one of 200 mL and 500 mL, switch On; Apply saves one food and one drink, and
+  drink row get one of 200 mL and 500 mL, switch On (so do "Sweet lime juice", "Fruit juices", "Soft
+  drinks", "Thums Up", "Ice tea", "Iced tea" and "Ice coffee". "Lime juice", "Lemon juice" and
+  "Tea ice cream" get none; "Lemonade" and "Nimbu pani" get one, as before); Apply saves one food and one drink, and
   Off then Apply saves no drink. No row for: "Olive oil" 15 mL, "Honey" 15 mL, "Maple syrup"
   30 mL, "Tomato ketchup" 20 mL, "Mint chutney" 30 mL, "Vinegar" 10 mL, "Orange squash
   concentrate" 30 mL, "Coconut milk" 100 mL, "Tomato soup" 250 mL, "Beer" 330 mL; juice in g or

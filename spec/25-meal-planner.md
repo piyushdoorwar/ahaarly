@@ -1,7 +1,7 @@
 # 25 Meal planner
 
 Status: Approved. MP-80..91 (skipping a meal, meeting the calorie and protein targets, low sugar by default, the
-Updated mark, the Add button label) approved and built 2027-01-01 in the app and preview; live check (CL-05f) and device acceptance pending. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, built 2026-12-31, phone check pending). Preferences (MP-01..04), the digest, validator and easing-back guide
+Updated mark, the Add button label) approved and built 2027-01-01 in the app and preview; live check (CL-05f) and device acceptance pending; the MP-80 amendment of 2027-01-01 (a skipped meal that was not emptied) approved, not built. MP-70 and MP-73 amended 2026-12-31 for saving a saved food from its card (CF-20..26, built 2026-12-31, phone check pending). Preferences (MP-01..04), the digest, validator and easing-back guide
 (MP-10..13, MP-21, MP-30..32), remembering a change (MP-35, MP-36) and the Meal plan tab
 (MP-60..79, approved 2026-12-17 and 2026-12-18) are live in the spec; the chat-card design
 is archived (see below). CI, live Claude and device acceptance are pending, with the
@@ -394,11 +394,11 @@ validator rules (MP-21, MP-21a), the preference rules (MP-04), the easing-back g
   *(test: the date is stamped by a Claude change; the chip order for a plan from today and
   from an earlier day; no date line on the screen)*
 - MP-76 **Edit an item by hand.** Tapping an item row opens **Edit item**: the portion text
-  (at most 60 characters), **Amount** chips (0.5x, 0.75x, 1x, 1.5x, 2x of the item as it
-  stands) with the resulting calories and protein shown, **Remove item** and **Save**. The
+  (at most 60 characters), **Amount** chips (0.5×, 0.75×, 1×, 1.5×, 2× of the item as it
+  stands; "×" is the multiplication sign, never the letter x, on chips and in portion text) with the resulting calories and protein shown, **Remove item** and **Save**. The
   amount scales calories, protein, carbohydrate, fat and fiber together; allergens and
   animal products are unchanged. If I leave the portion text alone and pick an amount other
-  than 1x, the portion reads "2 x 1 bowl, 250 g" (a half reads "0.5 x 1 bowl, 250 g"), replacing any earlier amount prefix, so
+  than 1×, the portion reads "2 × 1 bowl, 250 g" (a half reads "0.5 × 1 bowl, 250 g"), replacing any earlier amount prefix, so
   the text never contradicts the numbers. Removing the last item clears the slot. It needs
   no Claude call and spends no credits. The food is what I chose, so MP-21 and the calorie
   floor (MP-31) are not re-run; Claude still applies them to its own changes and sees the
@@ -443,13 +443,20 @@ every **Default** is his to overrule. Clear plan (MP-60) is unchanged.
   `skipped_meals` is empty and no button shows. A skipped slot is remembered for the current
   food day only: it does not count as missing for MP-31 or MP-83, and it counts again the next
   food day, or as soon as it has items. **Clear plan** forgets it; **Undo last change** restores
-  what was remembered before. *(test)*
+  what was remembered before.
+  **The app makes the list and the table agree**
+  (**Default**, amended 2027-01-01): a meal in `skipped_meals` that the change does not list, or
+  lists with no items, is emptied by the app, marked **Updated** if it had items, and gets the
+  MP-81 buttons. A meal in `skipped_meals` that the same change gives items to is not skipped:
+  the items are kept and it gets no buttons. A meal I do not plan is ignored. *(test)*
 - MP-81 **Two buttons.** Under Claude's reply the app shows, for each meal named, **Just today**
   and **Stop planning breakfast** (the meal's name). Nothing in Profile changes without a tap.
   - **Just today** removes the buttons. Nothing else changes.
   - **Stop planning breakfast** removes breakfast from **Meals I plan** (Profile > Food
     preferences, MP-61), so its tab goes. A notice reads "Breakfast removed from Meals I plan"
     with **Undo**, which puts the meal back in Profile. No request is made and no credits used.
+    **Undo does not bring the two buttons back** (**Default**): the meal stays skipped for
+    today, as after Just today, and if I say it again the buttons are offered again.
   - If it is the only meal I plan, only **Just today** shows (MP-61 needs one).
   - Not tapping is the same as Just today. The buttons stay for that food day, through leaving
     the tab and restarting the app, and are not shown on a later day or after a restore. After
@@ -677,8 +684,8 @@ For the Meal plan tab (MP-60..79). The old chat-card steps are archived with the
 - Open a plan made on an earlier day (or one with no date) and check the chips lead with
   **Plan my day**; with a plan made today they lead with Swap and More protein. No date line
   appears either way, and there is no "Your plan" heading.
-- Tap an item, scale it to 2x and Save. Check calories and protein double, the portion reads
-  "2 x ...", no Claude request or credit use occurs, and removing the last item clears the slot.
+- Tap an item, scale it to 2× and Save. Check calories and protein double, the portion reads
+  "2 × ...", no Claude request or credit use occurs, and removing the last item clears the slot.
 - After a Claude change and after a hand edit, open **Plan options** in the header and choose
   **Undo last change**; check the previous plan and date return and a second undo is not offered.
 - In the planner chat, check the composer has Dictate (the mic as its round button when empty,
