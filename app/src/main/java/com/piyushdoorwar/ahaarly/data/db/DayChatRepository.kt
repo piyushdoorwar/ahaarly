@@ -930,7 +930,7 @@ class DayChatRepository internal constructor(
         }
         val assistantId = outcome.assistantId
         val entries = outcome.entries
-        val drinks = outcome.drinks
+        var drinks = outcome.drinks
         val action = outcome.action
         val blocks = reply.blocks.map { it.jsonObject }
         val replyText = if (action == null || action.type in setOf("show_food", "show_log", MEAL_PLAN, WebSearch.ACTION)) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
@@ -964,6 +964,10 @@ class DayChatRepository internal constructor(
             dao.clearStoppedReply(turnId)
             dao.insert(saved.copy(awaiting_reply = false, reply_failure = null))
             hidden.forEach { dao.insert(it) }
+            // DH-35b: added once, as this card is first saved; the replaced card is read as it stands now.
+            drinks = drinks + missingDrinks(entries, drinks, library, waiting.text.orEmpty(),
+                outcome.superseded?.let { previous -> dao.proposalEntries(previous).filter { it.status == "proposed" } }.orEmpty(),
+                outcome.superseded?.let { previous -> db.drinkDao().proposal(previous).filter { it.status == DRINK_PROPOSED } }.orEmpty())
             outcome.superseded?.let { dao.resolveProposal(it, PROPOSAL_SUPERSEDED) }
             dao.insert(
                 ChatMessage(

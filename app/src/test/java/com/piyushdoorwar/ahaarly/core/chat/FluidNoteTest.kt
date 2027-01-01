@@ -18,8 +18,15 @@ class FluidNoteTest {
     @Test fun `DH-35a a fluid by unit with no drink row shows the note`() {
         assertTrue(applies("Fizzlo Zero cola", 1.0, "can"))
         assertTrue(applies("Invented juice", 1.0, "glass"))
-        assertTrue(applies("Invented chaas", 300.0, "ml"))
         assertTrue(applies("Invented tea", 1.0, "cup"))
+    }
+
+    @Test fun `DH-35a DH-35b an amount in mL or L never shows the note, also for a saved food On`() {
+        val on = MyFood("Invented shake", portion = 40.0, unit = "g", nutrients = nutrients, counts_in_hydration = true)
+        listOf("ml", "mL", "L", "litres", "milliliter").forEach {
+            assertFalse(it, applies("Invented chaas", 300.0, it))
+            assertFalse(it, applies("Invented shake", 300.0, it, on))
+        }
     }
 
     @Test fun `DH-35a alcohol and non-fluids never show the note`() {

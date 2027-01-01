@@ -1,6 +1,9 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.chat.AddedDrink
+import com.piyushdoorwar.ahaarly.core.chat.ProposedFood
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.core.chat.UnlinkedDrink
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
@@ -47,6 +50,30 @@ internal fun savedFluidDrinks(rows: List<FoodEntry>, saved: List<FoodReference>,
     val ml = food?.volumeMl(row.quantity, row.unit)?.takeIf(::validDrinkMl) ?: return@mapIndexedNotNull null
     index to DrinkEntry(newId(), row.date, row.eaten_at, row.eaten_at_offset, row.name, false, ml,
         row.id, message, DRINK_PROPOSED)
+}
+
+/**
+ * DH-35b: the linked drinks Claude left out of the proposal [rows] and [drinks] answering [message].
+ * [replacedRows] and [replacedDrinks] are what the card it replaces still shows.
+ */
+internal fun missingDrinks(rows: List<FoodEntry>, drinks: List<DrinkEntry>, saved: List<FoodReference>, message: String,
+    replacedRows: List<FoodEntry> = emptyList(), replacedDrinks: List<DrinkEntry> = emptyList(),
+    newId: () -> String = RecordIds::new): List<DrinkEntry> {
+    fun proposed(row: FoodEntry, linked: List<DrinkEntry>) = ProposedFood(row.name, row.quantity, row.unit,
+        saved.firstOrNull { it.id == row.my_food_id }?.food?.counts_in_hydration,
+        row.edit_snapshot == null && linked.none { it.foodEntryId == row.id })
+    val ids = rows.map { it.id }.toSet()
+    return AddedDrink.missing(
+        rows.map { proposed(it, drinks) },
+        drinks.filter { it.foodEntryId == null || it.foodEntryId !in ids }
+            .map { UnlinkedDrink(it.label, it.plainWater, it.volumeMl) },
+        message,
+        replacedRows.filter { row -> replacedDrinks.none { it.foodEntryId == row.id } }.map { proposed(it, replacedDrinks) },
+    ).map { missing ->
+        val row = rows[missing.foodIndex]
+        DrinkEntry(newId(), row.date, row.eaten_at, row.eaten_at_offset, row.name.take(80), missing.plainWater,
+            missing.volumeMl, row.id, row.proposal_message_id, DRINK_PROPOSED)
+    }
 }
 
 internal fun copiedFromLabel(dates: List<String>): String {

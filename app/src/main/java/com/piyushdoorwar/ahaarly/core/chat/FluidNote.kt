@@ -13,17 +13,17 @@ const val FLUID_NOTE = "Not counted in hydration: no amount given"
 internal object FluidNote {
     private val nonFluid = setOf("soup", "soups", "broth", "dal", "daal", "dhal", "kadhi", "curd", "yogurt", "yoghurt", "dahi",
         "ice", "cream", "icecream", "kulfi", "sorbet", "sambar", "rasam", "stew", "porridge")
-    private val fluidUnits = setOf("ml", "l", "glass", "glasses", "cup", "cups", "can", "cans", "bottle", "bottles")
+    private val fluidUnits = setOf("glass", "glasses", "cup", "cups", "can", "cans", "bottle", "bottles")
 
     fun nonFluidName(name: String): Boolean =
         AlcoholWords.named(name) || folded(name).split(' ').any { it in nonFluid }
 
     /**
      * True when the item looks like a fluid, has no linked drink row and the user has not switched it Off.
-     * [saved] is the saved food it came from, if any.
+     * [saved] is the saved food it came from, if any. An amount in mL or L was given, so it never shows (DH-35b).
      */
     fun applies(name: String, quantity: Double, unit: String, saved: MyFood?, hasDrinkRow: Boolean, switchedOff: Boolean): Boolean {
-        if (hasDrinkRow || switchedOff || nonFluidName(name)) return false
+        if (hasDrinkRow || switchedOff || nonFluidName(name) || AddedDrink.volumeUnit(unit)) return false
         if (saved?.counts_in_hydration == false) return false
         val savedOnWithoutVolume = saved?.counts_in_hydration == true && saved.volumeMl(quantity, unit) == null
         return savedOnWithoutVolume || folded(unit) in fluidUnits
