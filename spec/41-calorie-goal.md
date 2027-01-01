@@ -546,5 +546,3 @@ permission: empty field, button present only while a target is Automatic.
 11. Upgrade a released build that has E1 on Automatic, with yesterday and today both recorded
     at 1,940. Open the new build: today shows 2,040 on the Dashboard and in Daily targets;
     yesterday in Last 7 days Daily values still reads 1,940 (CG-09c).
-</content>
-</invoke>
