@@ -535,6 +535,15 @@ every **Default** is his to overrule. Clear plan (MP-60) is unchanged.
     the credits and take up to about twice as long. Both are recorded in Usage.
   Hard rules are never relaxed to reach a target. *(test: a test double under target, then a
   good plan; under twice, shown as it is with two requests only; the second request failing)*
+- MP-84a **Six items a meal.** Added 2027-01-01 (a plan was rejected on the phone with "provide
+  1 to 6 items"). The planner's instructions tell Claude that a meal has at most 6 items and to
+  combine small accompaniments. An answer with a longer meal breaks a hard rule: the one fix
+  (MP-84) names each such meal and its item count, and asks for that meal again with 6 items or
+  fewer, combining or dropping items. If it is still too long the table is unchanged and the
+  message reads "Too many items for lunch in that plan. Try asking for a simpler meal." (with the
+  meals concerned), never the profile wording, with **Retry**. Terms impact: none; same request,
+  same provider. Architecture impact: none. *(test: a 7 item meal then a 6 item fix is applied;
+  two 7 item answers name the meal in the fix request and the message)*
 - MP-85 **How a gap is filled.** Claude first adds to the **snack**; if I do not plan snacks,
   or the snack cannot take it, it enlarges one other meal. It keeps the items already there
   and adds items or enlarges portions, in believable household portions. The fix may change
