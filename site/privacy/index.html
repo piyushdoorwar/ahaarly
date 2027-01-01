@@ -66,7 +66,7 @@
             Ahaarly keeps your food log on your phone and asks for a verified Google account
             to sign in. This policy covers the app and its download site.
           </p>
-          <p class="updated">Last updated 28 December 2026</p>
+          <p class="updated">Last updated 1 January 2027</p>
         </div>
       </section>
 
@@ -245,14 +245,20 @@
             <p>With the automatic calorie goal on (Profile &gt; Daily targets), Ahaarly reads your weight, height,
             steps and active calories from Health Connect on your phone to work out the goal. These readings, the
             optional weight and height in your profile, and the breakdown of the goal are not sent to Ahaarly. Only the
-            resulting daily number reaches Claude, in your profile context, and only when every kind it used is
-            shared with Claude. Once you have chosen Fixed, these reads do not happen for the goal. If you have typed a target but never
+            resulting daily number reaches Claude: in your profile context only when every kind it used is
+            shared with Claude, and for meal planning always (see Meal planning below). Once you have chosen Fixed, these reads do not happen for the goal. If you have typed a target but never
             chosen Automatic or Fixed, Ahaarly also reads them to check whether both targets can be worked out, and
             switches you to Automatic when they can. Your typed numbers are kept.</p>
             <p>The automatic protein target (Profile &gt; Daily targets) uses the same weight, height, steps and active
             calories readings on your phone, with your answer about strength training. That answer stays on your phone
             and in your backups; it is not sent to Ahaarly or Claude. Only the resulting daily protein number reaches
-            Claude, in your profile context, and only when every kind it used is shared with Claude. These reads happen while your targets are automatic, and for the check described above.</p>
+            Claude: in your profile context only when every kind it used is shared with Claude, and for meal planning always. These reads happen while your targets are automatic, and for the check described above.</p>
+            <p><strong>Meal planning.</strong> When you use the Meal plan tab, or ask in a chat what to eat, Ahaarly sends Claude
+            your daily calorie and protein targets, the calories, protein and dish names you logged over the last seven days
+            and today (including other apps' nutrition if you connected it to the dashboard), your food preferences, and your
+            plan and planning messages. The targets are sent even when you have turned off sharing of the Health Connect data
+            an automatic target was worked out from, because a plan cannot be made without them. Your weight, height, steps
+            and active calories are not sent for planning. If you do not want your targets sent, do not use meal planning.</p>
             <p>Ingredient text of your saved foods is kept on this phone and in your backups. Matching it against your
             allergies happens on this phone; the result is not stored or sent.</p>
             <p>When you have allowed it, Profile &gt; Personal information also reads your weight and height from
