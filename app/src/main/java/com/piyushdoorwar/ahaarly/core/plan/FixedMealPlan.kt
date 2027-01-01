@@ -84,12 +84,12 @@ internal data class FixedMealPlan(
 
 /** MP-76: scale one planned item and keep its portion text honest. */
 internal object PlanEdit {
-    /** The amount chips: 1/2x, 3/4x, 1x, 1 1/2x and 2x of the item as it stands. */
+    /** The amount chips: 0.5x, 0.75x, 1x, 1.5x and 2x of the item as it stands. */
     val scales = listOf(0.5, 0.75, 1.0, 1.5, 2.0)
     private val prefix = Regex("^[0-9.½¾ ]+ × ")
 
     fun scaleLabel(scale: Double): String = when (scale) {
-        0.5 -> "½×"; 0.75 -> "¾×"; 1.0 -> "1×"; 1.5 -> "1½×"; 2.0 -> "2×"
+        0.5 -> "0.5×"; 0.75 -> "0.75×"; 1.0 -> "1×"; 1.5 -> "1.5×"; 2.0 -> "2×"
         else -> String.format(java.util.Locale.US, "%.2f×", scale)
     }
 

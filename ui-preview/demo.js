@@ -884,7 +884,7 @@ const PreviewDemo = (() => {
   }
   // MP-76: edit one item by hand. The amount scales every nutrient and the portion text stays honest.
   const planScales=[0.5,0.75,1,1.5,2];
-  const planScaleLabel=scale=>({0.5:"½×",0.75:"¾×",1:"1×",1.5:"1½×",2:"2×"}[scale]||scale+"×");
+  const planScaleLabel=scale=>({0.5:"0.5×",0.75:"0.75×",1:"1×",1.5:"1.5×",2:"2×"}[scale]||scale+"×");
   function planScaledItem(item,scale,portion){
     const text=String(portion??"").trim().slice(0,60);
     const label=text&&text!==item.portion?text:scale===1?item.portion

@@ -463,7 +463,7 @@ private fun ChosenFoodReview(row: FoodEntry, enabled: Boolean, chosen: ChosenCar
     }
     Column(Modifier.fillMaxWidth().padding(start = AhaarlySpacing.m, end = AhaarlySpacing.m, bottom = AhaarlySpacing.s),
         verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
             PlanEdit.scales.forEach { option ->
                 AhaarlyFilterChip(selected = chosen.scale == option, enabled = enabled,
                     onClick = { if (chosen.scale != option) chosen.onScale(option) },
@@ -808,7 +808,7 @@ internal fun FoodEditor(
                     LimitedTextField(unit, { unit = it }, Modifier.weight(1f), limit = TextLimit.UNIT, label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank() || unknownMeasure, singleLine = true)
                 }
                 if (!creating && row.quantity > 0) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
                         val selected = if (card == null) chip else currentQuantity?.let {
                             card.edited(savedFood, LoggedAmount(row.quantity, row.unit), LoggedAmount(it, unit), emptyMap(), emptySet()).chip
                         }

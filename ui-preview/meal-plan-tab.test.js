@@ -116,7 +116,7 @@ test("MP-76 an item is edited by hand: amount scales every nutrient, the portion
  assert.equal(doubled.p,before.p*2);
  assert.equal(doubled.portion,"2 × "+before.portion);
  const halved=V.planEditItem(V.planEditItem(state.mealPlan,"lunch",0,before.portion,2),"lunch",0,doubled.portion,0.5).slots.lunch.items[0];
- assert.equal(halved.portion,"½ × "+before.portion);
+ assert.equal(halved.portion,"0.5 × "+before.portion);
  assert.equal(V.planEditItem(state.mealPlan,"lunch",0,"3 rotis",1).slots.lunch.items[0].portion,"3 rotis");
  const fewer=V.planRemoveItem(state.mealPlan,"snack",0);
  assert.equal(fewer.slots.snack,undefined);

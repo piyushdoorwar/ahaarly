@@ -38,7 +38,7 @@ internal fun EditItemDialog(item: com.piyushdoorwar.ahaarly.core.chat.PlannedIte
                 LimitedTextField(portion, { portion = it }, Modifier.fillMaxWidth(),
                     limit = TextLimit.PORTION, label = { Text("Portion") }, singleLine = true)
                 Text("Amount", style = MaterialTheme.typography.labelMedium, color = colors.muted)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
                     com.piyushdoorwar.ahaarly.core.plan.PlanEdit.scales.forEach { option ->
                         AhaarlyFilterChip(selected = scale == option, onClick = { scale = option },
                             label = { ChipLabel(com.piyushdoorwar.ahaarly.core.plan.PlanEdit.scaleLabel(option)) })

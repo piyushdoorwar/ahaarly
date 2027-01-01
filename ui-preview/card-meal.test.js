@@ -64,7 +64,7 @@ test("CF-16 chips start from the opened amount, never compound, and keep zeros",
   const quantity = app.getByRole("textbox", { name: "Quantity", exact: true });
   await app.getByRole("button", { name: "2×", exact: true }).click();
   assert.equal(await quantity.inputValue(), "2");
-  await app.getByRole("button", { name: "½×", exact: true }).click();
+  await app.getByRole("button", { name: "0.5×", exact: true }).click();
   assert.equal(await quantity.inputValue(), "0.5");
   await app.getByRole("button", { name: "Apply" }).click();
   await app.getByRole("dialog").waitFor({ state: "detached" });

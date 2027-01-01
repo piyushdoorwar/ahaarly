@@ -102,7 +102,12 @@ class FixedMealPlanTest {
         assertEquals(30.0, edited.protein, 0.001)
         assertEquals("2 × 1 bowl", edited.portion)
         val again = planned.editItem("lunch", 0, "1 bowl", 2.0).editItem("lunch", 0, "2 × 1 bowl", 0.5).meal("lunch")!!.items[0]
-        assertEquals("½ × 1 bowl", again.portion)
+        assertEquals("0.5 × 1 bowl", again.portion)
+        // A portion saved with the earlier fraction signs is still replaced, not stacked.
+        for (old in listOf("½ × 1 bowl", "¾ × 1 bowl", "1½ × 1 bowl")) {
+            val item = planned.meal("lunch")!!.items[0].copy(portion = old)
+            assertEquals("2 × 1 bowl", PlanEdit.scaled(item, 2.0, null).portion)
+        }
         assertEquals("3 rotis", planned.editItem("lunch", 0, "3 rotis", 1.0).meal("lunch")!!.items[0].portion)
         assertEquals(200.0, planned.editItem("lunch", 0, "1 bowl", 1.0).meal("lunch")!!.items[0].calories, 0.001)
     }

@@ -59,7 +59,7 @@ test("CF-22 chips never compound; every nutrient and the linked drink follow", (
 test("CF-22 the chip is part of the stored card and read as an amount", () => {
   const stored = JSON.parse(JSON.stringify(V.setChosenScale(chosen(), 2)));
   const chips = cardNodes(stored).filter(n => n.type === "chip" && /^Amount, /.test(n.accessibleLabel || ""));
-  assert.deepEqual(chips.map(c => [c.label, c.selected]), [["½×", false], ["¾×", false], ["1×", false], ["1½×", false], ["2×", true]]);
+  assert.deepEqual(chips.map(c => [c.label, c.selected]), [["0.5×", false], ["0.75×", false], ["1×", false], ["1.5×", false], ["2×", true]]);
   assert.equal(chips[4].accessibleLabel, "Amount, 2 times");
   assert.equal(V.setChosenScale(stored, 0.5).foods[0].amount, 0.5);
 });
