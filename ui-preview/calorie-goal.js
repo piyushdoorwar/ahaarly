@@ -206,6 +206,10 @@ const PreviewCalorieGoal = (() => {
   const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const every = day => Array.from({ length: 7 }, () => ({ ...day }));
   const FIXTURES = {
+    demo: { label: "Demo: maintain weight, 400 active kcal a day", goal: 2440,
+      profile: t => ({ year: Number(t.slice(0, 4)) - 30, sex: "Male", goal: "Maintain weight", weightKg: "", weightSaved: "", heightCm: "175", heightSaved: addDays(t, -20) }),
+      health: t => ({ weights: [{ value: 75.0, date: addDays(t, -3) }], heights: [],
+        days: [6400, 5540, 4135, 5326, 4878, 4230, 5930].map(steps => ({ active: 400, steps })) }) },
     e1: { label: "E1: lose weight, 400 active kcal a day", goal: 2040,
       profile: t => ({ year: Number(t.slice(0, 4)) - 30, sex: "Male", goal: "Lose weight", weightKg: "", weightSaved: "", heightCm: "175", heightSaved: addDays(t, -20) }),
       health: t => ({ weights: [{ value: 75.0, date: addDays(t, -3) }], heights: [], days: every({ active: 400 }) }) },

@@ -79,6 +79,8 @@ test("CG-23..CG-28 browser preview, as a user", { skip: !chromium && "Playwright
     await page.waitForTimeout(800);
     await page.evaluate(([key, profile]) => {
       const s = JSON.parse(localStorage.getItem(key));
+      // These cases start from the plain seed, not the week the preview opens with.
+      s.profile = Ahaarly.seed().profile; s.calorieFixture = ""; delete s.calorieHistory;
       s.signed = true; s.onboarding.finished = true; Object.assign(s.profile, profile);
       localStorage.setItem(key, JSON.stringify(s));
     }, [KEY, profile]);

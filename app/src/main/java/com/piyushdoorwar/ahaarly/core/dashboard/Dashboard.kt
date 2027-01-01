@@ -1,5 +1,10 @@
 package com.piyushdoorwar.ahaarly.core.dashboard
 
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.abs
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -95,6 +100,47 @@ fun weeklyInsight(points: List<MetricDay>, today: LocalDate): WeeklyInsight {
         values.takeIf { it.isNotEmpty() }?.average(), values.size, comparable.size,
         comparable.count { requireNotNull(it.actual) >= requireNotNull(it.target) },
     )
+}
+
+/** DH-54..57: what the calories card's left column shows on Last 7 days. */
+sealed interface WeeklyBalance {
+    /** DH-57: no completed day has a calorie amount. */
+    data object NoData : WeeklyBalance
+    /** DH-57: no completed day has both an amount and a target, so the daily average stays. */
+    data object Average : WeeklyBalance
+    /** DH-55, DH-56: [eaten] against [target] over the [days] counted out of [completed]. */
+    data class Result(val eaten: Long, val target: Long, val days: Int, val completed: Int) : WeeklyBalance {
+        private val difference get() = eaten - target
+        /** DH-56: 5% of the target total or less, either way. */
+        val onTrack: Boolean get() = 20 * abs(difference) <= target
+
+        private fun whole(value: Long, locale: Locale) = NumberFormat.getIntegerInstance(locale).format(value)
+
+        fun headline(locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): String = if (onTrack) "On track"
+            else "${whole(abs(difference), locale)} ${if (difference < 0) "under" else "over"}"
+
+        fun amounts(locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): String =
+            "${whole(eaten, locale)} of ${whole(target, locale)} kcal"
+
+        val coverage: String get() = "$days of $completed days"
+
+        /** DH-58: TalkBack reads the column as one item. */
+        fun spoken(locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): String {
+            val result = if (onTrack) "on track"
+                else "${whole(abs(difference), locale)} kilocalories ${if (difference < 0) "under" else "over"}"
+            return "Weekly balance, $result, ${whole(eaten, locale)} of ${whole(target, locale)} kilocalories, $coverage"
+        }
+    }
+}
+
+/** DH-55: only completed days with both an amount (0 included) and a recorded target are counted. */
+fun weeklyBalance(points: List<MetricDay>, today: LocalDate): WeeklyBalance {
+    val completed = points.filter { it.date < today }
+    if (completed.all { it.actual == null }) return WeeklyBalance.NoData
+    val counted = completed.filter { it.actual != null && it.target != null }
+    if (counted.isEmpty()) return WeeklyBalance.Average
+    val eaten = counted.sumOf { BigDecimal.valueOf(requireNotNull(it.actual)) }.setScale(0, RoundingMode.HALF_UP)
+    return WeeklyBalance.Result(eaten.toLong(), counted.sumOf { requireNotNull(it.target).toLong() }, counted.size, completed.size)
 }
 
 const val MAX_DRINK_ML = 100_000.0

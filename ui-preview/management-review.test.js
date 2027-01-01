@@ -17,7 +17,7 @@ test("DH-25 weekly nutrition cards open the food log from a header icon and keep
  assert.deepEqual(log.action,["openLog",V.today]);
  const body=nodes({children:calories.children});
  assert.ok(!body.some(n=>n.label==="Open food log"));
- assert.ok(body.some(n=>n.text==="Daily average"));
+ assert.ok(body.some(n=>n.text==="Weekly balance"),"DH-54 in place of the average");
  assert.ok(body.some(n=>typeof n.text==="string"&&n.text.startsWith("Target ")));
  const fluids=cards.find(n=>n.title==="Fluids");
  assert.ok(!nodes(fluids.action).some(n=>n.label&&n.label.startsWith("Open food log")));

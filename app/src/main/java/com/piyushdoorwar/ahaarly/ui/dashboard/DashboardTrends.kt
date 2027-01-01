@@ -50,6 +50,8 @@ import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
+import com.piyushdoorwar.ahaarly.core.dashboard.WeeklyBalance
+import com.piyushdoorwar.ahaarly.core.dashboard.weeklyBalance
 import com.piyushdoorwar.ahaarly.core.dashboard.weeklyInsight
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -74,8 +76,10 @@ internal fun WeeklyCard(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             val sideBySide = maxWidth >= 300.dp * fontScale
+            // DH-54: the calories card shows the weekly balance in place of the average, unless no day can be counted.
+            val balance = if (metric == DashboardMetric.CALORIES) weeklyBalance(points, today) else WeeklyBalance.Average
             val averageBlock: @Composable () -> Unit = {
-                CompactInfoGroup {
+                if (balance == WeeklyBalance.Average) CompactInfoGroup {
                     DashboardNote("Daily average")
                     Text(
                         average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
@@ -83,7 +87,7 @@ internal fun WeeklyCard(
                     )
                     DashboardNote(if (average == null) "No data on completed days"
                         else "${insight.dataDays} of ${points.count { it.date < today }} days")
-                }
+                } else WeeklyBalanceColumn(balance)
             }
             if (sideBySide) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
@@ -142,6 +146,21 @@ internal fun WeeklyCard(
                 }
             }
         }
+    }
+}
+
+/** DH-54, DH-56..58: one ink colour for under, over and on track; TalkBack reads the column as one item. */
+@Composable
+private fun WeeklyBalanceColumn(balance: WeeklyBalance) {
+    val colors = LocalAhaarlyColors.current
+    val result = balance as? WeeklyBalance.Result
+    val spoken = result?.spoken() ?: "Weekly balance, no data on completed days"
+    CompactInfoGroup(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        DashboardNote("Weekly balance")
+        Text(result?.headline() ?: "—", color = if (result == null) colors.muted else colors.ink,
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
+        if (result != null) DashboardNote(result.amounts())
+        DashboardNote(result?.coverage ?: "No data on completed days")
     }
 }
 

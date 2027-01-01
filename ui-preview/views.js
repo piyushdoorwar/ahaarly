@@ -1207,8 +1207,8 @@ const Ahaarly = (() => {
     const fixtureDays = s.calorieFixture ? calorieHealth(s, ui).days : null;
     const pastSteps = date => fixtureDays ? Number(fixtureDays[-recentDays.indexOf(date) + 5]?.steps) || undefined
       : [4230, 4878, 5326, 4135, 5540, 6400, 5930][recentDays.indexOf(date)];
-    // CG-16 / DH-09a: with Automatic on, today's calorie target is the worked-out goal. The preview keeps no
-    // target history, so every day of Last 7 days shows today's targets, as it does for Fixed targets.
+    // CG-16 / DH-09a: with Automatic on, today's calorie target is the worked-out goal. The preview keeps
+    // calorie targets per day only where a fixture records them (DH-58); otherwise every day shows today's.
     const automatic = CG.calorieMode(s.profile) === "automatic";
     const auto = automatic ? automaticGoal(s, ui) : null;
     const proteinAutomatic = PG.mode(s.profile) === "automatic";
@@ -1216,6 +1216,12 @@ const Ahaarly = (() => {
     const isAuto = m => m.key === "kcal" ? automatic : m.key === "p" && proteinAutomatic;
     const targetOf = m => m.key === "kcal" && automatic ? (auto.ok ? auto.goal : 0)
       : m.key === "p" && proteinAutomatic ? (autoProtein.ok ? autoProtein.grams : 0) : Number(s.profile[m.target]) || 0;
+    // DH-09, DH-55: a past day keeps the latest calorie target recorded up to it; a day before any has none.
+    const targetOn = (m, day) => {
+      if (m.key !== "kcal" || day === today || !s.calorieHistory) return targetOf(m);
+      const recorded = Object.keys(s.calorieHistory).filter(key => key <= day).sort().at(-1);
+      return recorded ? Number(s.calorieHistory[recorded]) || 0 : 0;
+    };
     const note = (label) => t(label, "label", "muted");
     const dashcard = (title, name, action, ...children) => node("dashcard", { title, name, action }, children);
     const sourceInfo = {
@@ -1296,17 +1302,26 @@ const Ahaarly = (() => {
       const label = m.key === "amount" ? "View drinks" : m.key === "steps" ? "" : "View nutrition";
       const detail = m.key === "amount" ? "drinks" : "nutrition";
       const showValues = Boolean(ui.dailyValues?.[m.key]);
-      const target = targetOf(m);
+      const target = targetOn(m, date);
       const met = completed.filter(point => point >= target).length;
+      // DH-54: the calories card shows the weekly balance in place of the average, unless no day can be counted.
+      const balance = m.key === "kcal" ? D.weeklyBalance(recentDays.slice(0, -1)
+        .map((day, i) => ({ eaten: points[i] ?? null, target: targetOn(m, day) }))) : null;
       // DH-25: actions are header icons; the average and the selected day share one row.
       return dashcard(m.label, "", row("nowrap dashboard-card-tools", sourceIcon(m.source),
         m.source === "otherNutrition" && icon("food-log", "Open food log for " + dateLabel(date), ["openLog", date], true),
         label && icon("next", label, go(detail), true)),
         node("structured", { className: "week-summary" }, [node("structured", { className: "week-summary-grid" }, [
-          compactGroup(note("Daily average"),
-            node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
-              unit: completed.length ? m.unit : "" }),
-            note(completed.length ? completed.length + " of 6 days" : "No data on completed days")),
+          balance ? node("structured", { className: "compact-info-group week-balance", ariaLabel: balance.spoken, atomic: true }, [
+              note("Weekly balance"),
+              balance.empty ? node("structured", { className: "dashboard-amount placeholder" }, [t(balance.headline, "title", "muted")])
+                : node("dashboardAmount", { value: balance.headline, unit: "" }),
+              !balance.empty && note(balance.amounts),
+              note(balance.coverage)])
+            : compactGroup(note("Daily average"),
+              node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
+                unit: completed.length ? m.unit : "" }),
+              note(completed.length ? completed.length + " of 6 days" : "No data on completed days")),
           node("structured", { className: "col week-selected" }, [compactGroup(note(dateLabel(date)),
             t(value == null ? "No data" : number(value) + " " + m.unit, "title"),
             note(target ? "Target " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)) : "No target recorded"))])
@@ -1317,7 +1332,8 @@ const Ahaarly = (() => {
         node("rule"), button(showValues ? "Hide daily values" : "Daily values", ["dailyValues", m.key], "text"),
         showValues && recentDays.map((day, index) => link(dateLabel(day), [points[index] == null ? "No data" : number(points[index]) + " " + m.unit,
           // CG-16: a calorie target that was automatic is marked in Daily values.
-          isAuto(m) && target > 0 && number(target) + " " + m.unit + " target"].filter(Boolean).join(" · "), ["weekDate", day]))
+          m.key === "kcal" && s.calorieHistory && !targetOn(m, day) ? "No target recorded"
+            : isAuto(m) && targetOn(m, day) > 0 && number(targetOn(m, day)) + " " + m.unit + " target"].filter(Boolean).join(" · "), ["weekDate", day]))
       );
     };
     const rows = nutrition(today);

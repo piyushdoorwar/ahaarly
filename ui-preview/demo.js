@@ -530,7 +530,46 @@ const PreviewDemo = (() => {
   };
   const nonFluidName = name => alcoholNamed(name) || foldName(name).split(" ").some(word => nonFluidWords.has(word));
 
-  // DH-35b: the drink rows the app adds to a proposed food chat card that left them out. Same word lists as the app.
+  // What the browser preview opens with and what Reset demo restores: a week with a balance to show (DH-58),
+  // the automatic goal with its activity credit (CG-07) and a drink the app added to a card (DH-35b). All invented.
+  function showcase(state) {
+    const goal = { year: String(Number(today.slice(0, 4)) - 30), sex: "Male", goal: "Maintain weight", weightKg: "", weightSaved: "",
+      heightCm: "175", heightSaved: addDate(today, -20), calorieMode: "automatic", proteinMode: "automatic" };
+    state.profile = { ...state.profile, ...goal };
+    state.calorieFixture = "demo";
+    state.calorieHistory = Object.fromEntries([2390, 2440, 2440, 2490, 2390, 2440].map((kcal, i) => [addDate(today, i - 6), kcal]));
+    // Four days back stays unlogged, so the card reads 5 of 6 days.
+    for (const [ago, eaten] of [[6, 2100], [5, 2600], [3, 1900], [2, 2300], [1, 2350]]) {
+      const date = addDate(today, -ago);
+      const rest = eaten - sum(state.foodLog.filter(food => food.date === date), "kcal");
+      state.foodLog.push(entry(state.nextId++, { name: "Sample thali", amount: 1, unit: "plate", meal: "Lunch", time: "13:00", date,
+        kcal: rest, p: Math.round(rest / 25), c: Math.round(rest / 8), f: Math.round(rest / 36) }));
+    }
+    const chat = state.chats.find(item => item.id === state.dayChat), text = "200 ml apple juice";
+    const result = responseTo(text, [], chat, state);
+    chat.messages.push({ role: "user", text, date: chatDay, time: "11:00" }, { role: "assistant", date: chatDay, time: "11:00",
+      ...result, proposal: addMissingDrinks(result.proposal, { message: text, library: state.foods }) });
+    return state;
+  }
+
+  // DH-54..57: the calories card's weekly balance over the six completed days. Null keeps the daily average.
+  function weeklyBalance(days) {
+    if (days.every(day => day.eaten == null)) return { empty: true, headline: "\u2014", coverage: "No data on completed days",
+      spoken: "Weekly balance, no data on completed days" };
+    const counted = days.filter(day => day.eaten != null && day.target > 0);
+    if (!counted.length) return null;
+    const total = key => counted.reduce((sum, day) => sum + Number(day[key]), 0);
+    const eaten = Math.round(Math.round(total("eaten") * 1e6) / 1e6), target = total("target"), difference = eaten - target;
+    const onTrack = 20 * Math.abs(difference) <= target, whole = value => value.toLocaleString("en-US");
+    const side = difference < 0 ? "under" : "over", coverage = counted.length + " of " + days.length + " days";
+    return { empty: false, eaten, target, days: counted.length, coverage,
+      headline: onTrack ? "On track" : whole(Math.abs(difference)) + " " + side,
+      amounts: whole(eaten) + " of " + whole(target) + " kcal",
+      spoken: "Weekly balance, " + (onTrack ? "on track" : whole(Math.abs(difference)) + " kilocalories " + side) + ", " +
+        whole(eaten) + " of " + whole(target) + " kilocalories, " + coverage };
+  }
+
+  // DH-35b the app adds to a proposed food chat card that left them out. Same word lists as the app.
   const millilitreUnits = new Set(["ml", "mls", "millilitre", "millilitres", "milliliter", "milliliters"]);
   const litreUnits = new Set(["l", "ls", "litre", "litres", "liter", "liters"]);
   const volumeUnit = unit => millilitreUnits.has(foldName(unit)) || litreUnits.has(foldName(unit));
@@ -1483,7 +1522,7 @@ const PreviewDemo = (() => {
   };
   const api = { chatDay, refreshDay, moreNutrients, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, chosenEditorAmount, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
-    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addMissingDrinks, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
+    logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addMissingDrinks, weeklyBalance, showcase, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
   return api;
 })();
 

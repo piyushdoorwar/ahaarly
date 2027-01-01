@@ -35,7 +35,7 @@ function readStorage(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
 
-let state = readStorage(storageKey) || V.seed();
+let state = readStorage(storageKey) || V.showcase(V.seed());
 // CG-21 / PT-21: demo data saved before specs 41 and 44 gets empty weight, height and strength; no mode is chosen.
 if (state.profile && !Object.hasOwn(state.profile, "strength")) {
   state.profile = { goal: "", strength: "", weightKg: "", weightSaved: "", heightCm: "", heightSaved: "", ...state.profile };
@@ -640,7 +640,7 @@ function block(d) {
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
     case "structured": {
       const node = d.action ? add(act(d.className, d.ariaLabel, d.action, []), children()) : add(el("div", d.className), children());
-      if (d.ariaLabel && !d.action) { node.setAttribute("role", "group"); node.setAttribute("aria-label", d.ariaLabel); }
+      if (d.ariaLabel && !d.action) { node.setAttribute("role", d.atomic ? "img" : "group"); node.setAttribute("aria-label", d.ariaLabel); }
       if (d.localLabelFooter) {
         node.dataset.localLabelFooter = "";
         if (d.localLabelReason) {
@@ -3375,12 +3375,12 @@ function dispatch(action) {
     case "resetDemo":
       try { localStorage.removeItem(creditsCacheKey); } catch { /* Preview only. */ }
       clearTimeout(serviceTimer);
-      state = V.seed();
+      state = V.showcase(V.seed());
       ui = initialUi();
       connections.value = "working";
       if (buildControl) buildControl.value = "play";
       ui.build = "play";
-      calorieFixture.value = "";
+      calorieFixture.value = state.calorieFixture || "";
       if (bodyControlSelect) bodyControlSelect.value = "";
       if (proteinFixtureSelect) proteinFixtureSelect.value = "";
       if (allergenFixtureSelect) allergenFixtureSelect.value = "";
@@ -4618,6 +4618,7 @@ if (calorieFixture) {
   calorieFixture.addEventListener("change", () => {
     const fixture = V.CalorieGoal.fixture(calorieFixture.value, V.today);
     state.calorieFixture = fixture ? fixture.id : "";
+    delete state.calorieHistory;
     if (fixture) {
       state.profile = { ...state.profile, ...fixture.profile };
       if (ui.page === "profile") for (const key of Object.keys(fixture.profile)) delete ui.fields[key];
