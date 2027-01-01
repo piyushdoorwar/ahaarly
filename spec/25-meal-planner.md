@@ -544,6 +544,9 @@ every **Default** is his to overrule. Clear plan (MP-60) is unchanged.
   meals concerned), never the profile wording, with **Retry**. Terms impact: none; same request,
   same provider. Architecture impact: none. *(test: a 7 item meal then a 6 item fix is applied;
   two 7 item answers name the meal in the fix request and the message)*
+- MP-84b **Room to answer.** Added 2027-01-01: the planner request and its fix have CL-04's
+  `max_tokens` 16000. At 4096, full-day plans at high targets were cut off in live runs.
+  *(live check)*
 - MP-85 **How a gap is filled.** Claude first adds to the **snack**; if I do not plan snacks,
   or the snack cannot take it, it enlarges one other meal. It keeps the items already there
   and adds items or enlarges portions, in believable household portions. The fix may change
