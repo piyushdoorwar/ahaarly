@@ -1,5 +1,14 @@
 package com.piyushdoorwar.ahaarly.claude
 
+import com.piyushdoorwar.ahaarly.core.plan.PlannerRound
+import com.piyushdoorwar.ahaarly.core.plan.PlannerReply
+import com.piyushdoorwar.ahaarly.core.plan.PlannerPrompt
+import com.piyushdoorwar.ahaarly.core.plan.PlannerOutcome
+import com.piyushdoorwar.ahaarly.core.plan.PlannerContext
+import com.piyushdoorwar.ahaarly.core.plan.MealSlots
+import com.piyushdoorwar.ahaarly.core.plan.FixedMealPlan
+import com.piyushdoorwar.ahaarly.core.plan.DayTargets
+import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.core.LogLevel
 import com.anthropic.errors.AnthropicServiceException
@@ -162,6 +171,29 @@ class LiveClaudeContractTest {
             }
             assertTrue(reply.stopReason in setOf("end_turn", "tool_use"))
         }
+    }
+
+    @Test fun `CL-05f MP-90 the planner request and one fix round are accepted`() {
+        val key = live()
+        val route = routes.getValue("fast")
+        val today = java.time.LocalDate.now()
+        val prompt = PlannerPrompt.userTurn(java.time.ZonedDateTime.now(), FoodPreferences(), MealSlots.all, FixedMealPlan(),
+            "Food-day digest: no data.", emptyList(), "Plan my day")
+        // A target no first plan is likely to meet exactly, so the fix request with its tool result is sent.
+        val context = PlannerContext(FixedMealPlan(), MealSlots.all, today, FoodPreferences(), DayTargets(3_400, 190),
+            sendCalories = true, sendProtein = true)
+        var requests = 0
+        val outcome = runBlocking {
+            PlannerRound.run(context) { followUp ->
+                requests++
+                val reply = accepted("planner request $requests") {
+                    service.plan(key, route, PlannerPrompt.system, prompt, followUp.map(::JsonObjectMessage))
+                }
+                PlannerReply(kotlinx.serialization.json.JsonArray(reply.blocks), reply.stopReason)
+            }
+        }
+        assertEquals("one fix round", 2, requests)
+        assertTrue("a plan comes back", outcome is PlannerOutcome.Applied)
     }
 
     @Test fun `CL-05f chat title request is accepted`() {

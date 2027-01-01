@@ -48,6 +48,8 @@ class PromptVersionTest {
         "2026-12-31.1" to "a101dfd5ade04180adea9fea07d06316b9be5724ba020e3b9cbfa26538ef6c9e",
         // CL-24a: a food photo alone is a meal to log at once.
         "2026-12-31.2" to "8ec73774a6daf840a6174c978ee79bcd82dc45c008950a79ebbe0031a7ffc81b",
+        // MP-90: only the planner's own request changed (MP-80..87); the chat baseline above is unchanged.
+        "2027-01-01.1" to "8ec73774a6daf840a6174c978ee79bcd82dc45c008950a79ebbe0031a7ffc81b",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {

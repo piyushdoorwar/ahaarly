@@ -7,7 +7,9 @@
     "additionalProperties": false,
     "required": [
       "meals",
-      "note"
+      "note",
+      "skipped_meals",
+      "asked_off_target"
     ],
     "properties": {
       "meals": {
@@ -130,6 +132,23 @@
       "note": {
         "type": "string",
         "maxLength": 300
+      },
+      "skipped_meals": {
+        "type": "array",
+        "description": "Meals the user said they do not have or will not have; empty otherwise.",
+        "items": {
+          "type": "string",
+          "enum": [
+            "breakfast",
+            "lunch",
+            "snack",
+            "dinner"
+          ]
+        }
+      },
+      "asked_off_target": {
+        "type": "boolean",
+        "description": "True only when this message asked for a day above or below the targets."
       }
     }
   }

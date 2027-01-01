@@ -100,6 +100,12 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
     val state = states[slot] ?: PlanMealState.AVAILABLE
     val hasPlan = plan.hasPlan(chosen)
     val today = java.time.LocalDate.now()
+    // MP-86: read again when the plan, Profile or a meal's state changes, and each time the tab opens.
+    val planDay by vm.planDay.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(settings, states, plan.slots) { vm.refreshDay() }
+    val fillGap = !ui.busy && planDay?.let { day ->
+        com.piyushdoorwar.ahaarly.core.plan.PlanTargets.canFill(plan, chosen, plan.skippedFor(day.day.toString()), day.logged, day.targets)
+    } == true
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     val list = rememberLazyListState()
     androidx.compose.runtime.LaunchedEffect(plan.chat.size, ui.busy) {
@@ -135,7 +141,9 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
             Column(Modifier.fillMaxWidth().height(168.dp).background(colors.surface, shape).border(1.dp, colors.border, shape)
                 .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                // MP-88: the mark keeps its own space; a long title wraps in what is left.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+                    verticalAlignment = Alignment.CenterVertically) {
                     Text(meal?.title ?: MealSlots.label(slot), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     if (slot in ui.updated) Text("Updated", style = MaterialTheme.typography.labelMedium, color = colors.accent)
                 }
@@ -164,13 +172,16 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
                 Text(if (ui.adding) "Adding to chat…" else when (state) {
                     PlanMealState.LOGGED -> "Logged"
                     PlanMealState.PENDING -> "Review pending in chat"
-                    PlanMealState.AVAILABLE -> "Add to today's log"
-                })
+                    // MP-89: the button names the one meal it adds.
+                    PlanMealState.AVAILABLE -> "Add ${MealSlots.label(slot).lowercase(Locale.ROOT)} to today's log"
+                }, textAlign = TextAlign.Center)
             }
             if (state == PlanMealState.PENDING || ui.notice != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(ui.notice ?: "Open today's chat to review and save.", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.labelMedium, color = colors.muted)
-                if (ui.undoRemoval && plan.undo != null)
+                if (ui.undoStop != null)
+                    TextButton(onClick = vm::undoStop, enabled = !ui.busy && !ui.adding) { Text("Undo") }
+                else if (ui.undoRemoval && plan.undo != null)
                     TextButton(onClick = { vm.undo() }, enabled = !ui.busy && !ui.adding) { Text("Undo") }
                 else if (state == PlanMealState.PENDING || ui.review != null)
                     TextButton(onClick = { if (openToday(ui.review)) vm.noticeShown() }) { Text("Open chat") }
@@ -178,7 +189,7 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
         },
         footer = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                PlanGlance.prompts(plan, chosen, slot, today).forEach {
+                PlanGlance.prompts(plan, chosen, slot, today, fillGap).forEach {
                     AssistChip(onClick = { vm.ask(it) }, enabled = !ui.busy, label = { ChipLabel(it) })
                 }
             }
@@ -189,10 +200,22 @@ internal fun MealPlanScreen(vm: MealPlanViewModel, openToday: (PlanReviewTarget?
         items(plan.chat.size, key = { "msg-$it" }) { index ->
             val message = plan.chat[index]
             val mine = message.role == "user"
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-                Text(message.text, Modifier.background(if (mine) colors.primaryTint else colors.surfaceRaised, MaterialTheme.shapes.large)
-                    .padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
-                    style = MaterialTheme.typography.bodyMedium, color = colors.ink)
+            Column {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                    Text(message.text, Modifier.background(if (mine) colors.primaryTint else colors.surfaceRaised, MaterialTheme.shapes.large)
+                        .padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.ink)
+                }
+                // MP-81: for the reply's food day only.
+                if (message.offerDay == today.toString()) message.offer.filter { it in chosen }.forEach { skipped ->
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                        TextButton(onClick = { vm.justToday(skipped) }, Modifier.heightIn(min = 48.dp)) { Text("Just today") }
+                        if (chosen.size > 1) TextButton(onClick = { vm.stopPlanning(skipped) },
+                            Modifier.heightIn(min = 48.dp), enabled = !ui.busy && !ui.adding) {
+                            Text("Stop planning ${MealSlots.label(skipped).lowercase(Locale.ROOT)}")
+                        }
+                    }
+                }
             }
         }
         if (ui.busy) item(key = "busy") {

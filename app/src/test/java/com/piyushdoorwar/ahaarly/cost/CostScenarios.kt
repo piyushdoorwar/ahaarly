@@ -166,7 +166,7 @@ internal class World(
         val prompt = PlannerPrompt.userTurn(now, preferences, MealSlots.chosen(preferences.mealSlots), FixedMealPlan(),
             digest, emptyList(), "Plan my meals for tomorrow")
         val route = ModelRouting.chat(newPhotos = false)
-        claude.plan(KEY, route, PlannerPrompt.system, prompt, dao.recordUsage("chat", route))
+        claude.plan(KEY, route, PlannerPrompt.system, prompt, onComplete = dao.recordUsage("chat", route))
     }
 
     /** MF editor, as MyFoodsViewModel assembles a first message. */

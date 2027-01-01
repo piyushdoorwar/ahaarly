@@ -4,13 +4,20 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
+import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.core.plan.PlannerRound
+import com.piyushdoorwar.ahaarly.core.plan.PlannerReply
+import com.piyushdoorwar.ahaarly.core.plan.PlannerOutcome
+import com.piyushdoorwar.ahaarly.core.plan.PlannerContext
+import com.piyushdoorwar.ahaarly.core.plan.LoggedToday
+import com.piyushdoorwar.ahaarly.core.plan.DayTargets
+import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.claude.claudeFailure
-import com.piyushdoorwar.ahaarly.core.chat.MealPlanning
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
-import com.piyushdoorwar.ahaarly.core.chat.SkillValidation
 import com.piyushdoorwar.ahaarly.core.plan.FixedMealPlan
-import com.piyushdoorwar.ahaarly.core.plan.FixedMealPlanning
 import com.piyushdoorwar.ahaarly.core.plan.MealSlots
 import com.piyushdoorwar.ahaarly.core.plan.PlannerMessage
 import com.piyushdoorwar.ahaarly.core.plan.PlannerPrompt
@@ -21,6 +28,7 @@ import com.piyushdoorwar.ahaarly.data.db.PlanMealState
 import com.piyushdoorwar.ahaarly.data.db.recordUsage
 import com.piyushdoorwar.ahaarly.data.db.fixedPlanStates
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
@@ -33,9 +41,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonArray
 
 internal data class PlanReviewTarget(val chatId: String, val messageId: String)
 
@@ -52,7 +58,12 @@ internal data class MealPlanUi(
     val adding: Boolean = false,
     /** LK-91: the notice after a removal offers Undo, which spends the MP-77 level. */
     val undoRemoval: Boolean = false,
+    /** MP-81: the meal the last notice removed from Meals I plan, which its Undo puts back. */
+    val undoStop: String? = null,
 )
+
+/** MP-82, MP-83: what the plan is checked against today. */
+internal data class PlanDay(val day: LocalDate, val targets: DayTargets, val logged: LoggedToday)
 
 /** MP-60..66: one fixed plan edited by a small planner chat, plus Add to today's log without AI. */
 internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
@@ -62,6 +73,30 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(MealPlanUi())
     val ui: StateFlow<MealPlanUi> = _ui.asStateFlow()
     private var lastRequest: String? = null
+    private val _planDay = MutableStateFlow<PlanDay?>(null)
+    /** MP-86: null until read; without it Fill the gap does not show. */
+    val planDay: StateFlow<PlanDay?> = _planDay.asStateFlow()
+
+    fun refreshDay() {
+        viewModelScope.launch {
+            try { _planDay.value = readDay(container.settings.values.first(), ZonedDateTime.now(ZoneId.systemDefault())).first }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _planDay.value = null }
+        }
+    }
+
+    /** Today's targets, what is logged, and the digest text the request sends. */
+    private suspend fun readDay(settings: Settings, now: ZonedDateTime): Pair<PlanDay, String> {
+        val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+        val digest = MealPlanningContext(dao, container.health).digest(settings, day, now.zone, now.toInstant())
+        val today = digest.days.single { it.date == day }
+        fun total(key: String) = if (today.food.isEmpty() && today.sourceComplete) 0.0 else today.completeTotal(key)
+        val slots = dao.entries(day.toString()).filter(FoodEntry::isLogged).map { it.meal_type }.toSet()
+        return PlanDay(day,
+            DayTargets(settings.calorieTargetOn(day), settings.proteinTargetOn(day), settings.aboutMe.sex, // CG-19
+                easing = (digest.threeDayNet ?: 0.0) > 500), // MP-30
+            LoggedToday(slots, total("kcal"), total("protein_g"))) to digest.text()
+    }
 
     val plan = store.plan.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FixedMealPlan())
     val settings = container.settings.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -86,45 +121,44 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun run(request: String) {
         lastRequest = request
-        _ui.update { it.copy(busy = true, error = null, updated = emptySet(), notice = null, undoRemoval = false) }
+        _ui.update { it.copy(busy = true, error = null, updated = emptySet(), notice = null, undoRemoval = false, undoStop = null) }
         var sessionToken: String? = null
         try {
             val session = container.sessions.useSaved()
             sessionToken = session
             if (session == null) { fail("Sign in again to plan meals."); return }
             val settings = container.settings.values.first()
-            val zone = ZoneId.systemDefault()
-            val now = ZonedDateTime.now(zone)
+            val now = ZonedDateTime.now(ZoneId.systemDefault())
             val chosen = MealSlots.chosen(settings.aboutMe.foodPreferences.mealSlots)
             val current = store.current()
-            val digest = MealPlanningContext(dao, container.health)
-                .digest(settings, DayBoundary.dayOf(now.toInstant(), zone), zone, now.toInstant()).text()
+            val (planDay, digest) = readDay(settings, now)
+            _planDay.value = planDay
+            val today = planDay.day
             val prompt = PlannerPrompt.userTurn(now, settings.aboutMe.foodPreferences, chosen, current, digest,
-                current.chat.dropLast(1), request)
+                current.chat.dropLast(1), request, planDay.logged.slots)
             val route = ModelRouting.chat(newPhotos = false)
-            val reply = container.claude.plan(session, route, PlannerPrompt.system, prompt, dao.recordUsage("chat", route))
-            val blocks = reply.blocks.map { it.jsonObject }
-            val text = blocks.filter { it.type() == "text" }.joinToString(" ") { it["text"]?.jsonPrimitive?.content.orEmpty() }.trim()
-            val call = blocks.firstOrNull { it.type() == "tool_use" && it["name"]?.jsonPrimitive?.content == MealPlanning.PLAN_TOOL }
-            if (call == null) {
-                // A question, or nothing usable: the table stays as it was.
-                if (text.isEmpty()) fail(ReplyFailure.message(ReplyFailure.fromStop(reply.stopReason)))
-                else store.update { it.withChat(it.chat + PlannerMessage("assistant", text.take(400))) }
-                return
+            val locked = planDay.logged.slots + slotStates.value.filterValues { it != PlanMealState.AVAILABLE }.keys
+            val context = PlannerContext(current, chosen, today, settings.aboutMe.foodPreferences, planDay.targets,
+                planDay.logged, locked, sendCalories = settings.claudeCalorieLine(today) != null,
+                sendProtein = settings.claudeProteinLine(today) != null)
+            val outcome = PlannerRound.run(context) { followUp ->
+                val reply = container.claude.plan(session, route, PlannerPrompt.system, prompt,
+                    followUp.map(::JsonObjectMessage), dao.recordUsage("chat", route))
+                PlannerReply(JsonArray(reply.blocks), reply.stopReason)
             }
-            val change = when (val parsed = FixedMealPlanning.parse((call["input"] ?: JsonObject(emptyMap())).toString())) {
-                is SkillValidation.Valid -> parsed.payload
-                is SkillValidation.Invalid -> { fail("Couldn't apply that plan. Try asking again."); return }
-            }
-            val today = DayBoundary.dayOf(now.toInstant(), zone)
-            when (val applied = FixedMealPlanning.apply(change, current, chosen, today,
-                settings.aboutMe.foodPreferences, settings.calorieTargetOn(today), settings.aboutMe.sex)) { // CG-19
-                is SkillValidation.Invalid ->
-                    fail("That plan didn't fit your profile: " + applied.errors.first().reason + ". Try asking differently.")
-                is SkillValidation.Valid -> {
-                    val reply2 = text.ifEmpty { "Updated your plan." }.take(400)
-                    store.update { applied.payload.withChat(it.chat + PlannerMessage("assistant", reply2)) }
-                    _ui.update { it.copy(updated = change.meals.map { m -> m.slot }.toSet()) }
+            when (outcome) {
+                is PlannerOutcome.NoReply -> fail(ReplyFailure.message(ReplyFailure.fromStop(outcome.stopReason)))
+                // A question, or nothing to apply: the table stays as it was.
+                is PlannerOutcome.Said -> store.update { it.withChat(it.chat + PlannerMessage("assistant", outcome.text.take(400))) }
+                is PlannerOutcome.Rejected -> fail(outcome.reason?.let { "That plan didn't fit your profile: $it. Try asking differently." }
+                    ?: "Couldn't apply that plan. Try asking again.")
+                is PlannerOutcome.Applied -> {
+                    val said = outcome.text.ifEmpty { "Updated your plan." }.take(400)
+                    store.update { latest ->
+                        outcome.plan.copy(chat = latest.chat, declined = latest.declined, declinedOn = latest.declinedOn)
+                            .withReply(said, outcome.skipped, today.toString())
+                    }
+                    _ui.update { it.copy(updated = outcome.changed) }
                     lastRequest = null
                 }
             }
@@ -143,20 +177,50 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun fail(message: String) = _ui.update { it.copy(error = message) }
-    private fun JsonObject.type() = this["type"]?.jsonPrimitive?.content
+
+    /** MP-81: Just today removes the buttons and changes nothing else. */
+    fun justToday(slot: String) {
+        viewModelScope.launch { store.update { it.answered(slot, today().toString(), justToday = true) } }
+    }
+
+    /** MP-81: Profile changes only on this tap; no request and no credits. */
+    fun stopPlanning(slot: String) {
+        if (_ui.value.busy || _ui.value.adding) return
+        viewModelScope.launch {
+            val chosen = MealSlots.chosen(container.settings.values.first().aboutMe.foodPreferences.mealSlots)
+            if (chosen.size <= 1 || slot !in chosen) return@launch
+            container.settings.setMealSlots(chosen.toSet() - slot)
+            store.update { it.answered(slot, today().toString(), justToday = false) }
+            _ui.update { it.copy(updated = emptySet(), notice = "${MealSlots.label(slot)} removed from Meals I plan",
+                undoRemoval = false, undoStop = slot) }
+            refreshDay()
+        }
+    }
+
+    fun undoStop() {
+        val slot = _ui.value.undoStop ?: return
+        viewModelScope.launch {
+            val chosen = MealSlots.chosen(container.settings.values.first().aboutMe.foodPreferences.mealSlots)
+            container.settings.setMealSlots(chosen.toSet() + slot)
+            _ui.update { it.copy(notice = null, undoStop = null) }
+            refreshDay()
+        }
+    }
+
+    private fun today(): LocalDate = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
 
     fun clearPlan() {
         if (_ui.value.busy || _ui.value.adding) return
         viewModelScope.launch {
             store.update { it.cleared() }
-            _ui.update { it.copy(updated = emptySet(), error = null, notice = "Plan cleared", undoRemoval = false) }
+            _ui.update { it.copy(updated = emptySet(), error = null, notice = "Plan cleared", undoRemoval = false, undoStop = null) }
         }
     }
 
     /** MP-65: no Claude call; a message and an editable proposal are added to today's chat. */
     fun addToLog(slot: String) {
         if (_ui.value.busy || _ui.value.adding || slotStates.value[slot] != PlanMealState.AVAILABLE) return
-        _ui.update { it.copy(adding = true, notice = null, review = null, undoRemoval = false) }
+        _ui.update { it.copy(adding = true, notice = null, review = null, undoRemoval = false, undoStop = null) }
         viewModelScope.launch {
             try {
                 val meal = store.current().meal(slot) ?: return@launch
@@ -176,22 +240,22 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
     /** MP-76: portion text and amount, no Claude call and no credits. */
     fun editItem(slot: String, index: Int, portion: String, scale: Double) {
         if (_ui.value.busy || _ui.value.adding) return
-        viewModelScope.launch { store.update { it.editItem(slot, index, portion, scale) }; _ui.update { it.copy(updated = emptySet(), notice = null, undoRemoval = false) } }
+        viewModelScope.launch { store.update { it.editItem(slot, index, portion, scale) }; _ui.update { it.copy(updated = emptySet(), notice = null, undoRemoval = false, undoStop = null) } }
     }
 
     fun removeItem(slot: String, index: Int, name: String) {
         if (_ui.value.busy || _ui.value.adding) return
         viewModelScope.launch {
             store.update { it.removeItem(slot, index) }
-            _ui.update { it.copy(updated = emptySet(), notice = removedNotice(name), undoRemoval = true) }
+            _ui.update { it.copy(updated = emptySet(), notice = removedNotice(name), undoRemoval = true, undoStop = null) }
         }
     }
 
     /** MP-77: restore the plan before the last change. */
     fun undo() {
         if (_ui.value.busy || _ui.value.adding) return
-        viewModelScope.launch { store.update { it.undone() }; _ui.update { it.copy(updated = emptySet(), error = null, notice = "Last change undone", undoRemoval = false) } }
+        viewModelScope.launch { store.update { it.undone() }; _ui.update { it.copy(updated = emptySet(), error = null, notice = "Last change undone", undoRemoval = false, undoStop = null) } }
     }
 
-    fun noticeShown() = _ui.update { it.copy(notice = null, review = null, undoRemoval = false) }
+    fun noticeShown() = _ui.update { it.copy(notice = null, review = null, undoRemoval = false, undoStop = null) }
 }

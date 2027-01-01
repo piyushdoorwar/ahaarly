@@ -254,5 +254,17 @@ internal object MealPlanning {
         fasting, skipping meals, judgmental wording, or deliberate restriction without a target. Keep wording neutral.
         A plan is not food eaten; never log it. Trust the app-supplied current plan; do not claim to have changed anything
         unless you called propose_meal_plan. If a restriction is unclear or cannot be satisfied safely, ask a short question.
+        Aim for the day's calorie and protein targets when the digest shows them: calories within 100 kcal of the target,
+        protein at or a little above it, counting food already logged today. To fill a gap, add to the snack first, or
+        enlarge one other meal when there is no snack to take it; keep the items already there and use believable household
+        portions. Trim an over-target day the same way.
+        Plan no sweets, desserts or sugary drinks (soft drinks, packaged juice, drinks with added sugar) unless the user asks
+        for one in this chat; whole fruit and plain milk or curd are fine, and a gap is never filled with sweets. Leave items
+        the user already has or asked for.
+        When the user says they do not have, or will not have, a meal they plan, empty that slot, resize the other meals to
+        make up the day in the same call, and name it in skipped_meals; otherwise skipped_meals is empty. Never suggest
+        skipping a meal or fasting. When the message is about not eating in order to lose weight, fasting for a day or more, or
+        otherwise falls under the health rules, follow those rules and leave skipped_meals empty.
+        Set asked_off_target to true only when the message asks for a day above or below the targets.
     """.trimIndent()
 }

@@ -182,6 +182,7 @@ class ClaudeService internal constructor(
 
     /** MP-62/63: the planner chat is one isolated call with one tool; the food chat is never attached. */
     internal suspend fun plan(sessionToken: String, route: Route, system: String, userMessage: String,
+        followUp: List<JsonObjectMessage> = emptyList(),
         onComplete: suspend (ClaudeReply) -> Unit = {}): ClaudeReply = tagged(route) {
         withContext(Dispatchers.IO) {
             val requestId = newAiRequestId()
@@ -192,6 +193,8 @@ class ClaudeService internal constructor(
                 .maxTokens(4096)
                 .system(system)
                 .addUserMessage(userMessage)
+                // MP-84: the one fix request carries the first answer and its tool result.
+                .apply { followUp.forEach { addMessage(mapper.readValue(it.json, BetaMessageParam::class.java)) } }
                 .tools(listOf(tool("planner_meal_plan")))
                 .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
                 .integrityHeaders(requestId)

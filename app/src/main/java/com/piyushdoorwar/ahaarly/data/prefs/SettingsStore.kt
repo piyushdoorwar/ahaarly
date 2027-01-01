@@ -372,7 +372,7 @@ class SettingsStore(private val context: Context) {
 
     internal suspend fun restoreBackup(value: BackupPreferences, profile: BackupProfile, photo: String?) {
         // MP-68: only a backup that carries a plan replaces the current one.
-        value.mealPlan?.let { restored -> FixedMealPlanStore(context).update { restored } }
+        value.mealPlan?.let { restored -> FixedMealPlanStore(context).update { restored.withoutOffers() } }
         context.settingsStore.edit {
             // BK-22, ST-06: model and effort from older backups are ignored.
             it[photoDays] = value.photoDays
@@ -450,6 +450,12 @@ class SettingsStore(private val context: Context) {
                 }
             }
         }
+
+    /** MP-81: Stop planning a meal, or its Undo, changes only Meals I plan. */
+    suspend fun setMealSlots(slots: Set<String>) = context.settingsStore.edit {
+        val about = it[aboutMe]?.let { stored -> runCatching { Json.decodeFromString<AboutMe>(stored) }.getOrNull() } ?: AboutMe()
+        it[aboutMe] = Json.encodeToString(about.copy(foodPreferences = about.foodPreferences.copy(mealSlots = slots)))
+    }
 
     suspend fun setShared(kind: HealthKind, on: Boolean) = context.settingsStore.edit {
         val current = it[shared].orEmpty()
