@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-01: the activity credit is 50% to lose, 100% to maintain, 110% to gain (CG-07)
+
+- The operator: at maintain, adding only half of what he burns would make him lose weight, so
+  maintain adds the whole 7-day average. Caps are lose 500, maintain 1,000, gain 1,100 kcal.
+  Goal not set counts as maintain. The base (resting x 1.2, -10% or +10%, floors), data-day
+  rules and once-a-day timing are unchanged. Replaces the 2026-12-21 shares (25%, 50%, 50%).
+- Gain: with +10% on the base and 110% of activity, the goal is 10% above both. At 100% the
+  surplus would stay the same however active the person is. 120% was rejected as too fast. A
+  first answer the same day of 100% for gain was replaced by this.
+- Accepted by the operator, having been told: the 1.2 factor already covers some everyday
+  movement, so a full credit counts a little twice; wearables overstate burn (15% to 48%), so
+  some may gain slowly on maintain and weight loss may be slower on lose. A Fixed goal stays.
+- Product owner default (CG-09c): today's stored goal is worked out once more when the update
+  arrives; past days are not rewritten. Rejected: waiting until the next food day, which would
+  show one number on Daily targets and another on the Dashboard.
+- Terms impact: section 6 says only part of recent activity is counted, which becomes false;
+  it changes in the same release (CG-Q4). Privacy Policy and in-app text: none. Architecture
+  impact (ARCH-01): none.
+
 ## 2027-01-01: the app adds a drink row that Claude leaves out (DH-35b, DH-Q6)
 
 - The operator: a drink with a clear amount, like "200 ml juice", is sometimes left out of
