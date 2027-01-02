@@ -185,3 +185,6 @@ Each was tested on the JVM, in the preview or on an emulator; these need a real 
 6. A card with several items: "the dal was half" changes only the dal.
 7. TalkBack, 200% text, a long food name, light and dark, with the keyboard open.
 8. An older message that showed "Selected entry reference(s)" now shows only the name and the words.
+9. Attach, type "2 roti" and send: the entry changes and no new roti is logged.
+10. Attach, then **Log a portion** on a My Food card: the strip goes.
+11. Attach, then dictate, and add a photo: the strip stays.

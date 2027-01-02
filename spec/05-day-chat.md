@@ -111,7 +111,8 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
 - DC-20 **The draft keeps its attached entry (approved 2027-01-02, not built).** The strip of
   **Change...** (FU-08 in [14](14-chat-interaction.md)) is part of the chat's draft and follows
   DC-17 in every case, also with no text or photo beside it. It belongs to that chat only: another
-  chat shows its own draft, and coming back shows the strip again. Like the rest of the draft it
+  chat shows its own draft, and coming back shows the strip again.
+  Deleting the text by hand leaves the strip. Like the rest of the draft it
   is not in backups. Terms impact: none. *(test: strip alone, with text, after the app is ended,
   across two chats, sent, cleared)*
 - DC-16 Tapping a photo in a message, in the draft, or in the My Foods chat opens it full
