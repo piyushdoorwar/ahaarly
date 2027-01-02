@@ -1,6 +1,6 @@
 # 31 Packaged food capture
 
-Status: Approved (PK-13 and PK-14 amended 2027-01-02 for the choice per photo and the automatic second look, spec 28 LR-11..LR-17, not built; PK-17b wider sharing and one-line status approved 2026-12-18; existing requirements built; BC-05/LK-27 portion validation implemented (CI/device acceptance pending); PK-18/LK-25/26 catalog-sharing preview parity implemented (CI/browser acceptance pending); spec 33 learning integration planned; RSI-04/06 / PK-06 proposal-level evidence isolation implemented, CI pending). Previous status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
+Status: Approved (PK-13 and PK-14 amended 2027-01-02 for the choice per photo and the automatic second look, and for live progress on the checklist, spec 28 LR-11..LR-18, not built; PK-17b wider sharing and one-line status approved 2026-12-18; existing requirements built; BC-05/LK-27 portion validation implemented (CI/device acceptance pending); PK-18/LK-25/26 catalog-sharing preview parity implemented (CI/browser acceptance pending); spec 33 learning integration planned; RSI-04/06 / PK-06 proposal-level evidence isolation implemented, CI pending). Previous status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
 saved but not shared until the LR-10 calibration is done. PK-Q1..PK-Q5 answered 2026-12-10 with the
 proposed defaults ([open questions](open-questions.md)).
 
@@ -144,7 +144,8 @@ and [28 Label reading](28-label-reading.md).
   found. No gap is asked until Claude has seen every photo of the message that may hold it, as a
   photo (LR-12, LR-14); the exceptions are the local editor of LR-05 and a second look that
   could not be made (LR-14, LR-16). The draft card shows a short checklist of the fields with a Material Symbols
-  check or gap icon each, so I can see what is done. *(test: gap order, no repeated
+  check or gap icon each, so I can see what is done. While a message is worked on, the same
+  checklist shows live progress and no question (LR-18). *(test: gap order, no repeated
   question, and no question for the name while a text-only photo is unreleased)*
 - PK-15 Something I type in the session ("it's the 500 ml pack") fills its field as `user`
   and is fixed from then on (PK-02).

@@ -1,7 +1,7 @@
 # 28 Label reading: OCR first, Claude as fallback
 
-Status: Approved (LR-11 to LR-17, choosing per photo what Claude sees and the automatic second
-look, approved 2027-01-02, not built). Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are tuned with
+Status: Approved (LR-11 to LR-18, choosing per photo what Claude sees, the automatic second
+look and live progress on the checklist, approved 2027-01-02, not built). Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are tuned with
 the measurement in LR-10 before release. Built in My Foods (LR-01 to LR-09) with a
 provisional LR-04 tolerance. Food chat LR-01..09 includes local explicit single-label
 logging, per-photo OCR text-first routing and one-shot original-photo fallback
@@ -161,8 +161,11 @@ Claude gets the OCR text and the photo stays on the phone.
   images it is, so a picture cannot be taken for another. Each OCR text sits under its photo's
   number. The list ends with the open gaps and tells Claude to look for them in
   the attached photos. A photo without a table is called "pack photo", never "front", because
-  the phone does not know. OCR text is marked as data, not instructions (CL-16).
+  the phone does not know. Outside a capture session (LR-15) it is called "other photo", as it may
+  be a meal (LR-02). OCR text is marked as data, not instructions (CL-16).
   *(test: with photos 1 and 3 text only and photo 2 attached, the labels match the images sent;
+  the same photo without a table is a pack photo in a capture session and an other photo in the
+  food chat;
   instructions printed on a pack stay inside the data block)*
 - LR-14 **The automatic second look.** In a capture session, when Claude's reply to a message
   still leaves any gap open and that message has text-only photos not yet released, the app
@@ -213,13 +216,58 @@ Claude gets the OCR text and the photo stays on the phone.
   are still stopped as before, and so is this case in the food chat.
   *(test: table plus barcode photo is sent in a capture session, with and without a matching
   scan; a different scanned code is stopped; two codes are stopped; the food chat still asks)*
-- LR-11..LR-17 Terms impact (TM-01): none. The Terms, the Privacy Policy and the in-app privacy
+- LR-18 **The checklist shows live progress.** In a capture session, from **Send** or **Retry** until
+  the message is finished, the existing checklist (PK-14) shows what has been found so far. It is
+  the same card with the same five rows: Nutrition table, Product name, Brand, Pack size, Barcode
+  (optional). There is never a second list, and no new sentence. When the card is not on screen
+  yet, as on the first message of **Add food**, it appears as soon as a photo shows that this is a
+  capture session.
+  - **Three states.** **Found**: a check. **Looking**: the app's small progress indicator.
+    **Missing**: today's waiting icon, shown only once the work that could fill the row has
+    ended. While the message is worked on, every row that is not found is looking, except the
+    barcode: Claude never supplies it, so its row stops looking when the phone has read the last
+    photo, or at once when the message has no photo.
+  - **A check is always true.** A row turns to found only when the app has the fact: known before
+    Send (a scan, my typing, an earlier message); read on the phone, photo by photo (a decoded
+    barcode, or a table LR-04 accepts, with the pack size when it gave one); or given by a reply of
+    Claude that has finished and passed the app's checks. Never on a timer, never from text still
+    arriving. A partly read table stays looking. When the message is finished, the rows show what
+    the draft holds.
+  - **During the second look (LR-14)** the rows the first reply filled are checked and the others
+    keep looking. Only the check is shown: the values, the draft and the question stay hidden.
+  - **No question while it works.** The question for the first gap, with its field and buttons, is
+    hidden until the message is finished.
+  - **One status line.** The existing line in the chat stays and is the only text about the work
+    ("Reading your photos…", then the usual waiting line, then "Reading the original label…"). While
+    rows are looking it has no progress indicator of its own, and the line "Barcode captured." above
+    the checklist is hidden.
+  - **Motion.** The indicator cross-fades into the check with the usual icon change (LK-16, 150ms).
+    Facts found together are checked in row order, each starting 150ms after the one before
+    (**Default**). The motion never delays the draft or the question. This is a plain icon change,
+    not the LK-14 save tick or pulse, and it has no haptic. With system animations removed the
+    state changes at once and the indicator is still.
+  - **TalkBack and large text.** A row reads its name and state ("Brand, looking"). A change is
+    announced once, politely, and names only what is new ("Found: barcode, nutrition table"). At 200%
+    font size a row wraps and its icon stays beside the first line.
+  - **Failure, Stop, offline.** All indicators stop. What the phone read from the photos and what
+    earlier messages gave stays checked; nothing is checked from a request that failed. What the
+    phone read is saved with the message, so it is still checked after the app is reopened, and is
+    dropped when the message is discarded or edited. **Retry** starts looking again for what is
+    missing. A failed second look ends as LR-14 says, with the first reply's rows checked.
+  - Seeding (SC-17) behaves the same. The food chat has no checklist and is not included
+    (**Default**). The preview shows it with one invented capture (LK-25): three facts found in
+    steps, a second look, a failure and reduced motion.
+  *(test, on a pure state function: each state from each event above; five found facts at once
+  keep row order; a partly read table is looking; the barcode row after the last photo and with no
+  photo; second look after a reply with brand and no name; failure, Stop and Retry; no question
+  while working; nothing is checked while a reply is still arriving)*
+- LR-11..LR-18 Terms impact (TM-01): none. The Terms, the Privacy Policy and the in-app privacy
   text say that text and photos I send go to Anthropic through Ahaarly; none says that label
   photos stay on the phone. The Play data safety note (spec 23, PL-16) is reworded; the form's
   answers do not change. Architecture impact (ARCH-01): none. Same phone-side reading, same
   service, same recipient, and the README and both diagrams ("Local lookup and OCR routing",
   "Claude text/photo fallback") stay true.
-- LR-11..LR-17 The description of `request_label_photo` and the app's capture instructions must
+- LR-11..LR-16 The description of `request_label_photo` and the app's capture instructions must
   say that some photos may already be attached and that only text-only ones can be requested.
   That changes what Claude is told, so `PROMPT_VERSION` changes (CL-18) and the live check runs
   before the tag (CL-05f).

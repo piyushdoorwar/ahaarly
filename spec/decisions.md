@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-02: the capture checklist shows live progress (LR-18)
+
+- Operator: reading photos and a second look take time, and a spinner alone feels stuck. Show, on the
+  check marks already there, what has been found so far.
+- Only real facts are checked, so a wait can pass with no new check. A timed or invented step was
+  rejected: a check that later turns out empty is worse than waiting.
+- The barcode row stops looking once the phone has read the photos, since Claude never gives a barcode.
+- One line of text and one list: the chat's status line stays, without its own indicator.
+- Rejected: showing values as they are read (they can still change), and a check from text still
+  arriving (it has not passed the app's checks).
+- Terms impact: none. Architecture impact (ARCH-01): none.
+
 ## 2027-01-02: the app decides per photo what Claude sees, and looks again by itself (LR-11..LR-17)
 
 - Operator: I photograph the whole pack, OCR misses the name on the cover, the app says it was not
