@@ -97,7 +97,7 @@ section, validator, and tests.
   `YYYY-MM-DD` computed from the turn's date line (CL-02), or `null` for the current food
   day. Relative words ("yesterday", "last night") are resolved against the time the
   message was sent and calendar days (DC-03; spec 14). A date after today's food day is
-  rejected. ([49](49-midnight-chat.md) NC-10, drafted and not built, changes the food day
+  rejected. ([49](49-midnight-chat.md) NC-10, approved and not built, changes the food day
   a past day's chat passes.)
 
 ## SK-A Log food

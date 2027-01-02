@@ -4267,7 +4267,7 @@ the operator can overrule. "Matches the build" means the code already does it.
 - Terms impact: none in the Terms; Privacy Policy and in-app privacy text updated. Architecture
   impact (ARCH-01): none, no new flow.
 
-## 2027-01-02: a new chat at midnight; the chat decides the day (spec 49, drafted)
+## 2027-01-02: a new chat at midnight; the chat decides the day (spec 49, approved)
 
 - Operator, after seeing yesterday's messages under "Today" at 00:05: start the new chat at
   midnight, let a past day's chat add to that day, and say so in the app.

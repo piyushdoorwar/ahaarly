@@ -1,6 +1,6 @@
 # 49 The chat at midnight
 
-Status: Drafted 2027-01-02 from the operator's request, awaiting approval. Not built.
+Status: Approved 2027-01-02 (operator). Not built.
 
 At 00:05 on 2027-01-02 the operator found the app still on the previous day's chat, with "Today",
 the new date and empty totals above yesterday's messages. That is DC-03a working as written. The

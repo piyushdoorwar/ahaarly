@@ -42,7 +42,7 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 - **New chat** opens a blank conversation on demand. I can reopen and continue a
   previous chat, including a previous day's default chat. Starting a new chat preserves
   the existing food logs, saved foods, and reviews associated with earlier conversations.
-- Food entries carry their own date and time ([49](49-midnight-chat.md), drafted and not built,
+- Food entries carry their own date and time ([49](49-midnight-chat.md), approved and not built,
   changes this so that a past day's chat files undated food on its own date). A new food gets the current local
   food day unless I specify a date or the current exchange establishes one. The
   food day is the calendar day (DC-03). Relative dates such as “yesterday”

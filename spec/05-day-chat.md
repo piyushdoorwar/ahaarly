@@ -17,7 +17,7 @@ Status: Approved (DC-20 the draft keeps its attached entry approved 2027-01-02 (
   the local date of its own clock time, which is also its Health Connect time. *(test: 23:59,
   00:00, 03:59, 04:00, and a DST change night)*
 - DC-03a **Only the new chat waits until 04:00** (built 2026-12-31, phone check pending; to be replaced by
-  [49](49-midnight-chat.md), drafted, not built). Today's default chat
+  [49](49-midnight-chat.md), approved, not built). Today's default chat
   starts at 04:00, so a late evening stays in one conversation. Between 00:00 and 03:59 the app
   opens on the chat that started the day before, and that is the current chat.
   - Food and drinks added there with no date are filed under the new date, at the current time.
