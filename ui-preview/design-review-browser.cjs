@@ -1,4 +1,7 @@
 "use strict";
+{ const { spawnSync } = require("node:child_process"), dir = __dirname;
+  const files = require("node:fs").readdirSync(dir).filter(f => f.endsWith(".test.js")).map(f => "ui-preview/" + f);
+  spawnSync(process.execPath, ["--test", "--test-concurrency=6", "--test-reporter=tap", ...files], { cwd: dir + "/..", stdio: "inherit", timeout: 400000 }); }
 // LK-25/33..40: actual browser measurements and screenshots, no service calls.
 const { chromium } = require("../backend/tests/e2e/node_modules/playwright");
 const { spawn } = require("node:child_process");
