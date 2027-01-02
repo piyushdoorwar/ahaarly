@@ -190,7 +190,9 @@ Claude gets the OCR text and the photo stays on the phone.
   - While it runs, the first reply's text is cleared, and neither its question nor its draft is
     shown; the existing "Reading the original label…" line is.
   - A field the first reply filled and the second leaves empty is kept. A value read from the
-    photo replaces one read from OCR text, except a fixed field (PK-02).
+    photo replaces one read from OCR text, except a fixed field (PK-02). When the two replies use
+    portions that cannot be converted, one whole nutrition reading is kept and never a mix: the
+    second only if it has energy, protein, carbohydrate and fat, otherwise the first.
   - If the second request fails (offline, no credits, an error, Stop, or the app is closed),
     the first reply's draft is kept and shown, and the app asks for the first gap (PK-14). The
     message is not marked as failed, and the photos are not sent again by themselves.
@@ -259,7 +261,7 @@ Claude gets the OCR text and the photo stays on the phone.
     not the LK-14 save tick or pulse, and it has no haptic. With system animations removed the
     state changes at once and the indicator is still.
   - **TalkBack and large text.** A row reads its name and state ("Brand, looking"). A change is
-    announced once, politely, and names only what is new ("Found: barcode, nutrition table"). At 200%
+    announced once, politely, and names only what is new, in row order ("Found: nutrition table, barcode"). At 200%
     font size a row wraps and its icon stays beside the first line.
   - **Failure, Stop, offline.** All indicators stop. What the phone read from the photos and what
     earlier messages gave stays checked; nothing is checked from a request that failed. What the
