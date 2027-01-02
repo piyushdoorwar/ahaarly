@@ -82,6 +82,7 @@ its row in the index below; a release review checks that every status matches th
 | 46 | [46-ai-cost-measurement.md](46-ai-cost-measurement.md) | Repeatable cost per AI action on invented data, margin per credit pack, pass or fail before the Play products exist | Approved 2026-12-22, harness built, not run (CM-01..CM-16); blocks operator step B3 |
 | 47 | [47-gap-review.md](47-gap-review.md) | Gap review: what can be changed, undone or removed; clock, storage, damaged data, field limits, long histories and speed budgets; build order for the round | Approved 2026-12-25 (QR-01..QR-17); QR-02 and QR-03 built 2026-12-26, QR-01, QR-04..QR-07, QR-11 (the check), QR-12..QR-14 and QR-16 built 2026-12-29, phone check pending; QR-08..QR-10 and QR-17 wait for the reference phone |
 | 48 | [48-design-consistency.md](48-design-consistency.md) | App-wide consistency rules, screen redesigns, theme and reminder chime, from user testing | Drafted 2026-12-29; DX-04, DX-20 and DX-40 built 2026-12-29 and DX-41 on 2026-12-30, phone check pending; the rest Draft for operator review |
+| 49 | [49-midnight-chat.md](49-midnight-chat.md) | A new chat at midnight; the open chat decides the day food goes to | Drafted 2027-01-02, awaiting approval; not built |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [operator-checklist.md](operator-checklist.md) | Operator-only setup and decisions | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |

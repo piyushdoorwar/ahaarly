@@ -4266,3 +4266,12 @@ the operator can overrule. "Matches the build" means the code already does it.
   the digest carries today's targets before anything is logged.
 - Terms impact: none in the Terms; Privacy Policy and in-app privacy text updated. Architecture
   impact (ARCH-01): none, no new flow.
+
+## 2027-01-02: a new chat at midnight; the chat decides the day (spec 49, drafted)
+
+- Operator, after seeing yesterday's messages under "Today" at 00:05: start the new chat at
+  midnight, let a past day's chat add to that day, and say so in the app.
+- Replaces DC-03a (2026-12-31), which kept a late evening in one conversation until 04:00.
+- It also removes a difference found on 2027-01-02: in a past chat, food added on the phone was
+  filed on that day, while the same food typed to Claude was filed today.
+- Rejected: asking "which day?" on each late message (a step on every entry).
