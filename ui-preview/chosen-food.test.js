@@ -209,14 +209,13 @@ test("CF-24b figures left with scaling off belong to the new amount, and later c
   assert.deepEqual(chosenAmountOf(V.setChosenScale(next, 1)), [1, "cup", 81.375, 1]);
 });
 
-test("DC-03 the same page reads the date again after midnight and the default chat's at 04:00", () => {
+test("DC-03 NC-01 the same page reads the date again after midnight", () => {
   const start = new Date(), later = (days, hour) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + days, hour, 0);
   const date = V.today;
   try {
-    V.refreshDay(later(1, 3));
-    assert.deepEqual([V.today, V.chatDay], [V.addDate(date, 1), date]);
-    assert.ok(V.refreshDay(later(1, 4)));
-    assert.equal(V.chatDay, V.today);
+    assert.equal(V.refreshDay(later(0, 23)), false);
+    assert.ok(V.refreshDay(later(1, 0)));
+    assert.equal(V.today, V.addDate(date, 1));
     assert.equal(V.refreshDay(later(1, 5)), false);
   } finally { V.refreshDay(start); }
 });

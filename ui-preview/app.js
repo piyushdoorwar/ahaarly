@@ -517,7 +517,7 @@ function chatHistoryItem(d) {
   let timer;
   const cancelPress = () => { clearTimeout(timer); start = null; };
   button.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || !["touch", "pen"].includes(event.pointerType)) return;
+    if (d.fixed || !event.isPrimary || !["touch", "pen"].includes(event.pointerType)) return;
     start = { x: event.clientX, y: event.clientY };
     timer = setTimeout(() => {
       if (!button.isConnected) return;
@@ -531,17 +531,18 @@ function chatHistoryItem(d) {
   for (const event of ["pointerup", "pointercancel"]) button.addEventListener(event, cancelPress);
   button.addEventListener("contextmenu", event => {
     event.preventDefault();
+    if (d.fixed) return;
     if (start) suppressChatClick = true;
     cancelPress();
     chatOptions(button, d.id);
   });
   button.addEventListener("keydown", event => {
-    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+    if (d.fixed || event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
     event.preventDefault();
     chatOptions(button, d.id);
   });
-  const more = act("icon-button chat-more", "Options for " + d.label, () => chatOptions(more, d.id), [labelIcon("more")]);
-  more.setAttribute("aria-haspopup", "dialog");
+  const more = !d.fixed && act("icon-button chat-more", "Options for " + d.label, () => chatOptions(more, d.id), [labelIcon("more")]);
+  if (more) more.setAttribute("aria-haspopup", "dialog");
   const row = add(el("div", "chat-history-item" + (d.selected ? " is-current" : "")), [button, more]);
   row.dataset.chatId = d.id;
   return row;
@@ -1847,7 +1848,7 @@ function open(id, data = {}, replace = false) {
       draw();
     }, 350);
   }
-  if (id === "editDrink" && !data?.proposal && !data?.id) ui.modal.data = { ...data, now: clockNow() };
+  if (id === "editDrink" && !data?.proposal && !data?.id) ui.modal.data = { ...data, now: clockNow(), opened: V.today };
   if (id === "editDrink" && data?.proposal) {
     const proposal = proposalAt(day(), data.message);
     const original = proposal?.drinks[data.index];
@@ -1962,10 +1963,10 @@ function back(force = false) {
 }
 function day() { return state.chats.find(c => c.id === state.dayChat) || state.chats[0]; }
 function nextId() { return state.nextId++; }
-// DC-03a: before 04:00 the chat that started the day before is still today's chat.
-function todayChat() { return state.chats.find(c => c.date === V.chatDay) || newChat(V.chatDay); }
+// NC-01: today's chat starts at 00:00.
+function todayChat() { return state.chats.find(c => c.date === V.today) || newChat(V.today); }
 function newChat(date = "") {
-  const item = { id: nextId(), title: date === V.chatDay ? "Today's chat" : date ? V.dateLabel(date) : "New chat", date, created: V.today, messages: [] };
+  const item = { id: nextId(), title: date === V.today ? "Today's chat" : date ? V.dateLabel(date) : "New chat", date, created: V.today, messages: [] };
   state.chats.unshift(item);
   return item;
 }
@@ -2467,9 +2468,9 @@ function review(foods, drinks = [], saveFood) {
   close(true);
   open("review", { source: "manual" });
 }
-// DH-46: the + menu writes into the open chat; other entry points into the drink's default day chat.
+// DH-46: the + menu writes into the open chat; other entry points into the chat of the drink's own date (NC-05).
 function addDrinkTurn(drink, chosenTime, inOpenChat) {
-  const chat = inOpenChat ? day() : state.chats.find(c => c.date === V.chatDateFor(drink.date)) || newChat(V.chatDateFor(drink.date));
+  const chat = inOpenChat ? day() : state.chats.find(c => c.date === drink.date) || newChat(drink.date);
   chat.messages.push(...V.drinkTurnMessages(drink, chosenTime, V.today, clockNow()));
 }
 function clockNow() { return new Date().toTimeString().slice(0, 5); }
@@ -3206,25 +3207,26 @@ function billingSend(owner, purchase) {
     draw();
   }, billingDelay());
 }
-// DC-03, DC-03a: the page follows the clock while it stays open. The dates move at once; the open default chat
-// gives way to the new one at 04:00 when nothing is under way in it, and never in the middle of an action.
-function followClock(moveChat) {
-  const before = V.today, beforeChat = V.chatDay, moved = V.refreshDay();
+// DC-03, NC-04: the page follows the clock while it stays open. The dates move at once; the open day chat gives
+// way to the new one at 00:00 when nothing is under way in it and I have not used it since, or when I come back.
+function followClock(moveChat, returned = false) {
+  const before = V.today, moved = V.refreshDay();
   if (moved) {
     if (state.date === before) state.date = V.today;
     if (ui.weekDate === before) ui.weekDate = V.today;
-    if (V.chatDay !== beforeChat && day()?.date === beforeChat) ui.leavingChat = state.dayChat;
+    if (day()?.date === before) ui.leavingChat = state.dayChat;
   }
-  if (ui.leavingChat != null && (ui.leavingChat !== state.dayChat || day()?.date === V.chatDay)) delete ui.leavingChat;
+  if (ui.leavingChat != null && (ui.leavingChat !== state.dayChat || day()?.date === V.today)) delete ui.leavingChat;
   const draft = ui.page === "day" ? ui : ui.chatDrafts[state.dayChat];
   if (!moveChat || !state.signed || ui.leavingChat == null || ui.modal || ui.busy || ui.cardSave?.pending ||
-    draft?.composer || draft?.photos?.length || draft?.remainingPhotos?.length || draft?.referenceText || draft?.change) return moved;
+    draft?.composer || draft?.photos?.length || draft?.remainingPhotos?.length || draft?.referenceText || draft?.change ||
+    !returned && V.usedToday(day())) return moved;
   delete ui.leavingChat;
   if (ui.page === "day") selectChat(todayChat()); else state.dayChat = todayChat().id;
   return true;
 }
 setInterval(() => { if (followClock(true)) { persist(); draw(); } }, 15_000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && followClock(true)) { persist(); draw(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && followClock(true, true)) { persist(); draw(); } });
 function dispatch(action) {
   followClock(false);
   const [id, a, b, replace] = action;
@@ -3414,20 +3416,39 @@ function dispatch(action) {
       if (proteinFixtureSelect) proteinFixtureSelect.value = "";
       if (allergenFixtureSelect) allergenFixtureSelect.value = "";
       break;
+    // NC-15: today's chat, with the unsent text and photos when it has none of its own.
+    case "goToToday": {
+      if (ui.busy) break;
+      const from = state.dayChat, draft = { ...ui }, chat = todayChat();
+      const goes = V.draftGoesToToday(draft, ui.chatDrafts[chat.id]);
+      selectChat(chat);
+      if (goes) {
+        delete ui.chatDrafts[from];
+        Object.assign(ui, { composer: draft.composer, photos: draft.photos, remainingPhotos: draft.remainingPhotos || [], referenceText: draft.referenceText || "" });
+      }
+      break;
+    }
+    // NC-17: yesterday's card, with its review open; a Select food card is its own review (CF-20).
+    case "openUnsaved": {
+      const chat = state.chats.find(c => c.id === a), proposal = b == null ? chat?.proposal : chat?.messages[b]?.proposal;
+      if (ui.busy || !proposal) break;
+      selectChat(chat, b ?? undefined);
+      if (!V.isSelectFoodCard(chat.messages[b], proposal)) open("review", { source: "chat", message: b });
+      break;
+    }
     case "newChat": selectChat(newChat()); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
     case "openLog": go("foodLog", { date: a, step: true }); break;
     case "openDay": {
       const picked = draft.day ?? a;
       if (!picked || picked > V.today) { draft.problem = "Choose today or a day before it."; break; }
-      const date = V.chatDateFor(picked);
-      const chat = state.chats.find(c => c.date === date) || Object.assign(newChat(date), { unused: true });
+      const chat = state.chats.find(c => c.date === picked) || newChat(picked);
       selectChat(chat);
       break;
     }
     case "openAffectedChat": {
       go("day", { foodLogBack: true });
-      selectChat(state.chats.find(c => c.date === V.chatDateFor(a)) || newChat(V.chatDateFor(a)), undefined, true);
+      selectChat(state.chats.find(c => c.date === a) || newChat(a), undefined, true);
       break;
     }
     case "suggestTitle": {
@@ -3605,16 +3626,16 @@ function dispatch(action) {
       // FU-04: a copied proposal with no Claude call, dated on the open chat's food day.
       const chat = day(), m = chat.messages[a];
       if (!m?.saved || ui.busy) break;
-      const date = V.chatFoodDay(chat), time = chosenFoodTime(date);
+      const date = V.chatFoodDay(chat), timeOf = meal => date === V.today ? clockNow() : V.usualTime(meal);
       const strip = ({ synced, syncError, labelCapture, ...rest }) => rest;
       const sources = state.foodLog.filter(food => m.saved.foods?.includes(food.id));
-      const foods = sources.map(food => ({ ...strip(food), id: nextId(), date, time }));
+      const foods = sources.map(food => ({ ...strip(food), id: nextId(), date, time: timeOf(food.meal) }));
       const drinks = state.drinks.filter(d => (m.saved.drinks?.includes(d.id) && !d.foodEntryId) || sources.some(f => f.id === d.foodEntryId))
-        .map(({ foodEntryId, ...d }) => ({ ...strip(d), id: nextId(), date, time,
+        .map(({ foodEntryId, ...d }) => ({ ...strip(d), id: nextId(), date, time: timeOf(sources.find(f => f.id === foodEntryId)?.meal),
           foodIndex: foodEntryId ? sources.findIndex(f => f.id === foodEntryId) : undefined }));
       drinks.push(...V.savedFluidDrinks(state.foods, foods, drinks));
       if (!foods.length && !drinks.length) break;
-      chat.messages.push({ role: "assistant", text: "", date, time, proposal: { foods, drinks, copiedFrom: m.date || date } });
+      chat.messages.push({ role: "assistant", text: "", date: V.today, time: clockNow(), proposal: { foods, drinks, copiedFrom: m.date || date } });
       persist();
       break;
     }
@@ -3947,7 +3968,7 @@ function dispatch(action) {
       const rows = state.drinks;
       const previous = rows.find(f => f.id === data.id);
       const newDate = draft.date ?? data.date ?? state.date;
-      const form = { name: "Water", amount: V.glassSize(state.settings), time: V.newDrinkTime(newDate, V.today, data.now), date: data.date || state.date, ...previous, ...draft };
+      const form = { name: "Water", amount: V.glassSize(state.settings), time: V.newDrinkTime(newDate, data.opened || V.today, data.now), date: data.date || state.date, ...previous, ...draft };
       // LK-27: Save is disabled with its reason shown; this check only guards a stale press.
       const checked = V.drinkEditorValidation(form, draft, state.bottleCapacity);
       if (checked.reason) break;

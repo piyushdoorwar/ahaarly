@@ -1,5 +1,5 @@
 "use strict";
-// Black-box acceptance tests for CF-20..CF-26 (with CF-24a) and DC-03, DC-03a, DC-13, driven through the
+// Black-box acceptance tests for CF-20..CF-26 (with CF-24a) and DC-03, NC-01, DC-13, driven through the
 // browser preview as a user would. Written from the spec only. All foods are invented.
 // Skipped when Playwright is not installed.
 const test = require("node:test");
@@ -313,22 +313,21 @@ T("CF-26 DC-13 in an earlier day's chat the meal is Other at 12:00 on that day",
   assert.deepEqual([food.date, food.time], ["2026-12-21", "12:00"]);
 });
 
-T("DC-03 DC-03a a food chosen at 02:00 counts on the new date, and its open card survives into the earlier chat at 04:00", async t => {
+T("DC-03 NC-01 a food chosen at 02:00 counts on the new date in its own chat, and its open card stays there after the next midnight", async t => {
   const u = await preview(t, { start: at("23:59", "2026-12-21") });
   await u.reopen(at("02:00"));
   await u.pick("Invented dal"); await u.save();
   await u.pick("Invented milk");
   let s = await u.state();
   assert.deepEqual([s.foodLog[0].date, s.foodLog[0].time, s.foodLog[0].meal], [DAY, "02:00", "Dinner"]);
-  assert.equal(s.chats.find(c => c.id === s.dayChat).date, "2026-12-21");
+  assert.equal(s.chats.find(c => c.id === s.dayChat).date, DAY);
   await u.button("Food log").click();
   await u.app.getByText(/1 cup · 02:00/).waitFor();
   await u.button("Chat").click();
-  await u.reopen(at("04:00"));
+  await u.reopen(at("00:05", "2026-12-23"));
   assert.equal(await u.button("Save").count(), 0, "a new, empty chat");
-  assert.match(await u.app.locator(".day-totals").getAttribute("aria-label"), /^Calories 160 kcal/);
-  await u.button("Menu").click();
-  await u.app.getByRole("button", { name: "Today's chat, 21 Dec" }).click();
+  assert.match(await u.app.locator(".day-totals").getAttribute("aria-label"), /^Calories 0 kcal/);
+  await u.app.getByRole("button", { name: "Tue, 22 Dec has food not saved" }).click();
   await u.button("Save").click();
   await u.page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).foodLog.length === 2, KEY);
   s = await u.state();
@@ -385,7 +384,7 @@ T("CF-24a an amount above 100,000 blocks Save in words", async t => {
   await u.app.getByText("Enter a quantity above 0, up to 100,000.").waitFor();
 });
 
-T("DC-03 DC-03a a preview left open past midnight files a chosen food under the new date", async t => {
+T("DC-03 NC-04 a preview left open past midnight files a chosen food under the new date", async t => {
   const u = await preview(t, { start: at("23:59", "2026-12-21") });
   await u.page.context().clock.setFixedTime(at("00:01"));
   await u.button("Dashboard").click(); await u.button("Chat").click();
