@@ -82,11 +82,6 @@ internal fun copiedFromLabel(dates: List<String>): String {
         .format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)) else "Copied from multiple food days"
 }
 
-internal fun changeDraft(ids: List<String>, name: String?, draft: String): String {
-    val prefix = if (ids.size == 1 && !name.isNullOrBlank()) "Change the $name: " else "Change "
-    return prefix + draft + "\n\nSelected entry reference(s): " + ids.distinct().joinToString(", ")
-}
-
 /** Local synthetic tool call participates in the existing CL-08 result/replay contract. */
 internal fun copyProposalBlocks(id: String, label: String, proposal: CopiedProposal): JsonArray =
     JsonArray(listOf(RequestPlan.text(label), buildJsonObject {

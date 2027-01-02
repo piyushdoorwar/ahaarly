@@ -871,6 +871,50 @@ class UiSmokeTest {
         assertEquals(250.0, saved.volumeMl, 0.0)
     }
 
+    @Test fun FU_08_attached_entry_shows_its_name_in_the_composer_and_in_the_sent_message() {
+        val id = "01a2d28a-a58e-71a7-a9be-586a1c13da30"
+        var draft by mutableStateOf(ChatDraft(change = com.piyushdoorwar.ahaarly.core.chat.ChangeReply(listOf(id), listOf("Invented mysore pak"))))
+        var logged by mutableStateOf(mapOf(id to "Invented mysore pak"))
+        val actions = object : DraftActions {
+            override fun type(text: String) { draft = draft.copy(text = text) }
+            override fun removeChange() { draft = draft.copy(change = null) }
+            override fun appendDictation(draftId: String, transcript: String) = error("Not used")
+            override fun removePhoto(file: File) = error("Not used")
+            override fun prepareCamera(): CameraTarget? = error("Not used")
+            override fun deleteCameraTarget(uri: Uri) = error("Not used")
+            override fun showError(message: String) = error(message)
+            override fun attach(draftId: String, uris: List<Uri>, camera: Boolean) = error("Not used")
+            override fun stopReply() = error("Not used")
+            override fun sendWithoutPhoto() = Unit
+            override fun send() = Unit
+        }
+        val sent = com.piyushdoorwar.ahaarly.data.db.ChatMessage("sent", "2026-12-10", "user",
+            "Change the Invented tea: make it 2\n\nSelected entry reference(s): $id", api_content = "[]", created_at = 1)
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                Column {
+                    com.piyushdoorwar.ahaarly.ui.day.MessageBubble(sent, 7, { File(it) })
+                    ChatComposer(draft, true, actions, "attached",
+                        change = com.piyushdoorwar.ahaarly.ui.day.ComposerChange.of(draft.change, logged))
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Change to Invented tea", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("make it 2").assertIsDisplayed()
+        compose.onAllNodesWithText(id, substring = true).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Changing Invented mysore pak").assertIsDisplayed()
+        compose.onNodeWithText("What should change?").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextInput("make it 3")
+        compose.onNodeWithContentDescription("Send").assertIsEnabled()
+        logged = emptyMap()
+        compose.onNodeWithText("Invented mysore pak is no longer in your log. Remove it to send this as a new message.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Remove Invented mysore pak from this message").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithContentDescription("Send").assertIsEnabled()
+        compose.onNodeWithText("make it 3").assertIsDisplayed()
+    }
+
     @Test fun UC_03_deletion_reference_has_a_copy_button_that_reports_only_after_writing() {
         compose.setContent {
             AhaarlyTheme(darkTheme = false) {

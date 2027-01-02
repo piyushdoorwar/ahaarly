@@ -9,7 +9,9 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class SavedDraft(val text: String = "", val photos: List<String> = emptyList(), val dictated: Boolean = false,
     val remainingPhotos: List<String> = emptyList(), val referenceText: String = "",
-    val replaces: String? = null)
+    val replaces: String? = null,
+    /** DC-20: the entries Change... attached. */
+    val change: com.piyushdoorwar.ahaarly.core.chat.ChangeReply? = null)
 
 /**
  * DC-17: unsent chat drafts survive the app being ended in the background. The file holds no API key
@@ -28,7 +30,7 @@ class DraftStore(directory: File) {
     /** Writes through a temporary file so a crash mid-write never leaves a broken draft file. */
     @Synchronized
     fun save(drafts: Map<String, SavedDraft>) {
-        val nonEmpty = drafts.filterValues { it.text.isNotBlank() || it.photos.isNotEmpty() || it.remainingPhotos.isNotEmpty() }
+        val nonEmpty = drafts.filterValues { it.text.isNotBlank() || it.photos.isNotEmpty() || it.remainingPhotos.isNotEmpty() || it.change != null }
         if (nonEmpty.isEmpty()) {
             file.delete()
             return

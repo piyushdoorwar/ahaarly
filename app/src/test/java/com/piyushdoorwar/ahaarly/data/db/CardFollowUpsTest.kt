@@ -24,13 +24,6 @@ class CardFollowUpsTest {
     private val linked = DrinkEntry("old-drink", original.date, original.eaten_at, original.eaten_at_offset,
         "Invented drink", false, 200.0, original.id, "old-proposal", DRINK_SYNCED, 4L, true)
 
-    @Test fun `FU-03 prefills change and keeps existing draft plus selected refs`() {
-        assertEquals("Change the Invented meal: make it dinner\n\nSelected entry reference(s): source",
-            changeDraft(listOf("source"), "Invented meal", "make it dinner"))
-        assertEquals("Change my portion\n\nSelected entry reference(s): a, b",
-            changeDraft(listOf("a", "b"), null, "my portion"))
-    }
-
     @Test fun `FU-04 copy keeps nutrition and rewires linked drink with fresh identities`() {
         val ids = listOf("new-food", "new-drink").iterator()
         val copy = copyForReview(listOf(original), listOf(linked), "new-proposal", day, now) { ids.next() }

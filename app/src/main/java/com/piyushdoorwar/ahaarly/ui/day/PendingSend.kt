@@ -33,9 +33,14 @@ internal fun PendingSendBubble(pending: PendingSend) {
             }
         }
         // Same shape and padding as the sent bubble, so nothing moves when the message lands.
-        if (pending.draft.text.isNotBlank()) Surface(
+        if (pending.draft.text.isNotBlank() || pending.draft.change != null) Surface(
             shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink,
-        ) { Text(pending.draft.text.trim(), Modifier.padding(AhaarlySpacing.m)) }
+        ) {
+            Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                pending.draft.change?.let { SentChangeLine(it.title) }
+                if (pending.draft.text.isNotBlank()) Text(pending.draft.text.trim())
+            }
+        }
         Text("Preparing message…", color = colors.muted, style = MaterialTheme.typography.labelSmall)
     }
 }

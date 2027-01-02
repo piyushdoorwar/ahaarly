@@ -7,6 +7,7 @@ import org.junit.Test
 class ComposerSendReasonTest {
     @Test fun `LK-27 Send is available only with content and no action or dictation`() {
         assertNull(composerSendReason(true, false, true))
+        assertEquals("FU-10", "Gone.", composerSendReason(true, false, true, gone = "Gone."))
         assertEquals("Type a message or attach a photo.", composerSendReason(true, false, false))
         assertEquals("Finish or cancel dictation to send.", composerSendReason(true, true, true))
         assertEquals("Finish or cancel dictation to send.", composerSendReason(true, true, false))

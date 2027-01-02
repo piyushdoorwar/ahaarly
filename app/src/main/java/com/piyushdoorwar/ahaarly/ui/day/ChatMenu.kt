@@ -264,13 +264,14 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
             }
             if (search.isNotEmpty()) {
                 items(hits, key = { it.message_id }) { hit ->
-                    val from = (hit.excerpt.indexOf(search, ignoreCase = true) - 28).coerceAtLeast(0)
+                    val excerpt = com.piyushdoorwar.ahaarly.core.chat.ChangeReply.withoutReference(hit.excerpt) // FU-12
+                    val from = (excerpt.indexOf(search, ignoreCase = true) - 28).coerceAtLeast(0)
                     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !action.busy, role = Role.Button, onClickLabel = "Open matching chat message") {
                         vm.openChat(hit.chat_id, hit.message_id)
                         close()
                     }.padding(AhaarlySpacing.m)) {
                         Text(hit.title, style = MaterialTheme.typography.titleSmall)
-                        Text(hit.excerpt.drop(from).take(140), color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(excerpt.drop(from).take(140), color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (shownChats.isEmpty() && hits.isEmpty()) item {

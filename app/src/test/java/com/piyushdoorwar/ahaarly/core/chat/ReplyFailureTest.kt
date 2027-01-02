@@ -37,6 +37,7 @@ class ReplyFailureTest {
 
     @Test fun MP_26a_obsolete_meal_requests_cannot_retry() {
         assertFalse(ReplyFailure.canRetry(ReplyFailure.PLAN_MEAL_OBSOLETE))
+        assertFalse("FU-11", ReplyFailure.canRetry(ReplyFailure.ENTRY_GONE))
         assertTrue(ReplyFailure.message(ReplyFailure.PLAN_MEAL_OBSOLETE).contains("Discard"))
         assertTrue(ReplyFailure.canRetry(ClaudeErrorReason.NETWORK))
         assertTrue(ReplyFailure.canRetry(null))

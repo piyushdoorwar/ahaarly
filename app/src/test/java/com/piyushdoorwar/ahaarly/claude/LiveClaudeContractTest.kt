@@ -333,6 +333,37 @@ class LiveClaudeContractTest {
         }
     }
 
+    @Test fun `SK-71 an attached entry is the one that changes`() {
+        val key = live()
+        val route = routes.getValue("fast")
+        fun entry(id: String, name: String, kcal: Int, date: String = "2026-12-01") = kotlinx.serialization.json.Json.decodeFromString<kotlinx.serialization.json.JsonObject>(
+            """{"entry_id":"$id","name":"$name","quantity":1,"unit":"piece","meal_type":"snack","eaten_at":"${date}T17:00Z","food_date":"$date","kcal":$kcal,"protein_g":2,"carbs_g":24,"fat_g":10}""")
+        val pak = listOf(entry("old-pak", "Invented mysore pak", 200))
+        val meal = listOf(entry("old-roti", "Invented roti", 120), entry("old-dal", "Invented dal", 150), entry("old-curd", "Invented curd", 90))
+        // A newer entry of the same name, logged after the one that is attached.
+        val newer = JsonObjectMessage("""{"role":"user","content":[{"type":"text","text":${JsonPrimitive("Food day: 2026-12-10 (Thu); local time: 2026-12-10 12:00 Z\nI just logged another invented mysore pak, entry_id new-pak.")}}]}""")
+        val noted = JsonObjectMessage("""{"role":"assistant","content":[{"type":"text","text":"Noted."}]}""")
+        fun call(label: String, title: String, entries: List<kotlinx.serialization.json.JsonObject>, words: String): kotlinx.serialization.json.JsonObject {
+            val blocks = listOf(com.piyushdoorwar.ahaarly.core.chat.ChangeReply.block(title, entries),
+                RequestPlan.text("Food day: 2026-12-10 (Thu); local time: 2026-12-10 15:00 Z\n$words"))
+            val message = JsonObjectMessage("""{"role":"user","content":${kotlinx.serialization.json.JsonArray(blocks)}}""")
+            val reply = accepted("SK-71 $label") { service.reply(key, route, listOf(newer, noted, message)) }
+            return reply.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
+        }
+        fun targets(call: kotlinx.serialization.json.JsonObject) = ProposalParser.parse(call.getValue("input").toString())
+        val doubled = targets(call("amount", "Invented mysore pak", pak, "make it 2")).single()
+        assertEquals("old-pak", doubled.replacesEntryId)
+        assertEquals(2.0, doubled.quantity, 1e-9)
+        assertEquals(listOf("old-dal"), targets(call("one of three", "Invented roti and 2 more", meal, "the dal was half")).map { it.replacesEntryId })
+        assertEquals(setOf("old-roti", "old-dal", "old-curd"),
+            targets(call("all three", "Invented roti and 2 more", meal, "it was on 30 November")).map { it.replacesEntryId }.toSet())
+        val removal = call("removal", "Invented mysore pak", pak, "remove it")
+        assertEquals(RequestPlan.APP_ACTION_TOOL, removal["name"]?.jsonPrimitive?.content)
+        val input = removal.getValue("input").jsonObject
+        assertEquals("delete_entry", input["type"]?.jsonPrimitive?.content)
+        assertEquals("old-pak", input["entry_id"]?.jsonPrimitive?.content)
+    }
+
     @Test fun `SK-69 a drink correction edits that drink, a removal deletes it, and a question reads the log`() {
         val key = live()
         val route = routes.getValue("fast")

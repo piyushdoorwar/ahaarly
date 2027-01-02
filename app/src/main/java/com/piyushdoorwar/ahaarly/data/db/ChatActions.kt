@@ -28,7 +28,8 @@ import kotlinx.serialization.json.Json
 
 class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
     internal suspend fun resolve(request: RequestedAction, history: List<ChatMessage>, messageId: String, foodDay: LocalDate,
-        library: List<FoodReference> = emptyList(), evidence: List<SavedFoodEvidence> = emptyList()): ChatActionRow {
+        library: List<FoodReference> = emptyList(), evidence: List<SavedFoodEvidence> = emptyList(),
+        targets: AttachedTargets = AttachedTargets()): ChatActionRow {
         if (request.type == "add_avoided_food") {
             val name = request.name?.trim()
             val valid = name != null && name.isNotBlank() && name.length <= 40
@@ -79,11 +80,11 @@ class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
                     ownMessage -> earlier.lastOrNull { it.role == "user" }
                     else -> earlier.lastOrNull { it.role == "assistant" }
                 }
-                val body = message?.text ?: message?.let { dao.proposalEntries(it.id).joinToString("\n\n", transform = FoodEntry::copyText) }
+                val body = message?.ownWords() ?: message?.let { dao.proposalEntries(it.id).joinToString("\n\n", transform = FoodEntry::copyText) }
                 body?.takeIf(String::isNotBlank)?.let { ActionDetails("Copy message", it, explicitCopy = explicitCopy) }
             }
             "edit_drink" -> resolveDrinkEdit(request, history, foodDay) { rejection = it }
-            "copy_entry", "delete_entry", "save_food" -> resolveEntry(request, history, date, explicitCopy) { rejection = it }
+            "copy_entry", "delete_entry", "save_food" -> resolveEntry(request, history, date, explicitCopy, targets) { rejection = it }
             // SK-21: a known screen opens without review; food log and drinks keep the requested day.
             "open_screen" -> when (val result = validateScreen(request.screen)) {
                 is SkillValidation.Valid -> ActionDetails("Opened ${result.payload}",
@@ -102,7 +103,7 @@ class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
 
     private suspend fun resolveEntry(
         request: RequestedAction, history: List<ChatMessage>, date: LocalDate, explicitCopy: Boolean,
-        onRejected: (String) -> Unit,
+        targets: AttachedTargets, onRejected: (String) -> Unit,
     ): ActionDetails? {
         val recent = history.asReversed().filter { it.role == "assistant" }.take(4)
         val fromChat = recent.map { dao.proposalEntries(it.id) }
@@ -118,12 +119,16 @@ class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
             fromChat.take(index + 1).none { rows -> rows.any { row -> candidates.any { it.id == row.id } } }
         }?.let(chatDrinks::get).orEmpty()
         val query = folded(request.query.orEmpty())
+        fun named(row: FoodEntry) = folded("${row.name} ${row.brand.orEmpty()} ${row.product_size.orEmpty()}").contains(query)
+        // SK-70: without an ID, the request is about the entries I attached, whatever was logged since.
+        val attached = if (request.entry_id != null) emptyList() else dao.attachedEntries(targets.attached.toList()).filter(::named)
         val chosen = when {
+            attached.isNotEmpty() -> attached
             request.entry_id != null -> candidates.filter { it.id == request.entry_id }.ifEmpty {
                 // SK-20: an ID from a get_food_log result can be of any earlier day.
                 listOfNotNull(dao.entry(request.entry_id)?.takeIf { request.date == null && it.isLogged() })
             }
-            query.isNotBlank() -> candidates.filter { folded("${it.name} ${it.brand.orEmpty()} ${it.product_size.orEmpty()}").contains(query) }
+            query.isNotBlank() -> candidates.filter(::named).let { rows -> rows.filter { it.id in targets.chosen }.ifEmpty { rows } }
             latestDrinks.isNotEmpty() -> emptyList()
             else -> {
                 val last = fromChat.firstOrNull { rows -> rows.any { row -> candidates.any { it.id == row.id } } }.orEmpty()
@@ -135,10 +140,17 @@ class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
             fun target(row: FoodEntry) = EntryTarget(row.id, "${row.summary()} · ${row.date} · ${row.meal_type}")
             val day = drinks.loggedOn(date.toString())
             val chosenDrinks = when {
+                attached.isNotEmpty() -> emptyList()
                 request.entry_id != null -> listOfNotNull(drinks.entry(request.entry_id)?.takeIf(DrinkEntry::isLoggedDrink))
                 query.isNotBlank() -> (day + chatDrinks.flatten()).distinctBy(DrinkEntry::id).filter { folded(it.label).contains(query) }
                 else -> latestDrinks
             }.filter { row -> chosen.none { it.id == row.foodEntryId } } // Removing a food removes its drink too.
+            if (targets.attached.isNotEmpty() && (chosen.any { it.id !in targets.attached } ||
+                    chosenDrinks.any { it.foodEntryId !in targets.attached })) {
+                onRejected("delete_entry.entry_id: the user attached ${targets.attached.joinToString()} to this message; " +
+                    "remove one of them, or ask with ask_choice if the message clearly means something else")
+                return null
+            }
             val result = validateDeleteTarget(chosen.map(::target) + chosenDrinks.map(DrinkEntry::target),
                 candidates.map(::target) + day.map(DrinkEntry::target))
             if (result is SkillValidation.Invalid) {

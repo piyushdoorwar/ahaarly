@@ -113,6 +113,7 @@ import com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.choiceState
 import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.data.db.shownChange
 import com.piyushdoorwar.ahaarly.data.db.isCopiedReply
 import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.inMyFoods
@@ -322,6 +323,10 @@ fun DayScreen(
         else -> day.format(dateLabel)
     }
     val draft = drafts[chat.id] ?: ChatDraft()
+    // FU-08, FU-10: the strip follows the entries as they are logged now.
+    val attachedIds = draft.change?.ids.orEmpty()
+    val attachedRows = key(attachedIds) { remember(attachedIds) { vm.editTargets(attachedIds) }.collectAsStateWithLifecycle(initialValue = null).value }
+    val composerChange = ComposerChange.of(draft.change, attachedRows?.filter(FoodEntry::isLogged)?.associate { it.id to it.name })
     val editMessage = rememberMessageEdit(chat.id, draft, composerFocus, vm::editMessage)
     val pendingSend = action.pendingSend?.takeIf { it.visibleIn(chat.id, messages.map(ChatMessage::id)) }
     var reporting by remember(chat.id) { mutableStateOf<ReportTarget?>(null) }
@@ -444,8 +449,8 @@ fun DayScreen(
         vm.surfaceOpen = surfaceOpen
         onDispose { vm.surfaceOpen = false }
     }
-    val changeFromCard: (List<String>, String?) -> Unit = { ids, name ->
-        vm.changeFromCard(ids, name); composerFocus.requestFocus(); keyboard?.show()
+    val changeFromCard: (List<String>, List<String>) -> Unit = { ids, names ->
+        vm.changeFromCard(ids, names); composerFocus.requestFocus(); keyboard?.show()
     }
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
     var barcodeNudgeEntry by remember(chat.id) { mutableStateOf<FoodEntry?>(null) }
@@ -722,7 +727,8 @@ fun DayScreen(
                                 FailedReply(message.reply_failure, !action.busy, openAiSetup,
                                     onRetry = { followLatest = true; vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
                                     onEdit = { editMessage(message.id) }, detail = failureDetails[message.id],
-                                    stoppedText = messageActions.firstNotNullOfOrNull { it.stoppedText() })
+                                    stoppedText = messageActions.firstNotNullOfOrNull { it.stoppedText() },
+                                    change = message.shownChange())
                             }
                             val summary = (saved + edits).takeIf { message.text == null && it.isNotEmpty() }
                                 ?.joinToString("\n") { it.summary() } ?: savedCardSummary
@@ -787,6 +793,7 @@ fun DayScreen(
                                                 savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
                                             }
                                             SavedFoodInfoFollowUps(ref.takeIf { details?.savedFood != null }, followUpsEnabled, onLogPortion = { text ->
+                                                vm.removeChange() // FU-08: a portion is a new entry
                                                 vm.type(text + if (draft.text.isBlank()) "" else "\n" + draft.text)
                                                 composerFocus.requestFocus(); keyboard?.show()
                                             }, onEdit = { editingCardFood = it })
@@ -795,7 +802,7 @@ fun DayScreen(
                                             if (details.targets.size > 1) Text(target.item ?: target.label, color = colors.muted,
                                                 style = MaterialTheme.typography.labelMedium)
                                             ReceiptFollowUps(followUpsEnabled,
-                                                { changeFromCard(listOf(target.id), target.item ?: target.label) },
+                                                { changeFromCard(listOf(target.id), listOf(target.item ?: target.label)) },
                                                 { vm.logAgain(listOf(target.id)) })
                                         }
                                         else -> Unit
@@ -810,7 +817,7 @@ fun DayScreen(
                                             action.state in setOf("ready", "offered", "confirmed") &&
                                             receiptDetails[action]?.targets?.any { target -> target.id == it.id } == true } }
                                     ReceiptFollowUps(enabled = followUpsEnabled,
-                                        onChange = if (ids.isEmpty()) null else ({ changeFromCard(ids, single?.name) }),
+                                        onChange = if (ids.isEmpty()) null else ({ changeFromCard(ids, currentRows.map(FoodEntry::name)) }),
                                         onLogAgain = { vm.logAgain(ids, standaloneDrinks.map(DrinkEntry::id)) },
                                         onSave = saveable?.let { row -> { openFoodFromEntry(row.id, null) } },
                                         time = message.created_at.takeIf { timeOnFollowUps })
@@ -978,6 +985,7 @@ fun DayScreen(
                 creditBalance = creditBalance,
                 onViewCredits = openAiSetup,
                 textEditable = composerTextEditable(action.busy, action.canStopReply, pendingSend != null),
+                change = composerChange.takeIf { pendingSend?.fromComposer != true },
             )
         }
     }
