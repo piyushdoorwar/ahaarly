@@ -57,6 +57,10 @@ import com.piyushdoorwar.ahaarly.data.db.confirmPersonalLearning
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
 import com.piyushdoorwar.ahaarly.data.db.copyText
 import androidx.room.withTransaction
+import com.piyushdoorwar.ahaarly.core.chat.ChangeReply
+import com.piyushdoorwar.ahaarly.data.db.attachedEntries
+import com.piyushdoorwar.ahaarly.data.db.ownWords
+import com.piyushdoorwar.ahaarly.data.db.shownChange
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.StaleProposalEdit
@@ -160,7 +164,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         viewModelScope.launch(draftWrites) {
             val saved = draftStore.load().mapValues { (_, draft) ->
                 ChatDraft(draft.text, draft.photos.map(photos::draftPhoto).filter(File::isFile), draft.dictated,
-                    draft.remainingPhotos.map(photos::draftPhoto).filter(File::isFile), draft.referenceText, draft.replaces)
+                    draft.remainingPhotos.map(photos::draftPhoto).filter(File::isFile), draft.referenceText, draft.replaces, draft.change)
+                    .withoutTypedReference()
             }
             _drafts.value = saved + _drafts.value
             draftsLoaded.value = true
@@ -172,7 +177,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     private fun setDrafts(value: Map<String, ChatDraft>) {
         _drafts.value = value
-        val snapshot = value.mapValues { (_, draft) -> SavedDraft(draft.text, draft.photos.map(File::getName), draft.dictated, draft.remainingPhotos.map(File::getName), draft.referenceText, draft.replaces) }
+        val snapshot = value.mapValues { (_, draft) -> SavedDraft(draft.text, draft.photos.map(File::getName), draft.dictated, draft.remainingPhotos.map(File::getName), draft.referenceText, draft.replaces, draft.change) }
         viewModelScope.launch(draftWrites) {
             try {
                 draftStore.save(snapshot)
@@ -445,7 +450,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val open = _selected.value
         val draft = _drafts.value[open.id]
         val idle = !_action.value.busy && !surfaceOpen &&
-            (draft == null || draft.text.isBlank() && draft.allPhotos.isEmpty() && draft.referenceText.isBlank())
+            (draft == null || draft.text.isBlank() && draft.allPhotos.isEmpty() && draft.referenceText.isBlank() && draft.change == null)
         if (defaultChat.moves(previous, _chatDay.value, open.daily, open.openRevision, idle)) openToday()
         viewModelScope.launch {
             val days = container.settings.values.first().photoDays
@@ -499,9 +504,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     override fun type(text: String) = updateDraft(_selected.value.id) { it.copy(text = text) }
 
-    internal fun changeFromCard(ids: List<String>, name: String?) {
+    /** FU-03, FU-08: attaches the entries; the text and photos in the composer stay. */
+    internal fun changeFromCard(ids: List<String>, names: List<String>) {
         if (_action.value.busy || ids.isEmpty()) return
-        updateDraft(_selected.value.id) { it.copy(text = com.piyushdoorwar.ahaarly.data.db.changeDraft(ids, name, it.text)) }
+        updateDraft(_selected.value.id) { it.copy(change = ChangeReply(ids, names)) }
+    }
+
+    override fun removeChange() {
+        if (_drafts.value[_selected.value.id]?.change != null) updateDraft(_selected.value.id) { it.copy(change = null) }
     }
 
     internal fun logAgain(foodIds: List<String>, drinkIds: List<String> = emptyList()) {
@@ -639,6 +649,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (_action.value.busy) return
         viewModelScope.launch {
             val message = dao.message(id)?.takeIf { it.chat_id == chatId && it.role == "user" } ?: return@launch
+            // FU-11: the strip comes back for what is still logged.
+            val attached = message.shownChange()?.let { dao.attachedEntries(it.ids) }.orEmpty()
+            val change = attached.takeIf { it.isNotEmpty() }?.let { rows -> ChangeReply(rows.map(FoodEntry::id), rows.map(FoodEntry::name)) }
             val copies = try {
                 photos.stageRetained(message.imagePaths())
             } catch (e: CancellationException) {
@@ -654,7 +667,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             dismissLabelEditor()
             dismissProductPhotoSelection()
             val replaced = _drafts.value[chatId]
-            setDrafts(_drafts.value + (chatId to editedDraft(message.text, copies, id.takeIf { message.awaiting_reply })))
+            setDrafts(_drafts.value + (chatId to editedDraft(message.ownWords(), copies, id.takeIf { message.awaiting_reply }, change)))
             replaced?.allPhotos?.forEach(File::delete)
             done()
         }
@@ -721,9 +734,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply && ReplyFailure.canRetry(it.reply_failure) } != true) {
                 return@runAction
             }
+            // FU-10: the strip already says why; nothing is sent.
+            if (turnId == null && draft.change != null && dao.attachedEntries(draft.change.ids).isEmpty()) return@runAction
             val settings = container.settings.values.first()
             val now = ZonedDateTime.now()
-            val quick = if (turnId == null && choice == null && draft.photos.isEmpty())
+            // QE-08: with an attached entry "2 roti" means "make it 2 roti", so no local rule reads it.
+            val local = turnId == null && choice == null && draft.change == null
+            val quick = if (local && draft.photos.isEmpty())
                 container.chat.quickRead(draft.text.trim(), settings, chat.daily, now) else null
             if (quick?.complete == true) {
                 container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
@@ -757,7 +774,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
             }
             val singleLabel = labelReads.singleOrNull()
-            if (turnId == null && choice == null && singleLabel != null) {
+            if (local && singleLabel != null) {
                 if (container.chat.tryLocalLabelTurn(chat.id, chat.daily, draft.text.trim(), draft.photos,
                         settings, now, requireNotNull(pending).id) { singleLabel }) {
                     consumeComposerDraft(chat.id, draft)
@@ -774,7 +791,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val localHint = singleLabel?.reading?.let { label ->
                 com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry.hint(draft.text, label, sessionToken != null)
             }
-            if (turnId == null && choice == null && localHint != null) {
+            if (local && localHint != null) {
                 _action.value = ChatAction(labelHint = localHint)
                 return@runAction
             }
@@ -791,7 +808,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 return@runAction
             }
             val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values,
-                requireNotNull(pending).id, labelReads = labelReads)
+                requireNotNull(pending).id, labelReads = labelReads, change = draft.change)
             _action.value = _action.value.copy(turnId = requestId)
             if (turnId == null) {
                 val inputMode = when {

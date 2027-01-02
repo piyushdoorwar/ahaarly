@@ -28,6 +28,30 @@ class MessageEditTest {
         assertTrue(ChatDraft(remainingPhotos = listOf(photo)).holdsSomething)
     }
 
+    @Test fun `DC-20 FU-12 the strip is kept with the draft, alone too, and an older draft becomes one`() {
+        val id = "01a2d28a-a58e-71a7-a9be-586a1c13da30"
+        val change = com.piyushdoorwar.ahaarly.core.chat.ChangeReply(listOf(id), listOf("Invented pak"))
+        assertFalse("the strip alone is not asked about", ChatDraft(change = change).holdsSomething)
+        val directory = Files.createTempDirectory("attached-draft").toFile()
+        try {
+            DraftStore(directory).save(mapOf("day" to SavedDraft(change = change), "other" to SavedDraft("Tea")))
+            val loaded = DraftStore(directory).load()
+            assertEquals(change, loaded.getValue("day").change)
+            assertNull(loaded.getValue("other").change)
+        } finally { directory.deleteRecursively() }
+        assertEquals(ChatDraft(text = "make it 2", change = change),
+            ChatDraft(text = "Change the Invented pak: make it 2\n\nSelected entry reference(s): $id").withoutTypedReference())
+        assertEquals(ChatDraft(text = "Tea"), ChatDraft(text = "Tea").withoutTypedReference())
+    }
+
+    @Test fun `FU-08 FU-10 the strip follows the log`() {
+        val change = com.piyushdoorwar.ahaarly.core.chat.ChangeReply(listOf("a", "b"), listOf("Roti", "Dal"))
+        assertNull(ComposerChange.of(null, emptyMap()))
+        assertEquals(ComposerChange("Roti and 1 more"), ComposerChange.of(change, null))
+        assertEquals(ComposerChange("Dal fry"), ComposerChange.of(change, mapOf("b" to "Dal fry")))
+        assertEquals(ComposerChange("Roti and 1 more", change.goneReason), ComposerChange.of(change, emptyMap()))
+    }
+
     @Test fun `FR-07 the draft remembers the message it corrects, also after a restart`() {
         val directory = Files.createTempDirectory("edited-draft").toFile()
         try {

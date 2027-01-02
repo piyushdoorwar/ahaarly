@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
 import android.net.Uri
+import com.piyushdoorwar.ahaarly.core.chat.ChangeReply
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
@@ -39,6 +40,8 @@ data class ChatDraft(
     val referenceText: String = "",
     /** FR-07: the unanswered message this draft corrects; it is removed when the draft is sent. */
     val replaces: String? = null,
+    /** FU-08: the logged entries this message is about; the composer shows only their title. */
+    val change: ChangeReply? = null,
 ) {
     val allPhotos: List<File> get() = photos + remainingPhotos
 
@@ -114,4 +117,6 @@ interface DraftActions {
     fun send()
     fun sendWithoutPhoto()
     fun stopReply()
+    /** FU-08: only the food chat attaches entries. */
+    fun removeChange() = Unit
 }

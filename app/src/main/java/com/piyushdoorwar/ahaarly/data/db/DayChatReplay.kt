@@ -78,21 +78,7 @@ internal class DayChatReplay(
                         }
                     }))
                     put("items", JsonArray(confirmed.map { entry ->
-                        val food = entry.foodItem()
-                        buildJsonObject {
-                            put("entry_id", entry.editOriginal()?.id ?: entry.id)
-                            if (entry.status == EDIT_APPLIED) put("edited", true)
-                            put("name", food.name)
-                            put("quantity", food.quantity)
-                            put("unit", food.unit)
-                            put("meal_type", food.mealType.key)
-                            put("eaten_at", food.eatenAt.atOffset(food.eatenAtOffset).toString())
-                            put("food_date", entry.date)
-                            entry.brand?.let { put("brand", it) }
-                            entry.product_size?.let { put("product_size", it) }
-                            entry.note?.let { put("note", it) }
-                            food.allValues().forEach { (key, value) -> put(key, value) }
-                        }
+                        loggedItem(entry) { if (entry.status == EDIT_APPLIED) put("edited", true) }
                     }))
                     // SK-51: the correction rule sits beside the entry IDs, where Claude decides.
                     if (confirmed.isNotEmpty()) put("edit_hint", RequestPlan.EDIT_HINT)
@@ -160,6 +146,7 @@ internal class DayChatReplay(
                     val description = buildList {
                         turn.text?.let(::add)
                         addAll(turn.photoProductContext())
+                        if (turn.role == "user") com.piyushdoorwar.ahaarly.core.chat.ChangeReply.blockText(turn.api_content)?.let(::add)
                         if (files.any { it.isFile }) add("[photo attached in earlier turn]")
                         val gone = files.count { !it.isFile }
                         repeat(gone) {

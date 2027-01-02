@@ -15,6 +15,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import com.piyushdoorwar.ahaarly.core.chat.ChangeReply
 import java.io.File
 import kotlinx.coroutines.flow.first
 
@@ -24,8 +25,12 @@ internal const val REPLACE_DRAFT_TITLE = "Replace your draft?"
 internal val ChatDraft.holdsSomething: Boolean get() = text.isNotBlank() || allPhotos.isNotEmpty()
 
 /** FU-07: a sent message as a new draft; FR-07: [unanswered] is the message it replaces once it is sent. */
-internal fun editedDraft(text: String?, photos: List<File>, unanswered: String?): ChatDraft =
-    ChatDraft(text = text.orEmpty(), photos = photos, replaces = unanswered)
+internal fun editedDraft(text: String?, photos: List<File>, unanswered: String?, change: ChangeReply? = null): ChatDraft =
+    ChatDraft(text = text.orEmpty(), photos = photos, replaces = unanswered, change = change)
+
+/** FU-12: an unsent draft from before the strip, which held the entry IDs in its text. */
+internal fun ChatDraft.withoutTypedReference(): ChatDraft = if (change != null) this
+    else ChangeReply.legacy(text)?.let { copy(text = it.words, change = it.change) } ?: this
 
 /** FR-07: a composer I emptied is no longer the correction of an older message. */
 internal fun ChatDraft.keepingReplaced(): ChatDraft = if (replaces != null && !holdsSomething) copy(replaces = null) else this

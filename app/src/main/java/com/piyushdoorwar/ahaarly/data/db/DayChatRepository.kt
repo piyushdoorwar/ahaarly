@@ -12,6 +12,7 @@ import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
+import com.piyushdoorwar.ahaarly.core.chat.ChangeReply
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.MealPlanning
 import com.piyushdoorwar.ahaarly.core.chat.WeekDigest
@@ -423,7 +424,7 @@ class DayChatRepository internal constructor(
     internal suspend fun startTurn(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
         id: String = RecordIds.new(), plannedMeal: PlanMealLink? = null, nudge: Boolean = false,
-        labelReads: List<PhotoLabelRead?> = emptyList(),
+        labelReads: List<PhotoLabelRead?> = emptyList(), change: ChangeReply? = null,
     ): String {
         DayLabelRouting.identityIssue(labelReads)?.let {
             throw com.piyushdoorwar.ahaarly.core.chat.SkillRejected(listOf(it))
@@ -457,7 +458,13 @@ class DayChatRepository internal constructor(
                     .discardedContext(chat, setOf(day.toString(), day.plusDays(1).toString()))
                     .map(RequestPlan::text)
                 val labelContext = if (labelReads.size == staged.size) DayLabelRouting.blocks(labelReads) else emptyList()
-                val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + planState +
+                // FU-09: the entries as logged now; my own words stay in their own block.
+                val attached = change?.let {
+                    val rows = dao.attachedEntries(it.ids)
+                    if (rows.isEmpty()) throw AttachedEntriesGone()
+                    listOf(ChangeReply.block(ChangeReply.title(rows.map(FoodEntry::name)), attachedItems(rows, db.drinkDao())))
+                }.orEmpty()
+                val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + planState + attached +
                     RequestPlan.userText(day, now, text) + labelContext)
                 insertMine(
                     ChatMessage(
@@ -549,7 +556,7 @@ class DayChatRepository internal constructor(
         var error = "local_failure"
         try {
             val failure = runTurn(learning)
-            error = if (failure == ReplyFailure.AMBIGUOUS_PRODUCT) "local_failure" else failure.orEmpty()
+            error = if (failure in setOf(ReplyFailure.AMBIGUOUS_PRODUCT, ReplyFailure.ENTRY_GONE)) "local_failure" else failure.orEmpty()
             result = when (failure) {
                 null -> if (learning.committedProposalId != null) "proposal_ready" else "reply_ready"
                 ReplyFailure.CORRECTION_LIMIT, ReplyFailure.LOOKUP_LIMIT -> "invalid"
@@ -576,7 +583,17 @@ class DayChatRepository internal constructor(
         preflightReads: List<PhotoLabelRead?>?, preflightDecoded: List<Set<String>?>?,
     ): String? {
         val messages = dao.messages(chat)
-        val unresolved = messages.firstOrNull { it.id == turnId && it.awaiting_reply } ?: return null
+        val stored = messages.firstOrNull { it.id == turnId && it.awaiting_reply } ?: return null
+        // FU-11: a retry sends the attached entries as they are logged now.
+        val unresolved = stored.sentChange()?.let { sent ->
+            val rows = dao.attachedEntries(sent.ids)
+            if (rows.isEmpty()) return ReplyFailure.ENTRY_GONE
+            val blocks = ChangeReply.replaceBlock(Json.decodeFromString(stored.api_content), attachedItems(rows, db.drinkDao())).toString()
+            if (blocks == stored.api_content) stored else {
+                check(dao.updatePendingContent(turnId, chat, blocks) == 1)
+                stored.copy(api_content = blocks)
+            }
+        } ?: stored
         learning?.photoCount = unresolved.imagePaths().size
         if (unresolved.reply_failure == ReplyFailure.AMBIGUOUS_PRODUCT) return ReplyFailure.AMBIGUOUS_PRODUCT
         val mealRequest = dao.actionsForMessage(turnId).firstOrNull { it.type == PLAN_MEAL_REQUEST }
@@ -1073,10 +1090,16 @@ class DayChatRepository internal constructor(
             } else ChatActionRow("${WebSearch.ACTION}:$assistantId", assistantId, WebSearch.ACTION,
                 Json.encodeToString(WebSearchCard(query)))
         }
-        val action = search ?: requested?.let { actions.resolve(it, history, assistantId, day, library, history.savedFoodEvidence()) }
+        val targets = AttachedTargets.of(history)
+        val action = search ?: requested?.let { actions.resolve(it, history, assistantId, day, library, history.savedFoodEvidence(), targets) }
         if (action?.type == "unresolved") {
             errors += "${RequestPlan.APP_ACTION_TOOL}: " + (Json.decodeFromString<ActionDetails>(action.payload).text
                 ?: "no matching item for this request; ask the user which item, date or meal")
+        }
+        // SK-70: before any row is resolved, so the one reason Claude gets is the one that matters.
+        val proposedDrinks = runCatching { proposalInputs.flatMap(ProposalParser::drinks) }.getOrDefault(emptyList())
+        attachedTargetIssue(targets, items, proposedDrinks)?.takeIf { errors.isEmpty() }?.let { issue ->
+            return TurnOutcome(assistantId, emptyList(), emptyList(), null, listOf(issue.readable()), null, listOf(issue))
         }
         val replacing = errors.isEmpty() && proposalInputs.any(ProposalParser::replacesOpenProposal)
         val superseded = if (replacing) latestOpenProposal(history) else null
@@ -1117,7 +1140,7 @@ class DayChatRepository internal constructor(
             val estimated = item.myFoodId == null && row == null
             if (labelValues != null && estimated) filled = filled.withLabelValues(labelValues)
             val resolvedEntry = if (item.replacesEntryId == null) filled.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
-                else resolveEdit(filled, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
+                else resolveEdit(filled, index, assistantId, day, sentAt, library, history, usedTargets, targets.chosen, onMissingEquivalent)
             // AW-05: the photo's own text counts only for the one product it can be assigned to.
             val catalogFood = row
             var entry = resolvedEntry.first?.let { found ->
@@ -1228,7 +1251,7 @@ class DayChatRepository internal constructor(
 
     private suspend fun resolveEdit(
         item: EstimatedFood, index: Int, messageId: String, today: LocalDate, sentAt: ZonedDateTime,
-        library: List<FoodReference>, history: List<ChatMessage>, used: MutableSet<String>,
+        library: List<FoodReference>, history: List<ChatMessage>, used: MutableSet<String>, attached: Set<String>,
         onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
     ): Pair<FoodEntry?, String?> {
         val id = requireNotNull(item.replacesEntryId)
@@ -1253,7 +1276,7 @@ class DayChatRepository internal constructor(
         }
         val correction = if (choseTarget) history.dropLast(1).lastOrNull(ChatMessage::isSentByMe)?.text.orEmpty()
             else userText
-        if (similar.size > 1 && !choseTarget && id !in userText && !uniquelyRecent &&
+        if (similar.size > 1 && !choseTarget && id !in attached && id !in userText && !uniquelyRecent &&
             !(original.meal_type in userText.lowercase() && similar.count { it.meal_type == original.meal_type } == 1) &&
             time.withSecond(0).withNano(0).toString() !in userText) {
             return null to "$field: ambiguous; ask which entry with ask_choice. Candidates: ${choices(similar)}"

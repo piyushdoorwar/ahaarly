@@ -97,7 +97,8 @@ internal fun composerTextEditable(busy: Boolean, replyRunning: Boolean, sendPend
 
 /** LK-27: the Send gate supplies an actionable explanation only for a visible Send control.
  * An empty draft is normal; its internal eligibility reason must not appear as helper text. */
-internal fun composerSendReason(enabled: Boolean, listening: Boolean, hasContent: Boolean): String? = when {
+internal fun composerSendReason(enabled: Boolean, listening: Boolean, hasContent: Boolean, gone: String? = null): String? = when {
+    gone != null -> gone
     !enabled -> "Wait for the current action to finish."
     listening -> "Finish or cancel dictation to send."
     !hasContent -> "Type a message or attach a photo."
@@ -113,6 +114,9 @@ internal fun attachmentCapacity(count: Int, hasBarcode: Boolean, enabled: Boolea
         "Maximum ${PhotoPolicy.MAX_ATTACHMENTS} photos per message. Remove a photo to add another." else null
     return AttachmentCapacity(reason, enabled && reason == null, enabled && (reason == null || hasBarcode || hasWater))
 }
+
+/** FU-08: the empty composer's hint while an entry is attached. */
+internal const val CHANGE_HINT = "What should change?"
 
 internal const val ATTACHMENT_CREDIT_NOTE = "Photos and descriptions use AI credits. Saved and manual foods are free."
 
@@ -131,6 +135,7 @@ fun ChatComposer(
     creditBalance: Long? = null,
     onViewCredits: (() -> Unit)? = null,
     textEditable: Boolean = enabled,
+    change: ComposerChange? = null,
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
     val attachmentOpener = remember(draftId) { FocusRequester() }
@@ -144,7 +149,7 @@ fun ChatComposer(
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.allPhotos.size
     val capacity = attachmentCapacity(draft.allPhotos.size, onBarcode != null, enabled, onAddWater != null)
     val hasContent = draft.text.isNotBlank() || draft.photos.isNotEmpty()
-    val sendReason = composerSendReason(enabled, dictation.listening, hasContent)
+    val sendReason = composerSendReason(enabled, dictation.listening, hasContent, change?.gone)
     val canSend = sendReason == null
     val control = composerControl(hasContent, canStopReply)
     val single = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -170,6 +175,16 @@ fun ChatComposer(
         border = BorderStroke(1.dp, if (focused) colors.accent else colors.border),
     ) {
         Column(Modifier.padding(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.xs)) {
+            // FU-08, FU-10: what this message changes, by name, and why it cannot go once that left the log.
+            change?.let { attached ->
+                ComposerChangeStrip(attached.title, enabled || textEditable, vm::removeChange,
+                    Modifier.padding(start = AhaarlySpacing.s, end = AhaarlySpacing.s, top = AhaarlySpacing.s))
+                attached.gone?.let {
+                    Text(it, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m).padding(top = AhaarlySpacing.s)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                        color = colors.warning, style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (draft.photos.isNotEmpty()) {
                 FlowRow(
                     Modifier.fillMaxWidth().padding(start = AhaarlySpacing.s, end = AhaarlySpacing.s, top = AhaarlySpacing.s),
@@ -200,7 +215,7 @@ fun ChatComposer(
             }
             DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m))
             // Empty drafts use the mic; an active reply uses Stop. Neither needs a Send warning.
-            if (control == ComposerControl.SEND && sendReason != null) {
+            if (control == ComposerControl.SEND && sendReason != null && change?.gone == null) {
                 Text(sendReason, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m),
                     color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
@@ -236,7 +251,7 @@ fun ChatComposer(
                     decorationBox = { edit ->
                         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.m)) {
                             if (draft.text.isEmpty()) {
-                                Text("Message Ahaarly", color = colors.muted, style = MaterialTheme.typography.bodyLarge)
+                                Text(if (change == null) "Message Ahaarly" else CHANGE_HINT, color = colors.muted, style = MaterialTheme.typography.bodyLarge)
                             }
                             edit()
                         }

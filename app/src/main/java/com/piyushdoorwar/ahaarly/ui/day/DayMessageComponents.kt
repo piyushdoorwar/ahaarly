@@ -45,11 +45,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.core.chat.ChangeReply
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.ReplyPatience
 import com.piyushdoorwar.ahaarly.core.credits.CreditsRing
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
+import com.piyushdoorwar.ahaarly.data.db.ownWords
+import com.piyushdoorwar.ahaarly.data.db.shownChange
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
@@ -244,13 +247,17 @@ internal fun MessageBubble(
     val thumbnails = remember(message.id) { mutableMapOf<File, androidx.compose.ui.geometry.Rect>() }
     viewing?.let { PhotoViewer(available, it, thumbnails[available.getOrNull(it)], onDeletePhoto) { viewing = null } }
     if (message.role == "user") {
+        // FU-09, FU-12: what the message changes, and my own words without any entry reference.
+        val change = remember(message.text, message.api_content) { message.shownChange() }
+        val words = remember(message.text, message.api_content) { message.ownWords() }
         // LK-66: a sent message enters from just below, with its photos, as the composer clears.
-        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth().turnEnter(entering), Alignment.End, showTime = showTime,
+        MessageWithActions(message.created_at, words, Modifier.fillMaxWidth().turnEnter(entering), Alignment.End, showTime = showTime,
             // A photo-only message whose photos are gone has nothing left to edit.
-            onEdit = onEdit.takeIf { !message.text.isNullOrBlank() || available.isNotEmpty() }) {
+            onEdit = onEdit.takeIf { !words.isNullOrBlank() || available.isNotEmpty() || change != null }) {
             Box(Modifier.fillMaxWidth(0.85f), contentAlignment = Alignment.CenterEnd) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink) {
                     Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                        change?.let { SentChangeLine(it.title) }
                         photos.chunked(2).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                                 pair.forEach { file ->
@@ -268,7 +275,7 @@ internal fun MessageBubble(
                                 }
                             }
                         }
-                        message.text?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                        words?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
                     }
                 }
             }
@@ -311,6 +318,7 @@ internal fun FailedReply(
     onEdit: () -> Unit,
     detail: String? = null,
     stoppedText: String? = null,
+    change: com.piyushdoorwar.ahaarly.core.chat.SentChange? = null,
 ) {
     var confirmDiscard by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
@@ -320,7 +328,8 @@ internal fun FailedReply(
             Text("Stopped", style = MaterialTheme.typography.labelMedium, color = LocalAhaarlyColors.current.muted)
             partial?.let { Text(it, color = LocalAhaarlyColors.current.muted) }
         }
-        if (reason != ReplyFailure.STOPPED) ActivityStatusLine(ReplyFailure.message(reason), ActivityStatus.FAILED,
+        if (reason != ReplyFailure.STOPPED) ActivityStatusLine(
+            if (reason == ReplyFailure.ENTRY_GONE) ChangeReply.goneOnRetry(change) else ReplyFailure.message(reason), ActivityStatus.FAILED,
             style = MaterialTheme.typography.bodyMedium, live = true)
         // CL-12: shown until the app restarts, never stored.
         detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }

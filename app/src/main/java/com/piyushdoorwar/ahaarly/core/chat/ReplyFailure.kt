@@ -13,7 +13,10 @@ object ReplyFailure {
 
     const val AMBIGUOUS_PRODUCT = "ambiguous_product"
 
-    fun canRetry(reason: String?) = reason !in setOf(PLAN_MEAL_OBSOLETE, AMBIGUOUS_PRODUCT)
+    /** FU-11: every entry attached to the message has left the log. */
+    const val ENTRY_GONE = "entry_gone"
+
+    fun canRetry(reason: String?) = reason !in setOf(PLAN_MEAL_OBSOLETE, AMBIGUOUS_PRODUCT, ENTRY_GONE)
 
     fun needsCredits(reason: String?) = reason == ClaudeErrorReason.INSUFFICIENT_CREDITS
 
@@ -54,6 +57,7 @@ object ReplyFailure {
         LOOKUP_LIMIT -> "Claude kept looking things up. Try again."
         CORRECTION_LIMIT -> "Claude couldn't complete that request. Try again."
         AMBIGUOUS_PRODUCT -> "The photos may describe different products or conflicting labels. Discard this request and send photos of one product at a time."
+        ENTRY_GONE -> ChangeReply.goneOnRetry(null)
         PLAN_MEAL_OBSOLETE -> "This planned meal is no longer available to log. Discard this request or log what you ate in a new message."
         else -> "Couldn't complete the reply. Try again."
     }
