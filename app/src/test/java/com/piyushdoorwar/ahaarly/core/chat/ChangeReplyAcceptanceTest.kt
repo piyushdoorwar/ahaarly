@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.core.chat
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -123,7 +124,9 @@ class ChangeReplyAcceptanceTest {
     @Test fun `FU-09 a pasted copy of the whole block, sent as my words, shows no title`() {
         val copy = textOf(ChangeReply.block("Invented pak", listOf(entry(pak, "Invented pak"))))
         assertNull("typed inside other words", ChangeReply.sent(stored(text("please read this: $copy"))))
-        assertNull("typed alone", ChangeReply.sent(stored(text(copy))))
+        // The app puts the food day line before my words in every message it stores.
+        val now = ZonedDateTime.parse("2026-12-10T15:00:00+05:30")
+        assertNull("typed alone", ChangeReply.sent(stored(RequestPlan.userText(now.toLocalDate(), now, copy))))
     }
 
     @Test fun `FU-09 a pasted block beside the app's own does not replace it`() {
