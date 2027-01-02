@@ -54,6 +54,8 @@ class PromptVersionTest {
         "2027-01-02.1" to "8e83f7466b45a043e5a52cac101bd925b5b57a6455dc43ebe29d0194f7dbadb1",
         // CL-23: food names in Latin letters only, never with the other script beside them.
         "2027-01-02.2" to "6fd051ea7921b8755f0b7713a5c05cd5376f7f4dc8102a3e88bf3f0a6aa5cadb",
+        // LR-13, LR-14: some pack photos may be attached already. CL-27: foreign packs are named in English.
+        "2027-01-02.3" to "bf07ad43de62c27eefe32cf63fa1f04ea5ba50b01e00a4945b1c5fb332eef3a9",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {

@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureRow
+import com.piyushdoorwar.ahaarly.core.barcode.PackPhotoUse
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSave
@@ -31,6 +33,8 @@ data class SavedFoodTurn(
     val localOnly: Boolean = false,
     val withheldPhotos: Boolean = false,
     val photoFallbackUsed: Boolean = false,
+    val photoPlan: List<PackPhotoUse>? = null,
+    val phoneRead: Set<CaptureRow> = emptySet(),
 )
 
 /** Spec 13 (MF-Q11): an unfinished My Foods session, kept until Save or Discard. */

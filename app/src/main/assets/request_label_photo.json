@@ -1,6 +1,6 @@
 {
   "name": "request_label_photo",
-  "description": "When the app says OCR text is supplied instead of a staged label photograph, request that original photo only if the text is insufficient to read the missing facts. Never call this after the photograph has been supplied or when no withheld photo exists.",
+  "description": "The app's photo labels say which photos are attached and which are supplied only as OCR text. Request the photos that are not attached, once, only if the attached photos and the text are insufficient to read the missing facts. An attached photo can't be requested. Never call this when every photo is attached or after the photos have been supplied.",
   "strict": true,
   "input_schema": {
     "type": "object",

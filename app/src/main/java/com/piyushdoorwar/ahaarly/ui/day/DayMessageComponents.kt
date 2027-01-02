@@ -298,7 +298,7 @@ internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit, onSendWitho
             StatusToReply(streaming) { reply ->
                 if (reply) StreamingReply(readableMarkdown(action.replyText))
                 else ActivityStatusLine(action.status ?: ReplyPatience.waitingText(action.slow), ActivityStatus.RUNNING,
-                    style = MaterialTheme.typography.bodyMedium, live = true)
+                    style = MaterialTheme.typography.bodyMedium, live = true, indicator = action.capture == null)
             }
         } else {
             action.labelHint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.body) }

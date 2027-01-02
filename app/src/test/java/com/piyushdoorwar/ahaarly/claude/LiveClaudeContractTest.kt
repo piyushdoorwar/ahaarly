@@ -572,6 +572,43 @@ class LiveClaudeContractTest {
         }
     }
 
+    /** CL-27: invented labels with no English on them, read from the picture alone. */
+    @Test fun `CL-27 Thai and Vietnamese packs are drafted in English from the printed numbers`() {
+        val key = live()
+        fun picture(lines: List<String>): String {
+            val image = java.awt.image.BufferedImage(900, 900, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            val font = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().allFonts
+                .firstOrNull { it.canDisplayUpTo(lines.joinToString("")) == -1 }
+            assumeTrue("No installed font can draw this label", font != null)
+            image.createGraphics().apply {
+                color = java.awt.Color.WHITE; fillRect(0, 0, 900, 900)
+                color = java.awt.Color.BLACK; this.font = font!!.deriveFont(36f)
+                lines.forEachIndexed { i, line -> drawString(line, 40, 80 + i * 70) }
+            }.dispose()
+            val bytes = java.io.ByteArrayOutputStream()
+            check(javax.imageio.ImageIO.write(image, "png", bytes))
+            return java.util.Base64.getEncoder().encodeToString(bytes.toByteArray())
+        }
+        fun draft(name: String, lines: List<String>): com.piyushdoorwar.ahaarly.core.model.MyFood {
+            val message = JsonObjectMessage("""{"role":"user","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"${picture(lines)}"}}]}""")
+            val reply = accepted("CL-27 $name") { service.foodReply(key, routes.getValue("photo"), listOf(message), onText = {}) }
+            val calls = reply.blocks.map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.content == "tool_use" }
+            return requireNotNull(com.piyushdoorwar.ahaarly.core.chat.ChatPayload.editorReply(calls, allowIncompleteCapture = true))
+        }
+        val thai = draft("Thai", listOf("ขนมข้าวเกรียบมะพร้าว", "ตรา สมมติ", "ปริมาณสุทธิ 60 กรัม", "ข้อมูลโภชนาการ", "หนึ่งหน่วยบริโภค 30 กรัม",
+            "พลังงาน 150 กิโลแคลอรี", "โปรตีน 2 กรัม", "คาร์โบไฮเดรต 20 กรัม", "ไขมัน 7 กรัม"))
+        val vietnamese = draft("Vietnamese", listOf("Bánh quy dừa", "Nhãn hiệu: Giả Định", "Khối lượng tịnh: 200 g", "Giá trị dinh dưỡng trong 100 g",
+            "Năng lượng 480 kcal", "Chất đạm 6,5 g", "Carbohydrat 64,5 g", "Chất béo 21,5 g"))
+        for (food in listOf(thai, vietnamese)) {
+            val name = food.name.orEmpty()
+            assertTrue(name, name.contains("coconut", ignoreCase = true) && name.all { it.code < 128 })
+        }
+        assertEquals(150.0, thai.scale(30.0, "g")!!.getValue("kcal"), 0.5)
+        assertEquals(480.0, vietnamese.scale(100.0, "g")!!.getValue("kcal"), 0.5)
+        assertEquals(6.5, vietnamese.scale(100.0, "g")!!.getValue("protein_g"), 0.01)
+        assertEquals("Giả Định", java.text.Normalizer.normalize(vietnamese.brand.orEmpty(), java.text.Normalizer.Form.NFC))
+    }
+
     @Test fun `CL-25 an ordinary answer is short, asks at most one question and has no emoji`() {
         val (_, words) = careTurn("CL-25 answer", "Is dal a good source of protein?")
         // About 120 words is the requirement; the margin keeps a slightly longer answer from stopping a release.

@@ -85,13 +85,15 @@ internal fun ActivityStatusLine(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodySmall,
     live: Boolean = false,
+    /** LR-18: false while the checklist's own rows show the progress. */
+    indicator: Boolean = true,
 ) {
     val colors = LocalAhaarlyColors.current
     val tint = if (status == ActivityStatus.FAILED) colors.warning else colors.muted
     // LK-84: a status that appears or changes on its own is read once, politely.
     Row(if (live) modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite } else modifier,
         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-        StateIcon(status, Modifier.size(16.dp)) { state ->
+        if (indicator) StateIcon(status, Modifier.size(16.dp)) { state ->
             val glyphTint = if (state == ActivityStatus.FAILED) colors.warning else colors.muted
             if (state == ActivityStatus.RUNNING) ActivityProgress(Modifier.size(16.dp), glyphTint)
             else Icon(painterResource(state.icon), null, Modifier.size(16.dp), tint = glyphTint)

@@ -13,6 +13,9 @@ object IngredientText {
         """\b(?:may\s+(?:also\s+)?contain|contains|allergen|allergy|traces\s+of|facility|shared\s+equipment|not\s+suitable|free\s+from)\b""",
         RegexOption.IGNORE_CASE)
 
+    /** LR-11: a photo with this heading and no nutrition table is an ingredients photo. */
+    fun hasHeading(text: String): Boolean = HEADING.containsMatchIn(text)
+
     /** Joins a wrapped line to the next one; a finished sentence starts a new line. */
     private fun unwrap(lines: List<String>): String = lines.fold("") { text, line ->
         when {

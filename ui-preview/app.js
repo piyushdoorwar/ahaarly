@@ -560,6 +560,23 @@ function block(d) {
       else if (d.live) status.setAttribute("aria-live", "polite");
       return status;
     }
+    case "captureChecklist": {
+      const list = el("ul", "capture-checklist");
+      let order = 0;
+      for (const row of d.rows) {
+        const isNew = row.state === "found" && d.before?.some(old => old.row === row.row && old.state !== "found");
+        const item = add(el("li", "is-" + row.state + (isNew ? " is-new" : "")), [
+          labelIcon("status-" + { found: "done", looking: "running", missing: "waiting" }[row.state]), el("span", "t bodySmall", row.label)]);
+        if (isNew) item.style.setProperty("--order", order++);
+        item.setAttribute("aria-label", row.label + ", " + row.state);
+        list.append(item);
+      }
+      const news = d.before ? V.captureNews(d.before, d.rows) : "";
+      if (!news) return list;
+      const live = el("p", "sr-only", news);
+      live.setAttribute("aria-live", "polite");
+      return add(el("div"), [list, live]);
+    }
     case "termsReason": {
       const line = block({ type: "status", text: d.text || "Tick the box to continue.", state: d.state, live: Boolean(d.text) });
       if (!d.text) { line.style.visibility = "hidden"; line.setAttribute("aria-hidden", "true"); }
@@ -2168,8 +2185,42 @@ function reply(chat, message) {
   }, chat);
   ui.busy.message = message;
 }
+// LR-14, LR-18: an invented pack read in steps, with the second look for its name.
+function captureFood(message) {
+  const busy = ui.busy = { operation: "chat", scope: ui.foodMessages, message };
+  const offline = ui.mode === "offline";
+  const show = step => {
+    const before = V.captureRows({ ...ui.draft, ...busy.capture.food }, busy.capture);
+    busy.capture = { ...step, phone: [...new Set([...(message.phoneRead || []), ...step.phone])], before };
+    message.phoneRead = busy.capture.phone;
+    draw();
+    scrollToLatest();
+  };
+  busy.capture = { phone: message.phoneRead || [], phoneDone: false };
+  delete message.failure;
+  const finish = () => {
+    delete ui.busy;
+    if (offline) message.failure = "network";
+    else {
+      delete message.phoneRead;
+      ui.draft = { ...V.product, ...ui.draft, name: "Invented oat crackers", brand: "Invented Foods", size: "200 g", source: "label_photo", code: "4006381333931" };
+      finishReply(ui.foodMessages, message, { text: "I prepared a saved food draft. Review the reference portion and nutrient values." });
+      addUsage("My Foods");
+    }
+    persist();
+    draw();
+    scrollToLatest();
+  };
+  const steps = offline ? V.captureSteps.slice(0, 2) : V.captureSteps;
+  const next = index => { serviceTimer = setTimeout(() => {
+    if (ui.busy !== busy) return;
+    if (index === steps.length) finish(); else { show(steps[index]); next(index + 1); }
+  }, ui.mode === "slow-response" ? 2000 : 900); };
+  next(0);
+}
 function replyFood(message) {
   if (!V.hasUsableCredits(ui)) { message.failure = "no_credits"; return; }
+  if (message.photos?.includes(V.labelSample) && !ui.sourceFood) { captureFood(message); return; }
   simulate("chat", (online, mode) => {
     delete message.stoppedText;
     if (!online) { message.failure = "network"; return; }

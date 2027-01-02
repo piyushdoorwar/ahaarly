@@ -14,7 +14,7 @@ class DayLabelRoutingTest {
     private fun message(blocks: List<JsonObject>, paths: List<String> = listOf("label.jpg", "meal.jpg")) =
         ChatMessage("turn", "2026-12-12", "user", "log food", image_paths = Json.encodeToString(paths),
             api_content = JsonArray(blocks).toString(), created_at = 1)
-    private val labelText = "Per 100 g\nEnergy 100 kcal\nProtein 5 g\nFat 4 g"
+    private val labelText = "Per 100 g\nPer serving\nEnergy 100 kcal\nProtein 5 g\nCarbohydrate 11 g\nFat 4 g"
     private val label = PhotoLabelRead(emptySet(), labelText, LabelRules.read(labelText))
     private val meal = PhotoLabelRead(emptySet(), "Meal", LabelRules.read("Meal"))
     private fun request(input: String) = Json.decodeFromString<JsonObject>(

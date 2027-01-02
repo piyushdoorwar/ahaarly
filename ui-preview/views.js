@@ -44,6 +44,9 @@ const Ahaarly = (() => {
       line.action && button(line.action, ["shareSavedFood", food.id], "text"));
   };
   const statusLine = (text, state) => node("status", { text, state });
+  // LR-18: one status line; its indicator is off while the rows show theirs.
+  const captureStatusLine = (work, slow) => t(!work.phoneDone ? "Reading your photos…" : work.secondLook ? "Reading the original label…"
+    : slow ? "Still working. This can take a little longer." : "Working on your request…", "bodyMedium", "muted");
   const mealIcon = meal => ({
     Breakfast: "meal-breakfast", Lunch: "meal-lunch", Dinner: "meal-dinner", Snack: "meal-snack"
   })[meal] || "meal-unknown";
@@ -1777,14 +1780,18 @@ const Ahaarly = (() => {
       }
       case "foodChat": {
         const busy = ui.busy?.scope === ui.foodMessages;
+        const captureWork = busy && ui.busy.capture;
+        const failedCapture = !busy && ui.foodMessages.find(m => m.unanswered && m.phoneRead);
         return screen(ui.data.seeding ? "Add catalog product" : ui.data.id ? "Update food" : "Add food", [
           ui.foodMessages.length ? ui.foodMessages.map((m, i) => chatTurn(m, i, ui.foodMessages[i - 1]?.date, s, busy, true, ui.busy?.message))
             : t("Share a label, food photo, or nutrition details.", "bodyMedium", "muted"),
           ui.data.catalogBarcode && !ui.data.catalogPhotoReady &&
             t("Photograph the back of the pack so the nutrition table and barcode are visible.", "bodyMedium", "muted"),
-          ui.draft && col(t(ui.draft.name || "New food", "large"), insightAccess(sx,ui.draft,captureOrigin(ui.draft,{saved:!!ui.data.id})), facts(ui.draft), foodChanges(s.foods, ui.draft),
+          ui.draft && !captureWork && col(t(ui.draft.name || "New food", "large"), insightAccess(sx,ui.draft,captureOrigin(ui.draft,{saved:!!ui.data.id})), facts(ui.draft), foodChanges(s.foods, ui.draft),
             button("Review draft", busy ? null : open("foodEditor", { draft: true }), "primary", true)),
-          chatStatus(busy, ui.error, (ui.composer || "").trim(), ui.busy?.slow)
+          captureWork && node("captureChecklist", { rows: D.captureRows({ ...ui.draft, ...captureWork.food }, captureWork), before: captureWork.before }),
+          failedCapture && node("captureChecklist", { rows: D.captureRows(ui.draft, null, failedCapture.phoneRead) }),
+          captureWork ? captureStatusLine(captureWork, ui.busy?.slow) : chatStatus(busy, ui.error, (ui.composer || "").trim(), ui.busy?.slow)
         ], { back, footer: [...offlineLine(ui), compose(ui, true, busy)] });
       }
       case "settings": return screen("Settings", [

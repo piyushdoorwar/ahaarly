@@ -109,6 +109,25 @@ internal object CatalogCapturePolicy {
         }
     }
 
+    /**
+     * LR-14: the draft after the second look. A value read from the photo replaces the first one; a field
+     * the second reply left empty keeps the first. Nutrients are kept only on a basis both drafts share.
+     */
+    fun secondLook(first: MyFood, second: MyFood): MyFood {
+        val kept = second.copy(name = second.name?.ifBlank { null } ?: first.name,
+            brand = second.brand?.ifBlank { null } ?: first.brand, size = second.size?.ifBlank { null } ?: first.size,
+            aliases = (second.aliases + first.aliases).distinct(), ingredients = second.ingredients ?: first.ingredients)
+        if (first.nutrients.isEmpty()) return kept
+        if (second.nutrients.isEmpty()) return kept.copy(portion = first.portion, unit = first.unit,
+            equivalent_amount = first.equivalent_amount, equivalent_unit = first.equivalent_unit,
+            nutrients = first.nutrients, source = first.source, sourceUrl = first.sourceUrl)
+        val portion = second.portion ?: return kept
+        val unit = second.unit ?: return kept
+        val earlier = first.scale(portion, unit)
+            ?: second.equivalent_amount?.let { amount -> second.equivalent_unit?.let { first.scale(amount, it) } } ?: return kept
+        return kept.copy(nutrients = earlier + second.nutrients)
+    }
+
     /** Recheck is a local review. Only a new capture with independently read label nutrition may seed. */
     fun seedReady(food: MyFood, expected: String?, reader: String?, userFacts: Set<String>): Boolean =
         expected != null && canonicalBarcode(expected) == expected && food.barcode == expected &&

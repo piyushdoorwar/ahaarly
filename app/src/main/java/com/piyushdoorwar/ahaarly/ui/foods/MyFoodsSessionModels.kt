@@ -3,6 +3,9 @@ package com.piyushdoorwar.ahaarly.ui.foods
 import com.piyushdoorwar.ahaarly.core.barcode.CaptureSource
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.barcode.LabelPhotoGate
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureRow
+import com.piyushdoorwar.ahaarly.core.barcode.PackPhotoLabels
+import com.piyushdoorwar.ahaarly.core.barcode.PackPhotoUse
 import com.piyushdoorwar.ahaarly.core.barcode.ScanFirstCapture
 import com.piyushdoorwar.ahaarly.core.model.LABEL_RECORD
 import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
@@ -42,8 +45,19 @@ data class FoodTurn(
     val localOnly: Boolean = false,
     val withheldPhotos: Boolean = false,
     val photoFallbackUsed: Boolean = false,
+    /** LR-12, LR-16: the choice per photo; null for a turn saved before it, which keeps all or none. */
+    val photoPlan: List<PackPhotoUse>? = null,
+    /** LR-18: what the phone read from these photos; it stays checked when the request fails. */
+    val phoneRead: Set<CaptureRow> = emptySet(),
 ) {
-    internal fun apiPhotos(): List<File> = LabelPhotoGate(withheldPhotos, photoFallbackUsed).apiPhotos(photos)
+    private val attachedNames: Set<String>? get() = photoPlan?.filter { it.attached }?.mapTo(mutableSetOf()) { it.name }
+
+    internal fun apiPhotos(): List<File> = attachedNames?.let { names -> photos.filter { it.name in names } }
+        ?: LabelPhotoGate(withheldPhotos, photoFallbackUsed).apiPhotos(photos)
+
+    /** LR-08, LR-14: the photos that can still be released, as long as their files exist. */
+    internal fun textOnlyPhotos(): List<File> = (attachedNames?.let { names -> photos.filterNot { it.name in names } }
+        ?: if (withheldPhotos) photos else emptyList()).filter(File::isFile)
 }
 
 data class FoodSession(
@@ -67,7 +81,7 @@ data class FoodSession(
 ) {
     internal val captureMode: Boolean
         get() = loggedSeed == null &&
-            (catalogBarcode != null || labelReader != null || foodId == null && food.source == MyFoodSource.LABEL_PHOTO || turns.any { it.withheldPhotos })
+            (catalogBarcode != null || labelReader != null || foodId == null && food.source == MyFoodSource.LABEL_PHOTO || turns.any { it.withheldPhotos || it.photoPlan != null })
     internal val recheckCapture: Boolean get() = foodId != null && catalogBarcode != null && !seeding
 
     /** PK-12: restore the app-owned barcode even before the first draft is returned. */
@@ -101,7 +115,7 @@ internal fun LoggedFoodSeed.prompt(includeSource: Boolean = true): String = buil
 }
 
 /** MF-18: typed text and app routing instructions are not photo facts. */
-private val CONTROL_LINES = listOf("Food day: ", "App label OCR withheld", "App withheld", "App label photo fallback")
+private val CONTROL_LINES = listOf("Food day: ", "App label OCR withheld", "App withheld", "App label photo fallback", PackPhotoLabels.PREFIX)
 
 /** MF-18: one source chat turn that had photos, with the reply Claude gave to it. */
 internal data class ChatPhotoTurn(val blocks: JsonArray, val typed: String?, val reply: String?)

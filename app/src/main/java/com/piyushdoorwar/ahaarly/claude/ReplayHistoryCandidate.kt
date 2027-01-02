@@ -58,7 +58,7 @@ internal object ReplayHistoryCandidate {
                 (blocks[i] + blocks[i + 1]).any { block ->
                     val text = block.string("text").orEmpty()
                     // App-supplied provenance and outcome records are never optional prose.
-                    listOf("App label OCR", "App label photo fallback", "App label OCR withheld",
+                    listOf("App label OCR", "App label photo fallback", "App label OCR withheld", "App photo labels",
                         "tool_result", "entry_id", "proposal_resolution").any { marker ->
                         text.contains(marker, ignoreCase = true)
                     }

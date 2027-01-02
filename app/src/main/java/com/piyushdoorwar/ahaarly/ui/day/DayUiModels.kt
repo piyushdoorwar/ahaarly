@@ -95,6 +95,10 @@ data class ChatAction(
     val cardMessageId: String? = null,
     /** CF-22: an amount chip is being stored. The card itself shows the result, so the thread shows no status line. */
     val changingAmount: Boolean = false,
+    /** LR-14: the first reply is stored but not shown while its text-only photos are read. */
+    val secondLook: Boolean = false,
+    /** LR-18: set while a capture session's message is worked on; the checklist shows it. */
+    val capture: com.piyushdoorwar.ahaarly.core.barcode.CaptureWork? = null,
 ) {
     /** CF-24: the thread's own status line would repeat what that card says. Syncing afterwards is the thread's. */
     internal val shownOnCard: Boolean get() = cardMessageId != null && (savingLocally || error != null)

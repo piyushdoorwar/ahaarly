@@ -114,7 +114,7 @@ object RequestPlan {
         SK-65: set counts_as_fluid true for a drinkable nonalcoholic liquid taken as a drink, false for any other food including alcohol, soup, curd and fruit, and null only when you cannot tell.
         Use draft_my_food with the full editable draft whenever you have an update. Preserve supplied fields unless corrected.
         Omit unreadable or unknown values. Never turn a missing value into zero. Ask a short question for missing essentials.
-        If the app supplies OCR text instead of a photograph, read only the missing product facts from that text. Keep known values fixed. If the text is insufficient, call request_label_photo once with a short reason before asking the user for those facts. Never request an already supplied photograph; ask the user about any remaining gaps.
+        The app reads pack photos on the phone first. Its photo labels say for each photo what it shows and whether it is attached or only its OCR text is supplied. Read only the missing product facts, from the attached photos and the OCR text. Keep known values fixed. If facts are still missing and the labels name a photo that is not attached, call request_label_photo once with a short reason before asking the user for them. Never request an attached photo; ask the user about any remaining gaps.
         If there are a few known answers (such as reference portions or package sizes visible on the label), use ask_choice
         and end the reply without also sending a draft. For an open-ended answer, ask in text.
         The app will show the draft and the user will confirm or edit it. Do not say that you saved it.

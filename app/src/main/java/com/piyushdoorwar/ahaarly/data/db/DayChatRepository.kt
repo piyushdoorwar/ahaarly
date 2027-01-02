@@ -644,24 +644,26 @@ class DayChatRepository internal constructor(
             val previousLabels = DayLabelRouting.indices(pending)
             if (DayLabelRouting.identityIssue(files.map { reads[it] }, previousLabels,
                     files.map { decoded[it] }) != null) return ReplyFailure.AMBIGUOUS_PRODUCT
-            if (previousLabels.isEmpty()) {
-                val ocr = DayLabelRouting.blocks(files.map { reads[it] })
-                if (ocr.isNotEmpty()) {
-                    pending = DayLabelRouting.append(pending, ocr)
-                    check(dao.updatePendingContent(turnId, chat, pending.api_content) == 1)
-                }
+        }
+        // PK-04/05: reuse decoded barcodes from OCR; do not hold a transaction during I/O.
+        val resolved = if (files.isEmpty()) null else {
+            onStatus("Checking packaged food…")
+            PhotoProductLookup.resolve(files, unresolved.text.orEmpty(), scan = { file ->
+                decoded[file] ?: throw java.io.IOException("Barcode recognition unavailable")
+            }, saved = { code -> library.singleOrNull { it.food.barcode == code } }, catalog = lookupCatalogProduct)
+        }
+        // LR-15, LR-16: choose per photo once, and keep the choice with the message.
+        if (files.isNotEmpty() && !DayLabelRouting.decided(pending)) {
+            val labels = DayLabelRouting.blocks(files.map { reads[it] }, fixedNutrition = resolved?.food != null)
+            if (labels.isNotEmpty()) {
+                pending = DayLabelRouting.append(pending, labels)
+                check(dao.updatePendingContent(turnId, chat, pending.api_content) == 1)
             }
         }
         val active = pending.withToolResults(resultsFor(completed.lastOrNull()))
         val withheld = DayLabelRouting.withheld(active)
-        // PK-04/05: reuse decoded barcodes from OCR; do not hold a transaction during I/O.
-        val product = if (files.isEmpty()) null else {
-            onStatus("Checking packaged food…")
-            PhotoProductLookup.resolve(files, active.text.orEmpty(), scan = { file ->
-                decoded[file] ?: throw java.io.IOException("Barcode recognition unavailable")
-            }, saved = { code -> library.singleOrNull { it.food.barcode == code } }, catalog = lookupCatalogProduct)
-                ?.let { if (withheld.isEmpty()) it else it.copy(withholdPhotos = false) }
-        }
+        // A message with a table follows its own photo labels, which a product match must not contradict.
+        val product = resolved?.let { if (DayLabelRouting.decided(active)) it.copy(withholdPhotos = false) else it }
         val current = if (product == null) active else {
             val blocks = Json.decodeFromString<JsonArray>(active.api_content)
             val context = buildString {
@@ -759,7 +761,7 @@ class DayChatRepository internal constructor(
                 it.promptVersion = com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
             }
             val purpose = when {
-                releasedLabel -> "chat_label_image"
+                releasedLabel || sentPhotos.isNotEmpty() && DayLabelRouting.decided(waiting) -> "chat_label_image"
                 withheld.isNotEmpty() -> "chat_label_text"
                 else -> "chat"
             }
@@ -818,15 +820,16 @@ class DayChatRepository internal constructor(
             }
             val photoCall = calls.singleOrNull()?.takeIf { it.isTool(RequestPlan.LABEL_PHOTO_TOOL) }
             if (photoCall != null) {
-                val available = withheld.isNotEmpty() && withheld.all { photos.file(it).isFile }
+                // LR-16: a missing file does not keep back the ones that remain.
+                val available = withheld.any { photos.file(it).isFile }
                 if (DayLabelRouting.canRelease(waiting, labelRequested, photoCall, available)) {
-                    val attached = withContext(Dispatchers.IO) {
+                    val (remaining, attached) = withContext(Dispatchers.IO) {
                         photos.keepRetainedPhotos {
-                            withheld.map(photos::file).takeIf { it.all(File::isFile) }
-                                ?.map(::imageBlock)
+                            val remaining = withheld.filter { photos.file(it).isFile }
+                            remaining to remaining.map { imageBlock(photos.file(it)) }
                         }
                     }
-                    if (attached != null) {
+                    if (attached.isNotEmpty()) {
                         // Reserve before the next remote call. A cancelled/failed request never
                         // automatically releases the same photo again on explicit retry.
                         pending = DayLabelRouting.append(pending, listOf(RequestPlan.text(DayLabelRouting.ATTEMPTED)))
@@ -835,14 +838,15 @@ class DayChatRepository internal constructor(
                         releasedLabel = true
                         val results = JsonArray(SkillLimits.results(listOf(photoCall),
                             "Original label photographs attached. Read only missing facts.", false) +
-                            RequestPlan.text(DayLabelRouting.FALLBACK))
+                            RequestPlan.text(DayLabelRouting.FALLBACK) +
+                            RequestPlan.text(DayLabelRouting.released(waiting, remaining.toSet())))
                         extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", reply.blocks) }.toString())
                         extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", JsonArray(results + attached)) }.toString())
                         hidden += ChatMessage(RecordIds.new(), day.toString(), "assistant", null,
                             api_content = reply.blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat,
                             ai_model = reply.model, prompt_version = reply.promptVersion)
                         hidden += ChatMessage(RecordIds.new(), day.toString(), "user", null,
-                            image_paths = Json.encodeToString(withheld), api_content = results.toString(),
+                            image_paths = Json.encodeToString(remaining), api_content = results.toString(),
                             created_at = System.currentTimeMillis(), chat_id = chat)
                         route = ModelRouting.requestedLabel(route, photoRouting)
                         onStatus("Reading the original label…")

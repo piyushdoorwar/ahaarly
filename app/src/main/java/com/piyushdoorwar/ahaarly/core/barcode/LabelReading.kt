@@ -11,7 +11,15 @@ internal data class LabelReading(val isLabel: Boolean, val capture: ProductCaptu
     val accepted: Boolean get() = capture != null
 }
 
+/**
+ * LR-11: which of the four required nutrients a table's text shows, whether it names a basis, and whether
+ * clear values contradict each other. Columns and units may still be unclear.
+ */
+internal data class TableCoverage(val found: Set<String>, val basisFound: Boolean, val energyFails: Boolean)
+
 internal object LabelRules {
+    private val anyBasis = Regex("""\bper\s*100\s*(?:g|gm|grams?|ml)\b|\bper\s+(?:serving|portion|pack)\b|प्रति\s*100\s*(?:ग्राम|ग्रा|मिली|मि)""", RegexOption.IGNORE_CASE)
+    private val amounts = Regex("""([0-9]+(?:\.[0-9]+)?)\s*(kcal|kj|mg|mcg|g)?(?![a-z])""", RegexOption.IGNORE_CASE)
     private val basis = Regex("""\bper\s*100\s*(g|ml)\b""", RegexOption.IGNORE_CASE)
     private val servingColumn = Regex("""\bper\s+(?:serving|portion|pack)\b""", RegexOption.IGNORE_CASE)
     private val serving = Regex("""^serving size\s*[:\-]?\s*([0-9]+(?:\.[0-9]+)?\s*(?:g|ml))\s*$""", RegexOption.IGNORE_CASE)
@@ -54,24 +62,76 @@ internal object LabelRules {
             } ||
             captures.mapNotNull { it.packSize?.value?.let(::parsePackMeasure) }.distinct().size > 1
 
+    private fun lines(text: String): List<String> = text.lineSequence().map { line -> line.trim().map { ch ->
+        if (ch in '०'..'९') ('0'.code + ch.code - '०'.code).toChar() else ch
+    }.joinToString("") }.filter(String::isNotBlank).toList()
+
+    private fun named(line: String): Pair<String, String?>? = names.firstOrNull { (name, _) ->
+        line.startsWith(name, ignoreCase = true) && line.getOrNull(name.length)?.let { !it.isLetter() } == true
+    }
+
+    /** A printed amount in the catalog's unit, or null when the unit does not fit the nutrient. */
+    private fun amount(key: String, number: Double, printedUnit: String): Double? {
+        val unit = NutrientCatalog[key]?.unit?.symbol ?: return null
+        return when {
+            printedUnit == unit -> number
+            unit == "kcal" && printedUnit == "kj" -> number / 4.184
+            unit == "mg" && printedUnit == "g" -> number * 1000
+            unit == "g" && printedUnit == "mg" -> number / 1000
+            else -> null
+        }
+    }
+
+    private fun tolerates(energy: Double, estimated: Double) = abs(energy - estimated) <= maxOf(10.0, estimated * .10)
+
+    /** LR-11, LR-12. A name with no number beside it, or only out-of-range numbers, is not found. */
+    fun coverage(text: String): TableCoverage {
+        val lines = lines(text)
+        val required = NutrientCatalog.required.map { it.key }.toSet()
+        val found = mutableSetOf<String>()
+        val clear = mutableMapOf<String, MutableSet<Double?>>()
+        for (line in lines) {
+            val (name, key) = named(line) ?: continue
+            if (key !in required || key == null) continue
+            val max = NutrientCatalog[key]?.max ?: continue
+            val printed = amounts.findAll(line.drop(name.length)).mapNotNull { match ->
+                match.groupValues[1].toDoubleOrNull()?.let { it to match.groupValues[2].lowercase() }
+            }.toList()
+            if (printed.isEmpty()) continue
+            val inRange = printed.any { (number, unit) ->
+                (if (unit.isEmpty()) number else amount(key, number, unit) ?: number) in 0.0..max
+            }
+            if (!inRange) continue
+            found += key
+            // One clear value: a single number with a unit that fits, on the only line that names the nutrient.
+            val single = row.matchEntire(line.drop(name.length))?.destructured?.let { (prefix, number, suffix) ->
+                val unit = suffix.ifBlank { prefix }.lowercase().ifBlank {
+                    when (name) { "kcal", "calories" -> "kcal"; "kj" -> "kj"; else -> "" }
+                }
+                number.toDoubleOrNull()?.let { amount(key, it, unit) }
+            }
+            clear.getOrPut(key) { mutableSetOf() } += single
+        }
+        val values = required.associateWith { clear[it]?.singleOrNull() }
+        val energyFails = values.values.all { it != null } && !tolerates(values.getValue("kcal")!!,
+            4 * values.getValue("protein_g")!! + 4 * values.getValue("carbs_g")!! + 9 * values.getValue("fat_g")!!)
+        return TableCoverage(found, anyBasis.containsMatchIn(lines.joinToString("\n")), energyFails)
+    }
+
     fun read(text: String): LabelReading {
-        val lines = text.lineSequence().map { line -> line.trim().map { ch ->
-            if (ch in '०'..'९') ('0'.code + ch.code - '०'.code).toChar() else ch
-        }.joinToString("") }.filter(String::isNotBlank).toList()
+        val lines = lines(text)
         val found = linkedMapOf<String, Double>()
         val detected = mutableSetOf<String>()
         var doubtful = false
         for (line in lines) {
-            val (name, key) = names.firstOrNull { (name, _) ->
-                line.startsWith(name, ignoreCase = true) && line.getOrNull(name.length)?.let { !it.isLetter() } == true
-            } ?: continue
+            val (name, key) = named(line) ?: continue
             val tail = line.drop(name.length)
             if (key == null) continue
             if (!numeric.containsMatchIn(tail)) continue
             detected += key
             val parsed = row.matchEntire(tail)
             if (parsed == null) { doubtful = true; continue }
-            val (prefixUnit, amount, suffixUnit) = parsed.destructured
+            val (prefixUnit, printed, suffixUnit) = parsed.destructured
             val printedUnit = (suffixUnit.ifBlank { prefixUnit }).lowercase().ifBlank {
                 when (name) { "kcal", "calories" -> "kcal"; "kj" -> "kj"; else -> "" }
             }
@@ -79,14 +139,8 @@ internal object LabelRules {
                 doubtful = true; continue
             }
             val nutrient = NutrientCatalog[key] ?: continue
-            val number = amount.toDoubleOrNull() ?: continue
-            val value = when {
-                printedUnit == nutrient.unit.symbol -> number
-                nutrient.unit.symbol == "kcal" && printedUnit == "kj" -> number / 4.184
-                nutrient.unit.symbol == "mg" && printedUnit == "g" -> number * 1000
-                nutrient.unit.symbol == "g" && printedUnit == "mg" -> number / 1000
-                else -> null
-            }
+            val number = printed.toDoubleOrNull() ?: continue
+            val value = amount(key, number, printedUnit)
             if (value == null || !value.isFinite() || value !in 0.0..nutrient.max || key in found) {
                 doubtful = true; continue
             }
@@ -100,7 +154,7 @@ internal object LabelRules {
         if (NutrientCatalog.required.any { it.key !in found }) return LabelReading(true, null, "Missing required nutrients")
         val estimated = 4 * found.getValue("protein_g") + 4 * found.getValue("carbs_g") + 9 * found.getValue("fat_g")
         // Conservative provisional tolerance; LR-10 requires calibration against real packs before release.
-        if (abs(found.getValue("kcal") - estimated) > maxOf(10.0, estimated * .10))
+        if (!tolerates(found.getValue("kcal"), estimated))
             return LabelReading(true, null, "Energy and macros disagree")
         val dimension = if (columns.single() == "g") CaptureBasis.G else CaptureBasis.ML
         fun <T> fact(value: T?) = value?.let { Captured(it, CaptureSource.OCR_RULES) }

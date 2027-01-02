@@ -1,5 +1,17 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyMotion
+import com.piyushdoorwar.ahaarly.ui.components.growOpen
+import com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled
+import com.piyushdoorwar.ahaarly.ui.components.StateIcon
+import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureRowState
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureRow
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureProgress
 import com.piyushdoorwar.ahaarly.ui.components.AskDialog
 import com.piyushdoorwar.ahaarly.ui.components.keepsMessageAbove
 import com.piyushdoorwar.ahaarly.ui.components.growsIntoPage
@@ -604,15 +616,19 @@ fun FoodEditorChatScreen(
     var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }
     val list = rememberLazyListState()
     val hasStatus = session.action.sending || session.action.error != null
+    // LR-14: the first reply and its draft wait for the second look.
+    val lookingAgain = session.action.secondLook
     val turns = session.turns.filter { !it.hidden || it.unanswered && session.action.turnId != it.id }
+        .let { shown -> if (lookingAgain && shown.lastOrNull()?.user == false) shown.dropLast(1) else shown }
+    val showDraft = session.hasProposal && !lookingAgain
     val proposalReports = remember(session.turns) {
         session.turns.filter { !it.user && !it.hidden }
             .mapNotNull { turn -> reportDraftSummary(turn.blocks)?.let { turn.id to it } }.toMap()
     }
     val activeDraftTurn = turns.lastOrNull { it.id in proposalReports }
-    val showLabelGuidance = session.captureMode && !session.hasProposal
+    val showLabelGuidance = (session.captureMode || session.action.capture != null) && !showDraft
     val pendingSend = session.action.pendingSend?.takeIf { it.visibleIn(session.id, turns.map(FoodTurn::id)) }
-    val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance, pendingSend != null).count { it }
+    val count = turns.size + listOf(showDraft, hasStatus, showLabelGuidance, pendingSend != null).count { it }
     val follow = !list.canScrollForward
 
     val messages = com.piyushdoorwar.ahaarly.ui.components.LocalMessages.current
@@ -689,15 +705,7 @@ fun FoodEditorChatScreen(
                     }
                 }
             }
-            if (showLabelGuidance) item {
-                if (session.catalogBarcode != null) Text(if (session.catalogMiss) "Barcode captured. Not in Ahaarly yet." else "Barcode captured.",
-                    color = colors.muted)
-                CaptureGapCard(session, enabled = !session.action.busy && !saving, onAnswer = { key, value ->
-                    vm.answerCaptureGap(key, value)
-                }, onPhoto = vm::requestCapturePhoto)
- 
-            }
-            if (session.hasProposal) item {
+            if (showDraft) item {
                 val turn = activeDraftTurn
                 if (turn?.reported == true && expandedReport != turn.id) return@item
                 val report: (() -> Unit)? = turn?.takeUnless(FoodTurn::reported)?.let {
@@ -735,6 +743,17 @@ fun FoodEditorChatScreen(
                 }
             }
             pendingSend?.let { pending -> item(key = "pending:${pending.id}") { PendingSendBubble(pending) } }
+            if (showLabelGuidance) item(key = "capture-checklist") {
+                val working = session.action.capture != null
+                Column(Modifier.growOpen(working)) {
+                    // LR-18: while rows are looking, the barcode row itself says that the code is there.
+                    if (session.catalogBarcode != null && !working) Text(if (session.catalogMiss) "Barcode captured. Not in Ahaarly yet." else "Barcode captured.",
+                        color = colors.muted)
+                    CaptureGapCard(session, enabled = !session.action.busy && !saving, onAnswer = { key, value ->
+                        vm.answerCaptureGap(key, value)
+                    }, onPhoto = vm::requestCapturePhoto)
+                }
+            }
             if (hasStatus) item { ChatStatus(session.action, openAiSetup, vm::sendWithoutPhoto.takeIf { session.draft.text.isNotBlank() }) }
             if (count == 0) item {
                 Text(session.loggedSeed?.let { "Using ${it.eaten.label} from your log." }
@@ -888,26 +907,53 @@ internal fun SectionHeader(title: String, onBack: () -> Unit, subtitle: String? 
 
 
 /** PK-14: one question, with a checklist derived from the current capture. */
+/** LR-18: rows found together are checked one after another, in row order, with the usual icon change (LK-16). */
+@Composable
+private fun CaptureChecklist(sessionId: String, rows: Map<CaptureRow, CaptureRowState>, working: Boolean) {
+    val colors = LocalAhaarlyColors.current
+    val motion = appMotionEnabled()
+    val found = rows.filterValues { it == CaptureRowState.FOUND }.keys
+    var shown by remember(sessionId) { mutableStateOf(found) }
+    var news by remember(sessionId) { mutableStateOf("") }
+    LaunchedEffect(found, motion) {
+        val added = CaptureProgress.newlyFound(shown, rows)
+        shown = shown intersect found
+        CaptureProgress.announcement(added)?.let { news = it }
+        added.forEachIndexed { index, row ->
+            if (motion && index > 0) kotlinx.coroutines.delay(AhaarlyMotion.SMALL.toLong())
+            shown = shown + row
+        }
+    }
+    rows.forEach { (row, actual) ->
+        val state = if (actual == CaptureRowState.FOUND && motion && row !in shown && working) CaptureRowState.LOOKING else actual
+        Row(Modifier.clearAndSetSemantics { contentDescription = "${row.label}, ${actual.spoken}" },
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            StateIcon(state, Modifier.size(18.dp)) { icon ->
+                if (icon == CaptureRowState.LOOKING) ActivityProgress(Modifier.size(18.dp), colors.muted)
+                else Icon(painterResource(if (icon == CaptureRowState.FOUND) AppIcons.statusDone else AppIcons.statusWaiting),
+                    contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.muted)
+            }
+            Text(row.label, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (news.isNotEmpty()) Box(Modifier.size(1.dp).semantics {
+        contentDescription = news
+        liveRegion = LiveRegionMode.Polite
+    })
+}
+
 @Composable
 private fun CaptureGapCard(session: FoodSession, enabled: Boolean,
     onAnswer: (String, String) -> Boolean, onPhoto: (String) -> Unit) {
     val colors = LocalAhaarlyColors.current
     val gaps = CaptureQuestions.gaps(session.food)
-    val missing = gaps.map { it.key }.toSet()
-    val nutritionMissing = missing.any { it == "basis" || it.startsWith("per_100.") }
-    val checks = listOf("Nutrition table" to !nutritionMissing, "Product name" to ("name" !in missing),
-        "Brand" to ("brand" !in missing), "Pack size" to ("pack_size" !in missing),
-        "Barcode (optional)" to ("barcode" !in missing))
+    val work = session.action.capture
+    val rows = CaptureProgress.rows(session.food, work, session.turns.lastOrNull { it.unanswered }?.phoneRead.orEmpty())
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-        checks.forEach { (label, done) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                Icon(painterResource(if (done) AppIcons.statusDone else AppIcons.statusWaiting),
-                    contentDescription = if (done) "Complete" else "Missing", modifier = Modifier.size(18.dp), tint = colors.muted)
-                Text(label, style = MaterialTheme.typography.bodySmall)
-            }
-        }
+        CaptureChecklist(session.id, rows, working = work != null)
         val gap = gaps.firstOrNull { it.key != "barcode" }
-        if (gap != null && session.draft.photos.isEmpty() && session.turns.none { it.unanswered }) {
+        if (!CaptureProgress.asksQuestion(work)) Unit
+        else if (gap != null && session.draft.photos.isEmpty() && session.turns.none { it.unanswered }) {
             var answer by remember(session.id, gap.key) { mutableStateOf("") }
             var invalid by remember(session.id, gap.key) { mutableStateOf(false) }
             Text(gap.question, style = MaterialTheme.typography.bodyMedium)

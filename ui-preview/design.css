@@ -650,3 +650,14 @@ button.onb-row {cursor:pointer;}
 #app .composer > .change-line .icon-button .icon { width: 20px; height: 20px; color: var(--muted); }
 #app .user-message > .change-line { max-width: 100%; margin-bottom: 8px; padding: 8px 12px; background: var(--surface); }
 #app .user-message > .change-line:last-child { margin-bottom: 0; }
+
+/* LR-18: the capture checklist. Rows found together are checked one after another, 150ms apart. */
+#app .capture-checklist { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+#app .capture-checklist li { display:flex; align-items:flex-start; gap:8px; color:var(--muted); }
+#app .capture-checklist li .icon { width:18px; height:18px; flex:none; }
+#app .capture-checklist li .t { min-width:0; overflow-wrap:anywhere; }
+#app .capture-checklist .is-looking .icon { animation: capture-looking 900ms linear infinite; }
+#app .capture-checklist .is-new .icon { animation: capture-found var(--motion-small) var(--ease-enter) both; animation-delay: calc(var(--order, 0) * var(--motion-small)); }
+@keyframes capture-found { from { opacity: .35; scale: .8; } to { opacity: 1; scale: 1; } }
+@keyframes capture-looking { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #app .capture-checklist li .icon { animation:none; } }
