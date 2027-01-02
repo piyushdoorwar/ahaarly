@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (SK-70..71 the attached entry is the target approved 2027-01-02 (operator's request), not built; SK-67..69 drinks in lookups and corrections approved 2026-12-25, built 2026-12-29; the live check of the new prompt runs before the next tag; SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
+Status: Approved (SK-70..71 the attached entry is the target approved 2027-01-02 (operator's request), SK-70 built 2027-01-02, live check SK-71 pending; SK-67..69 drinks in lookups and corrections approved 2026-12-25, built 2026-12-29; the live check of the new prompt runs before the next tag; SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -392,7 +392,7 @@ any other write.
   result is `discarded` with `"reason": "superseded"`, reported as a status update when
   its `pending` result has already been sent (CL-08). With no unsaved card the flag is
   rejected (`replaces_open_proposal: no open proposal`). *(test)*
-- SK-70 **The attached entry is the target (approved 2027-01-02, not built).** When my message
+- SK-70 **The attached entry is the target (approved and built 2027-01-02, live check pending).** When my message
   carries attached entries (FU-09):
   - Each counts as chosen in the SK-52 and SK-20 checks, so another entry with the same name never
     makes it ambiguous. This also holds for my next message when Claude's reply only asked a
