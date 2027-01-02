@@ -52,6 +52,8 @@ class PromptVersionTest {
         "2027-01-01.1" to "8ec73774a6daf840a6174c978ee79bcd82dc45c008950a79ebbe0031a7ffc81b",
         // NC-07, NC-10, NC-11: the chat's own food day, with "today" and "just had" counted from the local time.
         "2027-01-02.1" to "8e83f7466b45a043e5a52cac101bd925b5b57a6455dc43ebe29d0194f7dbadb1",
+        // CL-23: food names in Latin letters only, never with the other script beside them.
+        "2027-01-02.2" to "6fd051ea7921b8755f0b7713a5c05cd5376f7f4dc8102a3e88bf3f0a6aa5cadb",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {

@@ -1,7 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
 /** CL-18: bump together with the pinned fingerprint when a static prompt or tool changes. */
-const val PROMPT_VERSION = "2027-01-02.1"
+const val PROMPT_VERSION = "2027-01-02.2"
 
 /** CL-16/17: shared policy; existing validators and confirmation remain authoritative. */
 internal object PromptPolicy {
@@ -17,7 +17,7 @@ internal object PromptPolicy {
 
     /** CL-23. */
     val language = """
-        Language (CL-23): reply in the language and script of the user's last message, such as English, Hindi in Devanagari, or Hinglish in Latin letters. Whatever the language, tool calls keep food names in Latin letters as the user would search for them ("roti", not "रोटी"), with units and meal types as the schema has them.
+        Language (CL-23): reply in the language and script of the user's last message, such as English, Hindi in Devanagari, or Hinglish in Latin letters. Whatever the language, tool calls write every food name in Latin letters only, as the user would search for it ("roti", never "रोटी" or "रोटी (roti)"), with units and meal types as the schema has them.
     """.trimIndent()
 
     val instructions = """
