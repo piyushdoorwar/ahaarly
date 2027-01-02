@@ -4275,3 +4275,9 @@ the operator can overrule. "Matches the build" means the code already does it.
 - It also removes a difference found on 2027-01-02: in a past chat, food added on the phone was
   filed on that day, while the same food typed to Claude was filed today.
 - Rejected: asking "which day?" on each late message (a step on every entry).
+- Filled while building (same day, all defaults): a note in a chat dated after today; menu rows for
+  older days that hold only a draft; a draft correcting an unanswered message stays in its chat;
+  Log again in a past chat uses the meal's usual time instead of the clock (FU-04), because a dinner
+  copied just after midnight would otherwise read 00:05 on the day before; "just had" in quick entry
+  means now; a drink editor left open over midnight keeps the time it was opened.
+- Terms impact: none. Architecture impact (ARCH-01): none.

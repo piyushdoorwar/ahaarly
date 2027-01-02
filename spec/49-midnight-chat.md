@@ -1,7 +1,8 @@
 # 49 The chat at midnight
 
 Status: Approved 2027-01-02 (operator), with NC-18..NC-20 and the sentences marked "gap review",
-added and approved the same day. Not built.
+added and approved the same day. Not built. Sentences marked "build gap" were added while building,
+on 2027-01-02; each is a **Default** the operator can overrule.
 
 At 00:05 on 2027-01-02 the operator found the app still on the previous day's chat, with "Today",
 the new date and empty totals above yesterday's messages. That is DC-03a working as written. The
@@ -27,6 +28,9 @@ one opened with New chat; it has no day.
   - Text or photos typed but not sent keep the chat in the history until I send or clear them
     (**Default**, so a draft is never lost from view).
   - A day on which I never open the app leaves no chat.
+  - Build gap: an older day whose chat holds only such a draft has a row under today's, titled with
+    its date and "Not sent yet", with no Rename or Delete. Once used, today's row keeps its own
+    title, with "Today" and the date under it, and stays first.
 
   The operator's example: the app is closed at 23:55 on 2 Jan and opened at 00:03. It shows an
   empty chat for 3 Jan, which stays all of 3 Jan. If nothing is sent, 4 Jan shows its own chat and
@@ -39,8 +43,10 @@ one opened with New chat; it has no day.
   not pulled away, and a review card that arrives after midnight stays in view). A held move
   happens once the reply, sheet or draft is gone, if nothing was sent or added. A chat I opened
   myself is never left. The next time I come back to the app after it has been in the background,
-  a past chat I was only holding because I had used it gives way to today's. *(test: each case,
-  app in front and resumed)*
+  a past chat I was only holding because I had used it gives way to today's. Build gap: "sent or
+  added" also counts Retry, saving a card and a drink; the sheets include the attachment menu and an
+  enlarged photo; "in the background" means the app left the screen, not a permission or share
+  window over it. *(test: each case, app in front and resumed)*
 - NC-05 Shortcuts, reminder taps, sharing into Ahaarly, adding from the Meal plan and the Food
   log's Log again always use today's chat, even when a past chat is held open. A drink logged from
   the Dashboard goes to the chat of the drink's own date (spec 17, unchanged; gap review). *(test: each at
@@ -55,13 +61,17 @@ one opened with New chat; it has no day.
   yesterday's, an older and a started chat)*
 - NC-07 **My words win.** A stated date, "yesterday", "today", "just now" or "this morning" is
   counted from the moment I sent the message, not from the chat's date. In yesterday's chat,
-  "I just had milk" at 00:05 is today's; "milk" alone is yesterday's. *(test and live scenario)*
+  "I just had milk" at 00:05 is today's; "milk" alone is yesterday's. Build gap: quick entry on the
+  phone reads "just had", "just ate" and "just drank" the same way. *(test and live scenario)*
 - NC-08 **Time of day** follows DC-13: a stated time is that clock time on the chosen date. With
   none, a past date gets the meal's usual time, or 12:00 when the meal is unknown. So a stated
   "dal at 23:30" sent at 00:10 in yesterday's chat is yesterday 23:30 with no question; in today's
-  chat it is still to come and Claude asks which day. *(test)*
+  chat it is still to come and Claude asks which day. Build gap: **Log again** in a past chat
+  follows this rule too; FU-04 used the current clock time, so a dinner copied at 00:05 would read
+  00:05. *(test)*
 - NC-09 No entry is ever filed after today. If the chat's date is after today (travel west, or a
-  corrected clock), undated food is filed today and the app treats today's chat as current.
+  corrected clock), undated food is filed today and the app treats today's chat as current. Build
+  gap: that chat shows the note of NC-14 with today's date, since its header shows another one.
   *(test)*
 - NC-10 **What Claude is told.** The turn's `Food day` is the day of NC-06; `local time` stays the
   real send date and time. A null `food_date` means that food day. A date up to today is valid,
@@ -88,14 +98,17 @@ one opened with New chat; it has no day.
   by chat kind; 200% text; light and dark)*
 - NC-15 **Go to today** opens today's chat. Unsent text and photos come with me when today's draft
   is empty, so that a message typed across midnight can go to the new day; otherwise each chat
-  keeps its own draft. A draft with an attached Change entry stays where it is. *(test)*
+  keeps its own draft. A draft with an attached Change entry stays where it is, and so does one that
+  corrects an unanswered message of that chat (FR-07; build gap). *(test)*
 - NC-16 A past chat's header and totals show its own date (spec 14, unchanged), and update when
   food is added to it. Date dividers still show when a message was sent, so a past chat can hold a
   divider later than its date; the note says where the food goes.
 - NC-17 **An unsaved card left behind.** When yesterday's chat holds a review card I neither saved
   nor discarded, today's empty chat shows one line, "Thu, 31 Dec has food not saved", which opens
   that card. It goes once the card is saved or discarded, or today's chat is used, and does not
-  appear for older days (**Default**). It covers drink cards too (gap review). *(test)*
+  appear for older days (**Default**). It covers drink cards too (gap review). With several such
+  cards it opens the newest. The card's review opens with it; a Select food card is its own review
+  (CF-20), so the chat only scrolls to it (build gap). *(test)*
 
 ## Found in the gap review (2027-01-02, approved)
 
@@ -105,8 +118,9 @@ one opened with New chat; it has no day.
   (**Default**). *(test: the row's actions; delete today's chat; a backup holds no empty chat)*
 - NC-19 **A screen already open keeps its date.** Select food, a scan, a label or drink editor
   opened before midnight and saved after it files on the date it showed, and the card lands in the
-  chat it was opened from, with NC-14's note (**Default**). *(test: open at 23:59, save at 00:01,
-  each editor)*
+  chat it was opened from, with NC-14's note (**Default**). Build gap: a drink saved with no time of
+  its own gets the time its editor was opened, and the Dashboard's Add drink sheet keeps its date in
+  the same way. *(test: open at 23:59, save at 00:01, each editor)*
 - NC-20 **A new day's chat starts without yesterday's conversation.** "One more of the same" at
   00:05 in today's chat cannot see yesterday's messages; Claude looks in the food log (spec 15) or
   asks. This is the cost of starting at midnight instead of 04:00, and is accepted

@@ -540,8 +540,9 @@ labels and what they do are fixed app strings, never written by Claude.
   any other card. Copy the current logged rows by ID, including their linked fluid,
   into fresh proposal IDs; never copy sync IDs or edit targets. A copied food with no linked
   fluid, whose saved food now counts in hydration, gets one by DH-38. If an original is no
-  longer logged, ask the user to choose again. For an older open food day use the
-  current local clock time on that food day (DC-13). *(test)*
+  longer logged, ask the user to choose again. For an older open food day the
+  time is the meal's usual time, or 12:00 (DC-13, NC-08; it was the current clock time until
+  2027-01-02). *(test)*
 - FU-04a Display copied provenance with a 14dp copy icon and muted labelMedium text,
   not an assistant body paragraph. Explicit Discard records user_discarded on the
   copied proposal message in the same transaction as removing proposed food/drink rows.
