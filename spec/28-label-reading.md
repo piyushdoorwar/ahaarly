@@ -71,6 +71,12 @@ are unchanged: they go to Claude as photos.
   `request_label_photo` tool with a short reason instead of guessing. A call is valid only
   while the turn has a text-only photo that was not released. Its schema is
   hand-written JSON in the spec 22 style, with one required string field `reason`. *(test)*
+- LR-07a **The tool fits in the request (2027-01-02).** In the food chat, a message with a
+  text-only photo offers `request_label_photo` and leaves out `get_week_digest`, because the
+  API refuses the full set with both (SK-24). Every other message, also a later one in the same
+  chat, offers the usual tools with `get_week_digest` and without `request_label_photo`, so a
+  label never costs the chat its weekly figures. All requests of one message offer the same
+  tools. My Foods is unchanged. *(test)*
 
 ## Step 3: the photo
 

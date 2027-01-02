@@ -120,7 +120,7 @@ unchanged.
   schema. *(test)*
 - CL-05f The local unit tests cannot prove the API accepts a request: the grammar size
   limit is enforced only by the API. A live contract check sends every request shape the
-  app builds (food chat and My Foods chat on the fast and escalation routes, and deep only while a route uses it, and the
+  app builds (food chat, food chat with a text-only label photo (LR-07a) and its next message, and My Foods chat on the fast and escalation routes, and deep only while a route uses it, and the
   title call) to the real API, with models chosen by the app's own routing from the live
   Models API. It also checks that a stated drink volume comes back as a valid proposal.
   It runs only on a developer machine and CI never sets its inputs. Since hosted AI

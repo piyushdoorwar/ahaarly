@@ -4342,3 +4342,19 @@ the operator can overrule. "Matches the build" means the code already does it.
   copied just after midnight would otherwise read 00:05 on the day before; "just had" in quick entry
   means now; a drink editor left open over midnight keeps the time it was opened.
 - Terms impact: none. Architecture impact (ARCH-01): none.
+
+## 2027-01-02: A label message leaves out the weekly digest tool (LR-07a, SK-24, CL-05f)
+
+- The spec 46 cost run (v0.34.0) had all 12 requests of S6, a label sent as text, refused:
+  "The compiled grammar is too large". The food-chat tools were at the limit, and
+  `request_label_photo` came on top. The live check never sent that set.
+- A live probe of the same request: refused as sent; accepted without `request_label_photo`,
+  without `get_week_digest`, or with no strict tool.
+- Chosen: leave out `get_week_digest`, because a message about a label does not need the week's
+  figures. Rejected: no strict `propose_food_entries` (its values reach Health Connect); no
+  `request_label_photo` (Claude would guess unclear values).
+- The tool was also offered in every later message of a chat that had used it. Now only the
+  message with the text-only photo offers it.
+- Not measured: how much room is left. The live check now sends this set and the message after it.
+- Retrying does not help: the same request is always refused. Terms impact: none. Architecture
+  impact (ARCH-01): none.

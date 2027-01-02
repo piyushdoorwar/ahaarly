@@ -463,7 +463,10 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): define allow-listed, ty
   `propose_meal_plan` and lookup schemas (including `get_week_digest`); the My Foods chat sends strict `draft_my_food` and `request_label_photo`
   and non-strict `ask_choice`. Food chat OCR conversations additionally expose the
   same `request_label_photo` reason schema as non-strict with app validation, preserving
-  the one strict food-chat grammar. The CL-05f live check is the real gate: the API's compiled
+  the one strict food-chat grammar. Non-strict tools count towards the API's grammar too
+  (measured 2027-01-02: the food-chat set plus `request_label_photo` is refused with
+  `grammar_too_large`), so a message that carries `request_label_photo` leaves out
+  `get_week_digest` (LR-07a). The CL-05f live check is the real gate: the API's compiled
   grammar limit is stricter than these counts. A unit test counts union and optional parameters across each request's
   strict tool set and fails above 16 unions or 24 optional parameters. *(test)*
 
