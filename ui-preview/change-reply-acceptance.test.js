@@ -328,7 +328,7 @@ test("FU-09 QE-08 2 roti with a strip corrects that entry; the next message has 
   await u.sent("Invented pak").waitFor();
   assert.equal(await u.strips(), 0, "the strip leaves with the text");
   assert.equal(await u.composer.inputValue(), "");
-  await button(u, "Review and save").waitFor();
+  await button(u, "Review changes").waitFor();
   const messages = await u.messages(), mine = messages.findLast(m => m.role === "user"), rows = messages.at(-1).proposal.foods;
   assert.equal(mine.text, "3 roti", "my words only");
   assert.deepEqual(rows.map(r => [r.id, r.name, r.amount]), [[PAK, "Invented pak", 3]]);
@@ -417,7 +417,7 @@ test("FU-11 Retry sends the same entry again", options, async t => {
   await u.fail("make it 3");
   assert.equal(await u.sent("Invented pak").count(), 1, "the title shows from the moment it is sent");
   await u.button("Retry").first().click();
-  await button(u, "Review and save").waitFor();
+  await button(u, "Review changes").waitFor();
   const messages = await u.messages();
   assert.equal(messages.filter(m => m.role === "user").length, 2, "no second copy");
   assert.deepEqual(messages.at(-1).proposal.foods.map(r => [r.id, r.amount]), [[PAK, 3]]);
@@ -481,7 +481,8 @@ test("FU-12 an old message shows the name and words, never the ID, also in chat 
   assert.match(text, /make it quokka/);
   assert.doesNotMatch(text, /Selected entry|3f2b8c1e|Change the Invented pak:/);
   await u.button("Menu").click();
-  const search = u.app.getByRole("dialog").getByRole("textbox").or(u.app.getByRole("dialog").getByRole("searchbox")).first();
+  await u.app.getByRole("dialog").getByRole("button", { name: "Search chats" }).click();
+  const search = u.app.getByRole("dialog").getByLabel("Search chats").first();
   await search.fill("quokka");
   await u.app.getByRole("dialog").getByText(/quokka/).first().waitFor();
   assert.doesNotMatch(await u.app.getByRole("dialog").innerText(), /Selected entry|3f2b8c1e/);
@@ -491,7 +492,8 @@ test("FU-12 an old message shows the name and words, never the ID, also in chat 
 test("FU-09 chat search finds my words, not the attached title", options, async t => {
   const u = await open(t, { extra: `chat.messages.push({ role: "user", text: "make it wombat", change: { ids: [${PAK}], title: "Quokka pudding" }, date: d.date, time: "13:20" });` });
   await u.button("Menu").click();
-  const menu = u.app.getByRole("dialog"), search = menu.getByRole("textbox").or(menu.getByRole("searchbox")).first();
+  const menu = u.app.getByRole("dialog"), search = menu.getByLabel("Search chats").first();
+  await menu.getByRole("button", { name: "Search chats" }).click();
   await search.fill("wombat");
   await menu.getByText(/wombat/).first().waitFor();
   await search.fill("Quokka pudding");
