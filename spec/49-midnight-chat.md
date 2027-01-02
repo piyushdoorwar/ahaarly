@@ -18,9 +18,18 @@ one opened with New chat; it has no day.
 
 - NC-01 The current chat is today's day chat from 00:00. The 04:00 rule for the chat is removed.
   *(test: 23:59, 00:00, 00:05, 03:59)*
-- NC-02 **Unused days leave nothing behind** (already so, spec 14 and MN-05). A day chat joins the
-  history only once something is sent or added in it. A day on which I never use the app has no
-  chat; the next day opens that next day's chat. *(test: three days, the middle one unused)*
+- NC-02 **Today's chat is there all day, even when empty** (operator, 2027-01-02). From 00:00 it is
+  in the chat menu, first in the list and marked "Today", and I can leave it for another chat and
+  come back to it. This changes spec 14, which adds a day chat to history only once used.
+  - Once I send or add something, it stays in the history for good.
+  - If I do neither, it is gone when the next day starts: that day shows only its own empty chat.
+  - Text or photos typed but not sent keep the chat in the history until I send or clear them
+    (**Default**, so a draft is never lost from view).
+  - A day on which I never open the app leaves no chat.
+
+  The operator's example: the app is closed at 23:55 on 2 Jan and opened at 00:03. It shows an
+  empty chat for 3 Jan, which stays all of 3 Jan. If nothing is sent, 4 Jan shows its own chat and
+  there is none for 3 Jan. *(test: that example; the menu from another chat; a draft left unsent)*
 - NC-03 **Opening the app** from closed lands on today's chat.
 - NC-04 **Coming back, or left open across midnight**, on the old day chat: the app moves to
   today's chat, unless a reply is running, a sheet or editor is open, there is an unsent draft, or
