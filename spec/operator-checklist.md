@@ -172,3 +172,16 @@ Each was tested on the JVM, in the preview or on an emulator; these need a real 
    unlikely number and a repeated log show their notes; "You already have" appears for a saved name.
 10. **Clock and covered taps:** change the phone's date and time zone; use the app with TalkBack and
     with another app's bubble over a Save button.
+
+## Phone checks for Change as a reply (FU-08..FU-13, after it is built)
+
+1. Tap **Change...** on an old card with a newer entry of the same name, type "make it 2", and check
+   that the review edits the old entry. No ID shows anywhere.
+2. Type first, then tap **Change...**; switch cards; close the strip. Text and photos stay.
+3. Attach, leave the app, end it from recents, and come back. The strip is still there.
+4. Attach, remove the entry in the Food log, and go back to the chat. Send is off with the reason;
+   Undo turns it on again.
+5. Send in airplane mode, then **Retry** with a connection.
+6. A card with several items: "the dal was half" changes only the dal.
+7. TalkBack, 200% text, a long food name, light and dark, with the keyboard open.
+8. An older message that showed "Selected entry reference(s)" now shows only the name and the words.

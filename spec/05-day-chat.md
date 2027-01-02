@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (DC-03..DC-03b midnight days approved and built 2026-12-31, live check passed 2026-12-31, phone check pending; DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly built 2026-12-29, phone check pending; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
+Status: Approved (DC-20 the draft keeps its attached entry approved 2027-01-02 (operator's request), not built; DC-03..DC-03b midnight days approved and built 2026-12-31, live check passed 2026-12-31, phone check pending; DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly built 2026-12-29, phone check pending; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
 
 ## Date
 
@@ -108,6 +108,12 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   sign-in (GA-06). It is cleared when sent, when I clear it, or by **Sign out** only if
   another Google account then signs in (GA-08). Staged photos follow DC-12 storage and are
   removed with the draft. *(test)*
+- DC-20 **The draft keeps its attached entry (approved 2027-01-02, not built).** The strip of
+  **Change...** (FU-08 in [14](14-chat-interaction.md)) is part of the chat's draft and follows
+  DC-17 in every case, also with no text or photo beside it. It belongs to that chat only: another
+  chat shows its own draft, and coming back shows the strip again. Like the rest of the draft it
+  is not in backups. Terms impact: none. *(test: strip alone, with text, after the app is ended,
+  across two chats, sent, cleared)*
 - DC-16 Tapping a photo in a message, in the draft, or in the My Foods chat opens it full
   screen on a dark backdrop with a close X. I can pinch or double-tap to zoom, pan while
   zoomed, and swipe between the photos of the same message. A removed photo has nothing

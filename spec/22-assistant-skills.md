@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (SK-67..69 drinks in lookups and corrections approved 2026-12-25, built 2026-12-29; the live check of the new prompt runs before the next tag; SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
+Status: Approved (SK-70..71 the attached entry is the target approved 2027-01-02 (operator's request), not built; SK-67..69 drinks in lookups and corrections approved 2026-12-25, built 2026-12-29; the live check of the new prompt runs before the next tag; SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -392,6 +392,33 @@ any other write.
   result is `discarded` with `"reason": "superseded"`, reported as a status update when
   its `pending` result has already been sent (CL-08). With no unsaved card the flag is
   rejected (`replaces_open_proposal: no open proposal`). *(test)*
+- SK-70 **The attached entry is the target (approved 2027-01-02, not built).** When my message
+  carries attached entries (FU-09):
+  - Each counts as chosen in the SK-52 and SK-20 checks, so another entry with the same name never
+    makes it ambiguous. This also holds for my next message when Claude's reply only asked a
+    question, by choice card or in words.
+  - A `propose_food_entries` call is rejected (SK-04) when none of its items corrects an attached
+    entry and none of its drinks links to one. That covers a call that corrects only other
+    entries and one that logs the food again as new. The reason names the attached entries and
+    says: correct one of them with `replaces_entry_id`, or ask with `ask_choice` if the message
+    clearly means something else. New items and other corrections beside an attached one are
+    allowed; the review shows every row.
+  - A `delete_entry` call for an entry that is not attached, or a drink not linked to one, is
+    rejected the same way. Deleting an attached one shows the usual confirmation.
+  - The rejections apply to the message that carries the entries and its retries only, never to a
+    later message, so an answer to Claude's question can pick another entry. Attached entries in
+    older messages have no effect.
+  *(test: two same-named entries with the older one attached; the same after a choice answer and
+  after a typed answer; only another entry; only a new item; attached plus new; linked drink;
+  delete of attached and of another; a later message without a strip)*
+- SK-71 Live scenarios (SK-32, and the live check CL-05f before the next tag): an old "Mysore pak"
+  attached with a newer one logged, "make it 2" (expects one item with the attached ID); three
+  entries attached, "the dal was half" (only the dal); three attached, "it was yesterday" (all
+  three); an attached entry with "remove it" (`delete_entry` with its ID). The instruction is in
+  the message's own block, so the static prompt, the tool schemas and `PROMPT_VERSION` (CL-18)
+  do not change.
+- SK-70..SK-71 Terms impact: none beyond FU-08..FU-13 ([14](14-chat-interaction.md)).
+  Architecture impact (ARCH-01): none.
 
 ## SK-M Correct a drink and look drinks up (approved 2026-12-25, built 2026-12-29)
 

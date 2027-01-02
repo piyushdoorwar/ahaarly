@@ -2,6 +2,31 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-02: Change on a card works like a reply (FU-03, FU-08..13, SK-70..71, QE-08, DC-20)
+
+- The operator: tapping Change should attach the item to the message as a chat app's reply does,
+  with a little of its title, and never show its ID. Replaces the 2026-12-10 choice of putting
+  the name and the entry ID in the draft text. The purpose stays: an old card's Change must not
+  reach the newest entry.
+- Checked: Signal cancels a reply with an X in the compose area
+  (https://support.signal.org/hc/en-us/articles/6851465208986-Reply-to-a-specific-message).
+  Stream's chat kit shows the quote above the input, closes it with an X, keeps it in the draft
+  and drops it if the original is deleted
+  (https://getstream.io/chat/docs/sdk/react/features/messaging/quoted-replies/). Telegram's API
+  names one message per reply (https://core.telegram.org/constructor/inputReplyToMessage).
+- Different on purpose: a removed entry blocks Send instead of dropping out quietly. Without its
+  target, "make it 2" could change or log something else.
+- The entry travels as the app's own block in the user turn, like the planned meal did. Rejected:
+  a hidden ID in the message text (it leaks into Copy, search and Edit), a database column, and a
+  prompt or tool schema change (each needs a migration or a new prompt version; the block needs
+  neither).
+- A message with a strip always goes to Claude: the quick rules would log "2 roti" as new. It
+  costs credits, as any correction by chat does.
+- A reply that only logs the food as new is rejected too, since that is the double log SK-L was
+  written for. The cost is one extra question when I attach an entry but mean something new.
+- Old messages are cleaned on screen only; stored turns stay as they are (CL-09).
+- Terms impact: none; one sentence in the Privacy Policy. Architecture impact (ARCH-01): none.
+
 ## 2027-01-01: gaps the tester found (DH-35b, MP-80, MP-81, CF-22)
 
 - "Sweet lime juice" is mosambi and must count, while lime and lemon juice still do not. Plurals,
