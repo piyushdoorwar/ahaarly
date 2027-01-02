@@ -188,3 +188,22 @@ Each was tested on the JVM, in the preview or on an emulator; these need a real 
 9. Attach, type "2 roti" and send: the entry changes and no new roti is logged.
 10. Attach, then **Log a portion** on a My Food card: the strip goes.
 11. Attach, then dictate, and add a photo: the strip stays.
+
+## Phone checks for the chat at midnight (NC-01..NC-20, built 2027-01-02)
+
+To try midnight by day, set the phone's clock by hand, then set it back to automatic.
+
+1. Close the app at 23:55 and open it at 00:03: an empty chat for the new day. It is first in the
+   menu, marked "Today", with no options. Leave it for another chat and come back.
+2. Keep the app open over 00:00 with nothing typed: it moves to the new chat. Do it again with text
+   typed: it stays, and "Adding to" with the day appears above the message box.
+3. In yesterday's chat at 00:05, add a food with Select food, a scan, a label, quick entry and water,
+   and send one to Claude. Each is on yesterday in the Food log. "I just had milk" is on today.
+4. Type a message and attach a photo in yesterday's chat, then tap **Go to today**: both come along.
+5. Leave a card of yesterday unsaved. Today's empty chat shows "has food not saved"; tap it and the
+   review opens. Save, and the line is gone.
+6. Log water from the Dashboard at 00:05 with yesterday's chat open: it is in today's chat.
+7. The line above the message box with the keyboard open, at 200% text, in light and dark, and read
+   out by TalkBack when it appears.
+8. Live Claude check: `scripts/live_claude_check.sh` with a key, for the scenario that starts
+   "NC-07 NC-08".

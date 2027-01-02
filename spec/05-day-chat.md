@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (DC-20 the draft keeps its attached entry approved 2027-01-02 (operator's request), built 2027-01-02, phone check pending; DC-03..DC-03b midnight days approved and built 2026-12-31, live check passed 2026-12-31, phone check pending; DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly built 2026-12-29, phone check pending; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
+Status: Approved (DC-20 the draft keeps its attached entry approved 2027-01-02 (operator's request), built 2027-01-02, phone check pending; DC-03 and DC-03b midnight days approved and built 2026-12-31, live check passed 2026-12-31, phone check pending; DC-03a the late chat replaced by spec 49 2027-01-02; DC-18 delete a photo built 2026-12-29, phone check pending; DC-19 share into Ahaarly built 2026-12-29, phone check pending; existing behavior built; DC-09 photo-remove overlay implemented in Compose and preview, targeted tests passed; CI/device acceptance pending; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14; DC-07a initial viewport implemented, CI/device acceptance pending)
 
 ## Date
 
@@ -16,27 +16,10 @@ Status: Approved (DC-20 the draft keeps its attached entry approved 2027-01-02 (
   plan, the Food log, the Dashboard, usage or exports, it means this day. An entry is filed under
   the local date of its own clock time, which is also its Health Connect time. *(test: 23:59,
   00:00, 03:59, 04:00, and a DST change night)*
-- DC-03a **Only the new chat waits until 04:00** (built 2026-12-31, phone check pending; to be replaced by
-  [49](49-midnight-chat.md), approved, not built). Today's default chat
-  starts at 04:00, so a late evening stays in one conversation. Between 00:00 and 03:59 the app
-  opens on the chat that started the day before, and that is the current chat.
-  - Food and drinks added there with no date are filed under the new date, at the current time.
-  - Its header reads "Today" with the current date, and its totals line shows that date, so it
-    starts again at 00:00 like the Dashboard (**Default**).
-  - From 04:00 it is an earlier day's chat: its header shows the date it started on, and food
-    added with no date is filed under that date (DC-13).
-  - An app left open moves to the new default chat at 04:00 by itself. It waits while a reply is
-    running, a sheet or editor is open, or there is an unsent draft, and leaves a chat I opened
-    myself alone (**Default**, built 2026-12-31, phone check pending).
-  - "Filed under that date" is for food added on the phone (Select food, quick entry, barcode, label,
-    **Add water**). A message sent to Claude keeps spec 14's rule: undated food goes to the current
-    food day (clarified 2026-12-31, no change).
-  - A clock time still to come on the new date ("dal at 23:30", typed at 00:10) is not read on the
-    phone; it goes to Claude, which asks which day (clarified 2026-12-31).
-  - The chat list keeps showing a chat under the date it started on (clarified 2026-12-31).
-  04:00 is a constant, not a setting. *(test: opening at 23:59, 00:00, 03:59 and 04:00; an entry
-  at 01:00 is on the new date in the Food log and Dashboard and its message stays in the earlier
-  chat; the header and totals at each time)*
+- DC-03a **Only the new chat waits until 04:00** (built 2026-12-31). **Replaced 2027-01-02** by
+  [49](49-midnight-chat.md): the new chat starts at 00:00 (NC-01) and the open chat decides which
+  day undated food goes to (NC-06). Two parts carry on there: a page left open moves by itself and
+  waits while I am busy in it (NC-04), and the chat list shows a chat under its own date (NC-02).
 - DC-03b **Earlier late-night entries move to their own date** (**Default**, built 2026-12-31, phone check pending).
   On the first start after the update, saved food and drink entries timed 00:00 to 03:59, which
   the old rule filed under the day before, are filed under the local date of their stored time
@@ -48,8 +31,7 @@ Status: Approved (DC-20 the draft keeps its attached entry approved 2027-01-02 (
   exactly one day early. Unsaved proposal cards are re-filed too. *(test: 00:00, 03:59 and 04:00; a linked drink; another time zone; run twice; an
   old and a new backup)*
 - DC-03..DC-03b Terms impact: none. Architecture impact (ARCH-01): none; no new store, service or
-  data flow. Claude's instructions name the 04:00 boundary and must change with the build, with
-  the live check (CL-05f). The website's "A day runs from 4 am to 4 am" changes in the same release.
+  data flow. The website's "A day runs from 4 am to 4 am" changes in the same release.
 - DC-04 Under the date, a quiet totals line: kcal and P/C/F for confirmed + synced entries.
   Its look is [14](14-chat-interaction.md) TS-01.
 
@@ -182,5 +164,6 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
 
 - DC-13 If Claude or I give a time, use it; it is the clock time on that
   date, so 01:00 on 8 Dec is early on 8 Dec (amended 2026-12-31, DC-03). Otherwise for today: now. For a past date:
-  breakfast 08:30, lunch 13:30, snack 17:00, dinner 20:30, unknown 12:00, local time.
+  breakfast 08:30, lunch 13:30, snack 17:00, dinner 20:30, unknown 12:00, local time. Which day
+  that is when nobody says: the open chat's (NC-06).
   *(test)*

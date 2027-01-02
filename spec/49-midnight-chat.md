@@ -1,16 +1,16 @@
 # 49 The chat at midnight
 
 Status: Approved 2027-01-02 (operator), with NC-18..NC-20 and the sentences marked "gap review",
-added and approved the same day. Not built. Sentences marked "build gap" were added while building,
+added and approved the same day. Built 2027-01-02 on Android and in the UI preview, phone check
+pending; the live Claude check (CL-05f) waits for the operator's key. Sentences marked "build gap" were added while building,
 on 2027-01-02; each is a **Default** the operator can overrule.
 
 At 00:05 on 2027-01-02 the operator found the app still on the previous day's chat, with "Today",
-the new date and empty totals above yesterday's messages. That is DC-03a working as written. The
+the new date and empty totals above yesterday's messages. That was DC-03a working as written. The
 operator wants a new chat at midnight, and the open chat to decide which day food goes to.
 
-When built, this replaces DC-03a ([05](05-day-chat.md)) and changes the dating rule in
+This replaces DC-03a ([05](05-day-chat.md)) and changes the dating rule in
 [14](14-chat-interaction.md) "Conversations and dates" and SK-09 ([22](22-assistant-skills.md)).
-Until then those describe the app.
 
 Words used here: **today** is the phone's local calendar date now (DC-03). A **day chat** is the
 default chat of one date. A **past chat** is a day chat dated before today. A **started chat** is
