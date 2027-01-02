@@ -12,8 +12,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   tables are not recognised, and LR-12 already sends the photo. No new recogniser is added.
 - Rejected: keeping the original name beside the English one (CL-23 showed that mixed names get
   through), and translating the brand.
-- Found: the allergen check can read as if such a pack had been checked (AW-Q4). To be decided before
-  this is built.
+- Found: the allergen check can read as if such a pack had been checked (AW-Q4). Decided by the
+  operator the same day: translate the ingredients, and never count such a list as checked. The
+  text itself says "Translated from ...", so the rule holds wherever the food is saved or shared.
 - Terms impact: none. Architecture impact (ARCH-01): none.
 
 ## 2027-01-02: the capture checklist shows live progress (LR-18)

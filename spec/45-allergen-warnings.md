@@ -76,7 +76,7 @@ Read on 2026-12-22.
     transcript, not only the first line.
   - Label read by Claude (PK-06): the `ingredients` value, which the tool description now asks
     to hold the ingredient list and the Contains and May contain statements as printed, or in
-    English for a pack in a foreign language (06 CL-27, this part waits for AW-Q4). No
+    English for a pack in a foreign language (06 CL-27, AW-06). No
     new schema field. This changes the prompt (CL-18, CL-05f).
   - Every photo of a pack also runs the word lists over its own on-device OCR text
     ingredient and statement blocks; a match from either source counts.
@@ -91,7 +91,15 @@ Read on 2026-12-22.
   checked", when it has unbalanced brackets, ends with a comma or "and", or more than 20 per
   cent of its letters are outside the Latin and Devanagari scripts. A "Contains" statement
   alone does not make a food checked. Matches found in unreadable or partial text still warn.
-  *(test)*
+  **Foreign lists** (operator decision 2027-01-02, AW-Q4): a list that was translated, or is
+  printed in Vietnamese, never makes a food checked, because the word lists are English and
+  Hindi and nobody has checked the translation. A translated list is known by a line that starts
+  "Translated from" (CL-27), and it keeps the food not checked even beside another list.
+  Vietnamese is known by three or more of its own letters (**Default**). Matches still warn;
+  with no match the food shows "Allergens not checked. Check the pack."
+  *(test: a Thai translation with milk warns and is not fully checked; with no match it is not
+  checked; the same list beside an English one; Vietnamese as printed; "crème fraîche" is
+  still read)*
 
 ## Matching rules
 

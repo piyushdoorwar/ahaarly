@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Approved (CL-27 foreign packs recorded in English: names, brands and numbers built 2027-01-02, live check and phone check pending; ingredients wait for AW-Q4; MR-13 everything on the fast model built 2026-12-31, live check passed 2026-12-31; CL-04a runaway photo reply and CL-24a a photo alone built 2026-12-31, live check passed 2026-12-31; MR-10 and MR-12 photos on the fast model: built and on 2026-12-31 by the operator's decision, live check (CL-05f) passed 2026-12-31; MR-11 photo test: tool built and first early-signal runs done 2026-12-31; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
+Status: Approved (CL-27 foreign packs recorded in English: names, brands and numbers built 2027-01-02, live check and phone check pending; MR-13 everything on the fast model built 2026-12-31, live check passed 2026-12-31; CL-04a runaway photo reply and CL-24a a photo alone built 2026-12-31, live check passed 2026-12-31; MR-10 and MR-12 photos on the fast model: built and on 2026-12-31 by the operator's decision, live check (CL-05f) passed 2026-12-31; MR-11 photo test: tool built and first early-signal runs done 2026-12-31; Built except label-photo routing in MR-03 and spec 28; CL-22..CL-25 how Claude
 answers built 2026-12-27, live check (CL-05f) passed 2026-12-31; CL-26 what happens when it is slow built 2026-12-27, device
 acceptance pending)
 
@@ -545,7 +545,7 @@ calorie apps warn that number-heavy, unquestioning trackers can feed disordered 
   and Health Connect stay consistent. The plain-entry rules (QE-02) also read digits of Indian
   scripts. *(test: "२ रोटी और दाल खाई" yields a Hindi reply and items named in Latin letters;
   "2 roti khayi" a Hinglish one; "२५० ml water" is a plain entry)*
-- CL-27 **Foreign packs are recorded in English** (approved 2027-01-02, built except ingredients). This applies to a
+- CL-27 **Foreign packs are recorded in English** (approved 2027-01-02, built). This applies to a
   product read from a pack whose text is not in English or an Indian language, such as Thai or
   Vietnamese, in any chat that reads packs. Names of Indian foods stay as CL-23 says.
   - **Name:** the English name printed on the pack when there is one; otherwise a short, plain
@@ -553,17 +553,17 @@ calorie apps warn that number-heavy, unquestioning trackers can feed disordered 
     in Latin letters. A name I typed or that is already saved stays (PK-02).
   - **Brand:** as printed in Latin letters, accents included; written out in Latin letters only when
     the pack has no Latin form. Never translated.
-  - **Ingredients** (waits for AW-Q4; until then they stay as printed, so a Thai list still reads
-    "Allergens not checked"), where the tool call has a field for them (PK-06): in English, every listed item
+  - **Ingredients**, where the tool call has a field for them (PK-06): in English, every listed item
     in the printed order, none added or left out, with the Contains and May contain statements. An
-    item Claude cannot read is written as "unreadable item". *(Why English: the word lists of
+    item Claude cannot read is written as "unreadable item". The text starts with its own line
+    "Translated from Thai:" (or the pack's language), which the allergen check reads (45 AW-06). *(Why English: the word lists of
     spec 45 are English and Hindi.)*
   - **Numbers:** read from the label, never estimated because of the language. The basis is the one
     printed, per 100 g, per 100 ml or per serving. Thai digits are read as digits and a decimal
     comma as a decimal point ("3,5 g" is 3.5 g). What cannot be read stays a gap.
   - The reply keeps the user's language (CL-23). Translating printed text is reading it, so it counts
     as read from the label.
-  This changes the static prompt (and, once AW-Q4 is answered, the `ingredients` description), so `PROMPT_VERSION` changes (CL-18).
+  This changes the static prompt and the `ingredients` description, so `PROMPT_VERSION` changes (CL-18).
   *(live check, CL-05f: one invented Thai and one invented Vietnamese label, drawn as images with no
   English on them. Each gives an English name, the printed brand, the printed numbers and basis, and
   every ingredient in English. The Vietnamese one uses decimal commas; the Thai one is per serving.)*
