@@ -316,6 +316,14 @@ Status: Built (GA-L1..GA-L8), in the app, the backend and the `/delete-account` 
   catalog, which carries no account ID once reviewed, SC-10). It offers **Sign in with
   Google** (Google Identity Services with the same Web Client ID as GA-01), then
   **Request deletion** with a confirmation step. *(test)*
+- GA-L4a **The page names the account (2027-01-02).** Before sign-in the Google button is the
+  plain **Sign in with Google**, never Google's version with one account's name and email,
+  because a person with two accounts could take it for the account to be deleted. After
+  sign-in, "Signed in as" with the email from Google's token stands above **Request
+  deletion**; signing in again with another account replaces it, and **Cancel** removes it.
+  The email is read on the page for display only; the server still verifies the token
+  (GA-L5). If it can't be read, the line is "Google account verified." Terms impact: none
+  (no new data is collected or sent). *(test)*
 - GA-L5 The page sends the Google ID token once to
   `POST /api/v1/account/deletion-request`, which verifies it exactly as GA-01 and creates
   no session or cookie. A known account gets the same pending request, suspension and
