@@ -18,7 +18,7 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -39,16 +39,6 @@ jobs:
         env:
           AHAARLY_UI_REVIEW_DIR: ${{ runner.temp }}/ahaarly-ui-review
         run: node ui-preview/interaction-timing-browser.cjs
-      - name: Preview tests (temporary, this branch only)
-        if: always()
-        run: node --test --test-concurrency=4 --test-reporter=tap ui-preview/*.test.js > "$RUNNER_TEMP/preview-tests.tap" || { grep -A30 -E '^ *not ok' "$RUNNER_TEMP/preview-tests.tap"; tail -12 "$RUNNER_TEMP/preview-tests.tap"; exit 1; }
-      - name: The same Profile test on main (temporary, this branch only)
-        if: always()
-        run: |
-          git fetch -q --depth=1 origin main
-          git worktree add -q "$RUNNER_TEMP/main" FETCH_HEAD
-          ln -s "$PWD/backend/tests/e2e/node_modules" "$RUNNER_TEMP/main/backend/tests/e2e/node_modules"
-          cd "$RUNNER_TEMP/main" && node --test --test-reporter=tap ui-preview/gap-round-1-acceptance.test.js | grep -E '^ *(not )?ok|^# '
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
