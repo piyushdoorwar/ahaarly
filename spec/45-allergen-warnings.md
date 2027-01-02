@@ -76,7 +76,7 @@ Read on 2026-12-22.
     transcript, not only the first line.
   - Label read by Claude (PK-06): the `ingredients` value, which the tool description now asks
     to hold the ingredient list and the Contains and May contain statements as printed, or in
-    English for a pack in a foreign language (06 CL-27, not built; see AW-Q1). No
+    English for a pack in a foreign language (06 CL-27, this part waits for AW-Q4). No
     new schema field. This changes the prompt (CL-18, CL-05f).
   - Every photo of a pack also runs the word lists over its own on-device OCR text
     ingredient and statement blocks; a match from either source counts.

@@ -1,7 +1,7 @@
 # 28 Label reading: OCR first, Claude as fallback
 
 Status: Approved (LR-11 to LR-18, choosing per photo what Claude sees, the automatic second
-look and live progress on the checklist, approved 2027-01-02, not built). Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are tuned with
+look and live progress on the checklist, built 2027-01-02 in the app and preview, JVM and preview tests; live check and phone check pending). Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are tuned with
 the measurement in LR-10 before release. Built in My Foods (LR-01 to LR-09) with a
 provisional LR-04 tolerance. Food chat LR-01..09 includes local explicit single-label
 logging, per-photo OCR text-first routing and one-shot original-photo fallback
@@ -95,7 +95,7 @@ are unchanged: they go to Claude as photos.
   paths (a debug build can force each path), compare the values with the printed label, and set the LR-04 tolerance and
   column rules from the result. Record the outcome in `decisions.md`.
 
-## Choosing per photo what Claude sees (approved 2027-01-02, not built)
+## Choosing per photo what Claude sees (approved and built 2027-01-02)
 
 The outcome: I photograph the whole pack once, and the app works out what each photo is good
 for. Text the phone read well goes as text. A photo that holds something still missing goes

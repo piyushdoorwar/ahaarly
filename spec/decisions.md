@@ -12,7 +12,7 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   tables are not recognised, and LR-12 already sends the photo. No new recogniser is added.
 - Rejected: keeping the original name beside the English one (CL-23 showed that mixed names get
   through), and translating the brand.
-- Found: the allergen check can read as if such a pack had been checked (AW-Q1). To be decided before
+- Found: the allergen check can read as if such a pack had been checked (AW-Q4). To be decided before
   this is built.
 - Terms impact: none. Architecture impact (ARCH-01): none.
 
