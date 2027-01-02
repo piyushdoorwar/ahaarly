@@ -25,6 +25,8 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - A reply that only logs the food as new is rejected too, since that is the double log SK-L was
   written for. The cost is one extra question when I attach an entry but mean something new.
 - Old messages are cleaned on screen only; stored turns stay as they are (CL-09).
+- Found in testing: an old message whose filled-in start was rewritten still showed its ID, so the
+  reference part alone is enough to match (FU-12).
 - Terms impact: none; one sentence in the Privacy Policy. Architecture impact (ARCH-01): none.
 
 ## 2027-01-01: gaps the tester found (DH-35b, MP-80, MP-81, CF-22)

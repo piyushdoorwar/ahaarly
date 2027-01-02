@@ -567,7 +567,7 @@ only: the My Foods and Meal plan chats have no **Change...** and do not change.
 
 - FU-08 **The strip.** One line at the top of the composer panel, above photos and text: the edit
   (pencil) icon, the title, and a 48dp close button. No ID, amount, kcal or date.
-  - Title: one entry shows its name; several show the first name and the count ("Roti and 2
+  - Title: one entry shows its name ("Logged items" if it has none); several show the first name and the count ("Roti and 2
     more"). It never wraps; a long title ends with an ellipsis. Drinks on the card are not
     attached or counted.
   - While it is there the empty composer's hint is **What should change?**.
@@ -597,17 +597,19 @@ only: the My Foods and Meal plan chats have no **Change...** and do not change.
   Copy, Share and search; a typed copy of the block's wording shows no title; the block survives
   backup and restore)*
 - FU-10 **The entry is gone.** If every attached entry has left the log before I send (removed here
-  or in the Food log, including while Undo is still offered), **Send** is off and a line above
-  the composer says "Mysore pak is no longer in your log. Remove it to send this as a new
+  or in the Food log, including while Undo is still offered), **Send** is off and a line under
+  the strip says "Mysore pak is no longer in your log. Remove it to send this as a new
   message." (several: "These items are no longer in your log. Remove them to send this as a new
   message."). Send reads that line as its state. Text and photos stay. Undo brings the strip back
   to normal. If only some are gone, they are left out and the title follows. An entry edited or
-  moved to another day stays attached, with its current name and values. *(test: one, all and
+  moved to another day stays attached, with its current name and values. Tapping **Change...** on a
+  card attaches only its entries still logged, and does nothing if none is. *(test: one, all and
   some gone, undone, edited, moved)*
 - FU-11 **Retry and edit.**
   - **Retry** of a failed or stopped message sends the same entries, with their values as logged
     at the retry. If all of them are gone, Retry does not send and shows the FU-10 reason as
-    "Mysore pak is no longer in your log." with **Edit** and **Discard**.
+    "Mysore pak is no longer in your log." with **Edit** and **Discard**. The sent title keeps the
+    name it was sent with (FU-09), also when the entry was renamed or some are gone.
   - **Edit** (FR-07) and **Edit and send again** (FU-07) bring the strip back with the words for
     the entries still logged, without a strip if none is, and replace any strip in the composer.
     **Replace your draft?** is asked only for text or photos, not for a strip alone.
@@ -618,9 +620,11 @@ only: the My Foods and Meal plan chats have no **Change...** and do not change.
   "Logged items" when the text has none. **Copy**, **Share** and **Edit and send again** use the
   cleaned words; a search excerpt hides only the reference part. The stored turn is not changed
   (CL-09). An unsent draft in that form becomes a strip and my words when it is loaded. Only that
-  exact wording followed by valid IDs is matched; words typed after the IDs are kept, and any other
-  text shows as typed. *(test: one ID, several, words after the IDs, no words, a near miss, an old
-  draft)*
+  exact reference wording (at the start or after a blank line) followed by valid IDs separated by
+  ", " is matched, with or without the "Change" start, which I may have rewritten; two of them in
+  one message (**Change...** tapped on two cards) are both hidden. Words typed after the IDs are
+  kept, and any other text shows as typed. **Retry** of such a message sends it as it was stored. *(test: one ID, several, words after the IDs, no words, a rewritten start,
+  two references, a near miss, an old draft)*
 - FU-13 **Access, size and looks.** TalkBack announces "Changing Mysore pak" on attach and reads the
   strip the same way; the close button is "Remove Mysore pak from this message"; the sent message
   reads "Change to Mysore pak", then my words. At 200% text the title stays on one line and the
