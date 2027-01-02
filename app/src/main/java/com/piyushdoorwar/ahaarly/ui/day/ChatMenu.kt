@@ -84,7 +84,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.chat.ChatSearchDates
-import com.piyushdoorwar.ahaarly.core.chat.chatHistoryDate
 import com.piyushdoorwar.ahaarly.data.db.Conversation
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
@@ -101,7 +100,7 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
     val chats by vm.conversations.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
-    val chatDay by vm.chatDay.collectAsStateWithLifecycle()
+    val drafts by vm.drafts.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     // A new drawer session always starts with a non-editable search activation control.
@@ -131,14 +130,10 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
     val locale = LocalConfiguration.current.locales[0]
     val dateSearch = remember(locale) { ChatSearchDates(locale) }
     val zone = ZoneId.systemDefault()
-    val datedChats = remember(chats, zone) {
-        chats.map { chat ->
-            val daily = chat.daily_date?.let(LocalDate::parse)
-            chat to chatHistoryDate(daily, chat.created_at, zone)
-        }
-    }
-    val shownChats = remember(datedChats, search, dateSearch, today) {
-        if (search.isEmpty()) datedChats else datedChats.filter { (chat, date) ->
+    // NC-02: today's chat and unsent drafts show here too; a search looks through stored chats only (NC-18).
+    val drafted = draftedDays(drafts)
+    val shownChats = remember(chats, zone, drafted, search, dateSearch, today) {
+        if (search.isEmpty()) chatMenuRows(chats, drafted, today, zone) else storedChatRows(chats, zone).filter { (chat, date) ->
             chat.title.contains(search, ignoreCase = true) || dateSearch.matches(date, search, today)
         }
     }
@@ -169,7 +164,7 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
             }
         }
         LazyColumn(Modifier.weight(1f)) {
-            items(shownChats, key = { it.first.id }) { (chat, date) ->
+            items(shownChats, key = { it.chat.id }) { (chat, date, stored) ->
                 val day = chat.daily_date?.let(LocalDate::parse)
                 var options by remember { mutableStateOf(false) }
                 val rowFocus = remember { FocusRequester() }
@@ -199,13 +194,13 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                             .onPreviewKeyEvent { event ->
                                 val contextKey = event.key == Key(android.view.KeyEvent.KEYCODE_MENU) ||
                                     (event.key == Key.F10 && event.isShiftPressed)
-                                if (!action.busy && event.type == KeyEventType.KeyDown && contextKey) {
+                                if (stored && !action.busy && event.type == KeyEventType.KeyDown && contextKey) {
                                     options = true
                                     true
                                 } else false
                             }
-                            .pointerInput(action.busy) {
-                                if (!action.busy) awaitPointerEventScope {
+                            .pointerInput(action.busy, stored) {
+                                if (stored && !action.busy) awaitPointerEventScope {
                                     while (true) {
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
                                         if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
@@ -215,8 +210,8 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                                     }
                                 }
                             }
-                            .combinedClickable(interactionSource = pointer, enabled = !action.busy, role = Role.Button, onLongClickLabel = "Chat options",
-                                onLongClick = { options = true }, onClick = { vm.openChat(chat.id); close() })
+                            .combinedClickable(interactionSource = pointer, enabled = !action.busy, role = Role.Button,
+                                onLongClickLabel = "Chat options".takeIf { stored }, onLongClick = { options = true }.takeIf { stored }, onClick = { vm.openChat(chat.id); close() })
                             .semantics { this.selected = current }
                             .heightIn(min = 48.dp).padding(top = AhaarlySpacing.s, bottom = AhaarlySpacing.s),
                         horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically,
@@ -226,16 +221,21 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                             else CalendarDayIcon(day.dayOfMonth, iconColor)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            val label = dateSearch.label(date)
+                            Text(chat.title.ifEmpty { label }, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (current) FontWeight.Medium else null,
                                 color = if (current) colors.onPrimary else iconColor)
-                            val label = dateSearch.label(date)
-                            Text(if (date == today) "Today · $label" else label,
+                            Text(when {
+                                stored -> if (date == today) "Today · $label" else label
+                                date == today -> label
+                                else -> DRAFT_ONLY
+                            },
                                 style = MaterialTheme.typography.labelSmall, color = if (current) colors.onPrimary else colors.muted)
                         }
                     }
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    // NC-18: nothing is stored for an empty chat, so there is nothing to rename or delete.
+                    if (stored) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         // LK-102: the More button shows at all times, not only on hover or focus.
                         IconButton(onClick = { options = true }, enabled = !action.busy) {
                             Icon(painterResource(AppIcons.more), "Options for ${chat.title}", Modifier.size(20.dp), tint = iconColor)
@@ -258,10 +258,6 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
                     }
                 }
             }
-            // UC-27: nothing to show yet, on a phone with no chats.
-            if (search.isEmpty() && chats.isEmpty()) item {
-                Text("No chats yet. Your days appear here.", Modifier.padding(AhaarlySpacing.m), color = colors.muted)
-            }
             if (search.isNotEmpty()) {
                 items(hits, key = { it.message_id }) { hit ->
                     val excerpt = com.piyushdoorwar.ahaarly.core.chat.ChangeReply.withoutReference(hit.excerpt) // FU-12
@@ -280,7 +276,7 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
             }
         }
     }
-    if (pickingDay) com.piyushdoorwar.ahaarly.ui.components.DayPickerDialog(com.piyushdoorwar.ahaarly.core.time.ChatDay.foodDay(selected.daily, chatDay, today) ?: today, today,
+    if (pickingDay) com.piyushdoorwar.ahaarly.ui.components.DayPickerDialog(com.piyushdoorwar.ahaarly.core.time.ChatDay.foodDay(selected.daily, today), today,
         onPick = { day -> pickingDay = false; vm.openDay(day); close() }, onDismiss = { pickingDay = false })
     renaming?.let { chat ->
         var state by remember(chat.id) { mutableStateOf(RenameChatState(chat.title)) }
@@ -339,6 +335,8 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, drawerOpen: Boolean) 
     }
 }
 
+/** NC-02: under the date of an unused day whose chat holds a draft. */
+internal const val DRAFT_ONLY = "Not sent yet"
 internal const val CHAT_DELETE_BODY =
     "This removes its messages and photos from this phone and from your next Drive backup. It can't be undone."
 internal const val CHAT_HAS_SAVED_ITEMS =

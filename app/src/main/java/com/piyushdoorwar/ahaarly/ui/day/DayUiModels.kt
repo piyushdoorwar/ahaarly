@@ -14,7 +14,7 @@ import java.time.ZonedDateTime
 
 data class ChatSelection(val id: String, val daily: LocalDate? = null, val jump: String? = null, val openReview: String? = null, val openRevision: Long = 0) {
     companion object {
-        fun today(day: LocalDate) = ChatSelection("day:$day", day)
+        fun today(day: LocalDate) = ChatSelection(com.piyushdoorwar.ahaarly.core.time.ChatDay.id(day), day)
     }
 }
 

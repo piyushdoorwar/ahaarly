@@ -226,7 +226,7 @@ internal class MealPlanViewModel(app: Application) : AndroidViewModel(app) {
                 val message = container.chat.addPlannedMeal(slot, meal, container.settings.values.first(), now)
                 val day = ChatDay.of(now)
                 _ui.update { it.copy(
-                    review = message?.let { id -> PlanReviewTarget("day:$day", id) },
+                    review = message?.let { id -> PlanReviewTarget(ChatDay.id(day), id) },
                     notice = if (message == null) "This meal already has a review or is logged." else "Added to today's chat. Review and save."
                 ) }
             } catch (e: CancellationException) { throw e }

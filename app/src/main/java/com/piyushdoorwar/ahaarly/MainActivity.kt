@@ -606,8 +606,7 @@ class MainActivity : ComponentActivity() {
                             day, updates,
                             drinkSheet = { chatId, daily, close ->
                                 val today by day.today.collectAsStateWithLifecycle()
-                                val chatDay by day.chatDay.collectAsStateWithLifecycle()
-                                com.piyushdoorwar.ahaarly.ui.dashboard.ChatDrinkSheet(dashboard, chatId, daily, chatDay, today,
+                                com.piyushdoorwar.ahaarly.ui.dashboard.ChatDrinkSheet(dashboard, chatId, daily, today,
                                     java.time.ZoneId.systemDefault(), preferences, close)
                             },
                             drinkEditSheet = { drink, change, saved, close ->
@@ -932,6 +931,7 @@ class MainActivity : ComponentActivity() {
         if (started) driveForeground(false)
         // FL-19: in the background nobody can tap Undo, so the removal goes on.
         if (!isChangingConfigurations) (application as AhaarlyApp).container.messages.endWait()
+        if (started && !isChangingConfigurations) day.leftScreen() // NC-04
         super.onStop()
     }
 

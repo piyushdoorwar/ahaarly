@@ -126,15 +126,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
     private val _today = MutableStateFlow(actualToday())
     val today = _today.asStateFlow()
-    /** DC-03a: the date of today's default chat, which stays the day before until 04:00. */
-    private val _chatDay = MutableStateFlow(currentChatDay())
-    val chatDay = _chatDay.asStateFlow()
     private val defaultChat = com.piyushdoorwar.ahaarly.core.time.DefaultChatFollow()
-    /** Set by the chat screen while a sheet or editor is open over it. */
+    /** Set by the chat screen while a sheet, an editor or dictation is open over it. */
     internal var surfaceOpen = false
+    /** NC-04: the chat I last sent or added something in, with that day; messages and cards are read from the phone. */
+    private var used: Pair<String, LocalDate>? = null
+    private var inBackground = false
     // DC-07a: viewport restoration is scoped to this process/ViewModel, never a cold start.
     internal val viewportSession = RecordIds.new()
-    private val _selected = MutableStateFlow(ChatSelection.today(_chatDay.value))
+    private val _selected = MutableStateFlow(ChatSelection.today(_today.value))
     val selected = _selected.asStateFlow()
     val conversations = dao.conversations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val foodRepository = MyFoodRepository(container.database)
@@ -188,7 +188,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
     internal data class LabelEditorState(val chatId: String, val draft: ChatDraft,
         val evidence: com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead,
-        val fields: com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry.Editor, val id: String)
+        val fields: com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry.Editor, val id: String,
+        /** NC-19: saving after midnight keeps the day it was opened on. */
+        val opened: ZonedDateTime = ZonedDateTime.now())
 
     private val _labelEditor = MutableStateFlow<LabelEditorState?>(null)
     internal val labelEditor = _labelEditor.asStateFlow()
@@ -243,7 +245,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         runAction(status = "Preparing label review…") {
             val settings = container.settings.values.first()
             if (container.chat.reviewLocalLabel(chat.id, chat.daily, name, amount, editor.draft.photos,
-                    editor.evidence, settings, ZonedDateTime.now(), editor.id)) {
+                    editor.evidence, settings, ZonedDateTime.now(), editor.id, editor.opened, editor.draft.text)) {
                 dismissLabelEditor()
                 consumeComposerDraft(chat.id, editor.draft)
             } else {
@@ -330,8 +332,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun openChat(id: String, jump: String? = null, review: String? = null) {
         if (_action.value.busy) return
         // Spec 14: a reopened default chat stays tied to its day.
-        val daily = id.takeIf { it.startsWith("day:") }?.let { runCatching { LocalDate.parse(it.removePrefix("day:")) }.getOrNull() }
-        _selected.value = ChatSelection(id, daily, jump, review, openRevision = _selected.value.openRevision + 1)
+        _selected.value = ChatSelection(id, ChatDay.ofId(id), jump, review, openRevision = _selected.value.openRevision + 1)
         _action.value = ChatAction()
         viewModelScope.launch { dao.touchConversation(id, System.currentTimeMillis()) }
     }
@@ -339,7 +340,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     /** MN-05: a day's own chat, or an empty one that is saved only once something is sent or logged. */
     fun openDay(day: LocalDate) {
         if (day > actualToday()) return
-        openChat(ChatSelection.today(ChatDay.chatFor(day, ZonedDateTime.now())).id)
+        openChat(ChatDay.id(day))
     }
 
     fun clearReviewRequest() { _selected.value = _selected.value.copy(openReview = null) }
@@ -381,9 +382,29 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun openToday() {
         if (_action.value.busy) return
-        _selected.value = ChatSelection.today(currentChatDay()).copy(openRevision = _selected.value.openRevision + 1)
+        _today.value = actualToday()
+        _selected.value = ChatSelection.today(_today.value).copy(openRevision = _selected.value.openRevision + 1)
         _action.value = ChatAction()
     }
+
+    /**
+     * NC-15: today's chat, with the unsent text and photos when it has none of its own. A draft that changes
+     * a logged entry or corrects a message of this chat stays here.
+     */
+    internal fun goToToday() {
+        if (_action.value.busy) return
+        val from = _selected.value.id
+        openToday()
+        draftsMovedTo(_drafts.value, from, _selected.value.id)?.let(::setDrafts)
+    }
+
+    /** NC-17: a card of yesterday's chat that I neither saved nor discarded. */
+    internal data class UnsavedCard(val day: LocalDate, val messageId: String)
+    internal val unsavedYesterday = _today.flatMapLatest { today ->
+        val day = today.minusDays(1)
+        dao.observeUnsavedCard(ChatDay.id(day)).map { id -> id?.let { UnsavedCard(day, it) } }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    internal fun openUnsaved(card: UnsavedCard) = openChat(ChatDay.id(card.day), jump = card.messageId, review = card.messageId)
 
     fun resetAfterRestore() {
         _drafts.value.values.flatMap(ChatDraft::allPhotos).forEach(File::delete)
@@ -443,15 +464,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         foreground = active
         if (!active) return
         val actual = actualToday()
+        val previous = _today.value
         _today.value = actual
-        val previous = _chatDay.value
-        _chatDay.value = currentChatDay()
-        // QR-01, DC-03a: at 04:00 an open default chat gives way to the new one, unless something is under way in it.
-        val open = _selected.value
-        val draft = _drafts.value[open.id]
-        val idle = !_action.value.busy && !surfaceOpen &&
-            (draft == null || draft.text.isBlank() && draft.allPhotos.isEmpty() && draft.referenceText.isBlank() && draft.change == null)
-        if (defaultChat.moves(previous, _chatDay.value, open.daily, open.openRevision, idle)) openToday()
+        val returned = inBackground
+        inBackground = false
+        followToday(previous, actual, returned)
         viewModelScope.launch {
             val days = container.settings.values.first().photoDays
             if (actual != cleanupDay || days != cleanupSetting) {
@@ -463,6 +480,30 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             }
         }
     }
+
+    /** NC-04, QR-01: at midnight an open day chat gives way to the new one, unless I am busy in it or have used it since. */
+    private fun followToday(previous: LocalDate, today: LocalDate, returned: Boolean) {
+        val open = _selected.value
+        if (!defaultChat.waits(previous, today, open.daily, open.openRevision)) return
+        viewModelScope.launch {
+            val since = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val usedSince = used == open.id to today || dao.usedSince(open.id, since)
+            val now = _selected.value
+            if (now.id != open.id || now.openRevision != open.openRevision) return@launch
+            if (defaultChat.moves(open.openRevision, idle(open.id), usedSince, returned)) openToday()
+        }
+    }
+
+    private fun idle(chat: String): Boolean {
+        val draft = _drafts.value[chat]
+        return !_action.value.busy && !surfaceOpen && draftsLoaded.value &&
+            (draft == null || !draft.holdsSomething && draft.referenceText.isBlank() && draft.change == null)
+    }
+
+    private fun markUsed() { used = _selected.value.id to actualToday() }
+
+    /** NC-04: the app left the screen, so a chat I was only using gives way the next time I come back. */
+    internal fun leftScreen() { inBackground = true }
 
     fun showDay(date: LocalDate) {
         visibleDay = date
@@ -526,7 +567,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun logAgainToday(foodIds: List<String>, onReady: () -> Unit) {
         runAction(status = "Adding to today's chat…") {
             val now = ZonedDateTime.now()
-            val target = ChatSelection.today(currentChatDay())
+            _today.value = actualToday()
+            val target = ChatSelection.today(_today.value)
             val message = container.chat.logAgainMessage(target.id, target.daily, foodIds, emptyList(), now)
                 ?: return@runAction showError(if (foodIds.size == 1) "This entry is no longer available." else "One of these entries is no longer available.")
             _selected.value = target.copy(jump = message, openReview = message, openRevision = _selected.value.openRevision + 1)
@@ -554,13 +596,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     /** CF-20: Select food posts a local chat turn; its card is the review and has its own Save. */
-    internal fun chooseFood(ref: FoodReference, chosenAt: ZonedDateTime) {
+    internal fun chooseFood(ref: FoodReference, chosenAt: ZonedDateTime, opened: ZonedDateTime) {
         val chat = _selected.value
         viewModelScope.launch {
             // The picker has closed, so the choice waits for other work instead of being dropped.
             while (_action.value.busy) _action.first { !it.busy }
             runAction(status = "Adding to chat…") {
-                container.chat.chooseSavedFood(chat.id, chat.daily, ref, container.settings.values.first(), chosenAt)
+                container.chat.chooseSavedFood(chat.id, chat.daily, ref, container.settings.values.first(), chosenAt, opened)
             }
         }
     }
@@ -729,6 +771,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val chat = _selected.value
         val draft = choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
+        markUsed()
         val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null) else null
         runAction(sending = true, pendingSend = pending) {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply && ReplyFailure.canRetry(it.reply_failure) } != true) {
@@ -1041,6 +1084,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         cardMessageId: String? = null,
         onLocalSaved: () -> Unit = {}) {
         val chat = _selected.value.id
+        markUsed()
         runAction(status = "Saving on this device…", cardMessageId = cardMessageId) {
             var newlySaved = false
             var libraryFailed = false
@@ -1628,7 +1672,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun manualEntry(
         food: MyFood, savedId: String?, day: LocalDate, amount: Double, unit: String, meal: MealType, time: LocalTime?,
-    ): FoodEntry? = savedFoodEntry(food, savedId, day, amount, unit, meal, time, ZonedDateTime.now())
+        opened: ZonedDateTime = ZonedDateTime.now(),
+    ): FoodEntry? = savedFoodEntry(food, savedId, day, amount, unit, meal, time, ChatDay.filedAt(day, opened, ZonedDateTime.now()))
 
     private fun runAction(sending: Boolean = false, status: String? = null, pendingSend: PendingSend? = null,
         keepLogRetry: Boolean = false, planActionId: String? = null, planMealIndex: Int? = null,
@@ -1676,7 +1721,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     private fun actualToday(): LocalDate = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
-    private fun currentChatDay(): LocalDate = ChatDay.of(ZonedDateTime.now())
 }
 
 /** FL-19: the screens whose closing ends a removal's Undo. */

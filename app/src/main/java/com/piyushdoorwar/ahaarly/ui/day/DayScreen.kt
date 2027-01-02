@@ -196,10 +196,9 @@ fun DayScreen(
     val composerFocus = remember(chat.id) { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val today by vm.today.collectAsStateWithLifecycle()
-    val chatDay by vm.chatDay.collectAsStateWithLifecycle()
-    // DC-03a: the current chat stands for the new date from 00:00; an earlier chat for the date it started on.
-    val foodDay = ChatDay.foodDay(chat.daily, chatDay, today)
-    val openFoodLog = { openFoodLogFor((foodDay ?: today).toString()) }
+    // NC-06: where food with no day of its own goes from this chat. NC-16: the header and totals show the chat's own date.
+    val foodDay = ChatDay.foodDay(chat.daily, today)
+    val openFoodLog = { openFoodLogFor(foodDay.toString()) }
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
     var choosingFood by remember(chat.id) { mutableStateOf(false) }
     var correctingDrink by remember(chat.id) {
@@ -213,9 +212,9 @@ fun DayScreen(
     var webContributionReview by remember(chat.id) { mutableStateOf(false) }
     // DH-45: a reminder tap opens the sheet over today's default chat.
     // NV-18: so do the app icon shortcuts, each with its own screen; nothing is logged or sent.
-    LaunchedEffect(wayIn, chat.id, chatDay) {
+    LaunchedEffect(wayIn, chat.id, today) {
         val way = wayIn ?: return@LaunchedEffect
-        if (chat.daily != chatDay) return@LaunchedEffect
+        if (chat.daily != today) return@LaunchedEffect
         vm.consumeWayIn()
         when (way) {
             WayIn.ADD_WATER -> addingWater = true
@@ -231,7 +230,7 @@ fun DayScreen(
     val content by vm.content.collectAsStateWithLifecycle()
     val mealPlans by vm.mealPlans.collectAsStateWithLifecycle()
     // Spec 14: the totals strip follows the open default chat's food day; a manual chat has none.
-    val dayLog by remember(foodDay) { foodDay?.let(vm::log) ?: flowOf(emptyList()) }
+    val dayLog by remember(chat.daily) { chat.daily?.let(vm::log) ?: flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
     val conversations by vm.conversations.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -317,7 +316,7 @@ fun DayScreen(
     fun resolution(message: ChatMessage): String? = message.proposal_resolution ?: PROPOSAL_TARGET_CHANGED.takeIf { message.id in changedProposals }
     val logged = remember(dayLog) { dayLog.filter(FoodEntry::isLogged) }
     val dateLabel = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
-    val subtitle = when (val day = foodDay) {
+    val subtitle = when (val day = chat.daily) {
         today -> "Today · ${today.format(dateLabel)}"
         null -> conversations.find { it.id == chat.id }?.title ?: "New chat"
         else -> day.format(dateLabel)
@@ -442,8 +441,9 @@ fun DayScreen(
         dismissButton = { TextButton(onClick = onQuickNoticeSeen) { Text("Got it") } })
     val followUpsEnabled = !action.busy && reviewing == null && editing == null && editingDrink == null &&
         editingEquivalent == null && editingCardFood == null && packagedDetails == null && packagedComparison == null && !barcodeOpen
-    // DC-03a: at 04:00 the new default chat waits for whatever is open over this one.
-    val surfaceOpen = !followUpsEnabled && !action.busy || addingAmount != null || addingWater || choosingFood || labelPhoto ||
+    // NC-04: at midnight the new day's chat waits for whatever is open over this one.
+    val openOverChat = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val surfaceOpen = openOverChat.intValue > 0 || !followUpsEnabled && !action.busy || addingAmount != null || addingWater || choosingFood || labelPhoto ||
         correctingDrink != null || webContributionReview || reporting != null
     androidx.compose.runtime.DisposableEffect(surfaceOpen) {
         vm.surfaceOpen = surfaceOpen
@@ -476,8 +476,10 @@ fun DayScreen(
     LaunchedEffect(chat.openReview, content, action.busy) {
         val requested = chat.openReview ?: return@LaunchedEffect
         if (action.busy || content.chatId != chat.id || thread.none { it.id == requested }) return@LaunchedEffect
-        if (byMessage[requested].orEmpty().any { it.status == "proposed" } &&
-            thread.firstOrNull { it.id == requested }?.let(::resolution) == null) reviewing = requested
+        val card = thread.first { it.id == requested }
+        // NC-17, DH-48: a card of drinks alone opens too; a Select food card is its own review (CF-20).
+        if ((byMessage[requested].orEmpty().any { it.status == "proposed" } || drinksByMessage[requested].orEmpty().any { it.status == DRINK_PROPOSED }) &&
+            resolution(card) == null && !card.isSelectFoodReply()) reviewing = requested
         vm.clearReviewRequest()
     }
     val reviewDrinks = reviewing?.let { drinksByMessage[it] }.orEmpty().filter { it.status == DRINK_PROPOSED }
@@ -501,7 +503,7 @@ fun DayScreen(
             ChatMenu(vm, close = { scope.launch { drawer.close() } }, drawerOpen = drawerOpen)
         }
     }) {
-        CompositionLocalProvider(LocalBackgroundMotionBlocked provides (drawer.currentValue != DrawerValue.Closed ||
+        CompositionLocalProvider(LocalOpenOverChat provides openOverChat, LocalBackgroundMotionBlocked provides (drawer.currentValue != DrawerValue.Closed ||
             drawer.targetValue != DrawerValue.Closed)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             ChatHeader(subtitle, onMenu = {
@@ -513,10 +515,10 @@ fun DayScreen(
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             // NV-17: in a short window the keyboard takes the strip's place.
-            if (!com.piyushdoorwar.ahaarly.ui.components.typingInShortWindow()) foodDay?.let { day ->
+            if (!com.piyushdoorwar.ahaarly.ui.components.typingInShortWindow()) chat.daily?.let { day ->
                 DayTotals(logged, Modifier.widthIn(max = ScreenContentWidth), day) {
                     focusManager.clearFocus(force = true)
-                    openFoodLogFor(day.toString())
+                    openFoodLog()
                 }
             }
             // Do not lay out a stale or placeholder thread while Room loads the selected chat.
@@ -612,7 +614,7 @@ fun DayScreen(
                     if (messages.isEmpty() && pendingSend == null) item {
                         val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
                         ConversationPrompt(openAiSetup, empty,
-                            showDriveRestore = showDriveRestore && chat.daily == chatDay,
+                            showDriveRestore = showDriveRestore && chat.daily == today,
                             onDriveRestore = onDriveRestore,
                             onDismissDriveRestore = onDismissDriveRestore,
                             starters = if (chat.daily != null && thread.isEmpty() && !action.busy &&
@@ -740,7 +742,7 @@ fun DayScreen(
                                 TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, { id -> entries.firstOrNull { it.id == id } }, action.busy, vm::retryTurnSync,
                                     requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second,
                                     photo = mealPhoto,
-                                    chatDay = if (drinkTurn) foodDay ?: DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault()) else null) { receiptIndex ->
+                                    chatDay = if (drinkTurn) chat.daily ?: DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault()) else null) { receiptIndex ->
                                     if (receiptIndex >= receipts.size) {
                                         val product = packagedOutcomes[receiptIndex - receipts.size]
                                         val row = product.entry
@@ -866,7 +868,7 @@ fun DayScreen(
                                                     resolution = resolution(message),
                                                     onSaveFood = { openFoodFromEntry(it.id, null) },
                                                     copiedLocally = message.isCopiedReply(),
-                                                    foodDay = foodDay ?: today,
+                                                    foodDay = foodDay,
                                                     photo = mealPhoto,
                                                     entering = entrances.claim("proposal:" + message.id, message.created_at),
                                                     isPackaged = { row -> messageActions.any { it.id == packagedSaveId(row.id) && it.packagedSave() != null } },
@@ -973,6 +975,11 @@ fun DayScreen(
             }
             com.piyushdoorwar.ahaarly.ui.components.OfflineLine(
                 Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.xl))
+            val besideComposer = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l)
+            ChatDay.noteDay(chat.daily, today)?.let { PastChatNote(it, !action.busy, vm::goToToday, besideComposer) }
+            val unsaved by vm.unsavedYesterday.collectAsStateWithLifecycle()
+            if (chat.daily == today && content.loaded && content.chatId == chat.id && messages.isEmpty() && pendingSend == null)
+                unsaved?.let { card -> UnsavedCardNote(card.day, !action.busy, { vm.openUnsaved(card) }, besideComposer) }
             ChatComposer(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.keepsMessageAbove().widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
@@ -1015,12 +1022,13 @@ fun DayScreen(
         onUnauthorized = onUnauthorized,
     )
     barcodeMatch?.let { product ->
-        PackagedPortion(product, foodDay ?: today, today,
+        val opened = remember(product) { java.time.ZonedDateTime.now() } // NC-19
+        PackagedPortion(product, foodDay, today,
             onDismiss = { barcodeMatch = null },
             onCamera = { barcodeMatch = null; labelPhoto = true },
             onReview = { match, amount, date, time, meal, save ->
                 val unit = match.food.unit.orEmpty()
-                val entry = vm.manualEntry(match.food, match.savedId, date, amount, unit, meal, time)
+                val entry = vm.manualEntry(match.food, match.savedId, date, amount, unit, meal, time, opened)
                 if (entry != null) {
                     vm.addBarcodeProposal(entry) { saved ->
                         barcodeMatch = null

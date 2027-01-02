@@ -59,10 +59,11 @@ import java.time.ZonedDateTime
  */
 @Composable
 internal fun ChosenFoodFlow(foods: List<FoodReference>, vm: DayViewModel, onDone: () -> Unit) {
+    val opened = remember { ZonedDateTime.now() } // NC-19: picked after midnight, it still files on the day shown here.
     val lastLogged by vm.lastLoggedFoods.collectAsStateWithLifecycle(emptyList())
     SavedFoodPicker(foods, lastLogged, onDismiss = onDone, onPick = { ref, chosenAt ->
         onDone()
-        vm.chooseFood(ref, chosenAt)
+        vm.chooseFood(ref, chosenAt, opened)
     })
 }
 
