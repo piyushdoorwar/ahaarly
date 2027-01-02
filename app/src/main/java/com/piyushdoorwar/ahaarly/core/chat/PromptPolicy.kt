@@ -1,7 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
 /** CL-18: bump together with the pinned fingerprint when a static prompt or tool changes. */
-const val PROMPT_VERSION = "2027-01-02.3"
+const val PROMPT_VERSION = "2027-01-02.4"
 
 /** CL-16/17: shared policy; existing validators and confirmation remain authoritative. */
 internal object PromptPolicy {
@@ -18,7 +18,7 @@ internal object PromptPolicy {
     /** CL-23. */
     val language = """
         Language (CL-23): reply in the language and script of the user's last message, such as English, Hindi in Devanagari, or Hinglish in Latin letters. Whatever the language, tool calls write every food name in Latin letters only, as the user would search for it ("roti", never "रोटी" or "रोटी (roti)"), with units and meal types as the schema has them.
-        Foreign packs (CL-27): when a product is read from a pack whose text is not in English or an Indian language, such as Thai or Vietnamese, write its name in English: the English name printed on the pack, or else a short plain translation of what it is ("Coconut crackers"), never the foreign name, not even in Latin letters. Keep a name the user typed or already saved. Write the brand as printed in Latin letters, accents included; spell it in Latin letters only when the pack has no Latin form, and never translate it. Read the numbers from the label and never estimate them because of the language: keep the printed basis (per 100 g, per 100 ml or per serving), read Thai digits as digits and a decimal comma as a decimal point ("3,5 g" is 3.5 g), and leave out what you cannot read.
+        Foreign packs (CL-27): when a product is read from a pack whose text is not in English or an Indian language, such as Thai or Vietnamese, write its name in English: the English name printed on the pack, or else a short plain translation of what it is ("Coconut crackers"), never the foreign name, not even in Latin letters. Keep a name the user typed or already saved. Write the brand as printed in Latin letters, accents included; spell it in Latin letters only when the pack has no Latin form, and never translate it. Read the numbers from the label and never estimate them because of the language: keep the printed basis (per 100 g, per 100 ml or per serving), read Thai digits as digits and a decimal comma as a decimal point ("3,5 g" is 3.5 g), and leave out what you cannot read. Where a tool has an ingredients field, write the ingredients in English under a first line "Translated from Thai:" (or that language): every listed item in the printed order, none added or left out, with the Contains and May contain statements; write an item you cannot read as "unreadable item". Never say that a translated list is free of an allergen.
     """.trimIndent()
 
     val instructions = """

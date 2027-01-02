@@ -79,7 +79,9 @@ const PreviewAllergen = (() => {
     if (depth !== 0 || end.endsWith(",") || end.endsWith(" and") || end === "and") return false;
     const letters = text.match(/\p{L}/gu) || [];
     const foreign = letters.filter(c => !/[\p{Script=Latin}\p{Script=Devanagari}]/u.test(c)).length;
-    return foreign * 5 <= letters.length;
+    // AW-06: Vietnamese is written in Latin letters, but the word lists do not hold its words.
+    const vietnamese = (text.normalize("NFC").match(/[\u0103\u0102\u0111\u0110\u01a1\u01a0\u01b0\u01af\u1ea0-\u1ef9]/g) || []).length;
+    return foreign * 5 <= letters.length && vietnamese < 3;
   }
   const sameWord = (written, listed) => written === listed || written === listed + "s" ||
     (written === listed + "es" && /(s|x|o|ch|sh)$/.test(listed));
@@ -200,7 +202,7 @@ const PreviewAllergen = (() => {
     const packaged = food.packaged || texts.length > 0;
     const lines = targets.map(target => line(target, texts, names) || (target.id === "gluten" && !packaged && names.some(wheatBread) ? WHEAT_BREAD : ""))
       .filter(Boolean).map(text => ({ text, warning: true }));
-    const checked = texts.some(x => x.hasList && x.readable);
+    const checked = texts.some(x => x.hasList && x.readable) && !texts.some(x => /^\s*translated\s+from\b/im.test(x.original));
     let dishUnmatched = false, note = "";
     if (!packaged) dishUnmatched = !lines.length;
     else if (lines.length) note = checked ? "" : PARTLY;

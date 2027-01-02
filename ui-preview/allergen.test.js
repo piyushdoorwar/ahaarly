@@ -50,3 +50,13 @@ test("AW-10a wheat breads get a reminder by name, never a claim", () => {
   assert.deepEqual(dish("Atta roti").lines.map(l => l.text), ["Looks like wheat or gluten, one of your allergies (name: Atta)"]);
   assert.ok(!pack("gluten", "", "Milk bread").some(text => /Usually made/.test(text)));
 });
+
+test("AW-06 a translated or Vietnamese list warns but never counts as checked", () => {
+  const text = (allergy, ingredients) => A.check([allergy], "", { name: "Test pack", ingredients, packaged: true }).lines.map(line => line.text);
+  const thai = "Translated from Thai:\nRice flour, coconut, milk powder, salt";
+  assert.match(text("milk", thai)[0], /^Contains milk/);
+  assert.equal(text("milk", thai)[1], "Ingredients not fully checked. Check the pack.");
+  for (const list of [thai, "Rice flour, salt\n" + thai, "Bột mì, đường, dầu thực vật, muối, nước mắm"])
+    assert.deepEqual(text("fish", list), ["Allergens not checked. Check the pack."]);
+  assert.match(text("fish", "Wheat flour, crème fraîche, jalapeño, salt")[0], /^None of your allergies found/);
+});

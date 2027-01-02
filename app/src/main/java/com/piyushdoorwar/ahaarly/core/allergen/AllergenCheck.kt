@@ -99,7 +99,7 @@ object AllergenCheck {
         val lines = targets.mapNotNull { target ->
             line(target, texts, names) ?: WHEAT_BREAD.takeIf { target.id == "gluten" && !packaged && names.any(::wheatBread) }
         }
-        val checked = texts.any { it.hasList && it.readable }
+        val checked = texts.any { it.hasList && it.readable } && texts.none { it.translated }
         val notes = mutableListOf<String>()
         var dishUnmatched = false
         when {
@@ -179,7 +179,8 @@ object AllergenCheck {
     /** One word: folded for matching, with its place in the original for quoting. */
     private data class Token(val word: String, val start: Int, val end: Int, val phraseBreakBefore: Boolean)
 
-    private class Parsed(val original: String, val sentences: List<List<Token>>, val hasList: Boolean, val readable: Boolean)
+    private class Parsed(val original: String, val sentences: List<List<Token>>, val hasList: Boolean, val readable: Boolean,
+        val translated: Boolean)
 
     private val WORD = Regex("""[\p{L}\p{M}\p{N}]+""")
     private val LATIN_ACCENTS = Regex("[\u0300-\u036f]")
@@ -212,7 +213,7 @@ object AllergenCheck {
             val qualifier = listOf(precautionStart(sentence), negationStart(sentence)).filter { it >= 0 }.minOrNull()
             !startsStatement(sentence) && (qualifier == null || sentence.take(qualifier + 1).any { it.phraseBreakBefore })
         }
-        return Parsed(text, sentences, hasList, readable(text))
+        return Parsed(text, sentences, hasList, readable(text), TRANSLATED.containsMatchIn(text))
     }
 
     /** AW-06 */
@@ -230,8 +231,15 @@ object AllergenCheck {
             val script = Character.UnicodeScript.of(it.code)
             script != Character.UnicodeScript.LATIN && script != Character.UnicodeScript.DEVANAGARI
         }
-        return foreign * 5 <= letters.length
+        return foreign * 5 <= letters.length && !vietnamese(text)
     }
+
+    /** AW-06: the line CL-27 puts above a translated list. Nobody has checked the translation. */
+    private val TRANSLATED = Regex("""^\s*translated\s+from\b""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+
+    /** AW-06: Vietnamese is written in Latin letters, but the word lists do not hold its words. */
+    private fun vietnamese(text: String): Boolean = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
+        .count { it in "ăĂđĐơƠưƯ" || it in '\u1EA0'..'\u1EF9' } >= 3
 
     private fun phraseAt(sentence: List<Token>, at: Int, phrase: List<String>): Boolean {
         if (at < 0 || at + phrase.size > sentence.size) return false

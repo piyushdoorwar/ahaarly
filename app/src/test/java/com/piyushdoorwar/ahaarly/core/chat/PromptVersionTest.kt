@@ -56,6 +56,8 @@ class PromptVersionTest {
         "2027-01-02.2" to "6fd051ea7921b8755f0b7713a5c05cd5376f7f4dc8102a3e88bf3f0a6aa5cadb",
         // LR-13, LR-14: some pack photos may be attached already. CL-27: foreign packs are named in English.
         "2027-01-02.3" to "bf07ad43de62c27eefe32cf63fa1f04ea5ba50b01e00a4945b1c5fb332eef3a9",
+        // CL-27, AW-06: a foreign ingredient list is translated under a "Translated from" line.
+        "2027-01-02.4" to "c72dfeb8a895b64946eea605e576b9e7556351cd8f64a97b323e8bda377d011f",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {

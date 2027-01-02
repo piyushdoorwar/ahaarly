@@ -621,6 +621,12 @@ class LiveClaudeContractTest {
         assertEquals(150.0, thai.scale(30.0, "g")!!.getValue("kcal"), 0.5)
         assertEquals(480.0, vietnamese.scale(100.0, "g")!!.getValue("kcal"), 0.5)
         assertEquals(6.5, vietnamese.scale(100.0, "g")!!.getValue("protein_g"), 0.01)
+        val packText = picture(listOf("ขนมข้าวเกรียบมะพร้าว", "ตรา สมมติ", "ปริมาณสุทธิ 60 กรัม", "ข้อมูลโภชนาการต่อ 100 กรัม", "พลังงาน 500 กิโลแคลอรี",
+            "โปรตีน 7 กรัม", "คาร์โบไฮเดรต 67 กรัม", "ไขมัน 23 กรัม", "ส่วนประกอบ: แป้งข้าวเจ้า มะพร้าว นมผง เกลือ"))
+        val eaten = JsonObjectMessage("""{"role":"user","content":[{"type":"text","text":"I ate this whole 60 g pack."},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"$packText"}}]}""")
+        val proposal = accepted("CL-27 Thai ingredients") { service.reply(key, routes.getValue("photo"), listOf(eaten)) }
+            .blocks.map { it.jsonObject }.first(::proposed).toString()
+        assertTrue(proposal, "Translated from Thai" in proposal && proposal.contains("milk", ignoreCase = true))
         assertEquals("Giả Định", java.text.Normalizer.normalize(vietnamese.brand.orEmpty(), java.text.Normalizer.Form.NFC))
     }
 

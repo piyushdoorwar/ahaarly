@@ -77,6 +77,16 @@ class AllergenCheckTest {
             pack("milk", "Contains: Milk").text())
     }
 
+    @Test fun `AW-06 a translated or Vietnamese list warns but never counts as checked`() {
+        val thai = "Translated from Thai:\nRice flour, coconut, milk powder, salt"
+        assertEquals(listOf(contains("milk", "milk"), AllergenCheck.PARTLY_CHECKED), pack("milk", thai).text())
+        assertEquals(listOf(AllergenCheck.NOT_CHECKED), pack("fish", thai).text())
+        assertEquals(listOf(AllergenCheck.NOT_CHECKED), pack("fish", thai, "Rice flour, coconut, salt").text())
+        assertEquals(listOf(AllergenCheck.NOT_CHECKED), pack("fish", "Rice flour, salt\n$thai").text())
+        assertEquals(listOf(AllergenCheck.NOT_CHECKED), pack("fish", "Bột mì, đường, dầu thực vật, muối, nước mắm").text())
+        assertEquals(none, pack("fish", "Wheat flour, crème fraîche, jalapeño, salt").text())
+    }
+
     @Test fun `AW-07 plurals, accents and Devanagari marks`() {
         assertTrue(pack("tree_nuts", "Almonds, sugar").warns)
         assertTrue(pack("egg", "Méringue").warns)

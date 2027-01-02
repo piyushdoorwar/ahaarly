@@ -238,7 +238,7 @@
                 },
                 "ingredients": {
                   "type": "string",
-                  "description": "The ingredient list and any Contains and May contain statements, exactly as printed on the pack."
+                  "description": "The ingredient list and any Contains and May contain statements, exactly as printed on the pack. For a pack whose text is not in English or an Indian language, translate them to English and start with the line \"Translated from Thai:\" (or that language)."
                 },
                 "fssai": {
                   "type": "string"
